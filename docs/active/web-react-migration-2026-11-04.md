@@ -46,7 +46,7 @@ Approved screens:
 | Project + task details | `/p/{id}/t/{taskId}` | Folders, inline "Add task", completed section separated and collapsed, fill switcher; right side panel = full v1 `ItemDetailsSheet` fields (note, reminder + repeat, priority/star, attachments, move to project, delete) + "Ask Gisti about this task" |
 | AI chat | docked right panel | The list updates beside the chat while it acts; actions live inside the reply bubble (Cancel as a ghost chip in the same row) |
 | Create with AI | `/create?source=…` | Dialog with six sources as vertical tabs (Photo, PDF, Text, Link, Voice, File); credit cost visible; the Create button is the view's only AI-gradient element |
-| Upgrade / paywall | `/upgrade` | Free vs Premium, Premium marked by a primary border (no gradient); product title, duration, price, trial terms, Terms/Privacy, Restore purchases |
+| Upgrade / paywall | `/upgrade` | Free vs Premium, Premium marked by a primary border (no gradient). **D5 = Android-only:** no checkout, no trial button and no Restore purchases on the web — the dialog sends to Google Play and is reworked with `@design-expert` before step 3.4 |
 | Mobile web (<640px) | — | Same as Android redesign B: warm-sand bottom plate with the Ask pill (attach, label, mic, call) over Inbox · Calendar · Projects · Overview |
 
 Design rules carried into code:
@@ -56,15 +56,14 @@ Design rules carried into code:
   Android cannot drift again.
 - App zone font: system-ui stack (+ Noto Sans Devanagari), as in the DS.
 
-Open design decisions — the owner approved the screens but has not answered these; the designer's
-recommendation is the default, to be confirmed at the start of implementation:
+Design decisions (owner, 2026-11-18):
 
-| # | Question | Default |
+| # | Question | Decision |
 |---|---|---|
 | D1 | Palette: shipped sand vs DS cream/white | Sand; re-sync the DS artifact |
 | D3 | Sidebar tone: chrome sand vs page tone + hairline | Chrome sand |
 | D4 | Desktop chat: docked panel + ⌘K / palette only / full `/chat` page | Docked panel + ⌘K |
-| D5 | Paying on the web: web billing (RevenueCat Web Billing or Stripe) vs Android-only | Web billing; price parity → `@product-expert` |
+| D5 | Paying on the web: web billing vs Android-only | **Android-only, as today** — the web Upgrade screen sends to Google Play; no checkout on the web |
 | D6 | Chat send key | Enter sends, Shift+Enter new line |
 | D7 | White label on the AI-gradient button (contrast) | 18px Bold label + darker gradient start |
 
@@ -73,23 +72,54 @@ recommendation is the default, to be confirmed at the start of implementation:
 | Phase | Content | Status |
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
-| 2. Architecture | Shared data library: module boundary, JS export surface, target (`js` IR vs `wasmJs`), persistence and Firebase on the web, hosting | next session |
-| 3. Implementation | React SPA screen by screen from the approved design, on top of the shared library | pending |
+| 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | pending |
 | 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
 
-## Open questions for phase 2 (to verify against primary sources, not from memory)
+## Phase 2 — answers
 
-- Kotlin target for the shared library: `js(IR)` with `@JsExport` + generated `.d.ts`, or
-  `wasmJs`. How suspend functions and `Flow` cross into JS (Promise / callback adapters).
-- Local persistence on the web: today Room 3.0 over SQLite OPFS in a Web Worker (wasmJs) —
-  is that reachable from a `js` target, or does the web keep its own storage adapter behind
-  the shared repository interfaces.
-- Firebase on the web: Firebase JS SDK is already behind expect/actual — keep it on the
-  Kotlin side of the library or inject it from the React app.
-- Hosting: the SPA build served by the existing `checklists` worker (Static Assets) on
-  `app.gisti-ai.com`; Firebase Auth `/__/auth/*` proxy, COOP header and `authDomain` stay as today.
-- Deep links into the app (`app.gisti-ai.com` App Link from the gallery "Use this template") keep
-  working with the new router.
+Decisions and sources: [ADR 2026-11-18](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md).
+
+| Question | Answer |
+|---|---|
+| Kotlin target, `suspend` / `Flow` | `js` (IR). A facade of plain DTOs; Promise for suspend, subscribe/unsubscribe for flows. Native suspend export stays off (Experimental) |
+| Local persistence | Room 3 on `js` through the same SQLite worker and the same OPFS database file; same `localStorage` keys, so local data and the device id survive the cutover |
+| Firebase on the web | npm `firebase` lives in the React app and is injected into Kotlin through typed ports |
+| Hosting | Unchanged: `checklists` worker, Static Assets, `src/redirect.js` (auth proxy, App Links), `authDomain` = `app.gisti-ai.com` |
+| Deep links | The router maps `/?g=create&template=<slug>&utm_*` to `/templates/{slug}?use=1`, keeping `utm_*` (DESIGN_SPEC §1) |
+
+### Rules to extract (code map 2026-11-18)
+
+They live in ViewModels today; each becomes one shared use case that Android calls too (ADR §3).
+
+| Rule | Where it lives now |
+|---|---|
+| List-count and weekly gates | `MainScreenViewModel`, `CreateChecklistViewModel` |
+| Fill limit | `ChecklistDetailViewModel` |
+| One-shot reminder Free limit (a literal, no Remote Config key) | `ChecklistDetailViewModel`, `InboxViewModel`, `CreateChecklistViewModel` |
+| Recurring reminder gate | `ChecklistDetailViewModel`, `CreateChecklistViewModel`, `DraftDueController` |
+| Attachment limit | `ChecklistDetailViewModel` (its fallback constant is also read by `ChecklistDetailScreen`), `InboxViewModel`, `ToolCallDispatcherImpl` |
+| Reminder scheduling | `ChecklistDetailViewModel`, `InboxViewModel`, `TodayViewModel`, `CreateChecklistViewModel`, `composeApp/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/activation/ActivationReminderApplier.kt` |
+| Sync triggers, session restore, credits listener | `MainScreenViewModel`, `App.kt` |
+| Boot: registration, server sync, Remote Config fetch | `SplashViewModel` |
+| Google sign-in → link account | `App.kt`, `MainScreenViewModel` |
+| Out-of-credits handling | `ChatViewModel` |
+
+Other blockers for a Compose-free package: `TemplatesRepositoryImpl` reads a Compose resource;
+`ChatDateFormatterImpl` and `ToolCallPreviewRenderer` put `Res` strings on the chat tool-execution
+path; `AppViewModel` in `core:common:api` pulls in lifecycle; the Room database singleton reads the
+global `KoinPlatform`.
+
+## Phase 3 plan
+
+| Step | Content | Agents | Exit check |
+|---|---|---|---|
+| 3.0 Spike | ADR gate: `js` target on the checklist data code, a minimal facade, a bare Vite page | android-platform-expert, wasmjs-expert | The five pass criteria in the ADR |
+| 3.1 Module split | Data and domain into Compose-free modules, the `:shared` Koin graph, `AppViewModel` moved | android-platform-expert, core-expert | Android and wasm build, all tests green, device smoke |
+| 3.2 Rule extraction | The table above → shared use cases and one session coordinator; Android ViewModels call them | core-expert, feature-expert | Tests with two config values per gate; behaviour unchanged on the device |
+| 3.3 Web scaffold | `js` target on the shared modules, port implementations, facade; a Vite + React 19 + TypeScript + Tailwind 4 app (router and other libraries picked after a WebSearch); TypeScript ports ported from `init.js.template`; token and i18n generators | wasmjs-expert, react-ui-expert | A preview deploy signs in and lists real data |
+| 3.4 Screens | DESIGN_SPEC order: shell + Inbox → Project + details → chat + ⌘K → Create with AI → Upgrade (Android-only checkout, D5: first rework the dialog with `@design-expert` and check that an Android purchase shows as Premium for the same signed-in user on the web) → Today, Calendar, Projects, Templates, Settings, Updates, sign-in, mobile web | react-ui-expert | Playwright screenshot matrix (DESIGN_SPEC §12) |
+| 4. Cutover | Preview soak, assets switch, deep-link redirect, removal of the `wasmJs` target and the Compose web code | — | Prod smoke; rollback = revert |
 
 ## Iterations
 
@@ -103,3 +133,9 @@ recommendation is the default, to be confirmed at the start of implementation:
   no SSR.
 - 2026-11-04 — owner approved the six app screens. Next session: phase 2 (architecture), then
   implementation.
+- 2026-11-18 — master merged into the branch. Phase 2: code map, docs scan and primary-source
+  research → [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) proposed. Found
+  that Room 3 supports `js` and that wasmJs cannot export classes, which settled the target; found
+  the rules that live only in ViewModels (table above).
+- 2026-11-18 — owner approved the ADR, including moving the rules out of the Android ViewModels;
+  D5 = Android-only checkout; D1, D3, D4, D6, D7 accepted as recommended. Next: spike 3.0.

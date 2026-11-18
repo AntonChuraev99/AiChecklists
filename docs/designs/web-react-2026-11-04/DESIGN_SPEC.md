@@ -6,9 +6,11 @@
 - **Scope:** layout, components, tokens, states, keyboard and a11y, SEO page anatomy. Data layer (shared KMP library) is out of scope.
 
 > **Scope change (owner, 2026-11-04):** the public pages (landing, gallery, category, template, `/hi/`)
-> already exist, are designed and live — they are NOT redesigned. Sections 1 "Public", 3.1, 6.1–6.5 and 9
-> are kept only as a record of round 1; the canvas now holds the app boards only. `Pricing` (6.6) stays
-> as the in-app Upgrade screen.
+> already exist, are designed and live — they are NOT redesigned. Sections 1 "Public", 3.1, 6.1–6.5 and 9,
+> items (2)–(4) of the §12 handoff order, and every SSR mention (title, Platform line, §0 principle 2) are kept only
+> as a record of round 1: the app is a client-rendered SPA with no SSR. The canvas now holds the app
+> boards only. `Pricing` (6.6) stays as the in-app Upgrade screen. The implementation order is the
+> Phase 3 plan in `docs/active/web-react-migration-2026-11-04.md`.
 
 ## 0. Principles
 
@@ -186,7 +188,7 @@ H1 "One small price. Unlimited checklists." → a 2-card plan row: **Free** (5 l
 - **Required on the paywall** (`~/.claude/references/store-economics-and-paywall-compliance.md`): product title "Gisti Premium"; duration "1 month, renews automatically"; price and price per period; trial terms "3 days free, then $1.99/month — cancel before the trial ends and you won't be charged"; working Privacy Policy and Terms links; **Restore purchases**; account deletion reachable in Settings → Account. The trial is a store-side offer, never an in-app timer.
 - The price shown is the US list price, followed by "Local prices may differ — you'll see yours at checkout." Geo-tiered pricing must not be contradicted by a hard-coded $1.99.
 - In-app host (`/upgrade`): same PlanCard and table in a 720 dialog, no header or footer, close ✕, Restore purchases, and the current-limit context line ("You've used 5 of 5 lists"). <!-- docs-leak-scan: reviewed — dialog width in px and the published Free limit, not sales data -->
-- Web checkout path: **D5**.
+- Web checkout path: **D5** — owner, 2026-11-18: **Android-only**. The in-app `/upgrade` compares the plans and sends the user to Google Play; there is no checkout in the browser, so the price, trial and Restore-purchases block above applies to the Play listing, not to a web form. Rework this dialog with `@design-expert` before step 3.4.
 
 ### 6.7 App — Inbox (board `AppInbox`)
 Shell §3.2, no right panel. Content ≤ 760:
@@ -199,7 +201,7 @@ H1 "Inbox" + subtitle "11 open tasks" + [Display] menu (sort, group, show comple
 - The selected row gets the `--state-selected` fill and a 2px primary leading edge.
 
 ### 6.9 App — AI chat (board `AppChat`)
-Right panel 440 (wide): header (SparkleTile = gradient element · "Gisti" · thread menu · New chat · ✕) → thread (`aria-live="polite"` on new assistant turns) → **user bubble** `#D6E4F7` / dark `primary-container` → **assistant bubble** (raised card + `outline-variant`): type tile + prompt, object rows (list preview, "+9 more"), divider, then **ActionChips in the bubble**: Primary "Create checklist" · Default "Add to Inbox instead" · Default "Edit list" · Ghost "Cancel" in the same row (tap = execute; the chosen chip spins, the others dim to 38%). Post-action turn: "Done — …" + chips Undo (ghost) · Open checklist. Feedback row (thumbs) on the latest answer → composer: credits chip · input pill "Message Gisti" (focus = 2px primary) · attach · mic · call (primary circle) · send. `⌘↵` sends; `↵` sends when the input is single-line (D6).
+Right panel 440 (wide): header (SparkleTile = gradient element · "Gisti" · thread menu · New chat · ✕) → thread (`aria-live="polite"` on new assistant turns) → **user bubble** `#D6E4F7` / dark `primary-container` → **assistant bubble** (raised card + `outline-variant`): type tile + prompt, object rows (list preview, "+9 more"), divider, then **ActionChips in the bubble**: Primary "Create checklist" · Default "Add to Inbox instead" · Default "Edit list" · Ghost "Cancel" in the same row (tap = execute; the chosen chip spins, the others dim to 38%). Post-action turn: "Done — …" + chips Undo (ghost) · Open checklist. Feedback row (thumbs) on the latest answer → composer: credits chip · input pill "Message Gisti" (focus = 2px primary) · attach · mic · call (primary circle) · send. `↵` sends, `Shift+↵` adds a new line (D6, owner 2026-11-18).
 The main column stays live: the created list appears in the sidebar with a "New" tag.
 
 ### 6.10 App — Create with AI (board `AppCreate`)
@@ -257,6 +259,8 @@ Top bar (Inbox, search, avatar) → capture row → sections with counts → bot
 Panel open: translateX(16px → 0) + fade, 320 ms `cubic-bezier(0.2,0,0,1)`. Dialog: scale 0.96 → 1 + fade, 220 ms. Row complete: checkbox fill 140 ms, then the row collapses 320 ms after a 600 ms hold (time for Undo). Toast: slide up 220 ms. Effects never bounce. Reduced motion: no translate or scale.
 
 ## 11. Open decisions for the owner
+
+> **Resolved (owner, 2026-11-18):** D1, D3, D4, D6, D7 accepted as recommended below; **D5 = Android-only** (no web checkout), against the recommendation. D2 and D8 concern the public zone and the app location, which are out of scope (see the scope change at the top).
 
 - **D1 Palette:** web uses the shipped sand palette (Color.kt) / the older cream-white palette from the DS artifact. → **Sand** (one product across Android and web; re-sync the DS artifact after).
 - **D2 Display face (public zone only):** system-ui as in the app / **Eczar** 600–800 (display serif, Latin + Devanagari, Google Fonts) for H1–H2 / Poppins 600 (geometric, Latin + Devanagari). → **Eczar for H1/H2 on public pages**, with system-ui everywhere else. SSR HTML removes the reflow argument behind "no bundled font", the face gives the marketing pages a voice the app doesn't need, and Devanagari is covered. Toggle `eczarDisplay` on the `Main` board.
