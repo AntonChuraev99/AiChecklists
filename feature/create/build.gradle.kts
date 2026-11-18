@@ -41,6 +41,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            // Create data + domain + data Koin module, re-exported so consumers build unchanged.
+            api(projects.feature.create.data)
+
             implementation(projects.core.common.api)
             implementation(projects.core.common.mvi)
             implementation(projects.core.designsystem)

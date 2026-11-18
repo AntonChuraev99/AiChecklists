@@ -36,6 +36,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.feature.aichat.api)
+            // Chat data layer (services, repositories, agent helpers, voice gateways) + its Koin
+            // module, re-exported so consumers build unchanged.
+            api(projects.feature.aichat.data)
             implementation(projects.core.common.api)
             implementation(projects.core.common.mvi)
             implementation(projects.core.datastore.api)
@@ -63,36 +66,15 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
+            // ChatViewModel builds agent JSON; it used to arrive through the Ktor serialization dep.
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
-
-            // Layer 2 cloud classifier HTTP client (same pattern as feature/user)
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
+            // The Ktor client and its engines live in :feature:aichat:data.
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
-        }
-        androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
-        }
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.ktor.client.darwin)
-            }
-        }
-        iosArm64Main {
-            dependsOn(iosMain)
-        }
-        iosSimulatorArm64Main {
-            dependsOn(iosMain)
-        }
-        wasmJsMain.dependencies {
-            implementation(libs.ktor.client.js)
         }
 
         // androidHostTest: JVM/Robolectric Roborazzi screenshot (golden) tests for the choice chips.

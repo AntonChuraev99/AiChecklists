@@ -31,6 +31,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            // Paywall data + domain + data Koin module, re-exported so consumers build unchanged.
+            api(projects.feature.paywall.data)
+
             implementation(projects.core.navigation.api)
             implementation(projects.core.common.api)
             implementation(projects.core.common.mvi)
@@ -57,21 +60,15 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        // mobileMain: shared by Android + iOS — where RevenueCat lives
+        // mobileMain: shared by Android + iOS (PaywallPlatform actual). RevenueCat and Play Billing
+        // live in :feature:paywall:data.
         val mobileMain by creating {
             dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.revenuecat.purchases.core)
-                implementation(libs.revenuecat.purchases.result)
-            }
         }
         androidMain {
             dependsOn(mobileMain)
             dependencies {
                 implementation(libs.androidx.activity.compose)
-                // BillingClient for AndroidBillingPlatformPreCheck pre-flight check.
-                // Version and the RevenueCat-sync rule: `billing` in gradle/libs.versions.toml.
-                implementation(libs.billing)
             }
         }
         val iosMain by creating {
@@ -83,6 +80,5 @@ kotlin {
         iosSimulatorArm64Main {
             dependsOn(iosMain)
         }
-        // wasmJs: no RevenueCat — stub PaywallRepository provided
     }
 }

@@ -108,6 +108,11 @@ kotlin {
             implementation(libs.coil3.compose)
         }
         commonMain.dependencies {
+            // The data layer: the single data Koin graph (sharedDataModule) and the Compose-free
+            // app code moved out of this module in step 3.1b (sync, CSAT manager, deep-link handling,
+            // the chat tool dispatcher).
+            implementation(projects.shared)
+
             implementation(projects.core.common.api)
             implementation(projects.core.common.mvi)
             implementation(projects.core.common.impl)

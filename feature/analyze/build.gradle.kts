@@ -36,6 +36,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            // Analyze data + domain + data Koin module, re-exported so consumers build unchanged.
+            api(projects.feature.analyze.data)
+
             implementation(projects.core.common.api)
             implementation(projects.core.common.mvi)
             implementation(projects.core.designsystem)
@@ -60,11 +63,7 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
-
-            // Ktor HTTP Client
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
+            // The Ktor client and its engines live in :feature:analyze:data.
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -87,23 +86,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
-            implementation(libs.ktor.client.okhttp)
-        }
-
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.ktor.client.darwin)
-            }
-        }
-        iosArm64Main {
-            dependsOn(iosMain)
-        }
-        iosSimulatorArm64Main {
-            dependsOn(iosMain)
-        }
-        wasmJsMain.dependencies {
-            implementation(libs.ktor.client.js)
         }
     }
 }

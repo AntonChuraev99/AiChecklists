@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.di
 
+import androidx.sqlite.SQLiteDriver
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentCloudStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -19,17 +20,32 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
  * The driver-fallback report becomes a Crashlytics non-fatal: it is how we count devices running on
  * OS SQLite (Crashlytics 9775ecb7).
  */
-internal fun createChecklistDatabase(logger: AppLogger): ChecklistDatabase =
-    ChecklistDatabase.getRoomDatabase(
-        getDatabaseBuilder<ChecklistDatabase>(CHECKLIST_DATABASE_NAME) { cause ->
-            logger.error(
-                DATABASE_TAG,
-                "Bundled SQLite (libsqliteJni.so) is not loadable, falling back to OS SQLite " +
-                    "(AndroidSQLiteDriver): ${cause.message}",
-                cause,
-            )
-        }
-    )
+internal fun createChecklistDatabase(
+    logger: AppLogger,
+    driverPort: ChecklistDatabaseDriverPort? = null,
+): ChecklistDatabase {
+    val builder = getDatabaseBuilder<ChecklistDatabase>(CHECKLIST_DATABASE_NAME) { cause ->
+        logger.error(
+            DATABASE_TAG,
+            "Bundled SQLite (libsqliteJni.so) is not loadable, falling back to OS SQLite " +
+                "(AndroidSQLiteDriver): ${cause.message}",
+            cause,
+        )
+    }
+    // Only the `js` builder comes without a driver; every other platform binds no port.
+    driverPort?.let { builder.setDriver(it.createDriver()) }
+    return ChecklistDatabase.getRoomDatabase(builder)
+}
+
+/**
+ * Supplies the SQLite driver for a platform whose `getDatabaseBuilder` sets none — the React web
+ * app's `js` target, where TypeScript creates the sqlite-wasm Worker (so Vite can bundle it) and
+ * hands it to Kotlin (ADR 2026-11-18 §4). Bound only in `:shared`'s `js` Koin module; Android, iOS
+ * and the wasm app bind nothing and keep the driver their builder already set.
+ */
+fun interface ChecklistDatabaseDriverPort {
+    fun createDriver(): SQLiteDriver
+}
 
 /**
  * Base name of the checklist database file — `getDatabaseBuilder` appends ".db".

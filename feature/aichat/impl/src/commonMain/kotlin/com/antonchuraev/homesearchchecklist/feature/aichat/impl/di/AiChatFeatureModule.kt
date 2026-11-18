@@ -1,92 +1,27 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.di
 
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
-import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentTranscriptRepository
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AiChatRepository
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatAgentApiService
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatClassifierApiService
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatCompletionApiService
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatHistoryRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.format.ChatDateFormatter
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscribeAudioApiService
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentChecklistsSummary
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice.ChatAgentVoiceTurnGateway
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatAgentApiServiceImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatClassifierApiServiceImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatCompletionApiServiceImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.TranscribeAudioApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatViewModel
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ChatDateFormatterImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRendererImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.AgentTranscriptRepositoryImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.AiChatRepositoryImpl
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.ChatHistoryRepositoryImpl
-import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.AgentTranscriptDao
-import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChatHistoryDao
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
-import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * Koin bindings for feature/aichat/impl.
+ * UI bindings of feature/aichat/impl. The data bindings (API services, repositories, the voice
+ * gateways) live in [aiChatDataModule] (`:feature:aichat:data`); it is included here so this module
+ * stays self-contained, and Koin loads a module included from several places once.
  *
- * Note: [ToolCallDispatcher] and [ChatLocaleProvider] are NOT bound here.
- * Their implementations live in composeApp and are registered in the app-level Koin module,
- * because [ToolCallDispatcher] requires access to the full ChecklistRepository graph.
- *
- * [UserDataRepository] is bound in userFeatureModule and resolved via get() here.
- * [ChecklistRepository] is bound in checklistFeatureModule and resolved via get() here.
- * [ChatHistoryDao] is exposed from checklistFeatureModule (see below).
- *
- * Registration order in appModule:
- *   modules(checklistFeatureModule, userFeatureModule, aiChatFeatureModule,
- *           /* app-level module with ToolCallDispatcher + ChatLocaleProvider */)
+ * [ChatDateFormatter] and [ToolCallPreviewRenderer] stay here: both resolve `Res` strings. The
+ * data-side `ToolCallDispatcherImpl` (`:shared`) depends only on the [ChatDateFormatter] interface
+ * from `:feature:aichat:api`, which this module binds.
  */
-// Layer 1 (LocalIntentRouterImpl) is intentionally NOT bound — decision 2026-07-15
-// (docs/decisions/2026-07-15-remove-ai-chat-layer1.md). The parser and its 168 tests stay in the
-// repo as a parked asset; re-routing it means reverting the disconnect commit, which restores
-// this binding and the repository's `router` parameter together.
 val aiChatFeatureModule = module {
-    single<ChatAgentApiService> {
-        ChatAgentApiServiceImpl(logger = get())
-    }
-    single<ChatClassifierApiService> {
-        ChatClassifierApiServiceImpl(logger = get())
-    }
-    single<ChatCompletionApiService> {
-        ChatCompletionApiServiceImpl(logger = get())
-    }
-    single<TranscribeAudioApiService> {
-        TranscribeAudioApiServiceImpl(logger = get())
-    }
-    single<ChatHistoryRepository> {
-        ChatHistoryRepositoryImpl(
-            dao = get<ChatHistoryDao>(),
-            logger = get(),
-        )
-    }
-    single<AgentTranscriptRepository> {
-        AgentTranscriptRepositoryImpl(
-            dao = get<AgentTranscriptDao>(),
-            logger = get(),
-        )
-    }
-    single<AiChatRepository> {
-        AiChatRepositoryImpl(
-            classifierApi = get(),
-            completionApi = get(),
-            transcribeApi = get(),
-            chatAgentApi = get(),
-            userDataRepository = get(),
-            aiChatPreferencesRepository = get(),
-            logger = get(),
-        )
-    }
-    // One date formatter for the whole chat: also resolved by ToolCallDispatcherImpl (composeApp)
+    includes(aiChatDataModule)
+
+    // One date formatter for the whole chat: also resolved by ToolCallDispatcherImpl (:shared)
     // so "reminder set for …" and its preview can never spell the same moment differently.
     single<ChatDateFormatter> {
         ChatDateFormatterImpl()
@@ -94,20 +29,6 @@ val aiChatFeatureModule = module {
     single<ToolCallPreviewRenderer> {
         ToolCallPreviewRendererImpl(
             dateFormatter = get(),
-        )
-    }
-    // Voice call (feature/voicecall): one gateway PER CALL — it holds that call's conversation and the
-    // replay cache of its turns, so it must never be a single. ToolCallDispatcher is composeApp's.
-    factory<VoiceTurnGateway> {
-        val checklistRepository = get<ChecklistRepository>()
-        val userDataRepository = get<UserDataRepository>()
-        val logger = get<AppLogger>()
-        ChatAgentVoiceTurnGateway(
-            agentApi = get(),
-            dispatcher = get(),
-            userId = { userDataRepository.getUserData().userId },
-            checklistsSummary = { AgentChecklistsSummary.load(checklistRepository, logger, "VoiceTurnGateway") },
-            logger = logger,
         )
     }
     viewModel {

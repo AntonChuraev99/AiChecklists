@@ -261,3 +261,32 @@ Findings for the next steps:
   data. No Koin or Room error in logcat; one Koin start per process; the bundled SQLite loaded with
   no fallback; the app keeps a single `ChecklistDatabase.db`. The home-screen widget and a firing
   reminder were not exercised.
+- 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
+  smoke itself; the branch may be pushed for a preview deploy.
+- 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,
+  `:feature:create:data`, `:feature:analyze:data`, `:feature:updatefeed:data`, `:feature:aichat:data`
+  (UI modules re-export them with `api`); `ChecklistFormatter` went into `:feature:checklist:data`,
+  `VoiceSessionGatewayImpl` into `:feature:aichat:data`. 19 Compose-free `composeApp` files moved into
+  `:shared` (`appMain` source set: android, iOS, wasmJs); `sharedDataModule` is the single data graph,
+  each `<x>FeatureModule` keeps UI bindings and includes its data module. Paywall `GlobalContext`
+  readers replaced by Koin (`paywallPlatformModule()`, `PlayStoreVersionProvider`); templates read
+  through the `TemplatesJsonSource` port; the `js` SQLite Worker reaches Room through
+  `ChecklistDatabaseDriverPort`. **Deviation:** only `:feature:updatefeed:data` has a `js` target —
+  the other data modules depend on the six wasm-only `expect` declarations whose `js` actuals are
+  3.3 work, so their `js` target moves to 3.3. Checks: Android assemble, wasm distribution, `:shared`
+  JS library + `vite build` + `tsc`, 3167 host tests with only the two known
+  `CaptureDockShoulderTest` failures, schemas unchanged. No Koin `verify()` test exists.
+- 2026-11-18 — best-practices-scout, web stack (versions published ≤ 2026-11-04): TanStack Router
+  1.170.46, Tailwind 4.3.4, Base UI 1.9.0 + cmdk 1.1.1, own typed i18n generator on
+  `Intl.PluralRules`, `useSyncExternalStore` over the facade instead of TanStack Query, firebase
+  13.2.0 with `signInWithPopup` on the same-origin `authDomain`, Vitest 5.1.0, Playwright 1.64.1.
+- 2026-11-18 — 3.1b smoke. Pixel 9: cold start, Inbox, Calendar, Projects, details, paywall with
+  the RevenueCat price, chat, Updates; the reminder alarm fired, but the app's notifications are off
+  in the phone's system settings (`importance=NONE`). Emulator `Pixel_9`: widget added, check-off from
+  the widget written (1/4), reminder notification shown, Templates loaded through
+  `TemplatesJsonSource`; no Koin error in logcat. wasm on :9090 boots; its Firestore
+  `Missing or insufficient permissions` on the credits listener also appears on production, so it
+  predates 3.1b.
+- 2026-11-18 — the usage limit paused the 3.1b task gate and the web scaffold agent; both resumed
+  from their saved state once the limit reset. The 3.1b diff is reviewed on its own paths
+  (`git diff --cached -M 57dc12cf -- . ':(exclude)web'`), separately from the web scaffold.

@@ -75,11 +75,12 @@ This **overrides** the global "do it yourself via tools" autonomy rule for the p
 ## Architecture
 
 ```
-composeApp/  commonMain (activation, csat, appupdate, deeplink, mcp, aichat/ToolCallDispatcher, sync)
+composeApp/  commonMain (UI side of activation/csat/deeplink, appupdate, mcp, App.kt, appModule)
+shared/      sharedDataModule = the one data Koin graph (appMain: ToolCallDispatcherImpl, activation applier, CsatManager, deeplink handler, UserCreditsSync); jsMain = JS facade for the React web app
              androidMain (widget, retention/push, notifications, AlarmManager, calendar, attribution, ProcessText, review)
              iosMain (built, not released) · wasmJsMain (Firebase JS, OPFS driver, pickers; init.js.template)
 core/        common(api|impl|mvi) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)
-feature/     aichat(api|impl) · analyze · checklist(+data: Compose-free Room/repos/sync) · create · debug · home · onboarding · paywall · settings · sharing · splash · updatefeed · user
+feature/     aichat(api|impl|data) · analyze(+data) · checklist(+data: Compose-free Room/repos/sync) · create(+data) · debug · home · onboarding · paywall(+data) · settings · sharing · splash · updatefeed(+data) · user
 ```
 Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudflare Worker) · `landing/` + `landing-src/` (SEO site) · `data/checklists/` (81 gallery JSONs) · `hosting/` · `e2e/` + `playwright/`.
 

@@ -12,9 +12,9 @@ plugins {
 // Voice call with Gisti: the call overlay's state, actions and screen. The call engine itself
 // (:core:voice) is Android-only in v1; the module still compiles for every app target because
 // composeApp's commonMain hosts the overlay — off Android the entry button is never shown.
-// The agent turn transport (VoiceTurnGateway) lives in :feature:aichat:impl next to the chat's agent
-// loop and is resolved from Koin; this module owns the session transport (voice_session), the
-// ViewModel and the Route.
+// Both transports — the agent turn (VoiceTurnGateway) and the session (voice_session,
+// VoiceSessionGatewayImpl) — live in :feature:aichat:data next to the chat's agent client and are
+// resolved from Koin; this module owns the ViewModel and the Route.
 kotlin {
     android {
         namespace = "com.antonchuraev.homesearchchecklist.feature.voicecall"
@@ -45,8 +45,6 @@ kotlin {
             implementation(projects.core.common.api)
             implementation(projects.core.remoteconfig.api)
             implementation(projects.core.voice.api)
-            // user_id for voice_session, read where the chat reads it (UserDataRepository).
-            implementation(projects.feature.user)
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
@@ -55,10 +53,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
 
-            // voice_session HTTP client (same setup as feature/aichat's ChatAgentApiServiceImpl).
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
+            // The voice_session transport (VoiceSessionGatewayImpl) lives in :feature:aichat:data.
 
             implementation(compose.runtime)
             implementation(compose.foundation)
@@ -74,13 +69,9 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             // koinInject<AppLogger>() in the same platform file (error paths of the settings intents).
             implementation(libs.koin.compose)
-            implementation(libs.ktor.client.okhttp)
         }
         val iosMain by creating {
             dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.ktor.client.darwin)
-            }
         }
         iosArm64Main {
             dependsOn(iosMain)
@@ -88,13 +79,9 @@ kotlin {
         iosSimulatorArm64Main {
             dependsOn(iosMain)
         }
-        wasmJsMain.dependencies {
-            implementation(libs.ktor.client.js)
-        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
         }
 
         // androidHostTest: JVM/Robolectric screenshot matrix (Roborazzi) of the call overlay,

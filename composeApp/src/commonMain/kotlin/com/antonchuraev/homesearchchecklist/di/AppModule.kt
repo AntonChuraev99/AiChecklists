@@ -1,50 +1,41 @@
 package com.antonchuraev.homesearchchecklist.di
 
 import com.antonchuraev.homesearchchecklist.AppViewModel
-import com.antonchuraev.homesearchchecklist.csat.CsatManager
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
-import com.antonchuraev.homesearchchecklist.core.common.impl.di.commonCoreModule
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
-import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
-import com.antonchuraev.homesearchchecklist.core.datastore.impl.di.datastoreModule
 import com.antonchuraev.homesearchchecklist.core.navigation.impl.di.navigationCoreModule
-import com.antonchuraev.homesearchchecklist.feature.checklist.di.checklistFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.create.di.createFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.debug.di.debugFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.home.di.homeFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.onboarding.di.onboardingFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.splash.di.splashFeatureModule
-import com.antonchuraev.homesearchchecklist.feature.user.di.userFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.analyze.di.analyzeFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.paywall.di.paywallFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.sharing.di.sharingFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.di.updateFeedFeatureModule
 import com.antonchuraev.homesearchchecklist.settings.di.settingsModule
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.impl.di.remoteConfigModule
 import com.antonchuraev.homesearchchecklist.core.voice.impl.di.voiceModule
-import com.antonchuraev.homesearchchecklist.core.auth.impl.googleAuthModule
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallLanguage
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.voiceCallFeatureModule
 import com.antonchuraev.homesearchchecklist.aichat.currentSystemLanguage
-import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
-import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialUploadGate
-import com.antonchuraev.homesearchchecklist.sync.InitialUploadGateImpl
-import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
+/**
+ * The app's Koin graph: the data graph from `:shared` ([sharedDataModule]), the Compose feature
+ * modules (ViewModels, previews, navigation-bound handlers) and the platform bindings.
+ *
+ * Order is load-bearing: [sharedDataModule] (which carries `commonCoreModule`) comes first and
+ * [platformModule] last, so the platform AppLogger (Crashlytics on Android) keeps overriding the
+ * common one. A feature module that includes its data module repeats a module already in
+ * [sharedDataModule]; Koin loads each module once.
+ */
 val appModule = module {
     includes(
-        commonCoreModule,
+        sharedDataModule,
         navigationCoreModule,
-        remoteConfigModule,
         voiceModule,
-        checklistFeatureModule,
         createFeatureModule,
         onboardingFeatureModule,
         debugFeatureModule,
@@ -52,38 +43,13 @@ val appModule = module {
         splashFeatureModule,
         analyzeFeatureModule,
         paywallFeatureModule,  // Must be before splashFeatureModule (SplashViewModel depends on PaywallRepository)
-        userFeatureModule,
         sharingFeatureModule,
         updateFeedFeatureModule,
         settingsModule,
-        datastoreModule,
         aiChatFeatureModule,
-        aiChatDispatcherModule,
         voiceCallFeatureModule,
-        googleAuthModule,
         platformModule()
     )
-    single<AppDatastore> { UserAppDatastoreProvider.instance }
-    // Platform-agnostic hand-off for a gallery deep-link slug. Platform entry points
-    // (wasmJs main.kt / Android MainActivity) push the parsed slug; App.kt observes + handles it.
-    single { PendingGalleryDeepLink() }
-    // Gate for the one-time initial upload step of the sync pipeline.
-    // Interface lives in :feature:checklist; impl is here so the feature module
-    // stays free of any DataStore dependency (same boundary as FirestoreSyncDataSource).
-    single<InitialUploadGate> { InitialUploadGateImpl(get<AppDatastore>()) }
-    single { CsatManager(get()) }
-    // Real-time listener on users/{userId} so AI credits / premium stay live and
-    // shared across web/Android (server deducts credits per AI call; without this
-    // each device only saw its own cached balance). Started from App.kt.
-    single {
-        UserCreditsSync(
-            appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            userDataRepository = get(),
-            firestoreSyncDataSource = get(),
-            authRepository = get(),
-            logger = get(),
-        )
-    }
     viewModelOf(::AppViewModel)
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }

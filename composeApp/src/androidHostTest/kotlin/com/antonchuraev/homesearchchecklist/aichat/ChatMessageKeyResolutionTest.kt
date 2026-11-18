@@ -39,7 +39,8 @@ class ChatMessageKeyResolutionTest {
             "feature/aichat/impl/presentation/ChatViewModel.kt",
     )
     private val dispatcherSource = source(
-        "composeApp/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/aichat/ToolCallDispatcherImpl.kt",
+        // Moved to :shared in step 3.1b (package unchanged).
+        "shared/src/appMain/kotlin/com/antonchuraev/homesearchchecklist/aichat/ToolCallDispatcherImpl.kt",
     )
     private val appSource = source("composeApp/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/App.kt")
     private val chatRouteSource = source(

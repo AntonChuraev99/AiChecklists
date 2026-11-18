@@ -18,6 +18,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
+import com.antonchuraev.homesearchchecklist.feature.sharing.domain.formatter.ChecklistFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,7 +30,11 @@ val checklistFeatureModule = module {
         // Resolved first on purpose: the database is built only once the attachment storage is
         // resolvable (same contract the database had before it became a Koin definition).
         get<AttachmentStoragePort>()
-        createChecklistDatabase(logger = get<AppLogger>())
+        createChecklistDatabase(
+            logger = get<AppLogger>(),
+            // Bound only on `js` (:shared); null everywhere else, which keeps the builder's driver.
+            driverPort = getOrNull<ChecklistDatabaseDriverPort>(),
+        )
     }
     single<ChecklistRepository> {
         createChecklistRepository(
@@ -44,6 +49,9 @@ val checklistFeatureModule = module {
     // use case itself is idempotent, so there is nothing worth keeping alive between screens.
     factory { EnsureInboxUseCase(repository = get(), analytics = get(), logger = get()) }
     single<SmartDateParser> { SmartDateParserImpl(get()) }
+    // Plain-text export of a checklist (feature/sharing's ShareViewModel). Pure formatting over the
+    // checklist models, so it lives with them; moved here from sharingFeatureModule (3.1b).
+    single { ChecklistFormatter() }
     single<ChatHistoryDao> { get<ChecklistDatabase>().chatHistoryDao() }
     single<AgentTranscriptDao> { get<ChecklistDatabase>().agentTranscriptDao() }
     // DAOs exposed as first-class DI definitions so non-repository consumers can

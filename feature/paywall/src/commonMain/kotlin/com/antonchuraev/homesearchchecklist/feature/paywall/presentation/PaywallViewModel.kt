@@ -16,7 +16,7 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKe
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.ConversionEventHelper
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.getDeviceCountry
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.getPlayStoreVersion
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.PlayStoreVersionProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallErrorCode
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallException
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.isRetryableCatalogError
@@ -83,6 +83,9 @@ class PaywallViewModel(
     // through Compose Resources; a plain JVM host test cannot (`Resources.getSystem not mocked`),
     // which used to make every path that ends in a user-visible message untestable.
     private val resolveString: suspend (StringResource) -> String = { getString(it) },
+    // Play Store versionName for the purchase events (Android only). Bound per platform in
+    // paywallDataModule; the default (no Play Store) is what pure-VM tests have always observed.
+    private val playStoreVersionProvider: PlayStoreVersionProvider = PlayStoreVersionProvider { null },
 ) : AppViewModel<PaywallState, PaywallIntent, Nothing>() {
 
     private val source: String = sourceOverride
@@ -228,7 +231,7 @@ class PaywallViewModel(
             put(AnalyticsParams.CONFIGURED_OFFER, configuredOffer)
             put("default_plan", resolvedPlan.name.lowercase())
             getDeviceCountry()?.let { put("country", it) }
-            getPlayStoreVersion()?.let { put("play_store_version", it) }
+            playStoreVersionProvider.playStoreVersion()?.let { put("play_store_version", it) }
         }
         analyticsTracker.event("paywall_opened", impressionParams)
         analyticsTracker.event(AnalyticsEvents.Paywall.SHOWN, impressionParams)
@@ -372,7 +375,7 @@ class PaywallViewModel(
                     analyticsContext = PurchaseAnalyticsContext(
                         country = getDeviceCountry(),
                         appVersion = "",  // Amplitude SDK auto-attaches app_version from manifest
-                        playStoreVersion = getPlayStoreVersion(),
+                        playStoreVersion = playStoreVersionProvider.playStoreVersion(),
                         billingClientReady = true,
                         offeringId = offering?.id,
                         packageCount = products.size,
@@ -456,7 +459,7 @@ class PaywallViewModel(
                     analyticsContext = PurchaseAnalyticsContext(
                         country = getDeviceCountry(),
                         appVersion = "",
-                        playStoreVersion = getPlayStoreVersion(),
+                        playStoreVersion = playStoreVersionProvider.playStoreVersion(),
                         billingClientReady = billingWasReady,
                         offeringId = null,
                         packageCount = 0,
