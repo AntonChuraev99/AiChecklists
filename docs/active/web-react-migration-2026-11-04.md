@@ -178,14 +178,14 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Branch state (2026-11-18).** The spike is committed on `worktree-web-react-redesign` (commit `66d81ae9`, gate passed with one warning: merging into `master` triggers the production web deploy). By the owner's decision the branch is NOT merged into `master` yet: step 3.1 continues in this same branch and worktree. The local commits were not pushed to `origin` on 2026-11-18.
+**Branch state (end of 2026-11-18).** `worktree-web-react-redesign` carries spike 3.0 (`66d81ae9`), its handoff (`770e2735`), step 3.1a (`e753b327`, full task gate passed) and the 3.1a smoke record (`4a9bd8f9`). By the owner's decision the branch is NOT merged into `master`: merging triggers the production web deploy, and the migration continues in this same branch and worktree. None of these commits is pushed to `origin`. The branch contained every `master` commit on 2026-11-18; at the start of the next session run `git fetch origin master` and merge `master` in if it moved.
 
 **Done: 3.1a** (section "Step 3.1 slices" and the 2026-11-18 iterations): the `srcDir` trick is gone, `AppViewModel` lives in `:core:common:mvi`, and the Room singleton no longer reads `KoinPlatform`.
 
 **Next step: 3.1b** — the other features and the `:shared` Koin graph, in the order and with the blockers listed under "Step 3.1 slices". Open inputs:
 - On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
 - The `js` attachment actuals in `core/common/api/src/jsMain` are stubs (`PlatformCapabilities.attachmentsSupported = false`); real ports come in 3.3.
-- Step 3.1 changes the Android app, so each slice ends with a device smoke. 3.1a passed it on 2026-11-18 (iteration above); 3.1b needs its own, including the home-screen widget and a firing reminder.
+- Step 3.1 changes the Android app, so each slice ends with a device smoke. 3.1a passed it on 2026-11-18 (Iterations below); 3.1b needs its own, including the home-screen widget and a firing reminder.
 - `feature:home` `CaptureDockShoulderTest` has two failing cases (pixel assertions on the Inbox capture dock) that fail identically on a clean checkout of `770e2735`, before 3.1a; they are not part of this migration.
 
 **Re-running the spike page** (OPFS is per origin, the SAH pool allows one tab):
@@ -193,6 +193,11 @@ Findings for the next steps:
 2. `npm --prefix web install` (first run only)
 3. Stop the wasm dev server and close any wasm app tab on `localhost:9090`.
 4. `npm --prefix web run dev` → `http://localhost:9090/` (port pinned with `strictPort` in `web/vite.config.ts`).
+
+**Traps met in this worktree (2026-11-18):**
+- A leftover Vite server binds `[::1]:9090` while the wasm webpack server binds `[::]:9090`, so both start and `localhost` reaches Vite: the page title reads "Gisti web spike" instead of the app. Check the listeners with `Get-NetTCPConnection -LocalPort 9090 -State Listen` and stop the stale one.
+- `ast-index` in this worktree answers from the main checkout's index and does not see the branch (moved files show their old paths); search branch symbols with `Grep`.
+- In Git Bash, `adb pull /sdcard/...` gets the path rewritten to a Windows path; write `//sdcard/...`.
 
 ## Iterations
 
