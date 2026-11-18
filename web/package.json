@@ -4,16 +4,38 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "gen": "node scripts/gen-tokens.mjs && node scripts/gen-i18n.mjs",
+    "predev": "npm run gen",
     "dev": "vite",
+    "prebuild": "npm run gen",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "pretypecheck": "npm run gen",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "pretest": "npm run gen",
+    "test": "vitest run",
+    "pretest:visual": "npm run gen",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots"
   },
   "dependencies": {
-    "@sqlite.org/sqlite-wasm": "3.54.1-build1"
+    "@base-ui/react": "1.9.0",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "@tanstack/react-router": "1.170.46",
+    "cmdk": "1.1.1",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "4.3.4",
+    "@types/node": "24.19.2",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.2.1",
+    "tailwindcss": "4.3.4",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
   }
 }

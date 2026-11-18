@@ -2,19 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gisti web spike</title>
-    <style>
-      body { font-family: system-ui, sans-serif; margin: 0 16px; background: #fff; color: #111; }
-      li { padding: 4px 0; }
-      .inbox { font-size: 12px; padding: 1px 6px; border-radius: 8px; background: #e6eefc; margin-left: 6px; }
-      #status { color: #666; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Gisti</title>
+    <script>
+      // Pre-paint theme: same rule as ThemeProvider (src/app/providers/ThemeProvider.tsx).
+      // Sets .dark / .light on <html> before the first frame, so there is no light flash in dark.
+      (function () {
+        var pref = null;
+        try {
+          pref = window.localStorage.getItem('gisti_web_theme');
+        } catch (e) {}
+        var dark =
+          pref === 'dark' ||
+          (pref !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
+      })();
+    </script>
   </head>
   <body>
-    <h1>Checklists</h1>
-    <p id="status">Opening database...</p>
-    <ul id="list"></ul>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

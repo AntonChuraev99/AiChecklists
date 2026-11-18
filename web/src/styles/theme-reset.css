@@ -1,0 +1,7 @@
+/* Drop Tailwind's default palette and breakpoints BEFORE the generated tokens map ours in:
+   components may only use the semantic Gisti colours (bg-surface-card, text-on-surface-variant, …)
+   and the DESIGN_SPEC §2 breakpoints, never a raw palette class such as bg-blue-500. */
+@theme {
+  --color-*: initial;
+  --breakpoint-*: initial;
+}

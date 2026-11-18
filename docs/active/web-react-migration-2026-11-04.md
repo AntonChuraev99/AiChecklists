@@ -73,7 +73,7 @@ Design decisions (owner, 2026-11-18):
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
-| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike passed 2026-11-18; 3.1a done 2026-11-18; next 3.1b |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; web scaffold (3.3) WIP; next 3.2 |
 | 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
 
 ## Phase 2 — answers
@@ -178,11 +178,17 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Branch state (end of 2026-11-18).** `worktree-web-react-redesign` carries spike 3.0 (`66d81ae9`), its handoff (`770e2735`), step 3.1a (`e753b327`, full task gate passed) and the 3.1a smoke record (`4a9bd8f9`). By the owner's decision the branch is NOT merged into `master`: merging triggers the production web deploy, and the migration continues in this same branch and worktree. None of these commits is pushed to `origin`. The branch contained every `master` commit on 2026-11-18; at the start of the next session run `git fetch origin master` and merge `master` in if it moved.
+**Branch state (paused by the owner, 2026-11-18).** Commits: spike 3.0 (`66d81ae9`), 3.1a (`e753b327`), 3.1b (`0e131bf6`, full task gate READY: both review axes clean, smoke on Pixel 9 + emulator). Nothing is pushed. `master` had not moved on 2026-11-18; at the start of the next session run `git fetch origin master` and merge it in if it moved.
 
-**Done: 3.1a** (section "Step 3.1 slices" and the 2026-11-18 iterations): the `srcDir` trick is gone, `AppViewModel` lives in `:core:common:mvi`, and the Room singleton no longer reads `KoinPlatform`.
+**Owner decisions for the rest of the run (2026-11-18):** do all remaining steps in one go; Claude drives the device smoke itself (on the emulator `Pixel_9` — the owner asked to move off the phone); the branch may be pushed for a preview deploy (3.3 exit check); cutover (phase 4, merge into `master` = production web deploy) is approved after a green 3.4.
 
-**Next step: 3.1b** — the other features and the `:shared` Koin graph, in the order and with the blockers listed under "Step 3.1 slices". Open inputs:
+**Work in progress at the pause (committed as a WIP checkpoint right after `0e131bf6`, unverified):**
+- `web/**` (51 source files) and 11 EN `web_*` strings in `core/designsystem` `strings.xml` — the 3.3 web scaffold by react-ui-expert, stopped before its exit checks (it was about to run `typecheck`). Brief: TanStack Router 1.170.46, Base UI 1.9.0 + cmdk 1.1.1, Tailwind 4.3.4, `GistiStore` contract (`web/src/data/contract.ts`) + deterministic mock store, token and i18n generators, Vitest 5.1.0 + Playwright 1.64.1. Resume: finish it, run `npm --prefix web run build`, `typecheck`, the tests and the screenshot smoke, review the added strings.
+- No Kotlin changes: the 3.2 run (core-expert, sub-steps 3.2a limit gates + 3.2b reminder scheduling) was stopped while still reading code.
+
+**Next steps:** finish the web scaffold → 3.2a/b (core-expert) → 3.2c session coordinator + 3.2d chat typed previews (feature-expert) → 3.2 gate + emulator smoke → 3.3 Kotlin side (`js` targets on the data modules, the six `js` actuals, ports, facade) → 3.4 screens → cutover. When committing while `web/` is dirty, commit with a pathspec (`git commit -- . ':(exclude)web' …`) — the scaffold agent stages its own files.
+
+Open inputs from 3.1b:
 - On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
 - The `js` attachment actuals in `core/common/api/src/jsMain` are stubs (`PlatformCapabilities.attachmentsSupported = false`); real ports come in 3.3.
 - Step 3.1 changes the Android app, so each slice ends with a device smoke. 3.1a passed it on 2026-11-18 (Iterations below); 3.1b needs its own, including the home-screen widget and a firing reminder.
@@ -290,3 +296,9 @@ Findings for the next steps:
 - 2026-11-18 — the usage limit paused the 3.1b task gate and the web scaffold agent; both resumed
   from their saved state once the limit reset. The 3.1b diff is reviewed on its own paths
   (`git diff --cached -M 57dc12cf -- . ':(exclude)web'`), separately from the web scaffold.
+- 2026-11-18 — 3.1b task gate (full): Standards and Spec review clean (Koin load order checked
+  against koin-core 4.2.2 `flatten`: the platform `AppLogger` still overrides the common one; no
+  duplicate singletons; `PlayStoreVersionProvider` is passed in production). Committed as
+  `0e131bf6`. 3.2a/b started with core-expert.
+- 2026-11-18 — owner paused the run: both agents stopped (3.2 had written nothing yet); the web
+  scaffold committed as a WIP checkpoint; resume point in "Next session — resume here".
