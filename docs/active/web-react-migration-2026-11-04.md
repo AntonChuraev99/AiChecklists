@@ -154,6 +154,23 @@ Findings for the next steps:
 - `npm audit` reports a high-severity ReDoS in `picomatch` under Vite (dev dependency only); the forced fix would downgrade Vite to 6.2.7, so it is left as is.
 - Until 3.1, `:shared` compiles the `feature:checklist` `data/` and `domain/` sources a second time; a change there that adds a dependency without a `js` variant breaks only `:shared:compileKotlinJs`.
 
+## Next session — resume here
+
+**Branch state (2026-11-18).** The spike is committed on `worktree-web-react-redesign` (commit `66d81ae9`, gate passed with one warning: merging into `master` triggers the production web deploy). By the owner's decision the branch is NOT merged into `master` yet: step 3.1 continues in this same branch and worktree. The local commits were not pushed to `origin` on 2026-11-18.
+
+**Next step: 3.1 module split** (agents and exit check in the Phase 3 plan table). Inputs from the spike:
+- `shared/build.gradle.kts` reads `feature/checklist/src/commonMain/kotlin` through `kotlin.srcDir` with an include filter for `data/**` and `domain/**`. 3.1 moves that code into a Compose-free module and replaces the source-directory reference with a project dependency.
+- `core:common:api` commonMain depends on `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` because `AppViewModel` lives there; moving `AppViewModel` (already in the 3.1 row) takes Compose off the shared path.
+- On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. The `:shared` Koin graph must take the Worker as a port (ADR §4), and the Room singleton must stop reading the global `KoinPlatform` (blocker listed above).
+- The `js` attachment actuals in `core/common/api/src/jsMain` are stubs (`PlatformCapabilities.attachmentsSupported = false`); real ports come in 3.3.
+- 3.1 changes the Android app: its exit check needs a device smoke, which the owner runs.
+
+**Re-running the spike page** (OPFS is per origin, the SAH pool allows one tab):
+1. `./gradlew :shared:jsBrowserProductionLibraryDistribution`
+2. `npm --prefix web install` (first run only)
+3. Stop the wasm dev server and close any wasm app tab on `localhost:9090`.
+4. `npm --prefix web run dev` → `http://localhost:9090/` (port pinned with `strictPort` in `web/vite.config.ts`).
+
 ## Iterations
 
 - 2026-11-04 — worktree created; knowledge scan done; design canvas started with the Gisti
@@ -185,3 +202,7 @@ Findings for the next steps:
 - 2026-11-18 — spike 3.0, wasmjs-expert: a bare Vite + TypeScript page in `web/` creates the
   same `sqlite-wasm-worker/worker.js` on the TypeScript side and reads the wasm app's OPFS
   database on the same origin; criteria 1–4 pass, size measured (result above). Next: step 3.1.
+- 2026-11-18 — task gate (full): diff review found two Spec gaps, both fixed: `web/` was not
+  pinned to port 9090 (another origin opens an empty database), and the notes contradicted the
+  Phase 2 answer on native `suspend` export (the Phase 2 answer stands). Committed as `66d81ae9`.
+- 2026-11-18 — owner: no merge into `master` now; step 3.1 continues in this branch.
