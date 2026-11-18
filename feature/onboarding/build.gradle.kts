@@ -42,6 +42,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.core.navigation.api)
             implementation(projects.core.common.api)
+            implementation(projects.core.common.mvi)
             implementation(projects.core.designsystem)
             implementation(projects.feature.user)
             implementation(projects.feature.checklist)

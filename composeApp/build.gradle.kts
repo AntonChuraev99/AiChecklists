@@ -109,6 +109,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(projects.core.common.api)
+            implementation(projects.core.common.mvi)
             implementation(projects.core.common.impl)
             implementation(projects.core.filepicker.api)
             implementation(projects.core.datastore.api)

@@ -32,6 +32,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.core.common.api)
+            implementation(projects.core.common.mvi)
             implementation(projects.core.designsystem)
             implementation(projects.core.navigation.api)
             implementation(projects.feature.paywall)

@@ -66,11 +66,12 @@ internal const val CHECKLIST_ROW_TAG = "ChecklistRepository"
  * - `viewMode` / `repeatRule` go through the existing null-safe converters ([ChecklistItemConverters]
  *   / [ReminderConverters]), which already fall back to a default on a parse failure.
  *
- * Top-level `internal` (not a private member of the repository) so it is unit-testable off-device
- * with a directly constructed [ChecklistRow] — the NULL-column path is otherwise masked on the JVM
- * host, where the bundled SQLite driver coerces a NULL TEXT cell to `""`.
+ * Top-level (not a private member of the repository) so it is unit-testable off-device with a
+ * directly constructed [ChecklistRow] — the NULL-column path is otherwise masked on the JVM host,
+ * where the bundled SQLite driver coerces a NULL TEXT cell to `""`. Public because the React web
+ * app's data library (:shared, a separate module) maps rows through the same recovery.
  */
-internal fun ChecklistRow.toChecklistSafe(
+fun ChecklistRow.toChecklistSafe(
     itemConverters: ChecklistItemConverters,
     reminderConverters: ReminderConverters,
     logger: AppLogger,

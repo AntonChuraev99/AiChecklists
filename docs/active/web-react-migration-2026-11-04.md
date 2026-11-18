@@ -73,7 +73,7 @@ Design decisions (owner, 2026-11-18):
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
-| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike passed 2026-11-18; next 3.1 |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike passed 2026-11-18; 3.1a done 2026-11-18; next 3.1b |
 | 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
 
 ## Phase 2 — answers
@@ -107,8 +107,8 @@ They live in ViewModels today; each becomes one shared use case that Android cal
 
 Other blockers for a Compose-free package: `TemplatesRepositoryImpl` reads a Compose resource;
 `ChatDateFormatterImpl` and `ToolCallPreviewRenderer` put `Res` strings on the chat tool-execution
-path; `AppViewModel` in `core:common:api` pulls in lifecycle; the Room database singleton reads the
-global `KoinPlatform`.
+path. Closed in 3.1a: `AppViewModel` pulling lifecycle into `core:common:api`, and the Room
+database singleton reading the global `KoinPlatform`.
 
 ## Phase 3 plan
 
@@ -120,6 +120,28 @@ global `KoinPlatform`.
 | 3.3 Web scaffold | `js` target on the shared modules, port implementations, facade; a Vite + React 19 + TypeScript + Tailwind 4 app (router and other libraries picked after a WebSearch); TypeScript ports ported from `init.js.template`; token and i18n generators | wasmjs-expert, react-ui-expert | A preview deploy signs in and lists real data |
 | 3.4 Screens | DESIGN_SPEC order: shell + Inbox → Project + details → chat + ⌘K → Create with AI → Upgrade (Android-only checkout, D5: first rework the dialog with `@design-expert` and check that an Android purchase shows as Premium for the same signed-in user on the web) → Today, Calendar, Projects, Templates, Settings, Updates, sign-in, mobile web | react-ui-expert | Playwright screenshot matrix (DESIGN_SPEC §12) |
 | 4. Cutover | Preview soak, assets switch, deep-link redirect, removal of the `wasmJs` target and the Compose web code | — | Prod smoke; rollback = revert |
+
+### Step 3.1 slices (2026-11-18)
+
+Step 3.1 is cut into two slices. Each slice ends with the Android and wasm builds and all host tests green; the owner's device smoke closes the step.
+
+| Slice | Content |
+|---|---|
+| 3.1a | `:feature:checklist:data` takes the checklist `data/`, `domain/`, the data Koin module and the Room schemas; `:shared` depends on it instead of compiling its sources; the Room singleton gets its logger from Koin; `AppViewModel` moves to `:core:common:mvi` |
+| 3.1b | The other features in dependency order, then the `:shared` Koin graph (inventory below) |
+
+Package names stay unchanged in both slices, so no consumer import changes. This includes `AppViewModel`, which keeps the `core.common.api` package inside `:core:common:mvi`. Renaming it would edit 49 files on a long-lived branch, and every `master` merge would then conflict and break new ViewModels coming from `master`.
+
+3.1b inventory (2026-11-18):
+- Already Compose-free, nothing to move: `feature:user`, `feature:aichat:api`, every `core/*` module. `feature:user` still depends on `core:datastore:impl`.
+- Order: user → paywall → create, analyze, aichat. Create's domain uses paywall's domain, paywall uses user, aichat uses the checklist DAOs.
+- `feature:paywall` → `:feature:paywall:data`. RevenueCat and Play Billing stay in the mobile source sets. `createPaywallRepository` (`PaywallRepositoryFactory.kt` in `feature/paywall/src/mobileMain`), `BillingPreCheckFactory.android.kt` and `PurchaseAnalyticsCollector.android.kt` read `GlobalContext` — the same blocker as the Room singleton. `PremiumEntryPoint` stays in the UI module because it uses Navigation 3 types from `core:navigation:api`.
+- `feature:create` → `:feature:create:data`. `TemplatesRepositoryImpl` reads `files/templates.json` through Compose `Res.readBytes`; it gets a byte-source port that the UI module implements.
+- `feature:analyze` and `feature:updatefeed` → data modules; `UpdateFeedDeepLinkHandler` stays in the UI module (Navigation 3). In `feature:sharing` only `ChecklistFormatter` is data; in `feature:voicecall` only `VoiceSessionGatewayImpl`.
+- `feature:aichat:impl` → `:feature:aichat:data` (Ktor services, repositories, agent, the parked Layer 1 parser). `ChatDateFormatterImpl` and `ToolCallPreviewRenderer` use `Res` strings and stay in the UI module until 3.2 replaces them with typed previews (ADR §3).
+- Clean `composeApp` data code — `sync`, the activation applier, `CsatManager`, `deeplink`, `ToolCallDispatcherImpl`, the data bindings of `AppModule.kt` and `aiChatDispatcherModule` (`AiChatDispatcherModule.kt`) — moves into `:shared`. `:shared` then gains Android and iOS targets and becomes the single data Koin graph. Platform bindings (`FirestoreSyncDataSource`, `AnalyticsTracker`, attachment ports) stay in the platform modules.
+- Every Koin module that mixes `viewModel` / `viewModelOf` with data bindings is split; the ViewModel lines stay in the UI module.
+- Left for 3.3: `js` actuals for the six wasm-only interop files (`AppDatastore`, Remote Config factory, Google auth provider, device id, file reader, audio bytes) and the `ktor-client-js` engine.
 
 ### Spike 3.0 — result (2026-11-18): gate passed
 
@@ -152,18 +174,19 @@ Findings for the next steps:
 - Not verified: `subscribeChecklists` re-emitting after a write, because the facade has no write method and a second tab on the same origin cannot hold the SAH pool. It is checked when 3.3 adds the first write.
 - `subscribeChecklists` only logs a flow error; the real facade in 3.3 needs an error callback so the UI can tell the user.
 - `npm audit` reports a high-severity ReDoS in `picomatch` under Vite (dev dependency only); the forced fix would downgrade Vite to 6.2.7, so it is left as is.
-- Until 3.1, `:shared` compiles the `feature:checklist` `data/` and `domain/` sources a second time; a change there that adds a dependency without a `js` variant breaks only `:shared:compileKotlinJs`.
+- Resolved in 3.1a: `:shared` no longer compiles the checklist sources a second time; it depends on `:feature:checklist:data`, which has its own `js` target, so a dependency without a `js` variant now breaks that module's own build.
 
 ## Next session — resume here
 
 **Branch state (2026-11-18).** The spike is committed on `worktree-web-react-redesign` (commit `66d81ae9`, gate passed with one warning: merging into `master` triggers the production web deploy). By the owner's decision the branch is NOT merged into `master` yet: step 3.1 continues in this same branch and worktree. The local commits were not pushed to `origin` on 2026-11-18.
 
-**Next step: 3.1 module split** (agents and exit check in the Phase 3 plan table). Inputs from the spike:
-- `shared/build.gradle.kts` reads `feature/checklist/src/commonMain/kotlin` through `kotlin.srcDir` with an include filter for `data/**` and `domain/**`. 3.1 moves that code into a Compose-free module and replaces the source-directory reference with a project dependency.
-- `core:common:api` commonMain depends on `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` because `AppViewModel` lives there; moving `AppViewModel` (already in the 3.1 row) takes Compose off the shared path.
-- On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. The `:shared` Koin graph must take the Worker as a port (ADR §4), and the Room singleton must stop reading the global `KoinPlatform` (blocker listed above).
+**Done: 3.1a** (section "Step 3.1 slices" and the 2026-11-18 iterations): the `srcDir` trick is gone, `AppViewModel` lives in `:core:common:mvi`, and the Room singleton no longer reads `KoinPlatform`.
+
+**Next step: 3.1b** — the other features and the `:shared` Koin graph, in the order and with the blockers listed under "Step 3.1 slices". Open inputs:
+- On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
 - The `js` attachment actuals in `core/common/api/src/jsMain` are stubs (`PlatformCapabilities.attachmentsSupported = false`); real ports come in 3.3.
-- 3.1 changes the Android app: its exit check needs a device smoke, which the owner runs.
+- Step 3.1 changes the Android app: its exit check needs a device smoke, which the owner runs (start, Inbox, a checklist, the AI chat, the home-screen widget, a reminder).
+- `feature:home` `CaptureDockShoulderTest` has two failing cases (pixel assertions on the Inbox capture dock) that fail identically on a clean checkout of `770e2735`, before 3.1a; they are not part of this migration.
 
 **Re-running the spike page** (OPFS is per origin, the SAH pool allows one tab):
 1. `./gradlew :shared:jsBrowserProductionLibraryDistribution`
@@ -206,3 +229,25 @@ Findings for the next steps:
   pinned to port 9090 (another origin opens an empty database), and the notes contradicted the
   Phase 2 answer on native `suspend` export (the Phase 2 answer stands). Committed as `66d81ae9`.
 - 2026-11-18 — owner: no merge into `master` now; step 3.1 continues in this branch.
+- 2026-11-18 — step 3.1 cut into slices 3.1a and 3.1b; an Explore pass inventoried the other
+  features (section "Step 3.1 slices").
+- 2026-11-18 — 3.1a, android-platform-expert: `:feature:checklist:data` (android, iOS, wasmJs,
+  js; Room KSP on all five) takes the checklist `data/`, `domain/`, both Koin data modules, their
+  tests and the Room schemas. Everything moved with `git mv`, packages unchanged. `feature:checklist`
+  keeps `ui/` and re-exports the data module through `api`, so its 12 consumers build unchanged.
+  `:shared` depends on the module instead of compiling its sources. The Room database is now a Koin
+  `single` with `AppLogger` injected; the global lazy that read `KoinPlatform` is gone. That holds
+  one database per process because production starts one Koin application per process (`startKoin`
+  behind a `GlobalContext` check, no component in its own process). `AppViewModel` moved to
+  `:core:common:mvi` on the JetBrains `lifecycle-viewmodel`. `core:common:api` dropped both
+  lifecycle-compose artifacts and declares `core-ktx` `compileOnly`, because `toUri()` and
+  `FileProvider` used to come through them. Two source edits beyond build files: `toChecklistSafe`
+  became public for the facade, and `ChipDisplayFormatter` copies `timeMinutes` into a local `val`
+  (no smart cast across modules). Checks: Android debug assemble, wasm distribution (the worker sync
+  task now runs from the new module), `:shared` library + `vite build` + `tsc`, schema files
+  unchanged. Host tests: 3167, two failing in `feature:home` `CaptureDockShoulderTest`; the same two
+  fail with the same pixel values on a clean checkout of `770e2735`, so they predate the split. iOS
+  not compiled (Windows host).
+- 2026-11-18 — 3.1a runtime check: the wasm dev server on :9090 booted Inbox through the new Koin
+  graph and opened the existing OPFS database with the spike's checklists; no Koin or Room error in
+  the console. The Android device smoke is still open (owner).

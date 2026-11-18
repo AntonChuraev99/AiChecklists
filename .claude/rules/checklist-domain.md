@@ -51,4 +51,4 @@ Per-entity preferences (`separateCompleted`, `autoDeleteCompleted`, `position`) 
 
 ## Database
 
-Room 3.0 with KSP across all targets. Database classes in `feature:checklist`. Platform `DatabaseBuilder` via expect/actual. Web uses `WebWorkerSQLiteDriver` over OPFS (survives reload); Android/iOS use bundled SQLite driver.
+Room 3.0 with KSP across all targets. Database classes, repositories, sync and the data Koin module live in the Compose-free `feature:checklist:data` (same packages); `feature:checklist` keeps only the Compose `ui/` and re-exports the data module. Platform `DatabaseBuilder` via expect/actual. Web uses `WebWorkerSQLiteDriver` over OPFS (survives reload); Android/iOS use bundled SQLite driver.

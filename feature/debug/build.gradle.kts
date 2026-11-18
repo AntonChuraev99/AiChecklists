@@ -30,6 +30,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.core.common.api)
+            implementation(projects.core.common.mvi)
             implementation(projects.core.navigation.api)
             implementation(projects.core.designsystem)
             // Debug-only nav A/B arm override: writes the persisted arm that NavExperimentResolver

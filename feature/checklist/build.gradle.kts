@@ -7,9 +7,11 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.jetbrains.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room3)
 }
+
+// Compose UI of the checklist feature (reminder sheet, formatters, smart-add chips). The data +
+// domain layer, the Room database and the Koin module live in :feature:checklist:data and are
+// re-exported with `api`, so every consumer of :feature:checklist keeps compiling unchanged.
 
 kotlin {
     android {
@@ -33,6 +35,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(projects.feature.checklist.data)
+
             implementation(projects.core.common.api)
             implementation(projects.core.auth.api)
             implementation(projects.core.designsystem)
@@ -48,74 +52,10 @@ kotlin {
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
             implementation(compose.components.resources)
-
-            // Room 3.0 runtime — supports all KMP targets (Android, iOS, wasmJs)
-            implementation(libs.room3.runtime)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
-        getByName("androidHostTest").dependencies {
-            // Desktop-JVM SQLite natives so BundledSQLiteDriver loads in host tests.
-            // The android sqlite-bundled artifact ships only Android-ELF .so (UnsatisfiedLinkError
-            // on a desktop JVM). The -jvm variant carries Windows/Linux/macOS natives.
-            implementation("androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite3.get()}")
-        }
-
-        androidMain.dependencies {
-            implementation(libs.sqlite3.bundled)
-        }
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.sqlite3.bundled)
-            }
-        }
-        iosArm64Main {
-            dependsOn(iosMain)
-        }
-        iosSimulatorArm64Main {
-            dependsOn(iosMain)
-        }
-        wasmJsMain.dependencies {
-            // WebWorkerSQLiteDriver for OPFS persistence on web
-            implementation(libs.sqlite3.web)
-            implementation(npm("sqlite-wasm-worker", rootProject.layout.projectDirectory.dir("sqlite-wasm-worker").asFile))
-        }
     }
-}
-
-dependencies {
-    // KSP for Room 3.0 — all targets including wasmJs
-    add("kspAndroid", libs.room3.compiler)
-    add("kspIosArm64", libs.room3.compiler)
-    add("kspIosSimulatorArm64", libs.room3.compiler)
-    add("kspWasmJs", libs.room3.compiler)
-}
-
-// Sync sqlite-wasm-worker sources into webpack node_modules.
-// npm() copies on initial install but never re-syncs — edits to worker.js
-// are silently ignored without this task.
-val syncSqliteWasmWorker = tasks.register<Copy>("syncSqliteWasmWorker") {
-    group = "build"
-    from(rootProject.layout.projectDirectory.dir("sqlite-wasm-worker")) {
-        include("worker.js", "package.json")
-    }
-    into(rootProject.layout.buildDirectory.dir("wasm/node_modules/sqlite-wasm-worker"))
-}
-
-rootProject.allprojects.forEach { project ->
-    project.tasks.matching { task ->
-        task.name.startsWith("wasmJsBrowser") || task.name == "wasmJsBrowserDevelopmentRun"
-    }.configureEach {
-        dependsOn(syncSqliteWasmWorker)
-    }
-}
-syncSqliteWasmWorker.configure {
-    mustRunAfter(rootProject.tasks.matching { it.name == "kotlinNpmInstall" })
-}
-
-room3 {
-    schemaDirectory(layout.projectDirectory.dir("schemas"))
 }

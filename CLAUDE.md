@@ -78,13 +78,13 @@ This **overrides** the global "do it yourself via tools" autonomy rule for the p
 composeApp/  commonMain (activation, csat, appupdate, deeplink, mcp, aichat/ToolCallDispatcher, sync)
              androidMain (widget, retention/push, notifications, AlarmManager, calendar, attribution, ProcessText, review)
              iosMain (built, not released) · wasmJsMain (Firebase JS, OPFS driver, pickers; init.js.template)
-core/        common(api|impl) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)
-feature/     aichat(api|impl) · analyze · checklist · create · debug · home · onboarding · paywall · settings · sharing · splash · updatefeed · user
+core/        common(api|impl|mvi) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)
+feature/     aichat(api|impl) · analyze · checklist(+data: Compose-free Room/repos/sync) · create · debug · home · onboarding · paywall · settings · sharing · splash · updatefeed · user
 ```
 Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudflare Worker) · `landing/` + `landing-src/` (SEO site) · `data/checklists/` (81 gallery JSONs) · `hosting/` · `e2e/` + `playwright/`.
 
 - **API/impl split:** core modules expose interfaces in `api`, impls in `impl`. Reference modules as `projects.core.common.api`.
-- **MVI:** ViewModels extend `AppViewModel<State, Intent, SideEffect>` (`core:common:api`). Files: `*ScreenContract.kt` (State/Intent sealed), `*ViewModel.kt` (`onIntent()`), `*Screen.kt` (observes `screenState`, calls `sendIntent()`).
+- **MVI:** ViewModels extend `AppViewModel<State, Intent, SideEffect>` (module `core:common:mvi`, package still `core.common.api`). Files: `*ScreenContract.kt` (State/Intent sealed), `*ViewModel.kt` (`onIntent()`), `*Screen.kt` (observes `screenState`, calls `sendIntent()`).
 - **DI:** Koin; each module has its own module, aggregated in `appModule`; ViewModels via `koinViewModel()`.
 - **expect/actual:** logging, database, file pickers, audio, build config (`AppBuildConfig`), reminders, in-app review.
 - **StateFlow** for all reactive state. Navigation 3 (no `NavController`) — see rule `adaptive-navigation`.

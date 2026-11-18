@@ -10,6 +10,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistI
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistRow
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ReminderConverters
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toChecklistSafe
+import com.antonchuraev.homesearchchecklist.feature.checklist.di.CHECKLIST_DATABASE_NAME
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -48,7 +49,7 @@ class GistiChecklistStore(worker: Worker) {
     private val reminderConverters = ReminderConverters()
 
     private val db: ChecklistDatabase = ChecklistDatabase.getRoomDatabase(
-        getDatabaseBuilder<ChecklistDatabase>(DATABASE_NAME)
+        getDatabaseBuilder<ChecklistDatabase>(CHECKLIST_DATABASE_NAME)
             .setDriver(WebWorkerSQLiteDriver(worker)),
     )
 
@@ -87,8 +88,6 @@ class GistiChecklistStore(worker: Worker) {
         }.toTypedArray()
 
     private companion object {
-        // Same base name as ChecklistDataModule — getDatabaseBuilder appends ".db".
-        const val DATABASE_NAME = "ChecklistDatabase"
         const val TAG = "GistiChecklistStore"
     }
 }

@@ -61,8 +61,11 @@ fun resolveChipLabel(display: ChipDisplay): String = when (display) {
             DayKey.TOMORROW -> stringResource(Res.string.smart_add_chip_tomorrow)
             DayKey.DAY_AFTER_TOMORROW -> stringResource(Res.string.smart_add_chip_day_after_tomorrow)
         }
-        if (display.timeMinutes != null) {
-            val atTime = stringResource(Res.string.smart_add_chip_at_time, formatTime(display.timeMinutes))
+        // Local copy: ChipDisplay lives in :feature:checklist:data, and a property from another
+        // module cannot be smart-cast.
+        val timeMinutes = display.timeMinutes
+        if (timeMinutes != null) {
+            val atTime = stringResource(Res.string.smart_add_chip_at_time, formatTime(timeMinutes))
             "$dayLabel $atTime"
         } else {
             dayLabel
@@ -71,8 +74,9 @@ fun resolveChipLabel(display: ChipDisplay): String = when (display) {
 
     is ChipDisplay.Weekday -> {
         val dayLabel = resolveWeekdayLabel(display.dayKey)
-        if (display.timeMinutes != null) {
-            val atTime = stringResource(Res.string.smart_add_chip_at_time, formatTime(display.timeMinutes))
+        val timeMinutes = display.timeMinutes
+        if (timeMinutes != null) {
+            val atTime = stringResource(Res.string.smart_add_chip_at_time, formatTime(timeMinutes))
             "$dayLabel $atTime"
         } else {
             dayLabel

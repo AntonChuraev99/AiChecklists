@@ -8,19 +8,21 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.RoomChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.ChecklistRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
-import org.koin.mp.KoinPlatform
 
 /**
- * Room 3.0-backed ChecklistRepository — works on Android, iOS, and wasmJs (OPFS).
+ * Builds the Room 3.0 [ChecklistDatabase] — Android, iOS and wasmJs (OPFS).
  *
- * The lazy is only ever first touched from a Koin definition (see ChecklistFeatureModule), so Koin
- * is started and AppLogger resolvable when the driver-fallback callback runs. The report becomes a
- * Crashlytics non-fatal: it is how we count devices running on OS SQLite (Crashlytics 9775ecb7).
+ * Called from exactly one Koin `single` (see ChecklistFeatureModule), which is what keeps one
+ * database instance per process: production starts a single Koin application per process
+ * (`startKoin` guarded by `GlobalContext.getOrNull()`), and nothing else builds this database.
+ *
+ * The driver-fallback report becomes a Crashlytics non-fatal: it is how we count devices running on
+ * OS SQLite (Crashlytics 9775ecb7).
  */
-private val database: ChecklistDatabase by lazy {
+internal fun createChecklistDatabase(logger: AppLogger): ChecklistDatabase =
     ChecklistDatabase.getRoomDatabase(
-        getDatabaseBuilder<ChecklistDatabase>("ChecklistDatabase") { cause ->
-            KoinPlatform.getKoinOrNull()?.getOrNull<AppLogger>()?.error(
+        getDatabaseBuilder<ChecklistDatabase>(CHECKLIST_DATABASE_NAME) { cause ->
+            logger.error(
                 DATABASE_TAG,
                 "Bundled SQLite (libsqliteJni.so) is not loadable, falling back to OS SQLite " +
                     "(AndroidSQLiteDriver): ${cause.message}",
@@ -28,11 +30,20 @@ private val database: ChecklistDatabase by lazy {
             )
         }
     )
-}
+
+/**
+ * Base name of the checklist database file — `getDatabaseBuilder` appends ".db".
+ *
+ * This is the on-device file name, so every opener MUST use this one constant: Android and iOS
+ * (app storage), the wasm app and the React web app's :shared library (both the same OPFS origin
+ * file). A second copy that drifts opens a different, empty database with no error.
+ */
+const val CHECKLIST_DATABASE_NAME = "ChecklistDatabase"
 
 private const val DATABASE_TAG = "Database"
 
 internal fun createChecklistRepository(
+    database: ChecklistDatabase,
     attachmentStorage: AttachmentStoragePort,
     attachmentCloudStorage: AttachmentCloudStoragePort,
     logger: AppLogger,
@@ -45,13 +56,3 @@ internal fun createChecklistRepository(
         transactionRunner = RoomChecklistTransactionRunner(database),
         logger = logger,
     )
-
-/**
- * Returns the singleton [ChecklistDatabase] instance.
- * Exposed so other feature DI modules (e.g. aiChatFeatureModule) can obtain
- * DAOs from the same database without creating a second connection.
- * [attachmentStorage] is accepted to ensure the database is only built after
- * the storage dependency is ready (mirrors [createChecklistRepository] contract).
- */
-internal fun getChecklistDatabase(@Suppress("UNUSED_PARAMETER") attachmentStorage: AttachmentStoragePort): ChecklistDatabase =
-    database

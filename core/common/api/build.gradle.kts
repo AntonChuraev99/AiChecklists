@@ -37,9 +37,6 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
 
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.androidx.lifecycle.viewmodelCompose)
-
             // Room 3.0 runtime — supports all KMP targets (Android, iOS, wasmJs)
             implementation(libs.room3.runtime)
         }
@@ -58,6 +55,18 @@ kotlin {
 
             // .await() on Play Services Task<T> for Storage put/get/delete (import kotlinx.coroutines.tasks.await).
             implementation(libs.kotlinx.coroutines.play.services)
+
+            // Two androidx.core uses, both of which used to arrive transitively through the
+            // lifecycle-compose artifacts that moved to :core:common:mvi:
+            //  - `String.toUri()` (AttachmentStorage.android.kt) — an inline core-ktx extension,
+            //    compiled into the caller, so no core-ktx class is touched at runtime;
+            //  - `androidx.core.content.FileProvider` (AttachmentOpener.android.kt) — a regular class
+            //    of androidx.core:core, on the compile classpath through core-ktx's transitive dep.
+            // At runtime both rely on the androidx.core the app already ships (resolved by the app's
+            // own graph). compileOnly on purpose: the catalog's core-ktx is newer than the
+            // androidx.core the app resolves today, and an `implementation` here would silently bump
+            // it for the whole app.
+            compileOnly(libs.androidx.core.ktx)
         }
 
         val iosMain by creating {

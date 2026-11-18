@@ -18,7 +18,7 @@ Spike 3.0 of the [web React ADR](../decisions/2026-11-18-web-react-shared-kotlin
 
 ## Решение
 
-- `shared/build.gradle.kts`: `js { outputModuleName.set("gisti-shared"); browser(); binaries.library(); useEsModules(); generateTypeScriptDefinitions() }`, Room via `add("kspJs", libs.room3.compiler)`. Output: `shared/build/dist/js/productionLibrary/`, one `.mjs` per klib plus the declarations file `gisti-shared.d.mts` — point TypeScript at that name.
+- `shared/build.gradle.kts`: `js { outputModuleName.set("gisti-shared"); browser(); binaries.library(); useEsModules(); generateTypeScriptDefinitions() }`. Room KSP for `js` (`add("kspJs", libs.room3.compiler)`) runs in `:feature:checklist:data` since step 3.1a; `:shared` only depends on that module. Output: `shared/build/dist/js/productionLibrary/`, one `.mjs` per klib plus the declarations file `gisti-shared.d.mts` — point TypeScript at that name.
 - `suspend fun` in an `@JsExport` class exports as `Promise<T>` on Kotlin 2.4.21 with no compiler flag, but the feature is Experimental since Kotlin 2.3 (source: kotlinlang.org/docs/whatsnew23.html); `promise {}` wrappers give the same TypeScript shape.
 - `getDatabaseBuilder` on `js` sets no driver; the facade adds `WebWorkerSQLiteDriver(worker)` and finishes through `ChecklistDatabase.getRoomDatabase` — same file and migrations as the wasm app.
 - `web/src/main.ts` creates the worker literally: `new Worker(new URL('../../sqlite-wasm-worker/worker.js', import.meta.url), { type: 'module' })`; `vite.config.ts` dedupes and excludes `@sqlite.org/sqlite-wasm`.

@@ -7,6 +7,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePor
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.AgentTranscriptDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChatHistoryDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDatabase
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialUploadGate
@@ -23,8 +24,16 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.dsl.module
 
 val checklistFeatureModule = module {
+    // THE one database of the process — every DAO, repository and sync definition below reads it.
+    single<ChecklistDatabase> {
+        // Resolved first on purpose: the database is built only once the attachment storage is
+        // resolvable (same contract the database had before it became a Koin definition).
+        get<AttachmentStoragePort>()
+        createChecklistDatabase(logger = get<AppLogger>())
+    }
     single<ChecklistRepository> {
         createChecklistRepository(
+            database = get<ChecklistDatabase>(),
             attachmentStorage = get<AttachmentStoragePort>(),
             attachmentCloudStorage = get<AttachmentCloudStoragePort>(),
             logger = get<AppLogger>(),
@@ -35,17 +44,17 @@ val checklistFeatureModule = module {
     // use case itself is idempotent, so there is nothing worth keeping alive between screens.
     factory { EnsureInboxUseCase(repository = get(), analytics = get(), logger = get()) }
     single<SmartDateParser> { SmartDateParserImpl(get()) }
-    single<ChatHistoryDao> { getChecklistDatabase(get<AttachmentStoragePort>()).chatHistoryDao() }
-    single<AgentTranscriptDao> { getChecklistDatabase(get<AttachmentStoragePort>()).agentTranscriptDao() }
+    single<ChatHistoryDao> { get<ChecklistDatabase>().chatHistoryDao() }
+    single<AgentTranscriptDao> { get<ChecklistDatabase>().agentTranscriptDao() }
     // DAOs exposed as first-class DI definitions so non-repository consumers can
     // resolve them directly. The Android home-screen widget's WidgetRepository
     // requires get<ChecklistDao>() / get<ChecklistFillDao>(); without these the
     // widget crashed at provideGlance with NoDefinitionFoundException → the system
     // rendered "Couldn't load widget". Same single source as the repositories above.
-    single<ChecklistDao> { getChecklistDatabase(get<AttachmentStoragePort>()).checklistDao() }
-    single<ChecklistFillDao> { getChecklistDatabase(get<AttachmentStoragePort>()).checklistFillDao() }
+    single<ChecklistDao> { get<ChecklistDatabase>().checklistDao() }
+    single<ChecklistFillDao> { get<ChecklistDatabase>().checklistFillDao() }
     single<SyncRepository> {
-        val db = getChecklistDatabase(get<AttachmentStoragePort>())
+        val db = get<ChecklistDatabase>()
         SyncRepositoryImpl(
             checklistDao = db.checklistDao(),
             fillDao = db.checklistFillDao(),
