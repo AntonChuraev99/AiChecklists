@@ -185,7 +185,7 @@ Findings for the next steps:
 **Next step: 3.1b** — the other features and the `:shared` Koin graph, in the order and with the blockers listed under "Step 3.1 slices". Open inputs:
 - On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
 - The `js` attachment actuals in `core/common/api/src/jsMain` are stubs (`PlatformCapabilities.attachmentsSupported = false`); real ports come in 3.3.
-- Step 3.1 changes the Android app: its exit check needs a device smoke, which the owner runs (start, Inbox, a checklist, the AI chat, the home-screen widget, a reminder).
+- Step 3.1 changes the Android app, so each slice ends with a device smoke. 3.1a passed it on 2026-11-18 (iteration above); 3.1b needs its own, including the home-screen widget and a firing reminder.
 - `feature:home` `CaptureDockShoulderTest` has two failing cases (pixel assertions on the Inbox capture dock) that fail identically on a clean checkout of `770e2735`, before 3.1a; they are not part of this migration.
 
 **Re-running the spike page** (OPFS is per origin, the SAH pool allows one tab):
@@ -250,4 +250,9 @@ Findings for the next steps:
   not compiled (Windows host).
 - 2026-11-18 — 3.1a runtime check: the wasm dev server on :9090 booted Inbox through the new Koin
   graph and opened the existing OPFS database with the spike's checklists; no Koin or Room error in
-  the console. The Android device smoke is still open (owner).
+  the console.
+- 2026-11-18 — 3.1a device smoke on a Pixel 9 (debug build, `install -r`, existing data): cold
+  start, Inbox, Projects, a checklist's details, Calendar and the AI chat sheet open with the user's
+  data. No Koin or Room error in logcat; one Koin start per process; the bundled SQLite loaded with
+  no fallback; the app keeps a single `ChecklistDatabase.db`. The home-screen widget and a firing
+  reminder were not exercised.
