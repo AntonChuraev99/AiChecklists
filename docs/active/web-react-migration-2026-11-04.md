@@ -73,7 +73,7 @@ Design decisions (owner, 2026-11-18):
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
-| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | pending |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike passed 2026-11-18; next 3.1 |
 | 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
 
 ## Phase 2 — answers
@@ -121,6 +121,39 @@ global `KoinPlatform`.
 | 3.4 Screens | DESIGN_SPEC order: shell + Inbox → Project + details → chat + ⌘K → Create with AI → Upgrade (Android-only checkout, D5: first rework the dialog with `@design-expert` and check that an Android purchase shows as Premium for the same signed-in user on the web) → Today, Calendar, Projects, Templates, Settings, Updates, sign-in, mobile web | react-ui-expert | Playwright screenshot matrix (DESIGN_SPEC §12) |
 | 4. Cutover | Preview soak, assets switch, deep-link redirect, removal of the `wasmJs` target and the Compose web code | — | Prod smoke; rollback = revert |
 
+### Spike 3.0 — result (2026-11-18): gate passed
+
+All five ADR criteria pass, so the facade approach stands and no data migration is needed.
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | The wasm app's OPFS database opens with its data intact | pass | Same origin `localhost:9090`, one Playwright context, anonymous user. The wasm app created two template checklists with 18 items each. The Vite page then listed both plus the system Inbox, and the wasm app reopened afterwards with the data unchanged. Room ran no migration (`user_version` 19, identity hash accepted) |
+| 2 | Generated declarations pass `tsc --strict` unedited | pass | `tsc --noEmit -p web/tsconfig.json` with `strict: true`, `skipLibCheck: false` exits 0 on TypeScript 7.0.2 and 6.0.3; a negative control file produces the three expected type errors, so the types are not `any` |
+| 3 | Kotlin bundle size next to today's wasm download | measured | Table below |
+| 4 | Gradle library task, ESM output and Vite consumption on Kotlin 2.4.21 | pass | `:shared:jsBrowserProductionLibraryDistribution` writes ESM `.mjs` plus `gisti-shared.d.mts`; `vite` dev, `vite build` and `vite preview` all serve the list |
+| 5 | DataStore preferences-core resolves for `js` | pass | `stringPreferencesKey` compiles in `shared/src/jsMain` |
+
+Size, bytes (raw / gzip -9 / brotli; source: `ls -l web/dist/assets` and `gzip -9 -c … \| wc -c` for the first two columns, brotli figures from the wasmjs-expert run; the gzip of the production files is from the same run):
+
+| Asset | raw | gzip | brotli |
+|---|---|---|---|
+| Vite: Kotlin + page chunk | 467,455 | 124,091 | 101,831 |
+| Vite: worker | 220,147 | 65,125 | 56,687 |
+| Vite: `sqlite3.wasm` | 879,084 | 406,480 | 352,905 |
+| Production `app.gisti-ai.com`: app wasm + skiko wasm + JS and HTML | 23,955,194 | 7,273,201 | 5,345,707 |
+
+The Kotlin chunk is dominated by Room runtime, coroutines and the stdlib. The Compose runtime that `core:common:api` drags in is tree-shaken to zero bytes by Vite.
+
+Findings for the next steps:
+- Room asks for `PRAGMA journal_mode = WAL` on the web (source: `?trace-sql` log of the spike page, the Room/SQLite pragma name); the SAH-pool VFS silently keeps `delete`. No error, no action needed.
+- The declarations file is `gisti-shared.d.mts` — point TypeScript at that name.
+- The spike facade exports `suspend` natively, and on 2.4.21 that compiles without a compiler flag. Kotlin 2.3 introduced it as Experimental (source: kotlinlang.org/docs/whatsnew23.html) and no release note marks it stable, so the Phase 2 answer above stands: 3.3 writes `promise {}` wrappers unless the Kotlin docs by then call the feature stable. The TypeScript shape (`Promise<T>`) is the same either way, so the gate result does not depend on it.
+- Both web apps open one database file, and `ChecklistDatabase.getRoomDatabase` allows destructive fallback. A `:shared` build older than the wasm app's schema would wipe the local data on open, so `:shared` and the wasm app must ship the same schema version until cutover.
+- Not verified: `subscribeChecklists` re-emitting after a write, because the facade has no write method and a second tab on the same origin cannot hold the SAH pool. It is checked when 3.3 adds the first write.
+- `subscribeChecklists` only logs a flow error; the real facade in 3.3 needs an error callback so the UI can tell the user.
+- `npm audit` reports a high-severity ReDoS in `picomatch` under Vite (dev dependency only); the forced fix would downgrade Vite to 6.2.7, so it is left as is.
+- Until 3.1, `:shared` compiles the `feature:checklist` `data/` and `domain/` sources a second time; a change there that adds a dependency without a `js` variant breaks only `:shared:compileKotlinJs`.
+
 ## Iterations
 
 - 2026-11-04 — worktree created; knowledge scan done; design canvas started with the Gisti
@@ -139,3 +172,16 @@ global `KoinPlatform`.
   the rules that live only in ViewModels (table above).
 - 2026-11-18 — owner approved the ADR, including moving the rules out of the Android ViewModels;
   D5 = Android-only checkout; D1, D3, D4, D6, D7 accepted as recommended. Next: spike 3.0.
+- 2026-11-18 — spike 3.0, android-platform-expert: a `:shared` module with a `js` target compiles
+  the `data/` and `domain/` packages of `feature:checklist` from their own source directory (no
+  copy; `feature:checklist` gets no `js` target, so its Compose UI is not compiled for JS);
+  `core:common:api` and `core:auth:api` gain `js`, with six `jsMain` actuals in `core:common:api`.
+  The `@JsExport` facade `GistiChecklistStore(worker)` exposes `listChecklists()` and
+  `subscribeChecklists(cb)`. `suspend` exports as `Promise` on Kotlin 2.4.21 without a flag.
+  `:shared:jsBrowserProductionLibraryDistribution` writes ESM `.mjs` and `gisti-shared.d.mts`
+  (criterion 4, Gradle part: pass); `stringPreferencesKey` compiles for `js` (criterion 5: pass).
+  Android assemble, wasm compile and 330 host tests stay green. Found: `core:common:api` pulls the
+  Compose runtime into the JS bundle through its lifecycle-compose dependencies.
+- 2026-11-18 — spike 3.0, wasmjs-expert: a bare Vite + TypeScript page in `web/` creates the
+  same `sqlite-wasm-worker/worker.js` on the TypeScript side and reads the wasm app's OPFS
+  database on the same origin; criteria 1–4 pass, size measured (result above). Next: step 3.1.

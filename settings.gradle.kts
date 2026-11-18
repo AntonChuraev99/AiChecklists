@@ -66,3 +66,5 @@ include(":feature:settings")
 include(":feature:aichat:api")
 include(":feature:aichat:impl")
 include(":feature:voicecall")
+// Kotlin/JS data library for the React web app (ADR docs/decisions/2026-11-18-web-react-shared-kotlin-js-library.md).
+include(":shared")

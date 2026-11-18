@@ -47,6 +47,8 @@ A `js` target on the checklist data code plus a minimal facade; a bare Vite page
 
 A failure on 1 means a data migration is designed first; on 2 or 4 the facade approach is reopened.
 
+**Result, 2026-11-18: passed.** All five criteria hold; evidence and the size table are in the [task doc](../active/web-react-migration-2026-11-04.md) (section "Spike 3.0 — result").
+
 ## Alternatives rejected
 
 - **Export from wasmJs** — no classes or collections.
