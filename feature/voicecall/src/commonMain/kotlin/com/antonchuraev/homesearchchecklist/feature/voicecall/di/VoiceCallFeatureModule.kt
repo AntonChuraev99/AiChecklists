@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEngine
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentRequestContextProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.feature.voicecall.data.VoiceSessionGatewayImpl
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
@@ -29,6 +30,8 @@ val voiceCallFeatureModule = module {
         VoiceSessionGatewayImpl(
             userId = { userDataRepository.getUserData().userId },
             logger = get<AppLogger>(),
+            // Bound by :feature:aichat:impl; getOrNull keeps a graph without it on the cascade context-free.
+            contextProvider = getOrNull<AgentRequestContextProvider>(),
         )
     }
     viewModel {

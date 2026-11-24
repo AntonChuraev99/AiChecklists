@@ -20,6 +20,7 @@ Run from firebase-functions/:
     python -m pytest tests/test_voice_session.py -q
 """
 
+import json
 import os
 import sys
 from datetime import datetime, timezone
@@ -629,3 +630,230 @@ def test_voice_turns_beyond_20_per_minute_are_rate_limited(main, clock):
     resp, _ = _agent(main, voice={"session_id": sid})
     assert resp.status_code == 429 and resp.get_json()["error"] == "voice_rate_limited"
     assert main.db.store["users/u1"]["ai_credits"] == START_BALANCE
+
+
+# ===========================================================================
+# voice_session start — Gemini Live block
+# ===========================================================================
+# Assertions on the system instruction never echo it: it is built from the gitignored prompts,
+# and a failing `assert "x" in s` would print the whole prompt into the test log.
+
+LIVE_SID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+
+
+def _has(text, needle):
+    return isinstance(text, str) and needle in text
+
+
+def test_live_flag_off_by_default_gives_no_live_block(main):
+    _user(main)
+    resp, body = _voice(main, "start", live_capable=True)
+    assert resp.status_code == 200, body
+    assert "live" not in body
+    assert _session(main, body["session_id"])["live_offered"] is False
+
+
+def test_live_flag_on_but_client_not_capable_gives_no_live_block(main):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    for fields in ({}, {"live_capable": False}):
+        _, body = _voice(main, "start", **fields)
+        assert "live" not in body
+        assert _session(main, body["session_id"])["live_offered"] is False
+
+
+def test_live_flag_on_and_capable_gives_the_live_block(main):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    resp, body = _voice(main, "start", live_capable=True)
+    assert resp.status_code == 200, body
+    live = body["live"]
+    assert set(live) == {"model", "location", "system_instruction", "tools"}, sorted(live)
+    assert live["model"] == "gemini-live-2.5-flash-native-audio"
+    assert live["location"] == "europe-west1"
+    assert "voice" not in live, "no voice configured -> the key is omitted"
+    assert _has(live["system_instruction"], "VOICE CALL"), "voice directive missing"
+    assert _has(live["system_instruction"], "LANGUAGE"), "language directive missing"
+    assert _session(main, body["session_id"])["live_offered"] is True
+    # The rest of the start contract is unchanged.
+    assert body["remaining_seconds"] == 300 and body["heartbeat_interval_seconds"] == 15
+
+
+def test_live_tools_are_the_chat_agent_set_without_present_options(main):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    _, body = _voice(main, "start", live_capable=True)
+    tools = body["live"]["tools"]
+    names = [t["name"] for t in tools]
+    assert "present_options" not in names
+    assert set(names) == main.CHAT_AGENT_TOOL_NAMES, "Live must declare exactly the chat tools"
+    assert len(names) == len(set(names))
+    for t in tools:
+        assert set(t) == {"name", "description", "parameters"}
+        assert isinstance(t["description"], str) and t["description"]
+        assert t["parameters"]["type"] == "object"
+    by_name = {t["name"]: t for t in tools}
+    add_items = by_name["add_items"]["parameters"]
+    assert add_items["required"] == ["item_texts"]
+    assert add_items["properties"]["item_texts"] == {
+        "type": "array",
+        "description": "Items to add, one string per element.",
+        "items": {"type": "string"},
+    }
+    assert by_name["clear_completed_items"]["parameters"]["required"] == []
+
+
+def test_live_tools_are_derived_from_the_chat_agent_declarations(main):
+    """Single source: every declaration of _build_chat_agent_tools (minus present_options)
+    reaches Live with the same description and the same schema, type names lowercased."""
+    declared = {
+        fd.name: fd
+        for tool in main._build_chat_agent_tools(include_options=True)
+        for fd in tool.function_declarations
+        if fd.name != "present_options"
+    }
+    live = {t["name"]: t for t in main.VOICE_LIVE_TOOLS}
+    assert set(live) == set(declared)
+    for name, fd in declared.items():
+        assert live[name]["description"] == fd.description
+        sdk = fd.parameters.model_dump(mode="json", exclude_none=True)
+        assert json.dumps(live[name]["parameters"], sort_keys=True).lower() == \
+            json.dumps(sdk, sort_keys=True).lower()
+    # The options variant is filtered too, should a caller pass it.
+    assert "present_options" not in {
+        t["name"] for t in main._chat_agent_tools_as_json(main.CHAT_AGENT_TOOLS_WITH_OPTIONS)
+    }
+    json.dumps(main.VOICE_LIVE_TOOLS)  # plain JSON, no SDK objects left
+
+
+def test_live_config_comes_from_remote_config(main):
+    _user(main)
+    _rc(main, voice_live_enabled="true", voice_live_model="gemini-live-x",
+        voice_live_location="us-central1", voice_live_voice="Aoede")
+    _, body = _voice(main, "start", live_capable=True)
+    live = body["live"]
+    assert (live["model"], live["location"], live["voice"]) == (
+        "gemini-live-x", "us-central1", "Aoede")
+
+
+def test_live_config_falls_back_on_malformed_values(main):
+    _user(main)
+    _rc(main, voice_live_enabled=True, voice_live_model="bad model/../x",
+        voice_live_location=42, voice_live_voice="")
+    _, body = _voice(main, "start", live_capable=True)
+    live = body["live"]
+    assert live["model"] == "gemini-live-2.5-flash-native-audio"
+    assert live["location"] == "europe-west1"
+    assert "voice" not in live
+
+
+@pytest.mark.parametrize("flag", ["false", "0", "off", "garbage", 0, None])
+def test_live_flag_needs_an_explicit_true(main, flag):
+    _user(main)
+    _rc(main, voice_live_enabled=flag)
+    _, body = _voice(main, "start", live_capable=True)
+    assert "live" not in body
+
+
+def test_retried_start_returns_the_same_live_decision(main, clock):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    _, b1 = _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    clock.advance(5)
+    _, b2 = _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    assert "live" in b1 and "live" in b2
+    assert b2["live"]["tools"] == b1["live"]["tools"]
+    assert b2["live"]["model"] == b1["live"]["model"]
+
+
+def test_retried_start_of_a_cascade_call_stays_cascade(main, clock):
+    _user(main)
+    _, b1 = _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    assert "live" not in b1
+    _rc(main, voice_live_enabled=True)  # flag flipped between the start and its retry
+    clock.advance(5)
+    _, b2 = _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    assert "live" not in b2, "the engine is decided once per call"
+
+
+def test_retried_start_after_the_flag_is_turned_off_drops_live(main, clock):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    _rc(main, voice_live_enabled=False)
+    clock.advance(5)
+    _, b2 = _voice(main, "start", client_session_id=LIVE_SID, live_capable=True)
+    assert "live" not in b2
+
+
+@pytest.mark.parametrize("bad", ["true", 1, 0, "yes", [], {}])
+def test_live_capable_must_be_a_boolean(main, bad):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    resp, body = _voice(main, "start", live_capable=bad)
+    assert resp.status_code == 400
+    assert body["error"] == "live_capable must be a boolean"
+    assert not [k for k in main.db.store if "/voice_sessions/" in k], "no session on a 400"
+
+
+def test_live_instruction_gets_the_start_context(main, monkeypatch):
+    seen = {}
+    real = main._build_chat_agent_system_instruction
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        return real(**kwargs)
+
+    monkeypatch.setattr(main, "_build_chat_agent_system_instruction", spy)
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    summary = [{"name": "Groceries", "totalItems": 3, "doneItems": 1}]
+    _voice(main, "start", live_capable=True, locale="ru", timezone_offset_minutes=180,
+           response_language="ru-RU", checklists_summary=summary)
+    assert seen["voice"] is True
+    assert seen["locale"] == "ru"
+    assert seen["tz_offset_minutes"] == 180
+    assert seen["response_language"] == "ru"
+    assert seen["checklists_raw"] == summary
+    assert seen["checklists_summary_text"] == main._format_checklists_summary(summary)
+
+
+def test_live_instruction_without_context_uses_chat_agent_defaults(main, monkeypatch):
+    seen = {}
+    real = main._build_chat_agent_system_instruction
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        return real(**kwargs)
+
+    monkeypatch.setattr(main, "_build_chat_agent_system_instruction", spy)
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    _voice(main, "start", live_capable=True, checklists_summary="not a list")
+    assert (seen["locale"], seen["tz_offset_minutes"], seen["response_language"]) == ("en", 0, None)
+    assert seen["checklists_raw"] == []
+
+
+def test_live_instruction_failure_falls_back_to_cascade(main, monkeypatch):
+    def boom(**kwargs):
+        raise KeyError("template field")
+
+    monkeypatch.setattr(main, "_build_chat_agent_system_instruction", boom)
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    resp, body = _voice(main, "start", live_capable=True)
+    assert resp.status_code == 200, body
+    assert "live" not in body
+    assert _session(main, body["session_id"])["live_offered"] is False
+
+
+def test_live_session_keeps_heartbeat_accounting(main, clock):
+    _user(main)
+    _rc(main, voice_live_enabled=True)
+    sid = _start(main, live_capable=True)
+    clock.advance(15)
+    _, body = _voice(main, "heartbeat", session_id=sid)
+    assert body["charged_seconds"] == 15 and body["remaining_seconds"] == 285
+    clock.advance(5)
+    _, end = _voice(main, "end", session_id=sid)
+    assert end["ended"] is True and end["charged_seconds"] == 20

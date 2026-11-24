@@ -118,6 +118,15 @@ android {
         }
     }
 
+    // The release-like build types share release's App Check provider (src/release/kotlin/.../AppCheckProviders.kt:
+    // Play Integrity). Source sets do not follow matchingFallbacks, so without this they would not compile;
+    // debug has its own (src/debug/kotlin/.../AppCheckProviders.kt: Debug provider).
+    sourceSets {
+        listOf("nonMinifiedRelease", "benchmarkRelease").forEach { name ->
+            getByName(name).kotlin.directories.add("src/release/kotlin")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -204,6 +213,12 @@ dependencies {
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.config)
+    // App Check (installed in GistiAndroidApplication.onCreate, provider chosen per build type: src/debug vs
+    // src/release/kotlin, see sourceSets above). Play Integrity is on every variant's classpath (unused in debug);
+    // the Debug provider is debugImplementation ONLY — it must never reach releaseRuntimeClasspath.
+    implementation(libs.firebase.appcheck)
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     // Koin Android — for androidContext() / androidLogger() in startKoin
     // koin-android pulls in koin-core transitively

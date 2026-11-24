@@ -54,7 +54,9 @@ revenuecat = "3.15.0"
 billing = "8.3.0"
 kotlinxBrowser = "0.5.0"
 googleServices = "4.5.0"
-firebaseBom = "35.0.2"
+# 35.2.0 (2026-11-11) for firebase-ai 18.2.0: the voice call's Gemini Live channel needs
+# GenerativeBackend.agentPlatform(location) and the Live receive()/tool-call API of that line.
+firebaseBom = "35.2.0"
 firebaseCrashlytics = "3.0.8"
 playReview = "2.0.2"
 appUpdate = "2.1.0"
@@ -165,6 +167,15 @@ firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # firebase-storage-ktx is gone in BOM 34+ — the base artifact ships the Kotlin APIs. Version from firebase-bom.
 firebase-storage = { module = "com.google.firebase:firebase-storage" }
+# Firebase AI Logic — Gemini Live for the voice call (core/voice/impl androidMain only). Version from firebase-bom.
+firebase-ai = { module = "com.google.firebase:firebase-ai" }
+# App Check core (FirebaseAppCheck.getAppCheckToken) — the Live channel pre-checks the token. Version from firebase-bom.
+firebase-appcheck = { module = "com.google.firebase:firebase-appcheck" }
+# App Check providers, installed by :androidApp (GistiAndroidApplication). Versions from firebase-bom.
+# Play Integrity — release-like builds; Debug — debugImplementation ONLY (its token bypasses attestation, must never
+# reach releaseRuntimeClasspath).
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
+firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }
 
 # Credential Manager (Google Sign-In)
 credentials = { module = "androidx.credentials:credentials", version.ref = "credentialManager" }

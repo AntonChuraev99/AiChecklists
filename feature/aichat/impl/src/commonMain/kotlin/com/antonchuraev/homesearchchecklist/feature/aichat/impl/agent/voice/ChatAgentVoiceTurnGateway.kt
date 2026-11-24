@@ -13,14 +13,11 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnRequest
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AgentToolResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AgentTranscriptEntry
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.parser.ChatLocale
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentStepResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentVoiceContext
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatAgentApiService
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChecklistContext
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolCallMapper
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolResultSerializer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentTranscriptWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +56,9 @@ internal class ChatAgentVoiceTurnGateway(
     private val checklistsSummary: suspend () -> List<ChecklistContext>,
     private val logger: AppLogger,
 ) : VoiceTurnGateway {
+
+    /** Map → dispatch → serialize of one call: shared with Gemini Live ([LiveVoiceToolExecutor]). */
+    private val toolRunner = VoiceToolCallRunner(dispatcher)
 
     /** Finished turns of this call, oldest first (what the next turn's seed is windowed from). */
     private val history = mutableListOf<AgentTranscriptEntry>()
@@ -138,17 +138,18 @@ internal class ChatAgentVoiceTurnGateway(
     ) {
         val results = step.calls.map { call ->
             out.emit(VoiceTurnEvent.Status(VoiceTurnProgress.Acting, toolName = call.name))
-            val toolCall = AgentToolCallMapper.map(call)
-            val json = if (toolCall == null) {
-                logger.warning(TAG, "voice turn: unmappable call '${call.name}' — sending error result")
-                buildJsonObject {
-                    put("status", "unknown_tool")
-                    put("detail", call.name)
+            val json = when (val outcome = toolRunner.run(call)) {
+                VoiceToolCallRunner.Outcome.Unmappable -> {
+                    logger.warning(TAG, "voice turn: unmappable call '${call.name}' — sending error result")
+                    buildJsonObject {
+                        put("status", "unknown_tool")
+                        put("detail", call.name)
+                    }
                 }
-            } else {
-                val outcome = dispatcher.dispatch(toolCall)
-                VoiceActionMapper.toAction(outcome)?.let { progress.actions += it }
-                AgentToolResultSerializer.serialize(outcome)
+                is VoiceToolCallRunner.Outcome.Dispatched -> {
+                    outcome.action?.let { progress.actions += it }
+                    outcome.result
+                }
             }
             AgentToolResult(call.id, call.name, json)
         }

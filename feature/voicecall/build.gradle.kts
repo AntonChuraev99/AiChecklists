@@ -47,6 +47,9 @@ kotlin {
             implementation(projects.core.voice.api)
             // user_id for voice_session, read where the chat reads it (UserDataRepository).
             implementation(projects.feature.user)
+            // AgentRequestContextProvider: the chat_agent context (locale, clock, lists) that
+            // voice_session start sends for the Gemini Live system instruction; bound by aichat:impl.
+            implementation(projects.feature.aichat.api)
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
