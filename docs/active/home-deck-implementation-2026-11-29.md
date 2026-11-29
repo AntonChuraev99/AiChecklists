@@ -120,4 +120,8 @@ The main agent checked `desk_02` against `desk-active`, and `desk_16`/`desk_17` 
 
 (1) A half-resolved binding (the list is on the device, the extra fill not yet) lost `fillCloudId` on push, so the other device rebound the tile to the default fill. Push now keeps the last known cloud id, and `isBindingUnresolved()` re-resolves the tile after a pull.
 
+### Итерация 8 — 2026-11-29 — mobile-tester: emulator Pixel_9 (`emulator-5554`), tick regression after `completedAt` → PASS
+
+Inbox, checklist detail and FillDetail all check and uncheck, the state persists across navigation and a force-stop, and checking an item still clears its reminder. `step0-regression.sh` is green. The new flow `tests/device-flows/item-tick-regression.sh` passed twice, the second time without an LLM. Not covered: onboarding (the data was kept, so it never showed), fill reset (only `ReminderReceiver` calls it), and ticks from AI chat and the launcher widget. No FATAL or app-code errors in logcat. Rows carry no `resource-id` (`testTagsAsResourceId` is missing), so the flow taps by tree order.
+
 ## Выводы
