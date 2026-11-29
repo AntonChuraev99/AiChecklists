@@ -6,7 +6,8 @@
 # start:      any signed-in-or-anonymous user past onboarding, v2 layout, Inbox has NO task rows
 #             (the flow adds two tasks of its own and deletes them at the end); device clock < 23:00
 #             (the "In 1 hour" reminder must land in Calendar > Today)
-# requires:   debug build; no testTagsAsResourceId — selectors are text / content-desc / class
+# requires:   debug build; Inbox rows have no tags — selectors are text / content-desc / class; only the
+#             Inbox view toggle is used by id (desk_view_toggle_list) when the Inbox opens on the Home desk
 # last-green: see tests/device-flows/README.md
 #
 # Run from the repo root: DEVICE=<serial> APP=com.antonchuraev.aichecklists bash tests/device-flows/step0-regression.sh
@@ -43,7 +44,7 @@ step "Precondition: device clock before 23:00"
 [[ $(adb -s "$DEVICE" shell date +%H | tr -d '\r') -lt 23 ]]
 
 step "Open app -> Inbox with the v2 plate"
-open_inbox
+open_inbox_list   # Home may be the desk: switch to the Inbox list first
 expect "$PLATE" 10
 expect_desc "Voice input"
 expect_desc "Voice call with Gisti"

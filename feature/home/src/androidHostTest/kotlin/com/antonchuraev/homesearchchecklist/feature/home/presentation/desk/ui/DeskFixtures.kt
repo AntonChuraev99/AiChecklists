@@ -383,6 +383,72 @@ internal object DeskFixtures {
         )
     }
 
+    // ─── Live emulator data (step 4 milestone A device check) ──────────────────
+
+    private const val LiveProgressId = 60L
+    const val LiveGroceryId = 61L
+    private val liveProjectNames = listOf(
+        "Daily Routine" to 6, "Project Tasks" to 4, "Apartment move" to 7, "Garden" to 2, "Wedding" to 11, "Exam prep" to 5,
+    )
+    private val groceryItems = listOf("Milk", "Eggs", "Whole wheat bread", "Bananas", "Chicken breast", "Spinach")
+
+    private fun livePlacements(withGrocery: Boolean) = buildList {
+        add(DeskPlacement(TodayId, DeskTileKind.Today, DeskTileSize.Large, 0, briefSlot = 0))
+        add(DeskPlacement(ReminderId, DeskTileKind.NextReminder, DeskTileSize.Square, 1, briefSlot = 1))
+        add(DeskPlacement(LiveProgressId, DeskTileKind.Progress, DeskTileSize.Small, 2, DeskTileBinding.Checklist(70L), briefSlot = 2))
+        add(DeskPlacement(CaptureId, DeskTileKind.QuickCapture, DeskTileSize.Wide, 3))
+        add(DeskPlacement(ProjectsId, DeskTileKind.Projects, DeskTileSize.Large, 4))
+        add(DeskPlacement(WeekId, DeskTileKind.WeekAhead, DeskTileSize.Wide, 5))
+        if (withGrocery) add(DeskPlacement(LiveGroceryId, DeskTileKind.Checklist, DeskTileSize.Large, 6, DeskTileBinding.Checklist(80L)))
+    }
+
+    /**
+     * What the emulator showed: the Today hero whose only item is owned by the reminder ("1 more today"
+     * + first-run hint), Projects Large over 13 projects, Week Wide, and Checklist Large with 6 rows.
+     */
+    fun live(density: DeskDensity = DeskDensity.Regular, withGrocery: Boolean = true, freeDay: Boolean = false): DeskScreenState.Content {
+        val deskA = task("desk a", "Inbox", at(27, 16, 30))
+        val today = if (freeDay) {
+            DeskTileData.Today(DeskHeroDay.Today, 0, 0, emptyList(), 0, null, showFirstRunHint = false)
+        } else {
+            // The derivation shows the first-tick hint only with a tickable row (step 4 fix): none here.
+            DeskTileData.Today(DeskHeroDay.Today, 0, 1, emptyList(), overflowCount = 1, recentlyDone = null, showFirstRunHint = false)
+        }
+        val tiles = buildMap {
+            put(TodayId, DeskTileContent.Ready(today))
+            put(ReminderId, DeskTileContent.Ready(DeskTileData.NextReminder(DeskReminder(deskA, at(27, 16, 30), null, dueToday = true, missed = false))))
+            put(LiveProgressId, DeskTileContent.Ready(DeskTileData.Progress(70L, "Your first checklist", null, 1, 3)))
+            put(CaptureId, DeskTileContent.Ready(DeskTileData.QuickCapture))
+            put(
+                ProjectsId,
+                DeskTileContent.Ready(
+                    DeskTileData.Projects(13, liveProjectNames.mapIndexed { i, (name, open) -> DeskProjectSummary(90L + i, name, open) }),
+                ),
+            )
+            put(WeekId, DeskTileContent.Ready(DeskTileData.WeekAhead(weekDays.mapIndexed { i, d -> d.copy(dots = if (i == 0) 1 else 0) })))
+            if (withGrocery) {
+                put(
+                    LiveGroceryId,
+                    DeskTileContent.Ready(
+                        DeskTileData.Checklist(80L, "Grocery List", null, 0, 6, groceryItems.map { item(it) }, isExample = false, fillId = 81L),
+                    ),
+                )
+            }
+        }
+        return DeskScreenState.Content(
+            todayEpochDay = TodayEpochDay,
+            headline = DeskHeadline.ItemsLeft(1),
+            pack = pack(livePlacements(withGrocery), density),
+            tiles = tiles,
+            isEmpty = false,
+            briefEnabled = true,
+        )
+    }
+
+    /** The same desk a moment after "Add widget → Checklist": the new tile and its Undo snackbar. */
+    fun liveAdded(density: DeskDensity = DeskDensity.Regular) =
+        live(density).copy(snackbar = DeskSnackbar(opId = 9, kind = DeskOpKind.Add, subject = "Grocery List"))
+
     fun pinOffer() = active().copy(pinOffer = true)
 
     fun moved() = active().copy(snackbar = DeskSnackbar(opId = 7, kind = DeskOpKind.Remove, subject = "Projects"))

@@ -13,6 +13,18 @@ package com.antonchuraev.homesearchchecklist.core.common.api
 const val DESK_EVENING_START_HOUR: Int = 20
 
 /**
+ * Resolves the list ⇄ Home default of this install (FEATURE_SPEC §6) from the splash gate, BEFORE
+ * onboarding can mark itself passed — otherwise a new install would resolve as an existing user and
+ * land on the Inbox. `feature/splash` cannot see `feature/home`, so the hand-off sits here; the
+ * implementation (`HomeViewHolder`) lives in `feature/home`.
+ *
+ * Never throws: a failed read or write is logged and the install keeps today's Inbox for this session.
+ */
+fun interface HomeViewStartup {
+    suspend fun resolveBeforeOnboarding(isOnboardingPassed: Boolean)
+}
+
+/**
  * Hands the onboarding Q1 picks to the first desk seed (FEATURE_SPEC §9). Stored per device in
  * DataStore (`desk_onboarding_picks`); the implementation lives in `core/datastore/impl`.
  *

@@ -1,6 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.home.di
 
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplateCatalog
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.MainScreenViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
@@ -39,6 +43,30 @@ val homeFeatureModule = module {
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
     // is always present in App.kt's entryProvider, and it simply never resolves on the classic layout.
     viewModelOf(::ProjectsViewModel)
+    // Home desk (FEATURE_SPEC §4–§8). The layout store reads the sync repository's pull-settled flag;
+    // resolving DeskSyncRepository here also starts its auth listener (push / pull of the layout).
+    // HomeViewHolder is bound in :composeApp, where the platform gate (isWidgetSupported) is visible.
+    single {
+        DeskRepository(
+            deskDao = get(),
+            transactionRunner = get(),
+            pullSettled = get<DeskSyncRepository>().checklistPullSettled,
+            logger = get(),
+        )
+    }
+    viewModel {
+        DeskViewModel(
+            deskRepository = get(),
+            checklistRepository = get(),
+            completedItems = get(),
+            deskPrefs = get(),
+            homeView = get(),
+            reminderScheduler = get(),
+            analytics = get(),
+            logger = get(),
+            templateCatalog = getOrNull<StarterTemplateCatalog>(),
+        )
+    }
     viewModel { CalendarViewModel(get(), get(), get()) }
     viewModel { (checklistId: Long, currentFolderId: String?) ->
         // Last get() = the app-wide CoroutineScope (core:common:impl) — confirmFolderDelete needs a

@@ -87,6 +87,8 @@ fun InboxRoute(
      * exact defect the chip was added to fix ("я даже не могу найти где пейвол открыть с главного").
      */
     creditsSource: String? = CreditsChipSource.V2_INBOX,
+    /** The list ⇄ Home segment in the header (Home Deck); null = no segment (see [InboxScreen]). */
+    onShowDesk: (() -> Unit)? = null,
     viewModel: InboxViewModel = koinViewModel(),
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
@@ -152,5 +154,6 @@ fun InboxRoute(
         anchorChecklistId = anchorChecklistId,
         onAnchorChecklistChanged = onAnchorChecklistChanged,
         creditsSource = creditsSource,
+        onShowDesk = onShowDesk,
     )
 }

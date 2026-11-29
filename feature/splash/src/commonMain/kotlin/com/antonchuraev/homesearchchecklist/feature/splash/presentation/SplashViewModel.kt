@@ -14,6 +14,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
+import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
@@ -49,6 +50,7 @@ class SplashViewModel(
     private val firstChecklistRepository: FirstChecklistRepository,
     private val activationPrefsRepository: ActivationPrefsRepository,
     private val navExperimentResolver: NavExperimentResolver,
+    private val homeViewStartup: HomeViewStartup,
 ) : ViewModel() {
 
     init {
@@ -144,6 +146,11 @@ class SplashViewModel(
             // the screen: MainScreenViewModel lists the unfiltered `checklists` flow, so an Inbox
             // holding tasks shows up as an ordinary row while KEEPING its flag — which is what makes
             // the switch reversible.
+
+            // Home Deck: the list ⇄ Home default resolves HERE, before onboarding (or the RC `none`
+            // path below) can mark itself passed — otherwise a new install reads as an existing user
+            // and lands on the Inbox (FEATURE_SPEC §6, Risks). Never throws.
+            homeViewStartup.resolveBeforeOnboarding(userData.isOnboardingPassed)
 
             navigateTo(userData.isOnboardingPassed, rcActivated, rcFetchMs, rcError, rcAttempts, rcRecoveredOnAttempt)
         }

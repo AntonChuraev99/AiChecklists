@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.AgentTrans
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChatHistoryDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.RoomChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.CompletedItemsRepositoryImpl
@@ -68,6 +69,8 @@ val checklistFeatureModule = module {
 
     // ─── Home desk (FEATURE_SPEC §5) ───
     single<DeskDao> { getChecklistDatabase(get<AttachmentStoragePort>()).deskDao() }
+    // The desk's edit ops (feature/home DeskRepository) write tiles + desk_state in one transaction.
+    single<ChecklistTransactionRunner> { RoomChecklistTransactionRunner(getChecklistDatabase(get<AttachmentStoragePort>())) }
     single<CompletedItemsRepository> { CompletedItemsRepositoryImpl(deskDao = get(), logger = get()) }
     // Started on first resolution (its init subscribes to auth, like SyncRepositoryImpl); the desk's
     // repository resolves it. DeskInitialSyncGate is bound in :composeApp (DataStore-backed).

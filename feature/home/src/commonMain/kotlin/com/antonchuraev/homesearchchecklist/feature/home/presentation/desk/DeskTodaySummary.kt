@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
 
 import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.core.common.api.DESK_EVENING_START_HOUR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.dueAtMillis
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
@@ -9,14 +10,19 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
- * One task as the Home desk's Today tile sees it: the domain item plus the list it lives in (the row
- * shows the list name, and a tap must reach the right checklist).
+ * One task as the Home desk sees it: the domain item plus the list (and fill) it lives in — the row
+ * shows the list name, and a tick or a tap must reach the right fill.
+ *
+ * @property fillId the fill the item lives in. The desk always sets it (a Today tick is a write to
+ *   that fill); it is nullable only so the launcher widget's own builders, which never write through
+ *   it, keep compiling.
  */
 @Immutable
 data class DeskTask(
     val item: ChecklistFillItem,
     val checklistId: Long,
     val listTitle: String,
+    val fillId: Long? = null,
 ) {
     /** When the task is due — the Inbox's own rule, see [dueAtMillis]. `null` = untimed. */
     val dueAtMillis: Long? get() = item.dueAtMillis()
@@ -24,16 +30,16 @@ data class DeskTask(
 
 /** The desk header's state headline (DESIGN_SPEC §1.4). The UI picks the string; this picks the case. */
 sealed interface DeskHeadline {
-    /** "%d things left today" / "1 thing left today". [count] ≥ 1. */
+    /** "%d things left today" / "1 thing left today" — overdue + today's pending. [count] ≥ 1. */
     data class ItemsLeft(val count: Int) : DeskHeadline
 
-    /** Something was due today and all of it is done: "All done today". */
+    /** Something was done today and nothing is left: "All done today". */
     data object AllDone : DeskHeadline
 
     /** Evening with today clear: "1 thing tomorrow" / "%d things tomorrow". [count] ≥ 1. */
     data class Tomorrow(val count: Int) : DeskHeadline
 
-    /** Nothing was due today (and the evening rule did not fire): "Nothing planned". */
+    /** Nothing left, nothing done (and the evening rule did not fire): "Nothing planned". */
     data object NothingPlanned : DeskHeadline
 }
 
@@ -41,14 +47,19 @@ sealed interface DeskHeadline {
 enum class DeskHeroDay { Today, Tomorrow }
 
 /**
- * Everything the desk header and the Today hero need, derived in one place.
+ * Everything the desk header and the Today hero need, derived in one place (FEATURE_SPEC §4.1).
  *
- * @property done / [total] today's "3 of 7 done" — always TODAY's numbers, also while the hero shows
- *   tomorrow ("7 of 7 done" under "Today is clear" is still true and still what the empty state says).
- * @property rows the pending rows the hero draws for [heroDay], in display order, at most the
- *   `visibleRows` the caller asked for. Done items are never rows — they live in the count.
- * @property overflowCount pending items of [heroDay] that did not fit: "%d more today". 0 = no
- *   overflow row.
+ * @property done / [total] TODAY's "3 of 7 done" — also while the hero shows tomorrow.
+ *   `total = done + today's pending`; undone overdue items are in neither (owner decision 3).
+ * @property rows the hero's rows in display order: undone overdue first (oldest first), then the hero
+ *   day's pending items by due time, untimed last — at most `visibleRows`.
+ * @property overflowCount every row candidate not shown anywhere on Home: `rows.size + overflowCount
+ *   == overdue pending + hero-day pending − (1 if the Next-reminder tile owns one)`. The owned item is
+ *   on Home in its own tile, so "N more today" never points at it (emulator pass 2026-11-29; this
+ *   narrows FEATURE_SPEC §4.2's desk-active example, which still counted it).
+ * @property overdueCount every undone overdue item, shown or not ("N overdue" in the tile header).
+ * @property overdueRowCount how many of the leading [rows] are overdue.
+ * @property recentlyDone the one item completed within the last hour, when a row is free for it.
  */
 @Immutable
 data class DeskTodaySummary(
@@ -58,27 +69,38 @@ data class DeskTodaySummary(
     val total: Int,
     val rows: List<DeskTask>,
     val overflowCount: Int,
+    val overdueCount: Int = 0,
+    val overdueRowCount: Int = 0,
+    val recentlyDone: DeskTask? = null,
 )
 
-/** Today's and tomorrow's tasks, filed by [deskDayBuckets]. */
+/**
+ * Tasks filed by [deskDayBuckets].
+ *
+ * @property today / [tomorrow] items due on that local day, checked or not (a legacy checked item
+ *   may still carry its date; [deskTodaySummary] counts only the pending ones as rows).
+ * @property overdue PENDING items due on an earlier local day (owner decision 3).
+ * @property completedToday checked items whose `completedAt` (clamped to now) falls on today.
+ */
 @Immutable
 data class DeskDayBuckets(
     val today: List<DeskTask>,
     val tomorrow: List<DeskTask>,
+    val overdue: List<DeskTask> = emptyList(),
+    val completedToday: List<DeskTask> = emptyList(),
 )
 
-/** Local hour at which the evening rule starts (18:00 inclusive — see [deskTodaySummary]). */
-const val DESK_EVENING_START_HOUR: Int = 18
+/** How long a completed item stays as the struck "recently done" row (owner decision 1). */
+const val DESK_RECENTLY_DONE_MILLIS: Long = 60L * 60L * 1000L
 
 /**
- * Files tasks under today / tomorrow by the SAME rule the Inbox's "Today" group uses: the item's due
- * instant ([dueAtMillis] — next occurrence for a repeat, else the one-shot reminder) falls on that
- * local calendar day.
+ * Files tasks by the SAME due rule the Inbox's "Today" group uses: the item's due instant
+ * ([dueAtMillis] — next occurrence for a repeat, else the one-shot reminder) falls on that local day.
  *
  * Unlike the Inbox, an item due earlier TODAY that has already passed still counts as today: the
- * Inbox moves it to "Overdue", but the desk's question is "what is on today", and a 09:00 task not
- * yet ticked at 11:00 is the most "today" thing there is. Items due on an earlier day are in neither
- * bucket. Undated items are in neither bucket.
+ * desk's question is "what is on today", and a 09:00 task not yet ticked at 11:00 is the most "today"
+ * thing there is. A PENDING item due on an earlier day is overdue; a checked one is not (its tick is
+ * counted by its `completedAt`, if it has one). Undated items are in no day bucket.
  */
 fun deskDayBuckets(
     tasks: List<DeskTask>,
@@ -87,36 +109,53 @@ fun deskDayBuckets(
 ): DeskDayBuckets {
     val today = epochDayOf(nowMillis, timeZone)
     val byDay = tasks.groupBy { task -> task.dueAtMillis?.let { epochDayOf(it, timeZone) } }
+    val overdue = tasks.filter { task ->
+        val due = task.dueAtMillis
+        !task.item.checked && due != null && epochDayOf(due, timeZone) < today
+    }
     return DeskDayBuckets(
         today = byDay[today].orEmpty(),
         tomorrow = byDay[today + 1].orEmpty(),
+        overdue = overdue,
+        completedToday = completedOnDay(tasks, nowMillis, timeZone),
     )
 }
 
 /**
- * The desk's headline, counts and Today-hero rows (DESIGN_SPEC §1.4 headline rule, §3.1 Today tile).
+ * Checked items whose `completedAt` falls on today's local day. A `completedAt` later than now
+ * (another device's clock ran ahead) is read as now; a checked item without one (legacy, AI-prefilled)
+ * is "done long ago" and not here.
+ */
+fun completedOnDay(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskTask> {
+    val today = epochDayOf(nowMillis, timeZone)
+    return tasks.filter { task ->
+        val at = task.item.completedAt
+        task.item.checked && at != null && epochDayOf(minOf(at, nowMillis), timeZone) == today
+    }
+}
+
+/**
+ * The desk's headline, counts and Today-hero rows (FEATURE_SPEC §4.1, owner decisions 2, 3, 5).
  *
  * Headline, first match wins:
- * 1. any undone item due today → [DeskHeadline.ItemsLeft];
- * 2. evening (local time ≥ 18:00) and tomorrow has undone items → [DeskHeadline.Tomorrow], and the
- *    hero switches to [DeskHeroDay.Tomorrow];
- * 3. something was due today (all done) → [DeskHeadline.AllDone];
+ * 1. undone overdue + today's pending > 0 → [DeskHeadline.ItemsLeft], hero = Today;
+ * 2. local hour ≥ [DESK_EVENING_START_HOUR] (20) and tomorrow has pending items →
+ *    [DeskHeadline.Tomorrow], hero = Tomorrow. Overdue blocks this — it counts as "left today";
+ * 3. something was done today → [DeskHeadline.AllDone];
  * 4. otherwise → [DeskHeadline.NothingPlanned].
  *
- * **18:00 is evening.** "After 6 PM" read as a clock face: at 18:00:00 the clock already says 6 PM,
- * and `hour >= 18` is the only boundary that needs no seconds. 17:59:59 is still day.
+ * **20:00 is evening** (`hour >= 20`): at 20:00:00 the clock already reads 8 PM, so the boundary
+ * needs no seconds; 19:59:59 is still day. The evening switch needs a NON-ZERO tomorrow — "0 things
+ * tomorrow" is not a headline — so with nothing tomorrow it falls through to 3/4.
  *
- * The evening switch needs a NON-ZERO tomorrow: "0 things tomorrow" is not a headline the spec has,
- * and a hero that flips to an empty Tomorrow would hide the "All clear / 7 of 7 done" state the user
- * just earned. With nothing tomorrow the rule falls through to 3/4 and the hero stays on Today.
- *
- * Row order: pending only; timed by due instant ascending, untimed last; ties keep input order.
- *
- * @param today today's tasks, normally `deskDayBuckets(...).today`. May also carry untimed items a
- *   caller files under today by another rule; they sort last.
- * @param tomorrow tomorrow's tasks, normally `deskDayBuckets(...).tomorrow`.
- * @param visibleRows how many item rows the hero has room for, EXCLUDING the overflow row. Depends on
- *   tile size and fontScale, so the UI passes it. Negative is treated as 0.
+ * @param today / [tomorrow] normally `deskDayBuckets(...).today` / `.tomorrow`; checked entries are
+ *   never rows.
+ * @param overdue undone overdue items (`deskDayBuckets(...).overdue`); they lead the rows, oldest first.
+ * @param completedToday the items done today in ANY list and fill (`completedAt` today). `null` = the
+ *   caller has no completed stream (the launcher widget): done is then the checked items of [today].
+ * @param visibleRows rows the hero has room for, EXCLUDING the overflow row. Negative = 0.
+ * @param ownedByReminder the item the Next-reminder tile shows (FEATURE_SPEC §4.2): neither a row nor
+ *   counted in [DeskTodaySummary.overflowCount]; still counted in the headline.
  */
 fun deskTodaySummary(
     today: List<DeskTask>,
@@ -124,32 +163,57 @@ fun deskTodaySummary(
     nowMillis: Long,
     timeZone: TimeZone,
     visibleRows: Int,
+    overdue: List<DeskTask> = emptyList(),
+    completedToday: List<DeskTask>? = null,
+    ownedByReminder: DeskTaskKey? = null,
 ): DeskTodaySummary {
     val pendingToday = today.filterNot { it.item.checked }
-    val doneToday = today.size - pendingToday.size
     val pendingTomorrow = tomorrow.filterNot { it.item.checked }
+    val pendingOverdue = overdue.filterNot { it.item.checked }
+    val done = completedToday?.size ?: (today.size - pendingToday.size)
     val evening = Instant.fromEpochMilliseconds(nowMillis)
         .toLocalDateTime(timeZone).hour >= DESK_EVENING_START_HOUR
+    val leftToday = pendingOverdue.size + pendingToday.size
 
     val (headline, heroDay) = when {
-        pendingToday.isNotEmpty() -> DeskHeadline.ItemsLeft(pendingToday.size) to DeskHeroDay.Today
+        leftToday > 0 -> DeskHeadline.ItemsLeft(leftToday) to DeskHeroDay.Today
         evening && pendingTomorrow.isNotEmpty() ->
             DeskHeadline.Tomorrow(pendingTomorrow.size) to DeskHeroDay.Tomorrow
-        today.isNotEmpty() -> DeskHeadline.AllDone to DeskHeroDay.Today
+        done > 0 -> DeskHeadline.AllDone to DeskHeroDay.Today
         else -> DeskHeadline.NothingPlanned to DeskHeroDay.Today
     }
 
-    val pending = if (heroDay == DeskHeroDay.Today) pendingToday else pendingTomorrow
     // sortedWith is stable, so equal keys (and all untimed items) keep the caller's order.
-    val ordered = pending.sortedWith(compareBy(nullsLast()) { it.dueAtMillis })
-    val shown = ordered.take(visibleRows.coerceAtLeast(0))
+    val byDue = compareBy<DeskTask, Long?>(nullsLast()) { it.dueAtMillis }
+    val overdueSorted = if (heroDay == DeskHeroDay.Today) pendingOverdue.sortedWith(byDue) else emptyList()
+    val dayPending = (if (heroDay == DeskHeroDay.Today) pendingToday else pendingTomorrow).sortedWith(byDue)
+    val candidates = overdueSorted + dayPending
+    val capacity = visibleRows.coerceAtLeast(0)
+    // The owned item is on Home already (its tile): neither a row nor "N more" (emulator pass 11-29).
+    val rowCandidates = candidates.filterNot { ownedByReminder != null && it.key == ownedByReminder }
+    val shown = rowCandidates.take(capacity)
+    val overdueKeys = overdueSorted.mapTo(HashSet()) { it.key }
+
+    val recentlyDone = completedToday
+        ?.filter { nowMillis - minOf(it.item.completedAt ?: 0L, nowMillis) < DESK_RECENTLY_DONE_MILLIS }
+        ?.maxByOrNull { it.item.completedAt ?: 0L }
+        ?.takeIf { shown.size < capacity }
 
     return DeskTodaySummary(
         headline = headline,
         heroDay = heroDay,
-        done = doneToday,
-        total = today.size,
+        done = done,
+        total = done + pendingToday.size,
         rows = shown,
-        overflowCount = ordered.size - shown.size,
+        overflowCount = rowCandidates.size - shown.size,
+        overdueCount = pendingOverdue.size,
+        overdueRowCount = shown.count { it.key in overdueKeys },
+        recentlyDone = recentlyDone,
     )
 }
+
+/** Identity of a task across lists: item ids are unique inside one fill, not across the app. */
+@Immutable
+data class DeskTaskKey(val checklistId: Long, val itemId: String)
+
+val DeskTask.key: DeskTaskKey get() = DeskTaskKey(checklistId, item.id)

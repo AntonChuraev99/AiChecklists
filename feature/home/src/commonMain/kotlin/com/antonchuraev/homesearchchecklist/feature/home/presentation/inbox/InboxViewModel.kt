@@ -65,6 +65,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
@@ -1207,19 +1208,11 @@ class InboxViewModel(
 
     /**
      * Mirrors `ChecklistDetailViewModel.updateItemChecked` action for action — deliberately, because
-     * in the v2 arm the Inbox is the HOME tab and therefore the app's primary check surface. Every
-     * step that path takes and this one skipped would show up as a behaviour difference between the
-     * arms rather than as a product effect:
-     * - the CHECKED / UNCHECKED (+ FILL_COMPLETED) events are the core engagement metric; emitting
-     *   them only from the detail screen would make the treatment arm read as "engages less" purely
-     *   as an instrumentation artefact ([trackChecked]);
-     * - a checked item's alarm has to be cancelled here too, or a reminder fires for a task the user
-     *   already completed;
-     * - `autoDeleteCompleted` is a per-CHECKLIST setting, so the same tap must remove the item when
-     *   done from the Inbox exactly as it does from the detail screen ([deleteCheckedItem]).
+     * in the v2 arm the Inbox is the HOME tab and therefore the app's primary check surface: the
+     * CHECKED / UNCHECKED (+ FILL_COMPLETED) events, the alarm cancel, and `autoDeleteCompleted`.
      *
-     * Checked state itself is FILL-only data (the template's `checked` is vestigial), so the plain
-     * branch legitimately writes one side; the auto-delete branch writes the template+fill PAIR.
+     * The write itself is [ItemCheckWriter] — shared with the Home desk so the two v2 check surfaces
+     * cannot drift (FEATURE_SPEC §11.2 "the same write as Inbox").
      */
     private fun setTaskChecked(taskId: String, checked: Boolean) {
         val content = screenState.value as? InboxScreenState.Content ?: return
@@ -1227,36 +1220,13 @@ class InboxViewModel(
 
         viewModelScope.launch {
             runCatching {
-                val checklist = repository.getChecklistById(page.checklistId)
-                    ?: error("Checklist ${page.checklistId} not found")
-                val fill = repository.getDefaultFillByChecklistId(page.checklistId).first()
-                    ?: error("No default fill for checklist ${page.checklistId}")
-                val target = fill.items.firstOrNull { it.id == taskId }
-                    ?: error("Task $taskId not found in fill ${fill.id}")
-
-                // Cancel before the write, like the detail screen: the alarm was registered against
-                // (checklistId, fillId, itemId) and all three are known here.
-                if (checked && target.hasActiveReminder) {
-                    reminderScheduler.cancelItemReminder(page.checklistId, fill.id, taskId)
-                    reminderScheduler.cancelItemRepeat(page.checklistId, fill.id, taskId)
-                }
-
-                if (checked && checklist.autoDeleteCompleted) {
-                    deleteCheckedItem(checklist, fill, target)
-                } else {
-                    val updatedItems = fill.items.map { item ->
-                        if (item.id == taskId) {
-                            val base = item.withChecked(checked, currentTimeMillis())
-                            // Clear the reminder fields together with the cancel above, so a stale
-                            // reminder chip can never outlive the alarm it describes.
-                            if (checked && item.hasActiveReminder) base.withReminderCleared() else base
-                        } else {
-                            item
-                        }
-                    }
-                    repository.updateFill(fill.copy(items = updatedItems))
-                    trackChecked(page.checklistId, checked, updatedItems)
-                }
+                checkWriter.setChecked(
+                    checklistId = page.checklistId,
+                    fillId = null,
+                    itemId = taskId,
+                    checked = checked,
+                    source = SOURCE_INBOX_TAB,
+                )
             }.onFailure { e ->
                 if (e is CancellationException) throw e
                 logger.error(TAG, "check toggle failed for task $taskId: ${e.message}", e)
@@ -1267,72 +1237,8 @@ class InboxViewModel(
         }
     }
 
-    /**
-     * `autoDeleteCompleted` branch of [setTaskChecked]: the checked row leaves BOTH sides.
-     *
-     * Template-row matching is the detail screen's: the stable link first, text only as the legacy
-     * fallback (matching by text alone would take out a same-text sibling). When neither matches, the
-     * template row is left in place and logged — same accepted outcome as the detail screen, so the
-     * two surfaces cannot disagree about the same data. (Note the leftover row is not inert:
-     * `ChecklistRepositoryImpl.updateChecklist`, the edit-screen save, rebuilds the default fill from
-     * the template and would re-materialise the task.)
-     */
-    private suspend fun deleteCheckedItem(
-        checklist: Checklist,
-        fill: ChecklistFill,
-        target: ChecklistFillItem,
-    ) {
-        val removedTemplateId = target.templateItemId
-            ?: checklist.items.firstOrNull { !it.isFolder && it.text == target.text }?.id
-        if (removedTemplateId == null) {
-            logger.warning(
-                TAG,
-                "auto-delete of task ${target.id}: no template row matched — template left intact",
-            )
-        }
-        repository.updateFill(fill.copy(items = fill.items.filterNot { it.id == target.id }))
-        repository.updateChecklistTemplate(
-            checklist.copy(items = checklist.items.filterNot { it.id == removedTemplateId })
-        )
-        analytics.event(
-            AnalyticsEvents.Item.AUTO_DELETED,
-            mapOf(
-                AnalyticsParams.CHECKLIST_ID to checklist.id.toString(),
-                AnalyticsParams.SOURCE to SOURCE_INBOX_TAB,
-            ),
-        )
-    }
-
-    /**
-     * Same events, same param shapes, as `ChecklistDetailViewModel.updateItemChecked`.
-     *
-     * [AnalyticsParams.PROGRESS] is the percentage of checked rows across the WHOLE fill (folder
-     * mirror rows included, exactly as there) — a different denominator here would silently split
-     * one metric into two incomparable series.
-     */
-    private fun trackChecked(checklistId: Long, checked: Boolean, items: List<ChecklistFillItem>) {
-        val totalItems = items.size
-        val checkedCount = items.count { it.checked }
-        val progress = if (totalItems > 0) "${checkedCount * 100 / totalItems}" else "0"
-        analytics.event(
-            if (checked) AnalyticsEvents.Item.CHECKED else AnalyticsEvents.Item.UNCHECKED,
-            mapOf(
-                AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                AnalyticsParams.PROGRESS to progress,
-                AnalyticsParams.SOURCE to SOURCE_INBOX_TAB,
-            ),
-        )
-        if (checked && totalItems > 0 && checkedCount == totalItems) {
-            analytics.event(
-                AnalyticsEvents.Checklist.FILL_COMPLETED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    AnalyticsParams.ITEM_COUNT to totalItems.toString(),
-                    AnalyticsParams.SOURCE to SOURCE_INBOX_TAB,
-                ),
-            )
-        }
-    }
+    /** The shared tick write (see [setTaskChecked]); built from this VM's own collaborators. */
+    private val checkWriter = ItemCheckWriter(repository, reminderScheduler, analytics, logger)
 
     /**
      * Triage: pull the task out of the source checklist and append it to [targetChecklistId].

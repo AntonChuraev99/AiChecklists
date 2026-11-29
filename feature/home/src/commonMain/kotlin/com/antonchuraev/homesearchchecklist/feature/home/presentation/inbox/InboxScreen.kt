@@ -167,6 +167,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememb
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentFullscreenViewer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewToggle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoteDialog
@@ -320,6 +322,12 @@ fun InboxScreen(
      * Pass [CreditsChipSource.V2_INBOX]. Null keeps previews and screenshot tests Koin-free.
      */
     creditsSource: String? = null,
+    /**
+     * The list ⇄ Home segment (Home Deck, FEATURE_SPEC §6): tapping "Home" calls this. Null draws no
+     * segment — the default, so every existing caller (CONTROL shell, web, previews) keeps today's
+     * header unchanged.
+     */
+    onShowDesk: (() -> Unit)? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) }
@@ -646,6 +654,13 @@ fun InboxScreen(
                         // from the home screen" is the report this chip exists to answer.
                         if (creditsSource != null) {
                             CreditsToolbarAction(source = creditsSource)
+                        }
+                        if (onShowDesk != null) {
+                            HomeViewToggle(
+                                selected = HomeView.Inbox,
+                                onSelect = { if (it == HomeView.Desk) onShowDesk() },
+                                modifier = Modifier.padding(start = AppDimens.SpacingXs),
+                            )
                         }
                         if (content != null) {
                             InboxToolbarActions(

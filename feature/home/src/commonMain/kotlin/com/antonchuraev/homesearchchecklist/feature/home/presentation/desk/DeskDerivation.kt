@@ -1,0 +1,455 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
+
+import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplate
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.exampleItemKey
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
+import kotlinx.datetime.TimeZone
+
+// Pure derivation of the desk from its data (FEATURE_SPEC §4). No clock, no I/O: the ViewModel feeds
+// the inputs and renders the result, the tests pin it.
+
+/** One live checklist and its default fill (the Inbox pager's source). */
+@Immutable
+data class DeskListData(val checklist: Checklist, val defaultFill: ChecklistFill?)
+
+/**
+ * Everything [buildDeskView] reads.
+ *
+ * @property completed items done today in ANY list and fill (the completed stream, §4.1).
+ * @property boundFills non-default fills a Checklist/Progress tile is bound to, by fill id.
+ * @property templates bundled templates behind Example tiles, by template id.
+ * @property inboxTitle the system Inbox's localized name (its stored title is frozen in one language).
+ */
+@Immutable
+data class DeskViewInput(
+    val placements: List<DeskPlacement>,
+    val briefEnabled: Boolean,
+    val pullSettled: Boolean,
+    val density: DeskDensity,
+    val lists: List<DeskListData>,
+    val completed: List<DeskTask>,
+    val boundFills: Map<Long, ChecklistFill>,
+    val templates: Map<String, StarterTemplate>,
+    val nowMillis: Long,
+    val timeZone: TimeZone,
+    val firstTickDone: Boolean,
+    val inboxTitle: String,
+    val ghost: DeskGhost? = null,
+    val materializing: Set<Long> = emptySet(),
+    val packer: DeskPacker = FirstFitDeskPacker,
+    /** Edit Home: the brief collapses into one locked row, so the user's tiles pack on their own. */
+    val editing: Boolean = false,
+)
+
+@Immutable
+data class DeskView(
+    val todayEpochDay: Long,
+    val headline: DeskHeadline,
+    val pack: DeskPackResult,
+    val tiles: Map<Long, DeskTileContent>,
+    val isEmpty: Boolean,
+)
+
+/** Leaf rows of a fill: folder-mirror rows are not tasks (the Inbox's `toPage` rule). */
+fun ChecklistFill.leafItems(checklist: Checklist): List<ChecklistFillItem> {
+    val folderIds = checklist.items.filter { it.isFolder }.mapTo(HashSet()) { it.id }
+    return items.filterNot { item -> item.templateItemId?.let { it in folderIds } == true }
+}
+
+/** Display title of a list: the system Inbox gets its localized name. */
+fun Checklist.deskTitle(inboxTitle: String): String = if (isInbox) inboxTitle else name
+
+/** The pending stream (§4.1): pending leaf items of every live list's DEFAULT fill. */
+fun pendingTasks(lists: List<DeskListData>, inboxTitle: String): List<DeskTask> = lists.flatMap { data ->
+    val fill = data.defaultFill ?: return@flatMap emptyList()
+    fill.leafItems(data.checklist).filterNot { it.checked }.map { item ->
+        DeskTask(item = item, checklistId = data.checklist.id, listTitle = data.checklist.deskTitle(inboxTitle), fillId = fill.id)
+    }
+}
+
+/** How many Today rows a tile of [renderSize] has room for, excluding the overflow row (§4.1). */
+fun todayRowCapacity(renderSize: DeskTileSize, density: DeskDensity): Int = when (renderSize) {
+    DeskTileSize.Large -> 2
+    DeskTileSize.Square -> 2
+    DeskTileSize.Wide -> 1
+    DeskTileSize.Small -> 1
+}.let { if (density == DeskDensity.Huge && renderSize == DeskTileSize.Square) 1 else it }
+
+// ─── Next reminder (§4.2) ────────────────────────────────────────────────────
+
+/**
+ * Candidate R: a pending item due earlier TODAY and not ticked leads (`missed`, the latest such);
+ * otherwise the pending item due earliest at or after now. Earlier days are the Today tile's overdue,
+ * not a "next" anything.
+ */
+fun nextReminderCandidates(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskReminder> {
+    val today = epochDayOf(nowMillis, timeZone)
+    val dated = pending.mapNotNull { t -> t.dueAtMillis?.let { t to it } }
+    val missed = dated.filter { (_, due) -> due < nowMillis && epochDayOf(due, timeZone) == today }
+        .maxByOrNull { it.second }
+    val upcoming = dated.filter { (_, due) -> due >= nowMillis }.sortedBy { it.second }
+    return buildList {
+        missed?.let { (t, due) -> add(t.toReminder(due, today, timeZone, missed = true)) }
+        upcoming.forEach { (t, due) -> add(t.toReminder(due, today, timeZone, missed = false)) }
+    }
+}
+
+private fun DeskTask.toReminder(due: Long, today: Long, timeZone: TimeZone, missed: Boolean) = DeskReminder(
+    task = this,
+    dueAtMillis = due,
+    repeatRule = item.repeatRule,
+    dueToday = epochDayOf(due, timeZone) == today,
+    missed = missed,
+)
+
+// ─── Morning brief (§4.3) ────────────────────────────────────────────────────
+
+/** One brief tile the ladder picked: kind + binding, at slot index = list position. */
+@Immutable
+data class DeskBriefPick(val kind: DeskTileKind, val binding: DeskTileBinding = DeskTileBinding.None)
+
+/** A local "brief day": the day starts at 04:00, so a 01:00 open still belongs to yesterday's brief. */
+fun deskBriefDay(nowMillis: Long, timeZone: TimeZone): Long =
+    epochDayOf(nowMillis - BRIEF_DAY_START_HOUR * 3_600_000L, timeZone)
+
+const val BRIEF_DAY_START_HOUR: Int = 4
+
+/**
+ * Slot 0 is Today; slots 1–2 take the first two rungs that hit, without duplicates:
+ * 1. a reminder within 24 h → Next reminder;
+ * 2. carry-over — skipped (overdue already leads the Today tile, owner decision 3);
+ * 3. a fill in progress (0 < done < total, latest `updatedAt`, not the Inbox) → Progress bound to it;
+ * 4. onboarding picks → Example tiles (seeded as user tiles in this build, so not repeated here);
+ * 5. the Next-reminder empty state, at most once.
+ */
+fun composeBrief(lists: List<DeskListData>, pending: List<DeskTask>, nowMillis: Long): List<DeskBriefPick> {
+    val picks = mutableListOf(DeskBriefPick(DeskTileKind.Today))
+    val within24h = pending.any { t -> t.dueAtMillis?.let { it >= nowMillis && it - nowMillis <= DAY_MILLIS } == true }
+    if (within24h) picks += DeskBriefPick(DeskTileKind.NextReminder)
+    val inProgress = lists.asSequence()
+        .filterNot { it.checklist.isInbox }
+        .mapNotNull { data -> data.defaultFill?.let { fill -> data to fill } }
+        .filter { (data, fill) ->
+            val leaves = fill.leafItems(data.checklist)
+            val done = leaves.count { it.checked }
+            done in 1 until leaves.size
+        }
+        .maxByOrNull { (_, fill) -> fill.updatedAt }
+    if (inProgress != null && picks.size < BRIEF_SLOTS) {
+        picks += DeskBriefPick(DeskTileKind.Progress, DeskTileBinding.Checklist(inProgress.first.checklist.id))
+    }
+    if (picks.size < BRIEF_SLOTS && picks.none { it.kind == DeskTileKind.NextReminder }) {
+        picks += DeskBriefPick(DeskTileKind.NextReminder)
+    }
+    return picks.take(BRIEF_SLOTS)
+}
+
+/**
+ * Rewrites the brief slot rows in place (§4.3): slot i takes pick i, keeping its row id and — when the
+ * kind is unchanged — its stored size; extra slot rows go, missing ones are added with id 0.
+ */
+fun applyBrief(placements: List<DeskPlacement>, picks: List<DeskBriefPick>): List<DeskPlacement> {
+    val oldBySlot = placements.filter { it.briefSlot != null }.associateBy { it.briefSlot!! }
+    val brief = picks.mapIndexed { slot, pick ->
+        val old = oldBySlot[slot]
+        DeskPlacement(
+            id = old?.id ?: 0L,
+            kind = pick.kind,
+            size = if (old != null && old.kind == pick.kind) old.size else pick.kind.defaultSize,
+            order = slot,
+            binding = pick.binding,
+            briefSlot = slot,
+        )
+    }
+    return normalizeOrder(brief + placements.filter { it.briefSlot == null })
+}
+
+// ─── Seed (§9) ───────────────────────────────────────────────────────────────
+
+/**
+ * The first layout of a device with no desk: the brief, then (no onboarding picks) Quick capture Wide
+ * + Projects Small + Week ahead Wide; with picks, one Example per pick before Quick capture.
+ */
+fun seedLayout(brief: List<DeskBriefPick>, exampleTemplateIds: List<String> = emptyList()): List<DeskPlacement> {
+    val briefTiles = applyBrief(emptyList(), brief)
+    val own = buildList {
+        exampleTemplateIds.forEach { add(DeskTileKind.Checklist to DeskTileBinding.Example(it)) }
+        add(DeskTileKind.QuickCapture to DeskTileBinding.None)
+        if (exampleTemplateIds.isEmpty()) {
+            add(DeskTileKind.Projects to DeskTileBinding.None)
+            add(DeskTileKind.WeekAhead to DeskTileBinding.None)
+        }
+    }.mapIndexed { i, (kind, binding) ->
+        DeskPlacement(id = 0L, kind = kind, size = kind.defaultSize, order = BRIEF_SLOTS + i, binding = binding)
+    }
+    return normalizeOrder(briefTiles + own)
+}
+
+// ─── Edit ops (§7) ───────────────────────────────────────────────────────────
+
+/** Brief rows first (by slot), then the user's tiles (by order); `order` rewritten to the list index. */
+fun normalizeOrder(placements: List<DeskPlacement>): List<DeskPlacement> =
+    placements.sortedWith(compareBy({ if (it.briefSlot != null) 0 else 1 }, { it.briefSlot ?: 0 }, { it.order }))
+        .mapIndexed { i, p -> p.copy(order = i) }
+
+fun addTile(placements: List<DeskPlacement>, kind: DeskTileKind, size: DeskTileSize, binding: DeskTileBinding): List<DeskPlacement> {
+    val legal = if (size in kind.sizes) size else kind.defaultSize
+    val next = (placements.maxOfOrNull { it.order } ?: -1) + 1
+    return normalizeOrder(placements + DeskPlacement(id = 0L, kind = kind, size = legal, order = next, binding = binding))
+}
+
+fun removeTile(placements: List<DeskPlacement>, tileId: Long): List<DeskPlacement> =
+    normalizeOrder(placements.filterNot { it.id == tileId })
+
+fun resizeTile(placements: List<DeskPlacement>, tileId: Long, size: DeskTileSize): List<DeskPlacement> =
+    placements.map { if (it.id == tileId && size in it.kind.sizes) it.copy(size = size) else it }
+
+/**
+ * Moves a user tile to the position the tile with `order == toOrder` holds now; brief tiles never
+ * move and are never a target (§4.3).
+ */
+fun moveTile(placements: List<DeskPlacement>, tileId: Long, toOrder: Int): List<DeskPlacement> {
+    val ordered = normalizeOrder(placements)
+    val moving = ordered.firstOrNull { it.id == tileId && it.briefSlot == null } ?: return ordered
+    val users = ordered.filter { it.briefSlot == null }.toMutableList()
+    val targetIndex = users.indexOfFirst { it.order == toOrder }.let { if (it < 0) users.lastIndex else it }
+    users.remove(moving)
+    users.add(targetIndex.coerceIn(0, users.size), moving)
+    return normalizeOrder(ordered.filter { it.briefSlot != null } + users.mapIndexed { i, p -> p.copy(order = BRIEF_SLOTS + i) })
+}
+
+/**
+ * The cells a shrinking resize frees, held as the ghost for [DESK_GHOST_HOLD_MILLIS] (§3.4). Growing
+ * frees nothing → null. When both dimensions shrink the freed area is an L; the ghost holds its
+ * bottom strip (the larger part), and the pack may close the small corner at once.
+ */
+fun freedCells(old: DeskCellRect, newSize: DeskTileSize): DeskCellRect? = when {
+    newSize.rows < old.rows -> DeskCellRect(old.col, old.row + newSize.rows, old.cols, old.rows - newSize.rows)
+    newSize.cols < old.cols -> DeskCellRect(old.col + newSize.cols, old.row, old.cols - newSize.cols, old.rows)
+    else -> null
+}
+
+// ─── The whole desk ──────────────────────────────────────────────────────────
+
+/**
+ * Builds the headline, the pack and every tile's content (FEATURE_SPEC §4, §8 partial states).
+ *
+ * Next reminder de-dup (§4.2), applied only when a Next-reminder tile is visible. Rule: an item is
+ * shown ONCE on Home, and Today never goes empty while it has work (emulator pass 2026-11-29):
+ * - R (the next reminder) is not one of the hero's rows → the tile shows R;
+ * - R is a hero row, due today, and Today has another candidate → the tile owns R; Today skips it;
+ * - otherwise (R is the hero's only candidate, or R is a Tomorrow-hero row) → Today keeps R and the
+ *   tile shows the next reminder that is not a hero row, or collapses.
+ * Whatever the tile shows is never counted again in Today's "N more".
+ */
+fun buildDeskView(input: DeskViewInput): DeskView {
+    val tz = input.timeZone
+    val now = input.nowMillis
+    val todayEpochDay = epochDayOf(now, tz)
+    val visible = input.placements.filter { input.briefEnabled || it.briefSlot == null }
+    val pending = pendingTasks(input.lists, input.inboxTitle)
+    val buckets = deskDayBuckets(pending, now, tz)
+    val candidates = nextReminderCandidates(pending, now, tz)
+    val hasReminderTile = visible.any { it.kind == DeskTileKind.NextReminder }
+
+    fun summary(capacity: Int, owned: DeskTaskKey?) = deskTodaySummary(
+        today = buckets.today,
+        tomorrow = buckets.tomorrow,
+        nowMillis = now,
+        timeZone = tz,
+        visibleRows = capacity,
+        overdue = buckets.overdue,
+        completedToday = input.completed,
+        ownedByReminder = owned,
+    )
+
+    // First pass: render sizes (the Today capacity depends on them, not on positions).
+    val firstPack = packDesk(visible, input)
+    val renderById = firstPack.tiles.associate { it.placement.id to it.renderSize }
+    val firstToday = visible.firstOrNull { it.kind == DeskTileKind.Today }
+    val capacity = firstToday?.let { todayRowCapacity(renderById[it.id] ?: it.size, input.density) } ?: 0
+    val probe = summary(capacity, owned = null)
+
+    val heroCandidates: Set<DeskTaskKey> = if (probe.heroDay == DeskHeroDay.Today) {
+        (buckets.overdue + buckets.today).filterNot { it.item.checked }.mapTo(HashSet()) { it.key }
+    } else {
+        buckets.tomorrow.filterNot { it.item.checked }.mapTo(HashSet()) { it.key }
+    }
+    val shownKeys = probe.rows.mapTo(HashSet()) { it.key }
+    val first = candidates.firstOrNull()
+    val reminder: DeskReminder? = when {
+        first == null -> null
+        !hasReminderTile -> first
+        first.task.key !in shownKeys -> first
+        first.dueToday && heroCandidates.any { it != first.task.key } -> first
+        else -> candidates.firstOrNull { it.task.key !in shownKeys }
+    }
+    val owned = reminder?.task?.key?.takeIf { hasReminderTile && it in heroCandidates }
+    val todayFor: (Int) -> DeskTodaySummary = { cap -> summary(cap, owned) }
+    val headlineSummary = todayFor(capacity)
+
+    val collapse = hasReminderTile && first != null && reminder == null
+    val pack = if (collapse) packDesk(visible.filterNot { it.kind == DeskTileKind.NextReminder }, input) else firstPack
+
+    val listsById = input.lists.associateBy { it.checklist.id }
+    val tiles = pack.tiles.associate { packed ->
+        val p = packed.placement
+        p.id to tileContent(p, packed.renderSize, input, listsById, pending, reminder, todayFor)
+    }
+    return DeskView(
+        todayEpochDay = todayEpochDay,
+        headline = headlineSummary.headline,
+        pack = pack,
+        tiles = tiles,
+        isEmpty = pack.tiles.isEmpty(),
+    )
+}
+
+/**
+ * At rest: one pack, brief first. In edit mode the brief collapses into one locked row above the
+ * grid (DESIGN_SPEC §5.2), so the user's tiles are packed ON THEIR OWN and placed under the brief's
+ * rows — packed together, a Small would fill the hole beside a brief tile and show up in the right
+ * column with an empty cell on its left (emulator frame 04a). The ghost belongs to the user grid.
+ */
+private fun packDesk(placements: List<DeskPlacement>, input: DeskViewInput): DeskPackResult {
+    if (!input.editing) return input.packer.pack(DeskPackInput(placements, input.density, input.ghost))
+    val brief = input.packer.pack(DeskPackInput(placements.filter { it.briefSlot != null }, input.density))
+    val offset = brief.rowCount
+    val ghost = input.ghost?.let { g -> g.copy(cells = g.cells.copy(row = g.cells.row - offset)) }?.takeIf { it.cells.row >= 0 }
+    val users = input.packer.pack(DeskPackInput(placements.filter { it.briefSlot == null }, input.density, ghost))
+    fun DeskCellRect.down() = copy(row = row + offset)
+    return DeskPackResult(
+        tiles = brief.tiles + users.tiles.map { it.copy(cells = it.cells.down()) },
+        holes = brief.holes + users.holes.map { DeskHole(it.cells.down()) },
+        rowCount = offset + users.rowCount,
+    )
+}
+
+private fun tileContent(
+    p: DeskPlacement,
+    renderSize: DeskTileSize,
+    input: DeskViewInput,
+    listsById: Map<Long, DeskListData>,
+    pending: List<DeskTask>,
+    reminder: DeskReminder?,
+    summary: (Int) -> DeskTodaySummary,
+): DeskTileContent = when (p.kind) {
+    DeskTileKind.Today -> {
+        val s = summary(todayRowCapacity(renderSize, input.density))
+        DeskTileContent.Ready(
+            DeskTileData.Today(
+                heroDay = s.heroDay,
+                done = s.done,
+                total = s.total,
+                rows = s.rows.mapIndexed { i, task -> DeskTodayRow(task, overdue = i < s.overdueRowCount) },
+                overflowCount = s.overflowCount,
+                recentlyDone = s.recentlyDone,
+                // "Tick the circle" only when there IS a circle to tick (emulator frame 03).
+                showFirstRunHint = !input.firstTickDone && s.rows.isNotEmpty(),
+                overdueCount = s.overdueCount,
+            ),
+        )
+    }
+    DeskTileKind.NextReminder -> DeskTileContent.Ready(DeskTileData.NextReminder(reminder))
+    DeskTileKind.Checklist, DeskTileKind.Progress -> listTileContent(p, input, listsById)
+    DeskTileKind.WeekAhead -> DeskTileContent.Ready(DeskTileData.WeekAhead(weekAhead(pending, input.nowMillis, input.timeZone)))
+    DeskTileKind.QuickCapture -> DeskTileContent.Ready(DeskTileData.QuickCapture)
+    DeskTileKind.Projects -> {
+        val projects = input.lists.filterNot { it.checklist.isInbox }
+        DeskTileContent.Ready(
+            DeskTileData.Projects(
+                projectCount = projects.size,
+                top = projects.take(PROJECTS_TOP).map { data ->
+                    DeskProjectSummary(
+                        checklistId = data.checklist.id,
+                        name = data.checklist.name,
+                        openCount = data.defaultFill?.leafItems(data.checklist)?.count { !it.checked } ?: 0,
+                    )
+                },
+            ),
+        )
+    }
+}
+
+private fun listTileContent(
+    p: DeskPlacement,
+    input: DeskViewInput,
+    listsById: Map<Long, DeskListData>,
+): DeskTileContent = when (val b = p.binding) {
+    is DeskTileBinding.PendingChecklist ->
+        if (input.pullSettled) DeskTileContent.SourceGone(null) else DeskTileContent.Loading
+    is DeskTileBinding.Example -> {
+        val template = input.templates[b.templateId]
+        when {
+            template == null -> DeskTileContent.Loading
+            // A Progress tile has nothing to show for a list that does not exist yet ("Choose list").
+            p.kind == DeskTileKind.Progress -> DeskTileContent.SourceGone(template.name)
+            else -> DeskTileContent.Ready(
+                DeskTileData.Checklist(
+                    checklistId = null,
+                    title = template.name,
+                    fillName = null,
+                    done = 0,
+                    total = template.items.size,
+                    uncheckedRows = template.items.mapIndexed { i, text ->
+                        ChecklistFillItem(text = text, checked = false, templateItemId = exampleItemKey(template.id, i))
+                    },
+                    isExample = true,
+                    materializing = p.id in input.materializing,
+                ),
+            )
+        }
+    }
+    is DeskTileBinding.Checklist -> {
+        val data = listsById[b.checklistId]
+        val fill = when {
+            data == null -> null
+            b.fillId == null -> data.defaultFill
+            else -> input.boundFills[b.fillId] ?: data.defaultFill?.takeIf { it.id == b.fillId }
+        }
+        if (data == null || fill == null) {
+            DeskTileContent.SourceGone(data?.checklist?.deskTitle(input.inboxTitle))
+        } else {
+            val leaves = fill.leafItems(data.checklist)
+            val title = data.checklist.deskTitle(input.inboxTitle)
+            val fillName = fill.name.takeIf { !fill.isDefault }
+            val done = leaves.count { it.checked }
+            if (p.kind == DeskTileKind.Progress) {
+                DeskTileContent.Ready(DeskTileData.Progress(data.checklist.id, title, fillName, done, leaves.size))
+            } else {
+                DeskTileContent.Ready(
+                    DeskTileData.Checklist(
+                        checklistId = data.checklist.id,
+                        title = title,
+                        fillName = fillName,
+                        done = done,
+                        total = leaves.size,
+                        uncheckedRows = leaves.filterNot { it.checked },
+                        isExample = false,
+                        fillId = fill.id,
+                    ),
+                )
+            }
+        }
+    }
+    DeskTileBinding.None -> DeskTileContent.SourceGone(null)
+}
+
+/** Seven days from today; dots = pending dated items per day, capped at 3 at the source (§4.4). */
+fun weekAhead(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskWeekDay> {
+    val today = epochDayOf(nowMillis, timeZone)
+    val perDay = pending.mapNotNull { t -> t.dueAtMillis?.let { epochDayOf(it, timeZone) } }.groupingBy { it }.eachCount()
+    return (0 until 7).map { offset ->
+        val day = today + offset
+        DeskWeekDay(epochDay = day, isToday = offset == 0, dots = (perDay[day] ?: 0).coerceAtMost(WEEK_DOTS_CAP))
+    }
+}
+
+private const val BRIEF_SLOTS = 3
+private const val PROJECTS_TOP = 6
+private const val WEEK_DOTS_CAP = 3
+private const val DAY_MILLIS = 24L * 60L * 60L * 1000L

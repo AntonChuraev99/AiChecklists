@@ -74,7 +74,26 @@ sealed interface DeskScreenState : State {
         val exportSupported: Boolean = false,
         val voiceEditAvailable: Boolean = false,
         val voice: DeskVoiceUi? = null,
+        val listPicker: DeskListPicker? = null,
     ) : DeskScreenState
+}
+
+/**
+ * "Choose a list" for a per-list tile: the gallery's Checklist / Progress "Add", or "Choose list" on a
+ * tile whose list is gone. [choices] are the user's projects (the system Inbox included last).
+ */
+@Immutable
+data class DeskListPicker(val target: DeskListPickTarget, val choices: List<DeskListChoice>)
+
+@Immutable
+data class DeskListChoice(val checklistId: Long, val name: String)
+
+sealed interface DeskListPickTarget {
+    /** A new tile of [kind] at [size] (gallery). */
+    data class NewTile(val kind: DeskTileKind, val size: DeskTileSize) : DeskListPickTarget
+
+    /** Re-bind an existing tile (SourceGone → "Choose list"). */
+    data class Rebind(val tileId: Long) : DeskListPickTarget
 }
 
 /** Delay before [DeskScreenState.Loading.showSkeleton] turns on (DESIGN_SPEC §3 common states). */
@@ -136,6 +155,11 @@ sealed interface DeskTileData {
         val overflowCount: Int,
         val recentlyDone: DeskTask?,
         val showFirstRunHint: Boolean,
+        /**
+         * Every UNDONE overdue item, shown as a row or not — "N overdue" in the header. Counting only
+         * the overdue [rows] undercounts once overdue items overflow (gate 2.3b, step 2 finding 2).
+         */
+        val overdueCount: Int = 0,
     ) : DeskTileData
 
     /**
@@ -161,6 +185,8 @@ sealed interface DeskTileData {
         val uncheckedRows: List<ChecklistFillItem>,
         val isExample: Boolean,
         val materializing: Boolean = false,
+        /** The fill [uncheckedRows] come from — a row tick writes to it. `null` only for an Example. */
+        val fillId: Long? = null,
     ) : DeskTileData
 
     @Immutable
@@ -268,6 +294,9 @@ enum class DeskOpSource { Gallery, Preset, Onboarding, TileMenu, EditBar, Handle
 
 enum class DeskCaptureKind { Photo, Pdf, Link }
 
+/** Which tile a tick came from — `item_checked.surface` (FEATURE_SPEC §12). */
+enum class DeskItemSurface { Today, Checklist, Reminder }
+
 sealed interface DeskIntent : Intent {
     // Lifecycle / environment
     data class Started(val source: DeskVisitSource) : DeskIntent
@@ -277,7 +306,13 @@ sealed interface DeskIntent : Intent {
     data class RetryTile(val tileId: Long) : DeskIntent
 
     // Items (Today rows, Checklist rows, Next reminder)
-    data class ToggleItem(val checklistId: Long, val fillId: Long, val fillItemId: String, val checked: Boolean) : DeskIntent
+    data class ToggleItem(
+        val checklistId: Long,
+        val fillId: Long,
+        val fillItemId: String,
+        val checked: Boolean,
+        val surface: DeskItemSurface = DeskItemSurface.Today,
+    ) : DeskIntent
     data class OpenItem(val target: DeskItemSheetTarget) : DeskIntent
     data object CloseItemSheet : DeskIntent
     data class MarkReminderDone(val checklistId: Long, val fillId: Long, val fillItemId: String) : DeskIntent
@@ -310,6 +345,11 @@ sealed interface DeskIntent : Intent {
     data class MoveTile(val tileId: Long, val toOrder: Int, val source: DeskOpSource) : DeskIntent
     data class Undo(val opId: Long) : DeskIntent
     data class SnackbarDismissed(val opId: Long) : DeskIntent
+
+    // "Choose a list" for per-list tiles (gallery Checklist/Progress, SourceGone → Choose list)
+    data class OpenListPicker(val target: DeskListPickTarget) : DeskIntent
+    data class PickList(val checklistId: Long) : DeskIntent
+    data object DismissListPicker : DeskIntent
 
     // Settings
     data class SetHomeView(val view: HomeView) : DeskIntent
@@ -367,4 +407,10 @@ sealed interface DeskSideEffect : SideEffect {
      */
     data object OpenChecklistLimit : DeskSideEffect
     data class ShowMessage(val message: DeskMessage) : DeskSideEffect
+
+    /**
+     * Interim for a row's right 70% until the shared `ItemDetailsSheet` holder lands (epic step 4,
+     * milestone B): opens the item's list scrolled to it, so the tap is never dead.
+     */
+    data class FocusItemInList(val target: DeskItemSheetTarget) : DeskSideEffect
 }

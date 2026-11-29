@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -182,6 +185,7 @@ internal fun DeskTaskRow(
     tint: Color = Color.Transparent,
     meta: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    toggleTag: String? = null,
 ) {
     val editing = LocalDeskTileEditing.current
     Box(
@@ -221,6 +225,7 @@ internal fun DeskTaskRow(
                     Modifier
                         .weight(0.30f)
                         .fillMaxHeight()
+                        .then(if (toggleTag != null) Modifier.testTag(toggleTag) else Modifier)
                         .clickable(interactionSource = a, indication = null, enabled = onToggle != null) { onToggle?.invoke() }
                         .semantics {
                             role = Role.Checkbox
@@ -282,7 +287,25 @@ internal fun FitColumn(modifier: Modifier = Modifier, content: @Composable () ->
         val keep = BooleanArray(measurables.size) { true }
         fun used() = placeables.indices.filter { keep[it] && placeables[it] != null }.sumOf { placeables[it]!!.height }
         val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
-        while (used() > maxH) {
+        // dp → px rounds each child on its own: header + 3 × 48dp rows is exactly 184dp, the tile is
+        // 184dp, yet at 2.625 they come to 484 px against 483. Without the slack the last row is dropped
+        // over one pixel and a 48dp band is left empty (device check, step 4). The overshoot is clipped
+        // off the last child's bottom padding by the tile — invisible.
+        val slack = if (maxH == Int.MAX_VALUE) 0 else FitSlack.roundToPx()
+        // A fill that holds rows (DeskFitRows) claims its wanted height at its priority: children
+        // ranked below it go before it is squeezed — "Add an item" never pushes a list row out.
+        val fill = data.firstOrNull { it.fill }
+        val fillWant = fill?.minHeight?.roundToPx() ?: 0
+        if (fill != null && fillWant > 0 && maxH != Int.MAX_VALUE) {
+            while (used() + fillWant > maxH + slack) {
+                val victim = placeables.indices
+                    .filter { keep[it] && placeables[it] != null && data[it].priority < fill.priority }
+                    .minWithOrNull(compareBy<Int> { data[it].priority }.thenByDescending { it })
+                    ?: break
+                keep[victim] = false
+            }
+        }
+        while (used() > maxH + slack) {
             val victim = placeables.indices
                 .filter { keep[it] && placeables[it] != null }
                 .minWithOrNull(compareBy<Int> { data[it].priority }.thenByDescending { it })
@@ -311,7 +334,7 @@ internal fun FitColumn(modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
-private data class FitData(val priority: Int = 0, val fill: Boolean = false)
+private data class FitData(val priority: Int = 0, val fill: Boolean = false, val minHeight: Dp = 0.dp)
 
 private class FitDataModifier(val data: FitData) : ParentDataModifier {
     override fun Density.modifyParentData(parentData: Any?): Any = data
@@ -320,8 +343,12 @@ private class FitDataModifier(val data: FitData) : ParentDataModifier {
 /** Drop order inside [FitColumn]: higher survives longer. */
 internal fun Modifier.fitPriority(priority: Int): Modifier = this.then(FitDataModifier(FitData(priority = priority)))
 
-/** The one flexible child of a [FitColumn]. */
-internal fun Modifier.fitFill(): Modifier = this.then(FitDataModifier(FitData(fill = true)))
+/**
+ * The one flexible child of a [FitColumn]. [minHeight] > 0 is the height it wants at [priority]:
+ * lower-priority siblings are dropped before the fill is squeezed below it.
+ */
+internal fun Modifier.fitFill(minHeight: Dp = 0.dp, priority: Int = FitPriority.Row): Modifier =
+    this.then(FitDataModifier(FitData(priority = priority, fill = true, minHeight = minHeight)))
 
 internal object FitPriority {
     const val Header = 100
@@ -330,6 +357,110 @@ internal object FitPriority {
     const val Row = 50
     const val Extra = 20
     const val Hint = 10
+}
+
+/** How far a fit may overshoot its box: per-child dp→px rounding, never a real row. */
+internal val FitSlack: Dp = 2.dp
+
+/** How much taller than its measured height a row may grow to take up the tile's leftover space. */
+private val RowMaxGrow: Dp = 16.dp
+
+// ─── DeskFitRows ──────────────────────────────────────────────────────────────
+
+/**
+ * How many of [rowHeights] to show in [available] px (the fit decision of [DeskFitRows], pure so it is
+ * unit-tested). All rows when they fit and nothing is hidden beyond them; otherwise as many as fit
+ * together with the overflow line of [overflowHeight].
+ */
+internal fun deskFitRowCount(rowHeights: List<Int>, available: Int, hiddenBeyond: Int, overflowHeight: Int): Int {
+    if (hiddenBeyond <= 0 && rowHeights.sum() <= available) return rowHeights.size
+    var used = overflowHeight
+    var k = 0
+    while (k < rowHeights.size && used + rowHeights[k] <= available) {
+        used += rowHeights[k]
+        k++
+    }
+    return k
+}
+
+/**
+ * The rows of a list tile, as many as the tile's measured height holds (DESIGN_SPEC §3 fill rule: no
+ * empty band > 24dp). The capacity is a measure-phase decision — the box comes from the grid and the
+ * rows' height from the font scale — so nothing upstream counts rows. When rows are left out, the
+ * last line says how many ([overflow] gets the exact hidden count of THIS layout, so it can never
+ * disagree with what is drawn). Leftover space is shared out over the shown rows (each grows by at most
+ * [RowMaxGrow]); a row's content must fill the height it is given (`fillMaxSize`, centred).
+ *
+ * Use it as the [fitFill] child of a [FitColumn]: it needs a bounded height.
+ *
+ * @param hiddenBeyond items the source already left out (a capped list) — always counted as hidden.
+ */
+@Composable
+internal fun DeskFitRows(
+    count: Int,
+    modifier: Modifier = Modifier,
+    hiddenBeyond: Int = 0,
+    overflow: @Composable (hidden: Int) -> Unit,
+    row: @Composable (index: Int) -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val width = constraints.maxWidth
+        val bounded = constraints.hasBoundedHeight
+        val available = if (bounded) constraints.maxHeight else Int.MAX_VALUE
+        val slack = if (bounded) FitSlack.roundToPx() else 0
+        val rows = (0 until count).map { i -> subcompose(FitRowSlot(i)) { row(i) } }
+        // Intrinsics, not measure: each row is measured exactly once below, at its final height.
+        val heights = rows.map { slot -> slot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0 }
+        val needOverflow = hiddenBeyond > 0 || heights.sum() > available + slack
+        val probeHeight = if (needOverflow) {
+            // Measured at the largest count it can show: the widest number, the tallest line.
+            subcompose(FitOverflowProbe) { overflow(count + hiddenBeyond) }.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+        } else {
+            0
+        }
+        val shown = deskFitRowCount(heights, available + slack, hiddenBeyond, probeHeight)
+        val hidden = count - shown + hiddenBeyond
+        val overflowPlaceables = if (hidden > 0) {
+            subcompose(FitOverflowSlot) { overflow(hidden) }.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+        } else {
+            emptyList()
+        }
+        val overflowHeight = overflowPlaceables.maxOfOrNull { it.height } ?: 0
+        val used = heights.take(shown).sum() + overflowHeight
+        val grow = if (shown > 0 && bounded) ((available - used) / shown).coerceIn(0, RowMaxGrow.roundToPx()) else 0
+        val placed = (0 until shown).map { i ->
+            rows[i].map { it.measure(Constraints.fixed(width, heights[i] + grow)) }
+        }
+        val height = if (bounded) available else used + grow * shown
+        layout(width, height) {
+            var y = 0
+            placed.forEach { slot ->
+                slot.forEach { it.placeRelative(0, y) }
+                y += slot.maxOfOrNull { it.height } ?: 0
+            }
+            overflowPlaceables.forEach { it.placeRelative(0, y) }
+        }
+    }
+}
+
+private data class FitRowSlot(val index: Int)
+private object FitOverflowProbe
+private object FitOverflowSlot
+
+/**
+ * "+3 more" under the rows of a list tile: `bodyMedium` onSurfaceVariant, aligned with the row titles
+ * ([start]). Not a target of its own — the tile header opens the full list.
+ */
+@Composable
+internal fun DeskOverflowLine(text: String, modifier: Modifier = Modifier, start: Dp = 16.dp) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 4.dp, bottom = 8.dp),
+    )
 }
 
 /** A fixed vertical gap that is the first thing to go. */

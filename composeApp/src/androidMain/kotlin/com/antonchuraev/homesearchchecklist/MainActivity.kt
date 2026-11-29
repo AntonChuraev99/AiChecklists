@@ -9,6 +9,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -256,8 +261,16 @@ class MainActivity : ComponentActivity() {
             }
 
             // No-op wrapper unless the debug-only layout agent enabled the bridge.
-            LayoutDebugRoot {
-                App()
+            // Debug builds expose Compose testTags as resource-ids, so device flows
+            // (tests/device-flows/) can select by tag instead of by tree position.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { testTagsAsResourceId = AppBuildConfig.isDebug },
+            ) {
+                LayoutDebugRoot {
+                    App()
+                }
             }
 
             // Provide Activity reference to GoogleAuthRepository so Credential Manager

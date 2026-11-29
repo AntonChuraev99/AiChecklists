@@ -6,7 +6,8 @@
 #             follows, state survives back + re-open; all of it survives am force-stop + cold start
 # start:      any user past onboarding, v2 layout, Inbox has NO task rows (the flow adds three tasks of
 #             its own and deletes them at the end); device clock < 23:00 ("In 1 hour" lands in Today)
-# requires:   debug build; no testTagsAsResourceId — selectors are text / content-desc / class
+# requires:   debug build; Inbox rows have no tags — selectors are text / content-desc / class; only the
+#             Inbox view toggle is used by id (desk_view_toggle_list) when the Inbox opens on the Home desk
 # last-green: see tests/device-flows/README.md
 #
 # Run from the repo root: DEVICE=<serial> APP=com.antonchuraev.aichecklists bash tests/device-flows/item-tick-regression.sh
@@ -76,7 +77,7 @@ step "Precondition: device clock before 23:00"
 [[ $(adb -s "$DEVICE" shell date +%H | tr -d '\r') -lt 23 ]]
 
 step "Open app -> Inbox"
-open_inbox
+open_inbox_list   # Home may be the desk: switch to the Inbox list first
 expect_text "Ask Gisti or add a task"
 
 step "Precondition: Inbox has no task rows"
@@ -164,7 +165,7 @@ key back
 expect_text "2 tasks"
 
 step "Process restart: force-stop + cold start keeps the ticks"
-open_inbox
+open_inbox_list
 expect_text "2 tasks"
 expect_text "Today"          # A keeps its reminder (it was never ticked)
 tap 'text=/^Calendar$/'

@@ -22,6 +22,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.classifyWindowWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
@@ -73,10 +77,15 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
         val dark: Boolean = false,
         val plate: Boolean = false,
         val scrollEnd: Boolean = false,
+        /** Robolectric density qualifier; `420dpi` = 2.625, the emulator's, where dp→px rounds. */
+        val dpi: String = "xhdpi",
+        /** Feed real status/navigation bar insets (Robolectric reports 0 by default). */
+        val insets: Boolean = false,
     ) {
         val fileName: String
-            get() = "desk_%02d_%s_%dx%d_fs%d_%s%s%s".format(
+            get() = "desk_%02d_%s_%dx%d_fs%d_%s%s%s%s".format(
                 no, state, w, h, (fontScale * 10).toInt(), lang, if (dark) "_dark" else "", if (scrollEnd) "_end" else "",
+                if (dpi != "xhdpi") "_$dpi" else "",
             )
 
         override fun toString(): String = fileName
@@ -85,16 +94,20 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
+    /** "liveAdded": flipped after the first frames, so the add is a state CHANGE like on the device. */
+    private val added = androidx.compose.runtime.mutableStateOf(false)
+
     @Test
     fun capture() {
         val land = if (frame.w > frame.h) "-land" else "-port"
-        RuntimeEnvironment.setQualifiers("w${frame.w}dp-h${frame.h}dp$land-xhdpi")
+        RuntimeEnvironment.setQualifiers("w${frame.w}dp-h${frame.h}dp$land-${frame.dpi}")
         RuntimeEnvironment.setFontScale(frame.fontScale)
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag(frame.lang))
         try {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 scenario.onActivity { activity ->
+                    if (frame.insets) WindowCompat.setDecorFitsSystemWindows(activity.window, false)
                     activity.setContent {
                         AppTheme(darkTheme = frame.dark) {
                             CompositionLocalProvider(LocalReducedMotion provides true) {
@@ -104,8 +117,26 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                     }
                 }
                 composeRule.waitForIdle()
+                if (frame.insets) {
+                    // After the first composition: Compose's insets listener is attached by then.
+                    scenario.onActivity { activity ->
+                        val px = activity.resources.displayMetrics.density
+                        ViewCompat.dispatchApplyWindowInsets(
+                            activity.window.decorView,
+                            WindowInsetsCompat.Builder()
+                                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (STATUS_BAR_DP * px).toInt(), 0, 0))
+                                .build(),
+                        )
+                    }
+                }
                 // Tile bounds arrive one layout pass after the first frame (menu anchor).
                 composeRule.waitForIdle()
+                if (frame.state == "liveAdded") {
+                    // The add lands now: the new tile + its snackbar arrive in one emission.
+                    added.value = true
+                    composeRule.waitForIdle()
+                    composeRule.waitForIdle()
+                }
                 if (frame.scrollEnd) {
                     repeat(SCROLL_SWIPES) {
                         composeRule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
@@ -215,6 +246,10 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
             "tagged" -> Triple(f.tagged(), none, null)
             "materializing" -> Triple(f.materializing(), none, null)
             "pinOffer" -> Triple(f.pinOffer(), none, null)
+            "live" -> Triple(f.live(density), none, null)
+            "liveFree" -> Triple(f.live(density, freeDay = true), none, null)
+            "liveAdded" -> Triple(if (added.value) f.liveAdded(density) else f.live(density, withGrocery = false), none, null)
+            "liveEdit" -> Triple(f.live(density).copy(editMode = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry.Overflow)), none, null)
             "snackRemove" -> Triple(f.moved(), none, null)
             "catalog" -> Triple(f.catalog(density), none, null)
             else -> error("unknown state $name")
@@ -259,6 +294,7 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
     companion object {
         private const val REPORT_DIR = "build/ux-report/desk"
         private const val SCROLL_SWIPES = 6
+        private const val STATUS_BAR_DP = 24f
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
@@ -317,6 +353,14 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 f("active", 412, 915, 1.0f, lang = "hi", plate = true),
                 f("new", 360, 800, 1.3f, lang = "ru", plate = true),
                 f("editSelectedVoice", 360, 800, 1.0f, lang = "ru"),
+                // live emulator data at the emulator's 2.625 density (step 4 milestone A device check)
+                Frame(++n, "live", 412, 915, 1.0f, plate = true, dpi = "420dpi", insets = true),
+                Frame(++n, "live", 412, 915, 1.0f, plate = true, scrollEnd = true, dpi = "420dpi", insets = true),
+                Frame(++n, "live", 412, 915, 1.3f, plate = true, scrollEnd = true, dpi = "420dpi", insets = true),
+                Frame(++n, "liveFree", 412, 915, 1.0f, plate = true, dpi = "420dpi", insets = true),
+                Frame(++n, "liveAdded", 412, 915, 1.0f, dpi = "420dpi", insets = true),
+                Frame(++n, "liveEdit", 412, 915, 1.0f, dpi = "420dpi", insets = true),
+                Frame(++n, "live", 360, 800, 2.0f, plate = true, scrollEnd = true),
                 // sheets
                 f("gallery", 412, 915, 1.0f),
                 f("galleryReminder", 360, 800, 1.5f),

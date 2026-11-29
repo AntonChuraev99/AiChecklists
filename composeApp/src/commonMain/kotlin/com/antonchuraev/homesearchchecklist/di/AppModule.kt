@@ -42,6 +42,10 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.bind
+import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 
 val appModule = module {
     includes(
@@ -86,6 +90,12 @@ val appModule = module {
             override suspend fun markDone(uid: String) = prefs.markDeskInitialSyncDone(uid)
         }
     }
+    // Home Deck: the list ⇄ Home choice of the v2 first tab (FEATURE_SPEC §6). Android only in this
+    // branch (owner decision 13): isWidgetSupported() is the existing platform gate, false on web and
+    // iOS, where the holder pins the Inbox and writes nothing. Splash resolves it via HomeViewStartup.
+    single {
+        HomeViewHolder(prefs = get(), analytics = get(), logger = get(), deskSupported = isWidgetSupported())
+    } bind HomeViewStartup::class
     single { CsatManager(get()) }
     // Desk → launcher pin port (FEATURE_SPEC §10). Default for platforms without launcher widgets;
     // Android overrides it in androidAppModule (loaded after appModule).

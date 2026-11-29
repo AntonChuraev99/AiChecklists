@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -52,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -176,13 +179,17 @@ private fun DeskTileKind.shape() =
 
 private val HeaderPadding = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
 
+/** A list row's 48dp minimum — the height a [DeskFitRows] fill claims per row it wants to show. */
+private val DeskRowMin = 48.dp
+
 // ─── Today ──────────────────────────────────────────────────────────────────
 
 @Composable
 private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     val tomorrow = data.heroDay == DeskHeroDay.Tomorrow
     val singleLine = size != DeskTileSize.Square && env.density != DeskDensity.Huge
-    val overdue = data.rows.count { it.overdue }
+    // Every undone overdue item, not only the shown rows (overflowing overdue would undercount).
+    val overdue = maxOf(data.overdueCount, data.rows.count { it.overdue })
     val empty = data.rows.isEmpty() && data.overflowCount == 0 && data.recentlyDone == null
     val addLabel = stringResource(if (tomorrow) Res.string.desk_tomorrow_add else Res.string.desk_today_add)
     val onAdd = { env.onIntent(DeskIntent.AddItemFor(data.heroDay)) }
@@ -282,6 +289,9 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                         onClick = { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) },
                     )
                 }
+                // Fewer rows than the tile holds (an item the reminder owns counts only as overflow):
+                // the add row takes the space instead of an empty band — first to go when it is short.
+                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra))
             } else {
                 DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra))
             }
@@ -321,10 +331,29 @@ private fun TodayEmptyBody(data: DeskTileData.Today, modifier: Modifier) {
                 maxLines = 1,
             )
         } else {
-            Text(stringResource(Res.string.desk_today_free_day), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            // "Free day" alone left ~40dp bands above and below it (§3 fill rule ≤ 24dp): the calm
+            // twin of the done disc fills them — recessed, not `success`, nothing was achieved.
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val roomForDisc = maxHeight >= FreeDayDiscMinHeight
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (roomForDisc) {
+                        Box(
+                            Modifier.size(48.dp).background(AppSurface.recessed(), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.EventAvailable, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(stringResource(Res.string.desk_today_free_day), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                }
+            }
         }
     }
 }
+
+/** Below this the Free-day disc would crowd the label: the label stays alone. */
+private val FreeDayDiscMinHeight = 88.dp
 
 @Composable
 private fun TodayRow(row: DeskTodayRow, singleLine: Boolean, env: DeskTileEnv) {
@@ -350,6 +379,7 @@ private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, single
         tint = tint,
         onToggle = { env.actions.onTaskToggle(task, !(done || item.checked)) },
         onOpen = { env.actions.onTaskOpen(task) },
+        toggleTag = "desk_today_row_${item.id}_check",
         meta = if (singleLine) null else {
             {
                 val meta = if (timeText != null && !overdue) {
@@ -523,6 +553,7 @@ private fun ReminderDoneButton(reminder: DeskReminder, env: DeskTileEnv) {
     Box(
         Modifier
             .heightIn(min = 48.dp)
+            .testTag("desk_next_reminder_done")
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.actions.onReminderDone(reminder) }
             .clearAndSetSemantics {
@@ -620,6 +651,7 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                             checked = item.checked,
                             important = item.priority > 0,
                             modifier = m,
+                            toggleTag = "desk_checklist_row_${item.id}_check",
                             onToggle = if (busy) null else {
                                 {
                                     if (data.isExample || data.checklistId == null) {
@@ -642,18 +674,27 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                     }
                     // Large is 4 columns wide but only 2 rows tall: its rows go two abreast.
                     val perLine = if (size == DeskTileSize.Large && env.density != DeskDensity.Huge) 2 else 1
-                    data.uncheckedRows.chunked(perLine).forEachIndexed { i, line ->
-                        Box(Modifier.fitPriority(FitPriority.Row)) {
+                    val lines = data.uncheckedRows.chunked(perLine)
+                    // As many lines as the tile's height holds; "N more" names the unchecked items left out.
+                    DeskFitRows(
+                        count = lines.size,
+                        modifier = Modifier.fitFill(minHeight = DeskRowMin * lines.size),
+                        overflow = { hiddenLines ->
+                            val hiddenItems = lines.takeLast(hiddenLines).sumOf { it.size }
+                            DeskOverflowLine(stringResource(Res.string.desk_checklist_more, hiddenItems), start = 52.dp)
+                        },
+                    ) { i ->
+                        Box(Modifier.fillMaxSize()) {
                             if (i > 0) DeskRowDivider()
-                            Row(Modifier.fillMaxWidth()) {
-                                line.forEach { item -> row(item, Modifier.weight(1f)) }
-                                if (line.size < perLine) Spacer(Modifier.weight(1f))
+                            Row(Modifier.fillMaxSize()) {
+                                lines[i].forEach { item -> row(item, Modifier.weight(1f).fillMaxHeight()) }
+                                if (lines[i].size < perLine) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
-            if (!allDone) Spacer(Modifier.fitFill())
+            if (!allDone && data.uncheckedRows.isEmpty()) Spacer(Modifier.fitFill())
             if (data.isExample && size == DeskTileSize.Large && !busy) {
                 DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_checklist_add_item), { env.onIntent(DeskIntent.AddItemToExample(tileId)) }, Modifier.fitPriority(FitPriority.Extra))
             }
@@ -801,10 +842,13 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            Row(Modifier.height(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                repeat(day.dots.coerceAtMost(3)) {
-                                    Box(Modifier.size(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+                            // The dots hang under the disc without taking height: most days have none, and
+                            // a reserved 8dp row read as an empty band under the whole strip (device check).
+                            Box(Modifier.height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+                                Row(Modifier.padding(top = 4.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    repeat(day.dots.coerceAtMost(3)) {
+                                        Box(Modifier.size(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+                                    }
                                 }
                             }
                         }
@@ -915,12 +959,19 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                     title,
                     HeaderPadding.fitPriority(FitPriority.Header).clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) },
                 ) { DeskStatusText(data.projectCount.toString()) }
-                data.top.forEachIndexed { i, p ->
-                    Box(Modifier.fitPriority(FitPriority.Row)) {
+                // As many projects as the tile's height holds; the rest — capped list included — is "N more".
+                DeskFitRows(
+                    count = data.top.size,
+                    hiddenBeyond = (data.projectCount - data.top.size).coerceAtLeast(0),
+                    modifier = Modifier.fitFill(minHeight = DeskRowMin * data.top.size),
+                    overflow = { hidden -> DeskOverflowLine(pluralStringResource(Res.plurals.desk_projects_more, hidden, hidden)) },
+                ) { i ->
+                    val p = data.top[i]
+                    Box(Modifier.fillMaxSize()) {
                         if (i > 0) DeskRowDivider()
                         Row(
                             Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .heightIn(min = 48.dp)
                                 .clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(p.checklistId)) }
                                 .padding(horizontal = 16.dp),
@@ -937,7 +988,6 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                         }
                     }
                 }
-                Spacer(Modifier.fitFill())
             }
         }
     }

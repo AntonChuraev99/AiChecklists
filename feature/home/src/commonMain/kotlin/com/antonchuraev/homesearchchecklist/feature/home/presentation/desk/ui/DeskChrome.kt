@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeadline
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -122,26 +124,40 @@ internal fun DeskHeader(
 /** list ⇄ Home tonal segment, a "View" radio group; Home is the selected one here. */
 @Composable
 private fun DeskViewToggle(onShowList: () -> Unit) {
+    HomeViewToggle(selected = HomeView.Desk, onSelect = { if (it == HomeView.Inbox) onShowList() })
+}
+
+/**
+ * The list ⇄ Home segment, shared by the desk header and the Inbox header (FEATURE_SPEC §6) so the
+ * two surfaces show one control. Tapping the selected segment does nothing.
+ */
+@Composable
+internal fun HomeViewToggle(selected: HomeView, onSelect: (HomeView) -> Unit, modifier: Modifier = Modifier) {
     val groupLabel = stringResource(Res.string.desk_view_toggle_a11y)
     val listLabel = stringResource(Res.string.desk_view_list)
     val homeLabel = stringResource(Res.string.desk_view_home)
     Row(
-        Modifier
+        modifier
             .clip(AppShapeTokens.Pill)
             .background(AppSurface.recessed())
             .padding(4.dp)
             .semantics { contentDescription = groupLabel }
             .selectableGroup(),
     ) {
-        Segment(Icons.AutoMirrored.Outlined.List, listLabel, selected = false, onClick = onShowList)
-        Segment(Icons.Outlined.GridView, homeLabel, selected = true, onClick = {})
+        Segment(Icons.AutoMirrored.Outlined.List, listLabel, selected = selected == HomeView.Inbox, tag = "desk_view_toggle_list") {
+            if (selected != HomeView.Inbox) onSelect(HomeView.Inbox)
+        }
+        Segment(Icons.Outlined.GridView, homeLabel, selected = selected == HomeView.Desk, tag = "desk_view_toggle_home") {
+            if (selected != HomeView.Desk) onSelect(HomeView.Desk)
+        }
     }
 }
 
 @Composable
-private fun Segment(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Segment(icon: ImageVector, label: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     Box(
         Modifier
+            .testTag(tag)
             .size(width = 52.dp, height = 40.dp)
             .clip(AppShapeTokens.Pill)
             .background(if (selected) AppSurface.card() else androidx.compose.ui.graphics.Color.Transparent)
@@ -157,7 +173,7 @@ private fun Segment(icon: ImageVector, label: String, selected: Boolean, onClick
 private fun DeskOverflowMenu(onEditHome: (() -> Unit)?, onAddWidget: () -> Unit, onHomeSettings: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("desk_more_options")) {
             Icon(Icons.Outlined.MoreVert, stringResource(Res.string.desk_overflow_a11y), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -197,7 +213,7 @@ internal fun DeskEditTopBar(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(Res.string.desk_edit_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            AppButton(text = stringResource(Res.string.desk_edit_done), onClick = onDone)
+            AppButton(text = stringResource(Res.string.desk_edit_done), onClick = onDone, modifier = Modifier.testTag("desk_edit_done"))
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -289,7 +305,7 @@ internal fun DeskEditBar(
                 text = stringResource(Res.string.desk_edit_add),
                 onClick = onAddWidget,
                 icon = Icons.Outlined.Add,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("desk_add_widget"),
             )
         }
     }

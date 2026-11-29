@@ -2049,6 +2049,7 @@
     <string name="desk_checklist_add_item">Добавить пункт</string>
     <string name="desk_checklist_creating">Создаём список…</string>
     <string name="desk_checklist_empty">Пунктов пока нет</string>
+    <string name="desk_checklist_more">ещё %1$d</string>
     <string name="desk_tile_week">Неделя</string>
     <string name="desk_week_open_day_a11y">Открыть %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
@@ -2084,6 +2085,7 @@
     <string name="desk_error_title">Не удалось загрузить главную</string>
     <string name="desk_error_body">Ваши списки в сохранности.</string>
     <string name="desk_menu_a11y">Действия с виджетом</string>
+    <string name="desk_menu_tile_a11y">Действия с виджетом «%1$s»</string>
     <string name="desk_menu_export">На главный экран телефона</string>
     <string name="desk_menu_resize">Размер</string>
     <string name="desk_menu_voice">Изменить голосом</string>

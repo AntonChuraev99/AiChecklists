@@ -98,4 +98,7 @@ enum class AiEntrySource(val wire: String) {
      * goal it turns into a list in place (it emits `ai_analyze_*` itself with this source).
      */
     ONBOARDING("onboarding"),
+
+    /** The Home desk's Quick capture tile (Photo / PDF / Link → Analyze). */
+    DESK_CAPTURE("desk_capture"),
 }

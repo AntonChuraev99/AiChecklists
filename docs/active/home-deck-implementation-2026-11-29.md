@@ -181,4 +181,93 @@ Launcher deviations kept as is:
 - the repeat line shows only the base cadence;
 - Week ahead opens Calendar as a whole tile.
 
+### Итерация 12 — 2026-11-29 — feature-expert IMPLEMENT milestone A: the desk is Home on real data (Android only) → feature/home 934 tests, 2 red = the known `CaptureDockShoulderTest`; desk suites green; assembleDebug + wasmJs compile OK
+
+New in `feature/home/.../presentation`:
+- `desk/`: `FirstFitDeskPacker`, `DeskDerivation` (brief, seed, edit ops), `DeskRepository` (one transaction per op, undo from a raw-row snapshot), `DeskViewModel`, `DeskRoute`, `HomeViewHolder`, `HomeTabRoute`;
+- `itemsheet/ItemCheckWriter`: the one tick path, now also used by `InboxViewModel.setTaskChecked`.
+
+How it is reached:
+- `HomeTabRoute` inside `entry<AppNavRoute.Inbox>` picks Inbox or the desk. The `HomeViewToggle` sits in both headers.
+- `resolveHomeView` runs in `SplashViewModel` before navigation, through `HomeViewStartup` in core/common.
+- Desk support is `isWidgetSupported()`, so the web and iOS keep today's Inbox (owner decision 13).
+
+`DeskTodaySummary` now uses the core evening constant (20). The Step 0 test cases were rewritten under decisions 2, 3 and 5, each case with its reason in the agent's report. No assertion was weakened.
+
+Departures and stopgaps:
+- The packer places tiles in columns 0 and 2 only.
+- Row details open the checklist detail with the item focused; the shared `ItemDetailsSheet` comes in B.
+- Not wired yet, deferred to milestone B:
+  - "+ Add for today" and "Set a reminder" open a temporary Inbox;
+  - export is hidden;
+  - the pin offer is off;
+  - `DeskSyncRepository` starts when the desk first opens, not at app start;
+  - edit mode does not survive process death.
+
+### Итерация 13 — 2026-11-29 — mobile-tester: emulator pass of milestone A (`emulator-5554`) → desk works end to end, `item-tick-regression` + `step0-regression` PASS, no crash; 5 defects → feature-expert (behaviour) ∥ compose-expert (visual)
+
+Passed:
+- toggle to the desk, and the choice survives a cold start;
+- edit with resize, remove + Undo, adding a Checklist tile with real rows, all persisted;
+- Quick capture → Analyze and back;
+- "N more today" → Inbox and back;
+- a tick through Next reminder Done and through a Checklist tile row shows up in Inbox and in the detail screen.
+
+New flow `tests/device-flows/desk-home-smoke.sh`: PASS.
+
+Defects:
+1. System Back in edit mode closes the app.
+2. Today is empty when its only task went to Next reminder: "1 more today" plus a tick hint with no row.
+3. The grid has holes: the packer uses columns 0/2 only.
+4. Content scrolls under the status bar.
+5. Large tiles do not fill their height, and a new tile lands below the fold.
+
+The desk has no testTags, so the flow taps by text and position.
+
+The tester expected an item unticked from Inbox to come back to Today. It cannot: a tick clears the reminder, and owner decision 5 keeps that.
+
+### Итерация 14 — 2026-11-29 — feature-expert: emulator defects 1–3 (behaviour) → DeskDerivation 30/0, DeskTodaySummary 28/0, DeskPacker 11/0, screenshot matrix 47/0, assembleDebug + wasmJs compile OK
+
+1. **Back.** System Back now closes the tile menu first, then the sheet, then leaves edit mode. The handler for edit mode is in `DeskRoute`. The tile menu needed one line in `DeskScreen.kt`, because its state is local to the screen.
+2. **"Once on Home" rule.** It replaces the old FEATURE_SPEC §4.2 rule, which itself produced the empty Today:
+   - Next reminder takes a Today row only when Today has other rows;
+   - otherwise the row stays in Today, and Next reminder shows the next item not already listed, or collapses;
+   - "N more today" never counts the item Next reminder shows;
+   - the tick hint appears only with a tickable row.
+
+   Two milestone-A test cases were rewritten for the new rule, from 2 more to 1 more.
+3. **Edit-mode holes.** In edit mode the brief collapses to one line, but tiles were still packed around it. User tiles are now packed separately, below the brief line.
+
+   Packing only columns 0/2 is not a departure. All widths are 2 or 4, so it equals a full scan, and tests pin that.
+
+   The 04k hole stays. It is a free 2-wide cell, and every later tile is 4-wide; placed tiles do not move under §3.3. Closing it would need a change to the packing rules, which is a design or owner decision.
+
+### Итерация 15 — 2026-11-29 — compose-expert: emulator defects 4–5 (visual) + testTags; main: `testTagsAsResourceId` in `MainActivity` (debug only) → desk tests 157/0 (54 screenshot frames), assembleDebug + wasmJs compile OK
+
+Why the screenshot matrix missed the row defects: it rendered at xhdpi, where every dp is a whole number of pixels. At the emulator's 420dpi a Large tile's header plus three 48dp rows overshoots the tile by 1px, so a row was dropped. The matrix now also runs at 420dpi, with real status-bar insets and scrolled frames.
+
+Fixes:
+- the status-bar padding sits outside the scroll, as in Inbox;
+- rows fit with 2dp of tolerance, and `DeskFitRows` sizes from the measured height, adding "N more" only when rows truly do not fit;
+- the Free-day disc and the Week dots;
+- a new tile scrolls above its snackbar. The UI infers the tile, since the contract has no `revealTileId`;
+- the tags `desk_*`.
+
+Open:
+- Today still keeps a ~70dp band when its only item belongs to the reminder: `todayRowCapacity` in `DeskDerivation` is a fixed 2. Feature layer.
+- Week ahead Large has an empty band.
+- The Example Square tiles now show 1 row + "2 more" instead of silently dropping the third row. Needs a design check.
+
+### Итерация 16 — 2026-11-29 — mobile-tester: device flows updated for desk Home → `desk-home-smoke`, `item-tick-regression`, `step0-regression` PASS ×2 each (one run of each starting from Home = desk), no crash
+
+Changes to the device flows:
+- `desk-home-smoke` follows the "once on Home" rule: a sole today task is a Today row, and the tick goes through `desk_today_row_<id>_check`.
+- It now selects by the `desk_*` tags and checks Back: the tile menu, then edit mode, then the app stays in the foreground.
+- It checks scrolling: the scroll container starts at the status-bar edge.
+- New helper `open_inbox_list` in `_analyze-common.sh` switches from the desk to the list. The two regression flows use it, and none of their assertions changed.
+
+Found, not fixed yet:
+- Edit Home's Done scrolls with the tiles, and after an add it can sit under the status bar.
+- The "<Tile> widget options" text sits on a child node, so two tiles of the same kind share one tag.
+
 ## Выводы

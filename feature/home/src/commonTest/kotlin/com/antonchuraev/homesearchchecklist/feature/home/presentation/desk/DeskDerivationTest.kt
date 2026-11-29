@@ -1,0 +1,469 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
+
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The pure desk derivation (FEATURE_SPEC §4.2 next reminder, §4.3 brief, §7 edit ops, §9 seed) and
+ * the whole-desk build. §13 `DeskNextReminderTest` + `DeskBriefLadderTest` + the op half of
+ * `DeskUndoTest` live here (the restore half is `DeskRepositoryTest`).
+ *
+ * Run:
+ *   ./gradlew :feature:home:testAndroidHostTest --tests "com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDerivationTest"
+ */
+class DeskDerivationTest {
+
+    // ── Next reminder (§4.2) ─────────────────────────────────────────────────
+
+    @Test
+    fun reminderDueToday_isOwnedByTheTile_skippedAsRow_notCountedAsMore() {
+        val view = build(
+            items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0)), item("b", at(13, 0)), item("c", at(14, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        val today = view.today()
+        assertEquals(listOf("a", "b"), today.rows.map { it.task.item.text })
+        assertEquals(1, today.overflowCount, "the dentist is on Home (its tile), only c is \"more\"")
+        assertEquals("dentist", view.reminder()?.task?.item?.text)
+    }
+
+    /**
+     * Emulator frame 03: the only task today was also the next reminder → the tile took it, Today
+     * showed no row, "1 more today" and a hint with no circle. Today must keep its only task; the
+     * reminder tile then has nothing else to show and collapses (no duplicate on Home).
+     */
+    @Test
+    fun onlyTodayTaskIsTheNextReminder_todayKeepsTheRow_reminderTileCollapses() {
+        val view = build(
+            items = listOf(item("desk a", at(16, 30))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1)),
+            now = at(15, 35),
+            firstTickDone = false,
+        )
+
+        val today = view.today()
+        assertEquals(listOf("desk a"), today.rows.map { it.task.item.text })
+        assertEquals(0, today.overflowCount)
+        assertTrue(today.showFirstRunHint, "a tickable row is there")
+        assertEquals(listOf(1L), view.pack.tiles.map { it.placement.id }, "no second copy on Home")
+    }
+
+    @Test
+    fun onlyTodayTaskIsAReminder_andALaterReminderExists_tileShowsTheLaterOne() {
+        val view = build(
+            items = listOf(item("desk a", at(16, 30)), item("tomorrow call", tomorrowAt(9, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(15, 35),
+        )
+
+        assertEquals(listOf("desk a"), view.today().rows.map { it.task.item.text })
+        assertEquals("tomorrow call", view.reminder()?.task?.item?.text)
+    }
+
+    /** A reminder shown on its tile while Today's rows are full is not counted again as "more". */
+    @Test
+    fun reminderInTodaysOverflow_shownOnItsTile_isNotCountedAsMore() {
+        val view = build(
+            items = listOf(item("a", at(8, 0) + 3 * DAY), item("o1", at(9, 0) - DAY), item("o2", at(9, 0) - 2 * DAY), item("later", at(16, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        val today = view.today()
+        assertEquals(listOf("o2", "o1"), today.rows.map { it.task.item.text })
+        assertEquals("later", view.reminder()?.task?.item?.text)
+        assertEquals(0, today.overflowCount, "\"later\" is on Home in the reminder tile")
+    }
+
+    @Test
+    fun firstRunHint_onlyWithATickableRow() {
+        val view = build(items = emptyList(), placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)), now = at(10, 0), firstTickDone = false)
+
+        assertEquals(false, view.today().showFirstRunHint, "no circle to tick → no hint")
+    }
+
+    // ── Edit mode packs the user's tiles on their own (emulator frame 04a) ───
+
+    /**
+     * In edit mode the brief collapses into one locked row, so the user's tiles must be packed as if
+     * the brief were not there: a Small that filled the hole beside the brief would otherwise sit
+     * in the RIGHT column with an empty cell on its left.
+     */
+    @Test
+    fun editMode_userTilesPackedWithoutTheBrief() {
+        val placements = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
+            tile(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 2),
+            tile(10, DeskTileKind.Projects, DeskTileSize.Small, order = 3),
+            tile(11, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 4),
+        )
+
+        val normal = build(placements = placements, now = at(10, 0))
+        val editing = build(placements = placements, now = at(10, 0), editing = true)
+
+        assertEquals(DeskCellRect(2, 3, 2, 1), normal.pack.cellsOf(10), "at rest Projects fills the hole beside the brief")
+        val briefBottom = editing.pack.tiles.filter { it.placement.briefSlot != null }.maxOf { it.cells.row + it.cells.rows }
+        assertEquals(DeskCellRect(0, briefBottom, 2, 1), editing.pack.cellsOf(10), "left column, first row under the brief")
+        assertEquals(DeskCellRect(0, briefBottom + 1, 4, 1), editing.pack.cellsOf(11))
+    }
+
+    @Test
+    fun withoutAReminderTile_theTodayRowsKeepTheReminderItem() {
+        val view = build(
+            items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)),
+            now = at(10, 0),
+        )
+
+        assertEquals(listOf("dentist", "a"), view.today().rows.map { it.task.item.text })
+    }
+
+    @Test
+    fun reminderTomorrow_alreadyAHeroRow_tileShowsTheNextOther() {
+        val view = build(
+            items = listOf(item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(10, 0)), item("t3", tomorrowAt(11, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(21, 0),
+        )
+
+        assertEquals(DeskHeroDay.Tomorrow, view.today().heroDay)
+        assertEquals(listOf("t1", "t2"), view.today().rows.map { it.task.item.text })
+        assertEquals("t3", view.reminder()?.task?.item?.text)
+    }
+
+    /** desk-new: the only reminder is the hero's own row → the tile collapses (no cells). */
+    @Test
+    fun reminderTomorrow_onlyOne_andAHeroRow_tileCollapses() {
+        val view = build(
+            items = listOf(item("own", tomorrowAt(9, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(21, 0),
+        )
+
+        assertEquals(listOf(1L), view.pack.tiles.map { it.placement.id })
+        assertTrue(2L !in view.tiles)
+    }
+
+    @Test
+    fun missedToday_leadsTheTile_asMissed() {
+        val view = build(
+            items = listOf(item("missed", at(8, 0)), item("later", at(15, 0))),
+            placements = listOf(tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        val r = view.reminder()
+        assertEquals("missed", r?.task?.item?.text)
+        assertEquals(true, r?.missed)
+        assertEquals(true, r?.dueToday)
+    }
+
+    @Test
+    fun nothingDated_tileShowsItsEmptyState_notCollapsed() {
+        val view = build(items = listOf(item("undated", null)), placements = listOf(tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)), now = at(10, 0))
+
+        assertEquals(listOf(2L), view.pack.tiles.map { it.placement.id })
+        assertNull(view.reminder())
+    }
+
+    // ── Morning brief (§4.3) ─────────────────────────────────────────────────
+
+    @Test
+    fun brief_reminderWithin24h_thenFillInProgress() {
+        val inProgress = list(5, "Groceries", listOf(item("milk", null).withChecked(true, at(9, 0)), item("eggs", null)))
+        val pending = pendingTasks(listOf(inbox(listOf(item("call", at(15, 0)))), inProgress), INBOX)
+
+        val picks = composeBrief(listOf(inbox(emptyList()), inProgress), pending, at(10, 0))
+
+        assertEquals(
+            listOf(
+                DeskBriefPick(DeskTileKind.Today),
+                DeskBriefPick(DeskTileKind.NextReminder),
+                DeskBriefPick(DeskTileKind.Progress, DeskTileBinding.Checklist(5)),
+            ),
+            picks,
+        )
+    }
+
+    @Test
+    fun brief_noHits_fallsBackToTheReminderEmptyStateOnce() {
+        val picks = composeBrief(emptyList(), emptyList(), at(10, 0))
+
+        assertEquals(listOf(DeskBriefPick(DeskTileKind.Today), DeskBriefPick(DeskTileKind.NextReminder)), picks)
+    }
+
+    @Test
+    fun brief_reminderFurtherThan24h_isNotRungOne_butTheEmptyStateRungStillAddsTheTileOnce() {
+        val pending = pendingTasks(listOf(inbox(listOf(item("far", at(10, 0) + 3 * DAY)))), INBOX)
+
+        val picks = composeBrief(emptyList(), pending, at(10, 0))
+
+        assertEquals(1, picks.count { it.kind == DeskTileKind.NextReminder }, "no duplicates")
+    }
+
+    @Test
+    fun briefDay_startsAt0400() {
+        assertEquals(deskBriefDay(at(0, 0) - 1, ZONE), deskBriefDay(at(3, 59), ZONE), "01:00–03:59 is still yesterday's brief")
+        assertEquals(deskBriefDay(at(3, 59), ZONE) + 1, deskBriefDay(at(4, 0), ZONE))
+    }
+
+    @Test
+    fun applyBrief_rewritesSlotsInPlace_keepsIdAndSizeWhenKindUnchanged() {
+        val current = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Wide, brief = 0),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Small, brief = 1),
+            tile(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 2),
+            tile(9, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 3),
+        )
+
+        val next = applyBrief(current, listOf(DeskBriefPick(DeskTileKind.Today), DeskBriefPick(DeskTileKind.NextReminder)))
+
+        assertEquals(listOf(1L, 2L, 9L), next.map { it.id }, "slot 2 is gone; user tiles untouched")
+        assertEquals(DeskTileSize.Wide, next[0].size, "Today keeps its chosen size")
+        assertEquals(DeskTileSize.Small, next[1].size)
+    }
+
+    // ── Seed (§9) ────────────────────────────────────────────────────────────
+
+    @Test
+    fun seed_noPicks_isBriefPlusQuickCaptureProjectsWeekAhead() {
+        val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today), DeskBriefPick(DeskTileKind.NextReminder)))
+
+        assertEquals(
+            listOf(DeskTileKind.Today, DeskTileKind.NextReminder, DeskTileKind.QuickCapture, DeskTileKind.Projects, DeskTileKind.WeekAhead),
+            seed.map { it.kind },
+        )
+        assertEquals(listOf(DeskTileSize.Large, DeskTileSize.Square, DeskTileSize.Wide, DeskTileSize.Small, DeskTileSize.Wide), seed.map { it.size })
+        assertEquals(listOf(0, 1, null, null, null), seed.map { it.briefSlot })
+    }
+
+    // ── Edit ops (§7) ────────────────────────────────────────────────────────
+
+    private val desk = listOf(
+        tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+        tile(10, DeskTileKind.Projects, DeskTileSize.Small, order = 1),
+        tile(11, DeskTileKind.WeekAhead, DeskTileSize.Wide, order = 2),
+        tile(12, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 3),
+    )
+
+    @Test
+    fun move_putsTheTileAtTheTargetsPosition_briefStaysFirst() {
+        val moved = moveTile(desk, tileId = 12, toOrder = 1)
+
+        assertEquals(listOf(1L, 12L, 10L, 11L), moved.map { it.id })
+        assertEquals(listOf(0, 1, 2, 3), moved.map { it.order })
+    }
+
+    @Test
+    fun move_aBriefTile_changesNothing() {
+        assertEquals(normalizeOrder(desk), moveTile(desk, tileId = 1, toOrder = 3))
+    }
+
+    @Test
+    fun remove_dropsTheTile_andRenumbers() {
+        val next = removeTile(desk, 10)
+
+        assertEquals(listOf(1L, 11L, 12L), next.map { it.id })
+        assertEquals(listOf(0, 1, 2), next.map { it.order })
+    }
+
+    @Test
+    fun resize_toAnIllegalSize_isIgnored() {
+        assertEquals(desk, resizeTile(desk, 10, DeskTileSize.Wide), "Projects has no Wide")
+        assertEquals(DeskTileSize.Square, resizeTile(desk, 10, DeskTileSize.Square).first { it.id == 10L }.size)
+    }
+
+    @Test
+    fun add_appendsAtTheEnd_withIdZero_coercingAnIllegalSize() {
+        val next = addTile(desk, DeskTileKind.Progress, DeskTileSize.Large, DeskTileBinding.Checklist(7))
+
+        val added = next.last()
+        assertEquals(0L, added.id)
+        assertEquals(DeskTileSize.Small, added.size, "Progress has no Large → its default")
+        assertEquals(DeskTileBinding.Checklist(7), added.binding)
+    }
+
+    @Test
+    fun freedCells_shrinkHoldsTheFreedStrip_growFreesNothing() {
+        assertEquals(DeskCellRect(0, 1, 4, 1), freedCells(DeskCellRect(0, 0, 4, 2), DeskTileSize.Wide))
+        assertEquals(DeskCellRect(2, 0, 2, 2), freedCells(DeskCellRect(0, 0, 4, 2), DeskTileSize.Square))
+        assertNull(freedCells(DeskCellRect(0, 0, 2, 1), DeskTileSize.Square))
+    }
+
+    // ── Whole desk: list tiles and partial states (§8) ───────────────────────
+
+    @Test
+    fun checklistTile_boundToDefaultFill_showsLeafRows_andItsFillId() {
+        val folder = ChecklistItem(text = "Dairy", type = ChecklistNodeType.FOLDER)
+        val groceries = Checklist(id = 5, name = "Groceries", items = listOf(folder))
+        val fill = ChecklistFill(
+            id = 50,
+            checklistId = 5,
+            name = "default",
+            isDefault = true,
+            items = listOf(
+                ChecklistFillItem(text = "Dairy", checked = false, templateItemId = folder.id),
+                item("milk", null),
+                item("eggs", null).withChecked(true, at(9, 0)),
+            ),
+        )
+        val view = build(
+            lists = listOf(DeskListData(groceries, fill)),
+            placements = listOf(tile(3, DeskTileKind.Checklist, DeskTileSize.Square, binding = DeskTileBinding.Checklist(5))),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.Checklist>(assertIs<DeskTileContent.Ready>(view.tiles[3]).data)
+        assertEquals(50L, data.fillId)
+        assertEquals(1, data.done)
+        assertEquals(2, data.total, "the folder mirror row is not a task")
+        assertEquals(listOf("milk"), data.uncheckedRows.map { it.text })
+        assertNull(data.fillName, "the default fill shows no fill name")
+    }
+
+    @Test
+    fun boundListDeleted_isSourceGone_neverRemoved() {
+        val view = build(
+            placements = listOf(tile(3, DeskTileKind.Progress, DeskTileSize.Small, binding = DeskTileBinding.Checklist(404))),
+            now = at(10, 0),
+        )
+
+        assertIs<DeskTileContent.SourceGone>(view.tiles[3])
+        assertEquals(listOf(3L), view.pack.tiles.map { it.placement.id })
+    }
+
+    @Test
+    fun pendingSyncedBinding_isLoading_thenSourceGoneOnceThePullSettled() {
+        val placements = listOf(tile(3, DeskTileKind.Checklist, DeskTileSize.Square, binding = DeskTileBinding.PendingChecklist("cloud-1")))
+
+        assertEquals(DeskTileContent.Loading, build(placements = placements, now = at(10, 0)).tiles[3])
+        assertIs<DeskTileContent.SourceGone>(build(placements = placements, now = at(10, 0), pullSettled = true).tiles[3])
+    }
+
+    @Test
+    fun briefOff_hidesTheBriefTiles_andAnEmptyDeskIsEmpty() {
+        val view = build(placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0)), now = at(10, 0), briefEnabled = false)
+
+        assertTrue(view.isEmpty)
+    }
+
+    @Test
+    fun weekAhead_dotsPerDay_cappedAtThree() {
+        val items = (0 until 5).map { item("t$it", tomorrowAt(9 + it, 0)) } + item("today", at(15, 0))
+
+        val days = weekAhead(pendingTasks(listOf(inbox(items)), INBOX), at(10, 0), ZONE)
+
+        assertEquals(7, days.size)
+        assertEquals(listOf(1, 3, 0, 0, 0, 0, 0), days.map { it.dots })
+        assertTrue(days[0].isToday)
+    }
+
+    @Test
+    fun projects_excludeTheInbox_countOpenLeafItems() {
+        val view = build(
+            lists = listOf(inbox(listOf(item("x", null))), list(5, "Trip", listOf(item("a", null), item("b", null).withChecked(true, at(9, 0))))),
+            placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Small)),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data)
+        assertEquals(1, data.projectCount)
+        assertEquals(listOf(DeskProjectSummary(5, "Trip", 1)), data.top)
+    }
+
+    @Test
+    fun todayRows_carryTheirFillId_soATickReachesTheRightFill() {
+        val view = build(items = listOf(item("a", at(12, 0))), placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)), now = at(10, 0))
+
+        assertEquals(INBOX_FILL_ID, view.today().rows.single().task.fillId)
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
+    private fun build(
+        items: List<ChecklistFillItem> = emptyList(),
+        lists: List<DeskListData> = listOf(inbox(items)),
+        placements: List<DeskPlacement>,
+        now: Long,
+        pullSettled: Boolean = false,
+        briefEnabled: Boolean = true,
+        completed: List<DeskTask> = emptyList(),
+        firstTickDone: Boolean = true,
+        editing: Boolean = false,
+    ) = buildDeskView(
+        DeskViewInput(
+            placements = placements,
+            briefEnabled = briefEnabled,
+            pullSettled = pullSettled,
+            density = DeskDensity.Regular,
+            lists = lists,
+            completed = completed,
+            boundFills = emptyMap(),
+            templates = emptyMap(),
+            nowMillis = now,
+            timeZone = ZONE,
+            firstTickDone = firstTickDone,
+            inboxTitle = INBOX,
+            editing = editing,
+        ),
+    )
+
+    private fun DeskPackResult.cellsOf(id: Long) = tiles.first { it.placement.id == id }.cells
+
+    private fun DeskView.today(): DeskTileData.Today =
+        tiles.values.firstNotNullOf { (it as? DeskTileContent.Ready)?.data as? DeskTileData.Today }
+
+    private fun DeskView.reminder(): DeskReminder? =
+        tiles.values.firstNotNullOf { (it as? DeskTileContent.Ready)?.data as? DeskTileData.NextReminder }.reminder
+
+    private fun item(text: String, dueAt: Long?): ChecklistFillItem {
+        val base = ChecklistFillItem(text = text, checked = false)
+        return if (dueAt != null) base.withReminderAt(dueAt) else base
+    }
+
+    private fun inbox(items: List<ChecklistFillItem>) = DeskListData(
+        Checklist(id = 1, name = "Inbox (stored)", items = emptyList(), isInbox = true),
+        ChecklistFill(id = INBOX_FILL_ID, checklistId = 1, name = "default", isDefault = true, items = items),
+    )
+
+    private fun list(id: Long, name: String, items: List<ChecklistFillItem>) = DeskListData(
+        Checklist(id = id, name = name, items = emptyList(), updatedAt = 1),
+        ChecklistFill(id = id * 10, checklistId = id, name = "default", isDefault = true, items = items, updatedAt = 1),
+    )
+
+    private fun tile(
+        id: Long,
+        kind: DeskTileKind,
+        size: DeskTileSize,
+        order: Int = 0,
+        brief: Int? = null,
+        binding: DeskTileBinding = DeskTileBinding.None,
+    ) = DeskPlacement(id = id, kind = kind, size = size, order = brief ?: order, binding = binding, briefSlot = brief)
+
+    private companion object {
+        val ZONE = TimeZone.of("UTC")
+        const val DAY = 24L * 60L * 60L * 1000L
+        const val INBOX = "Inbox"
+        const val INBOX_FILL_ID = 100L
+
+        fun at(hour: Int, minute: Int): Long =
+            LocalDateTime(2026, 8, 13, hour, minute).toInstant(ZONE).toEpochMilliseconds()
+
+        fun tomorrowAt(hour: Int, minute: Int): Long =
+            LocalDateTime(2026, 8, 14, hour, minute).toInstant(ZONE).toEpochMilliseconds()
+    }
+}

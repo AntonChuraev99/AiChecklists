@@ -64,6 +64,8 @@ Types: `DeskLayoutModel.kt`.
 2. **Render size:** apply the density rule. Orphan rule at `Huge`: after Small → Wide, the only 2-wide kind left is Square. Squares pair in list order (1st with 2nd, 3rd with 4th, …); an unpaired Square renders Large.
 3. **First-fit, row-major:** for each tile in order, scan rows top-down and columns left-right, and place it at the first origin where its `cols × rows` cells are free. A later tile may fill an earlier hole; an earlier tile never moves.
 4. **Ghost:** cells in `DeskGhost.cells` count as occupied. The ViewModel sets the ghost to the freed cells on a resize that shrinks a tile, and clears it `DESK_GHOST_HOLD_MILLIS` (2 s) later, then repacks. A second resize within 2 s replaces the ghost. `Stopped` drops it. Growing a tile frees nothing, so there is no ghost.
+   Origins are columns 0 and 2: every width is 2 or 4 and every tile starts on an even column, so this equals a scan of every cell and a Small never lands right of a free left cell.
+   In **edit mode** the brief collapses into one locked row, so the user's tiles are packed on their own under the brief's rows (otherwise a Small that fills the hole beside a brief tile shows in the right column with an empty cell on its left).
 5. **Holes:** after placing, every free 2-wide, 1-tall run in a row above the last occupied row is a `DeskHole`. The UI shows a hint slot over it only while a drag is in progress in edit mode (R3.1 QA-5), never at `Huge`.
 6. **Determinism:** same input → same output, no clock, no randomness.
 
@@ -110,10 +112,12 @@ Inputs, recomputed on every data emission and every minute tick:
 ### 4.2 Next reminder and the "once on Home" rule
 
 - **Candidate R:** the pending item-level reminder (`dueAtMillis()` of a fill item) due earliest at or after now. When something was missed today (due < now, same day, still pending), the missed one leads with `missed = true`. Checklist-level reminders are not candidates in v1.
-- **De-dup**, applied only when the Next-reminder tile is on the desk:
-  - R due **today** → the Next-reminder tile owns it; Today rows skip R, and R still counts in `overflowCount` and the headline. This is `desk-active`: 2 rows + "2 more today", and the dentist is one of the 2.
-  - R due on a **later** day and listed in the hero's rows (hero = Tomorrow) → the hero owns it. The tile shows the next reminder that is not a hero row; with none left it **collapses**: the placement leaves the pack input and takes no cells. This is `desk-new`.
-  - Otherwise the tile shows R.
+- **De-dup**, applied only when the Next-reminder tile is on the desk. An item shows **once** on Home, and Today never goes empty while it has work (revised after the step-4 emulator pass, 2026-11-29):
+  - R is not one of the hero's rows → the tile shows R;
+  - R is a hero row, due **today**, and Today has another candidate → the tile owns R; Today rows skip it;
+  - otherwise (R is Today's only candidate, or R is a Tomorrow-hero row — `desk-new`) → Today keeps R, and the tile shows the next reminder that is not a hero row; with none left it **collapses**: the placement leaves the pack input and takes no cells.
+  - Whatever the tile shows is never counted in Today's `overflowCount` ("N more" points only at items not on Home); it still counts in the headline. `desk-active` therefore reads 2 rows + "1 more today" (the earlier "2 more", which counted the dentist, is superseded).
+- **First-run hint** shows only while a tickable Today row is visible.
 - **Done:** shown only when `dueToday`. `MarkReminderDone` is the same write as a Today tick.
 
 ### 4.3 Morning brief (positions 0–2)

@@ -53,6 +53,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
@@ -2576,6 +2577,16 @@ fun App() {
                             detailPlaceholder = { EmptyDetailPlaceholder() }
                         )
                     ) {
+                      // The first tab is the Inbox list OR the Home desk (Home Deck, FEATURE_SPEC §6).
+                      // HomeTabRoute decides; on platforms without the desk it always shows this Inbox.
+                      HomeTabRoute(
+                        onAddItem = {
+                            v2ChatDockOpen = false
+                            v2CreateDockOpen = true
+                        },
+                        // Same path as a tap on the Projects tab (pop to the root, push the tab).
+                        onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
+                        inbox = { onShowDesk, transientList ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the screen's own capture affordance (the shell's Compact "+"
@@ -2597,13 +2608,18 @@ fun App() {
                             // ChecklistDetail, and a handler registered later than NavDisplay's wins —
                             // so an always-on handler makes BACK dead instead of dismissing the detail
                             // pane. backStack is a SnapshotStateList, so this re-evaluates on push/pop.
-                            swallowRootBack = navigator.backStack.lastOrNull() is AppNavRoute.Inbox,
+                            // Not while the list is the desk's transient "N more today" view: BACK
+                            // must return to the desk there (HomeTabRoute handles it).
+                            swallowRootBack = navigator.backStack.lastOrNull() is AppNavRoute.Inbox && !transientList,
                             homeSignal = v2InboxHomeSignal,
                             // The paywall entry point on the v2 HOME tab. Passed explicitly even
                             // though InboxRoute defaults to it, so all four tabs read alike here and
                             // the set of surfaces is visible in one place.
                             creditsSource = CreditsChipSource.V2_INBOX,
+                            onShowDesk = onShowDesk,
                         )
+                        },
+                      )
                     }
 
                     entry<AppNavRoute.Projects>(

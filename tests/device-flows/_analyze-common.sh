@@ -77,6 +77,25 @@ open_inbox() {
   return 1
 }
 
+# Cold start -> Inbox LIST view. The Inbox tab opens on whichever view was last chosen: when it opens on
+# the Home desk (no credits node there), switch it to the list via its toggle (desk_view_toggle_list,
+# debug testTagsAsResourceId) and then require the credits node as open_inbox does.
+open_inbox_list() {
+  launch
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    sleep 1
+    dismiss_sheets
+    local tree; tree="$(_layout)"
+    if grep -qE '"resource-id":"desk_view_toggle_home"[^{}]*"state":\["CHECKED"\]' <<<"$tree"; then
+      android input tap 'id=desk_view_toggle_list' --device="$DEVICE" >&2
+      continue
+    fi
+    if grep -qE '"content-desc":"[0-9]+ credits"' <<<"$tree"; then return 0; fi
+  done
+  echo "Inbox list with a credits counter did not appear" >&2
+  return 1
+}
+
 # Inbox -> inline "Add task" row -> "Or create a checklist from:" pill (Photo | PDF | Link | Voice).
 open_analyze_door() {
   local pill=$1

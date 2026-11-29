@@ -8,8 +8,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +44,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.testTag
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -125,6 +138,8 @@ fun DeskScreen(
     itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
 ) {
     var local by remember { mutableStateOf(DeskLocalUi()) }
+    // Back closes the open tile menu first; the Route's handler (edit mode) sits below this one.
+    com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler(enabled = local.menuTileId != null) { local = local.copy(menuTileId = null) }
     // Minute ticker for the countdowns ("In 25 min"); the ViewModel's own tick recomputes the data.
     val nowMillis by produceState(currentTimeMillis()) {
         while (true) {
@@ -200,6 +215,8 @@ fun DeskContent(
     // Tile bounds in the root box's coordinates, for the anchored menu and drag targets.
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val tileBounds = remember { mutableStateMapOf<Long, Rect>() }
+    // The same, NOT clipped to the scroll viewport: where a tile below the fold really is (reveal).
+    val tileExtents = remember { mutableStateMapOf<Long, Rect>() }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var snackbarHeightPx by remember { mutableStateOf(0) }
     var inlineBarHeightPx by remember { mutableStateOf(0) }
@@ -233,6 +250,31 @@ fun DeskContent(
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         ) {
         val scroll = rememberScrollState()
+        // A tile just added lands at the end of the desk — below the fold and under its own "Added ·
+        // Undo" snackbar. Scroll it into the visible band above that snackbar (device check, step 4).
+        val reducedMotion = LocalReducedMotion.current
+        val tileIds = content?.pack?.tiles?.mapTo(HashSet()) { it.placement.id }.orEmpty()
+        val revealMemory = remember { DeskRevealMemory() }
+        val statusInsets = WindowInsets.statusBars
+        val navInsets = WindowInsets.navigationBars
+        LaunchedEffect(tileIds, content?.snackbar?.opId) {
+            val target = revealMemory.next(tileIds, content?.snackbar) ?: return@LaunchedEffect
+            val bounds = withTimeoutOrNull(REVEAL_WAIT_MILLIS) {
+                // The new tile's bounds and the snackbar's height land one layout pass after it composes.
+                snapshotFlow { tileExtents[target] }.filterNotNull().first().also { withFrameNanos {} }
+                tileExtents[target]
+            } ?: return@LaunchedEffect
+            val rootHeight = rootCoords?.size?.height ?: return@LaunchedEffect
+            val top = statusInsets.getTop(localDensity).toFloat()
+            val navBottom = navInsets.getBottom(localDensity)
+            val margin = with(localDensity) { 8.dp.toPx() }
+            val snack = if (content?.snackbar != null) snackbarHeightPx + margin else 0f
+            val bottom = rootHeight - navBottom - snack - margin
+            val delta = deskRevealScrollDelta(bounds.top, bounds.bottom, top + margin, bottom)
+            if (delta != 0f) {
+                if (reducedMotion) scroll.scrollBy(delta) else scroll.animateScrollBy(delta)
+            }
+        }
         val bottomExtra = with(localDensity) {
             (if (content?.snackbar != null || content?.pinOffer == true) snackbarHeightPx.toDp() + 8.dp else 0.dp) +
                 (if (!compact && editBar != null) inlineBarHeightPx.toDp() else 0.dp)
@@ -242,8 +284,12 @@ fun DeskContent(
                 .align(Alignment.TopCenter)
                 .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
                 .fillMaxSize()
-                .verticalScroll(scroll)
-                .statusBarsPadding(),
+                // Inset OUTSIDE the scroll, as the v2 Inbox does (AppScaffold insets its content slot
+                // by statusBars and the list scrolls inside it): the viewport starts under the status
+                // bar and clips there, so scrolled tiles never draw over the clock. Inside the scroll
+                // the inset was just a top margin that scrolled away with the content (device check).
+                .statusBarsPadding()
+                .verticalScroll(scroll),
         ) {
             when (state) {
                 is DeskScreenState.Loading -> {
@@ -316,6 +362,7 @@ fun DeskContent(
                             dragOffset = dragOffset,
                             onDragOffset = { dragOffset = it },
                             tileBounds = tileBounds,
+                            tileExtents = tileExtents,
                             rootCoords = { rootCoords },
                         )
                     }
@@ -482,6 +529,7 @@ private fun DeskBody(
     dragOffset: Offset,
     onDragOffset: (Offset) -> Unit,
     tileBounds: MutableMap<Long, Rect>,
+    tileExtents: MutableMap<Long, Rect>,
     rootCoords: () -> LayoutCoordinates?,
 ) {
     val onIntent = env.onIntent
@@ -536,7 +584,10 @@ private fun DeskBody(
                     .then(if (reducedMotion || isDragged) Modifier else Modifier.animateBounds(lookahead))
                     .onGloballyPositioned { coords ->
                         val root = rootCoords() ?: return@onGloballyPositioned
-                        if (root.isAttached && coords.isAttached) tileBounds[id] = root.localBoundingBoxOf(coords)
+                        if (root.isAttached && coords.isAttached) {
+                            tileBounds[id] = root.localBoundingBoxOf(coords)
+                            tileExtents[id] = root.localBoundingBoxOf(coords, clipBounds = false)
+                        }
                     }
                     .graphicsLayer {
                         val s = if (selected || isDragged) 1.02f else 1f
@@ -604,11 +655,14 @@ private fun DeskBody(
                     DeskTile(packed, state.tiles[id], env, Modifier.fillMaxSize())
                 }
                 if (editing) {
+                    // Names the tile ("Grocery List widget options"): a column of identical "Widget
+                    // options" buttons gave a screen-reader user no way to tell them apart.
+                    val tileName = state.tiles[id].titleOr(placement.kind.label())
                     IconButton(
                         onClick = { onLocalChange(local.copy(menuTileId = id)) },
-                        modifier = Modifier.align(Alignment.TopEnd),
+                        modifier = Modifier.align(Alignment.TopEnd).testTag("desk_tile_${placement.kind.tagName()}_options"),
                     ) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(Res.string.desk_menu_a11y), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Outlined.MoreVert, stringResource(Res.string.desk_menu_tile_a11y, tileName), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -727,3 +781,53 @@ private val LoadingSkeletonPack: List<DeskPackedTile> = listOf(
 )
 
 private const val MILLIS_PER_MINUTE = 60_000L
+
+/** How long the reveal waits for a new tile's first layout before giving up. */
+private const val REVEAL_WAIT_MILLIS = 1_000L
+
+/** `desk_tile_<kind>_options`: the kind in snake_case (`next_reminder`, `week_ahead`). */
+internal fun DeskTileKind.tagName(): String =
+    name.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
+
+/**
+ * Which tile to scroll into view after an add. The contract names no new tile, so the Screen keeps
+ * the tile ids it last saw: tiles that appear between two states are pending, and the NEXT `Add` /
+ * `AddPreset` snackbar (same emission or a later one) reveals the first of them — once per op. A
+ * snackbar of any other kind drops the pending set, so a layout synced in from another device never
+ * scrolls the page by itself. The first state seen only primes the memory: a cold open never scrolls.
+ */
+internal class DeskRevealMemory {
+    private var known: Set<Long>? = null
+    private var pending: Set<Long> = emptySet()
+    private var revealedOp: Long? = null
+
+    fun next(ids: Set<Long>, snackbar: DeskSnackbar?): Long? {
+        val previous = known
+        known = ids
+        if (previous != null) {
+            val added = ids - previous
+            if (added.isNotEmpty()) pending = added
+        }
+        pending = pending intersect ids
+        if (snackbar == null || snackbar.opId == revealedOp) return null
+        if (snackbar.kind != DeskOpKind.Add && snackbar.kind != DeskOpKind.AddPreset) {
+            pending = emptySet()
+            return null
+        }
+        val target = pending.minOrNull() ?: return null
+        revealedOp = snackbar.opId
+        pending = emptySet()
+        return target
+    }
+}
+
+/**
+ * The scroll that brings `[top, bottom]` into the visible band `[visibleTop, visibleBottom]` (all in
+ * the same coordinates): down until the bottom clears the band's end — but never so far that the top
+ * leaves it — or up to the band's start. 0 when it is already in view.
+ */
+internal fun deskRevealScrollDelta(top: Float, bottom: Float, visibleTop: Float, visibleBottom: Float): Float = when {
+    bottom > visibleBottom -> minOf(bottom - visibleBottom, top - visibleTop).coerceAtLeast(0f)
+    top < visibleTop -> top - visibleTop
+    else -> 0f
+}
