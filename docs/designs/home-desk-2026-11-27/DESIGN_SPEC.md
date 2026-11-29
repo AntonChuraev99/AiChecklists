@@ -146,7 +146,7 @@ Bottom: shell plate; replaced via bottomChromeOverride (edit bar; hidden while v
 |---|---|
 | Items left today | "%d things left today" / "1 thing left today" |
 | All done | "All done today" |
-| After 6 PM with nothing left today | Tomorrow's count, e.g. "1 thing tomorrow" |
+| After 8 PM with nothing left today and ≥ 1 undone item tomorrow (owner decision 2026-11-29; was 6 PM) | Tomorrow's count, e.g. "1 thing tomorrow" |
 | Nothing at all | "Nothing planned" |
 
 The evening rule also switches the Today hero to **Tomorrow** (status "Today is clear").
@@ -441,7 +441,7 @@ Cards name the widgets they add ("Exam prep — Checklist · Progress · Week ah
 - "One thing to do" / "It goes on Home. A reminder is optional.";
 - `AppTextField` "Task";
 - verb chips "Call…", "Buy…", "Pay…", "Book…" (insert the verb, keep the cursor);
-- "Remind me": `FilterChip`s Today / Tomorrow (default after 6 PM) / No reminder, then the time chip "9:00 AM ▾" (shown only when a day is chosen);
+- "Remind me": `FilterChip`s Today / Tomorrow (default after 8 PM — owner decision 2026-11-29, one evening constant with the desk) / No reminder, then the time chip "9:00 AM ▾" (shown only when a day is chosen);
 - the notification explainer appears only after a time is set;
 - "On Home" mini Home with the item in the hero;
 - filled **"Add and remind me"** (it reads "Add" when No reminder is picked).

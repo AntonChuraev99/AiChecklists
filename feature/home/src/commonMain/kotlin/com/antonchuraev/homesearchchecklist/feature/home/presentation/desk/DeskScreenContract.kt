@@ -1,0 +1,370 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
+
+import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.core.common.api.Intent
+import com.antonchuraev.homesearchchecklist.core.common.api.SideEffect
+import com.antonchuraev.homesearchchecklist.core.common.api.State
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+
+// Home Deck screen contract (MVI) — FEATURE_SPEC §4 (docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md).
+// UI-local state (open tile menu, gallery/export sheet visibility and selection, drag offset, scroll)
+// belongs to the Screen, not here.
+
+// ─── Home view (list ⇄ Home) ─────────────────────────────────────────────────
+
+/**
+ * Which view the first tab of the v2 shell shows. Persisted in DataStore as a string
+ * ([storageKey]) so `core/datastore` does not need this enum (FEATURE_SPEC §6).
+ */
+enum class HomeView(val storageKey: String) {
+    /** The existing v2 Inbox list — what every existing user keeps. */
+    Inbox("inbox"),
+
+    /** The widget desk — the default for new installs. */
+    Desk("desk"),
+}
+
+// ─── State ───────────────────────────────────────────────────────────────────
+
+sealed interface DeskScreenState : State {
+
+    /**
+     * Placements not read yet. [showSkeleton] flips to true only after 150 ms
+     * ([DESK_SKELETON_DELAY_MILLIS]), so a fast Room read never flashes a skeleton.
+     */
+    data class Loading(val showSkeleton: Boolean = false) : DeskScreenState
+
+    /** The layout itself could not be read (Room failure). Tile-level failures live in [DeskTileContent.Error]. */
+    data class Error(val retrying: Boolean = false) : DeskScreenState
+
+    /**
+     * The desk is up.
+     *
+     * Three channels are kept apart on purpose (DESIGN_SPEC §13): [pack] / placements are the layout,
+     * [tileTags] are transient 2 s badges ON tiles, and [voice] (v1b) carries the transcript. A voice
+     * op changes placements and adds a tag; the transcript is never derived from either.
+     *
+     * @property todayEpochDay the local day [headline] and the tiles were computed for. A change while
+     *   visible (midnight) recomputes everything except the Morning brief composition (§3.8).
+     * @property headline the header state line (DESIGN_SPEC §1.4 + owner decisions 2/3).
+     * @property pack the packed layout for the current density, ghost included.
+     * @property tiles per-tile content keyed by [DeskPlacement.id]. A placement without an entry is
+     *   still loading its data.
+     * @property isEmpty no tiles at all (brief off and every tile removed) → `EmptyState`.
+     * @property snackbar the one snackbar in the reserved bottom space; the bottom padding grows while
+     *   it is non-null, so it is state, not a side effect.
+     * @property voiceEditAvailable gates EVERY "Change by voice" entry — tile menu, edit bar and the
+     *   tile's accessibility custom action. `false` until epic step 5 ships voice (owner answer 7);
+     *   the Screen must not render a voice entry while it is `false`.
+     */
+    @Immutable
+    data class Content(
+        val todayEpochDay: Long,
+        val headline: DeskHeadline,
+        val pack: DeskPackResult,
+        val tiles: Map<Long, DeskTileContent>,
+        val isEmpty: Boolean,
+        val briefEnabled: Boolean,
+        val editMode: DeskEditMode? = null,
+        val tileTags: List<DeskTileTag> = emptyList(),
+        val itemSheet: DeskItemSheetTarget? = null,
+        val snackbar: DeskSnackbar? = null,
+        val pinOffer: Boolean = false,
+        val exportSupported: Boolean = false,
+        val voiceEditAvailable: Boolean = false,
+        val voice: DeskVoiceUi? = null,
+    ) : DeskScreenState
+}
+
+/** Delay before [DeskScreenState.Loading.showSkeleton] turns on (DESIGN_SPEC §3 common states). */
+const val DESK_SKELETON_DELAY_MILLIS: Long = 150L
+
+/** Edit Home (DESIGN_SPEC §5.2). Survives rotation and process death via SavedStateHandle. */
+@Immutable
+data class DeskEditMode(
+    val entry: DeskEditEntry,
+    val selectedTileId: Long? = null,
+)
+
+enum class DeskEditEntry { Overflow, TileMenu, LongPressDrag }
+
+/** The task the shared `ItemDetailsSheet` is open over (right 70% of a row). */
+@Immutable
+data class DeskItemSheetTarget(val checklistId: Long, val fillId: Long, val fillItemId: String)
+
+// ─── Tile content ────────────────────────────────────────────────────────────
+
+sealed interface DeskTileContent {
+    data object Loading : DeskTileContent
+
+    /** "Couldn't load / Your items are safe. / Try again" — logged with `AppLogger.error`. */
+    data object Error : DeskTileContent
+
+    /** The bound list was deleted: "The <list> list is gone" + Remove / Choose list. Never auto-removed. */
+    data class SourceGone(val lastKnownTitle: String?) : DeskTileContent
+
+    data class Ready(val data: DeskTileData) : DeskTileContent
+}
+
+sealed interface DeskTileData {
+
+    /**
+     * Today hero (DESIGN_SPEC §3.1 + owner decisions 1–3).
+     *
+     * @property rows display order: overdue first (oldest first, `error` colour, meta = original date),
+     *   then the hero day's pending items by time, untimed last.
+     * @property overflowCount every row candidate (overdue + [heroDay] pending) NOT shown as a row:
+     *   `rows.size + overflowCount == overdue.size + heroDayPending.size` ([recentlyDone] is outside the
+     *   formula). An item the Next-reminder tile owns is skipped as a row and therefore lands here.
+     *   "%d more today" / "%d more tomorrow" (separate string); on a Tomorrow hero overdue is 0 by
+     *   definition — overdue blocks the evening switch — so it counts tomorrow's items only.
+     *   Example: 3 overdue + 1 today, capacity 2 → rows = the 2 oldest overdue, overflowCount = 2.
+     * @property recentlyDone the one item completed within the last hour (`completedAt`), drawn struck
+     *   through after the pending rows if a row is free; `null` otherwise.
+     * @property done / [total] TODAY's numbers, also while the hero shows tomorrow. `done` = every item
+     *   whose `completedAt` is today, in any list and any fill — a ticked item counts even if it was
+     *   overdue (the tick cleared its date). `total = done + today's pending`. Only UNDONE overdue items
+     *   stay out of both (owner decision 3).
+     */
+    @Immutable
+    data class Today(
+        val heroDay: DeskHeroDay,
+        val done: Int,
+        val total: Int,
+        val rows: List<DeskTodayRow>,
+        val overflowCount: Int,
+        val recentlyDone: DeskTask?,
+        val showFirstRunHint: Boolean,
+    ) : DeskTileData
+
+    /**
+     * Next reminder (DESIGN_SPEC §3.2). [reminder] `null` = empty state "Nothing coming up". The tile
+     * COLLAPSES (is not rendered and takes no cells) when its only candidate is already a hero row —
+     * that case is not a [NextReminder] value, the placement is dropped from the pack input.
+     */
+    @Immutable
+    data class NextReminder(val reminder: DeskReminder?) : DeskTileData
+
+    /**
+     * A real list, or a virtual Example ([isExample], [checklistId] `null`, rows built from the
+     * bundled template with `templateItemId` = the template item id). [materializing] is true while
+     * the first touch creates the real list; further touches on the same tile wait for it.
+     */
+    @Immutable
+    data class Checklist(
+        val checklistId: Long?,
+        val title: String,
+        val fillName: String?,
+        val done: Int,
+        val total: Int,
+        val uncheckedRows: List<ChecklistFillItem>,
+        val isExample: Boolean,
+        val materializing: Boolean = false,
+    ) : DeskTileData
+
+    @Immutable
+    data class Progress(
+        val checklistId: Long,
+        val title: String,
+        val fillName: String?,
+        val done: Int,
+        val total: Int,
+    ) : DeskTileData
+
+    /** Seven days from today; [DeskWeekDay.dots] is capped at 3 at the source. */
+    @Immutable
+    data class WeekAhead(val days: List<DeskWeekDay>) : DeskTileData
+
+    data object QuickCapture : DeskTileData
+
+    @Immutable
+    data class Projects(
+        val projectCount: Int,
+        val top: List<DeskProjectSummary>,
+    ) : DeskTileData
+}
+
+/** One Today row. [overdue] rows carry their original due day for the meta ("Yesterday", "Nov 25"). */
+@Immutable
+data class DeskTodayRow(val task: DeskTask, val overdue: Boolean)
+
+/**
+ * @property dueAtMillis absolute instant; the UI renders both "10:30 AM" and "In 25 min" from it and
+ *   the minute ticker keeps the countdown honest.
+ * @property dueToday shows the tonal Done; otherwise the footer reads "Change time".
+ * @property missed the due moment passed without a tick ("Missed · Daily" in `error`).
+ */
+@Immutable
+data class DeskReminder(
+    val task: DeskTask,
+    val dueAtMillis: Long,
+    val repeatRule: ReminderRepeatRule?,
+    val dueToday: Boolean,
+    val missed: Boolean,
+)
+
+@Immutable
+data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int)
+
+@Immutable
+data class DeskProjectSummary(val checklistId: Long, val name: String, val openCount: Int)
+
+// ─── Transient feedback ──────────────────────────────────────────────────────
+
+/** Outcome word on a tile tag (DESIGN_SPEC §5.5): "① New", "③ Smaller". Fades after 2 s. */
+enum class DeskTagOutcome { New, Smaller, Bigger, Moved, Removed }
+
+/** A tag drawn as an overlay child of the desk Layout, positioned from the tile's bounds. */
+@Immutable
+data class DeskTileTag(val tileId: Long, val number: Int, val outcome: DeskTagOutcome)
+
+/** The kinds of op one snackbar can undo (FEATURE_SPEC §7). */
+enum class DeskOpKind {
+    Add, AddPreset, Remove, Resize, Move, ResetToDefault, ItemAdded,
+
+    /** First sign-in replaced a hand-edited local layout with the account's one; Undo keeps the local one. */
+    RestoredFromAccount,
+}
+
+/**
+ * The snackbar in the reserved bottom space. [opId] guards Undo: an Undo for an op that is no longer
+ * the latest is ignored with a log line, never applied over newer edits.
+ */
+@Immutable
+data class DeskSnackbar(
+    val opId: Long,
+    val kind: DeskOpKind,
+    val subject: String?,
+    val undoable: Boolean = true,
+)
+
+// ─── Voice (v1b — always null in v1) ─────────────────────────────────────────
+
+/**
+ * Voice live edit (DESIGN_SPEC §5.5). Deliberately its own object: the transcript is what was heard,
+ * the op log is what was applied; placements and [DeskScreenState.Content.tileTags] are the result.
+ */
+@Immutable
+data class DeskVoiceUi(
+    val transcript: List<DeskTranscriptClause>,
+    val heardTail: String,
+    val opLog: List<DeskVoiceOp>,
+)
+
+/** A parsed clause; [number] links it to its op row and tile tag. */
+@Immutable
+data class DeskTranscriptClause(val number: Int, val text: String)
+
+@Immutable
+data class DeskVoiceOp(val number: Int, val tileId: Long?, val landed: Boolean, val undone: Boolean)
+
+// ─── Intents ─────────────────────────────────────────────────────────────────
+
+/** Where a desk visit came from — `desk_viewed.source`. */
+enum class DeskVisitSource { ColdStart, Resume, Tab, ViewToggle, Onboarding }
+
+enum class DeskOpSource { Gallery, Preset, Onboarding, TileMenu, EditBar, Handle, Drag, Accessibility }
+
+enum class DeskCaptureKind { Photo, Pdf, Link }
+
+sealed interface DeskIntent : Intent {
+    // Lifecycle / environment
+    data class Started(val source: DeskVisitSource) : DeskIntent
+    data object Stopped : DeskIntent
+    data class EnvironmentChanged(val widthDp: Int, val fontScale: Float) : DeskIntent
+    data object Retry : DeskIntent
+    data class RetryTile(val tileId: Long) : DeskIntent
+
+    // Items (Today rows, Checklist rows, Next reminder)
+    data class ToggleItem(val checklistId: Long, val fillId: Long, val fillItemId: String, val checked: Boolean) : DeskIntent
+    data class OpenItem(val target: DeskItemSheetTarget) : DeskIntent
+    data object CloseItemSheet : DeskIntent
+    data class MarkReminderDone(val checklistId: Long, val fillId: Long, val fillItemId: String) : DeskIntent
+    data class ChangeReminderTime(val target: DeskItemSheetTarget) : DeskIntent
+    data object AddReminder : DeskIntent
+    data class AddItemFor(val day: DeskHeroDay) : DeskIntent
+    data class OpenOverflow(val day: DeskHeroDay) : DeskIntent
+
+    // Tile actions
+    data class OpenChecklist(val checklistId: Long, val fillId: Long?) : DeskIntent
+    data class StartNewRound(val checklistId: Long) : DeskIntent
+
+    // Virtual Example tiles — each is a "first touch" that materialises the real list first
+    data class OpenExample(val tileId: Long) : DeskIntent
+    data class ToggleExampleItem(val tileId: Long, val templateItemId: String, val checked: Boolean) : DeskIntent
+    data class AddItemToExample(val tileId: Long) : DeskIntent
+    data class Capture(val kind: DeskCaptureKind) : DeskIntent
+    data class OpenWeekDay(val epochDay: Long?) : DeskIntent
+    data class OpenProject(val checklistId: Long?) : DeskIntent
+    data object NewProject : DeskIntent
+
+    // Layout edits — each one is a separately undoable op
+    data class EnterEdit(val entry: DeskEditEntry) : DeskIntent
+    data object ExitEdit : DeskIntent
+    data class SelectTile(val tileId: Long?) : DeskIntent
+    data class AddTile(val kind: DeskTileKind, val size: DeskTileSize, val binding: DeskTileBinding, val source: DeskOpSource) : DeskIntent
+    data class AddPreset(val presetId: String) : DeskIntent
+    data class RemoveTile(val tileId: Long, val source: DeskOpSource) : DeskIntent
+    data class ResizeTile(val tileId: Long, val size: DeskTileSize, val source: DeskOpSource) : DeskIntent
+    data class MoveTile(val tileId: Long, val toOrder: Int, val source: DeskOpSource) : DeskIntent
+    data class Undo(val opId: Long) : DeskIntent
+    data class SnackbarDismissed(val opId: Long) : DeskIntent
+
+    // Settings
+    data class SetHomeView(val view: HomeView) : DeskIntent
+    data class SetBriefEnabled(val enabled: Boolean) : DeskIntent
+    data object OpenHomeSettings : DeskIntent
+
+    // Export (Glance) + pin offer
+    data class RequestExport(val tileId: Long, val size: DeskTileSize) : DeskIntent
+    data class ExportResult(val tileId: Long, val outcome: DeskExportOutcome) : DeskIntent
+    data object PinOfferShown : DeskIntent
+    data object PinOfferAccepted : DeskIntent
+    data object PinOfferDismissed : DeskIntent
+}
+
+// ─── Side effects ────────────────────────────────────────────────────────────
+
+/** Inbox sections the desk can deep-link into. */
+enum class DeskInboxTarget { Today, Upcoming }
+
+/** One-shot messages; the Screen maps each to a `core/designsystem` string. */
+enum class DeskMessage {
+    SaveFailed, ItemUpdateFailed, LayoutReset, PinnedToHomeScreen, ExportFailed, HomeFull,
+
+    /** A newer layout from another device replaced the visible one (layout sync, FEATURE_SPEC §5.4). */
+    UpdatedFromAnotherDevice,
+
+    /** Creating the real list behind an Example failed for a reason other than the Free limit. */
+    ExampleCreateFailed,
+}
+
+/**
+ * Most tiles one desk holds. A rendering cap (the desk is a plain `Column`, not Lazy — DESIGN_SPEC
+ * §1.4), not a monetisation limit, so it is a local constant and not a Remote Config key.
+ */
+const val DESK_MAX_TILES: Int = 24
+
+sealed interface DeskSideEffect : SideEffect {
+    data class OpenInbox(val target: DeskInboxTarget) : DeskSideEffect
+    data class OpenChecklist(val checklistId: Long, val fillId: Long?) : DeskSideEffect
+    data class OpenCalendar(val epochDay: Long?) : DeskSideEffect
+    data class OpenAnalyze(val kind: DeskCaptureKind) : DeskSideEffect
+    data object OpenProjects : DeskSideEffect
+    data object OpenNewProject : DeskSideEffect
+    data class OpenAddItem(val day: DeskHeroDay) : DeskSideEffect
+    data class OpenReminderPlanner(val target: DeskItemSheetTarget?) : DeskSideEffect
+    data object OpenHomeSettings : DeskSideEffect
+    data class SwitchHomeView(val view: HomeView) : DeskSideEffect
+    data class RequestPinWidget(val spec: DeskExportSpec) : DeskSideEffect
+    data object ShowExportManual : DeskSideEffect
+
+    /**
+     * Materialising an Example hit the Free checklist limit (read from Remote Config through the
+     * existing `UserLimits` gate). Opens the same limit / Premium surface the other create paths
+     * use, with paywall source `desk_example`; the Example stays virtual and the touch is not applied.
+     */
+    data object OpenChecklistLimit : DeskSideEffect
+    data class ShowMessage(val message: DeskMessage) : DeskSideEffect
+}
