@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

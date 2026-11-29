@@ -251,8 +251,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiD
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiInboxPromptChips
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentChipStrip
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBanner
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBannerDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBanner
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerDefaults
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ctaIntent
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher

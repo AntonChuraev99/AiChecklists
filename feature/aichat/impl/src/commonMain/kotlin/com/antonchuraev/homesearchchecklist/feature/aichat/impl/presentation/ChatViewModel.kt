@@ -45,6 +45,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.Checkl
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChecklistItemContext
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatHistoryRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentChecklistsSummary
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolCallMapper
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolResultSerializer

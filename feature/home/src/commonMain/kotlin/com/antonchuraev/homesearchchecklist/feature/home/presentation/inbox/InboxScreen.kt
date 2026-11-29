@@ -167,8 +167,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememb
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentFullscreenViewer
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ItemDetailsSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoteDialog
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction

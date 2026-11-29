@@ -1275,6 +1275,15 @@
     <string name="chat_out_of_credits_guest_title">Войдите, чтобы спросить Gisti</string>
     <string name="chat_out_of_credits_guest_body">Бесплатно, через аккаунт Google</string>
     <string name="chat_out_of_credits_not_sent">Не отправлено.</string>
+    <plurals name="credits_inline_needs">
+        <item quantity="one">%1$s: нужен %2$d кредит</item>
+        <item quantity="few">%1$s: нужно %2$d кредита</item>
+        <item quantity="many">%1$s: нужно %2$d кредитов</item>
+        <item quantity="other">%1$s: нужно %2$d кредита</item>
+    </plurals>
+    <string name="credits_inline_needs_no_amount">%1$s: нужны AI-кредиты</string>
+    <string name="credits_inline_balance">У вас %1$d</string>
+    <string name="credits_inline_cta_premium">Премиум</string>
 
     <!-- AI-чат: pricing bottom sheet -->
     <string name="chat_pricing_sheet_title">Как AI-чат списывает кредиты</string>

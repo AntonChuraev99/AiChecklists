@@ -1353,6 +1353,13 @@
     <string name="chat_out_of_credits_guest_title">Gisti से पूछने के लिए साइन इन करें</string>
     <string name="chat_out_of_credits_guest_body">Google खाते से मुफ़्त</string>
     <string name="chat_out_of_credits_not_sent">नहीं भेजा गया।</string>
+    <plurals name="credits_inline_needs">
+        <item quantity="one">%1$s के लिए %2$d क्रेडिट चाहिए</item>
+        <item quantity="other">%1$s के लिए %2$d क्रेडिट चाहिए</item>
+    </plurals>
+    <string name="credits_inline_needs_no_amount">%1$s के लिए AI क्रेडिट चाहिए</string>
+    <string name="credits_inline_balance">आपके पास %1$d हैं</string>
+    <string name="credits_inline_cta_premium">प्रीमियम</string>
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">AI चैट क्रेडिट कैसे चार्ज करता है</string>

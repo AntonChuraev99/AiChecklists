@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.Checkl
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.RemoteClassificationResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.RemoteCompletionResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.AiChatRepositoryImpl
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

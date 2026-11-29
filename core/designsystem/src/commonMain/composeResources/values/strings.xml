@@ -1386,6 +1386,15 @@
     <string name="chat_out_of_credits_guest_body">It's free with your Google account</string>
     <!-- Accessibility only: announced when a send was refused for lack of credits. -->
     <string name="chat_out_of_credits_not_sent">Not sent.</string>
+    <!-- Out-of-credits inline row (Home desk, OutOfCreditsBannerStyle.Inline). %1$s = what the
+         caller tried, e.g. "Gym widget"; %2$d = its credit cost. Say "Premium", never "Pro", here. -->
+    <plurals name="credits_inline_needs">
+        <item quantity="one">%1$s needs %2$d credit</item>
+        <item quantity="other">%1$s needs %2$d credits</item>
+    </plurals>
+    <string name="credits_inline_needs_no_amount">%1$s needs AI credits</string>
+    <string name="credits_inline_balance">You have %1$d</string>
+    <string name="credits_inline_cta_premium">Premium</string>
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">How AI Chat charges credits</string>
