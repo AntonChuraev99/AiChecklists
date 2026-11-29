@@ -20,10 +20,10 @@ import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.csat.InAppReviewLauncher
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -3090,13 +3090,14 @@ fun App() {
             // is unset, we mark it shown and surface the promo. The render guard ALSO requires the
             // reminder sheet to be absent — a hard guarantee the two never co-render in one frame.
             // The flag is device-global (the widget is a per-device surface, not per-account), stored
-            // via AppDatastore — same boolean-key pattern as ActivationPrefsRepository.
-            val appDatastore: AppDatastore = koinInject()
+            // via WidgetOfferGate (core/datastore), the single owner of the key.
+            // The flag is shared with the Home desk's offer (one offer per install, FEATURE_SPEC §10.1).
+            val widgetOfferGate: WidgetOfferGate = koinInject()
             val widgetPromoAnalytics: AnalyticsTracker = koinInject()
             var showWidgetPromo by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (!isWidgetSupported()) return@LaunchedEffect
-                if (appDatastore.observeBoolean(WIDGET_PROMO_SHOWN_KEY, false).first()) return@LaunchedEffect
+                if (widgetOfferGate.isShown()) return@LaunchedEffect
                 // `.projects`, not `.checklists`: the v2 arm auto-creates a system Inbox, which would
                 // otherwise push every user over WIDGET_PROMO_MIN_CHECKLISTS one real checklist early
                 // — a retention-prompt timing difference between the arms, not a cosmetic one.
@@ -3104,7 +3105,7 @@ fun App() {
                 if (checklistCount < WIDGET_PROMO_MIN_CHECKLISTS) return@LaunchedEffect
                 // Never overlap the activation reminder soft-ask (which also drives the notif ask).
                 if (activationReminderTarget != null) return@LaunchedEffect
-                appDatastore.saveBoolean(WIDGET_PROMO_SHOWN_KEY, true)
+                widgetOfferGate.markShown()
                 widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN)
                 showWidgetPromo = true
             }
@@ -3234,9 +3235,6 @@ internal fun chatSurfaceFor(
         else -> ChatSurface.Unknown
     }
 }
-
-/** Device-global show-once flag for the retention widget promo sheet (see [App]). */
-private const val WIDGET_PROMO_SHOWN_KEY = "widget_promo_shown"
 
 /**
  * Minimum checklist count before the widget promo may appear. `>= 2` places it a distinct beat after

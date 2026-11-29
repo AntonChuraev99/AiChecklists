@@ -34,6 +34,8 @@ Order from DESIGN_SPEC §13:
 3. **`@android-platform-expert`** — Glance receivers (110-wide classes), pin flow, configure activity, dynamic + static colours (`GistiGlanceColors`), image checkboxes, tick logging.
 4. **`@feature-expert` IMPLEMENT / REVIEW**.
 
+Refined by FEATURE_SPEC §14: core + sync data (`@core-expert`) runs in parallel with step 2. Then step 3, sync Android (`@android-platform-expert`) and sync web (`@wasmjs-expert`) run in parallel, then step 4. The `firestore.rules` deploy goes before any build with desk sync. Step 5 is voice, then the merge on the owner's word.
+
 Then emulator pass (`/install-emulator` + `/mcp-mobile-test`) — the owner asked for a hands-on run after every code + design step.
 
 Out of v1: AI widgets (§4), `core/genui` (lives only in the unmergeable `worktree-main-nav-experiment`), the Haiku/Vertex generator, voice live-edit ops that need AI.
@@ -55,10 +57,38 @@ These close the "Carry into the desk feature SPEC" list from the Step 0 record. 
 8. **The desk layout syncs across devices and the web through the Google account — in v1.** This reverses the SPEC's "no sync in v1" recommendation.
 9. **One shared "add a widget to your home screen" offer per install.** The existing widget promo (it fires once the user has 2 checklists, `App.kt:3104`) and the desk offer share one flag, `widget_promo_shown`; the menu item "Add to home screen" stays available.
 
+10. **Onboarding Q1/Q2 replaces step 2 ("Try it") of the current `ai_welcome`** for every new install, Android and web (2026-11-29, before step 2). The onboarding paths "own file → Analyze" and "chat / call" go away; Analyze stays reachable from the desk's Quick capture tile and chat from the plate mic. Step 1 (Showcase) is kept.
+
 Decided by the main agent, technical:
 - With the hero on Tomorrow, the overflow row uses its own string "%d more tomorrow".
 - The desk's bottom padding is its own 16dp only. The shell content slot already ends above the plate, so "plate height + 16dp" would reserve the plate twice.
 - Glance `track` under dynamic colour and the storage for the "Match wallpaper" setting go into the SPEC's persistence section. The colour rule is implemented in step 3.
+
+## Carry into step 4 (feature-expert IMPLEMENT)
+
+Collected from the step 2 reports and its gate review. Each item is a defect or gap once the desk is wired, so step 4 must close all of them.
+- **Contract gaps from compose-expert (11):**
+  - `fillId` on `DeskTask` / `DeskTileData.Checklist`. This one blocks Today ticks.
+  - Intents for "Choose list", "Change by voice" and adding Checklist/Progress from the gallery.
+  - The preset catalog.
+  - `DeskGhost` in `Content`.
+  - Edit-mode repack without the brief.
+  - `highlightItemId`.
+  - `nowMillis`.
+  - **`overdueCount` in `DeskTileData.Today`.** The UI counts only shown rows, so "N overdue" undercounts when overdue items overflow (gate 2.3b spec finding 2).
+  - Wide overflow in the header.
+  - Snackbar `subject` per kind.
+  - Q1/Q2 state: picks, the default chip by `DESK_EVENING_START_HOUR`, the verb at the cursor, real template names in the mini-tiles.
+- `DeskTodaySummary.kt` still has its own `DESK_EVENING_START_HOUR = 18`. Switch it to `core.common.api` (20) and rewrite the Step 0 tests under owner decisions 2–3, listing every case.
+- The widget promo events in `App.kt` must carry `variant = second_checklist`, and the desk offer `desk_first_tick` (§10.1). `App.kt` should go through `WidgetOfferGate.tryClaim()` rather than `isShown`/`markShown`.
+- Call `resolveHomeView` in the splash before onboarding; inject `DeskSyncRepository` at start; handle `RestoredFromAccount` even when the desk VM is not subscribed (the flow has no replay).
+- On Medium/Expanded the edit-mode navigation inset may be applied twice to the snackbar and scroll padding (`DeskScreen.kt`, gate optional). Check it on the 600dp frame when wiring.
+- Remove the old "Try it" step together with the Q1/Q2 wiring (owner decision 10).
+- MCP / Telegram toggles do not set `completedAt` yet — the MCP row in FEATURE_SPEC §14.
+- Mapping `desk_tile` → `DeskTileBinding`:
+  - `isBindingUnresolved()` → `PendingChecklist` (Loading, never the default fill);
+  - the same with `checklistPullSettled` → `SourceGone`;
+  - otherwise → `Checklist(checklistId, fillId)`.
 
 ## Лог итераций
 
@@ -77,5 +107,17 @@ Sync design: one Firestore doc `users/{firebaseUid}/desk/main` with `tilesJson`,
 ### Итерация 4 — 2026-11-29 — gate 2.3b review (5 spec findings, all confirmed) → feature-expert fixed 1–4, main fixed 5 → compile OK, desk tests green, leak scan clean
 
 (1) One overflow formula: `rows.size + overflowCount = overdue + hero-day pending`. (2) §4.1 now reads two streams: pending from default fills for the rows, and checked items with `completedAt` from all fills for "done today". (3) Only pending overdue stays out of `done`/`total`; a checked item counts by `completedAt` whatever its origin. (4) `desk_tile.raw_json` keeps the full cloud JSON of each tile and push overlays known fields on it, so unknown fields survive an older client; the doc is written with a merge-set. (5) DESIGN_SPEC §1.4 and Q2 now say 8 PM.
+
+### Итерация 5 — 2026-11-29 — core-expert: core + sync data (`completedAt` + `withChecked(checked, atMillis)` at every check site, completed-items stream, `desk_tile`/`desk_state` + `MIGRATION_19_20`, DataStore desk keys + `home_view` resolver + `WidgetOfferGate`, `DeskSyncRepository`, `DeskStarterCategory` Q1 → template) → checklist 388/0, datastore 14/14, home 824 (only the known `CaptureDockShoulderTest` 2 red), create 67/0, wasmJs + assembleDebug OK
+
+Beyond the SPEC: push writes `updatedAt = max(now, last local edit)`, as `SyncRepositoryImpl` does; an untouched tile is pushed as its `raw_json` byte for byte; the onboarding hand-off interface sits in `core/common/api` because onboarding has no datastore dependency. `withChecked` has no default on purpose, so a missed site fails to compile; AI-proposed checks in Analyze preview pass `null`. Left for step 4: switch `DeskTodaySummary` to the shared constant 20, call the resolver in splash, inject `DeskSyncRepository` at start, and add `variant` to the widget promo events. Open product question for step 4: an item auto-deleted right after its tick (`autoDeleteCompleted`) drops out of "done today".
+
+### Итерация 6 — 2026-11-29 — compose-expert: step 2 UI (`presentation/desk/ui/**`: DeskScreen/Content, DeskGrid `Layout` with overlay tags, 7 tiles × sizes, menu, edit bar Compact/560dp, gallery, export sheets; onboarding `deskseed/` Q1/Q2 + MiniHome; strings en/ru/hi; `AppButtonTonal`) → 47 desk + 15 onboarding frames in `build/ux-report/` (not goldens), home/onboarding/designsystem green except the known `CaptureDockShoulderTest` 2, wasmJs compile OK
+
+The main agent checked `desk_02` against `desk-active`, and `desk_16`/`desk_17` for the voice flag. Eleven CONTRACT_GAPS go to step 4; the blocking one is that `DeskTask` has no `fillId`, so Today ticks cannot become intents. Departures from the design: 24h time (project convention), Material icons (`GistiIcons` does not exist), a hand-built snackbar, and the Today row is a new 48dp single-line row rather than v1 `TaskRow` (taken to the owner).
+
+### Итерация 7 — 2026-11-29 — gate full 2.3b (two reviewers): Standards clean · Spec 3 confirmed → (1) fixed by core-expert, (2)(3) carried into step 4 → `DeskSyncMergeTest` RED 2 → GREEN 18/18, checklist 390/0, assembleDebug OK
+
+(1) A half-resolved binding (the list is on the device, the extra fill not yet) lost `fillCloudId` on push, so the other device rebound the tile to the default fill. Push now keeps the last known cloud id, and `isBindingUnresolved()` re-resolves the tile after a pull.
 
 ## Выводы

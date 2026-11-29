@@ -1246,7 +1246,7 @@ class InboxViewModel(
                 } else {
                     val updatedItems = fill.items.map { item ->
                         if (item.id == taskId) {
-                            val base = item.withChecked(checked)
+                            val base = item.withChecked(checked, currentTimeMillis())
                             // Clear the reminder fields together with the cancel above, so a stale
                             // reminder chip can never outlive the alarm it describes.
                             if (checked && item.hasActiveReminder) base.withReminderCleared() else base

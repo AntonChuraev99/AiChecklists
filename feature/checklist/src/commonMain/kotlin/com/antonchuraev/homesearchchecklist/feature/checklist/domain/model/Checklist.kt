@@ -231,6 +231,13 @@ data class ChecklistFillItem private constructor(
     // Default TRUE, never false: legacy rows carry no such key, and reading them as "alarm off"
     // would mute notifications for every existing user. Cleared back to true by withReminderCleared().
     val alarmEnabled: Boolean = true,
+    // ── When the item was last checked (Home desk "done today", owner decision 2026-11-29) ──
+    // Epoch millis, set by withChecked(true, now) and cleared by withChecked(false, …). Lives in the
+    // itemsJson blob like every field above, so no SQL migration and no Firestore mapper entry.
+    // Null = never checked, OR checked by a build that predates the field ("done long ago"), OR
+    // pre-checked by AI before the user arrived. `encodeDefaults = false` omits the null, so legacy
+    // payloads stay byte-identical. MUST stay last: itemsJson key order follows constructor order.
+    val completedAt: Long? = null,
 ) {
     constructor(
         text: String,
@@ -239,6 +246,9 @@ data class ChecklistFillItem private constructor(
         weekday: Int? = null,
         priority: Int = 0,
         templateItemId: String? = null,
+        // Only for a path that carries an existing item's state into a new row (move to another
+        // list); a fresh item is never "completed at" anything.
+        completedAt: Long? = null,
     ) : this(
         text = text,
         checked = checked,
@@ -248,48 +258,68 @@ data class ChecklistFillItem private constructor(
         priority = priority,
         attachments = emptyList(),
         templateItemId = templateItemId,
+        completedAt = completedAt,
     )
 
-    /** Update checked state while preserving id, weekday, priority, reminder fields, attachments, and template link */
-    fun withChecked(checked: Boolean) = ChecklistFillItem(
-        text, checked, note, id, weekday, priority,
-        reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
-    )
+    /**
+     * Update the checked state; preserves every other field.
+     *
+     * [completedAt] follows the transition:
+     * - unchecked → checked: set to [atMillis];
+     * - checked → checked (double tap, re-sync): the existing value is kept, so a repeat write never
+     *   moves an item's completion time;
+     * - → unchecked: cleared.
+     *
+     * [atMillis] is explicit and has no default on purpose: every user tick passes the current clock,
+     * so a call site that forgets it does not compile. Pass `null` only for a check the user did NOT
+     * make now (AI-prefilled results — the item was done before the user arrived).
+     */
+    fun withChecked(checked: Boolean, atMillis: Long?): ChecklistFillItem {
+        val newCompletedAt = when {
+            !checked -> null
+            this.checked -> completedAt
+            else -> atMillis
+        }
+        return ChecklistFillItem(
+            text, checked, note, id, weekday, priority,
+            reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
+            attachments, templateItemId, reminderFullScreen, alarmEnabled, newCompletedAt,
+        )
+    }
 
     /** Update note while preserving id, weekday, priority, reminder fields, attachments, and template link */
     fun withNote(note: String?) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Update weekday while preserving id, text, checked state, note, priority, reminder fields, attachments, and template link */
     fun withWeekday(weekday: Int?) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Update text while preserving id, checked state, note, weekday, priority, reminder fields, attachments, and template link */
     fun withText(text: String) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Toggle priority between 0 (normal) and 1 (starred); preserves all other fields */
     fun withPriority(priority: Int) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Set or clear the one-shot reminder timestamp; preserves all other fields */
     fun withReminderAt(reminderAt: Long?) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Set the recurring repeat schedule; preserves all other fields */
@@ -300,14 +330,14 @@ data class ChecklistFillItem private constructor(
     ) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, rule, timeOfDayMinutes, nextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Advance the repeat schedule to the next trigger; preserves all other fields */
     fun withRepeatAdvanced(nextAt: Long?, newCount: Int) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, nextAt, newCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Clear all reminder data (both one-shot and repeat) while preserving all other fields */
@@ -324,6 +354,9 @@ data class ChecklistFillItem private constructor(
         // Back to the default, not left at whatever it was: with no date there is no alarm to keep
         // disarmed, and a sticky `false` would make the NEXT date the user sets arrive silently.
         alarmEnabled = true,
+        // Untouched: this runs right after withChecked(true, now) on every tick, and clearing it
+        // here would erase the completion time the tick just wrote.
+        completedAt = completedAt,
     )
 
     /** Append [att] to the end of [attachments]; preserves all other fields */
@@ -334,6 +367,7 @@ data class ChecklistFillItem private constructor(
         templateItemId = templateItemId,
         reminderFullScreen = reminderFullScreen,
         alarmEnabled = alarmEnabled,
+        completedAt = completedAt,
     )
 
     /** Remove the attachment with [attachmentId]; preserves order and all other fields. No-op if id not found. */
@@ -344,6 +378,7 @@ data class ChecklistFillItem private constructor(
         templateItemId = templateItemId,
         reminderFullScreen = reminderFullScreen,
         alarmEnabled = alarmEnabled,
+        completedAt = completedAt,
     )
 
     /** Replace [attachments] entirely; used by the repository after a platform store/delete op. */
@@ -354,20 +389,21 @@ data class ChecklistFillItem private constructor(
         templateItemId = templateItemId,
         reminderFullScreen = reminderFullScreen,
         alarmEnabled = alarmEnabled,
+        completedAt = completedAt,
     )
 
     /** Set or update the stable link to the template [ChecklistItem.id]; preserves all other fields */
     fun withTemplateItemId(templateItemId: String?) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Set the per-item full-screen-intent flag (alarm-style delivery); preserves all other fields */
     fun withReminderFullScreen(fullScreen: Boolean) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, fullScreen, alarmEnabled,
+        attachments, templateItemId, fullScreen, alarmEnabled, completedAt,
     )
 
     /**
@@ -380,7 +416,7 @@ data class ChecklistFillItem private constructor(
     fun withAlarmEnabled(alarmEnabled: Boolean) = ChecklistFillItem(
         text, checked, note, id, weekday, priority,
         reminderAt, repeatRule, repeatTimeOfDayMinutes, repeatNextAt, repeatOccurrenceCount,
-        attachments, templateItemId, reminderFullScreen, alarmEnabled,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
     /** Returns true if this item has any active reminder (one-shot OR recurring) */

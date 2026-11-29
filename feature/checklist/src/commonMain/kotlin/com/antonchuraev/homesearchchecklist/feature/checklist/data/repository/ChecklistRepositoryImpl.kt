@@ -368,8 +368,9 @@ class ChecklistRepositoryImpl(
             // Reset only the checked state; preserve id, note, weekday, priority,
             // reminders, attachments, and the template link. Re-creating items from
             // text alone would wipe attachments/reminders on every repeat reset.
-            val resetItems = defaultFillEntity.items.map { it.withChecked(false) }
+            // withChecked(false, …) also clears completedAt (a new round starts undone).
             val now = currentTimeMillis()
+            val resetItems = defaultFillEntity.items.map { it.withChecked(false, now) }
             fillDao.insert(defaultFillEntity.copy(
                 items = resetItems,
                 updatedAt = now,

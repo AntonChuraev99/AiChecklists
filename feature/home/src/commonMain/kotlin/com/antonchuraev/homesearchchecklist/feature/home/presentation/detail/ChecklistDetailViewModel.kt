@@ -1037,7 +1037,7 @@ class ChecklistDetailViewModel(
 
         val updatedItems = state.defaultFill.items.map { item ->
             if (item.id == itemId) {
-                val base = item.withChecked(checked)
+                val base = item.withChecked(checked, currentTimeMillis())
                 // Cancel item-level alarm when checking an item that has an active reminder
                 if (checked && item.hasActiveReminder) base.withReminderCleared() else base
             } else {

@@ -103,7 +103,7 @@ class ChecklistWeeklyTest {
     @Test
     fun fillItem_withChecked_preservesWeekday() {
         val original = ChecklistFillItem(text = "Task", checked = false, weekday = 2)
-        val updated = original.withChecked(true)
+        val updated = original.withChecked(true, atMillis = 1_000L)
         assertTrue(updated.checked)
         assertEquals(2, updated.weekday)
         assertEquals(original.id, updated.id)

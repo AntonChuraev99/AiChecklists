@@ -149,7 +149,7 @@ class ChecklistFillItemAlarmEnabledTest {
 
     @Test
     fun withChecked_preservesAlarmEnabled() =
-        assertFalse(alarmOffItem().withChecked(true).alarmEnabled)
+        assertFalse(alarmOffItem().withChecked(true, atMillis = 1_000L).alarmEnabled)
 
     @Test
     fun withNote_preservesAlarmEnabled() =

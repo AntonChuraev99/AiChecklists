@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import aichecklists.core.designsystem.generated.resources.Res
@@ -118,7 +119,7 @@ class FillDetailViewModel(
         if (state is FillDetailState.Content) {
             val updatedItems = state.fill.items.toMutableList()
             if (itemIndex in updatedItems.indices) {
-                updatedItems[itemIndex] = updatedItems[itemIndex].withChecked(checked)
+                updatedItems[itemIndex] = updatedItems[itemIndex].withChecked(checked, currentTimeMillis())
                 val updatedFill = state.fill.copy(items = updatedItems)
                 _screenState.value = state.copy(fill = updatedFill)
 

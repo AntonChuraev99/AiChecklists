@@ -103,7 +103,7 @@ class WidgetRepository(
 
         val updatedItems = fill.items.toMutableList()
         val currentItem = updatedItems[itemIndex]
-        updatedItems[itemIndex] = currentItem.withChecked(!currentItem.checked)
+        updatedItems[itemIndex] = currentItem.withChecked(!currentItem.checked, System.currentTimeMillis())
 
         val updatedFill = fill.copy(items = updatedItems)
         fillDao.insert(updatedFill)

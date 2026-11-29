@@ -160,7 +160,7 @@ class ChecklistFillItemAttachmentTest {
     fun withChecked_preservesAttachments() {
         val att = attachment()
         val item = baseItem().withAttachmentAdded(att)
-        val updated = item.withChecked(true)
+        val updated = item.withChecked(true, atMillis = 1_000L)
 
         assertEquals(listOf(att), updated.attachments)
         assertEquals(item.id, updated.id)

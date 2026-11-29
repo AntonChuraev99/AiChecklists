@@ -185,7 +185,11 @@ class ToolCallDispatcherImpl(
         checklistRepository.updateFill(
             fill.copy(
                 items = fill.items.map {
-                    if (it.id == handle.fillItemId) it.withChecked(false) else it
+                    if (it.id == handle.fillItemId) {
+                        it.withChecked(false, kotlin.time.Clock.System.now().toEpochMilliseconds())
+                    } else {
+                        it
+                    }
                 },
             )
         )
@@ -318,8 +322,9 @@ class ToolCallDispatcherImpl(
             return DispatchOutcome.Success("chat_dispatch_already_done", listOf(matchingItem.text), linkedChecklistId = checklist.id)
         }
 
+        val checkedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
         val updatedFill = fill.copy(
-            items = fill.items.map { if (it.id == matchingItem.id) it.withChecked(true) else it }
+            items = fill.items.map { if (it.id == matchingItem.id) it.withChecked(true, checkedAt) else it }
         )
         checklistRepository.updateFill(updatedFill)
 
@@ -858,6 +863,8 @@ class ToolCallDispatcherImpl(
             note = item.note,
             priority = item.priority,
             templateItemId = newTemplateItem.id,
+            // A move is not a new tick: a checked item keeps the time it was completed.
+            completedAt = item.completedAt,
         )
         checklistRepository.updateFill(targetFill.copy(items = targetFill.items + newFillItem))
         checklistRepository.updateChecklistTemplate(target.copy(items = target.items + newTemplateItem))

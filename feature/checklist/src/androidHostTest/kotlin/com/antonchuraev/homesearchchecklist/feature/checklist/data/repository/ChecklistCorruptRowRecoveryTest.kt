@@ -48,7 +48,7 @@ class ChecklistCorruptRowRecoveryTest {
 
     private companion object {
         /**
-         * Identity hash of the CURRENT schema version (schemas/.../19.json → database.identityHash).
+         * Identity hash of the CURRENT schema version (schemas/.../20.json → database.identityHash).
          *
          * Must match so Room trusts the existing (drifted) table instead of migrating or recreating
          * it — which is the whole point of this test: it exercises the READ path over a table whose
@@ -58,10 +58,10 @@ class ChecklistCorruptRowRecoveryTest {
          * test would fail on Room's schema check before ever reaching the recovery code.
          *
          * So this constant and the `PRAGMA user_version` below must be bumped together with every
-         * schema version. Last bump: 18 → 19 (`isInbox`).
+         * schema version. Last bump: 19 → 20 (`desk_tile` + `desk_state`).
          */
-        const val CURRENT_SCHEMA_IDENTITY_HASH = "185ed1d859f9a0adf791f47ab449925a"
-        const val CURRENT_SCHEMA_VERSION = 19
+        const val CURRENT_SCHEMA_IDENTITY_HASH = "16214fa27bea9b7daf577f53a167d3d2"
+        const val CURRENT_SCHEMA_VERSION = 20
     }
 
     private val dbFiles = mutableListOf<File>()

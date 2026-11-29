@@ -5,6 +5,7 @@ import com.antonchuraev.homesearchchecklist.csat.CsatManager
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.core.common.impl.di.commonCoreModule
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.di.datastoreModule
 import com.antonchuraev.homesearchchecklist.core.navigation.impl.di.navigationCoreModule
@@ -28,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallLangua
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.voiceCallFeatureModule
 import com.antonchuraev.homesearchchecklist.aichat.currentSystemLanguage
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskInitialSyncGate
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialUploadGate
 import com.antonchuraev.homesearchchecklist.sync.InitialUploadGateImpl
 import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
@@ -73,6 +75,15 @@ val appModule = module {
     // Interface lives in :feature:checklist; impl is here so the feature module
     // stays free of any DataStore dependency (same boundary as FirestoreSyncDataSource).
     single<InitialUploadGate> { InitialUploadGateImpl(get<AppDatastore>()) }
+    // Desk twin of the gate above: the first-sign-in desk reconcile, per uid (FEATURE_SPEC §5.4).
+    // The key lives in core/datastore (DeskPrefsRepository); this only adapts it to the feature's interface.
+    single<DeskInitialSyncGate> {
+        val prefs = get<DeskPrefsRepository>()
+        object : DeskInitialSyncGate {
+            override suspend fun isDone(uid: String): Boolean = prefs.isDeskInitialSyncDone(uid)
+            override suspend fun markDone(uid: String) = prefs.markDeskInitialSyncDone(uid)
+        }
+    }
     single { CsatManager(get()) }
     // Real-time listener on users/{userId} so AI credits / premium stay live and
     // shared across web/Android (server deducts credits per AI call; without this

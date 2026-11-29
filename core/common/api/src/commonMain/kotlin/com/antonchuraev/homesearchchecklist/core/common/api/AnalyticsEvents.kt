@@ -435,6 +435,103 @@ object AnalyticsEvents {
 
         /** User dismissed the widget promo sheet (feedback on every action — no silent exit). */
         const val PROMO_DISMISSED = "widget_promo_dismissed"
+
+        /**
+         * Which trigger raised the ONE widget offer of this install (Home Deck FEATURE_SPEC §10.1):
+         * the existing promo after the second checklist, or the desk offer after the first tick.
+         * Rides on every PROMO_* event so the funnel stays one series.
+         */
+        const val PARAM_VARIANT = "variant"
+        const val VARIANT_SECOND_CHECKLIST = "second_checklist"
+        const val VARIANT_DESK_FIRST_TICK = "desk_first_tick"
+    }
+
+    /**
+     * Home Deck — the widget desk (FEATURE_SPEC §12, `docs/designs/home-desk-2026-11-27/`). Every event
+     * fires AFTER its write lands, never on intent. Item ticks on the desk reuse [Item.CHECKED] /
+     * [Item.UNCHECKED] plus [PARAM_SURFACE] = one of the `SURFACE_DESK_*` values, not new events.
+     */
+    object Desk {
+        /** Desk shown (once per visit). Params: source, tile_count, brief_enabled, hero_day. */
+        const val VIEWED = "desk_viewed"
+
+        /** The list ⇄ Home default resolved once per install. Params: view, reason. */
+        const val HOME_VIEW_RESOLVED = "home_view_resolved"
+
+        /** The user switched list ⇄ Home and the write landed. Params: from, to, entry. */
+        const val HOME_VIEW_SWITCHED = "home_view_switched"
+
+        const val TILE_ADDED = "desk_tile_added"
+        const val TILE_REMOVED = "desk_tile_removed"
+        const val TILE_RESIZED = "desk_tile_resized"
+        const val TILE_MOVED = "desk_tile_moved"
+        const val OP_UNDONE = "desk_op_undone"
+        const val EDIT_ENTERED = "desk_edit_entered"
+        const val EDIT_EXITED = "desk_edit_exited"
+        const val LAYOUT_RESET = "desk_layout_reset"
+        const val BRIEF_TOGGLED = "desk_brief_toggled"
+        const val OVERFLOW_OPENED = "desk_overflow_opened"
+        const val CAPTURE_TAPPED = "desk_capture_tapped"
+        const val EXPORT_OPENED = "desk_export_opened"
+        const val EXPORT_REQUESTED = "desk_export_requested"
+        const val EXPORT_RESULT = "desk_export_result"
+        const val EXAMPLE_MATERIALIZED = "desk_example_materialized"
+        const val EXAMPLE_BLOCKED = "desk_example_blocked"
+
+        /** A layout sync replace or first-sign-in reconcile discarded one side. Param: outcome. */
+        const val SYNC_CONFLICT = "desk_sync_conflict"
+
+        // ── Params ──
+        const val PARAM_SOURCE = "source"
+        const val PARAM_TILE_COUNT = "tile_count"
+        const val PARAM_BRIEF_ENABLED = "brief_enabled"
+        const val PARAM_HERO_DAY = "hero_day"
+        const val PARAM_VIEW = "view"
+        const val PARAM_REASON = "reason"
+        const val PARAM_FROM = "from"
+        const val PARAM_TO = "to"
+        const val PARAM_ENTRY = "entry"
+        const val PARAM_KIND = "kind"
+        const val PARAM_SIZE = "size"
+        const val PARAM_FROM_SIZE = "from_size"
+        const val PARAM_TO_SIZE = "to_size"
+        const val PARAM_FROM_INDEX = "from_index"
+        const val PARAM_TO_INDEX = "to_index"
+        const val PARAM_PRESET_ID = "preset_id"
+        const val PARAM_WAS_EXAMPLE = "was_example"
+        const val PARAM_OP = "op"
+        const val PARAM_OP_COUNT = "op_count"
+        const val PARAM_ENABLED = "enabled"
+        const val PARAM_COUNT = "count"
+        const val PARAM_OUTCOME = "outcome"
+        const val PARAM_TEMPLATE_ID = "template_id"
+        const val PARAM_TRIGGER = "trigger"
+        const val PARAM_SURFACE = "surface"
+
+        // ── home_view_resolved.reason ──
+        const val REASON_NEW_INSTALL = "new_install"
+        const val REASON_EXISTING = "existing"
+
+        // ── desk_layout_reset.reason / desk_example_blocked.reason ──
+        const val REASON_CORRUPT = "corrupt"
+        const val REASON_FREE_LIMIT = "free_limit"
+        const val REASON_ERROR = "error"
+
+        // ── item_checked / item_unchecked surface ──
+        const val SURFACE_DESK_TODAY = "desk_today"
+        const val SURFACE_DESK_CHECKLIST = "desk_checklist"
+        const val SURFACE_DESK_REMINDER = "desk_reminder"
+
+        // ── desk_sync_conflict.outcome ──
+        const val SYNC_OUTCOME_REMOTE_APPLIED = "remote_applied"
+        const val SYNC_OUTCOME_LOCAL_KEPT = "local_kept"
+        const val SYNC_OUTCOME_RESTORED_FROM_ACCOUNT = "restored_from_account"
+        const val SYNC_OUTCOME_RESTORE_UNDONE = "restore_undone"
+
+        // ── desk_example_* trigger ──
+        const val TRIGGER_OPEN = "open"
+        const val TRIGGER_TICK = "tick"
+        const val TRIGGER_ADD_ITEM = "add_item"
     }
 
     // ─── AI: Analyze (Photo/PDF/Text/Link/Voice -> checklist) ─────────────────

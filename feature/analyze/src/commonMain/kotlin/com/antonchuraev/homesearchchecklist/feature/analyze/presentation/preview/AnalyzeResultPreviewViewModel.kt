@@ -319,7 +319,9 @@ class AnalyzeResultPreviewViewModel(
                     val aiResult = fillDefaultItems.getOrNull(index)
                     if (aiResult != null) {
                         existingItem
-                            .withChecked(aiResult.checked)
+                            // AI pre-check, not a tick the user made now: no completion time, so it
+                            // never reads as "done today" on the Home desk (FEATURE_SPEC §11.1).
+                            .withChecked(aiResult.checked, atMillis = null)
                             .let { item ->
                                 aiResult.note?.let { note -> item.withNote(note) } ?: item
                             }

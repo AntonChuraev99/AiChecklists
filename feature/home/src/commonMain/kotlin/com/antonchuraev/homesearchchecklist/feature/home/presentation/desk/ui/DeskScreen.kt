@@ -1,0 +1,729 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
+
+import aichecklists.core.designsystem.generated.resources.*
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.animateBounds
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideEffect
+import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpSource
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DESK_SKELETON_DELAY_MILLIS
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
+import kotlinx.coroutines.delay
+import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+
+/**
+ * UI-local state of the desk — never in `DeskScreenState` (FEATURE_SPEC §4 header): which tile's menu
+ * is open, the gallery and export sheets and their selection, and the tile being dragged.
+ */
+@Immutable
+data class DeskLocalUi(
+    val menuTileId: Long? = null,
+    val galleryOpen: Boolean = false,
+    val galleryKind: DeskTileKind = DeskTileKind.Today,
+    val gallerySize: DeskTileSize = DeskTileKind.Today.defaultSize,
+    val exportTileId: Long? = null,
+    val exportSize: DeskTileSize? = null,
+    val draggingTileId: Long? = null,
+)
+
+/**
+ * The Home desk (DESIGN_SPEC §5.1–5.4): stateless over [state]; holds only UI-local state.
+ *
+ * @param actions item-level callbacks whose intents need ids the contract lacks (see [DeskItemActions]).
+ * @param presets the gallery's preset cards (not in the contract yet).
+ * @param exportManualVisible the `export-manual` sheet, driven by `DeskSideEffect.ShowExportManual`.
+ * @param itemSheet the shared `ItemDetailsSheet` over [DeskScreenState.Content.itemSheet]; its item
+ *   actions are hosted by step 4's shared holder, so the Route supplies the composable.
+ */
+@Composable
+fun DeskScreen(
+    state: DeskScreenState,
+    onIntent: (DeskIntent) -> Unit,
+    actions: DeskItemActions,
+    modifier: Modifier = Modifier,
+    presets: List<DeskPresetUi> = emptyList(),
+    exportManualVisible: Boolean = false,
+    onExportManualDismiss: () -> Unit = {},
+    itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
+) {
+    var local by remember { mutableStateOf(DeskLocalUi()) }
+    // Minute ticker for the countdowns ("In 25 min"); the ViewModel's own tick recomputes the data.
+    val nowMillis by produceState(currentTimeMillis()) {
+        while (true) {
+            delay(MILLIS_PER_MINUTE - value % MILLIS_PER_MINUTE)
+            value = currentTimeMillis()
+        }
+    }
+    val fontScale = LocalDensity.current.fontScale
+    val densityPx = LocalDensity.current.density
+    var widthDp by remember { mutableStateOf(0) }
+    val intents by rememberUpdatedState(onIntent)
+    LaunchedEffect(widthDp, fontScale) {
+        if (widthDp > 0) intents(DeskIntent.EnvironmentChanged(widthDp, fontScale))
+    }
+    DeskContent(
+        state = state,
+        onIntent = onIntent,
+        actions = actions,
+        nowMillis = nowMillis,
+        local = local,
+        onLocalChange = { local = it },
+        modifier = modifier.onSizeChanged { widthDp = (it.width / densityPx).toInt() },
+        presets = presets,
+        exportManualVisible = exportManualVisible,
+        onExportManualDismiss = onExportManualDismiss,
+        itemSheet = itemSheet,
+    )
+}
+
+/**
+ * Fully stateless desk — previews and screenshot tests drive [local] directly.
+ *
+ * @param highlightItemId the own item of desk-new, tinted `primaryContainer` for 2 s (not in the
+ *   contract yet — CONTRACT_GAPS).
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun DeskContent(
+    state: DeskScreenState,
+    onIntent: (DeskIntent) -> Unit,
+    actions: DeskItemActions,
+    nowMillis: Long,
+    local: DeskLocalUi,
+    onLocalChange: (DeskLocalUi) -> Unit,
+    modifier: Modifier = Modifier,
+    presets: List<DeskPresetUi> = emptyList(),
+    exportManualVisible: Boolean = false,
+    onExportManualDismiss: () -> Unit = {},
+    itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
+    windowSizeClass: AppWindowSizeClass = rememberAppWindowSizeClass(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    skeletonDelayMillis: Long = DESK_SKELETON_DELAY_MILLIS,
+    highlightItemId: String? = null,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val density = DeskDensity.of(fontScale)
+    val rowUnit = deskRowUnit(density)
+    val compact = windowSizeClass == AppWindowSizeClass.Compact
+    val content = state as? DeskScreenState.Content
+    val editMode = content?.editMode
+    val editing = editMode != null
+    val env = DeskTileEnv(
+        nowMillis = nowMillis,
+        timeZone = timeZone,
+        density = density,
+        onIntent = onIntent,
+        actions = actions,
+        skeletonDelayMillis = skeletonDelayMillis,
+        highlightItemId = highlightItemId,
+    )
+    val openGallery = { onLocalChange(local.copy(galleryOpen = true, menuTileId = null)) }
+
+    // Tile bounds in the root box's coordinates, for the anchored menu and drag targets.
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val tileBounds = remember { mutableStateMapOf<Long, Rect>() }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var snackbarHeightPx by remember { mutableStateOf(0) }
+    var inlineBarHeightPx by remember { mutableStateOf(0) }
+    val localDensity = LocalDensity.current
+
+    // Edit bar: the shell's bottom slot on Compact; inline at the column bottom on Medium/Expanded.
+    val selectedId = editMode?.selectedTileId
+    val editBar: (@Composable () -> Unit)? = if (content != null && editing) {
+        {
+            DeskEditBar(
+                tileSelected = selectedId != null,
+                removeLabel = stringResource(Res.string.desk_edit_remove),
+                voiceEditAvailable = content.voiceEditAvailable,
+                onRemove = { selectedId?.let { onIntent(DeskIntent.RemoveTile(it, DeskOpSource.EditBar)) } },
+                onVoice = { actions.onVoiceEdit(selectedId) },
+                onAddWidget = openGallery,
+            )
+        }
+    } else {
+        null
+    }
+    BottomChromeOverrideEffect(if (compact && editBar != null) BottomChrome.Replace(editBar) else null)
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(AppSurface.ground())
+            .onGloballyPositioned { rootCoords = it },
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
+        val scroll = rememberScrollState()
+        val bottomExtra = with(localDensity) {
+            (if (content?.snackbar != null || content?.pinOffer == true) snackbarHeightPx.toDp() + 8.dp else 0.dp) +
+                (if (!compact && editBar != null) inlineBarHeightPx.toDp() else 0.dp)
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .statusBarsPadding(),
+        ) {
+            when (state) {
+                is DeskScreenState.Loading -> {
+                    DeskHeader(
+                        dateText = deskHeaderDate(epochDayOfMillis(nowMillis, timeZone)),
+                        headline = null,
+                        onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
+                        onEditHome = null,
+                        onAddWidget = openGallery,
+                        onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                    )
+                    if (state.showSkeleton) {
+                        DeskGrid(
+                            tiles = LoadingSkeletonPack,
+                            rowUnit = rowUnit,
+                            modifier = Modifier.padding(horizontal = DeskPagePadding),
+                        ) { packed ->
+                            DeskSkeletonTile(packed.placement.kind, packed.renderSize, 0L, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                is DeskScreenState.Error -> {
+                    DeskHeader(
+                        dateText = deskHeaderDate(epochDayOfMillis(nowMillis, timeZone)),
+                        headline = null,
+                        onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
+                        onEditHome = null,
+                        onAddWidget = openGallery,
+                        onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                    )
+                    EmptyState(
+                        icon = Icons.Outlined.CloudOff,
+                        title = stringResource(Res.string.desk_error_title),
+                        description = stringResource(Res.string.desk_error_body),
+                        actionLabel = stringResource(Res.string.desk_tile_retry),
+                        onAction = if (state.retrying) null else ({ onIntent(DeskIntent.Retry) }),
+                        modifier = Modifier.heightIn(min = 420.dp),
+                    )
+                }
+                is DeskScreenState.Content -> {
+                    if (editing) {
+                        DeskEditTopBar(onDone = { onIntent(DeskIntent.ExitEdit) })
+                    } else {
+                        DeskHeader(
+                            dateText = deskHeaderDate(state.todayEpochDay),
+                            headline = state.headline,
+                            onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
+                            onEditHome = { onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) },
+                            onAddWidget = openGallery,
+                            onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                        )
+                    }
+                    if (state.isEmpty && !editing) {
+                        EmptyState(
+                            icon = Icons.Outlined.GridView,
+                            title = stringResource(Res.string.desk_empty_title),
+                            description = stringResource(Res.string.desk_empty_body),
+                            actionLabel = stringResource(Res.string.desk_overflow_add),
+                            onAction = openGallery,
+                            modifier = Modifier.heightIn(min = 420.dp),
+                        )
+                    } else {
+                        DeskBody(
+                            state = state,
+                            env = env,
+                            rowUnit = rowUnit,
+                            density = density,
+                            local = local,
+                            onLocalChange = onLocalChange,
+                            dragOffset = dragOffset,
+                            onDragOffset = { dragOffset = it },
+                            tileBounds = tileBounds,
+                            rootCoords = { rootCoords },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(DeskPagePadding + bottomExtra))
+            Spacer(Modifier.navigationBarsPadding())
+        }
+
+        if (content != null) {
+            // Reserved bottom space: the snackbar, else the one-time pin offer.
+            val slotModifier = Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
+                .fillMaxWidth()
+                .padding(horizontal = DeskPagePadding)
+                .padding(bottom = 8.dp + with(localDensity) { if (!compact && editBar != null) inlineBarHeightPx.toDp() else 0.dp })
+                .navigationBarsPadding()
+                .onSizeChanged { snackbarHeightPx = it.height }
+            val snackbar = content.snackbar
+            if (snackbar != null) {
+                DeskSnackbarHost(
+                    snackbar = snackbar,
+                    onUndo = { onIntent(DeskIntent.Undo(it)) },
+                    onDismissed = { onIntent(DeskIntent.SnackbarDismissed(it)) },
+                    modifier = slotModifier,
+                )
+            } else if (content.pinOffer && !editing) {
+                DeskPinOffer(
+                    onAccept = { onIntent(DeskIntent.PinOfferAccepted) },
+                    onDismiss = { onIntent(DeskIntent.PinOfferDismissed) },
+                    onShown = { onIntent(DeskIntent.PinOfferShown) },
+                    modifier = slotModifier,
+                )
+            }
+            if (!compact && editBar != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = DeskMaxContentWidth)
+                        .fillMaxWidth()
+                        .onSizeChanged { inlineBarHeightPx = it.height },
+                ) {
+                    Column {
+                        editBar()
+                        Spacer(Modifier.fillMaxWidth().background(AppSurface.bottomChrome()).navigationBarsPadding())
+                    }
+                }
+            }
+
+            // Anchored tile menu (in-window overlay).
+            val menuId = local.menuTileId
+            val menuTile = menuId?.let { id -> content.pack.tiles.firstOrNull { it.placement.id == id } }
+            val anchor = menuId?.let { tileBounds[it] }
+            if (menuTile != null && anchor != null) {
+                val placement = menuTile.placement
+                val isBrief = placement.briefSlot != null
+                DeskTileMenuOverlay(
+                    anchor = anchor,
+                    model = DeskTileMenuModel(
+                        sizes = placement.kind.sizes,
+                        currentSize = placement.size,
+                        isBrief = isBrief,
+                        showExport = content.exportSupported,
+                        showVoice = content.voiceEditAvailable,
+                        showEditHome = !editing,
+                    ),
+                    onDismiss = { onLocalChange(local.copy(menuTileId = null)) },
+                    onExport = { onLocalChange(local.copy(menuTileId = null, exportTileId = placement.id, exportSize = placement.size)) },
+                    onResize = { size ->
+                        onLocalChange(local.copy(menuTileId = null))
+                        if (size != placement.size) onIntent(DeskIntent.ResizeTile(placement.id, size, DeskOpSource.TileMenu))
+                    },
+                    onVoice = {
+                        onLocalChange(local.copy(menuTileId = null))
+                        actions.onVoiceEdit(placement.id)
+                    },
+                    onEditHome = {
+                        onLocalChange(local.copy(menuTileId = null))
+                        onIntent(DeskIntent.EnterEdit(DeskEditEntry.TileMenu))
+                    },
+                    onRemove = {
+                        onLocalChange(local.copy(menuTileId = null))
+                        if (isBrief) {
+                            onIntent(DeskIntent.SetBriefEnabled(false))
+                        } else {
+                            onIntent(DeskIntent.RemoveTile(placement.id, DeskOpSource.TileMenu))
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            if (local.galleryOpen) {
+                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(galleryOpen = false)) }) {
+                    DeskGalleryContent(
+                        kinds = DeskTileKind.entries,
+                        selectedKind = local.galleryKind,
+                        selectedSize = local.gallerySize,
+                        presets = presets,
+                        previewContent = { kind -> content.previewContentFor(kind) },
+                        env = env,
+                        onSelectKind = { onLocalChange(local.copy(galleryKind = it, gallerySize = it.defaultSize)) },
+                        onSelectSize = { onLocalChange(local.copy(gallerySize = it)) },
+                        onAdd = {
+                            val kind = local.galleryKind
+                            onLocalChange(local.copy(galleryOpen = false))
+                            if (kind == DeskTileKind.Checklist || kind == DeskTileKind.Progress) {
+                                actions.onAddListTile(kind, local.gallerySize)
+                            } else {
+                                onIntent(DeskIntent.AddTile(kind, local.gallerySize, DeskTileBinding.None, DeskOpSource.Gallery))
+                            }
+                        },
+                        onPreset = {
+                            onLocalChange(local.copy(galleryOpen = false))
+                            onIntent(DeskIntent.AddPreset(it.id))
+                        },
+                        onSeeAllPresets = {},
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
+
+            val exportTile = local.exportTileId?.let { id -> content.pack.tiles.firstOrNull { it.placement.id == id } }
+            if (exportTile != null && content.exportSupported) {
+                val size = local.exportSize ?: exportTile.placement.size
+                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(exportTileId = null, exportSize = null)) }) {
+                    DeskExportContent(
+                        tileTitle = content.tiles[exportTile.placement.id].titleOr(exportTile.placement.kind.label()),
+                        kind = exportTile.placement.kind,
+                        selectedSize = size,
+                        content = content.tiles[exportTile.placement.id],
+                        env = env,
+                        onSelectSize = { onLocalChange(local.copy(exportSize = it)) },
+                        onAdd = {
+                            onLocalChange(local.copy(exportTileId = null, exportSize = null))
+                            onIntent(DeskIntent.RequestExport(exportTile.placement.id, size))
+                        },
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
+            if (exportManualVisible) {
+                AdaptiveSheetOrDialog(onDismiss = onExportManualDismiss) {
+                    DeskExportManualContent(onOk = onExportManualDismiss)
+                }
+            }
+            content.itemSheet?.let { itemSheet(it) }
+        }
+        }
+    }
+}
+
+/** The grid of a Content state, plus the edit-mode sections. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun DeskBody(
+    state: DeskScreenState.Content,
+    env: DeskTileEnv,
+    rowUnit: androidx.compose.ui.unit.Dp,
+    density: DeskDensity,
+    local: DeskLocalUi,
+    onLocalChange: (DeskLocalUi) -> Unit,
+    dragOffset: Offset,
+    onDragOffset: (Offset) -> Unit,
+    tileBounds: MutableMap<Long, Rect>,
+    rootCoords: () -> LayoutCoordinates?,
+) {
+    val onIntent = env.onIntent
+    val editMode = state.editMode
+    val editing = editMode != null
+    // The tile gesture outlives recompositions (keyed on the tile id); it reads these, never captures.
+    val latestLocal by rememberUpdatedState(local)
+    val latestEditing by rememberUpdatedState(editing)
+    val latestTiles by rememberUpdatedState(state.pack.tiles)
+    val latestOnLocalChange by rememberUpdatedState(onLocalChange)
+    val allTiles = state.pack.tiles
+    // Edit Home collapses the brief into one locked row; the grid shows the user's tiles only.
+    val briefTiles = allTiles.filter { it.placement.briefSlot != null }.sortedBy { it.placement.briefSlot }
+    val gridTiles = if (editing) allTiles.filter { it.placement.briefSlot == null } else allTiles
+    val rowOffset = if (editing) gridTiles.minOfOrNull { it.cells.row } ?: 0 else 0
+    if (editing) {
+        if (state.briefEnabled && briefTiles.isNotEmpty()) {
+            DeskEditSectionLabel(stringResource(Res.string.desk_edit_section_brief))
+            val names = briefTiles.map { state.tiles[it.placement.id].titleOr(it.placement.kind.label()) }.joinToString(" · ")
+            DeskBriefLockedRow(names = names, onClick = { onIntent(DeskIntent.OpenHomeSettings) })
+        }
+        DeskEditSectionLabel(stringResource(Res.string.desk_edit_section_widgets))
+    }
+    val reducedMotion = LocalReducedMotion.current
+    val dragging = local.draggingTileId
+    val gutterPx = with(LocalDensity.current) { DeskGutter.toPx() }
+    val unitPx = with(LocalDensity.current) { rowUnit.toPx() }
+    LookaheadScope {
+        val lookahead = this
+        DeskGrid(
+            tiles = gridTiles,
+            rowUnit = rowUnit,
+            rowOffset = rowOffset,
+            hints = if (dragging != null && density != DeskDensity.Huge) state.pack.holes else emptyList(),
+            tags = state.tileTags,
+            handleTileId = editMode?.selectedTileId,
+            modifier = Modifier.padding(horizontal = DeskPagePadding).padding(top = if (editing) 0.dp else 4.dp),
+            handle = { packed -> ResizeHandleTarget(packed, unitPx, gutterPx, onIntent) },
+        ) { packed ->
+            val placement = packed.placement
+            val id = placement.id
+            val selected = editMode?.selectedTileId == id || local.menuTileId == id
+            val isDragged = dragging == id
+            val shape = if (placement.kind == DeskTileKind.Today) AppShapeTokens.HeaderCard else AppShapes.medium
+            val canMove = placement.briefSlot == null
+            val a11yActions = tileCustomActions(packed, state, onIntent, env.actions, onExport = {
+                onLocalChange(local.copy(exportTileId = id, exportSize = placement.size))
+            })
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (reducedMotion || isDragged) Modifier else Modifier.animateBounds(lookahead))
+                    .onGloballyPositioned { coords ->
+                        val root = rootCoords() ?: return@onGloballyPositioned
+                        if (root.isAttached && coords.isAttached) tileBounds[id] = root.localBoundingBoxOf(coords)
+                    }
+                    .graphicsLayer {
+                        val s = if (selected || isDragged) 1.02f else 1f
+                        scaleX = s
+                        scaleY = s
+                        if (isDragged) {
+                            translationX = dragOffset.x
+                            translationY = dragOffset.y
+                        }
+                    }
+                    .then(if (selected || isDragged) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                    .semantics { customActions = a11yActions }
+                    .pointerInput(id, canMove) {
+                        val slop = 8.dp.toPx()
+                        var total = Offset.Zero
+                        var moving = false
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                total = Offset.Zero
+                                moving = false
+                                latestOnLocalChange(latestLocal.copy(menuTileId = id))
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                total += amount
+                                if (!moving && canMove && (abs(total.x) > slop || abs(total.y) > slop)) {
+                                    moving = true
+                                    latestOnLocalChange(latestLocal.copy(menuTileId = null, draggingTileId = id))
+                                    if (!latestEditing) onIntent(DeskIntent.EnterEdit(DeskEditEntry.LongPressDrag))
+                                }
+                                if (moving) onDragOffset(total)
+                            },
+                            onDragEnd = {
+                                if (moving) {
+                                    val from = tileBounds[id]
+                                    val center = from?.center?.plus(total)
+                                    val target = center?.let { c ->
+                                        latestTiles.firstOrNull { other ->
+                                            other.placement.id != id && other.placement.briefSlot == null &&
+                                                tileBounds[other.placement.id]?.contains(c) == true
+                                        }
+                                    }
+                                    if (target != null) {
+                                        onIntent(DeskIntent.MoveTile(id, target.placement.order, DeskOpSource.Drag))
+                                    }
+                                    latestOnLocalChange(latestLocal.copy(draggingTileId = null))
+                                    onDragOffset(Offset.Zero)
+                                }
+                            },
+                            onDragCancel = {
+                                latestOnLocalChange(latestLocal.copy(draggingTileId = null))
+                                onDragOffset(Offset.Zero)
+                            },
+                        )
+                    }
+                    .then(
+                        if (editing) {
+                            Modifier.clickable(role = Role.Button) { onIntent(DeskIntent.SelectTile(if (editMode?.selectedTileId == id) null else id)) }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalDeskTileEditing provides editing) {
+                    DeskTile(packed, state.tiles[id], env, Modifier.fillMaxSize())
+                }
+                if (editing) {
+                    IconButton(
+                        onClick = { onLocalChange(local.copy(menuTileId = id)) },
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    ) {
+                        Icon(Icons.Outlined.MoreVert, stringResource(Res.string.desk_menu_a11y), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The 48dp target of the resize handle: tap steps to the next legal size, a drag snaps through them. */
+@Composable
+private fun ResizeHandleTarget(packed: DeskPackedTile, unitPx: Float, gutterPx: Float, onIntent: (DeskIntent) -> Unit) {
+    val placement = packed.placement
+    val label = stringResource(Res.string.desk_edit_resize_a11y, placement.kind.label())
+    val sizes = placement.kind.sizes
+    Box(
+        Modifier
+            .size(48.dp)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            }
+            .clickable {
+                val next = sizes[(sizes.indexOf(placement.size) + 1) % sizes.size]
+                if (next != placement.size) onIntent(DeskIntent.ResizeTile(placement.id, next, DeskOpSource.Handle))
+            }
+            .pointerInput(placement.id, placement.size) {
+                var total = Offset.Zero
+                detectDragGestures(
+                    onDragStart = { total = Offset.Zero },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        total += amount
+                    },
+                    onDragEnd = {
+                        // A column is ~76–89dp, a row unit 88–120dp: one row unit is the snap step both ways.
+                        val colStep = unitPx
+                        val cols = when {
+                            placement.size.cols == 2 && total.x > colStep -> 4
+                            placement.size.cols == 4 && total.x < -colStep -> 2
+                            else -> placement.size.cols
+                        }
+                        val rows = when {
+                            placement.size.rows == 1 && total.y > (unitPx + gutterPx) / 2 -> 2
+                            placement.size.rows == 2 && total.y < -(unitPx + gutterPx) / 2 -> 1
+                            else -> placement.size.rows
+                        }
+                        val target = sizes.minByOrNull { abs(it.cols - cols) * 2 + abs(it.rows - rows) } ?: placement.size
+                        if (target != placement.size) onIntent(DeskIntent.ResizeTile(placement.id, target, DeskOpSource.Handle))
+                    },
+                )
+            },
+    )
+}
+
+/** WCAG 2.5.7 alternatives to dragging (DESIGN_SPEC §7). Voice is absent while it is unavailable. */
+@Composable
+private fun tileCustomActions(
+    packed: DeskPackedTile,
+    state: DeskScreenState.Content,
+    onIntent: (DeskIntent) -> Unit,
+    actions: DeskItemActions,
+    onExport: () -> Unit,
+): List<CustomAccessibilityAction> {
+    val placement = packed.placement
+    val isBrief = placement.briefSlot != null
+    val resize = placement.kind.sizes.filter { it != placement.size }.map { size ->
+        val label = stringResource(Res.string.desk_a11y_resize_to, size.label())
+        CustomAccessibilityAction(label) { onIntent(DeskIntent.ResizeTile(placement.id, size, DeskOpSource.Accessibility)); true }
+    }
+    val moveUp = stringResource(Res.string.desk_a11y_move_up)
+    val moveDown = stringResource(Res.string.desk_a11y_move_down)
+    val moveEnd = stringResource(Res.string.desk_a11y_move_end)
+    val remove = stringResource(Res.string.desk_menu_remove)
+    val briefOff = stringResource(Res.string.desk_menu_brief_off)
+    val export = stringResource(Res.string.desk_menu_export)
+    val voice = stringResource(Res.string.desk_menu_voice)
+    if (isBrief) {
+        return resize + CustomAccessibilityAction(briefOff) { onIntent(DeskIntent.SetBriefEnabled(false)); true }
+    }
+    val userOrders = state.pack.tiles.filter { it.placement.briefSlot == null }.map { it.placement.order }
+    val last = userOrders.maxOrNull() ?: placement.order
+    val first = userOrders.minOrNull() ?: placement.order
+    return buildList {
+        if (placement.order > first) add(CustomAccessibilityAction(moveUp) { onIntent(DeskIntent.MoveTile(placement.id, placement.order - 1, DeskOpSource.Accessibility)); true })
+        if (placement.order < last) {
+            add(CustomAccessibilityAction(moveDown) { onIntent(DeskIntent.MoveTile(placement.id, placement.order + 1, DeskOpSource.Accessibility)); true })
+            add(CustomAccessibilityAction(moveEnd) { onIntent(DeskIntent.MoveTile(placement.id, last, DeskOpSource.Accessibility)); true })
+        }
+        addAll(resize)
+        add(CustomAccessibilityAction(remove) { onIntent(DeskIntent.RemoveTile(placement.id, DeskOpSource.Accessibility)); true })
+        if (state.exportSupported) add(CustomAccessibilityAction(export) { onExport(); true })
+        if (state.voiceEditAvailable) add(CustomAccessibilityAction(voice) { actions.onVoiceEdit(placement.id); true })
+    }
+}
+
+/** A tile's display name for the brief row, the export sheet and snackbars. */
+internal fun DeskTileContent?.titleOr(fallback: String): String {
+    val data = (this as? DeskTileContent.Ready)?.data
+    return when (data) {
+        is DeskTileData.Checklist -> data.title
+        is DeskTileData.Progress -> data.title
+        else -> fallback
+    }
+}
+
+/** The gallery preview's data: the desk's own tile of that kind when there is one. */
+private fun DeskScreenState.Content.previewContentFor(kind: DeskTileKind): DeskTileContent? {
+    val id = pack.tiles.firstOrNull { it.placement.kind == kind }?.placement?.id ?: return null
+    return tiles[id]
+}
+
+/** What the screen shows while the layout itself is still loading (> 150 ms). */
+private val LoadingSkeletonPack: List<DeskPackedTile> = listOf(
+    DeskPackedTile(DeskPlacement(-1, DeskTileKind.Today, DeskTileSize.Large, 0), DeskTileSize.Large, DeskCellRect(0, 0, 4, 2)),
+    DeskPackedTile(DeskPlacement(-2, DeskTileKind.NextReminder, DeskTileSize.Square, 1), DeskTileSize.Square, DeskCellRect(0, 2, 2, 2)),
+    DeskPackedTile(DeskPlacement(-3, DeskTileKind.Progress, DeskTileSize.Square, 2), DeskTileSize.Square, DeskCellRect(2, 2, 2, 2)),
+)
+
+private const val MILLIS_PER_MINUTE = 60_000L

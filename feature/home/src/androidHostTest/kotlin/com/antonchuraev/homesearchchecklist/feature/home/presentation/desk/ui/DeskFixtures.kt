@@ -1,0 +1,389 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
+
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeadline
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHole
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackResult
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskProjectSummary
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskReminder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTagOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileTag
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodayRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekDay
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+
+/**
+ * Fake desk states for the screenshot matrix — the persona data of DESIGN_SPEC (Priya, Thu Nov 27,
+ * 10:05; Maya, new user) plus the §12 edge data. All times are UTC; the test renders with UTC.
+ */
+internal object DeskFixtures {
+
+    val Tz: TimeZone = TimeZone.UTC
+    private val Day = LocalDate(2025, 11, 27) // a Thursday, as in the frames
+    val TodayEpochDay: Long = Day.toEpochDays().toLong()
+
+    fun at(day: Int, hour: Int, minute: Int = 0): Long =
+        LocalDateTime(2025, 11, day, hour, minute).toInstant(Tz).toEpochMilliseconds()
+
+    val NowMorning = at(27, 10, 5)
+    val NowEvening = at(27, 20, 12)
+
+    private fun item(text: String, dueAt: Long? = null, priority: Int = 0, note: String? = null, checked: Boolean = false) =
+        ChecklistFillItem(text = text, checked = checked, note = note, priority = priority)
+            .let { if (dueAt != null) it.withReminderAt(dueAt) else it }
+
+    private fun task(text: String, list: String, dueAt: Long? = null, priority: Int = 0, note: String? = null) =
+        DeskTask(item(text, dueAt, priority, note), checklistId = list.hashCode().toLong(), listTitle = list)
+
+    // ─── Packing (test-only first-fit, the §1.3 rules) ───────────────────────
+
+    fun pack(placements: List<DeskPlacement>, density: DeskDensity): DeskPackResult {
+        val rendered = placements.map { p ->
+            p to if (density != DeskDensity.Regular && p.size == DeskTileSize.Small) DeskTileSize.Wide else p.size
+        }.toMutableList()
+        if (density == DeskDensity.Huge) {
+            val squares = rendered.withIndex().filter { it.value.second == DeskTileSize.Square }
+            if (squares.size % 2 == 1) {
+                val last = squares.last()
+                rendered[last.index] = last.value.first to DeskTileSize.Large
+            }
+        }
+        val grid = mutableListOf<BooleanArray>()
+        fun free(c: Int, r: Int, w: Int, h: Int): Boolean {
+            for (rr in r until r + h) for (cc in c until c + w) {
+                if (rr < grid.size && grid[rr][cc]) return false
+            }
+            return true
+        }
+        val tiles = rendered.map { (p, size) ->
+            var row = 0
+            var col: Int
+            while (true) {
+                col = (0..4 - size.cols).firstOrNull { free(it, row, size.cols, size.rows) } ?: -1
+                if (col >= 0) break
+                row++
+            }
+            while (grid.size < row + size.rows) grid.add(BooleanArray(4))
+            for (rr in row until row + size.rows) for (cc in col until col + size.cols) grid[rr][cc] = true
+            DeskPackedTile(p, size, DeskCellRect(col, row, size.cols, size.rows))
+        }
+        val holes = buildList {
+            grid.forEachIndexed { r, cells ->
+                if (r < grid.size - 1) {
+                    if (!cells[0] && !cells[1]) add(DeskHole(DeskCellRect(0, r, 2, 1)))
+                    if (!cells[2] && !cells[3]) add(DeskHole(DeskCellRect(2, r, 2, 1)))
+                }
+            }
+        }
+        return DeskPackResult(tiles, holes, grid.size)
+    }
+
+    // ─── Priya — desk-active ────────────────────────────────────────────────
+
+    val TodayId = 1L
+    val ReminderId = 2L
+    val GroceriesId = 3L
+    val ProjectsId = 4L
+    val CaptureId = 5L
+    val WeekId = 6L
+
+    val activePlacements = listOf(
+        DeskPlacement(TodayId, DeskTileKind.Today, DeskTileSize.Large, 0, briefSlot = 0),
+        DeskPlacement(ReminderId, DeskTileKind.NextReminder, DeskTileSize.Square, 1, briefSlot = 1),
+        DeskPlacement(GroceriesId, DeskTileKind.Progress, DeskTileSize.Small, 2, DeskTileBinding.Checklist(30L, 31L), briefSlot = 2),
+        DeskPlacement(ProjectsId, DeskTileKind.Projects, DeskTileSize.Small, 3),
+        DeskPlacement(CaptureId, DeskTileKind.QuickCapture, DeskTileSize.Wide, 4),
+        DeskPlacement(WeekId, DeskTileKind.WeekAhead, DeskTileSize.Wide, 5),
+    )
+
+    val todayActive = DeskTileData.Today(
+        heroDay = DeskHeroDay.Today,
+        done = 3,
+        total = 7,
+        rows = listOf(
+            DeskTodayRow(task("Submit lab report", "Biology", at(27, 14), priority = 1), overdue = false),
+            DeskTodayRow(task("Pick up dry cleaning", "Errands", at(27, 18)), overdue = false),
+        ),
+        overflowCount = 2,
+        recentlyDone = null,
+        showFirstRunHint = false,
+    )
+
+    val dentist = DeskReminder(
+        task = task("Call the dentist", "Health", at(27, 10, 30), note = "Ask about the crown"),
+        dueAtMillis = at(27, 10, 30),
+        repeatRule = ReminderRepeatRule(RepeatType.MONTHLY),
+        dueToday = true,
+        missed = false,
+    )
+
+    val weekDays = (0..6).map { i -> DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = listOf(3, 2, 1, 0, 2, 1, 0)[i]) }
+
+    fun activeTiles(): Map<Long, DeskTileContent> = mapOf(
+        TodayId to DeskTileContent.Ready(todayActive),
+        ReminderId to DeskTileContent.Ready(DeskTileData.NextReminder(dentist)),
+        GroceriesId to DeskTileContent.Ready(DeskTileData.Progress(30L, "Groceries", "Shopping Saturday", 6, 9)),
+        ProjectsId to DeskTileContent.Ready(
+            DeskTileData.Projects(
+                3,
+                listOf(DeskProjectSummary(40L, "Apartment move", 7), DeskProjectSummary(41L, "Garden", 2), DeskProjectSummary(42L, "Wedding", 11)),
+            ),
+        ),
+        CaptureId to DeskTileContent.Ready(DeskTileData.QuickCapture),
+        WeekId to DeskTileContent.Ready(DeskTileData.WeekAhead(weekDays)),
+    )
+
+    fun active(density: DeskDensity = DeskDensity.Regular) = DeskScreenState.Content(
+        todayEpochDay = TodayEpochDay,
+        headline = DeskHeadline.ItemsLeft(4),
+        pack = pack(activePlacements, density),
+        tiles = activeTiles(),
+        isEmpty = false,
+        briefEnabled = true,
+        exportSupported = true,
+    )
+
+    // ─── Maya — desk-new ────────────────────────────────────────────────────
+
+    val OwnItem = task("Return library books", "Inbox", at(28, 9))
+    private const val GroceriesExampleId = 11L
+    private const val ExamExampleId = 12L
+
+    fun newUser(density: DeskDensity = DeskDensity.Regular) = DeskScreenState.Content(
+        todayEpochDay = TodayEpochDay,
+        headline = DeskHeadline.Tomorrow(1),
+        pack = pack(
+            listOf(
+                DeskPlacement(TodayId, DeskTileKind.Today, DeskTileSize.Large, 0, briefSlot = 0),
+                DeskPlacement(GroceriesExampleId, DeskTileKind.Checklist, DeskTileSize.Square, 1, DeskTileBinding.Example("groceries")),
+                DeskPlacement(ExamExampleId, DeskTileKind.Checklist, DeskTileSize.Square, 2, DeskTileBinding.Example("exam_prep")),
+                DeskPlacement(CaptureId, DeskTileKind.QuickCapture, DeskTileSize.Wide, 3),
+            ),
+            density,
+        ),
+        tiles = mapOf(
+            TodayId to DeskTileContent.Ready(
+                DeskTileData.Today(DeskHeroDay.Tomorrow, 0, 0, listOf(DeskTodayRow(OwnItem, false)), 0, null, showFirstRunHint = true),
+            ),
+            GroceriesExampleId to DeskTileContent.Ready(
+                DeskTileData.Checklist(null, "Groceries", null, 0, 8, listOf("Oat milk", "Eggs", "Bread").map { item(it) }, isExample = true),
+            ),
+            ExamExampleId to DeskTileContent.Ready(
+                DeskTileData.Checklist(null, "Exam prep", null, 0, 6, listOf("Past papers", "Flashcards", "Study plan").map { item(it) }, isExample = true),
+            ),
+            CaptureId to DeskTileContent.Ready(DeskTileData.QuickCapture),
+        ),
+        isEmpty = false,
+        briefEnabled = true,
+        snackbar = DeskSnackbar(opId = 1, kind = DeskOpKind.ItemAdded, subject = "reminder tomorrow 09:00"),
+    )
+
+    // ─── States ─────────────────────────────────────────────────────────────
+
+    /** Partial content: tile-level Loading / Error / SourceGone next to ready tiles (§8 "C partial"). */
+    fun partial(): DeskScreenState.Content {
+        val base = active()
+        return base.copy(
+            pack = pack(
+                activePlacements + DeskPlacement(20L, DeskTileKind.Checklist, DeskTileSize.Square, 6, DeskTileBinding.Checklist(99L)),
+                DeskDensity.Regular,
+            ),
+            tiles = base.tiles + mapOf(
+                ReminderId to DeskTileContent.Error,
+                GroceriesId to DeskTileContent.Loading,
+                20L to DeskTileContent.SourceGone("Apartment move — paperwork"),
+            ) - ProjectsId,
+        )
+    }
+
+    fun empty() = DeskScreenState.Content(
+        todayEpochDay = TodayEpochDay,
+        headline = DeskHeadline.NothingPlanned,
+        pack = DeskPackResult(emptyList(), emptyList(), 0),
+        tiles = emptyMap(),
+        isEmpty = true,
+        briefEnabled = false,
+    )
+
+    fun allDone() = active().let { s ->
+        s.copy(
+            headline = DeskHeadline.AllDone,
+            tiles = s.tiles + mapOf(
+                TodayId to DeskTileContent.Ready(DeskTileData.Today(DeskHeroDay.Today, 7, 7, emptyList(), 0, null, false)),
+                ReminderId to DeskTileContent.Ready(DeskTileData.NextReminder(null)),
+                GroceriesId to DeskTileContent.Ready(DeskTileData.Progress(30L, "Groceries", "Shopping Saturday", 9, 9)),
+                ProjectsId to DeskTileContent.Ready(DeskTileData.Projects(0, emptyList())),
+            ),
+        )
+    }
+
+    fun nothingPlanned() = active().let { s ->
+        s.copy(
+            headline = DeskHeadline.NothingPlanned,
+            tiles = s.tiles + (TodayId to DeskTileContent.Ready(DeskTileData.Today(DeskHeroDay.Today, 0, 0, emptyList(), 0, null, false))),
+        )
+    }
+
+    /** Overdue first in `error` (owner decision 3) + the recently-done struck row. */
+    fun overdue() = active().let { s ->
+        s.copy(
+            headline = DeskHeadline.ItemsLeft(4),
+            tiles = s.tiles + mapOf(
+                TodayId to DeskTileContent.Ready(
+                    DeskTileData.Today(
+                        DeskHeroDay.Today, 1, 3,
+                        listOf(
+                            DeskTodayRow(task("Renew passport", "Documents", at(26, 9)), overdue = true),
+                            DeskTodayRow(task("Pay rent", "Home", at(24, 9)), overdue = true),
+                        ),
+                        overflowCount = 2,
+                        recentlyDone = null,
+                        showFirstRunHint = false,
+                    ),
+                ),
+                ReminderId to DeskTileContent.Ready(
+                    DeskTileData.NextReminder(
+                        DeskReminder(task("Take vitamins", "Health", at(27, 9), note = "With breakfast"), at(27, 9), ReminderRepeatRule(RepeatType.DAILY), dueToday = true, missed = true),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    /** Evening: today clear, Tomorrow hero, Next reminder not due today → "Change time" (§3.2). */
+    fun evening() = active().let { s ->
+        s.copy(
+            headline = DeskHeadline.Tomorrow(2),
+            tiles = s.tiles + mapOf(
+                TodayId to DeskTileContent.Ready(
+                    DeskTileData.Today(
+                        DeskHeroDay.Tomorrow, 7, 7,
+                        listOf(DeskTodayRow(task("Gym · Push", "Gym", at(28, 7)), false)),
+                        overflowCount = 1,
+                        recentlyDone = task("Water the plants", "Home", null),
+                        showFirstRunHint = false,
+                    ),
+                ),
+                ReminderId to DeskTileContent.Ready(
+                    DeskTileData.NextReminder(DeskReminder(task("Call mum", "Inbox", at(28, 12)), at(28, 12), null, dueToday = false, missed = false)),
+                ),
+            ),
+        )
+    }
+
+    /** §12 edge data: the longest task and list name, "128 of 130 done" / "126 more today", 3-line reminder, 12 projects. */
+    fun edge(density: DeskDensity = DeskDensity.Regular) = active(density).let { s ->
+        s.copy(
+            headline = DeskHeadline.ItemsLeft(128),
+            tiles = s.tiles + mapOf(
+                TodayId to DeskTileContent.Ready(
+                    DeskTileData.Today(
+                        DeskHeroDay.Today, 128, 130,
+                        listOf(
+                            DeskTodayRow(task("Pick up dry cleaning before the store closes at six", "Apartment move — paperwork", at(27, 17, 45), priority = 1), false),
+                            DeskTodayRow(task("Submit lab report", "Biology", at(27, 14)), false),
+                        ),
+                        overflowCount = 126,
+                        recentlyDone = null,
+                        showFirstRunHint = false,
+                    ),
+                ),
+                ReminderId to DeskTileContent.Ready(
+                    DeskTileData.NextReminder(
+                        dentist.copy(
+                            task = task(
+                                "Call the dentist about the crown and ask whether the insurance covers the second visit too",
+                                "Health",
+                                at(27, 10, 30),
+                                note = "Bring the referral letter from the clinic and the old X-rays",
+                            ),
+                        ),
+                    ),
+                ),
+                ProjectsId to DeskTileContent.Ready(
+                    DeskTileData.Projects(12, listOf(DeskProjectSummary(40L, "Apartment move — paperwork", 128))),
+                ),
+                GroceriesId to DeskTileContent.Ready(DeskTileData.Progress(30L, "Apartment move — paperwork", "Shopping Saturday after the market", 126, 130)),
+            ),
+        )
+    }
+
+    fun editing(selected: Long?, voice: Boolean) = active().copy(
+        pack = pack(activePlacements.filter { it.briefSlot == null }, DeskDensity.Regular).let { userPack ->
+            // Brief tiles stay in the pack (the locked row lists them); user tiles are packed without them.
+            DeskPackResult(
+                tiles = pack(activePlacements, DeskDensity.Regular).tiles.filter { it.placement.briefSlot != null } + userPack.tiles,
+                holes = userPack.holes,
+                rowCount = userPack.rowCount,
+            )
+        },
+        editMode = DeskEditMode(DeskEditEntry.Overflow, selectedTileId = selected),
+        voiceEditAvailable = voice,
+    )
+
+    /** Voice / resize feedback: two tags drawn as overlay children of the grid (they overhang the tiles). */
+    fun tagged() = active().copy(
+        tileTags = listOf(DeskTileTag(ProjectsId, 1, DeskTagOutcome.New), DeskTileTag(WeekId, 3, DeskTagOutcome.Smaller)),
+    )
+
+    fun materializing() = newUser().let { s ->
+        val data = (s.tiles.getValue(GroceriesExampleId) as DeskTileContent.Ready).data as DeskTileData.Checklist
+        s.copy(tiles = s.tiles + (GroceriesExampleId to DeskTileContent.Ready(data.copy(materializing = true))), snackbar = null)
+    }
+
+    /** Every kind at its other legal sizes (§3) — the tile × size catalog. */
+    fun catalog(density: DeskDensity = DeskDensity.Regular): DeskScreenState.Content {
+        val base = activeTiles()
+        val defs = listOf(
+            // Wide holds one row (todayRowCapacity Wide = 1): the rest is overflow.
+            Triple(101L, DeskTileKind.Today, DeskTileSize.Wide) to DeskTileContent.Ready(
+                todayActive.copy(rows = todayActive.rows.take(1), overflowCount = 3),
+            ),
+            Triple(102L, DeskTileKind.Today, DeskTileSize.Square) to base.getValue(TodayId),
+            Triple(103L, DeskTileKind.NextReminder, DeskTileSize.Small) to base.getValue(ReminderId),
+            Triple(104L, DeskTileKind.Progress, DeskTileSize.Square) to base.getValue(GroceriesId),
+            Triple(105L, DeskTileKind.NextReminder, DeskTileSize.Wide) to base.getValue(ReminderId),
+            Triple(106L, DeskTileKind.Checklist, DeskTileSize.Large) to DeskTileContent.Ready(
+                DeskTileData.Checklist(50L, "Packing list", "Weekend trip", 2, 9, listOf("Passport", "Charger", "Sunscreen", "Swimsuit").map { item(it) }, isExample = false),
+            ),
+            Triple(107L, DeskTileKind.Projects, DeskTileSize.Square) to base.getValue(ProjectsId),
+            Triple(108L, DeskTileKind.QuickCapture, DeskTileSize.Square) to base.getValue(CaptureId),
+            Triple(109L, DeskTileKind.WeekAhead, DeskTileSize.Large) to base.getValue(WeekId),
+            Triple(110L, DeskTileKind.Projects, DeskTileSize.Large) to base.getValue(ProjectsId),
+            Triple(111L, DeskTileKind.Checklist, DeskTileSize.Square) to DeskTileContent.Ready(
+                DeskTileData.Checklist(51L, "Groceries", "Shopping Saturday", 9, 9, emptyList(), isExample = false),
+            ),
+            Triple(112L, DeskTileKind.NextReminder, DeskTileSize.Square) to DeskTileContent.Ready(DeskTileData.NextReminder(null)),
+        )
+        return active(density).copy(
+            headline = DeskHeadline.ItemsLeft(4),
+            pack = pack(defs.mapIndexed { i, (d, _) -> DeskPlacement(d.first, d.second, d.third, i) }, density),
+            tiles = defs.associate { (d, c) -> d.first to c },
+        )
+    }
+
+    fun pinOffer() = active().copy(pinOffer = true)
+
+    fun moved() = active().copy(snackbar = DeskSnackbar(opId = 7, kind = DeskOpKind.Remove, subject = "Projects"))
+}
