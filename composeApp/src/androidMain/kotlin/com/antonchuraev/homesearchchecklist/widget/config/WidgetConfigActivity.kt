@@ -52,6 +52,20 @@ import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.postWidgetToast
 import com.antonchuraev.homesearchchecklist.widget.runWidgetUpdateGuarded
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskGlanceWidget
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetKinds
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSource
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSpecCodec
+import com.antonchuraev.homesearchchecklist.widget.desk.isPerList
+import com.antonchuraev.homesearchchecklist.widget.desk.reportWidgetAdded
+import com.antonchuraev.homesearchchecklist.widget.desk.takeInFlightPendingPin
+import com.antonchuraev.homesearchchecklist.widget.desk.writeDeskSpec
+import androidx.datastore.preferences.core.Preferences
+import androidx.glance.appwidget.state.getAppWidgetState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -62,6 +76,9 @@ import org.koin.core.context.GlobalContext
 class WidgetConfigActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    /** Non-null when [appWidgetId] is a desk launcher widget rather than the classic checklist widget. */
+    private var deskKind: DeskTileKind? = null
 
     private val repository: WidgetRepository by lazy {
         GlobalContext.get().get()
@@ -92,6 +109,25 @@ class WidgetConfigActivity : ComponentActivity() {
             return
         }
 
+        // Desk launcher widgets reach their recipe through this same door (FEATURE_SPEC §10): a pin
+        // from the desk adopts the parked recipe, a global kind needs no choice, and a per-list kind
+        // picks its list on the screen below.
+        deskKind = DeskWidgetKinds.kindOf(this, appWidgetId)
+        deskKind?.let { kind ->
+            if (!kind.isPerList) {
+                lifecycleScope.launch { completeDeskWidget(kind, binding = null, source = DeskWidgetSource.LauncherPicker) }
+                return
+            }
+            if (savedInstanceState == null) {
+                lifecycleScope.launch { adoptPendingDeskPinOrShowPicker(kind) }
+                return
+            }
+        }
+
+        showConfigScreen()
+    }
+
+    private fun showConfigScreen() {
         setContent {
             AppTheme {
                 ConfigScreen(
@@ -206,7 +242,82 @@ class WidgetConfigActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Some launchers run the configure activity for a widget pinned from the app. The desk already
+     * parked its recipe; adopt it silently instead of asking the user to choose the list twice.
+     */
+    private suspend fun adoptPendingDeskPinOrShowPicker(kind: DeskTileKind) {
+        // Only a pin still in flight in this process and of this kind — never a leftover slot, so an add
+        // from the launcher picker always reaches the list picker.
+        val raw = takeInFlightPendingPin(stateManager, kind, logger)
+        val spec = DeskWidgetSpecCodec.decode(raw)
+        if (spec != null) {
+            finishDeskWidget(spec, DeskWidgetSource.DeskExport)
+        } else {
+            showConfigScreen()
+        }
+    }
+
+    /**
+     * Stores a desk recipe for [kind] — [binding] `null` for global kinds — keeping the size and source
+     * tile of a recipe the widget already had (re-choosing a list after "Removed from Gisti").
+     */
+    private suspend fun completeDeskWidget(kind: DeskTileKind, binding: DeskTileBinding?, source: DeskWidgetSource) {
+        val existing = runCatching {
+            val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
+            DeskWidgetSpecCodec.decode(
+                DeskGlanceWidget().getAppWidgetState<Preferences>(this, glanceId)[DeskGlanceWidget.SPEC_KEY],
+            )
+        }.onFailure {
+            if (it is CancellationException) throw it
+            // Fallback below (default size, no source tile) is fine; still worth knowing why.
+            logger?.warning(TAG, "existing desk spec read failed for $appWidgetId: ${it.message}")
+        }.getOrNull()?.takeIf { it.kind == kind }
+        val spec = DeskExportSpec(
+            kind = kind,
+            size = existing?.size ?: kind.defaultSize,
+            binding = binding ?: DeskTileBinding.None,
+            sourceTileId = existing?.sourceTileId,
+        )
+        finishDeskWidget(spec, source)
+    }
+
+    private suspend fun finishDeskWidget(spec: DeskExportSpec, source: DeskWidgetSource) {
+        val saved = runCatching {
+            val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
+            writeDeskSpec(this, glanceId, spec)
+            glanceId
+        }.onFailure {
+            if (it is CancellationException) throw it
+            logger?.error(TAG, "desk widget config save failed: ${it.message}", it)
+        }.getOrNull()
+        if (saved == null) {
+            // Nothing stored: RESULT_CANCELED lets the launcher remove the empty widget, and the user
+            // hears why instead of finding a blank tile.
+            postWidgetToast(applicationContext, R.string.desk_widget_config_save_failed)
+            finish()
+            return
+        }
+        reportWidgetAdded(stateManager, GlobalContext.getOrNull()?.getOrNull(), appWidgetId, spec, source, logger)
+        // Same guard and same RESULT_OK-after-degrade reasoning as onChecklistSelected below.
+        runWidgetUpdateGuarded(
+            tag = TAG,
+            logger = logger,
+            onDegraded = { postWidgetToast(applicationContext, R.string.widget_config_saved_refresh_failed) },
+        ) {
+            DeskGlanceWidget().update(this@WidgetConfigActivity, saved)
+        }
+        setResult(Activity.RESULT_OK, Intent().apply { putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId) })
+        finish()
+    }
+
     private fun onChecklistSelected(checklist: Checklist) {
+        deskKind?.let { kind ->
+            lifecycleScope.launch {
+                completeDeskWidget(kind, DeskTileBinding.Checklist(checklist.id), DeskWidgetSource.LauncherPicker)
+            }
+            return
+        }
         lifecycleScope.launch {
             // Save selection
             stateManager.setSelectedChecklistId(appWidgetId, checklist.id)

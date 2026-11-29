@@ -10,6 +10,7 @@ import androidx.glance.color.colorProviders
 import androidx.glance.unit.ColorProvider
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.DarkColorScheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LightColorScheme
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskGlanceTrackRole
 
 /**
  * The single colour source for every Gisti home-screen (Glance) widget — Home Deck spec §5.4.
@@ -84,7 +85,25 @@ object GistiGlanceColors {
     fun select(useDynamic: Boolean): ColorProviders = select(useDynamic, Build.VERSION.SDK_INT)
 
     internal fun select(useDynamic: Boolean, sdkInt: Int): ColorProviders =
-        if (useDynamic && sdkInt >= Build.VERSION_CODES.S) DynamicThemeColorProviders else warm
+        if (isDynamic(useDynamic, sdkInt)) DynamicThemeColorProviders else warm
+
+    /**
+     * THE track rule ([DeskGlanceTrackRole], FEATURE_SPEC §10): every progress bar on the launcher asks
+     * this, with the same inputs as [select], so a bar's track can never come from the other palette.
+     */
+    fun trackRole(useDynamic: Boolean): DeskGlanceTrackRole = trackRole(useDynamic, Build.VERSION.SDK_INT)
+
+    internal fun trackRole(useDynamic: Boolean, sdkInt: Int): DeskGlanceTrackRole =
+        if (isDynamic(useDynamic, sdkInt)) DeskGlanceTrackRole.DynamicSurfaceVariant else DeskGlanceTrackRole.StaticTrack
+
+    /** The colour a [DeskGlanceTrackRole] paints: dynamic `surfaceVariant`, or the warm [track]. */
+    fun trackColor(role: DeskGlanceTrackRole): ColorProvider = when (role) {
+        DeskGlanceTrackRole.DynamicSurfaceVariant -> DynamicThemeColorProviders.surfaceVariant
+        DeskGlanceTrackRole.StaticTrack -> track
+    }
+
+    private fun isDynamic(useDynamic: Boolean, sdkInt: Int): Boolean =
+        useDynamic && sdkInt >= Build.VERSION_CODES.S
 
     private inline fun dayNight(role: ColorScheme.() -> Color): ColorProvider =
         dayNight(LightColorScheme.role(), DarkColorScheme.role())

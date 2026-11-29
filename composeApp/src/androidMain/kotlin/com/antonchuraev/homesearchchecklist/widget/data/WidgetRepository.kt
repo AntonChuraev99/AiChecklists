@@ -6,17 +6,38 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistF
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetBindingLookup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+
 /**
- * Repository for widget data access.
+ * Which item a widget tick addresses in [items], or null when it addresses nothing.
+ *
+ * With an [itemId] the id is the ONLY address: an id that no longer resolves (item deleted or moved
+ * on another device) hits nothing — falling back to [itemIndex] would tick whatever item now sits
+ * at that position. The index is used only by callers that pass no id (the classic widget).
+ */
+internal fun resolveToggleIndex(items: List<ChecklistFillItem>, itemId: String?, itemIndex: Int): Int? {
+    val index = if (itemId != null) items.indexOfFirst { it.id == itemId } else itemIndex
+    return index.takeIf { it in items.indices }
+}
+
+/** Result of a widget tick: the fill that was written and the item's new checked state. */
+data class WidgetToggleResult(val fillId: Long, val checked: Boolean)
+
+/** One project row on the Projects launcher widget. */
+data class WidgetProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val totalCount: Int)
+
+/**
+ * Repository for widget data access — the classic checklist widget and the desk launcher widgets.
  * CRITICAL: Always read progress from ChecklistFill, NOT from Checklist template!
  */
 class WidgetRepository(
     private val checklistDao: ChecklistDao,
     private val fillDao: ChecklistFillDao
-) {
+) : DeskWidgetBindingLookup {
 
     /**
      * Get all checklists for configuration screen.
@@ -92,23 +113,100 @@ class WidgetRepository(
     }
 
     /**
+     * One list for a desk launcher widget (Checklist / Progress kinds). [fillId] `null` = the default
+     * fill, exactly [observeChecklistWithDefaultFill]; a non-null fill is the "Shopping Saturday" case
+     * and carries its name in [ChecklistWidgetData.fillName]. A fill deleted meanwhile falls back to the
+     * default fill rather than showing nothing.
+     */
+    fun observeChecklistWithFill(checklistId: Long, fillId: Long?): Flow<ChecklistWidgetData> {
+        if (fillId == null) return observeChecklistWithDefaultFill(checklistId)
+        return combine(
+            observeChecklistWithDefaultFill(checklistId),
+            fillDao.observeFillsByChecklistId(checklistId),
+        ) { base, fills ->
+            val fill = fills.firstOrNull { it.id == fillId && !it.isDeleted && !it.isDefault }
+            if (base.notFound || fill == null) base
+            else base.copy(items = fill.items, fillId = fill.id, fillName = fill.name)
+        }
+    }
+
+    /**
+     * Every list's default-fill items as desk tasks — the input of `deskDayBuckets` /
+     * `deskTodaySummary`, so the launcher's Today and Next reminder use the desk's own rules. The Inbox
+     * is included (its tasks are the most "today" there is). One combined Room flow, no per-list query.
+     */
+    fun observeDeskTasks(): Flow<List<DeskTask>> = combine(
+        checklistDao.observeChecklists(),
+        fillDao.observeAllDefaultFills(),
+    ) { checklists, fills ->
+        val fillByList = fills.filterNot { it.isDeleted }.associateBy { it.checklistId }
+        checklists.flatMap { checklist ->
+            fillByList[checklist.id]?.items.orEmpty().map { item ->
+                DeskTask(item = item, checklistId = checklist.id, listTitle = checklist.name)
+            }
+        }
+    }
+
+    /** Projects (Inbox excluded) with their open/total counts, in the user's order. */
+    fun observeProjectSummaries(): Flow<List<WidgetProjectSummary>> = combine(
+        checklistDao.observeProjects(),
+        fillDao.observeAllDefaultFills(),
+    ) { projects, fills ->
+        val fillByList = fills.filterNot { it.isDeleted }.associateBy { it.checklistId }
+        projects.map { project ->
+            val items = fillByList[project.id]?.items
+            WidgetProjectSummary(
+                checklistId = project.id,
+                name = project.name,
+                openCount = items?.count { !it.checked } ?: project.items.size,
+                totalCount = items?.size ?: project.items.size,
+            )
+        }
+    }
+
+    // ─── DeskWidgetBindingLookup ───
+
+    override suspend fun checklistExists(checklistId: Long): Boolean = checklistDao.getById(checklistId) != null
+
+    override suspend fun fillBelongsTo(fillId: Long, checklistId: Long): Boolean =
+        fillDao.getById(fillId)?.let { it.checklistId == checklistId && !it.isDeleted } == true
+
+    override suspend fun checklistIdByCloudId(cloudId: String): Long? =
+        checklistDao.getByCloudId(cloudId)?.takeUnless { it.isDeleted }?.id
+
+    override suspend fun fillIdByCloudId(cloudId: String): Long? =
+        fillDao.getByCloudId(cloudId)?.takeUnless { it.isDeleted }?.id
+
+    /**
      * Toggle item checked state in the fill.
      * If fillId is null, creates a new default fill first.
+     *
+     * [itemId], when given, is the only address (see [resolveToggleIndex]): a desk widget row (Today
+     * mixes lists) may have been drawn before another device reordered or deleted items, and an index
+     * would then tick the wrong item. The classic checklist widget passes only the index, as before.
+     *
+     * @return the fill written and the item's NEW checked state, or null when nothing was toggled.
      */
-    suspend fun toggleItem(checklistId: Long, fillId: Long?, itemIndex: Int): Long? {
+    suspend fun toggleItem(
+        checklistId: Long,
+        fillId: Long?,
+        itemIndex: Int,
+        itemId: String? = null,
+    ): WidgetToggleResult? {
         val actualFillId = fillId ?: createDefaultFill(checklistId) ?: return null
         val fill = fillDao.getById(actualFillId) ?: return null
 
-        if (itemIndex < 0 || itemIndex >= fill.items.size) return null
+        val index = resolveToggleIndex(fill.items, itemId, itemIndex) ?: return null
 
         val updatedItems = fill.items.toMutableList()
-        val currentItem = updatedItems[itemIndex]
-        updatedItems[itemIndex] = currentItem.withChecked(!currentItem.checked, System.currentTimeMillis())
+        val currentItem = updatedItems[index]
+        val nowChecked = !currentItem.checked
+        updatedItems[index] = currentItem.withChecked(nowChecked, System.currentTimeMillis())
 
         val updatedFill = fill.copy(items = updatedItems)
         fillDao.insert(updatedFill)
 
-        return actualFillId
+        return WidgetToggleResult(fillId = actualFillId, checked = nowChecked)
     }
 
     /**

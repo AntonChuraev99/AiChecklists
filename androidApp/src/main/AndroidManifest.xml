@@ -283,6 +283,93 @@
                 android:resource="@xml/checklist_widget_info" />
         </receiver>
 
+        <!-- Home Deck launcher widgets (FEATURE_SPEC §10): one receiver per desk kind = one entry in
+             the launcher's widget picker; all run DeskGlanceWidget. Per-list kinds (Checklist,
+             Progress) configure through WidgetConfigActivity. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskTodayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_today_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskNextReminderWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_next_reminder">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_next_reminder_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskChecklistWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_checklist">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_checklist_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskProgressWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_progress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_progress_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWeekAheadWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_week_ahead">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_week_ahead_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskQuickCaptureWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_quick_capture">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_quick_capture_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskProjectsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_projects">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_projects_info" />
+        </receiver>
+
+        <!-- Pin success callback of a desk export (requestPinAppWidget successCallback). Reached
+             only through our own explicit PendingIntent, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskPinCallbackReceiver"
+            android:exported="false" />
+
         <!-- Keeps the platform LIGHT theme on purpose — do NOT switch this to @style/Theme.Gisti.
              This screen renders AppTheme { } with the default darkTheme = false, i.e. it is
              always light regardless of the system night setting. A night-aware window background

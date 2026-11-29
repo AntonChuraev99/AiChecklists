@@ -1,7 +1,10 @@
 package com.antonchuraev.homesearchchecklist.sync
 
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.ChecklistSyncData
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DESK_SYNC_SCHEMA_VERSION
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncData
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FillSyncData
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.GalleryTemplateItemData
@@ -21,11 +24,14 @@ import kotlinx.coroutines.tasks.await
  *
  * Collection layout:
  *   users/{userId}/checklists/{cloudId}
+ *   users/{userId}/desk/main            — the Home desk layout, one document (FEATURE_SPEC §5.4)
  *
  * Fills are stored as an array field inside the checklist document so that all fill data
  * travels with the checklist in a single Firestore read/write (no extra round-trips).
  */
-class AndroidFirestoreSyncDataSource : FirestoreSyncDataSource {
+class AndroidFirestoreSyncDataSource(
+    private val logger: AppLogger,
+) : FirestoreSyncDataSource {
 
     private val firestore: FirebaseFirestore
         get() = FirebaseFirestore.getInstance()
@@ -34,6 +40,25 @@ class AndroidFirestoreSyncDataSource : FirestoreSyncDataSource {
 
     private fun checklistsRef(userId: String) =
         firestore.collection("users").document(userId).collection("checklists")
+
+    private fun deskRef(userId: String): DocumentReference {
+        // Same reason as checklistRef: a blank uid collapses the path and the SDK throws a message
+        // that names nothing. The repository only syncs an authenticated uid, so this is a contract check.
+        require(userId.isNotBlank()) { "deskRef: blank userId — desk sync needs an authenticated uid" }
+        return firestore.collection("users").document(userId).collection(DESK_COLLECTION).document(DESK_DOC_ID)
+    }
+
+    /**
+     * Decodes a desk snapshot's data. `null` data (no document) is `Success(null)`; a document that
+     * fails [toDeskSyncData] is logged and returned as `Error` — never thrown into the listener thread.
+     */
+    private fun decodeDesk(userId: String, data: Map<String, Any?>?): AppResult<DeskSyncData?> {
+        if (data == null) return AppResult.Success(null)
+        return runCatching { AppResult.Success(data.toDeskSyncData()) }.getOrElse { e ->
+            logger.error(TAG, "desk doc for uid=$userId is malformed — not applied: ${e.message}", e)
+            AppResult.Error(Exception(e.message ?: "malformed desk document", e))
+        }
+    }
 
     private fun checklistRef(userId: String, cloudId: String): DocumentReference {
         // A cloudId is a path SEGMENT, and Firestore silently collapses an empty one:
@@ -195,6 +220,53 @@ class AndroidFirestoreSyncDataSource : FirestoreSyncDataSource {
             )
         )
     }.getOrElse { e -> AppResult.Error(Exception(e.message ?: "fetchGalleryTemplate failed", e)) }
+
+    // ── Home desk layout (FEATURE_SPEC §5.4) ─────────────────────────────────
+    //
+    // Transport only: LWW, echo guards and retries live in DeskSyncRepository. Transport failures of
+    // fetch/upload are returned as Error and logged by the repository; this class logs only what the
+    // repository cannot see — a listener failure and a malformed document.
+
+    override fun observeDesk(userId: String): Flow<AppResult<DeskSyncData?>> = callbackFlow {
+        val ref = runCatching { deskRef(userId) }.getOrElse { e ->
+            logger.error(TAG, "observeDesk: ${e.message}", e)
+            trySend(AppResult.Error(Exception(e.message ?: "observeDesk failed", e)))
+            close()
+            awaitClose()
+            return@callbackFlow
+        }
+        val listener = ref.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                logger.error(TAG, "desk listener failed for uid=$userId: ${error.message}", error)
+                trySend(AppResult.Error(Exception(error.message ?: "Firestore snapshot error", error)))
+                return@addSnapshotListener
+            }
+            // A non-existent document has `data == null` → Success(null), as the interface requires.
+            trySend(decodeDesk(userId, snapshot?.data))
+        }
+        awaitClose { listener.remove() }
+    }
+
+    override suspend fun fetchDesk(userId: String): AppResult<DeskSyncData?> = runCatching {
+        val snapshot = deskRef(userId).get().await()
+        decodeDesk(userId, snapshot.data)
+    }.getOrElse { e ->
+        AppResult.Error(Exception(e.message ?: "fetchDesk failed", e))
+    }
+
+    override suspend fun uploadDesk(userId: String, data: DeskSyncData): AppResult<Unit> = runCatching {
+        // merge-set: the five known keys are overwritten, a top-level key a newer build added survives.
+        deskRef(userId).set(data.toMap(), SetOptions.merge()).await()
+        AppResult.Success(Unit)
+    }.getOrElse { e ->
+        AppResult.Error(Exception(e.message ?: "uploadDesk failed", e))
+    }
+
+    private companion object {
+        const val TAG = "DeskSync"
+        const val DESK_COLLECTION = "desk"
+        const val DESK_DOC_ID = "main"
+    }
 }
 
 // ── Serialization ────────────────────────────────────────────────────────────
@@ -280,6 +352,67 @@ internal fun Map<String, Any?>.toChecklistSyncData(documentId: String): Checklis
         fills = fillsList,
     )
 }
+
+// ── Desk layout document `users/{uid}/desk/main` ──────────────────────────────
+//
+// ⚠️ Same CONTRACT as above: each of the five DeskSyncData keys appears in BOTH toMap() and
+// toDeskSyncData(). Pinned per key and per direction by AndroidFirestoreSyncDataSourceDeskMappingTest.
+
+internal const val DESK_KEY_SCHEMA_VERSION = "schemaVersion"
+internal const val DESK_KEY_TILES_JSON = "tilesJson"
+internal const val DESK_KEY_BRIEF_ENABLED = "briefEnabled"
+internal const val DESK_KEY_UPDATED_AT = "updatedAt"
+internal const val DESK_KEY_UPDATED_BY_PLATFORM = "updatedByPlatform"
+
+/** A desk document that cannot be decoded without risking the local layout. */
+internal class MalformedDeskDocumentException(message: String) : IllegalArgumentException(message)
+
+internal fun DeskSyncData.toMap(): Map<String, Any?> = mapOf(
+    DESK_KEY_SCHEMA_VERSION to schemaVersion,
+    DESK_KEY_TILES_JSON to tilesJson,
+    DESK_KEY_BRIEF_ENABLED to briefEnabled,
+    DESK_KEY_UPDATED_AT to updatedAt,
+    DESK_KEY_UPDATED_BY_PLATFORM to updatedByPlatform,
+)
+
+/**
+ * Reads a desk document. Firestore hands numbers back as `Long` (or `Double` when a JS client wrote
+ * them), so numbers are read through [Number].
+ *
+ * Absent key → the [DeskSyncData] default (older/other writers), EXCEPT `tilesJson`: an existing
+ * document without a tile set would decode as `"[]"`, and the first-sign-in reconcile adopts a remote
+ * layout over an untouched seed — that would silently empty the desk. A key present with the wrong
+ * type (logic-bearing keys only) is equally unsafe to default. Both throw
+ * [MalformedDeskDocumentException]; the data source turns it into a logged `AppResult.Error`.
+ * `updatedByPlatform` is diagnostics-only, so a wrong type there decodes as `null` instead.
+ */
+internal fun Map<String, Any?>.toDeskSyncData(): DeskSyncData {
+    val tiles = this[DESK_KEY_TILES_JSON]
+        ?: throw MalformedDeskDocumentException("desk document has no $DESK_KEY_TILES_JSON")
+    return DeskSyncData(
+        schemaVersion = when (val v = this[DESK_KEY_SCHEMA_VERSION]) {
+            null -> DESK_SYNC_SCHEMA_VERSION
+            is Number -> v.toInt()
+            else -> throw wrongType(DESK_KEY_SCHEMA_VERSION, v)
+        },
+        tilesJson = tiles as? String ?: throw wrongType(DESK_KEY_TILES_JSON, tiles),
+        briefEnabled = when (val v = this[DESK_KEY_BRIEF_ENABLED]) {
+            null -> true
+            is Boolean -> v
+            else -> throw wrongType(DESK_KEY_BRIEF_ENABLED, v)
+        },
+        updatedAt = when (val v = this[DESK_KEY_UPDATED_AT]) {
+            null -> 0L
+            // Number covers Long (Android) and Double (JS); Timestamp — a serverTimestamp() writer.
+            is Number, is Timestamp -> v.asEpochMillis()
+            else -> throw wrongType(DESK_KEY_UPDATED_AT, v)
+        },
+        updatedByPlatform = this[DESK_KEY_UPDATED_BY_PLATFORM] as? String,
+    )
+}
+
+private fun wrongType(key: String, value: Any): MalformedDeskDocumentException =
+    MalformedDeskDocumentException("desk document key $key has type ${value::class.simpleName}")
 
 /**
  * Reads a millis-since-epoch value that may arrive either as a raw [Long]

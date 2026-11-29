@@ -34,7 +34,7 @@ Order from DESIGN_SPEC §13:
 3. **`@android-platform-expert`** — Glance receivers (110-wide classes), pin flow, configure activity, dynamic + static colours (`GistiGlanceColors`), image checkboxes, tick logging.
 4. **`@feature-expert` IMPLEMENT / REVIEW**.
 
-Refined by FEATURE_SPEC §14: core + sync data (`@core-expert`) runs in parallel with step 2. Then step 3, sync Android (`@android-platform-expert`) and sync web (`@wasmjs-expert`) run in parallel, then step 4. The `firestore.rules` deploy goes before any build with desk sync. Step 5 is voice, then the merge on the owner's word.
+Refined by FEATURE_SPEC §14: core + sync data (`@core-expert`) runs in parallel with step 2. Then step 3 and sync Android (`@android-platform-expert`) run in parallel, then step 4. Sync web is out of this branch (owner decision 13, 2026-11-29). The `firestore.rules` deploy goes before any build with desk sync. Step 5 is voice, then the merge on the owner's word.
 
 Then emulator pass (`/install-emulator` + `/mcp-mobile-test`) — the owner asked for a hands-on run after every code + design step.
 
@@ -58,6 +58,13 @@ These close the "Carry into the desk feature SPEC" list from the Step 0 record. 
 9. **One shared "add a widget to your home screen" offer per install.** The existing widget promo (it fires once the user has 2 checklists, `App.kt:3104`) and the desk offer share one flag, `widget_promo_shown`; the menu item "Add to home screen" stays available.
 
 10. **Onboarding Q1/Q2 replaces step 2 ("Try it") of the current `ai_welcome`** for every new install, Android and web (2026-11-29, before step 2). The onboarding paths "own file → Analyze" and "chat / call" go away; Analyze stays reachable from the desk's Quick capture tile and chat from the plate mic. Step 1 (Showcase) is kept.
+
+11. **Today tile row: the new compact 48dp single-line row**, not v1 `TaskRow` (2026-11-29). v1 `TaskRow` carries meta, attachments and priority, so only 2–3 items would fit a tile. Item details still open v1 `ItemDetailsSheet` on tap; the sheet is not duplicated.
+12. **Auto-delete of completed items stays as is** (2026-11-29). With `autoDeleteCompleted` on, a checked item is deleted and drops out of "done today". This is accepted as known behaviour; there is no separate done-today log and no extra migration.
+13. **The web is out of this branch** (2026-11-29): «на веб не надо, веб не трогай — там будет новая версия на JS, сделаем в той ветке». The web is being rebuilt as a React SPA (ADR 11-18), so the desk, its layout sync and the Q1/Q2 onboarding land there. In this branch:
+    - no `wasmJsMain` / `init.js.template` changes. `WasmFirestoreSyncDataSource` keeps the interface default "unsupported", same as iOS, so desk sync is off on the web;
+    - the wasmJs build must stay green, and the web keeps today's Home and onboarding. Step 4 gates the desk Home default and the Q1/Q2 onboarding (decision 10) to Android, so a merge to `master` does not ship a half-built desk to the web;
+    - the "sync: web" row of FEATURE_SPEC §14 moves to the React SPA work.
 
 Decided by the main agent, technical:
 - With the hero on Tomorrow, the overflow row uses its own string "%d more tomorrow".
@@ -83,7 +90,13 @@ Collected from the step 2 reports and its gate review. Each item is a defect or 
 - The widget promo events in `App.kt` must carry `variant = second_checklist`, and the desk offer `desk_first_tick` (§10.1). `App.kt` should go through `WidgetOfferGate.tryClaim()` rather than `isShown`/`markShown`.
 - Call `resolveHomeView` in the splash before onboarding; inject `DeskSyncRepository` at start; handle `RestoredFromAccount` even when the desk VM is not subscribed (the flow has no replay).
 - On Medium/Expanded the edit-mode navigation inset may be applied twice to the snackbar and scroll padding (`DeskScreen.kt`, gate optional). Check it on the 600dp frame when wiring.
-- Remove the old "Try it" step together with the Q1/Q2 wiring (owner decision 10).
+- Remove the old "Try it" step together with the Q1/Q2 wiring (owner decision 10) — on Android only. On the web, keep today's onboarding and Home (owner decision 13).
+- Export wiring (step 3, iteration 10):
+  - on `RequestPinWidget`, call `DeskWidgetPinner.requestPin(spec)` from `viewModelScope`. It suspends until the user answers, for up to 3 min. Then send `ExportResult(tileId, outcome)`;
+  - read `isPinSupported()` first, to pick the `export-manual` sheet;
+  - an `Example` tile must be materialised before export, or "Add to home screen" hidden on it. Otherwise the launcher gets a "Choose a list" widget.
+- Move the widget analytics literals (`surface=widget`, `desk_export` / `launcher_picker`, `occurred_at_ms`) from androidMain into `AnalyticsEvents` (core/common).
+- A malformed cloud desk document logs `AppLogger.error` on every fetch and snapshot (iteration 9). `DeskSyncRepository` should log it once per document version, not on every retry.
 - MCP / Telegram toggles do not set `completedAt` yet — the MCP row in FEATURE_SPEC §14.
 - Mapping `desk_tile` → `DeskTileBinding`:
   - `isBindingUnresolved()` → `PendingChecklist` (Loading, never the default fill);
@@ -123,5 +136,49 @@ The main agent checked `desk_02` against `desk-active`, and `desk_16`/`desk_17` 
 ### Итерация 8 — 2026-11-29 — mobile-tester: emulator Pixel_9 (`emulator-5554`), tick regression after `completedAt` → PASS
 
 Inbox, checklist detail and FillDetail all check and uncheck, the state persists across navigation and a force-stop, and checking an item still clears its reminder. `step0-regression.sh` is green. The new flow `tests/device-flows/item-tick-regression.sh` passed twice, the second time without an LLM. Not covered: onboarding (the data was kept, so it never showed), fill reset (only `ReminderReceiver` calls it), and ticks from AI chat and the launcher widget. No FATAL or app-code errors in logcat. Rows carry no `resource-id` (`testTagsAsResourceId` is missing), so the flow taps by tree order.
+
+### Итерация 9 — 2026-11-29 — android-platform-expert: sync Android (`AndroidFirestoreSyncDataSource` desk methods on `users/{uid}/desk/main`, manual map both ways) → mapping 21/21, existing mapping 8/8, `DeskSyncMergeTest` 18/18, assembleDebug + wasmJs compile OK <!-- docs-leak-scan: reviewed — test counts and a Firestore path, no user metric -->
+
+Upload is a merge-set. A missing document gives `Success(null)`. A malformed document is logged and returned as `AppResult.Error`, never thrown. A missing `tilesJson` counts as malformed on purpose. Defaulting it to `"[]"` would let the first-sign-in reconcile silently adopt an empty desk over the untouched seed. The web's serializer would default it, which is a note for the SPA track. Step 4 has to cap the logs: a malformed cloud document logs an error on every fetch and every snapshot. Not run against real Firestore: the emulator is signed out and the rules are not deployed yet.
+
+### Итерация 10 — 2026-11-29 — android-platform-expert: step 3 Glance export (7 desk kinds, one `DeskGlanceWidget`, pin port `DeskWidgetPinner`, configure-activity desk branch, `DeskGlanceTrackRole`, deferred tick analytics) → widget host tests 28/0 (17 new), assembleDebug + wasmJs compile OK, 7 providers registered on the emulator
+
+Pin port:
+- `DeskWidgetPinner`, in `feature/home/.../desk/`, has a common `UnsupportedDeskWidgetPinner`. The web and iOS keep it.
+- `AndroidDeskWidgetPinner` overrides it in `androidAppModule`.
+
+`Cancelled` is a heuristic. The platform sends no cancel signal, so "the activity resumed and no callback arrived within 2 s" counts as cancelled.
+
+Launcher ticks:
+- Each one is queued on disk (at most 200) and sent as `item_checked` / `item_unchecked` with `surface=widget` on the next `MainActivity.onResume`. Amplitude does not initialise in background processes. <!-- docs-leak-scan: reviewed — 200 is the on-disk queue cap, not a metric -->
+- `widget_item_toggled` is unchanged. A tick on a missing item now shows a toast instead of doing nothing.
+
+Quick capture is an "Open in Gisti" tile on the launcher, which DESIGN_SPEC §5.4 allows. Glance layouts are not rendered: the module has no Glance preview setup, so the visual check moves to the emulator pass.
+
+### Итерация 11 — 2026-11-29 — gate 2.3b on step 3 + sync (two reviewers): sync clean; 6 widget defects confirmed → android-platform-expert fixed 5 of 6 + all minor, then stopped at the owner's priority change → widget host tests 36/0, assembleDebug + wasmJs compile OK
+
+Priority change: «лучше сделать сначала экран внутри апки — и на нём фокус». The launcher-widget emulator pass was stopped halfway; it had reached the classic widget bind. Step 4 (feature-expert) started in parallel.
+
+Fixed:
+- a desk tick with a stale `itemId` ticked the item at the same index; now it shows the "not found" toast;
+- Today on the launcher ignored the evening Tomorrow hero;
+- 40dp-tall widgets said "All clear" over open items;
+- the pending-pin slot leaked into the next launcher-picker add; it is now token-bound and in-flight only;
+- tile bodies did nothing on tap;
+- the Next reminder layout now follows §5.4;
+- `widget_added` was reported twice;
+- some failures were swallowed without a log.
+
+Left for later, step-3 leftovers:
+- **P4:** a widget bound to a non-default fill does not refresh after in-app edits.
+- **The launcher emulator pass:** the 7 kinds, ticks, "Removed from Gisti", and a regression pass on the classic widget.
+- **Possibly pre-existing, unconfirmed on a device:** `OpenChecklistAction` starts `MainActivity` with `checklist_id` but without `ReminderReceiver.ACTION_OPEN_CHECKLIST`, and `MainActivity.extractDeepLinkChecklistId` ignores such an intent. A tap on a widget's list may open the app without opening the list, the classic widget included. Check it on the emulator before fixing.
+
+Launcher deviations kept as is:
+- Today shows 1 row at 110dp, not 2;
+- no list name, priority flag or header icon in rows;
+- no CTA rows on the all-done and empty states;
+- the repeat line shows only the base cadence;
+- Week ahead opens Calendar as a whole tile.
 
 ## Выводы

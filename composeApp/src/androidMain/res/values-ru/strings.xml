@@ -20,6 +20,50 @@
     <string name="widget_toggle_saved_refresh_failed">Пункт сохранён, но виджет не обновился</string>
     <string name="widget_config_saved_refresh_failed">Виджет сохранён, но не обновился</string>
 
+    <!-- Виджеты Home Deck на рабочем столе -->
+    <string name="desk_widget_name_today">Сегодня</string>
+    <string name="desk_widget_name_next_reminder">Ближайшее напоминание</string>
+    <string name="desk_widget_name_checklist">Чек-лист · Gisti</string>
+    <string name="desk_widget_name_progress">Прогресс</string>
+    <string name="desk_widget_name_week_ahead">Неделя вперёд</string>
+    <string name="desk_widget_name_quick_capture">Быстрое создание</string>
+    <string name="desk_widget_name_projects">Проекты</string>
+    <string name="desk_widget_desc_today">Что на сегодня, с отметкой для каждого пункта</string>
+    <string name="desk_widget_desc_next_reminder">Ближайшее напоминание и его время</string>
+    <string name="desk_widget_desc_checklist">Один список, отмечайте пункты прямо с рабочего стола</string>
+    <string name="desk_widget_desc_progress">Насколько продвинулся один список</string>
+    <string name="desk_widget_desc_week_ahead">Ближайшие семь дней одним взглядом</string>
+    <string name="desk_widget_desc_quick_capture">Новый чек-лист в одно касание</string>
+    <string name="desk_widget_desc_projects">Ваши проекты и что в них ещё открыто</string>
+    <string name="desk_widget_title_today">Сегодня</string>
+    <string name="desk_widget_title_next_reminder">Ближайшее напоминание</string>
+    <string name="desk_widget_title_week_ahead">Неделя вперёд</string>
+    <string name="desk_widget_title_projects">Проекты</string>
+    <string name="desk_widget_done_of">Готово %1$d из %2$d</string>
+    <string name="desk_widget_more_today">Ещё %1$d сегодня</string>
+    <string name="desk_widget_all_clear">Всё сделано</string>
+    <string name="desk_widget_free_day">Свободный день</string>
+    <string name="desk_widget_all_done">Все %1$d готовы</string>
+    <string name="desk_widget_nothing_coming">Ничего не запланировано</string>
+    <string name="desk_widget_missed">Пропущено</string>
+    <string name="desk_widget_tomorrow">Завтра</string>
+    <string name="desk_widget_done">✓ Готово</string>
+    <string name="desk_widget_today_clear">На сегодня всё</string>
+    <string name="desk_widget_more_tomorrow">Ещё %1$d на завтра</string>
+    <string name="desk_widget_left">Осталось: %1$d</string>
+    <string name="desk_widget_repeat_daily">↻ Каждый день</string>
+    <string name="desk_widget_repeat_weekly">↻ Каждую неделю</string>
+    <string name="desk_widget_repeat_monthly">↻ Каждый месяц</string>
+    <string name="desk_widget_repeat_yearly">↻ Каждый год</string>
+    <string name="desk_widget_config_save_failed">Не удалось сохранить виджет. Добавьте его ещё раз.</string>
+    <string name="desk_widget_no_projects">Проектов пока нет</string>
+    <string name="desk_widget_open_count">Открыто: %1$d</string>
+    <string name="desk_widget_new_checklist_from">Новый чек-лист из</string>
+    <string name="desk_widget_open_in_gisti">Открыть в Gisti</string>
+    <string name="desk_widget_removed">Удалено из Gisti</string>
+    <string name="desk_widget_choose_another">Выбрать другой</string>
+    <string name="desk_widget_choose_list">Выберите список</string>
+
     <!-- Уведомления напоминаний -->
     <string name="reminder_all_completed">Все элементы выполнены!</string>
     <string name="reminder_notification_channel">Напоминания о чек-листах</string>

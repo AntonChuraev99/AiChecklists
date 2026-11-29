@@ -11,7 +11,9 @@ data class ChecklistWidgetData(
     val name: String,
     val items: List<ChecklistFillItem>,
     val fillId: Long?,
-    val notFound: Boolean = false
+    val notFound: Boolean = false,
+    /** Name of a NON-default fill ("Shopping Saturday"); null for the default fill. */
+    val fillName: String? = null,
 ) {
     val checkedCount: Int
         get() = items.count { it.checked }

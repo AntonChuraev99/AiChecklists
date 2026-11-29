@@ -48,6 +48,12 @@ import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
+import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
+import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
+import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickFlusher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +99,9 @@ class MainActivity : ComponentActivity() {
      * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
      * can run (same as [pendingChecklistId]).
      */
+    /** A desk-widget screen tap from a cold start, consumed once navigation is ready. */
+    private var pendingWidgetDestination: DeskWidgetIntents.Destination? = null
+
     private var pendingAnalysisJobId: String? = null
 
     /**
@@ -162,6 +171,13 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+
+        // Desk launcher widgets follow in-app edits and the "Match wallpaper" setting. Started from the
+        // first foreground only (idempotent per process), never from a background wake.
+        startDeskWidgetSync()
+
+        // Cold start from a desk launcher widget that opens a screen (Today / Calendar).
+        pendingWidgetDestination = DeskWidgetIntents.destinationOf(intent)
 
         // Check for deep link in launch intent (cold start from notification)
         extractDeepLinkChecklistId(intent)?.let { id ->
@@ -282,6 +298,12 @@ class MainActivity : ComponentActivity() {
                     ))
                 }
 
+                // Consume a pending desk-widget screen tap (cold start).
+                pendingWidgetDestination?.let { destination ->
+                    pendingWidgetDestination = null
+                    openWidgetDestination(destination)
+                }
+
                 // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar)
                 pendingProcessText?.let { request ->
                     pendingProcessText = null
@@ -319,6 +341,40 @@ class MainActivity : ComponentActivity() {
         // RetentionPrefs to at most once per 15 min) + the come-back "last seen". Best-effort —
         // never blocks resume.
         recordActiveForRetentionTiming()
+
+        // Ticks made on the launcher since the last foreground → item_checked / item_unchecked
+        // (surface = widget). Reported here, in a real session, not from the widget's tap.
+        flushPendingWidgetTicks()
+    }
+
+    /** Desk widget tap that opens a screen; `widget_opened` carries the destination instead of a list id. */
+    private fun openWidgetDestination(destination: DeskWidgetIntents.Destination) {
+        when (destination) {
+            DeskWidgetIntents.Destination.Today -> appNavigator.navigateToToday()
+            DeskWidgetIntents.Destination.Calendar -> appNavigator.navigateToCalendar()
+        }
+        runCatching {
+            analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
+        }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
+    }
+
+    /** getOrNull: the widget bindings live in androidAppModule; a test Application may not load it. */
+    private fun startDeskWidgetSync() {
+        val koin = GlobalContext.getOrNull() ?: return
+        val repository: WidgetRepository = koin.getOrNull() ?: return
+        val prefs: DeskPrefsRepository = koin.getOrNull() ?: return
+        DeskWidgetSync.start(applicationContext, repository, prefs, logger)
+    }
+
+    private fun flushPendingWidgetTicks() {
+        val queue: WidgetStateManager = GlobalContext.getOrNull()?.getOrNull() ?: return
+        retentionWriteScope.launch {
+            runCatching { PendingWidgetTickFlusher(queue, analyticsTracker, logger).flush() }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    logger.error(WIDGET_TAG, "pending widget tick flush failed: ${it.message}", it)
+                }
+        }
     }
 
     override fun onStop() {
@@ -382,6 +438,8 @@ class MainActivity : ComponentActivity() {
         const val RETENTION_TAG = "Retention"
         const val PUSH_TAG = "PushToken"
         const val ANALYSIS_TAG = "AnalysisJob"
+        const val WIDGET_TAG = "Widget"
+        const val WIDGET_PARAM_DESTINATION = "destination"
         const val TELEGRAM_LINK_HOST = "app.gisti-ai.com"
 
         /** Outlives any single Activity instance; the writes are tiny and fire-and-forget. */
@@ -407,6 +465,8 @@ class MainActivity : ComponentActivity() {
         AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
             lifecycleScope.launch { openAnalysisResult(jobId) }
         }
+        // Warm start from a desk launcher widget that opens a screen.
+        DeskWidgetIntents.destinationOf(intent)?.let { openWidgetDestination(it) }
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)

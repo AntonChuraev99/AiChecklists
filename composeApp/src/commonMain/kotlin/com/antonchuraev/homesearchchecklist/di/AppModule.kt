@@ -13,6 +13,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.di.checklistFeatur
 import com.antonchuraev.homesearchchecklist.feature.create.di.createFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.debug.di.debugFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.home.di.homeFeatureModule
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnsupportedDeskWidgetPinner
 import com.antonchuraev.homesearchchecklist.feature.onboarding.di.onboardingFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.splash.di.splashFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.user.di.userFeatureModule
@@ -85,6 +87,9 @@ val appModule = module {
         }
     }
     single { CsatManager(get()) }
+    // Desk → launcher pin port (FEATURE_SPEC §10). Default for platforms without launcher widgets;
+    // Android overrides it in androidAppModule (loaded after appModule).
+    single<DeskWidgetPinner> { UnsupportedDeskWidgetPinner }
     // Real-time listener on users/{userId} so AI credits / premium stay live and
     // shared across web/Android (server deducts credits per AI call; without this
     // each device only saw its own cached balance). Started from App.kt.

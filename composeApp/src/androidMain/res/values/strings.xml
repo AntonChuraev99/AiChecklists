@@ -22,6 +22,52 @@
     <string name="widget_toggle_saved_refresh_failed">Item saved, but the widget could not refresh</string>
     <string name="widget_config_saved_refresh_failed">Widget saved, but it could not refresh</string>
 
+    <!-- Home Deck launcher widgets (FEATURE_SPEC §10, DESIGN_SPEC §3 / §5.4). Android res (AAPT):
+         apostrophes would need \' here, so the copy avoids them. Picker names + descriptions. -->
+    <string name="desk_widget_name_today">Today</string>
+    <string name="desk_widget_name_next_reminder">Next reminder</string>
+    <string name="desk_widget_name_checklist">Checklist · Gisti</string>
+    <string name="desk_widget_name_progress">Progress</string>
+    <string name="desk_widget_name_week_ahead">Week ahead</string>
+    <string name="desk_widget_name_quick_capture">Quick capture</string>
+    <string name="desk_widget_name_projects">Projects</string>
+    <string name="desk_widget_desc_today">What is due today, with a tick for each</string>
+    <string name="desk_widget_desc_next_reminder">Your next reminder and when it is due</string>
+    <string name="desk_widget_desc_checklist">One list, tick items right from your home screen</string>
+    <string name="desk_widget_desc_progress">How far along one list is</string>
+    <string name="desk_widget_desc_week_ahead">The next seven days at a glance</string>
+    <string name="desk_widget_desc_quick_capture">Start a new checklist in one tap</string>
+    <string name="desk_widget_desc_projects">Your projects and what is still open</string>
+    <!-- Widget content -->
+    <string name="desk_widget_title_today">Today</string>
+    <string name="desk_widget_title_next_reminder">Next reminder</string>
+    <string name="desk_widget_title_week_ahead">Week ahead</string>
+    <string name="desk_widget_title_projects">Projects</string>
+    <string name="desk_widget_done_of">%1$d of %2$d done</string>
+    <string name="desk_widget_more_today">%1$d more today</string>
+    <string name="desk_widget_all_clear">All clear</string>
+    <string name="desk_widget_free_day">Free day</string>
+    <string name="desk_widget_all_done">All %1$d done</string>
+    <string name="desk_widget_nothing_coming">Nothing coming up</string>
+    <string name="desk_widget_missed">Missed</string>
+    <string name="desk_widget_tomorrow">Tomorrow</string>
+    <string name="desk_widget_done">✓ Done</string>
+    <string name="desk_widget_today_clear">Today is clear</string>
+    <string name="desk_widget_more_tomorrow">%1$d more tomorrow</string>
+    <string name="desk_widget_left">%1$d left</string>
+    <string name="desk_widget_repeat_daily">↻ Daily</string>
+    <string name="desk_widget_repeat_weekly">↻ Weekly</string>
+    <string name="desk_widget_repeat_monthly">↻ Monthly</string>
+    <string name="desk_widget_repeat_yearly">↻ Yearly</string>
+    <string name="desk_widget_config_save_failed">Could not save this widget. Try adding it again.</string>
+    <string name="desk_widget_no_projects">No projects yet</string>
+    <string name="desk_widget_open_count">%1$d open</string>
+    <string name="desk_widget_new_checklist_from">New checklist from</string>
+    <string name="desk_widget_open_in_gisti">Open in Gisti</string>
+    <string name="desk_widget_removed">Removed from Gisti</string>
+    <string name="desk_widget_choose_another">Choose another</string>
+    <string name="desk_widget_choose_list">Choose a list</string>
+
     <!-- Reminder Notifications -->
     <string name="reminder_all_completed">All items completed!</string>
     <string name="reminder_notification_channel">Checklist Reminders</string>
