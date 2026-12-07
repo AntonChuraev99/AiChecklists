@@ -43,6 +43,14 @@ interface AnalyticsTracker {
      * Activity?". Runtime background-detection was tried and disproven twice — see
      * `docs/todos/2026-07-29-amplitude-no-init-in-background-processes.md`.
      *
+     * ⚠️ Out-of-session is only HALF the fix. Amplitude counts any event not marked Inactive as user activity, so a
+     * background event makes its user "active" that day and inflates DAU, `_active` and
+     * any-active-event retention (found 2026-12-02: users who only received a push counted as
+     * active). **Every NEW event name sent through this method must also be marked Inactive in
+     * Amplitude** (Data → Events → Activity: Inactive, category "Background (inactive)"). The flag is
+     * per event name, lives outside the code and applies retroactively; an unmarked new name re-opens
+     * the inflation silently.
+     *
      * SEAM ONLY — the default keeps every implementation and test fake compiling and still
      * delivering the event. Platforms that HAVE background process wakeups (Android) MUST override
      * it; platforms that cannot be woken without a user present (web) correctly keep the default.
