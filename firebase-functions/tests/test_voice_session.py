@@ -669,8 +669,8 @@ def test_live_flag_on_and_capable_gives_the_live_block(main):
     assert resp.status_code == 200, body
     live = body["live"]
     assert set(live) == {"model", "location", "system_instruction", "tools"}, sorted(live)
-    assert live["model"] == "gemini-live-2.5-flash-native-audio"
-    assert live["location"] == "europe-west1"
+    assert live["model"] == "gemini-3.8-live"
+    assert live["location"] == "us-central1"
     assert "voice" not in live, "no voice configured -> the key is omitted"
     assert _has(live["system_instruction"], "VOICE CALL"), "voice directive missing"
     assert _has(live["system_instruction"], "LANGUAGE"), "language directive missing"
@@ -729,11 +729,12 @@ def test_live_tools_are_derived_from_the_chat_agent_declarations(main):
 def test_live_config_comes_from_remote_config(main):
     _user(main)
     _rc(main, voice_live_enabled="true", voice_live_model="gemini-live-x",
-        voice_live_location="us-central1", voice_live_voice="Aoede")
+        voice_live_location="asia-south1", voice_live_voice="Aoede")
     _, body = _voice(main, "start", live_capable=True)
     live = body["live"]
+    # The override must differ from VOICE_LIVE_DEFAULT_LOCATION, or a lost override passes.
     assert (live["model"], live["location"], live["voice"]) == (
-        "gemini-live-x", "us-central1", "Aoede")
+        "gemini-live-x", "asia-south1", "Aoede")
 
 
 def test_live_config_falls_back_on_malformed_values(main):
@@ -742,8 +743,8 @@ def test_live_config_falls_back_on_malformed_values(main):
         voice_live_location=42, voice_live_voice="")
     _, body = _voice(main, "start", live_capable=True)
     live = body["live"]
-    assert live["model"] == "gemini-live-2.5-flash-native-audio"
-    assert live["location"] == "europe-west1"
+    assert live["model"] == "gemini-3.8-live"
+    assert live["location"] == "us-central1"
     assert "voice" not in live
 
 

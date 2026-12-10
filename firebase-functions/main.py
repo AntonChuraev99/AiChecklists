@@ -4529,8 +4529,12 @@ def chat_agent(request: Request):
 # client whose Live fails falls back to the cascade inside the SAME session.
 # ============================================================================
 
-VOICE_LIVE_DEFAULT_MODEL = "gemini-live-2.5-flash-native-audio"
-VOICE_LIVE_DEFAULT_LOCATION = "europe-west1"
+# gemini-live-2.5-flash-native-audio retires on Vertex AI on 2026-12-13; its replacement is
+# gemini-3.8-live (GA). 3.8 Live is served only in the us / eu multi-regions, us-central1 and
+# asia-south1 — not europe-west1, and not `global` (the firebase-ai default) — so the location
+# moves with the model. Source: Vertex AI model-versions table + the 3.8 Live model page.
+VOICE_LIVE_DEFAULT_MODEL = "gemini-3.8-live"
+VOICE_LIVE_DEFAULT_LOCATION = "us-central1"
 # Config strings the client feeds straight into the Live SDK: an id-shaped value or the default.
 _VOICE_LIVE_MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 _VOICE_LIVE_LOCATION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
