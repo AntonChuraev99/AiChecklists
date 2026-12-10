@@ -31,6 +31,57 @@
     { "q": "In what order should I write thesis chapters?", "a": "Write the body chapters first — methodology, results, and discussion — because they are grounded in your actual work. Then write the introduction and literature review to frame what the reader is about to see, followed by the conclusion. Write the abstract last, once the whole thesis exists to summarize." },
     { "q": "How long does it take to write a thesis?", "a": "It varies widely by level and field, but a master's thesis often takes three to six months of focused work and a doctoral thesis a year or more. The writing itself is only part of it — research, data collection, ethics approval, and multiple rounds of editing all take time, which is why a timeline and an early start matter so much." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Building the timeline backward from submission",
+      "paragraphs": [
+        "Start from the official submission date and subtract each stage, longest risks first. Leave one to two weeks for formatting and final checks. Ask your supervisor how long they need to read a full draft and add that, plus time to act on their comments. Then come writing, analysis, data collection, and any ethics approval. If the backward plan starts before today, reduce the scope now, while it is still a design decision rather than a crisis.",
+        "Read your institution's thesis regulations early, not in the final month. They vary widely, so check the current rules with your department or graduate school."
+      ],
+      "bullets": [
+        "The word limit, and whether it includes references, appendices, and tables.",
+        "Required file format, binding, or electronic submission system.",
+        "Rules on including your own published papers or co-authored work.",
+        "How to request an embargo if your data or findings are commercially sensitive.",
+        "Whether there is an oral examination and how it is scheduled."
+      ]
+    },
+    {
+      "heading": "Getting useful feedback from your supervisor",
+      "paragraphs": [
+        "Agree on a meeting rhythm at the start, for example every two to four weeks, and send material a few days before each meeting with two or three specific questions. Feedback on a precise question is faster and more useful than a general reaction to a whole chapter.",
+        "Send chapters as they are drafted rather than the whole thesis at the end. Late problems with structure or method are far more expensive to fix when every chapter depends on them. After each meeting, email a short summary of what was decided and what you will do next. It gives both of you a record and avoids disagreements months later about what was agreed."
+      ]
+    },
+    {
+      "heading": "Habits that keep a long project moving",
+      "paragraphs": [
+        "A thesis is written over months, so routines matter more than bursts of effort. Draft the methods section while you are collecting data, when the details are fresh and easy to record accurately. Write a little on most days instead of waiting for large free blocks that rarely arrive."
+      ],
+      "bullets": [
+        "Keep a separate file for cut paragraphs. Deleting is easier when nothing is lost for good.",
+        "End each session with a note of the next concrete step, so restarting takes minutes rather than an hour.",
+        "Compare each chapter with its target word count. If one runs well over, decide what moves to an appendix before it grows further.",
+        "Keep at least three copies of the thesis and your data, with one away from your laptop, such as a cloud service or an external drive.",
+        "Use built-in heading styles or a LaTeX template from the start, so the contents page, figure numbers, and cross-references update automatically."
+      ]
+    },
+    {
+      "heading": "Final-month checks that prevent delays",
+      "paragraphs": [
+        "Most late corrections are small inconsistencies that examiners notice quickly. Work through these before formatting, since fixing them can shift page numbers."
+      ],
+      "bullets": [
+        "Every in-text citation appears in the reference list, and every reference is cited in the text.",
+        "The research question reads the same in the abstract, introduction, and conclusion.",
+        "Figures and tables are numbered, referred to in the text, and still readable if printed in black and white.",
+        "Abbreviations are defined at first use, and key terms are used consistently.",
+        "You have permission to reproduce any figure taken from published work, where your institution requires it.",
+        "If your institution provides a similarity report, review it. High matches often come from quotations, the reference list, or your own published papers, and your department can tell you how those are treated."
+      ]
+    }
+  ],
   "related": ["study-plan-checklist", "exam-prep-checklist", "back-to-school-supplies-checklist"],
   "hi": {
     "title": "थीसिस लेखन चेकलिस्ट",

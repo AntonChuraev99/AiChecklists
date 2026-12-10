@@ -36,6 +36,48 @@
     { "q": "What food is easiest to serve at a party?", "a": "Grazing food is the easiest to host with — dips, chips, a cheese and charcuterie board, veggie platters, and anything guests can serve themselves. Trays that bake in one go, or handheld items like sliders and pizza, save you from plating individual meals and let you enjoy the party too." },
     { "q": "What supplies do people forget to buy for a party?", "a": "The commonly forgotten items are ice, extra trash and recycling bags, enough napkins and cups, and serving spoons for shared dishes. A bottle opener and corkscrew, foil and containers for leftovers, and a non-alcoholic plus allergy-friendly option round out what tends to get missed." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Adjusting amounts for party length and mealtimes",
+      "paragraphs": [
+        "The per-guest figures on this page assume a party of two to three hours that does not replace a meal. Two things change the numbers more than headcount: how long people stay, and whether the party falls over lunch or dinner."
+      ],
+      "bullets": [
+        "After the first two hours, plan about one more drink per guest per hour.",
+        "If guests arrive around a mealtime and there is no sit-down meal, treat the snacks as the meal: roughly double the appetizer count, or add a proper main.",
+        "A 750 ml bottle of wine pours about five standard glasses.",
+        "Count water separately from other drinks. A jug with glasses next to it gets used more than people expect.",
+        "Plan to the confirmed headcount and round up once, rather than adding a buffer to every single item."
+      ]
+    },
+    {
+      "heading": "When to buy each part of the list",
+      "paragraphs": [
+        "Buying everything the day before overloads both the fridge and your evening. Split the shopping into three runs."
+      ],
+      "bullets": [
+        "About a week ahead: drinks, paper goods, trash bags, foil, candles, condiments, chips and anything shelf-stable.",
+        "Two or three days ahead: hard cheeses, cured meats, sturdy vegetables like carrots and peppers, and dips that keep in the fridge.",
+        "On the day: bread, soft herbs, cut fruit, anything delicate, and the ice."
+      ]
+    },
+    {
+      "heading": "Chilling drinks and keeping the buffet food-safe",
+      "paragraphs": [
+        "Fridge space usually runs out before anything else, so keep the fridge for food and chill drinks in coolers or a clean sink. Cans and bottles cool much faster in a mix of ice and cold water than in ice alone, because the water touches the whole surface. Start at least an hour before guests arrive.",
+        "Food left out is the main food-safety risk of hosting. Food safety agencies generally advise that perishable food should not sit at room temperature for more than two hours, or one hour above about 32°C (90°F), such as at an outdoor summer party. Dairy or mayonnaise dips, cooked meats, cut fruit and cheese boards all count.",
+        "Put out smaller platters and replace them with fresh ones from the fridge rather than topping up food that has been sitting out. Keep hot dishes hot in a slow cooker or a low oven, and refrigerate leftovers in shallow containers once the two hours are up."
+      ]
+    },
+    {
+      "heading": "Planning for allergies, kids and non-drinkers",
+      "paragraphs": [
+        "Plan at least one dish that is safe for every guest with a restriction, and put it out first, before other dishes and spoons get mixed in. Give every dish its own serving spoon, label anything containing nuts, gluten, dairy or shellfish with a small card, and keep the packaging until the party is over so you can check ingredients if someone asks.",
+        "Make the non-alcoholic option something people would choose, not a fallback: sparkling water with citrus and herbs, iced tea, or a mocktail in a proper jug. If children are coming, set out a few plain snacks and drinks they can reach, and keep alcohol and hot dishes on a separate table."
+      ]
+    }
+  ],
   "related": ["weekly-grocery-list", "meal-plan-shopping-list", "pantry-staples-checklist"],
   "hi": {
     "title": "पार्टी ग्रोसरी लिस्ट",
