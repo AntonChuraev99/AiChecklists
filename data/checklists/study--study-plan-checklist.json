@@ -30,6 +30,43 @@
     { "q": "What is the best study schedule?", "a": "The best schedule is one you will actually follow: realistic blocks around your real week, weak topics first, and spaced repetition so you revisit material several times instead of cramming once. Focused sessions of 25 to 50 minutes with short breaks tend to hold attention better than marathon stretches, and a rest day prevents burnout." },
     { "q": "How many hours a day should I study?", "a": "Quality matters more than raw hours — two to four hours of focused, active study usually beats a distracted all-day session. Break it into blocks with breaks, and match the total to your deadline and how much material is left. Consistent daily sessions across two weeks outperform one exhausting marathon the day before." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Estimating sessions with numbers, not hope",
+      "paragraphs": [
+        "Study plans usually fail at the estimate. Instead of guessing, time yourself on one typical chapter or problem set and use that as your unit. A weak topic then needs one first pass plus two or three spaced reviews; a strong topic may need only the reviews.",
+        "Then check that the plan fits. Say you have 12 topics averaging three sessions each, which is 36 sessions. If you can protect 15 hours a week and each session is 50 minutes of work plus a 10-minute break, that is 15 sessions a week, so the material needs about two and a half weeks before any buffer. If that does not fit before the deadline, decide now: cut low-weight topics, find more hours, or shorten review of strong topics. Discovering the gap in the final week leaves none of those options."
+      ]
+    },
+    {
+      "heading": "Putting spaced reviews on the calendar",
+      "paragraphs": [
+        "Spaced repetition only happens if the reviews are scheduled when you first learn a topic. A common pattern is to review one day after the first session, then after about three days, then a week later, then once more shortly before the deadline. Treat these intervals as a starting point. If a review comes easily, push the next one further out; if you struggled, bring it closer.",
+        "For subjects built on problem-solving, such as maths, physics, or accounting, mix problem types within a session rather than doing twenty of the same kind in a row. Exams rarely tell you which method a question needs, so practise choosing the method as well as applying it."
+      ]
+    },
+    {
+      "heading": "Fitting the plan around work and low-energy hours",
+      "paragraphs": [
+        "Match each kind of task to the time you have. Put new or difficult material in your best hours of the day, when focus is highest. Use short gaps, such as a commute or the time between classes, for flashcards and quick recall. Save low-effort jobs like organising notes or printing past papers for when you are tired.",
+        "Define a minimum session for bad days, around 20 minutes of recall on one topic. Doing the minimum keeps the routine alive, and skipping entirely makes the next day easier to skip as well. If you work during the week, plan fewer but longer weekend blocks and keep weekday sessions short and review-based."
+      ]
+    },
+    {
+      "heading": "Signs the plan needs rewriting",
+      "paragraphs": [
+        "A plan that keeps slipping usually has a design problem, not an effort problem. Check for these patterns at your weekly review and change the plan rather than promising to try harder."
+      ],
+      "bullets": [
+        "The same slot has been missed three weeks running. That time is not really free, so move the session somewhere it will happen.",
+        "Buffer days are gone by the halfway point. Your estimates were too low; re-estimate the remaining topics using how long sessions actually took.",
+        "Sessions are ticked off but self-test scores are flat. The method is the issue; swap re-reading for questions and recall.",
+        "Strong topics are always ahead and weak ones always behind. That is avoidance; schedule the weak topic as the first session of the day.",
+        "The rest day keeps getting cancelled. The plan is overfull and will break later, so trim scope now."
+      ]
+    }
+  ],
   "related": ["exam-prep-checklist", "thesis-writing-checklist", "back-to-school-supplies-checklist", "college-packing-checklist"],
   "hi": {
     "title": "स्टडी प्लान चेकलिस्ट",

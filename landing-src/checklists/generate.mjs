@@ -45,7 +45,7 @@ const OG_IMAGE = `${BASE}/og-image.png`;
 
 // ── GEO / freshness dates ─────────────────────────────────────────────────────
 // datePublished = when this dataset was authored & human-reviewed (FIXED — never
-// auto-bumped). dateModified is per-file `updated` (see checklistDates) and defaults
+// auto-bumped). dateModified is per-file, per-locale `updated` / `hi.updated` (see checklistDates) and defaults
 // to this — so a re-deploy that changes NOTHING does NOT fake a fresher date.
 // (best-practices-scout 2026: only bump dateModified on genuine content edits, and
 //  keep the visible "Updated" label matching the schema value.)
@@ -81,9 +81,11 @@ const MONTHS = {
 // "2026-07-14" -> "July 2026" / "जुलाई 2026" — honest, low-precision visible freshness label.
 const humanMonth = (iso, loc = "en") => { const [y, m] = iso.split("-").map(Number); return `${(MONTHS[loc] || MONTHS.en)[m - 1]} ${y}`; };
 // datePublished fixed; dateModified only advances when a file declares `updated`.
-const checklistDates = (cl) => {
+// Per locale: an en-only edit (e.g. a `guide`) must not move the hi page's date, so hi
+// reads `hi.updated` and never falls back to the en `updated`.
+const checklistDates = (cl, loc = "en") => {
   const published = cl.datePublished || DATASET_PUBLISHED;
-  const modified = cl.updated || published;
+  const modified = (loc === "en" ? cl.updated : cl.hi?.updated) || published;
   return { published, modified };
 };
 
@@ -557,13 +559,37 @@ function writePage(relDir, html, loc = "en") {
   writeFileSync(join(dir, "index.html"), html, "utf8");
 }
 
+// Optional long-form guide (plain-text strings, escaped here). Returns "" when
+// absent so a page without a guide stays byte-identical; otherwise the HTML
+// carries its own leading blank line because {{guide}} sits on the {{listClose}} line.
+function buildGuide(guide) {
+  if (!Array.isArray(guide) || guide.length === 0) return "";
+  const sections = guide
+    .map((g) => {
+      const parts = [`        <h2 class="t-headline-s mt-10 mb-4">${escHtml(g.heading)}</h2>`];
+      for (const p of g.paragraphs) {
+        parts.push(`        <p class="t-body-l text-on-surface-variant mb-4">${escHtml(p)}</p>`);
+      }
+      if (Array.isArray(g.bullets) && g.bullets.length) {
+        // Inline list-style: Tailwind preflight resets ul markers and the committed
+        // landing/tailwind.css has no list-disc/pl-6 (rebuilding it forces a BUILD_VERSION bump).
+        parts.push(`        <ul class="t-body-l text-on-surface-variant mb-4 space-y-2" style="list-style:disc;padding-left:1.5rem">`);
+        for (const b of g.bullets) parts.push(`          <li>${escHtml(b)}</li>`);
+        parts.push(`        </ul>`);
+      }
+      return parts.join("\n");
+    })
+    .join("\n");
+  return `\n\n      <section class="mt-10" aria-label="Guide">\n${sections}\n      </section>`;
+}
+
 // ── Detail page ──────────────────────────────────────────────────────────────
 function renderDetail(cl, byKey, loc = "en") {
   const ui = UI[loc];
   const d = locData(cl, loc);                       // localized content fields
   const cat = catLoc(CATEGORIES[cl.category], loc); // localized category name (breadcrumb)
   const url = detailUrl(cl.category, cl.slug, loc);
-  const { published, modified } = checklistDates(cl);
+  const { published, modified } = checklistDates(cl, loc);
   const crumbs = buildBreadcrumb(
     [
       { name: ui.crumbHome, url: homeUrl },
@@ -575,6 +601,8 @@ function renderDetail(cl, byKey, loc = "en") {
   );
   const list = buildItems(d.items, !!cl.ordered, d.title, `${url}#checklist`);
   const faq = buildFaq(d.faq);
+  // Guide is per-locale on purpose: a hi page never falls back to the English guide.
+  const guideHtml = buildGuide(loc === "en" ? cl.guide : cl.hi?.guide);
 
   // Related cards — resolve slugs (same-cat "slug" or cross-cat "cat/slug").
   // A related target links to its OWN locale twin when it has one, else falls back
@@ -615,6 +643,7 @@ function renderDetail(cl, byKey, loc = "en") {
     count: cl.items.length,
     listOpen: list.listOpen,
     listClose: list.listClose,
+    guide: guideHtml,
     items: list.rows,
     cta,
     related: relatedCards,
@@ -680,7 +709,7 @@ function renderHub(catKey, children, loc = "en") {
   const url = hubUrl(catKey, loc);
   // Hub freshness = the newest child's dateModified (honest: the hub changed when its
   // most-recently-edited checklist did). Falls back to the dataset date.
-  const modified = children.map((c) => checklistDates(c).modified).sort().pop() || DATASET_PUBLISHED;
+  const modified = children.map((c) => checklistDates(c, loc).modified).sort().pop() || DATASET_PUBLISHED;
   const crumbs = buildBreadcrumb(
     [
       { name: ui.crumbHome, url: homeUrl },
@@ -905,6 +934,20 @@ function writeSeed(cats, catKeys) {
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
+// Fail loud on a malformed optional `guide` (non-empty array of
+// { heading: string, paragraphs: string[], bullets?: string[] }).
+function validateGuide(guide, where) {
+  const isStr = (s) => typeof s === "string" && s.trim() !== "";
+  const isStrArr = (a) => Array.isArray(a) && a.length > 0 && a.every(isStr);
+  if (!Array.isArray(guide) || guide.length === 0) throw new Error(`${where} must be a non-empty array`);
+  guide.forEach((g, i) => {
+    if (g == null || typeof g !== "object" || Array.isArray(g)) throw new Error(`${where}[${i}] must be an object`);
+    if (!isStr(g.heading)) throw new Error(`${where}[${i}].heading must be a non-empty string`);
+    if (!isStrArr(g.paragraphs)) throw new Error(`${where}[${i}].paragraphs must be a non-empty array of non-empty strings`);
+    if (g.bullets != null && !isStrArr(g.bullets)) throw new Error(`${where}[${i}].bullets must be a non-empty array of non-empty strings`);
+  });
+}
+
 function main() {
   const files = readdirSync(DATA_DIR).filter((f) => f.endsWith(".json") && !f.startsWith("_"));
   const checklists = files.map((f) => {
@@ -915,6 +958,8 @@ function main() {
     }
     if (!CATEGORIES[cl.category]) throw new Error(`${f}: unknown category "${cl.category}" (add it to CATEGORIES)`);
     if (!Array.isArray(cl.items) || cl.items.length < 1) throw new Error(`${f}: items must be a non-empty array`);
+    if (cl.guide != null) validateGuide(cl.guide, `${f}: guide`);
+    if (cl.hi?.guide != null) validateGuide(cl.hi.guide, `${f}: hi.guide`);
     return cl;
   });
 
@@ -932,6 +977,7 @@ function main() {
   // block. Sitemap entries pair en↔hi via a shared `alt` map (reciprocal hreflang).
   const catKeys = Object.keys(CATEGORIES).filter((k) => cats[k]?.length);
   const details = [];   // en detail results (drives site freshness)
+  const hiDetails = []; // hi detail results (drives hi index freshness)
   const countByCat = {};
   const sitemapPages = [];
   let hiDetailCount = 0, hiHubCount = 0;
@@ -953,6 +999,7 @@ function main() {
       sitemapPages.push({ url: alt.en, lastmod: enRes.lastmod, changefreq: "monthly", priority: "0.6", alt });
       if (clHasLoc(cl, "hi")) {
         const hiRes = renderDetail(cl, byKey, "hi");
+        hiDetails.push(hiRes);
         sitemapPages.push({ url: alt.hi, lastmod: hiRes.lastmod, changefreq: "monthly", priority: "0.6", alt });
         hiDetailCount++;
       }
@@ -972,13 +1019,14 @@ function main() {
   const siteModified = details.map((d) => d.lastmod).sort().pop() || DATASET_PUBLISHED;
   const hiCatKeys = catKeys.filter((k) => catHasLoc(CATEGORIES[k], "hi"));
   const hiIndexExists = hiCatKeys.length > 0;
+  const hiSiteModified = hiDetails.map((d) => d.lastmod).sort().pop() || DATASET_PUBLISHED;
 
   const enIndex = renderIndex(catKeys, countByCat, siteModified, "en", hiIndexExists);
   const indexAlt = { en: indexUrl("en"), hi: hiIndexExists ? indexUrl("hi") : null };
   sitemapPages.push({ url: indexAlt.en, lastmod: enIndex.lastmod, changefreq: "weekly", priority: "0.9", alt: indexAlt });
   if (hiIndexExists) {
     // hi index lists ONLY categories that have a hi twin (no thin/empty hi hubs).
-    const hiIndex = renderIndex(hiCatKeys, countByCat, siteModified, "hi", hiIndexExists);
+    const hiIndex = renderIndex(hiCatKeys, countByCat, hiSiteModified, "hi", hiIndexExists);
     sitemapPages.push({ url: indexAlt.hi, lastmod: hiIndex.lastmod, changefreq: "weekly", priority: "0.9", alt: indexAlt });
   }
 

@@ -34,6 +34,45 @@
     { "q": "How early should I get to the airport for an international flight?", "a": "Aim for 3 hours before departure. International check-in, security, and passport control take longer than domestic, and many airlines close international check-in 60-90 minutes before the flight." },
     { "q": "Can I bring a power bank on a plane?", "a": "Yes, but only in your carry-on — lithium batteries are banned from checked luggage. Most airlines allow power banks up to 100Wh without approval; larger ones need airline permission." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Document checks that catch people out",
+      "paragraphs": [
+        "The six-month passport rule is the best known, but the details vary. Some countries count from your arrival date, others from your planned departure. Schengen countries require at least three months of validity beyond the date you leave the area and a passport issued within the last ten years, and some countries require one or two blank pages."
+      ],
+      "bullets": [
+        "The name on your ticket must match your passport exactly.",
+        "Check the rules for every country you connect through. Some require a transit visa or electronic authorization even if you never leave the airport; the United States has no airside transit, so you need an ESTA or visa just to change planes there.",
+        "Children travelling with one parent or with other adults may be asked for a signed consent letter from the absent parent.",
+        "If you renewed your passport after booking, update the number in the booking and in any ETA or visa, since these are tied to the passport.",
+        "For current rules, use the destination's official government or embassy site or your airline's document checker, not forum posts."
+      ]
+    },
+    {
+      "heading": "Carry-on rules that change at a connection",
+      "paragraphs": [
+        "Security rules are set by each airport and country. Some airports have scanners that allow larger liquid containers, but when you change planes you are screened again under the next airport's rules. Pack to the 100 ml limit unless every airport on your route allows more.",
+        "Duty-free liquids bought before a connection can be confiscated at the next security check unless they stay in a sealed tamper-evident bag with the receipt inside. Leave the bag sealed until your final destination.",
+        "Power banks above 100 Wh need airline approval, and a growing number of airlines restrict using or charging power banks during the flight, so check your airline's current rule. Some medicines that are legal at home, including certain painkillers, sleeping pills and ADHD medications, are controlled elsewhere; check the destination embassy's guidance before you fly."
+      ]
+    },
+    {
+      "heading": "Working back from departure time",
+      "paragraphs": [
+        "Online check-in usually opens 24 to 48 hours before departure, and on international flights it asks for passport details and checks your documents. Do it as soon as it opens: a problem with a visa or ETA shows up there rather than at the desk, while there is still time to fix it.",
+        "Find out the bag-drop deadline as well as the check-in deadline; it can be earlier than you expect. Check the flight status before leaving home and add time for traffic or a train to the airport.",
+        "If a connection is on separate tickets, leave a much longer layover. On a single ticket the airline normally rebooks you if the first flight is late; on separate tickets a missed connection is your problem."
+      ]
+    },
+    {
+      "heading": "On board and after landing",
+      "paragraphs": [
+        "On flights longer than about four hours, walk the aisle every hour or two, drink water and flex your ankles while seated. Sitting still for long periods raises the risk of blood clots; if you have risk factors, ask your doctor whether compression socks make sense. To ease jet lag, switch meal and sleep times to the destination once you board, and get daylight on your first day.",
+        "Keep the address of your first night's accommodation on your phone and on paper, since arrival cards and immigration officers often ask for it. Declare any food you carry: countries such as Australia, New Zealand and the United States fine undeclared food even when the item itself would have been allowed."
+      ]
+    }
+  ],
   "related": ["5-day-paris-packing-list", "weekend-trip-packing-list", "beach-vacation-packing-list", "business-trip-checklist"],
   "hi": {
     "title": "अंतरराष्ट्रीय उड़ान चेकलिस्ट",

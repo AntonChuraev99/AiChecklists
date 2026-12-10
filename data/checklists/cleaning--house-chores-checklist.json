@@ -35,6 +35,51 @@
     { "q": "What chores should be done weekly?", "a": "The weekly core is changing bed sheets, vacuuming and mopping all floors, cleaning the bathroom top to bottom, dusting surfaces, wiping kitchen appliances, doing the laundry, and emptying the bins. Keeping up with daily tidying makes these go much faster." },
     { "q": "How often should you do each household chore?", "a": "Dishes, surfaces, and tidying are daily. Sheets, floors, the bathroom, dusting, and laundry are weekly. Deeper jobs — the oven, descaling, windows, under the furniture, and washing-machine maintenance — are monthly. Splitting chores this way keeps any single job from becoming a big one." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Turning the list into a schedule that sticks",
+      "paragraphs": [
+        "A chore list without days attached tends to collapse into one long weekend clean-up. Give each weekly job a fixed day, and spread the monthly jobs across the four weeks of the month: the oven in week one, descaling in week two, windows in week three, under the furniture in week four. No single weekend then carries all the deep cleaning.",
+        "Do jobs in an order that avoids redoing them. Work top to bottom and dry to wet: dust shelves before vacuuming, because dust falls to the floor, and vacuum before mopping, because a wet mop turns loose crumbs and hair into streaks. Clean the bathroom before you do the floors on the same day.",
+        "Some households prefer short daily blocks of fifteen to twenty minutes; others prefer one longer session. Either works if the day and time are fixed. The schedule fails when a job has no slot."
+      ]
+    },
+    {
+      "heading": "Sharing the work so it stays fair",
+      "paragraphs": [
+        "Give each person whole jobs from start to finish rather than single steps. 'Laundry' should mean washing, drying, folding, and putting away. When one person washes and another folds, clothes sit in the machine or the basket waiting for the handover.",
+        "Count the planning work as a chore with an owner: noticing that supplies are low, booking repairs, and remembering the monthly jobs. That is the work that usually stays invisible and lands on one person. Rotate the least popular jobs monthly, and review the split after the first month, once everyone knows how long each job really takes."
+      ],
+      "bullets": [
+        "Young children: put toys away, match socks, help feed pets",
+        "Older children: empty the dishwasher, set the table, take bins out",
+        "Teenagers: their own laundry, vacuuming, cleaning the bathroom sink",
+        "Adults: the jobs that need chemicals, appliances, or tools"
+      ]
+    },
+    {
+      "heading": "Adjusting frequencies for your household",
+      "paragraphs": [
+        "The daily, weekly, and monthly split is a starting point. Adjust it to the factors that actually create dirt in your home. The list can be tailored this way and ticked off in the Gisti app."
+      ],
+      "bullets": [
+        "Pets: vacuum two or three times a week while they shed, and wash their bedding more often than monthly",
+        "Hard water: descale the kettle every couple of weeks rather than monthly",
+        "Dust allergies: wash bedding weekly on a hot wash, 60°C where the care label allows",
+        "Toddlers: sweep the kitchen floor daily after meals",
+        "Humid climate or a bathroom without a window: check the shower and window seals for mould weekly",
+        "One person in a small flat: several weekly jobs can safely move to every two weeks"
+      ]
+    },
+    {
+      "heading": "Habits that make chores take longer than they should",
+      "paragraphs": [
+        "Spraying a disinfectant and wiping it straight off removes dirt but may not disinfect. Most products state a contact time on the label, so spray, do another job, and come back. Using more detergent than the dose leaves a residue on clothes and dishes that attracts dirt again.",
+        "Never mix bleach with ammonia-based or acidic cleaners such as some limescale removers; the combination releases toxic gas. Keep one caddy of supplies in the kitchen and one in the bathroom so you don't spend half the job fetching things. After the monthly washing-machine cycle, wipe the door seal and leave the door ajar so it can dry, which stops the musty smell coming back."
+      ]
+    }
+  ],
   "related": ["daily-cleaning-checklist", "spring-cleaning-checklist", "deep-cleaning-checklist"],
   "hi": {
     "title": "हाउस चोर्स चेकलिस्ट",

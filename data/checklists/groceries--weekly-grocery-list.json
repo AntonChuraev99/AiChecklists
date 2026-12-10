@@ -37,6 +37,45 @@
     { "q": "What are the basics everyone should buy at the grocery store?", "a": "A balanced weekly staple list usually includes fresh produce, a couple of proteins like chicken and eggs, dairy or an alternative, a grain such as rice or pasta, bread, and some frozen vegetables. Keep canned beans, tomatoes, and cooking oil on hand too — they turn those basics into full meals." },
     { "q": "How do I keep my grocery bill down?", "a": "Shop from a list built around a meal plan so you buy only what you'll use, and lean on cheaper proteins like eggs, beans, and lentils. Buy frozen vegetables to cut waste, choose store brands for staples, and avoid shopping hungry — impulse buys are where budgets slip." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Plan four or five dinners, not seven",
+      "paragraphs": [
+        "A full seven-day plan rarely survives the week: someone eats out, a day runs late, leftovers stretch further than expected. Planning four or five dinners and leaving the other nights to leftovers, eggs, pasta or the freezer is easier to stick to and leaves less food to throw away.",
+        "Order the week by how fast ingredients spoil. Cook fish, salad and soft herbs in the first two or three days, and save sturdy vegetables like carrots, cabbage and potatoes, plus canned and frozen food, for the end. Raw chicken and minced meat keep only a day or two in the fridge, so freeze what you will not cook by then and move it to the fridge the night before you need it.",
+        "Pick at least one meal that produces a second: a tray of roast chicken becomes wraps the next day, and a big pot of chilli or lentils freezes in portions."
+      ]
+    },
+    {
+      "heading": "Storing produce so it lasts until the next shop",
+      "paragraphs": [
+        "Much of what a household throws away is produce that spoiled before it was used. A few storage habits keep it going until the next shop."
+      ],
+      "bullets": [
+        "Keep bananas apart from other fruit. They release ethylene gas, which speeds up ripening of anything nearby.",
+        "Buy bananas, avocados and pears at mixed ripeness, so some are ready now and some later in the week.",
+        "Wash berries and salad leaves just before eating, not when you unpack them. A paper towel in a box of leaves absorbs moisture.",
+        "Stand parsley, coriander and similar herbs in a glass of water in the fridge.",
+        "Freeze half a loaf on the day you buy it if it will not be finished within a few days, and toast slices straight from frozen.",
+        "Keep tomatoes at room temperature unless they are fully ripe and need a few extra days."
+      ]
+    },
+    {
+      "heading": "Scaling quantities to your household",
+      "paragraphs": [
+        "Most overbuying comes from shopping by habit rather than by portion. Common planning figures per adult per meal are about 110 to 170 g (4 to 6 oz) of raw meat or fish, 75 to 100 g of dry pasta, and about 75 g of uncooked rice. Young children usually eat around half an adult portion. Multiply by the number of meals in your plan, not by the number of days.",
+        "For staples like milk, eggs, bread and yogurt, note for two or three weeks how many days a pack lasts. After that you can buy the right amount without guessing and know which items are worth buying in larger packs."
+      ]
+    },
+    {
+      "heading": "Keeping the list running between trips",
+      "paragraphs": [
+        "A good weekly list is built during the week, not five minutes before you leave. Add an item the moment you open the last pack, and use one simple rule for staples you cannot run out of, such as oil, rice or coffee: when you open one, put the next on the list.",
+        "Before you go, check the fridge, freezer and cupboards against the list and cross off what you already have. In the store, compare the unit price per kilogram or litre on the shelf label rather than the package price, since a bigger pack is not always cheaper. You can keep this list in Gisti, tick items off as they go in the basket and reuse it next week."
+      ]
+    }
+  ],
   "related": ["pantry-staples-checklist", "healthy-grocery-list", "meal-plan-shopping-list", "party-grocery-list"],
   "hi": {
     "title": "साप्ताहिक ग्रोसरी लिस्ट",

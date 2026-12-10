@@ -31,6 +31,53 @@
     { "q": "What is the best way to revise for an exam?", "a": "Active recall and past papers are the two most effective methods. Instead of re-reading notes, close the book and write or say what you remember, then check. Do past papers under timed conditions to practice the pressure, and re-revise every question you lost marks on. Re-reading feels productive but rarely holds up under exam stress." },
     { "q": "Should I study the night before an exam?", "a": "Do only light review the night before — skim your summaries and stop by early evening. Learning brand-new material at the last minute adds stress without much payoff, and sleep is what consolidates everything you have already revised. A full night's rest, a good breakfast, and arriving early will help more than one extra hour of cramming." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Compressing the plan when you have less than two weeks",
+      "paragraphs": [
+        "The two-week timeline shrinks well if you cut the right steps. Keep the topic audit and at least one timed paper, because those tell you where marks are being lost. Drop the untimed first paper and skip flashcards for topics you already rated strong.",
+        "With five days left, a workable order is: day one, audit topics and sit a timed paper; days two and three, recall sessions on the weakest topics that paper exposed; day four, a second timed paper and corrections; day five, light review and an early night."
+      ],
+      "bullets": [
+        "Several exams in the same fortnight: rotate subjects every day instead of giving each one a block of days, or the last exam gets material you last touched two weeks earlier.",
+        "Exams on consecutive days: finish the main revision for all of them before the first one starts, because between exams there is only time for light review.",
+        "Open-book exams still need recall practice. You will not have time to look up everything, so know where each topic sits in your notes and tab the pages."
+      ]
+    },
+    {
+      "heading": "Getting the most out of past papers",
+      "paragraphs": [
+        "Past papers are limited, so ration them. Use older papers early, one topic or section at a time, and save the two most recent full papers for timed runs closer to the exam. Before you start, check that each paper matches the current syllabus; older papers can include topics that were removed or miss ones that were added.",
+        "When you mark a paper, write down why each lost mark was lost. The reason decides the fix: a gap in knowledge goes back into recall sessions, while misreading the question or running out of time is fixed by more timed practice, not more reading."
+      ],
+      "bullets": [
+        "Work out a time budget per mark: divide the exam minutes by the total marks. A 90-minute paper worth 60 marks gives 1.5 minutes per mark, so a 6-mark question deserves about 9 minutes.",
+        "Read the examiner reports if your exam board publishes them. They describe the mistakes that cost candidates marks on each question.",
+        "Keep one running error log across all papers. Topics that appear in it twice are your final-week priorities."
+      ]
+    },
+    {
+      "heading": "Making active recall work",
+      "paragraphs": [
+        "Recall feels harder and slower than re-reading, and that effort is the point: pulling information out of memory is what strengthens it. The discomfort is a sign the method is working, not a sign you are bad at the topic.",
+        "A simple version is the blank-page method. Write a topic heading, spend ten minutes writing everything you remember, then check against your notes and add what you missed in a different colour. The second colour shows your gaps at a glance and tells you what to test next time.",
+        "For maths and science, recall means solving problems with the worked example covered. For flashcards, put one fact per card and phrase the front as a question. Sort cards into known and not-known piles and review the not-known pile more often."
+      ]
+    },
+    {
+      "heading": "Exam-day details that catch people out",
+      "paragraphs": [
+        "Rules on calculators, pencil cases, water bottles and watches differ between schools and exam boards. Check the current rules with your school or exam board a few days ahead, not on the morning, so you have time to replace a banned calculator or buy a clear pencil case."
+      ],
+      "bullets": [
+        "Eat a breakfast you normally eat. Exam morning is not the time to try something new.",
+        "If a question blanks you, mark it, move on, and come back after the rest. Answers often surface once you are calmer.",
+        "Leave the last five to ten minutes to check answers, units, and that every question has been attempted.",
+        "If another exam follows, skip the post-mortem with friends and switch straight to the next subject."
+      ]
+    }
+  ],
   "related": ["study-plan-checklist", "thesis-writing-checklist", "back-to-school-supplies-checklist", "college-packing-checklist"],
   "hi": {
     "title": "परीक्षा तैयारी चेकलिस्ट",
