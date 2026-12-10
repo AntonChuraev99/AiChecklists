@@ -1,11 +1,12 @@
 # Solutions Index — Checklists
 
-_Last updated: 2026-11-26_
+_Last updated: 2026-12-10_
 
-Быстрый поиск по 95 накопленным решениям. Для полного контента — открой файл по ссылке.
+Быстрый поиск по 98 накопленным решениям. Для полного контента — открой файл по ссылке.
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-10 | feature | seo, indexing, crawled-not-indexed, search-console, gallery, guide, dateModified | [SEO gallery: optional `guide` field against «Crawled – currently not indexed»](seo-gallery-guide-field-crawled-not-indexed-2026-12-10.md) |
 | 2026-12-02 | analytics | retention, amplitude, _active, session_start, screen_view, inactive-events, phantom-session, benchmark | [Real retention: return = a foreground event, not `_active`](analytics/retention-measurement-real-return-event-2026-12-02.md) |
 | 2026-11-27 | feature | appfunctions, android-mcp, AppFunctionService, ToolCallDispatcher, connected-apps, gemini | [AppFunctions (Android MCP): операции с чек-листами для Gemini через ToolCallDispatcher](appfunctions-android-mcp-2026-11-27.md) |
 | 2026-11-26 | decision | paywall, credits, out-of-credits-banner, OutOfCreditsBannerState, emitInsufficientCredits, daily-limit, http-402 | [Credits are the only AI gate; an empty wallet is a banner above the chat input](../decisions/2026-11-26-credits-only-ai-gate-and-out-of-credits-banner.md) |

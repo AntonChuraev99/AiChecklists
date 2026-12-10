@@ -31,6 +31,52 @@
     { "q": "What order should I write a research paper in?", "a": "Outline first, then write the body of the argument, because it's easier to introduce and conclude a paper once you know what it actually says. Draft quickly without polishing, cite as you go, then add the introduction and conclusion. Save formatting, proofreading, and the plagiarism check for the end." },
     { "q": "What's the difference between a research paper and a thesis?", "a": "A research paper is usually a course assignment — a focused argument backed by sources, often written over a few weeks. A thesis is a much longer, original project tied to a degree, with a supervisor, a formal proposal, and often original data or methodology. This checklist is for the paper; for the longer project, see the thesis writing checklist." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Narrowing a topic to fit the word count",
+      "paragraphs": [
+        "A topic becomes a research question when you limit it along one or two dimensions: a time period, a place, a population, a single case, or one mechanism. Social media and mental health is a topic. Whether daily social media use is linked to sleep quality among first-year university students is a question a course paper can answer.",
+        "A quick test is to search your library database for the question. If you find several sources that address it directly, the scope is workable. If you find nothing, it may be too narrow or too new for a paper that relies on published work. If you find thousands with no obvious angle, narrow further. As a rough guide, a short paper of a few thousand words has room for one main claim and two or three supporting points, not a survey of the whole field."
+      ]
+    },
+    {
+      "heading": "Finding and judging sources efficiently",
+      "paragraphs": [
+        "Start in your library's databases or Google Scholar rather than a general web search. A recent review article is the fastest entry point: its reference list leads back to the key studies, and the cited-by link shows newer work that builds on it.",
+        "You do not need to read every source in full. Read the abstract, the conclusion, and the figures or tables first, and only read the whole thing if it directly supports or challenges your thesis."
+      ],
+      "bullets": [
+        "Check whether the source is peer-reviewed, and whether its date matters for a fast-moving topic.",
+        "If a source reports a claim from another study, find and cite the original where you can.",
+        "Write the page number next to every quote or close paraphrase when you take the note, not later.",
+        "Store sources in a reference manager such as Zotero, or whichever one your library supports, so citations and the bibliography can be generated in your required style."
+      ]
+    },
+    {
+      "heading": "Citation and plagiarism traps",
+      "paragraphs": [
+        "The most common problem is patchwriting: a paraphrase that keeps the original sentence structure and swaps in synonyms. Many academic integrity policies treat it as plagiarism even when the source is cited. To avoid it, read the passage, close the source, write the idea from memory in your own structure, then check that you have not drifted into the original wording.",
+        "Common knowledge does not need a citation, but specific figures, study findings, and another author's argument or interpretation do. Reusing your own earlier assignment usually needs the instructor's permission. Rules on AI writing tools vary by course and institution, so check the syllabus and disclose use if it is required.",
+        "Citation generators save time but make predictable errors: wrong capitalisation of titles, missing page ranges, garbled author names, and missing DOIs. Check every entry against your style guide before you submit."
+      ]
+    },
+    {
+      "heading": "Working backward from the due date",
+      "paragraphs": [
+        "Plan the paper from the deadline back, and aim to finish the first draft with at least a third of the time remaining, since revision and citation checks always take longer than expected. For a three-week assignment, one workable split is shown below.",
+        "If you only have a week, merge steps rather than skipping revision: settle the question and find sources on days one and two, outline and draft over the next three days, and keep the last two days for revising, citations, and proofreading."
+      ],
+      "bullets": [
+        "Days 1 to 3: read the brief, choose and narrow the topic, do background reading.",
+        "Days 4 to 8: gather and note sources.",
+        "Day 9: write the thesis and outline, and ask your instructor for feedback on the question if office hours allow.",
+        "Days 10 to 14: draft the body, then the introduction and conclusion.",
+        "Days 15 to 19: revise, format citations, and proofread.",
+        "Days 20 and 21: submit, with a spare day for problems."
+      ]
+    }
+  ],
   "related": ["thesis-writing-checklist", "online-course-checklist", "study-plan-checklist", "exam-prep-checklist"],
   "hi": {
     "title": "रिसर्च पेपर चेकलिस्ट",

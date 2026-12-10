@@ -31,6 +31,44 @@
     { "q": "Should I do cardio or weights first?", "a": "Do whichever matches your main goal first, while you're fresh. If strength or muscle is the priority, lift first and save cardio for the end or a separate day. If endurance is the goal, run first. A short easy cardio warm-up before lifting is fine either way — that's different from a hard cardio session." },
     { "q": "In what order should I do gym exercises?", "a": "Warm up first, then do your biggest compound lifts — squats, deadlifts, presses, rows — while you have the most energy and focus. Move to smaller isolation and accessory work after, and finish with core and a cool-down. Training the heaviest, most technical movements early protects your form and lowers injury risk." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Choosing sets, reps and weight for your goal",
+      "paragraphs": [
+        "The exact rep count matters less than how hard the sets are. Most working sets should end with one to three reps in reserve: you could do a couple more with good form, but not many. Then pick the rep range that matches your goal."
+      ],
+      "bullets": [
+        "Strength: 3 to 6 reps on the main compound lifts. Resting longer than two minutes between these heavy sets is fine.",
+        "Muscle size: roughly 6 to 15 reps; anywhere in that range works when sets are taken close to failure.",
+        "Muscular endurance: 15 reps or more with short rests.",
+        "Beginners: 2 to 3 sets of 8 to 12 reps on 5 or 6 exercises is enough for steady progress for months.",
+        "Progression: when you hit the top of your rep range on every set with clean form, add the smallest weight increment available next session. Lower-body lifts usually take bigger jumps than upper-body ones."
+      ]
+    },
+    {
+      "heading": "Ramping up to your first heavy lift",
+      "paragraphs": [
+        "The general warm-up raises your heart rate, but it does not prepare you for a heavy squat or bench press. Before the first compound lift, do a few lighter sets of the same exercise, with fewer reps as the weight climbs. For example: a light weight or the empty bar for 8 to 10 reps, then about 50 percent of your working weight for 5, about 70 percent for 3, and about 85 percent for 1 or 2.",
+        "These sets rehearse the movement and show early if something feels off, such as a stiff hip or a twinge in a shoulder. Keep them easy and do not count them as working sets. Later exercises usually need only one light set, because the muscles are already warm."
+      ]
+    },
+    {
+      "heading": "Adapting the session to time, crowds and energy",
+      "paragraphs": [
+        "With only 30 minutes, keep the warm-up and the first compound lift, then pair the remaining exercises as supersets: a push followed by a pull, or an upper-body move followed by a lower-body one, resting after each pair. The order stays the same; only the rest shrinks.",
+        "In a busy gym, choose one substitute for each main lift before you start: dumbbell bench press for barbell bench, goblet squat or leg press for back squat, cable or dumbbell rows for barbell rows.",
+        "On a low-energy day, keep the planned weights and drop a set from each exercise rather than grinding through with poor form. Muscle burn and fatigue are normal; sharp pain, joint pain or pain that changes how you move means stop that exercise. For a full-body plan like this one, two or three sessions a week with at least a day of rest between them gives each muscle group time to recover."
+      ]
+    },
+    {
+      "heading": "What to record in your training log",
+      "paragraphs": [
+        "A useful log answers one question at the start of the next session: what should I lift today? Record the exercise, the weight and the reps for each set, plus a short note on the last set, such as 'two reps left' or 'form slipped on rep 8'. Note anything that affected the session, like poor sleep or a skipped meal.",
+        "Review the log every four weeks. If a lift has not moved for two or three weeks, check sleep and food first, then try a different rep range or a lighter week with fewer sets before pushing again."
+      ]
+    }
+  ],
   "related": ["home-workout-checklist", "gym-bag-checklist", "meal-prep-checklist", "running-prep-checklist"],
   "hi": {
     "title": "जिम वर्कआउट चेकलिस्ट",

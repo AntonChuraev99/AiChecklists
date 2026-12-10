@@ -33,6 +33,49 @@
     { "q": "Do I need a power adapter in France?", "a": "Yes. France uses Type C and Type E plugs at 230V. If your devices have US or UK plugs, bring a universal travel adapter. Most modern phone and laptop chargers already handle 230V, so you only need the plug-shape adapter, not a voltage converter." },
     { "q": "How much should I pack for 5 days in Paris?", "a": "Pack for about 3 days and plan one laundry wash or sink-rinse. Five layerable tops, two bottoms, one light jacket, and one pair of broken-in walking shoes cover a 5-day city break without overpacking." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Adjusting the clothing for the season",
+      "paragraphs": [
+        "The core list works year-round, but the clothing half needs a few swaps depending on when you go. Check the forecast three or four days before you leave, then adjust. Wear your bulkiest layer and shoes on the flight to free up space in the case."
+      ],
+      "bullets": [
+        "June to August: breathable fabrics, a sun hat and sunscreen. Heatwaves happen, and many older hotels, apartments and Metro trains have no air conditioning.",
+        "November to February: a warm waterproof coat, scarf, gloves and shoes that keep water out. The cold is damp rather than extreme, and it gets through thin fabrics.",
+        "March to May and September to October: add one warm mid-layer such as a fine-knit sweater. Evenings can be much cooler than the afternoon, and showers come and go.",
+        "Any season: one smarter outfit if you have a dinner reservation somewhere formal."
+      ]
+    },
+    {
+      "heading": "Planning for stairs, bag checks and long walking days",
+      "paragraphs": [
+        "A sightseeing day in Paris covers a lot of ground on foot, and the Metro adds more: many stations have long corridors and stairs, and most have no lift. That is the main argument for a cabin-size case or a backpack rather than a large wheeled suitcase.",
+        "If space allows, bring two pairs of walking shoes and alternate them so each pair dries out and rubs in different places. Add blister plasters to the first-aid kit.",
+        "Major museums and monuments run security checks at the entrance and can refuse large bags. On your departure day, leave luggage at the hotel or a luggage storage service instead of taking it sightseeing."
+      ]
+    },
+    {
+      "heading": "Booking tickets and paying for things",
+      "paragraphs": [
+        "Book the time-sensitive things first. The Eiffel Tower summit and the Louvre both run on timed entry slots, and popular times go early in busy months. The Paris Museum Pass covers many museums and monuments but not the Eiffel Tower, and some sites still ask pass holders to reserve a slot. It usually pays off only if you plan several paid museums on consecutive days; for two or three visits, single tickets tend to be cheaper. Free-entry rules for young visitors vary by museum, so check each official site.",
+        "Contactless cards are accepted almost everywhere. When a terminal offers to charge you in your home currency, choose euros: the rate offered at the till is usually worse than your card's own. Keep a few coins for market stalls and the paid toilets in some stations. Paris has been moving away from paper Metro tickets, so check the RATP website for the current fare options before you go."
+      ]
+    },
+    {
+      "heading": "Avoiding pickpockets and common scams",
+      "paragraphs": [
+        "Theft in Paris is mostly opportunistic and concentrated in predictable places: the RER B train from Charles de Gaulle airport, crowded central Metro lines, and the areas around the Eiffel Tower, Sacré-Cœur and the Louvre. A few habits remove most of the risk."
+      ],
+      "bullets": [
+        "Wear the crossbody bag in front of you, zipped, on public transport and in queues.",
+        "Keep your phone off the edge of café tables and out of back pockets.",
+        "Carry only the card and cash you need for the day and leave the second card at the hotel.",
+        "Walk past anyone with a petition clipboard, a string bracelet to tie on your wrist, or a gold ring they claim you dropped.",
+        "If your passport is lost or stolen, report it to the police and contact your embassy or consulate in Paris for an emergency travel document."
+      ]
+    }
+  ],
   "related": ["weekend-trip-packing-list", "international-flight-checklist", "business-trip-checklist", "beach-vacation-packing-list"],
   "hi": {
     "title": "5-दिन की पेरिस पैकिंग सूची",
