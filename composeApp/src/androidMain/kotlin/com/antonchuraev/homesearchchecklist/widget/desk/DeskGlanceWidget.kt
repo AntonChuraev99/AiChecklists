@@ -175,7 +175,10 @@ suspend fun takeInFlightPendingPin(stateManager: WidgetStateManager, kind: DeskT
     }.logDeskFailure(logger, "pending pin read failed").getOrNull()
 
 /** Where a placed desk widget came from — `widget_added.source` (FEATURE_SPEC §12). */
-enum class DeskWidgetSource(val value: String) { DeskExport("desk_export"), LauncherPicker("launcher_picker") }
+enum class DeskWidgetSource(val value: String) {
+    DeskExport(com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents.Widget.SOURCE_DESK_EXPORT),
+    LauncherPicker(com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents.Widget.SOURCE_LAUNCHER_PICKER),
+}
 
 /** Writes [spec] into the widget's own Glance state. The caller refreshes the widget. */
 suspend fun writeDeskSpec(context: Context, id: GlanceId, spec: DeskExportSpec) {

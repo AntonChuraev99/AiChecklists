@@ -28,11 +28,14 @@ tap_first() { android input tap "$1" --match=first --wait="$WAIT_MS" --device="$
 expect_id() { expect "\"resource-id\":\"$1\"" "${2:-10}"; }
 checked_id() { printf '"resource-id":"%s"[^{}]*"state":\\["CHECKED"\\]' "$1"; }
 
-# Edit Home: open a tile's menu by its options tag. The "<Tile> widget options" content-desc sits on a
-# child node, not on the tagged clickable one, so it cannot be combined into the selector; each kind
-# used here has exactly one tile on the desk (precondition: no other Checklist tile).
+# Edit Home: open a tile's menu by its options tag. Since iteration 17 the tag is per instance,
+# `desk_tile_<kind>_<tileId>_options`; `id=` matches a substring, so the `desk_tile_<kind>_` prefix
+# selects the tile of that kind (no kind name is a prefix of another). The "<Tile> widget options"
+# content-desc sits on a child node, not on the tagged clickable one, so it cannot be combined into the
+# selector; each kind used here has exactly one tile on the desk (precondition: no other Checklist tile).
+tile_options_re() { printf '"resource-id":"desk_tile_%s_[0-9]+_options"' "$1"; }
 tap_tile_options() {
-  tap "id=desk_tile_$1_options"
+  tap "id=desk_tile_$1_"
   expect_text "Remove from Home"
 }
 
@@ -170,9 +173,9 @@ step "Edit Home: remove Week ahead, Undo brings it back"
 tap_tile_options week_ahead
 tap 'text=/^Remove from Home$/'
 expect '"text":"[^"]+ removed"'
-expect_gone '"resource-id":"desk_tile_week_ahead_options"'
+expect_gone "$(tile_options_re week_ahead)"
 tap 'text=/^Undo$/'
-expect_id desk_tile_week_ahead_options
+expect "$(tile_options_re week_ahead)" 10
 
 step "Edit Home: Add widget > Checklist > Grocery List"
 tap 'id=desk_add_widget'

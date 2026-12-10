@@ -213,6 +213,23 @@ class DeskSyncMergeTest {
         assertEquals(7_000L, h.dao.state?.updatedAt, "the local LWW key matches the pushed document")
     }
 
+    /** Iteration 9 carry: a failure that repeats on every fetch/snapshot is one error, not one per retry. */
+    @Test
+    fun sameFailureRepeated_isLoggedAsErrorOnce_aDifferentOneAgain() = runTest {
+        val h = harness()
+        h.dao.seed(listOf(tile(1, "a", "Today", "Large")), pending(100L))
+        h.firestore.fetchFails = true
+
+        repeat(3) { h.repo.reconcileFirstSignIn(uid) }
+        assertEquals(1, h.logger.errors)
+
+        h.firestore.fetchFails = false
+        h.gate.done += uid
+        h.firestore.uploadFails = true
+        h.repo.pushPending(uid)
+        assertEquals(2, h.logger.errors, "a different failure is still reported")
+    }
+
     @Test
     fun unsupportedPlatform_staysLocal_withOneWarning() = runTest {
         val h = harness()

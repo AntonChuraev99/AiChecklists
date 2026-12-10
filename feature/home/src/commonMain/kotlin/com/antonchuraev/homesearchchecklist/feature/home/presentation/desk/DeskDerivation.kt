@@ -61,7 +61,7 @@ fun ChecklistFill.leafItems(checklist: Checklist): List<ChecklistFillItem> {
 }
 
 /** Display title of a list: the system Inbox gets its localized name. */
-fun Checklist.deskTitle(inboxTitle: String): String = if (isInbox) inboxTitle else name
+fun Checklist.deskTitle(inboxTitle: String): String = if (isInbox && inboxTitle.isNotBlank()) inboxTitle else name
 
 /** The pending stream (§4.1): pending leaf items of every live list's DEFAULT fill. */
 fun pendingTasks(lists: List<DeskListData>, inboxTitle: String): List<DeskTask> = lists.flatMap { data ->
@@ -340,6 +340,8 @@ private fun tileContent(
 ): DeskTileContent = when (p.kind) {
     DeskTileKind.Today -> {
         val s = summary(todayRowCapacity(renderSize, input.density))
+        // The same candidates without a capacity: the UI fills the measured height from these.
+        val all = summary(Int.MAX_VALUE)
         DeskTileContent.Ready(
             DeskTileData.Today(
                 heroDay = s.heroDay,
@@ -351,6 +353,7 @@ private fun tileContent(
                 // "Tick the circle" only when there IS a circle to tick (emulator frame 03).
                 showFirstRunHint = !input.firstTickDone && s.rows.isNotEmpty(),
                 overdueCount = s.overdueCount,
+                candidateRows = all.rows.mapIndexed { i, task -> DeskTodayRow(task, overdue = i < all.overdueRowCount) },
             ),
         )
     }

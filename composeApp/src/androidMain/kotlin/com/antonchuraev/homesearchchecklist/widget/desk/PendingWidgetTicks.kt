@@ -74,13 +74,13 @@ object PendingWidgetTickCodec {
 }
 
 /** `surface` value of a launcher tick on `item_checked` / `item_unchecked`. */
-const val SURFACE_WIDGET = "widget"
+const val SURFACE_WIDGET = com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents.Widget.SURFACE_WIDGET
 
 /** [PendingWidgetTick.surfaceKind] of the classic (pre-desk) checklist widget. */
 const val SURFACE_KIND_CHECKLIST_WIDGET = "checklist_widget"
 
 /** Param: when the tick happened on the launcher (epoch ms) — the event itself is sent later. */
-const val PARAM_OCCURRED_AT = "occurred_at_ms"
+const val PARAM_OCCURRED_AT = com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents.Widget.PARAM_OCCURRED_AT
 
 /**
  * Reports queued launcher ticks as the existing `item_checked` / `item_unchecked` events with

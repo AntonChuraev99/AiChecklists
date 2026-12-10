@@ -2163,6 +2163,7 @@
     <string name="desk_msg_home_full">На главной нет места. Сначала уберите виджет.</string>
     <string name="desk_msg_updated_elsewhere">Главная обновлена с другого устройства</string>
     <string name="desk_msg_example_failed">Не удалось создать список. Попробуйте ещё раз.</string>
+    <string name="desk_msg_item_gone">Этот пункт удалён.</string>
     <string name="desk_pin_offer">Вынести «Сегодня» на главный экран телефона?</string>
     <string name="desk_pin_add">Добавить</string>
     <string name="desk_pin_dismiss_a11y">Не сейчас</string>

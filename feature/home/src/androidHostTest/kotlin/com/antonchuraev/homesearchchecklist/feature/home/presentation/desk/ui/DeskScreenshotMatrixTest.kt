@@ -81,6 +81,8 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
         val dpi: String = "xhdpi",
         /** Feed real status/navigation bar insets (Robolectric reports 0 by default). */
         val insets: Boolean = false,
+        /** Also a 48dp (3-button) navigation bar — shows a bottom inset counted twice. */
+        val navBar: Boolean = false,
     ) {
         val fileName: String
             get() = "desk_%02d_%s_%dx%d_fs%d_%s%s%s%s".format(
@@ -125,13 +127,14 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                             activity.window.decorView,
                             WindowInsetsCompat.Builder()
                                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (STATUS_BAR_DP * px).toInt(), 0, 0))
+                                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, if (frame.navBar) (NAV_BAR_DP * px).toInt() else 0))
                                 .build(),
                         )
                     }
                 }
                 // Tile bounds arrive one layout pass after the first frame (menu anchor).
                 composeRule.waitForIdle()
-                if (frame.state == "liveAdded") {
+                if (frame.state == "liveAdded" || frame.state == "liveEditAdded") {
                     // The add lands now: the new tile + its snackbar arrive in one emission.
                     added.value = true
                     composeRule.waitForIdle()
@@ -249,6 +252,13 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
             "live" -> Triple(f.live(density), none, null)
             "liveFree" -> Triple(f.live(density, freeDay = true), none, null)
             "liveAdded" -> Triple(if (added.value) f.liveAdded(density) else f.live(density, withGrocery = false), none, null)
+            "liveEditAdded" -> Triple(
+                (if (added.value) f.liveAdded(density) else f.live(density, withGrocery = false))
+                    .copy(editMode = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry.Overflow)),
+                none,
+                null,
+            )
+            "editSnack" -> Triple(f.editing(f.CaptureId, voice = false).copy(snackbar = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar(opId = 4, kind = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind.Resize, subject = "New checklist from")), none, null)
             "liveEdit" -> Triple(f.live(density).copy(editMode = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry.Overflow)), none, null)
             "snackRemove" -> Triple(f.moved(), none, null)
             "catalog" -> Triple(f.catalog(density), none, null)
@@ -295,6 +305,7 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
         private const val REPORT_DIR = "build/ux-report/desk"
         private const val SCROLL_SWIPES = 6
         private const val STATUS_BAR_DP = 24f
+        private const val NAV_BAR_DP = 48f
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
@@ -361,6 +372,12 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 Frame(++n, "liveAdded", 412, 915, 1.0f, dpi = "420dpi", insets = true),
                 Frame(++n, "liveEdit", 412, 915, 1.0f, dpi = "420dpi", insets = true),
                 Frame(++n, "live", 360, 800, 2.0f, plate = true, scrollEnd = true),
+                Frame(++n, "liveEditAdded", 412, 915, 1.0f, dpi = "420dpi", insets = true),
+                Frame(++n, "liveEdit", 412, 915, 1.0f, scrollEnd = true, dpi = "420dpi", insets = true),
+                Frame(++n, "catalog", 412, 915, 1.0f, scrollEnd = true, dpi = "420dpi", insets = true),
+                Frame(++n, "editSnack", 600, 960, 1.0f, scrollEnd = true, insets = true, navBar = true),
+                Frame(++n, "editSnack", 840, 1000, 1.0f, scrollEnd = true, insets = true, navBar = true),
+                Frame(++n, "live", 412, 915, 1.3f, plate = true, dpi = "420dpi", insets = true),
                 // sheets
                 f("gallery", 412, 915, 1.0f),
                 f("galleryReminder", 360, 800, 1.5f),

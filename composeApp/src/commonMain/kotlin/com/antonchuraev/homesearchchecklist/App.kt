@@ -54,6 +54,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeC
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
@@ -493,6 +494,14 @@ fun App() {
         // cached balance current and shared across web/Android (credits are spent server-side).
         val userCreditsSync: UserCreditsSync = koinInject()
         LaunchedEffect(Unit) { userCreditsSync.start() }
+
+        // Home Deck layout sync (FEATURE_SPEC §5.4) starts with the APP: a sign-in from Settings must
+        // reconcile the desk even if it was never opened, and its RestoredFromAccount Undo is held by
+        // the relay until the desk shows it. Android only (owner decision 13: no desk on the web).
+        if (isWidgetSupported()) {
+            val deskSync: DeskSyncEventRelay = koinInject()
+            LaunchedEffect(deskSync) { deskSync.start() }
+        }
 
         // Telegram reminders (phase 4): device zone → users/{google_uid} and the reminder-channel
         // cache ReminderReceiver reads; re-checked on every foreground (ON_START below).
@@ -3121,24 +3130,26 @@ fun App() {
                 if (checklistCount < WIDGET_PROMO_MIN_CHECKLISTS) return@LaunchedEffect
                 // Never overlap the activation reminder soft-ask (which also drives the notif ask).
                 if (activationReminderTarget != null) return@LaunchedEffect
-                widgetOfferGate.markShown()
-                widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN)
+                // Check-and-mark in one step, shared with the desk's first-tick offer: whichever
+                // trigger claims first shows; the other never fires (FEATURE_SPEC §10.1).
+                if (!widgetOfferGate.tryClaim()) return@LaunchedEffect
+                widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN, WIDGET_PROMO_VARIANT)
                 showWidgetPromo = true
             }
             if (showWidgetPromo && activationReminderTarget == null) {
                 WidgetPromoSheet(
                     onAddWidget = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_ACCEPTED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_ACCEPTED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                         // Hand off to the established widget-instruction flow (no programmatic pin API).
                         showWidgetInstruction = true
                     },
                     onSkip = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                     },
                     onDismiss = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                     },
                 )
@@ -3257,6 +3268,10 @@ internal fun chatSurfaceFor(
  * the post-first-checklist activation reminder, so the two retention prompts never stack.
  */
 private const val WIDGET_PROMO_MIN_CHECKLISTS = 2
+
+/** `variant` of this trigger's widget_promo_* events — one funnel with the desk's offer (§10.1). */
+private val WIDGET_PROMO_VARIANT: Map<String, Any> =
+    mapOf(AnalyticsEvents.Widget.PARAM_VARIANT to AnalyticsEvents.Widget.VARIANT_SECOND_CHECKLIST)
 
 /** Analytics `surface` of a voice call started from the Ask pill (and `source` of "Ask in chat" from it). */
 private const val VOICE_CALL_SURFACE_PILL = "pill_call"

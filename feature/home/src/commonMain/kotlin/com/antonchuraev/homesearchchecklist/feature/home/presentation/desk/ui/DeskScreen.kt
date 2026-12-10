@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,8 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.testTag
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -172,8 +169,9 @@ fun DeskScreen(
 /**
  * Fully stateless desk — previews and screenshot tests drive [local] directly.
  *
- * @param highlightItemId the own item of desk-new, tinted `primaryContainer` for 2 s (not in the
- *   contract yet — CONTRACT_GAPS).
+ * @param nowMillis the fallback clock (Loading / Error, previews): a Content state's own
+ *   [DeskScreenState.Content.nowMillis] wins when set.
+ * @param highlightItemId preview override of [DeskScreenState.Content.highlightItemId].
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -202,13 +200,14 @@ fun DeskContent(
     val editMode = content?.editMode
     val editing = editMode != null
     val env = DeskTileEnv(
-        nowMillis = nowMillis,
+        // The tiles were derived at the state's clock; countdowns read the same one (contract).
+        nowMillis = content?.nowMillis?.takeIf { it > 0L } ?: nowMillis,
         timeZone = timeZone,
         density = density,
         onIntent = onIntent,
         actions = actions,
         skeletonDelayMillis = skeletonDelayMillis,
-        highlightItemId = highlightItemId,
+        highlightItemId = content?.highlightItemId ?: highlightItemId,
     )
     val openGallery = { onLocalChange(local.copy(galleryOpen = true, menuTileId = null)) }
 
@@ -217,8 +216,12 @@ fun DeskContent(
     val tileBounds = remember { mutableStateMapOf<Long, Rect>() }
     // The same, NOT clipped to the scroll viewport: where a tile below the fold really is (reveal).
     val tileExtents = remember { mutableStateMapOf<Long, Rect>() }
+    // The scroll viewport in the root box's coordinates (below the status bar and, in Edit Home, the pinned top bar).
+    var viewportRect by remember { mutableStateOf<Rect?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var snackbarHeightPx by remember { mutableStateOf(0) }
+    // Measured WITH its navigation-bar spacer: while the inline bar shows, it already holds the bottom
+    // inset, so nothing below adds `navigationBars` again (Medium/Expanded edit mode).
     var inlineBarHeightPx by remember { mutableStateOf(0) }
     val localDensity = LocalDensity.current
 
@@ -239,6 +242,7 @@ fun DeskContent(
         null
     }
     BottomChromeOverrideEffect(if (compact && editBar != null) BottomChrome.Replace(editBar) else null)
+    val inlineBar = !compact && editBar != null
 
     Box(
         modifier
@@ -251,33 +255,33 @@ fun DeskContent(
         ) {
         val scroll = rememberScrollState()
         // A tile just added lands at the end of the desk — below the fold and under its own "Added ·
-        // Undo" snackbar. Scroll it into the visible band above that snackbar (device check, step 4).
+        // Undo" snackbar. Scroll the contract's revealTileId into the visible band above it, once per op.
         val reducedMotion = LocalReducedMotion.current
-        val tileIds = content?.pack?.tiles?.mapTo(HashSet()) { it.placement.id }.orEmpty()
-        val revealMemory = remember { DeskRevealMemory() }
-        val statusInsets = WindowInsets.statusBars
         val navInsets = WindowInsets.navigationBars
-        LaunchedEffect(tileIds, content?.snackbar?.opId) {
-            val target = revealMemory.next(tileIds, content?.snackbar) ?: return@LaunchedEffect
+        val revealTileId = content?.revealTileId
+        LaunchedEffect(revealTileId, content?.snackbar?.opId) {
+            val target = revealTileId ?: return@LaunchedEffect
             val bounds = withTimeoutOrNull(REVEAL_WAIT_MILLIS) {
                 // The new tile's bounds and the snackbar's height land one layout pass after it composes.
                 snapshotFlow { tileExtents[target] }.filterNotNull().first().also { withFrameNanos {} }
                 tileExtents[target]
             } ?: return@LaunchedEffect
             val rootHeight = rootCoords?.size?.height ?: return@LaunchedEffect
-            val top = statusInsets.getTop(localDensity).toFloat()
-            val navBottom = navInsets.getBottom(localDensity)
+            // The scroll viewport, not the screen: in Edit Home its top is below the pinned top bar.
+            val viewport = viewportRect ?: return@LaunchedEffect
+            // What covers the viewport's bottom: the inline edit bar (nav inset included) or the nav bar.
+            val bottomChrome = if (inlineBar) inlineBarHeightPx else navInsets.getBottom(localDensity)
             val margin = with(localDensity) { 8.dp.toPx() }
             val snack = if (content?.snackbar != null) snackbarHeightPx + margin else 0f
-            val bottom = rootHeight - navBottom - snack - margin
-            val delta = deskRevealScrollDelta(bounds.top, bounds.bottom, top + margin, bottom)
+            val bottom = minOf(viewport.bottom, rootHeight - bottomChrome - snack) - margin
+            val delta = deskRevealScrollDelta(bounds.top, bounds.bottom, viewport.top + margin, bottom)
             if (delta != 0f) {
                 if (reducedMotion) scroll.scrollBy(delta) else scroll.animateScrollBy(delta)
             }
         }
         val bottomExtra = with(localDensity) {
             (if (content?.snackbar != null || content?.pinOffer == true) snackbarHeightPx.toDp() + 8.dp else 0.dp) +
-                (if (!compact && editBar != null) inlineBarHeightPx.toDp() else 0.dp)
+                (if (inlineBar) inlineBarHeightPx.toDp() else 0.dp)
         }
         Column(
             Modifier
@@ -288,7 +292,20 @@ fun DeskContent(
                 // by statusBars and the list scrolls inside it): the viewport starts under the status
                 // bar and clips there, so scrolled tiles never draw over the clock. Inside the scroll
                 // the inset was just a top margin that scrolled away with the content (device check).
-                .statusBarsPadding()
+                .statusBarsPadding(),
+        ) {
+        // Edit Home's top bar — "Edit Home" + Done, the screen's one primary — is pinned above the
+        // scroll (§5.2 top bar). Scrolling with the tiles, a reveal after Add could leave Done under
+        // the status bar where a tap hits the system bar (device check, step 4).
+        if (editing) DeskEditTopBar(onDone = { onIntent(DeskIntent.ExitEdit) })
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .onGloballyPositioned { coords ->
+                    val root = rootCoords
+                    if (root != null && root.isAttached && coords.isAttached) viewportRect = root.localBoundingBoxOf(coords)
+                }
                 .verticalScroll(scroll),
         ) {
             when (state) {
@@ -330,9 +347,7 @@ fun DeskContent(
                     )
                 }
                 is DeskScreenState.Content -> {
-                    if (editing) {
-                        DeskEditTopBar(onDone = { onIntent(DeskIntent.ExitEdit) })
-                    } else {
+                    if (!editing) {
                         DeskHeader(
                             dateText = deskHeaderDate(state.todayEpochDay),
                             headline = state.headline,
@@ -369,7 +384,8 @@ fun DeskContent(
                 }
             }
             Spacer(Modifier.height(DeskPagePadding + bottomExtra))
-            Spacer(Modifier.navigationBarsPadding())
+            if (!inlineBar) Spacer(Modifier.navigationBarsPadding())
+        }
         }
 
         if (content != null) {
@@ -379,8 +395,8 @@ fun DeskContent(
                 .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
                 .fillMaxWidth()
                 .padding(horizontal = DeskPagePadding)
-                .padding(bottom = 8.dp + with(localDensity) { if (!compact && editBar != null) inlineBarHeightPx.toDp() else 0.dp })
-                .navigationBarsPadding()
+                .padding(bottom = 8.dp + with(localDensity) { if (inlineBar) inlineBarHeightPx.toDp() else 0.dp })
+                .then(if (inlineBar) Modifier else Modifier.navigationBarsPadding())
                 .onSizeChanged { snackbarHeightPx = it.height }
             val snackbar = content.snackbar
             if (snackbar != null) {
@@ -398,7 +414,7 @@ fun DeskContent(
                     modifier = slotModifier,
                 )
             }
-            if (!compact && editBar != null) {
+            if (inlineBar) {
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -564,6 +580,8 @@ private fun DeskBody(
             rowUnit = rowUnit,
             rowOffset = rowOffset,
             hints = if (dragging != null && density != DeskDensity.Huge) state.pack.holes else emptyList(),
+            // The space a shrinking resize freed, held for 2 s (DESIGN_SPEC §5.5) — the contract times it.
+            ghost = state.ghost?.cells,
             tags = state.tileTags,
             handleTileId = editMode?.selectedTileId,
             modifier = Modifier.padding(horizontal = DeskPagePadding).padding(top = if (editing) 0.dp else 4.dp),
@@ -572,6 +590,8 @@ private fun DeskBody(
             val placement = packed.placement
             val id = placement.id
             val selected = editMode?.selectedTileId == id || local.menuTileId == id
+            // The tile an Add just created pulses once: a primary ring fading out over 2 s.
+            val pulse = rememberRevealPulse(active = state.revealTileId == id)
             val isDragged = dragging == id
             val shape = if (placement.kind == DeskTileKind.Today) AppShapeTokens.HeaderCard else AppShapes.medium
             val canMove = placement.briefSlot == null
@@ -598,7 +618,13 @@ private fun DeskBody(
                             translationY = dragOffset.y
                         }
                     }
-                    .then(if (selected || isDragged) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+                    .then(
+                        when {
+                            selected || isDragged -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+                            pulse > 0f -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = pulse), shape)
+                            else -> Modifier
+                        },
+                    )
                     .semantics { customActions = a11yActions }
                     .pointerInput(id, canMove) {
                         val slop = 8.dp.toPx()
@@ -658,16 +684,40 @@ private fun DeskBody(
                     // Names the tile ("Grocery List widget options"): a column of identical "Widget
                     // options" buttons gave a screen-reader user no way to tell them apart.
                     val tileName = state.tiles[id].titleOr(placement.kind.label())
+                    val optionsLabel = stringResource(Res.string.desk_menu_tile_a11y, tileName)
                     IconButton(
                         onClick = { onLocalChange(local.copy(menuTileId = id)) },
-                        modifier = Modifier.align(Alignment.TopEnd).testTag("desk_tile_${placement.kind.tagName()}_options"),
+                        // The label sits ON the clickable node (not on the icon child), and the tag is per
+                        // instance — two Checklist tiles must stay apart for a screen reader and a script.
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .testTag(deskTileOptionsTag(placement.kind, id))
+                            .semantics { contentDescription = optionsLabel },
                     ) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(Res.string.desk_menu_tile_a11y, tileName), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Outlined.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Alpha of the reveal ring: 1 → 0 over 2 s when [active] turns on, 0 otherwise. A fade, not motion —
+ * it runs under reduced motion too (the ring is the only cue of which tile is new).
+ */
+@Composable
+private fun rememberRevealPulse(active: Boolean): Float {
+    val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            alpha.snapTo(1f)
+            alpha.animateTo(0f, androidx.compose.animation.core.tween(durationMillis = REVEAL_PULSE_MILLIS))
+        } else {
+            alpha.snapTo(0f)
+        }
+    }
+    return alpha.value
 }
 
 /** The 48dp target of the resize handle: tap steps to the next legal size, a drag snaps through them. */
@@ -785,41 +835,15 @@ private const val MILLIS_PER_MINUTE = 60_000L
 /** How long the reveal waits for a new tile's first layout before giving up. */
 private const val REVEAL_WAIT_MILLIS = 1_000L
 
-/** `desk_tile_<kind>_options`: the kind in snake_case (`next_reminder`, `week_ahead`). */
+/** How long the new tile's ring takes to fade (DESIGN_SPEC §6: transient highlights last 2 s). */
+private const val REVEAL_PULSE_MILLIS = 2_000
+
+/** The kind in snake_case (`next_reminder`, `week_ahead`) — the stable prefix of a tile's test tags. */
 internal fun DeskTileKind.tagName(): String =
     name.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
 
-/**
- * Which tile to scroll into view after an add. The contract names no new tile, so the Screen keeps
- * the tile ids it last saw: tiles that appear between two states are pending, and the NEXT `Add` /
- * `AddPreset` snackbar (same emission or a later one) reveals the first of them — once per op. A
- * snackbar of any other kind drops the pending set, so a layout synced in from another device never
- * scrolls the page by itself. The first state seen only primes the memory: a cold open never scrolls.
- */
-internal class DeskRevealMemory {
-    private var known: Set<Long>? = null
-    private var pending: Set<Long> = emptySet()
-    private var revealedOp: Long? = null
-
-    fun next(ids: Set<Long>, snackbar: DeskSnackbar?): Long? {
-        val previous = known
-        known = ids
-        if (previous != null) {
-            val added = ids - previous
-            if (added.isNotEmpty()) pending = added
-        }
-        pending = pending intersect ids
-        if (snackbar == null || snackbar.opId == revealedOp) return null
-        if (snackbar.kind != DeskOpKind.Add && snackbar.kind != DeskOpKind.AddPreset) {
-            pending = emptySet()
-            return null
-        }
-        val target = pending.minOrNull() ?: return null
-        revealedOp = snackbar.opId
-        pending = emptySet()
-        return target
-    }
-}
+/** `desk_tile_<kind>_<tileId>_options` — per instance; select by the `desk_tile_<kind>_` prefix when the id is unknown. */
+internal fun deskTileOptionsTag(kind: DeskTileKind, tileId: Long): String = "desk_tile_${kind.tagName()}_${tileId}_options"
 
 /**
  * The scroll that brings `[top, bottom]` into the visible band `[visibleTop, visibleBottom]` (all in

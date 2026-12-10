@@ -13,6 +13,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
+import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromTemplateUseCase
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -32,6 +33,13 @@ class TemplatePreviewViewModel(
     // tests / previews that build the VM by hand need no coordinator; Koin passes the singleton.
     private val activationCoordinator: ActivationCoordinator = ActivationCoordinator.NoOp,
 ) : AppViewModel<TemplatePreviewScreenState, TemplatePreviewScreenIntent, Nothing>() {
+
+    private val createFromTemplate = CreateChecklistFromTemplateUseCase(
+        templatesRepository = templatesRepository,
+        checklistRepository = checklistRepository,
+        analyticsTracker = analyticsTracker,
+        activationCoordinator = activationCoordinator,
+    )
 
     private val _screenState = MutableStateFlow(TemplatePreviewScreenState())
     override val screenState: StateFlow<TemplatePreviewScreenState> = _screenState.asStateFlow()
@@ -131,39 +139,12 @@ class TemplatePreviewViewModel(
             _screenState.update { it.copy(isCreating = true) }
 
             try {
-                val checklist = Checklist(
-                    name = template.name,
-                    items = state.editableItems.map { ChecklistItem(text = it, checked = false) },
-                    separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED,
-                )
-
-                val checklistId = checklistRepository.addChecklist(checklist)
-
-                analyticsTracker.event(AnalyticsEvents.Checklist.CREATED, mapOf(
-                    AnalyticsParams.SOURCE to ChecklistSource.TEMPLATE.wire,
-                    AnalyticsParams.ITEM_COUNT to checklist.items.size,
-                ))
-
-                // Alongside CREATED, never instead of it: the create funnel must stay complete,
-                // this only adds which template (and category) produced the checklist.
-                // review-rules:allow-observed-event — `template_used` is NOT observed by
-                // CsatManager; the CSAT-relevant emit on this path is the pre-existing
-                // `checklist_created` above, untouched here. Verified 2026-07-26.
-                analyticsTracker.event(
-                    AnalyticsEvents.Template.USED,
-                    mapOf(
-                        AnalyticsParams.BUNDLED_TEMPLATE_ID to template.id,
-                        AnalyticsParams.TEMPLATE_CATEGORY to template.category,
-                        AnalyticsParams.ITEM_COUNT to checklist.items.size,
-                        // Templates are editable before creating — tells apart "used as shipped"
-                        // from "used as a starting point", which is a different product signal.
-                        AnalyticsParams.WAS_EDITED to (state.editableItems != template.items),
-                    ),
-                )
+                // The ONE "Use" path, shared with the Home desk's Examples (FEATURE_SPEC §9.1):
+                // create + `checklist_created` + `template_used` (with was_edited) + activation.
+                val checklistId = createFromTemplate(template, state.editableItems)
 
                 _screenState.update { it.copy(isCreating = false) }
 
-                activationCoordinator.onUserChecklistCreated(checklistId)
                 appNavigator.navigateToChecklistDetail(checklistId, clearBackStack = true)
             } catch (e: Exception) {
                 _screenState.update {

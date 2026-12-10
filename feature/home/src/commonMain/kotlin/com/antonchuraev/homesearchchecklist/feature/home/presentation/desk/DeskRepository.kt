@@ -99,21 +99,30 @@ class DeskRepository(
      * @param userEdit true for a hand edit: bumps `updated_at`, marks PENDING_UPLOAD and
      *   `edited_since_seed`. False for the Morning brief recomposition, which is derived on each device
      *   (FEATURE_SPEC §4.3) and must not dirty the synced layout by itself.
+     * @return the row ids of the placements that were inserted, in list order (the tile an Add made).
      */
-    suspend fun applyPlacements(placements: List<DeskPlacement>, userEdit: Boolean = true) {
+    suspend fun applyPlacements(placements: List<DeskPlacement>, userEdit: Boolean = true): List<Long> {
+        var newIds: List<Long> = emptyList()
         transactionRunner.withTransaction {
             val existing = deskDao.getTiles()
             val byId = existing.associateBy { it.id }
             val now = clock()
+            val newIndices = ArrayList<Int>()
             val known = placements.mapIndexed { index, p ->
                 val row = byId[p.id]
-                if (row == null || p.id <= 0L) p.toNewEntity(index, now) else row.withPlacement(p, index)
+                if (row == null || p.id <= 0L) {
+                    newIndices += index
+                    p.toNewEntity(index, now)
+                } else {
+                    row.withPlacement(p, index)
+                }
             }
             val unknown = existing.filter { it.toPlacement(warn = false) == null }
                 .mapIndexed { i, row -> row.copy(position = known.size + i) }
             deskDao.deleteAllTiles()
             val all = known + unknown
-            if (all.isNotEmpty()) deskDao.insertTiles(all)
+            val ids = if (all.isNotEmpty()) deskDao.insertTiles(all) else emptyList()
+            newIds = newIndices.mapNotNull { ids.getOrNull(it) }
             val state = deskDao.getState()
             if (userEdit) {
                 deskDao.upsertState(state.bumped(now, editedSinceSeed = true))
@@ -121,6 +130,7 @@ class DeskRepository(
                 deskDao.upsertState(DeskStateEntity(updatedAt = now, syncStatus = SyncStatus.PENDING_UPLOAD.value))
             }
         }
+        return newIds
     }
 
     /** The Morning brief switch — synced with the layout (FEATURE_SPEC §4.3, §5.1). */

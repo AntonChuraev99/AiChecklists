@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -124,6 +125,13 @@ class DeskSyncRepository(
 ) {
     private val syncLock = Mutex()
     private var listenerJob: Job? = null
+
+    /**
+     * Failures already sent as errors this process — see [reportFailure]. Declared above `init`, whose
+     * collectors may report before the constructor returns. A StateFlow for its atomic `update`: the
+     * listener reports outside [syncLock]. Insertion-ordered for the cap.
+     */
+    private val reportedFailures = MutableStateFlow<Set<String>>(emptySet())
 
     /** Set once a platform reported [DeskSyncUnsupported]: sync stays off for the process, logged once. */
     private var unsupported = false
@@ -470,7 +478,19 @@ class DeskSyncRepository(
             stopListening()
             return
         }
-        logger.error(TAG, "$message: ${e.message}", e)
+        // A malformed cloud document fails the same way on every fetch and every snapshot until it is
+        // rewritten; one Crashlytics error per distinct failure is the signal, the repeats are noise.
+        val key = "$message|${e::class.simpleName}|${e.message}"
+        var isNew = false
+        reportedFailures.update { seen ->
+            isNew = key !in seen
+            if (isNew) (seen + key).toList().takeLast(MAX_REPORTED_FAILURES).toSet() else seen
+        }
+        if (isNew) {
+            logger.error(TAG, "$message: ${e.message}", e)
+        } else {
+            logger.debug(TAG, "$message (repeat, already reported): ${e.message}")
+        }
     }
 
     private fun trackConflict(outcome: String) {
@@ -485,6 +505,7 @@ class DeskSyncRepository(
 
     private companion object {
         const val TAG = "DeskSync"
+        const val MAX_REPORTED_FAILURES = 32
     }
 }
 

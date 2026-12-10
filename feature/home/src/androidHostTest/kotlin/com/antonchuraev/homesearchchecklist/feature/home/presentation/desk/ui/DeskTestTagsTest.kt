@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
@@ -17,6 +18,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,13 +88,23 @@ class DeskTestTagsTest {
 
     @Test
     fun editModeControlsAreTaggedAndOptionsNameTheirTile() {
-        render(DeskFixtures.live().copy(editMode = DeskEditMode(DeskEditEntry.Overflow)))
+        render(DeskFixtures.liveTwoChecklists().copy(editMode = DeskEditMode(DeskEditEntry.Overflow)))
         assertOne("desk_edit_done")
-        assertOne("desk_tile_projects_options")
-        assertOne("desk_tile_week_ahead_options")
-        assertOne("desk_tile_quick_capture_options")
-        // The options button says which widget it belongs to.
-        composeRule.onAllNodes(hasTestTag("desk_tile_checklist_options") and hasContentDescription("Grocery List widget options"))
-            .assertCountEquals(1)
+        assertOne(deskTileOptionsTag(DeskTileKind.Projects, DeskFixtures.ProjectsId))
+        assertOne(deskTileOptionsTag(DeskTileKind.WeekAhead, DeskFixtures.WeekId))
+        assertOne(deskTileOptionsTag(DeskTileKind.QuickCapture, DeskFixtures.CaptureId))
+        // Two Checklist tiles: one tag each, and the label names the tile ON the clickable node itself
+        // (unmerged tree) — not on an icon child that accessibility services may report separately.
+        listOf(DeskFixtures.LiveGroceryId to "Grocery List", DeskFixtures.LiveSecondChecklistId to "Packing").forEach { (id, name) ->
+            composeRule.onAllNodes(
+                hasTestTag(deskTileOptionsTag(DeskTileKind.Checklist, id)) and hasClickAction() and hasContentDescription("$name widget options"),
+                useUnmergedTree = true,
+            ).assertCountEquals(1)
+        }
+    }
+
+    @Test
+    fun optionsTagKeepsAStableKindPrefix() {
+        assertEquals("desk_tile_next_reminder_42_options", deskTileOptionsTag(DeskTileKind.NextReminder, 42L))
     }
 }

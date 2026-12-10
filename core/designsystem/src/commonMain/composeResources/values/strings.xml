@@ -2389,6 +2389,7 @@
     <string name="desk_msg_home_full">Home is full. Remove a widget first.</string>
     <string name="desk_msg_updated_elsewhere">Home updated from another device</string>
     <string name="desk_msg_example_failed">Couldn't create the list. Try again.</string>
+    <string name="desk_msg_item_gone">This item was deleted.</string>
     <string name="desk_pin_offer">Put Today on your home screen?</string>
     <string name="desk_pin_add">Add</string>
     <string name="desk_pin_dismiss_a11y">Not now</string>

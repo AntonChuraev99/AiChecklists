@@ -30,6 +30,22 @@ interface StarterTemplateCatalog {
 }
 
 /**
+ * Creates a real checklist from a bundled template through the SAME path as the template gallery's
+ * "Use" (FEATURE_SPEC §9.1): default fill, `NEW_CHECKLIST_SEPARATE_COMPLETED`, `checklist_created` /
+ * `template_used`, the activation hand-off and sync. Implemented in `feature/create`; the desk reaches
+ * it through this interface because `feature/home` does not depend on `feature/create`.
+ *
+ * It does NOT check the Free limit — the caller does, through the `UserLimits` gate, BEFORE calling.
+ */
+interface StarterChecklistCreator {
+    /**
+     * @return the new checklist id, or null when [templateId] is not bundled (logged by the caller).
+     * @throws Exception when the write fails (the caller logs and tells the user).
+     */
+    suspend fun createFromTemplate(templateId: String): Long?
+}
+
+/**
  * The onboarding Q1 categories ("What do you want to keep on top of?", DESIGN_SPEC §5.7, 2×3 cards).
  *
  * [key] is what onboarding writes to `desk_onboarding_picks` and what the desk reads back — persisted,

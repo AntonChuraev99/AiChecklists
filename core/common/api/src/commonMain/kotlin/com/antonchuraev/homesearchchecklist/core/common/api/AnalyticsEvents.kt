@@ -444,6 +444,16 @@ object AnalyticsEvents {
         const val PARAM_VARIANT = "variant"
         const val VARIANT_SECOND_CHECKLIST = "second_checklist"
         const val VARIANT_DESK_FIRST_TICK = "desk_first_tick"
+
+        /** `widget_added.source`: where a placed desk widget came from (FEATURE_SPEC §12). */
+        const val SOURCE_DESK_EXPORT = "desk_export"
+        const val SOURCE_LAUNCHER_PICKER = "launcher_picker"
+
+        /** `surface` of a launcher tick on `item_checked` / `item_unchecked` (one series with the app). */
+        const val SURFACE_WIDGET = "widget"
+
+        /** When a launcher tick happened (epoch ms): the event is sent later, at the next app start. */
+        const val PARAM_OCCURRED_AT = "occurred_at_ms"
     }
 
     /**
@@ -532,6 +542,9 @@ object AnalyticsEvents {
         const val TRIGGER_OPEN = "open"
         const val TRIGGER_TICK = "tick"
         const val TRIGGER_ADD_ITEM = "add_item"
+
+        /** "Add to home screen" on a virtual Example: the list is created first so the launcher gets it. */
+        const val TRIGGER_EXPORT = "export"
     }
 
     // ─── AI: Analyze (Photo/PDF/Text/Link/Voice -> checklist) ─────────────────

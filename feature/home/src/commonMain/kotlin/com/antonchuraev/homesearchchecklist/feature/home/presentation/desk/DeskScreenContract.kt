@@ -6,6 +6,9 @@ import com.antonchuraev.homesearchchecklist.core.common.api.SideEffect
 import com.antonchuraev.homesearchchecklist.core.common.api.State
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import org.jetbrains.compose.resources.StringResource
 
 // Home Deck screen contract (MVI) — FEATURE_SPEC §4 (docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md).
 // UI-local state (open tile menu, gallery/export sheet visibility and selection, drag offset, scroll)
@@ -69,12 +72,35 @@ sealed interface DeskScreenState : State {
         val editMode: DeskEditMode? = null,
         val tileTags: List<DeskTileTag> = emptyList(),
         val itemSheet: DeskItemSheetTarget? = null,
+        /**
+         * Everything the shared item sheet renders while [itemSheet] is open — the same [ItemSheetUi]
+         * the Inbox hosts. Non-null only with [itemSheet] AND a loaded row (null for the first frames
+         * after a cold open, before the row is read).
+         */
+        val itemSheetUi: ItemSheetUi? = null,
+        /**
+         * The sheet offers "Open list" ([DeskIntent.OpenItemSheetList]). False for the system Inbox:
+         * it has no detail screen of its own (same rule as the Inbox sheet's "Open project").
+         */
+        val itemSheetCanOpenList: Boolean = false,
         val snackbar: DeskSnackbar? = null,
         val pinOffer: Boolean = false,
         val exportSupported: Boolean = false,
         val voiceEditAvailable: Boolean = false,
         val voice: DeskVoiceUi? = null,
         val listPicker: DeskListPicker? = null,
+        /**
+         * The tile the latest Add / AddPreset op created (the first of a preset), for the UI to scroll
+         * to and pulse once. Set with that op's [snackbar] (same `opId`), cleared by the next op, Undo,
+         * the snackbar's dismissal or leaving the desk — so it never points at a tile that is gone.
+         */
+        val revealTileId: Long? = null,
+        /** The own item a just-finished onboarding Q2 created: its Today row is tinted for 2 s, once. */
+        val highlightItemId: String? = null,
+        /** Freed cells held for 2 s after a shrinking resize (already applied to [pack]); null otherwise. */
+        val ghost: DeskGhost? = null,
+        /** The clock the tiles were derived at (minute resolution) — countdowns should read this one. */
+        val nowMillis: Long = 0L,
     ) : DeskScreenState
 }
 
@@ -160,6 +186,13 @@ sealed interface DeskTileData {
          * the overdue [rows] undercounts once overdue items overflow (gate 2.3b, step 2 finding 2).
          */
         val overdueCount: Int = 0,
+        /**
+         * EVERY row candidate in display order — [rows] is its first `todayRowCapacity` items, the
+         * fixed-capacity fallback. A tile that measures its own height (`DeskFitRows`) shows as many of
+         * these as fit and counts the rest itself: `candidateRows.size == rows.size + overflowCount`
+         * always holds, so "N more today" stays exact whichever list the UI draws from.
+         */
+        val candidateRows: List<DeskTodayRow> = emptyList(),
     ) : DeskTileData
 
     /**
@@ -315,6 +348,12 @@ sealed interface DeskIntent : Intent {
     ) : DeskIntent
     data class OpenItem(val target: DeskItemSheetTarget) : DeskIntent
     data object CloseItemSheet : DeskIntent
+
+    /** Any action inside the open shared item sheet (reminder, note, rename, attachments, delete…). */
+    data class ItemSheet(val action: ItemSheetAction) : DeskIntent
+
+    /** The sheet's "Open list" row: closes the sheet and opens the item's list (its own fill). */
+    data object OpenItemSheetList : DeskIntent
     data class MarkReminderDone(val checklistId: Long, val fillId: Long, val fillItemId: String) : DeskIntent
     data class ChangeReminderTime(val target: DeskItemSheetTarget) : DeskIntent
     data object AddReminder : DeskIntent
@@ -378,6 +417,9 @@ enum class DeskMessage {
 
     /** Creating the real list behind an Example failed for a reason other than the Free limit. */
     ExampleCreateFailed,
+
+    /** The item under the open sheet was deleted elsewhere (another screen, another device). */
+    ItemGone,
 }
 
 /**
@@ -394,7 +436,12 @@ sealed interface DeskSideEffect : SideEffect {
     data object OpenProjects : DeskSideEffect
     data object OpenNewProject : DeskSideEffect
     data class OpenAddItem(val day: DeskHeroDay) : DeskSideEffect
-    data class OpenReminderPlanner(val target: DeskItemSheetTarget?) : DeskSideEffect
+    /**
+     * "Set a reminder" on the Next-reminder tile with nothing to point at. INTERIM: the desk has no
+     * capture surface of its own yet (DESIGN_SPEC gap), so the Route raises the Inbox capture dock.
+     * A reminder on an EXISTING item opens the shared item sheet instead ([DeskIntent.ChangeReminderTime]).
+     */
+    data object OpenReminderPlanner : DeskSideEffect
     data object OpenHomeSettings : DeskSideEffect
     data class SwitchHomeView(val view: HomeView) : DeskSideEffect
     data class RequestPinWidget(val spec: DeskExportSpec) : DeskSideEffect
@@ -408,9 +455,12 @@ sealed interface DeskSideEffect : SideEffect {
     data object OpenChecklistLimit : DeskSideEffect
     data class ShowMessage(val message: DeskMessage) : DeskSideEffect
 
-    /**
-     * Interim for a row's right 70% until the shared `ItemDetailsSheet` holder lands (epic step 4,
-     * milestone B): opens the item's list scrolled to it, so the tap is never dead.
-     */
-    data class FocusItemInList(val target: DeskItemSheetTarget) : DeskSideEffect
+    /** A message from the shared item sheet — the same strings the Inbox shows for the same action. */
+    data class ShowSheetMessage(val text: StringResource) : DeskSideEffect
+
+    /** "Open externally" in the attachment viewer: a path the platform viewer can read. */
+    data class OpenAttachmentExternally(val path: String, val mimeType: String?) : DeskSideEffect
+
+    /** The reminder sheet's "Upgrade" (Free active-reminder ceiling); [source] = paywall attribution. */
+    data class OpenPaywall(val source: String) : DeskSideEffect
 }

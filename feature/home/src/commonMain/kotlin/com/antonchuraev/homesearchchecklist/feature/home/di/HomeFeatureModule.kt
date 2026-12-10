@@ -2,9 +2,19 @@ package com.antonchuraev.homesearchchecklist.feature.home.di
 
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingLanding
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplateCatalog
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskViewModelDeps
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.MainScreenViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
@@ -17,6 +27,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.Toda
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetDeps
 
 val homeFeatureModule = module {
     viewModelOf(::MainScreenViewModel)
@@ -54,17 +65,37 @@ val homeFeatureModule = module {
             logger = get(),
         )
     }
+    // App-scoped: holds the sync event the desk must not miss while it is not composed (§5.4).
+    single { DeskSyncEventRelay(sync = get(), scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     viewModel {
+        val homeView = get<HomeViewHolder>()
         DeskViewModel(
             deskRepository = get(),
             checklistRepository = get(),
             completedItems = get(),
             deskPrefs = get(),
-            homeView = get(),
+            homeView = homeView,
             reminderScheduler = get(),
             analytics = get(),
             logger = get(),
             templateCatalog = getOrNull<StarterTemplateCatalog>(),
+            deps = DeskViewModelDeps(
+                widgetPinner = get(),
+                // The desk only renders where it is supported; the same gate decides launcher export.
+                exportSupported = homeView.deskSupported,
+                syncEvents = get(),
+                widgetOfferGate = get(),
+                exampleCreator = getOrNull<StarterChecklistCreator>(),
+                canCreateChecklist = get<GetUserLimitsUseCase>().let { limits -> { limits().first().canCreateChecklist } },
+                savedState = get(),
+                landing = getOrNull<DeskOnboardingLanding>(),
+                // The same ports the Inbox's item sheet gets, so the shared sheet is whole on the desk.
+                itemSheet = DeskItemSheetDeps(
+                    attachmentStorage = get(),
+                    calendarEventLauncher = get(),
+                    userLimits = get<GetUserLimitsUseCase>().invoke(),
+                ),
+            ),
         )
     }
     viewModel { CalendarViewModel(get(), get(), get()) }

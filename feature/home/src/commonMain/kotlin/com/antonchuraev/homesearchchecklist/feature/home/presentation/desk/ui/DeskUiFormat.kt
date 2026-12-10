@@ -22,6 +22,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
+import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
 
 // Words and numbers the desk renders. Pure mapping from contract values to `core/designsystem`
 // strings — no decisions about WHAT to show live here (that is the ViewModel's job).
@@ -206,6 +207,7 @@ fun DeskMessage.stringRes(): StringResource = when (this) {
     DeskMessage.HomeFull -> Res.string.desk_msg_home_full
     DeskMessage.UpdatedFromAnotherDevice -> Res.string.desk_msg_updated_elsewhere
     DeskMessage.ExampleCreateFailed -> Res.string.desk_msg_example_failed
+    DeskMessage.ItemGone -> Res.string.desk_msg_item_gone
 }
 
 internal fun weekdayAbbrRes(isoDay: Int): StringResource = when (isoDay) {

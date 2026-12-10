@@ -369,14 +369,31 @@ private val RowMaxGrow: Dp = 16.dp
 
 /**
  * How many of [rowHeights] to show in [available] px (the fit decision of [DeskFitRows], pure so it is
- * unit-tested). All rows when they fit and nothing is hidden beyond them; otherwise as many as fit
- * together with the overflow line of [overflowHeight].
+ * unit-tested). All required rows when they fit and nothing is hidden beyond them — then the last
+ * [optionalTail] rows too, as many as still fit, with no overflow line for the ones that do not;
+ * otherwise as many REQUIRED rows as fit together with the overflow line of [overflowHeight].
  */
-internal fun deskFitRowCount(rowHeights: List<Int>, available: Int, hiddenBeyond: Int, overflowHeight: Int): Int {
-    if (hiddenBeyond <= 0 && rowHeights.sum() <= available) return rowHeights.size
+internal fun deskFitRowCount(
+    rowHeights: List<Int>,
+    available: Int,
+    hiddenBeyond: Int,
+    overflowHeight: Int,
+    optionalTail: Int = 0,
+): Int {
+    val required = (rowHeights.size - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
+    val requiredHeight = rowHeights.take(required).sum()
+    if (hiddenBeyond <= 0 && requiredHeight <= available) {
+        var used = requiredHeight
+        var k = required
+        while (k < rowHeights.size && used + rowHeights[k] <= available) {
+            used += rowHeights[k]
+            k++
+        }
+        return k
+    }
     var used = overflowHeight
     var k = 0
-    while (k < rowHeights.size && used + rowHeights[k] <= available) {
+    while (k < required && used + rowHeights[k] <= available) {
         used += rowHeights[k]
         k++
     }
@@ -394,12 +411,15 @@ internal fun deskFitRowCount(rowHeights: List<Int>, available: Int, hiddenBeyond
  * Use it as the [fitFill] child of a [FitColumn]: it needs a bounded height.
  *
  * @param hiddenBeyond items the source already left out (a capped list) — always counted as hidden.
+ * @param optionalTail the last rows are extras (Today's struck-through "recently done"): shown only
+ *   when every other row fits, never counted as hidden.
  */
 @Composable
 internal fun DeskFitRows(
     count: Int,
     modifier: Modifier = Modifier,
     hiddenBeyond: Int = 0,
+    optionalTail: Int = 0,
     overflow: @Composable (hidden: Int) -> Unit,
     row: @Composable (index: Int) -> Unit,
 ) {
@@ -411,15 +431,16 @@ internal fun DeskFitRows(
         val rows = (0 until count).map { i -> subcompose(FitRowSlot(i)) { row(i) } }
         // Intrinsics, not measure: each row is measured exactly once below, at its final height.
         val heights = rows.map { slot -> slot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0 }
-        val needOverflow = hiddenBeyond > 0 || heights.sum() > available + slack
+        val required = (count - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
+        val needOverflow = hiddenBeyond > 0 || heights.take(required).sum() > available + slack
         val probeHeight = if (needOverflow) {
             // Measured at the largest count it can show: the widest number, the tallest line.
-            subcompose(FitOverflowProbe) { overflow(count + hiddenBeyond) }.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+            subcompose(FitOverflowProbe) { overflow(required + hiddenBeyond) }.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
         } else {
             0
         }
-        val shown = deskFitRowCount(heights, available + slack, hiddenBeyond, probeHeight)
-        val hidden = count - shown + hiddenBeyond
+        val shown = deskFitRowCount(heights, available + slack, hiddenBeyond, probeHeight, optionalTail)
+        val hidden = (required - shown).coerceAtLeast(0) + hiddenBeyond
         val overflowPlaceables = if (hidden > 0) {
             subcompose(FitOverflowSlot) { overflow(hidden) }.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
         } else {

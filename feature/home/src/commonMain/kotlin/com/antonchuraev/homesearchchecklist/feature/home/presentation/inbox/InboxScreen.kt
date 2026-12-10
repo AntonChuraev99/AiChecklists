@@ -149,31 +149,16 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerResult
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentFullscreenViewer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewToggle
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoteDialog
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AnimatedNotificationsOffBanner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -240,6 +225,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Instant
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 
 /**
  * The v2 Inbox tab — quick capture first, triage later.
@@ -798,244 +785,76 @@ fun InboxScreen(
 }
 
 /**
- * Every surface the per-task item sheet raises, in one place.
+ * The Inbox's host of the shared item sheet ([ItemSheetHost] — the same host the Home desk uses, so
+ * the two surfaces cannot drift). This adapter only adds what is Inbox-specific: the "Move to project"
+ * and "Open project" rows and the move picker, and it keeps the screen's [InboxIntent] vocabulary.
  *
- * The sheet itself is the checklist detail screen's [ItemDetailsSheet] — the SAME composable, not a
- * copy. That is the whole point of this host: the Inbox used to draw a four-row look-alike (move,
- * priority, open project, delete), so the screen the v2 user reaches FIRST offered three actions
- * where the screen one tap deeper offered a dozen. Reusing the real sheet means reminder, note,
- * open-link, attachments and inline rename arrive here for free — and stay in step forever, because
- * there is only one of them.
- *
- * [ItemDetailsSheet] renders rows only; each row's target surface belongs to its host. All of them
- * are wired below (reminder sheet, note dialog, date/time picker, notification-permission sheet,
- * file pickers, fullscreen viewer) — a row whose surface is missing is a tap that does nothing, which
- * is worse than an absent row.
- *
- * ## Why the sub-surfaces REPLACE the sheet instead of stacking on it
- * Two simultaneous `ModalBottomSheet`s fight over the scrim and Android's predictive-back gesture.
- * The detail screen sidesteps this by making its item sheet and its reminder sheet mutually
- * exclusive; here the same is done by [subSurfaceOpen], with one improvement: the task id survives,
- * so dismissing a sub-surface returns to the item sheet instead of closing everything.
+ * The row is searched across ALL pages, not just the selected one: a sync can shift the pager under an
+ * open sheet, and looking the row up by index would render a different task's data into it.
  */
 @Composable
 private fun InboxItemSheetHost(
     content: InboxScreenState.Content,
     onIntent: (InboxIntent) -> Unit,
 ) {
-    // Searched across ALL pages, not just the selected one: a sync can shift the pager under an open
-    // sheet, and looking the row up by index would then render a different task's data into it.
     val task = content.sheetForTaskId?.let { id ->
         content.pages.firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == id } }
     }
     val page = content.sheetForTaskId?.let { id ->
         content.pages.firstOrNull { p -> p.tasks.any { it.fillItemId == id } }
     }
+    val ui = ItemSheetUi(
+        item = task?.item,
+        textEditing = content.sheetTextEditing,
+        textDraft = content.sheetTextDraft,
+        noteDraft = content.noteDraft,
+        reminder = content.reminderSheet,
+        customPicker = content.customPicker,
+        notificationPermissionOpen = content.notificationPermissionOpen,
+        attachmentViewerFor = content.attachmentViewerFor,
+        triggerImagePicker = content.triggerImagePicker,
+        triggerFilePicker = content.triggerFilePicker,
+        pendingAttachmentTaskId = content.pendingAttachmentTaskId,
+        movePickerOpen = content.movePickerOpen,
+        canAddAttachment = task == null || content.canAddAttachment(task.item.attachments.size),
+    )
 
-    // ── Attachment pickers ───────────────────────────────────────────────────────────────────
-    // Composed unconditionally (this host is called for every Content state) so the launcher is
-    // still registered when the picker Activity returns. On wasmJs a picker callback captures
-    // Compose state at composition time, so both `onIntent` and the pending id are read through
-    // rememberUpdatedState — the stale-closure trap this project has hit before.
-    val latestOnIntent by rememberUpdatedState(onIntent)
-    val pendingAttachmentTaskId by rememberUpdatedState(content.pendingAttachmentTaskId)
-    val logger: AppLogger = koinInject()
-
-    val onPicked: (String, FilePickerResult?) -> Unit = { launchedIntentTag, result ->
-        val taskId = pendingAttachmentTaskId
-        if (taskId == null) {
-            // Never silent: a dropped result looks exactly like a picker that did nothing.
-            logger.warning("InboxAttachments", "$launchedIntentTag: no pending task — result dropped")
-        } else if (result != null) {
-            latestOnIntent(
-                InboxIntent.OnAttachmentPicked(
-                    taskId = taskId,
-                    sourcePath = result.filePath,
-                    fileName = result.fileName,
-                    mimeType = result.mimeType,
-                )
+    ItemSheetHost(
+        ui = ui,
+        onAction = { action -> onIntent(action.toInboxIntent()) },
+        telegramSurface = AnalyticsEvents.Telegram.SURFACE_INBOX_TASK,
+        hostActions = {
+            // "Move to project" — offered on every page: from the Inbox it is triage, from a project
+            // it is a re-file.
+            ItemDetailsSheetRow(
+                icon = Icons.AutoMirrored.Outlined.DriveFileMove,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                title = stringResource(Res.string.inbox_task_sheet_move),
+                subtitle = null,
+                showChevron = true,
+                onClick = { onIntent(InboxIntent.OnMovePickerOpen) },
             )
-        }
-    }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-    val imagePicker = rememberFilePickerLauncher(type = FilePickerType.IMAGE) { result ->
-        latestOnIntent(InboxIntent.OnImagePickerLaunched)
-        onPicked("image picker", result)
-    }
-    val filePicker = rememberFilePickerLauncher(type = FilePickerType.ANY) { result ->
-        latestOnIntent(InboxIntent.OnFilePickerLaunched)
-        onPicked("file picker", result)
-    }
-    LaunchedEffect(content.triggerImagePicker) {
-        if (content.triggerImagePicker) imagePicker.launch()
-    }
-    LaunchedEffect(content.triggerFilePicker) {
-        if (content.triggerFilePicker) filePicker.launch()
-    }
-
-    if (task == null) return
-
-    // ONE surface at a time, arbitrated by a pure function so the "never two modals" rule is pinned
-    // by a test rather than by the order of the `if`s below.
-    val surface = resolveItemSheetSurface(content, taskFound = true)
-
-    if (surface == InboxItemSheetSurface.ITEM_SHEET) {
-        ItemDetailsSheet(
-            item = task.item,
-            isEditingText = content.sheetTextEditing,
-            editingTextDraft = content.sheetTextDraft,
-            onStartTextEdit = { onIntent(InboxIntent.OnTaskTextEditStart) },
-            onTextDraftChange = { onIntent(InboxIntent.OnTaskTextDraftChanged(it)) },
-            onConfirmTextEdit = { onIntent(InboxIntent.OnTaskTextEditConfirm) },
-            onReminderClick = { onIntent(InboxIntent.OnTaskReminderClick) },
-            onNoteClick = { onIntent(InboxIntent.OnTaskNoteClick) },
-            onTogglePriority = { onIntent(InboxIntent.OnToggleImportant) },
-            onDelete = { onIntent(InboxIntent.OnDeleteTask) },
-            onDismiss = { onIntent(InboxIntent.OnTaskSheetDismiss) },
-            onAttachmentClick = { id -> onIntent(InboxIntent.OnAttachmentClick(id)) },
-            onAddImageClick = { onIntent(InboxIntent.OnAddImageAttachment) },
-            onAddFileClick = { onIntent(InboxIntent.OnAddFileAttachment) },
-            canAddAttachment = content.canAddAttachment(task.item.attachments.size),
-            hostActions = {
-                // "Move to project" — the row this round exists to add. Offered on every page: from
-                // the Inbox it is triage, from a project it is a re-file.
+            // "Open project" — only on project pages: the system Inbox page has no detail screen.
+            if (page != null && !page.isInbox) {
                 ItemDetailsSheetRow(
-                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
+                    icon = Icons.Outlined.ChecklistRtl,
                     iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = stringResource(Res.string.inbox_task_sheet_move),
+                    title = stringResource(Res.string.inbox_open_project_action),
                     subtitle = null,
                     showChevron = true,
-                    onClick = { onIntent(InboxIntent.OnMovePickerOpen) },
+                    onClick = { onIntent(InboxIntent.OnOpenProject(page.checklistId)) },
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                // "Open project" — carried over from the sheet this replaced. Only on project pages:
-                // the system Inbox page has no detail screen to open.
-                if (page != null && !page.isInbox) {
-                    ItemDetailsSheetRow(
-                        icon = Icons.Outlined.ChecklistRtl,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        title = stringResource(Res.string.inbox_open_project_action),
-                        subtitle = null,
-                        showChevron = true,
-                        onClick = { onIntent(InboxIntent.OnOpenProject(page.checklistId)) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            },
-        )
-    }
-
-    if (surface == InboxItemSheetSurface.MOVE_PICKER) {
-        InboxMoveProjectPicker(moveTargets = content.moveTargets, onIntent = onIntent)
-    }
-
-    content.noteDraft?.takeIf { surface == InboxItemSheetSurface.NOTE_DIALOG }?.let { draft ->
-        NoteDialog(
-            note = draft,
-            onNoteChanged = { onIntent(InboxIntent.OnTaskNoteDraftChanged(it)) },
-            onDismiss = { onIntent(InboxIntent.OnTaskNoteDismiss) },
-            onConfirm = { onIntent(InboxIntent.OnTaskNoteSave) },
-        )
-    }
-
-    // Asked BEFORE the reminder sheet is usable: on Android 13+ an alarm scheduled without the
-    // notification permission is posted and dropped, so the user would be told a reminder is set and
-    // never hear it.
-    if (surface == InboxItemSheetSurface.NOTIFICATION_PERMISSION) {
-        val permission = rememberNotificationPermissionController { result ->
-            onIntent(InboxIntent.OnNotificationPermissionResult(result.granted, result.permanentlyDenied))
-        }
-        NotificationPermissionSheet(
-            onEnableClick = {
-                when (permission.request()) {
-                    NotificationPermissionAction.SystemDialog ->
-                        onIntent(InboxIntent.OnNotificationPermissionRequested)
-                    // Dialog no longer available: settings opened; resolve as a permanent denial so
-                    // the sheet closes with the existing "permission denied" message.
-                    NotificationPermissionAction.Settings ->
-                        onIntent(InboxIntent.OnNotificationPermissionResult(granted = false, settingsHandoff = true))
-                    NotificationPermissionAction.AlreadyEnabled -> Unit
-                }
-            },
-            onSkip = { onIntent(InboxIntent.OnNotificationPermissionSkip) },
-            onDismiss = { onIntent(InboxIntent.OnNotificationPermissionSkip) },
-        )
-    }
-
-    // The same shared ReminderSheet the detail screen opens for a per-item reminder — once/repeat
-    // tabs, full-screen delivery toggle, calendar export, free-tier locked banner.
-    //
-    // Held back while the permission sheet or the date picker is up: all three are modal, and the
-    // ViewModel keeps `reminderSheet` non-null across both so their state (notably the full-screen
-    // toggle) survives and dismissing them lands back here instead of closing everything.
-    content.reminderSheet?.takeIf { surface == InboxItemSheetSurface.REMINDER_SHEET }?.let { reminder ->
-        val delivery = rememberReminderDelivery(AnalyticsEvents.Telegram.SURFACE_INBOX_TASK)
-        ReminderSheet(
-            state = ReminderSheetState(
-                activeTab = reminder.tab,
-                currentReminder = task.item.reminderAt,
-                currentRepeatRule = task.item.repeatRule,
-                repeatRuleSummary = reminder.repeatRuleSummary,
-                pendingRepeatConfig = reminder.pendingRepeatConfig,
-                showEndConditionPicker = reminder.showEndConditionPicker,
-                isLocked = reminder.locked,
-                showFullScreenOption = true,
-                fullScreenEnabled = reminder.fullScreen,
-            ).withDelivery(delivery),
-            callbacks = ReminderSheetCallbacks(
-                onTabSelected = { onIntent(InboxIntent.OnReminderTabSelected(it)) },
-                onPresetSelected = { onIntent(InboxIntent.OnReminderPresetSelected(it)) },
-                onCustomDateRequested = { onIntent(InboxIntent.OnCustomDateRequested) },
-                onRemoveReminder = { onIntent(InboxIntent.OnReminderRemove) },
-                onRepeatTypeSelected = { onIntent(InboxIntent.OnRepeatTypeSelected(it)) },
-                onSmartPresetSelected = { onIntent(InboxIntent.OnSmartPresetSelected(it)) },
-                onRepeatIntervalChanged = { onIntent(InboxIntent.OnRepeatIntervalChanged(it)) },
-                onWeekDayToggled = { onIntent(InboxIntent.OnWeekDayToggled(it)) },
-                onResetChecksToggled = { onIntent(InboxIntent.OnResetChecksToggled(it)) },
-                onRepeatTimeChanged = { h, m -> onIntent(InboxIntent.OnRepeatTimeChanged(h, m)) },
-                onEndConditionClick = { onIntent(InboxIntent.OnEndConditionClick) },
-                onEndConditionSelected = { onIntent(InboxIntent.OnEndConditionSelected(it)) },
-                onDismissEndCondition = { onIntent(InboxIntent.OnEndConditionDismiss) },
-                onSaveRepeat = { onIntent(InboxIntent.OnRepeatSave) },
-                onRemoveRepeat = { onIntent(InboxIntent.OnRepeatRemove) },
-                onAddToCalendar = { onIntent(InboxIntent.OnReminderAddToCalendar) },
-                onFullScreenToggled = { onIntent(InboxIntent.OnReminderFullScreenToggled(it)) },
-                onDismiss = { onIntent(InboxIntent.OnReminderSheetDismiss) },
-                onUpgradeClick = { onIntent(InboxIntent.OnReminderUpgradeClick) },
-            ).withDelivery(delivery),
-        )
-    }
-
-    content.customPicker?.takeIf { surface == InboxItemSheetSurface.CUSTOM_DATE_PICKER }?.let { picker ->
-        ReminderDateTimePicker(
-            selectedDateMillis = picker.dateMillis,
-            minDateMillis = picker.minDateMillis,
-            initialHour = picker.initialHour,
-            isTimeInPast = picker.timeInPast,
-            onDateSelected = { onIntent(InboxIntent.OnCustomDateSelected(it)) },
-            onTimeChanged = { h, m -> onIntent(InboxIntent.OnCustomTimeChanged(h, m)) },
-            onTimeSelected = { h, m -> onIntent(InboxIntent.OnCustomTimeSelected(h, m)) },
-            onDismiss = { onIntent(InboxIntent.OnCustomPickerDismiss) },
-        )
-    }
-
-    // Drawn ON TOP of the item sheet rather than replacing it (it is a Dialog, not a bottom sheet —
-    // the stacking constraint above does not apply), matching the detail screen.
-    content.attachmentViewerFor?.let { initialAttachmentId ->
-        if (task.item.attachments.isNotEmpty()) {
-            AttachmentFullscreenViewer(
-                attachments = task.item.attachments,
-                initialAttachmentId = initialAttachmentId,
-                onClose = { onIntent(InboxIntent.OnAttachmentViewerClose) },
-                onDelete = { id -> onIntent(InboxIntent.OnAttachmentDelete(id)) },
-                onOpenExternally = { id -> onIntent(InboxIntent.OnAttachmentOpenExternally(id)) },
-            )
-        } else {
-            // Last attachment deleted while the viewer was up — close it instead of showing a blank.
-            LaunchedEffect(Unit) { onIntent(InboxIntent.OnAttachmentViewerClose) }
-        }
-    }
+            }
+        },
+        hostSurface = { surface ->
+            if (surface == InboxItemSheetSurface.MOVE_PICKER) {
+                InboxMoveProjectPicker(moveTargets = content.moveTargets, onIntent = onIntent)
+            }
+        },
+    )
 }
 
 /**

@@ -25,6 +25,31 @@ fun interface HomeViewStartup {
 }
 
 /**
+ * The item onboarding Q2 just created, handed to the desk it lands on (FEATURE_SPEC §9 "Landing":
+ * snackbar "Added · reminder …" with Undo, and the 2 s row highlight). In-process only — the landing
+ * happens right after Q2 in the same process; a process death in between simply loses the snackbar.
+ */
+data class DeskLandingItem(
+    val checklistId: Long,
+    val fillId: Long,
+    val itemId: String,
+    val text: String,
+    val reminderAtMillis: Long?,
+)
+
+/** One-slot, process-wide hand-off of [DeskLandingItem] from onboarding to the desk. */
+class DeskOnboardingLanding {
+    private var pending: DeskLandingItem? = null
+
+    fun offer(item: DeskLandingItem) {
+        pending = item
+    }
+
+    /** Returns the pending item once, then forgets it. */
+    fun take(): DeskLandingItem? = pending.also { pending = null }
+}
+
+/**
  * Hands the onboarding Q1 picks to the first desk seed (FEATURE_SPEC §9). Stored per device in
  * DataStore (`desk_onboarding_picks`); the implementation lives in `core/datastore/impl`.
  *

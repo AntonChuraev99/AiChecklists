@@ -411,8 +411,17 @@ internal object DeskFixtures {
         val today = if (freeDay) {
             DeskTileData.Today(DeskHeroDay.Today, 0, 0, emptyList(), 0, null, showFirstRunHint = false)
         } else {
-            // The derivation shows the first-tick hint only with a tickable row (step 4 fix): none here.
-            DeskTileData.Today(DeskHeroDay.Today, 0, 1, emptyList(), overflowCount = 1, recentlyDone = null, showFirstRunHint = false)
+            // Three items due today besides the reminder's own (which is never a Today row): the fixed
+            // capacity is 2 rows + "1 more today"; candidateRows lets a tile that has room show all three.
+            val candidates = listOf(
+                DeskTodayRow(task("Buy flowers", "Errands", at(27, 12)), overdue = false),
+                DeskTodayRow(task("Send the invoice", "Work", at(27, 15)), overdue = false),
+                DeskTodayRow(task("Water the plants", "Home"), overdue = false),
+            )
+            DeskTileData.Today(
+                DeskHeroDay.Today, 0, 4, candidates.take(2), overflowCount = 1, recentlyDone = null,
+                showFirstRunHint = false, candidateRows = candidates,
+            )
         }
         val tiles = buildMap {
             put(TodayId, DeskTileContent.Ready(today))
@@ -445,9 +454,25 @@ internal object DeskFixtures {
         )
     }
 
+    const val LiveSecondChecklistId = 62L
+
+    /** [live] with a second Checklist tile — two tiles of one kind must stay distinguishable. */
+    fun liveTwoChecklists(): DeskScreenState.Content {
+        val base = live()
+        val second = DeskPlacement(LiveSecondChecklistId, DeskTileKind.Checklist, DeskTileSize.Square, 7, DeskTileBinding.Checklist(82L))
+        return base.copy(
+            pack = pack(livePlacements(withGrocery = true) + second, DeskDensity.Regular),
+            tiles = base.tiles + (
+                LiveSecondChecklistId to DeskTileContent.Ready(
+                    DeskTileData.Checklist(82L, "Packing", null, 0, 2, listOf("Passport", "Charger").map { item(it) }, isExample = false, fillId = 83L),
+                )
+            ),
+        )
+    }
+
     /** The same desk a moment after "Add widget → Checklist": the new tile and its Undo snackbar. */
     fun liveAdded(density: DeskDensity = DeskDensity.Regular) =
-        live(density).copy(snackbar = DeskSnackbar(opId = 9, kind = DeskOpKind.Add, subject = "Grocery List"))
+        live(density).copy(snackbar = DeskSnackbar(opId = 9, kind = DeskOpKind.Add, subject = "Grocery List"), revealTileId = LiveGroceryId)
 
     fun pinOffer() = active().copy(pinOffer = true)
 

@@ -1,13 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
-/** Pure decisions behind the desk's row capacity, new-tile reveal and test tags. */
+/** Pure decisions behind the desk's row capacity, reveal scroll and test tags. */
 class DeskUiLogicTest {
 
     // ─── deskFitRowCount ─────────────────────────────────────────────────────
@@ -30,52 +27,18 @@ class DeskUiLogicTest {
     }
 
     @Test
+    fun optionalTailRowJoinsOnlyWhenEveryRequiredRowFits() {
+        // 3 pending + the struck "recently done": all four fit → 4, no overflow needed.
+        assertEquals(4, deskFitRowCount(listOf(48, 48, 48, 48), available = 192, hiddenBeyond = 0, overflowHeight = 48, optionalTail = 1))
+        // Room for 3: the done row is dropped silently, the pending rows stay whole.
+        assertEquals(3, deskFitRowCount(listOf(48, 48, 48, 48), available = 146, hiddenBeyond = 0, overflowHeight = 48, optionalTail = 1))
+        // Pending rows themselves overflow: the done row never takes a place before them.
+        assertEquals(1, deskFitRowCount(listOf(48, 48, 48, 48), available = 100, hiddenBeyond = 0, overflowHeight = 48, optionalTail = 1))
+    }
+
+    @Test
     fun nothingFitsGivesZeroRows() {
         assertEquals(0, deskFitRowCount(listOf(48), available = 40, hiddenBeyond = 0, overflowHeight = 30))
-    }
-
-    // ─── DeskRevealMemory ────────────────────────────────────────────────────
-
-    private fun snack(op: Long, kind: DeskOpKind) = DeskSnackbar(opId = op, kind = kind, subject = null)
-
-    @Test
-    fun firstStateOnlyPrimes() {
-        val m = DeskRevealMemory()
-        assertNull(m.next(setOf(1, 2), snack(1, DeskOpKind.Add)))
-    }
-
-    @Test
-    fun addedTileWithItsAddSnackbarInOneStateIsRevealedOnce() {
-        val m = DeskRevealMemory()
-        m.next(setOf(1, 2), null)
-        assertEquals(7L, m.next(setOf(1, 2, 7), snack(5, DeskOpKind.Add)))
-        assertNull(m.next(setOf(1, 2, 7), snack(5, DeskOpKind.Add)))
-    }
-
-    @Test
-    fun snackbarFirstThenTileStillReveals() {
-        val m = DeskRevealMemory()
-        m.next(setOf(1), null)
-        assertNull(m.next(setOf(1), snack(5, DeskOpKind.Add)))
-        assertEquals(9L, m.next(setOf(1, 9), snack(5, DeskOpKind.Add)))
-    }
-
-    @Test
-    fun presetRevealsItsFirstTile() {
-        val m = DeskRevealMemory()
-        m.next(setOf(1), null)
-        assertEquals(10L, m.next(setOf(1, 10, 11, 12), snack(3, DeskOpKind.AddPreset)))
-    }
-
-    @Test
-    fun tilesFromAnotherKindOfOpNeverScroll() {
-        val m = DeskRevealMemory()
-        m.next(setOf(1), null)
-        // A synced layout brings tile 4 with no snackbar, then an unrelated Remove snackbar.
-        assertNull(m.next(setOf(1, 4), null))
-        assertNull(m.next(setOf(1, 4), snack(8, DeskOpKind.Remove)))
-        // A later Undo-able Add of something else reveals only that tile, not the synced one.
-        assertEquals(6L, m.next(setOf(1, 4, 6), snack(9, DeskOpKind.Add)))
     }
 
     // ─── deskRevealScrollDelta ───────────────────────────────────────────────

@@ -15,6 +15,7 @@ Sources of truth:
 - Design: `docs/designs/home-desk-2026-11-27/DESIGN_SPEC.md` (§13 Handoff = the order of work), `docs/designs/home-desk-2026-11-27/GRAPHICS_SPEC.md`.
 - Concept and owner decisions: `docs/brainstorms/2026-11-27-home-desktop-widgets-concepts.md`.
 - Step 0 record and the carry-over list for the SPEC: `docs/archive/home-deck-step0-prerequisites-2026-11-29.md` § Выводы.
+- **Visual reference — the Claude mockup, owner-approved (2026-11-27, re-confirmed 2026-12-07).** Three phones: A · the deck, B · voice edits the deck live, C · first run. The owner picked this look ("очень мокап понравился"). Every design round and every Compose step keeps it recognisable: remove the AI feel and polish, do not redesign. Files live in the main checkout only (gitignored, binaries stay out of the public repo): `docs/designs/home-desk-2026-11-27/bakeoff/claude/mockup.png` (the image) and `mockup.html` (the source). What to adopt from it and what to drop: brainstorm doc § "Visual reference: the Claude mockup".
 
 ## Ветка и merge — решение владельца (2026-11-29)
 
@@ -22,6 +23,26 @@ Sources of truth:
 - **Do not push, open a PR or merge** after each step. Step 0 (`631a715a`) was gate-checked and deliberately left unmerged. Merge only when the owner says so. A merge to `master` deploys the web to prod through CI.
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
+
+## Где остановились — 2026-12-07 (start the next session here)
+
+- **Milestone B is done and gate-checked, but NOT committed.** All of it is uncommitted WIP in this worktree, on top of `a8281de6`. Do not clean, stash or reset the tree. Gate: mode full, verdict READY WITH WARNINGS (iterations 20–21).
+- **Waiting on the owner.** The owner is reviewing the desk on the Pixel 9 and will send comments. The debug APK installed there was built from the gate's code state; only docs and a device-flow script changed after it.
+- **The report for the owner** is a private HTML artifact with emulator frames, the screenshot matrix, the fixed list and the open list. The link is in project memory, not here.
+- **Owner verdict on milestone B (2026-12-07): the look is rejected.** The owner said "everything blends into one mass, unreadable" and asked for a fresh design with coloured accents inside the tiles. A new widget design was drawn in Claude Design and **approved** ("да так лучше"). It is pinned as **`DESIGN_SPEC.md` § R4**, which overrides §2/§3 where they conflict. The canvas link is in project memory.
+- **Next session = implement R4, in this order:**
+  1. Ask the owner whether to commit milestone B first with `/commit`, as the base that R4 restyles (still uncommitted WIP; no push, no PR, no merge).
+  2. `@compose-expert`: tokens first (ground, tile border/radius, the accent ink/tint pairs with one tint-share constant in `core/designsystem`), then the tile anatomy (R4.3) and per-widget accents (R4.4), widget by widget, through the screenshot cycle against the canvas.
+  3. `@android-platform-expert`: launcher widgets per R4.5, together with the two launcher defects from iteration 21.
+  4. Onboarding Q1/Q2 stays deferred until the owner accepts the restyled desk.
+- **Open, not scheduled:**
+  - MCP/Telegram `completedAt` (Worker change, its own deploy).
+  - "+ Add for today" / "Set a reminder" still raise the Inbox dock (needs `@design-expert`).
+  - "Move to project" is not offered on the desk.
+  - Single-row tile empty band.
+  - Launcher P4 refresh.
+  - Device-flow fixes: the `desk-home-smoke` scroll target, a ≥2-projects precondition for `step0-regression`, and `desk-widget-picker` cleanup on the current Pixel launcher.
+- **Not verified on a device:** the first-tick pin offer and Example tiles materialising. Both need a clean install with onboarding.
 
 ## Технический план
 
@@ -269,5 +290,83 @@ Changes to the device flows:
 Found, not fixed yet:
 - Edit Home's Done scrolls with the tiles, and after an add it can sit under the status bar.
 - The "<Tile> widget options" text sits on a child node, so two tiles of the same kind share one tag.
+
+Committed as `afb86c72` (milestone A plus the fixes from iterations 14–16).
+
+### Итерация 17 — 2026-11-30 — compose-expert: desk UI tails → desk tests 161/0 (57 screenshot frames), assembleDebug + wasmJs compile OK
+
+- Edit Home's header (title, Done) is pinned above the scroll in edit mode only, and the reveal-after-add scrolls within the area below it.
+- Each tile's options button carries its own label and a per-instance tag, `desk_tile_<kind>_<tileId>_options`. `desk-home-smoke.sh` must switch to the id form or the `desk_tile_<kind>_` prefix.
+- Week ahead Large is filled with seven full-height day columns.
+
+The reveal still infers the new tile until feature-expert adds an explicit field.
+
+### Итерация 18 — 2026-11-30..12-07 — feature-expert IMPLEMENT milestone B, part 1 (the session ended before it was logged; the main agent reconstructed it from the diff on 12-07) → home/checklist/create 983 tests, only the known `CaptureDockShoulderTest` 2 red; assembleDebug + wasmJs compile OK
+
+Closed from the step-4 carry list:
+- export: `RequestPinWidget` → `DeskWidgetPinner.requestPin` from `viewModelScope`, `isPinSupported()` picks the manual sheet, and an `Example` tile is materialised before export;
+- the pin offer goes through `WidgetOfferGate.tryClaim()`, shared with the `App.kt` promo, which now sends `variant = second_checklist`;
+- Examples materialise on first touch (open, tick, add item) through `CreateChecklistFromTemplateUseCase`, now the one "Use" path that `TemplatePreviewViewModel` shares;
+- `DeskSyncEventRelay` starts sync with the app (Android only) and holds `RestoredFromAccount` until the desk consumes it;
+- `DeskSyncRepository` logs a repeated failure as an error once per distinct failure, capped at 32 keys;
+- the contract gained `revealTileId`, `highlightItemId`, `ghost`, `nowMillis` and `Today.candidateRows`;
+- edit mode is kept in `SavedStateHandle`;
+- the `DeskOnboardingLanding` hand-off exists on the desk side;
+- the widget analytics literals moved to `AnalyticsEvents`;
+- new device flow `tests/device-flows/desk-widget-picker.sh`.
+
+Still open in milestone B:
+- the shared `ItemDetailsSheet` on the desk. A row's right 70% still goes to `FocusItemInList`, the interim;
+- onboarding Q1/Q2 in place of "Try it" on Android, with `DeskOnboardingLanding.offer` called from onboarding. Today nothing offers to it. **Deferred by the owner on 2026-12-07** («давай пока без онбординга»): milestone B goes on without it, and Android keeps today's `ai_welcome` (Showcase → Try it) until the owner brings it back. The order is the owner's: first the owner checks the desk itself on a device, then onboarding is built, and only if the desk is accepted. Decision 10 is on hold, not cancelled. The Q1/Q2 UI in `deskseed/` and the desk-side landing stay in the code, unwired.
+
+### Итерация 19 — 2026-12-07 — feature-expert: the shared `ItemDetailsSheet` on the desk → feature/home 988 tests, only the known `CaptureDockShoulderTest` 2 red; `DeskViewModelTest` 18/18 (5 new); Inbox sheet tests green and unchanged; assembleDebug + wasmJs compile OK
+
+The sheet's logic moved out of `InboxViewModel` into a shared `itemsheet/ItemSheetController`, about 680 lines. The UI is `ItemSheetHost`. Inbox delegates to the controller through `InboxItemSheetBridge` and keeps only "move to project" and "open project". The desk opens the same sheet over the row's own fill. It watches that row live, keeps the target in `SavedStateHandle`, and "Change time" opens the sheet with the reminder. The interim `FocusItemInList` is removed.
+
+Behaviour changes, Inbox included:
+- deleting from the sheet now cancels the item's alarms;
+- Inbox delete looks the row up across all pages, not only the selected one.
+
+A double snackbar after the desk's own delete ("deleted" + "gone") was caught by a red test and fixed.
+
+Still open from the carry list, found by the gate Spec review on 12-07: MCP and Telegram toggles still do not set `completedAt` (FEATURE_SPEC §11.2, `mcp-server/src/mutate.ts` `toggleItem` + `FILL_ITEM_KEYS`). An item ticked from the bot or an MCP client never counts as "done today" on the desk. It is a Worker change and goes live on its own deploy, so it is not folded silently into the app milestone.
+
+Still interim: "+ Add for today" and "Set a reminder" with no item still raise the Inbox input dock. The desk has no input surface of its own, which needs design (`@design-expert`). "Move to project" is not offered on the desk, a product call.
+
+### Итерация 20 — 2026-12-07 — gate full 2.3b on milestone A+B (two reviewers, range `07a3006a` → working tree, 66 files): Standards 3 hard + 7 judgement · Spec 2 → feature-expert fixed 4 with red-first tests → feature/home 993 tests, only the known `CaptureDockShoulderTest` 2 red; `DeskViewModelTest` 23/23; assembleDebug + wasmJs compile OK
+
+Fixed:
+1. **Spec.** The shared sheet's delete, rename and "Important" wrote the checklist template for any fill. The desk opens the sheet over extra fills (a bound tile; a "done today" row from any fill), so deleting an item of "Trip May" would remove it from every future fill. Now the template is written only for the default fill; extra fills are fill-only, as in `FillDetailViewModel`. Inbox always uses the default fill and is unchanged. `ChecklistRepositoryImpl.togglePriority` itself still writes the template for any fill (pre-existing) — the controller no longer calls it for an extra fill.
+2. **Standards.** `firstTickDone` read: silent `getOrDefault(true)` now logs a warning and rethrows cancellation.
+3. **Standards.** `recomposeBrief` after enabling the brief and `markFirstTickDone` no longer swallow cancellation or report it to Crashlytics.
+
+Triaged as pre-existing: the attachment quota falls back to the Free constant while limits are not loaded (Inbox and detail did the same before the epic). The second Spec finding (MCP/Telegram `completedAt`) is recorded under iteration 19 as open.
+
+### Итерация 21 — 2026-12-07 — mobile-tester: emulator pass of milestone A+B (`emulator-5554`, Pixel launcher) → the desk works end to end, no crash, no `Desk*`/`ItemSheet`/`Inbox` errors in logcat; flows: `item-tick-regression` PASS, three flows FAIL on test data or the launcher, not on the app; 2 launcher-widget defects
+
+Passed on screen:
+- desk overview and scroll;
+- the shared sheet from a Today row: reminder, Important, rename, delete with a snackbar;
+- "Change time" from Next reminder opens the reminder picker;
+- Edit Home: resize, remove + Undo, add from the gallery;
+- edit mode survives process death when reopened from Recents;
+- Back order: menu, then edit mode, then the app stays;
+- export: the in-app sheet, the system pin dialog, the widget on the launcher, a launcher tick reaching the app;
+- the Inbox sheet still has "Move to project".
+
+The install on the emulator was fresh, so onboarding was skipped and the test data was made by hand. As a result two things were not checked: the first-tick pin offer and Example tiles materialising.
+
+Flow failures, all script or data:
+- `desk-home-smoke` got as far as the cold-start step and then lost the Week ahead scroll target to a project of the same name. It also hit a CSAT sheet once and a keyboard Back timing once. The script was updated for the per-instance option tags.
+- `step0-regression` needs more than one project, so the list can scroll.
+- `desk-widget-picker` cannot remove its widget: the current Pixel launcher shows no "Remove" on long-press. Two test widgets are left on launcher page 2.
+
+Defects, step-3 launcher scope:
+1. The launcher Checklist widget shows one row on 2×2 with three open items, and the rest of the widget is empty. The in-app preview offered "Large" and drew three rows, but the system dialog pinned 2×2.
+2. A tick on a launcher widget brings the app to the front while it is in the background: `ToggleItemActivity` starts in the app's task. The tick itself is saved. This is pre-existing: the classic widget uses the same trampoline (`ChecklistWidgetContent.kt:165`), and its manifest entry (`androidApp/src/main/AndroidManifest.xml:391`) has no `taskAffinity=""`.
+
+Visual, known from iteration 15: a tile with a single row keeps an empty band below it (Today, Projects Square, Checklist Large).
+
+Merged `origin/master` into the branch (`a8281de6`, docs + `AnalyticsTracker` only). The WIP stays uncommitted until the milestone-B gate.
 
 ## Выводы

@@ -44,6 +44,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import org.koin.dsl.bind
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingLanding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 
@@ -96,6 +97,8 @@ val appModule = module {
     single {
         HomeViewHolder(prefs = get(), analytics = get(), logger = get(), deskSupported = isWidgetSupported())
     } bind HomeViewStartup::class
+    // Onboarding Q2 → desk landing hand-off (in-process; both sides see only core/common).
+    single { DeskOnboardingLanding() }
     single { CsatManager(get()) }
     // Desk → launcher pin port (FEATURE_SPEC §10). Default for platforms without launcher widgets;
     // Android overrides it in androidAppModule (loaded after appModule).

@@ -31,6 +31,65 @@
     - Own item: "Return library books", reminder tomorrow at 9:00 AM.
     - Starter lists from her picks: Groceries 0/8 and Exam prep 0/6 (Make a study schedule +5).
 
+## R4 — colour and readability refresh (owner-approved 2026-12-07) — OVERRIDES §2 and §3 where they conflict
+
+**Why.** The owner reviewed milestone B on the device: "everything blends into one mass and is unreadable", and the desk lost the life of the Claude mockup. Root cause: the R2/R3 pass "remove the AI feel" stripped all colour together with the glows. §2 made every icon `onSurfaceVariant`, every selection and progress fill blue, and allowed no tinted plates or coloured chips. The goal of R4 is not "one colour per widget". It refreshes the whole desk with coloured accents **inside** the tiles and fixes the hierarchy.
+
+**Reference.** A Claude Design canvas titled "Gisti Home Deck — виджеты" holds two artboards. "Main" is the whole desk on a 390dp phone. "Sizes" shows the Small, Square and Wide sizes, the AI summary and the launcher widgets. The canvas is private, and its link lives in project memory. The owner approved it on 2026-12-07 with "да так лучше".
+
+**Still banned:** glows, sparkles on tiles, rainbow and wash gradients, shadows on tiles.
+
+### R4.1 Surfaces and separation
+| Role | Light value | Replaces |
+|---|---|---|
+| Page ground | `#F1ECE4`, warmer and darker than the old ground, so tiles separate | `AppSurface.ground()` value |
+| Tile | `#FFFFFF` + 1dp border `#DDD6CA` | `outlineVariant` border, too faint |
+| Tile radius | Today 24, other tiles 20 | 28 / 16 |
+| Dividers inside a tile | `#EFEAE2` | — |
+| Bottom chrome | `#E4DED3`; the ask field is white with a `#D2CBBE` border | — |
+
+### R4.2 Accent palette — reuse the design system's avatar tint/ink pairs, no new brand colours
+| Accent | Ink (icon, fill) | Text on white (AA) | Used for |
+|---|---|---|---|
+| Blue | `#1565C0` (`primary`) | `#1565C0` | Today, primary action, today in Week, the selected segment |
+| Peach | `#E8833A` | `#B4561A` | Next reminder, the "Errands" chip, the priority flag |
+| Green | `#2E9E5B` (`success`) | `#1F7A45` | checklist progress, done tick, Link capture |
+| Lilac | `#7E5BD0` | `#6B46C1` | habit / recurring widget, the "Study" chip |
+| Pink | `#D24B7E` | `#B83268` | the "Home" chip, PDF capture, a checklist accent |
+| Amber | `#D9A21E` | `#8A6100` | Voice capture, the "due today" badge |
+
+- **Tint = ink mixed with white at 16%** (`mix(ink, white, 0.16)`). It is used for icon plates, chip backgrounds, ring tracks, capture buttons and the tonal Done. One token for the share, not a dozen hard-coded pastels; the canvas's "Цветность" slider is this share.
+- **Overdue:** the checkbox ring and the meta line use `error` (`#B3261E` text, `#C0392B` ring).
+- Colour is never the only signal: every chip carries text, and every ring carries a number.
+
+### R4.3 Tile anatomy (replaces the §3 "quiet tile")
+- **Header:** a 32dp **icon plate** (radius 10, accent tint, accent-ink icon 18) · title **15sp SemiBold** (Today: 36dp plate, **18sp Bold**) · spacer · **one** status element in accent text or as a chip.
+- **Hero value:** one per tile, big and Bold. Reminder time 34sp; ring centre 22sp; Wide reminder time 26sp.
+- **Rows:** title 16sp Medium; meta 13sp `#5A5560`; time 14sp SemiBold, tabular, right-aligned. List chips are 12sp SemiBold pills with tint background and accent text.
+- **Progress:** a ring (96dp in Square, 64dp in the AI summary, stroke 10/7, round caps, tint track) or a bar (6–8dp, tint track) in the widget's accent. Never grey.
+- **Fill rule from §3 stays:** no empty band > 24dp.
+
+### R4.4 Per-widget accents
+- **Today:** blue. Overdue row first, list chips in their accents, struck-through done row with a green filled tick, and a blue "+ Add for today".
+- **Next reminder:** peach. A solid peach chip "in 25 min" (white text), big time, the repeat line, and a tonal peach Done.
+- **Progress:** green ring "6/9" + "67%".
+- **Habit / recurring:** lilac. Day circles: done = filled lilac with a tick, today = lilac ring on tint, planned = tint, rest = dashed outline. A streak line, and "Next: Wed · 7:00".
+- **Quick capture:** four tinted buttons, Photo blue · PDF pink · Link green · Voice amber.
+- **Week ahead:** today is a blue disc; up to two dots per day in the accents of the lists that day.
+- **Projects:** a coloured 10dp square per project + a 4dp bar in that colour.
+- **Checklist:** the list's accent on the count and the ticked boxes.
+- **AI summary (v1b):** a tinted plate + source line + an amber "2 due today" chip + one ring per source list in different accents.
+
+### R4.5 Launcher (Glance)
+- The tile is cream `#FBF8F3`, **not** the system lilac. It uses the same plates, chips, bars and big values as in the app.
+- Material You dynamic colour does not repaint the accents.
+
+### R4.6 What §2 rules this drops
+- "Icons `onSurfaceVariant`" → icons are accent ink on a tint plate in tile headers. Elsewhere (nav, menus) they stay `onSurfaceVariant`.
+- "Selection = blue … progress fills" → progress fills take the widget's accent.
+- "Quiet tile header `labelMedium` onSurfaceVariant" → header 15sp SemiBold `onSurface`.
+- "Tonal blue for reminder Done" → tonal **peach**.
+
 ## Changelog R3 → R3.1 (owner answers + accepted Codex R3 fixes)
 
 | Item | Change | Frames |

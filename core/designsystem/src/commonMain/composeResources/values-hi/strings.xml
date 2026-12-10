@@ -2221,6 +2221,7 @@
     <string name="desk_msg_home_full">होम भर गया है। पहले कोई विजेट हटाएँ।</string>
     <string name="desk_msg_updated_elsewhere">होम दूसरे डिवाइस से अपडेट हुआ</string>
     <string name="desk_msg_example_failed">सूची नहीं बन सकी। फिर कोशिश करें।</string>
+    <string name="desk_msg_item_gone">यह आइटम हटा दिया गया है।</string>
     <string name="desk_pin_offer">"आज" को फ़ोन की होम स्क्रीन पर रखें?</string>
     <string name="desk_pin_add">जोड़ें</string>
     <string name="desk_pin_dismiss_a11y">अभी नहीं</string>

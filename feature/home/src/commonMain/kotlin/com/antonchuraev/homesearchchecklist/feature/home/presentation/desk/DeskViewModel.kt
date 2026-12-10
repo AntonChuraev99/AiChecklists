@@ -8,6 +8,9 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskLandingItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskLayoutSnapshot
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncEvent
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplate
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplateCatalog
@@ -46,6 +49,14 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
+import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
  * The Home desk (FEATURE_SPEC §4–§8). Reads the stored layout (Room, [DeskRepository]) and every live
@@ -62,12 +73,15 @@ class DeskViewModel(
     private val completedItems: CompletedItemsRepository,
     private val deskPrefs: DeskPrefsRepository,
     private val homeView: HomeViewHolder,
-    reminderScheduler: ChecklistReminderScheduler,
+    private val reminderScheduler: ChecklistReminderScheduler,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
     private val templateCatalog: StarterTemplateCatalog? = null,
     private val clock: () -> Long = ::currentTimeMillis,
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    private val deps: DeskViewModelDeps = DeskViewModelDeps(),
+    // Compose Resources' suspend getString is not resolvable in a plain JVM test; injectable for that.
+    private val resolveInboxTitle: suspend () -> String = { getString(Res.string.inbox_checklist_name) },
 ) : AppViewModel<DeskScreenState, DeskIntent, DeskSideEffect>() {
 
     private val checkWriter = ItemCheckWriter(checklistRepository, reminderScheduler, analytics, logger, clock)
@@ -83,7 +97,17 @@ class DeskViewModel(
         val skeletonDue: Boolean = false,
         /** The first seed could not be written: Error + Retry instead of an endless Loading. */
         val seedFailed: Boolean = false,
+        val revealTileId: Long? = null,
+        val highlightItemId: String? = null,
+        val pinOffer: Boolean = false,
     )
+
+    /** What an op's Undo puts back: a desk op's raw rows, or the layout an account restore replaced. */
+    private sealed interface UndoAction {
+        data class Raw(val snapshot: DeskRawSnapshot) : UndoAction
+        data class Account(val snapshot: DeskLayoutSnapshot) : UndoAction
+        data class ItemAdded(val item: DeskLandingItem) : UndoAction
+    }
 
     private data class Data(
         val layout: DeskLayout,
@@ -110,7 +134,7 @@ class DeskViewModel(
 
     private val opMutex = Mutex()
     private var opCounter = 0L
-    private var undo: Pair<Long, DeskRawSnapshot>? = null
+    private var undo: Pair<Long, UndoAction>? = null
     private var editOpCount = 0
     private var ghostJob: Job? = null
     private var tickerJob: Job? = null
@@ -118,7 +142,55 @@ class DeskViewModel(
     private var visitsInThisViewModel = 0
     private val ticksInFlight = HashSet<String>()
 
-    private val listsFlow: Flow<List<DeskListData>> = checklistRepository.checklists.flatMapLatest { lists ->
+    // ─── Item sheet (FEATURE_SPEC §8 state S) ───────────────────────────────
+
+    private val _userLimits = MutableStateFlow<UserLimits?>(null)
+
+    /** The row the sheet is open over, and that row as last read from its OWN fill (null = loading). */
+    private val _sheetTarget = MutableStateFlow<DeskItemSheetTarget?>(null)
+    private val _sheetItem = MutableStateFlow<ChecklistFillItem?>(null)
+    private var sheetJob: Job? = null
+
+    /** "Change time" on the Next-reminder tile: open the reminder surface once the row is loaded. */
+    private var sheetReminderPending = false
+
+    /**
+     * The SAME holder the Inbox runs ([ItemSheetController]) — reminder, note, rename, attachments,
+     * priority and delete behave identically on both surfaces. The desk resolves the row from the
+     * target's own fill (a bound tile can show a non-default fill; a "done today" row any fill).
+     */
+    private val sheet = ItemSheetController(
+        scope = viewModelScope,
+        repository = checklistRepository,
+        reminderScheduler = reminderScheduler,
+        analytics = analytics,
+        logger = logger,
+        attachmentStorage = deps.itemSheet.attachmentStorage ?: UnavailableAttachmentStorage,
+        calendarEventLauncher = deps.itemSheet.calendarEventLauncher ?: UnavailableCalendarLauncher,
+        config = ItemSheetHostConfig(
+            tag = TAG,
+            analyticsSource = ANALYTICS_SOURCE_DESK,
+            permissionSource = NotificationPermissionSource.ITEM_REMINDER,
+            deletedEvent = null,
+        ),
+        userLimits = { _userLimits.value },
+        rows = { itemId ->
+            val target = _sheetTarget.value
+            val item = _sheetItem.value
+            if (target != null && item != null && item.id == itemId) ItemSheetRow(target.checklistId, target.fillId, item) else null
+        },
+        onMessage = { emit(DeskSideEffect.ShowSheetMessage(it)) },
+        onOpenAttachment = { path, mimeType -> emit(DeskSideEffect.OpenAttachmentExternally(path, mimeType)) },
+        onUpgradeClick = { emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_ITEM_REMINDER)) },
+    )
+
+    private val itemSheetUiFlow: Flow<Pair<DeskItemSheetTarget?, ItemSheetUi?>> =
+        combine(_sheetTarget, _sheetItem, sheet.state, _userLimits) { target, item, state, limits ->
+            val ui = if (target != null && item != null && state.taskId == target.fillItemId) state.toUi(item, limits) else null
+            target to ui
+        }
+
+    private val listsFlow: Flow<List<DeskListData>> =checklistRepository.checklists.flatMapLatest { lists ->
         if (lists.isEmpty()) {
             flowOf(emptyList())
         } else {
@@ -171,9 +243,9 @@ class DeskViewModel(
         dataFlow.onStart { emit(LOADING) },
         _now,
         _density,
-        _ui,
+        combine(_ui, itemSheetUiFlow) { ui, sheetUi -> ui to sheetUi },
         _templates,
-    ) { data, now, density, ui, templates ->
+    ) { data, now, density, (ui, sheetUi), templates ->
         when {
             data == null || ui.seedFailed -> DeskScreenState.Error()
             data === LOADING || !data.layout.seeded -> DeskScreenState.Loading(showSkeleton = ui.skeletonDue)
@@ -206,8 +278,19 @@ class DeskViewModel(
                     isEmpty = view.isEmpty,
                     briefEnabled = data.layout.briefEnabled,
                     editMode = ui.editMode,
+                    itemSheet = sheetUi.first,
+                    itemSheetUi = sheetUi.second,
+                    itemSheetCanOpenList = sheetUi.first?.let { t ->
+                        data.lists.firstOrNull { it.checklist.id == t.checklistId }?.checklist?.isInbox == false
+                    } == true,
                     snackbar = ui.snackbar,
                     listPicker = ui.listPicker,
+                    pinOffer = ui.pinOffer && ui.editMode == null,
+                    exportSupported = deps.exportSupported,
+                    revealTileId = ui.revealTileId,
+                    highlightItemId = ui.highlightItemId,
+                    ghost = ui.ghost,
+                    nowMillis = now,
                 )
             }
         }
@@ -217,9 +300,34 @@ class DeskViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeskScreenState.Loading())
 
     init {
+        restoreEditMode()
+        deps.itemSheet.userLimits?.let { limits ->
+            viewModelScope.launch {
+                limits.catch { e -> logger.error(TAG, "user limits unavailable — sheet uses Free defaults: ${e.message}", e) }
+                    .collect { _userLimits.value = it }
+            }
+        }
+        // Every way the holder closes itself (Dismiss, delete, Upgrade) ends the desk's watch too.
         viewModelScope.launch {
-            inboxTitle = runCatching { getString(Res.string.inbox_checklist_name) }.getOrDefault("")
+            sheet.state.map { it.taskId }.distinctUntilChanged().collect { taskId ->
+                if (taskId == null && _sheetTarget.value != null) clearItemSheet()
+            }
+        }
+        restoreItemSheet()
+        viewModelScope.launch {
+            inboxTitle = try {
+                resolveInboxTitle()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning(TAG, "inbox title unresolved — the stored name is shown: ${e.message}")
+                ""
+            }
             seedIfNeeded()
+            deps.landing?.take()?.let(::onLanded)
+        }
+        deps.syncEvents?.let { relay ->
+            viewModelScope.launch { relay.pending.collect { event -> if (event != null) onSyncEvent(relay, event) } }
         }
         viewModelScope.launch {
             // A fast Room read never flashes a skeleton; Content ignores the flag.
@@ -252,16 +360,21 @@ class DeskViewModel(
             is DeskIntent.ToggleItem -> toggle(intent.checklistId, intent.fillId, intent.fillItemId, intent.checked, intent.surface)
             is DeskIntent.MarkReminderDone ->
                 toggle(intent.checklistId, intent.fillId, intent.fillItemId, checked = true, surface = DeskItemSurface.Reminder)
-            is DeskIntent.OpenItem -> emit(DeskSideEffect.FocusItemInList(intent.target))
-            DeskIntent.CloseItemSheet -> Unit // the sheet is the milestone-B shared holder; nothing is open here
-            is DeskIntent.ChangeReminderTime -> emit(DeskSideEffect.OpenReminderPlanner(intent.target))
-            DeskIntent.AddReminder -> emit(DeskSideEffect.OpenReminderPlanner(null))
+            is DeskIntent.OpenItem -> openItemSheet(intent.target, openReminder = false)
+            DeskIntent.CloseItemSheet -> sheet.close()
+            is DeskIntent.ItemSheet -> sheet.onAction(intent.action)
+            is DeskIntent.ChangeReminderTime -> openItemSheet(intent.target, openReminder = true)
+            DeskIntent.AddReminder -> emit(DeskSideEffect.OpenReminderPlanner)
             is DeskIntent.AddItemFor -> emit(DeskSideEffect.OpenAddItem(intent.day))
             is DeskIntent.OpenOverflow -> openOverflow(intent.day)
 
             is DeskIntent.OpenChecklist -> emit(DeskSideEffect.OpenChecklist(intent.checklistId, intent.fillId))
+            DeskIntent.OpenItemSheetList -> openItemSheetList()
             is DeskIntent.StartNewRound -> startNewRound(intent.checklistId)
-            is DeskIntent.OpenExample, is DeskIntent.ToggleExampleItem, is DeskIntent.AddItemToExample -> exampleTouched(intent)
+            is DeskIntent.OpenExample -> materialize(intent.tileId, ExampleTouch.Open)
+            is DeskIntent.ToggleExampleItem ->
+                materialize(intent.tileId, ExampleTouch.Tick(intent.templateItemId, intent.checked))
+            is DeskIntent.AddItemToExample -> materialize(intent.tileId, ExampleTouch.AddItem)
             is DeskIntent.Capture -> {
                 analytics.event(AnalyticsEvents.Desk.CAPTURE_TAPPED, mapOf(AnalyticsEvents.Desk.PARAM_KIND to intent.kind.wire()))
                 emit(DeskSideEffect.OpenAnalyze(intent.kind))
@@ -273,7 +386,10 @@ class DeskViewModel(
 
             is DeskIntent.EnterEdit -> enterEdit(intent.entry)
             DeskIntent.ExitEdit -> exitEdit()
-            is DeskIntent.SelectTile -> _ui.update { ui -> ui.copy(editMode = ui.editMode?.copy(selectedTileId = intent.tileId)) }
+            is DeskIntent.SelectTile -> {
+                _ui.update { ui -> ui.copy(editMode = ui.editMode?.copy(selectedTileId = intent.tileId)) }
+                saveEditMode()
+            }
             is DeskIntent.AddTile -> addTile(intent)
             is DeskIntent.AddPreset -> {
                 // The preset catalog lands with its strings in milestone B; the gallery shows none yet.
@@ -294,14 +410,25 @@ class DeskViewModel(
             is DeskIntent.SetBriefEnabled -> setBriefEnabled(intent.enabled)
             DeskIntent.OpenHomeSettings -> emit(DeskSideEffect.OpenHomeSettings)
 
-            is DeskIntent.RequestExport -> emit(DeskSideEffect.ShowExportManual)
-            is DeskIntent.ExportResult -> when (intent.outcome) {
-                DeskExportOutcome.Pinned -> emit(DeskSideEffect.ShowMessage(DeskMessage.PinnedToHomeScreen))
-                DeskExportOutcome.Cancelled -> Unit
-                DeskExportOutcome.Unsupported -> emit(DeskSideEffect.ShowExportManual)
-                DeskExportOutcome.Failed -> emit(DeskSideEffect.ShowMessage(DeskMessage.ExportFailed))
+            is DeskIntent.RequestExport -> requestExport(intent.tileId, intent.size)
+            is DeskIntent.ExportResult -> exportResult(intent.tileId, intent.outcome)
+            DeskIntent.PinOfferShown -> trackPinOffer(AnalyticsEvents.Widget.PROMO_SHOWN)
+            DeskIntent.PinOfferAccepted -> {
+                trackPinOffer(AnalyticsEvents.Widget.PROMO_ACCEPTED)
+                _ui.update { it.copy(pinOffer = false) }
+                val today = latestView?.pack?.tiles?.firstOrNull { it.placement.kind == DeskTileKind.Today }?.placement
+                if (today != null) {
+                    requestExport(today.id, today.size)
+                } else {
+                    // The Today tile left the desk while the offer was up: nothing to pin, say how.
+                    logger.warning(TAG, "pin offer accepted with no Today tile on the desk")
+                    emit(DeskSideEffect.ShowExportManual)
+                }
             }
-            DeskIntent.PinOfferShown, DeskIntent.PinOfferAccepted, DeskIntent.PinOfferDismissed -> Unit // pinOffer stays false until milestone B
+            DeskIntent.PinOfferDismissed -> {
+                trackPinOffer(AnalyticsEvents.Widget.PROMO_DISMISSED)
+                _ui.update { it.copy(pinOffer = false) }
+            }
         }
     }
 
@@ -348,7 +475,7 @@ class DeskViewModel(
         tickerJob = null
         // Leaving: the ghost drops and the pack closes; the snackbar drops (its op stays applied).
         ghostJob?.cancel()
-        _ui.update { it.copy(ghost = null, snackbar = null) }
+        _ui.update { it.copy(ghost = null, snackbar = null, revealTileId = null, highlightItemId = null) }
         undo = null
     }
 
@@ -390,6 +517,16 @@ class DeskViewModel(
         }
     }
 
+    /** Unreadable prefs count as "already done": the one-time pin offer is skipped, never repeated. */
+    private suspend fun readFirstTickDone(): Boolean = try {
+        deskPrefs.firstTickDone.first()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.warning(TAG, "firstTickDone unreadable — treated as done, the pin offer is skipped: ${e.message}")
+        true
+    }
+
     private suspend fun recomposeBrief(layout: DeskLayout, now: Long) {
         val lists = latestLists.ifEmpty { listsFlow.first() }
         val picks = composeBrief(lists, pendingTasks(lists, inboxTitle), now)
@@ -408,6 +545,7 @@ class DeskViewModel(
         if (!ticksInFlight.add(key)) return
         viewModelScope.launch {
             try {
+                val firstTick = checked && !readFirstTickDone()
                 checkWriter.setChecked(
                     checklistId = checklistId,
                     fillId = fillId,
@@ -416,8 +554,16 @@ class DeskViewModel(
                     source = ANALYTICS_SOURCE_DESK,
                     surface = surface.wire(),
                 )
-                if (checked) runCatching { deskPrefs.markFirstTickDone() }
-                    .onFailure { logger.warning(TAG, "markFirstTickDone failed: ${it.message}") }
+                if (checked) {
+                    try {
+                        deskPrefs.markFirstTickDone()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.warning(TAG, "markFirstTickDone failed — the first-tick offer may repeat: ${e.message}")
+                    }
+                }
+                if (firstTick && surface == DeskItemSurface.Today) offerPinAfterFirstTick()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -455,11 +601,211 @@ class DeskViewModel(
         }
     }
 
-    private fun exampleTouched(intent: DeskIntent) {
-        // Materialising a virtual Example through the gallery's create path is milestone B. Until
-        // then the touch must still answer the user, never fall through silently.
-        logger.warning(TAG, "example touch before materialisation is wired: $intent")
-        emit(DeskSideEffect.ShowMessage(DeskMessage.ExampleCreateFailed))
+    // ─── Virtual Examples (§9.1) ────────────────────────────────────────────
+
+    /** The first touch on a virtual Example, applied once the real list exists. */
+    private sealed interface ExampleTouch {
+        val trigger: String
+
+        data object Open : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_OPEN }
+        data class Tick(val templateItemId: String, val checked: Boolean) : ExampleTouch {
+            override val trigger = AnalyticsEvents.Desk.TRIGGER_TICK
+        }
+        data object AddItem : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_ADD_ITEM }
+
+        /** "Add to home screen" on an Example: the launcher must get a real list, never "Choose a list". */
+        data class Export(val size: DeskTileSize) : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_EXPORT }
+    }
+
+    /**
+     * Turns a virtual Example into a real list through the gallery's "Use" path, rebinds the tile, then
+     * applies the touch. Free limit reached → nothing is created, the tile stays virtual, the limit /
+     * Premium surface opens. A second touch while one is in flight is dropped (the tile shows
+     * "Creating…" and its rows are inert).
+     */
+    private fun materialize(tileId: Long, touch: ExampleTouch) {
+        val placement = latestLayout?.placements?.firstOrNull { it.id == tileId }
+        val templateId = (placement?.binding as? DeskTileBinding.Example)?.templateId
+        if (placement == null || templateId == null) {
+            logger.warning(TAG, "example touch on tile $tileId that is not a virtual Example any more")
+            emit(DeskSideEffect.ShowMessage(DeskMessage.ExampleCreateFailed))
+            return
+        }
+        if (tileId in _ui.value.materializing) return
+        val creator = deps.exampleCreator
+        if (creator == null) {
+            logger.error(TAG, "no StarterChecklistCreator bound — cannot materialise $templateId")
+            emit(DeskSideEffect.ShowMessage(DeskMessage.ExampleCreateFailed))
+            return
+        }
+        _ui.update { it.copy(materializing = it.materializing + tileId) }
+        viewModelScope.launch {
+            try {
+                val canCreate = deps.canCreateChecklist?.invoke() ?: true
+                if (!canCreate) {
+                    trackExampleBlocked(templateId, touch, AnalyticsEvents.Desk.REASON_FREE_LIMIT)
+                    emit(DeskSideEffect.OpenChecklistLimit)
+                    return@launch
+                }
+                val checklistId = creator.createFromTemplate(templateId)
+                    ?: error("template $templateId is not bundled")
+                opMutex.withLock {
+                    val current = deskRepository.observeLayout().first().placements
+                    deskRepository.applyPlacements(
+                        current.map { if (it.id == tileId) it.copy(binding = DeskTileBinding.Checklist(checklistId)) else it },
+                    )
+                }
+                analytics.event(
+                    AnalyticsEvents.Desk.EXAMPLE_MATERIALIZED,
+                    mapOf(AnalyticsEvents.Desk.PARAM_TEMPLATE_ID to templateId, AnalyticsEvents.Desk.PARAM_TRIGGER to touch.trigger),
+                )
+                applyExampleTouch(tileId, checklistId, touch, placement)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "materialising example $templateId failed: ${e.message}", e)
+                trackExampleBlocked(templateId, touch, AnalyticsEvents.Desk.REASON_ERROR)
+                emit(DeskSideEffect.ShowMessage(DeskMessage.ExampleCreateFailed))
+            } finally {
+                _ui.update { it.copy(materializing = it.materializing - tileId) }
+            }
+        }
+    }
+
+    private suspend fun applyExampleTouch(tileId: Long, checklistId: Long, touch: ExampleTouch, placement: DeskPlacement) {
+        when (touch) {
+            ExampleTouch.Open, ExampleTouch.AddItem -> emit(DeskSideEffect.OpenChecklist(checklistId, null))
+            is ExampleTouch.Tick -> {
+                val fill = checklistRepository.getDefaultFillByChecklistId(checklistId).first()
+                    ?: error("the new list $checklistId has no default fill")
+                val index = touch.templateItemId.substringAfterLast('#').toIntOrNull()
+                val item = index?.let { fill.items.getOrNull(it) }
+                if (item == null) {
+                    logger.warning(TAG, "example tick ${touch.templateItemId}: no matching row in the new list")
+                    emit(DeskSideEffect.OpenChecklist(checklistId, null))
+                } else {
+                    toggle(checklistId, fill.id, item.id, touch.checked, DeskItemSurface.Checklist)
+                }
+            }
+            is ExampleTouch.Export -> pin(tileId, placement.copy(binding = DeskTileBinding.Checklist(checklistId)), touch.size)
+        }
+    }
+
+    private fun trackExampleBlocked(templateId: String, touch: ExampleTouch, reason: String) {
+        analytics.event(
+            AnalyticsEvents.Desk.EXAMPLE_BLOCKED,
+            mapOf(
+                AnalyticsEvents.Desk.PARAM_TEMPLATE_ID to templateId,
+                AnalyticsEvents.Desk.PARAM_TRIGGER to touch.trigger,
+                AnalyticsEvents.Desk.PARAM_REASON to reason,
+            ),
+        )
+    }
+
+    // ─── Export to the launcher (§10) + the one widget offer (§10.1) ─────────
+
+    private fun requestExport(tileId: Long, size: DeskTileSize) {
+        val placement = latestLayout?.placements?.firstOrNull { it.id == tileId }
+        if (placement == null) {
+            logger.warning(TAG, "export of tile $tileId that is not on the desk")
+            emit(DeskSideEffect.ShowMessage(DeskMessage.ExportFailed))
+            return
+        }
+        analytics.event(
+            AnalyticsEvents.Desk.EXPORT_REQUESTED,
+            mapOf(AnalyticsEvents.Desk.PARAM_KIND to placement.kind.name, AnalyticsEvents.Desk.PARAM_SIZE to size.name),
+        )
+        if (!deps.widgetPinner.isPinSupported()) {
+            exportResult(tileId, DeskExportOutcome.Unsupported)
+            return
+        }
+        if (placement.binding is DeskTileBinding.Example) {
+            materialize(tileId, ExampleTouch.Export(size))
+        } else {
+            pin(tileId, placement, size)
+        }
+    }
+
+    /** Suspends in the pinner until the launcher answers (up to ~3 min), then reports the outcome. */
+    private fun pin(tileId: Long, placement: DeskPlacement, size: DeskTileSize) {
+        val spec = DeskExportSpec(kind = placement.kind, size = size, binding = placement.binding, sourceTileId = tileId)
+        viewModelScope.launch {
+            val outcome = try {
+                deps.widgetPinner.requestPin(spec)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "pin request for tile $tileId threw: ${e.message}", e)
+                DeskExportOutcome.Failed
+            }
+            sendIntent(DeskIntent.ExportResult(tileId, outcome))
+        }
+    }
+
+    private fun exportResult(tileId: Long, outcome: DeskExportOutcome) {
+        val placement = latestLayout?.placements?.firstOrNull { it.id == tileId }
+        analytics.event(
+            AnalyticsEvents.Desk.EXPORT_RESULT,
+            mapOf(
+                AnalyticsEvents.Desk.PARAM_KIND to (placement?.kind?.name ?: "unknown"),
+                AnalyticsEvents.Desk.PARAM_SIZE to (placement?.size?.name ?: "unknown"),
+                AnalyticsEvents.Desk.PARAM_OUTCOME to outcome.name.lowercase(),
+            ),
+        )
+        when (outcome) {
+            DeskExportOutcome.Pinned -> emit(DeskSideEffect.ShowMessage(DeskMessage.PinnedToHomeScreen))
+            DeskExportOutcome.Cancelled -> Unit // the user closed the system dialog: no message, no error
+            DeskExportOutcome.Unsupported -> emit(DeskSideEffect.ShowExportManual)
+            DeskExportOutcome.Failed -> emit(DeskSideEffect.ShowMessage(DeskMessage.ExportFailed))
+        }
+    }
+
+    /** The desk's trigger of the ONE widget offer per install: the first tick in Today (§10.1). */
+    private suspend fun offerPinAfterFirstTick() {
+        val gate = deps.widgetOfferGate ?: return
+        if (!deps.exportSupported) return
+        if (gate.tryClaim()) _ui.update { it.copy(pinOffer = true) }
+    }
+
+    private fun trackPinOffer(event: String) {
+        analytics.event(event, mapOf(AnalyticsEvents.Widget.PARAM_VARIANT to AnalyticsEvents.Widget.VARIANT_DESK_FIRST_TICK))
+    }
+
+    // ─── Sync events (§5.4) + onboarding landing (§9) ────────────────────────
+
+    private fun onSyncEvent(relay: DeskSyncEventRelay, event: DeskSyncEvent) {
+        relay.consume(event)
+        when (event) {
+            is DeskSyncEvent.RestoredFromAccount -> {
+                // The layout swaps under edit mode: leave it first (§8), then offer the local one back.
+                if (_ui.value.editMode != null) exitEdit()
+                val opId = ++opCounter
+                undo = opId to UndoAction.Account(event.previous)
+                _ui.update { it.copy(snackbar = DeskSnackbar(opId, DeskOpKind.RestoredFromAccount, subject = null), revealTileId = null) }
+            }
+            DeskSyncEvent.RemoteApplied -> {
+                // The snapshot behind the current Undo no longer describes the screen: retire it.
+                undo = null
+                _ui.update { ui ->
+                    val vanished = ui.editMode?.selectedTileId?.let { id -> latestLayout?.placements?.none { it.id == id } } == true
+                    ui.copy(
+                        snackbar = null,
+                        revealTileId = null,
+                        editMode = if (vanished) ui.editMode?.copy(selectedTileId = null) else ui.editMode,
+                    )
+                }
+                if (started) emit(DeskSideEffect.ShowMessage(DeskMessage.UpdatedFromAnotherDevice))
+            }
+        }
+    }
+
+    /** Onboarding Q2's own item: "Added · reminder …" with Undo, and the row tinted once (§9). */
+    private fun onLanded(item: DeskLandingItem) {
+        val opId = ++opCounter
+        undo = opId to UndoAction.ItemAdded(item)
+        _ui.update {
+            it.copy(snackbar = DeskSnackbar(opId, DeskOpKind.ItemAdded, subject = item.text), highlightItemId = item.itemId)
+        }
     }
 
     // ─── Edit mode + ops ────────────────────────────────────────────────────
@@ -470,6 +816,7 @@ class DeskViewModel(
         // The edit grid packs without the brief: a ghost from the resting pack would sit in the wrong rows.
         ghostJob?.cancel()
         _ui.update { it.copy(editMode = DeskEditMode(entry), ghost = null) }
+        saveEditMode()
         analytics.event(AnalyticsEvents.Desk.EDIT_ENTERED, mapOf(AnalyticsEvents.Desk.PARAM_ENTRY to entry.name.lowercase()))
     }
 
@@ -477,6 +824,7 @@ class DeskViewModel(
         if (_ui.value.editMode == null) return
         ghostJob?.cancel()
         _ui.update { it.copy(editMode = null, ghost = null) }
+        saveEditMode()
         analytics.event(AnalyticsEvents.Desk.EDIT_EXITED, mapOf(AnalyticsEvents.Desk.PARAM_OP_COUNT to editOpCount))
     }
 
@@ -607,11 +955,13 @@ class DeskViewModel(
                 val next = transform(current) ?: return@withLock
                 try {
                     val snapshot = deskRepository.snapshot()
-                    deskRepository.applyPlacements(next)
+                    val newIds = deskRepository.applyPlacements(next)
                     val opId = ++opCounter
-                    undo = opId to snapshot
+                    undo = opId to UndoAction.Raw(snapshot)
                     editOpCount++
-                    _ui.update { it.copy(snackbar = DeskSnackbar(opId = opId, kind = kind, subject = subject)) }
+                    // Only an op that created a tile has something to reveal; any other op clears it.
+                    val reveal = newIds.firstOrNull().takeIf { kind == DeskOpKind.Add || kind == DeskOpKind.AddPreset }
+                    _ui.update { it.copy(snackbar = DeskSnackbar(opId = opId, kind = kind, subject = subject), revealTileId = reveal) }
                     afterPersist(next)
                 } catch (e: CancellationException) {
                     throw e
@@ -632,11 +982,17 @@ class DeskViewModel(
         }
         val kind = _ui.value.snackbar?.kind
         undo = null
-        _ui.update { it.copy(snackbar = null, ghost = null) }
+        _ui.update { it.copy(snackbar = null, ghost = null, revealTileId = null, highlightItemId = null) }
         viewModelScope.launch {
             opMutex.withLock {
                 try {
-                    deskRepository.restore(pending.second)
+                    when (val action = pending.second) {
+                        is UndoAction.Raw -> deskRepository.restore(action.snapshot)
+                        // Restores the hand-edited layout as a NEW edit, so it wins over the account's.
+                        is UndoAction.Account -> deps.syncEvents?.restore(action.snapshot)
+                            ?: error("no sync relay to restore the local layout")
+                        is UndoAction.ItemAdded -> deleteLandedItem(action.item)
+                    }
                     analytics.event(AnalyticsEvents.Desk.OP_UNDONE, mapOf(AnalyticsEvents.Desk.PARAM_OP to (kind?.name ?: "unknown")))
                 } catch (e: CancellationException) {
                     throw e
@@ -650,7 +1006,24 @@ class DeskViewModel(
 
     private fun dismissSnackbar(opId: Long) {
         if (undo?.first == opId) undo = null
-        _ui.update { if (it.snackbar?.opId == opId) it.copy(snackbar = null) else it }
+        _ui.update { if (it.snackbar?.opId == opId) it.copy(snackbar = null, revealTileId = null) else it }
+    }
+
+    /**
+     * Undo of the onboarding item (§7 `ItemAdded`): the item leaves its fill AND its template row (the
+     * pair rule), and its alarm is cancelled first so nothing rings for a task that no longer exists.
+     */
+    private suspend fun deleteLandedItem(item: DeskLandingItem) {
+        reminderScheduler.cancelItemReminder(item.checklistId, item.fillId, item.itemId)
+        reminderScheduler.cancelItemRepeat(item.checklistId, item.fillId, item.itemId)
+        val fill = checklistRepository.getFillById(item.fillId) ?: error("fill ${item.fillId} is gone")
+        val target = fill.items.firstOrNull { it.id == item.itemId }
+        checklistRepository.updateFill(fill.copy(items = fill.items.filterNot { it.id == item.itemId }))
+        val templateId = target?.templateItemId
+        val checklist = checklistRepository.getChecklistById(item.checklistId)
+        if (checklist != null && templateId != null) {
+            checklistRepository.updateChecklistTemplate(checklist.copy(items = checklist.items.filterNot { it.id == templateId }))
+        }
     }
 
     // ─── List picker ────────────────────────────────────────────────────────
@@ -704,10 +1077,110 @@ class DeskViewModel(
             }
             if (enabled) {
                 // Turning the brief on recomposes it from today's data (§4.3).
-                runCatching { recomposeBrief(deskRepository.observeLayout().first(), clock()) }
-                    .onFailure { logger.error(TAG, "brief recomposition after enabling failed: ${it.message}", it) }
+                try {
+                    recomposeBrief(deskRepository.observeLayout().first(), clock())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.error(TAG, "brief recomposition after enabling failed: ${e.message}", e)
+                }
             }
         }
+    }
+
+    // ─── Process death (§8: "Ed + selection restored from SavedStateHandle") ──
+
+    private fun saveEditMode() {
+        val state = deps.savedState ?: return
+        val edit = _ui.value.editMode
+        state[KEY_EDIT_ENTRY] = edit?.entry?.name
+        state[KEY_EDIT_SELECTED] = edit?.selectedTileId
+    }
+
+    private fun restoreEditMode() {
+        val state = deps.savedState ?: return
+        val entry = state.get<String>(KEY_EDIT_ENTRY)?.let { name -> DeskEditEntry.entries.firstOrNull { it.name == name } } ?: return
+        _ui.update { it.copy(editMode = DeskEditMode(entry, selectedTileId = state.get<Long>(KEY_EDIT_SELECTED))) }
+    }
+
+    // ─── Item sheet ─────────────────────────────────────────────────────────
+
+    /**
+     * Opens the shared sheet over [target] and keeps its row live from the target's own fill: an edit
+     * made under the sheet (or on another device) re-renders it, and a row deleted ELSEWHERE closes it
+     * with [DeskMessage.ItemGone] — never a sheet over nothing. The sheet's own delete is excluded
+     * ([ItemSheetController.isRemoving]): it answers once, with "deleted".
+     */
+    private fun openItemSheet(target: DeskItemSheetTarget, openReminder: Boolean) {
+        sheetJob?.cancel()
+        _sheetItem.value = null
+        _sheetTarget.value = target
+        sheetReminderPending = openReminder
+        sheet.open(target.fillItemId)
+        saveItemSheet(target)
+        sheetJob = viewModelScope.launch {
+            checklistRepository.getFillsByChecklistId(target.checklistId)
+                .map { fills -> fills.firstOrNull { it.id == target.fillId }?.items?.firstOrNull { it.id == target.fillItemId } }
+                .catch { e ->
+                    logger.error(TAG, "item sheet row ${target.fillItemId} failed to load: ${e.message}", e)
+                    this@DeskViewModel.emit(DeskSideEffect.ShowMessage(DeskMessage.ItemUpdateFailed))
+                    sheet.close()
+                }
+                .collect { item ->
+                    if (item == null) {
+                        // The sheet's own delete answers itself ("deleted"); it may already have closed
+                        // the sheet by the time this emission arrives.
+                        if (sheet.isRemoving(target.fillItemId) || sheet.state.value.taskId != target.fillItemId) return@collect
+                        logger.warning(TAG, "item ${target.fillItemId} is gone under the open sheet — closing it")
+                        emit(DeskSideEffect.ShowMessage(DeskMessage.ItemGone))
+                        sheet.close()
+                    } else {
+                        _sheetItem.value = item
+                        if (sheetReminderPending) {
+                            sheetReminderPending = false
+                            sheet.onAction(ItemSheetAction.ReminderClick)
+                        }
+                    }
+                }
+        }
+    }
+
+    /** The default fill opens the list's detail screen; any other fill opens that fill's own screen. */
+    private fun openItemSheetList() {
+        val target = _sheetTarget.value
+        if (target == null) {
+            logger.warning(TAG, "open list skipped: no item sheet open")
+            emit(DeskSideEffect.ShowMessage(DeskMessage.ItemUpdateFailed))
+            return
+        }
+        val isDefaultFill = latestLists.any { it.checklist.id == target.checklistId && it.defaultFill?.id == target.fillId }
+        sheet.close()
+        emit(DeskSideEffect.OpenChecklist(target.checklistId, target.fillId.takeUnless { isDefaultFill }))
+    }
+
+    private fun clearItemSheet() {
+        sheetJob?.cancel()
+        sheetJob = null
+        sheetReminderPending = false
+        _sheetTarget.value = null
+        _sheetItem.value = null
+        saveItemSheet(null)
+    }
+
+    private fun saveItemSheet(target: DeskItemSheetTarget?) {
+        val state = deps.savedState ?: return
+        state[KEY_SHEET_CHECKLIST] = target?.checklistId
+        state[KEY_SHEET_FILL] = target?.fillId
+        state[KEY_SHEET_ITEM] = target?.fillItemId
+    }
+
+    /** §8: the sheet target survives process death; sub-surfaces (drafts, pickers) do not. */
+    private fun restoreItemSheet() {
+        val state = deps.savedState ?: return
+        val checklistId = state.get<Long>(KEY_SHEET_CHECKLIST) ?: return
+        val fillId = state.get<Long>(KEY_SHEET_FILL) ?: return
+        val itemId = state.get<String>(KEY_SHEET_ITEM) ?: return
+        openItemSheet(DeskItemSheetTarget(checklistId, fillId, itemId), openReminder = false)
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────────
@@ -747,6 +1220,14 @@ class DeskViewModel(
         const val TAG = "Desk"
         const val MINUTE_MILLIS = 60_000L
         const val ANALYTICS_SOURCE_DESK = "desk"
+        const val KEY_EDIT_ENTRY = "desk_edit_entry"
+        const val KEY_EDIT_SELECTED = "desk_edit_selected"
+        const val KEY_SHEET_CHECKLIST = "desk_sheet_checklist"
+        const val KEY_SHEET_FILL = "desk_sheet_fill"
+        const val KEY_SHEET_ITEM = "desk_sheet_item"
+
+        /** Paywall attribution for the reminder sheet's "Upgrade" opened from the desk. */
+        const val PAYWALL_SOURCE_ITEM_REMINDER = "desk_item_reminder_limit"
 
         /** The first desk visit of the process is a cold start; later ones keep their own source. */
         var processColdStartSeen = false

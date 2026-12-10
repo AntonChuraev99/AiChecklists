@@ -1,0 +1,693 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
+
+import androidx.lifecycle.SavedStateHandle
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskLandingItem
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingLanding
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewResolution
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewResolveReason
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskStateEntity
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskTileEntity
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.inbox_task_deleted_message
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+
+/**
+ * The desk ViewModel's own logic (FEATURE_SPEC §9.1 `DeskExampleTest`, §10 export, §10.1 the one offer,
+ * §7 reveal + Undo of the onboarding item, §8 edit mode across process death). Room and the checklist
+ * repository are in-memory fakes; the layout reads go through the real [DeskRepository].
+ *
+ * Run:
+ *   ./gradlew :feature:home:testAndroidHostTest --tests "com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskViewModelTest"
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DeskViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    // ── Virtual Examples (§9.1) ──────────────────────────────────────────────
+
+    @Test
+    fun firstTouch_createsOnce_rebindsTheTile_thenOpensTheList() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(exampleTile(id = 5)))
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.OpenExample(5))
+        advanceUntilIdle()
+
+        assertEquals(listOf("weekly-grocery-list"), h.creator.calls)
+        assertEquals(DeskTileBinding.Checklist(NEW_LIST_ID), h.layout().first { it.id == 5L }.binding)
+        assertTrue(DeskSideEffect.OpenChecklist(NEW_LIST_ID, null) in effects)
+        assertEquals(
+            mapOf<String, Any>(AnalyticsEvents.Desk.PARAM_TEMPLATE_ID to "weekly-grocery-list", AnalyticsEvents.Desk.PARAM_TRIGGER to "open"),
+            h.analytics.events.first { it.first == AnalyticsEvents.Desk.EXAMPLE_MATERIALIZED }.second,
+        )
+    }
+
+    @Test
+    fun freeLimit_createsNothing_staysVirtual_opensTheLimitSurface() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(exampleTile(id = 5)), canCreate = false)
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.ToggleExampleItem(5, "weekly-grocery-list#0", checked = true))
+        advanceUntilIdle()
+
+        assertTrue(h.creator.calls.isEmpty())
+        assertIs<DeskTileBinding.Example>(h.layout().first { it.id == 5L }.binding)
+        assertTrue(DeskSideEffect.OpenChecklistLimit in effects)
+        assertEquals(
+            AnalyticsEvents.Desk.REASON_FREE_LIMIT,
+            h.analytics.events.first { it.first == AnalyticsEvents.Desk.EXAMPLE_BLOCKED }.second[AnalyticsEvents.Desk.PARAM_REASON],
+        )
+    }
+
+    @Test
+    fun secondTouchWhileCreating_doesNotCreateTwice() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val h = harness(this, tiles = listOf(exampleTile(id = 5)), creatorGate = gate)
+
+        h.vm.sendIntent(DeskIntent.OpenExample(5))
+        advanceUntilIdle()
+        h.vm.sendIntent(DeskIntent.AddItemToExample(5))
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, h.creator.calls.size)
+    }
+
+    @Test
+    fun removingAnExample_createsNothing() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(exampleTile(id = 5), tile(6, "QuickCapture", "Wide", 1)))
+
+        h.vm.sendIntent(DeskIntent.RemoveTile(5, DeskOpSource.TileMenu))
+        advanceUntilIdle()
+
+        assertTrue(h.creator.calls.isEmpty())
+        assertEquals(listOf(6L), h.layout().map { it.id })
+    }
+
+    @Test
+    fun tickOnAnExample_ticksTheMatchingRowOfTheNewList() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(exampleTile(id = 5)))
+
+        h.vm.sendIntent(DeskIntent.ToggleExampleItem(5, "weekly-grocery-list#1", checked = true))
+        advanceUntilIdle()
+
+        val items = h.repo.fills.getValue(NEW_FILL_ID).items
+        assertEquals(listOf(false, true, false), items.map { it.checked }, "row #1 of the template = row 1 of the new list")
+    }
+
+    // ── Export (§10) ─────────────────────────────────────────────────────────
+
+    @Test
+    fun export_unsupportedLauncher_showsTheManualSheet() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), pinner = FakePinner(supported = false, outcome = DeskExportOutcome.Pinned))
+
+        h.vm.sendIntent(DeskIntent.RequestExport(1, DeskTileSize.Wide))
+        advanceUntilIdle()
+
+        assertTrue(h.pinner.requests.isEmpty(), "no pin request on a launcher that cannot pin")
+        assertEquals("unsupported", h.analytics.events.last { it.first == AnalyticsEvents.Desk.EXPORT_RESULT }.second[AnalyticsEvents.Desk.PARAM_OUTCOME])
+    }
+
+    @Test
+    fun export_pinned_requestsTheSpec_andConfirms() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), pinner = FakePinner(supported = true, outcome = DeskExportOutcome.Pinned))
+
+        h.vm.sendIntent(DeskIntent.RequestExport(1, DeskTileSize.Wide))
+        advanceUntilIdle()
+
+        assertEquals(listOf(DeskExportSpec(DeskTileKind.Today, DeskTileSize.Wide, DeskTileBinding.None, 1L)), h.pinner.requests)
+        assertEquals("pinned", h.analytics.events.last { it.first == AnalyticsEvents.Desk.EXPORT_RESULT }.second[AnalyticsEvents.Desk.PARAM_OUTCOME])
+    }
+
+    @Test
+    fun export_ofAnExample_materialisesFirst_soTheLauncherGetsTheRealList() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(exampleTile(id = 5)), pinner = FakePinner(supported = true, outcome = DeskExportOutcome.Pinned))
+
+        h.vm.sendIntent(DeskIntent.RequestExport(5, DeskTileSize.Square))
+        advanceUntilIdle()
+
+        assertEquals(DeskTileBinding.Checklist(NEW_LIST_ID), h.pinner.requests.single().binding)
+    }
+
+    // ── The one widget offer (§10.1) ─────────────────────────────────────────
+
+    @Test
+    fun firstTodayTick_claimsTheSharedOffer_once() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), offerAvailable = true)
+        h.repo.seed(inboxWith(ChecklistFillItem(text = "a", checked = false), ChecklistFillItem(text = "b", checked = false)))
+        val states = h.collectStates(this)
+        val items = h.repo.fills.getValue(INBOX_FILL_ID).items
+
+        h.vm.sendIntent(DeskIntent.ToggleItem(INBOX_ID, INBOX_FILL_ID, items[0].id, true, DeskItemSurface.Today))
+        advanceUntilIdle()
+        assertEquals(true, (states.last() as DeskScreenState.Content).pinOffer)
+        h.vm.sendIntent(DeskIntent.PinOfferDismissed)
+        h.vm.sendIntent(DeskIntent.ToggleItem(INBOX_ID, INBOX_FILL_ID, items[1].id, true, DeskItemSurface.Today))
+        advanceUntilIdle()
+
+        assertEquals(1, h.offer.claims)
+        assertEquals(false, (states.last() as DeskScreenState.Content).pinOffer)
+        assertEquals(
+            AnalyticsEvents.Widget.VARIANT_DESK_FIRST_TICK,
+            h.analytics.events.first { it.first == AnalyticsEvents.Widget.PROMO_DISMISSED }.second[AnalyticsEvents.Widget.PARAM_VARIANT],
+        )
+    }
+
+    @Test
+    fun offerAlreadyClaimedByTheOtherTrigger_isNotShown() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), offerAvailable = false)
+        h.repo.seed(inboxWith(ChecklistFillItem(text = "a", checked = false)))
+        val states = h.collectStates(this)
+
+        h.vm.sendIntent(DeskIntent.ToggleItem(INBOX_ID, INBOX_FILL_ID, h.repo.fills.getValue(INBOX_FILL_ID).items[0].id, true))
+        advanceUntilIdle()
+
+        assertEquals(false, (states.last() as DeskScreenState.Content).pinOffer)
+    }
+
+    // ── Reveal, onboarding landing, process death ────────────────────────────
+
+    @Test
+    fun add_revealsTheNewTile_andTheNextOpClearsIt() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        val states = h.collectStates(this)
+
+        h.vm.sendIntent(DeskIntent.AddTile(DeskTileKind.Projects, DeskTileSize.Small, DeskTileBinding.None, DeskOpSource.Gallery))
+        advanceUntilIdle()
+        val added = h.layout().first { it.kind == DeskTileKind.Projects }.id
+        assertEquals(added, (states.last() as DeskScreenState.Content).revealTileId)
+
+        h.vm.sendIntent(DeskIntent.ResizeTile(added, DeskTileSize.Square, DeskOpSource.TileMenu))
+        advanceUntilIdle()
+        assertNull((states.last() as DeskScreenState.Content).revealTileId)
+    }
+
+    @Test
+    fun onboardingLanding_showsItemAdded_andUndoDeletesTheItem() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Call mom", checked = false)
+        val landing = DeskOnboardingLanding().apply { offer(DeskLandingItem(INBOX_ID, INBOX_FILL_ID, item.id, "Call mom", null)) }
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), landing = landing)
+        h.repo.seed(inboxWith(item))
+        val states = h.collectStates(this)
+        advanceUntilIdle()
+
+        val content = states.last() as DeskScreenState.Content
+        assertEquals(DeskOpKind.ItemAdded, content.snackbar?.kind)
+        assertEquals(item.id, content.highlightItemId)
+        h.vm.sendIntent(DeskIntent.Undo(content.snackbar!!.opId))
+        advanceUntilIdle()
+
+        assertTrue(h.repo.fills.getValue(INBOX_FILL_ID).items.none { it.id == item.id })
+    }
+
+    @Test
+    fun editMode_survivesProcessDeath() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val first = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), savedState = saved)
+        first.vm.sendIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow))
+        first.vm.sendIntent(DeskIntent.SelectTile(1))
+        advanceUntilIdle()
+
+        val restored = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), savedState = saved)
+        val states = restored.collectStates(this)
+        advanceUntilIdle()
+
+        assertEquals(DeskEditMode(DeskEditEntry.Overflow, selectedTileId = 1), (states.last() as DeskScreenState.Content).editMode)
+    }
+
+    // ── Item sheet (§8 state S) ─────────────────────────────────────────────
+
+    @Test
+    fun openItem_opensTheSharedSheet_overThatRow() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Buy milk", checked = false)
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith(item))
+        advanceUntilIdle()
+
+        val target = DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)
+        h.vm.sendIntent(DeskIntent.OpenItem(target))
+        advanceUntilIdle()
+
+        val content = h.vm.screenState.value as DeskScreenState.Content
+        assertEquals(target, content.itemSheet)
+        assertEquals(item.id, content.itemSheetUi?.item?.id)
+        // The system Inbox has no detail screen: no "Open list" row.
+        assertEquals(false, content.itemSheetCanOpenList)
+    }
+
+    @Test
+    fun itemDeletedElsewhere_closesTheSheet_withVisibleFeedback() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Buy milk", checked = false)
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith(item))
+        val effects = h.collectEffects(this)
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)))
+        advanceUntilIdle()
+
+        // Another screen (or device) deletes the row under the open sheet.
+        val fill = h.repo.fills.getValue(INBOX_FILL_ID)
+        h.repo.updateFill(fill.copy(items = emptyList()))
+        advanceUntilIdle()
+
+        val content = h.vm.screenState.value as DeskScreenState.Content
+        assertNull(content.itemSheet)
+        assertNull(content.itemSheetUi)
+        assertTrue(DeskSideEffect.ShowMessage(DeskMessage.ItemGone) in effects, "effects: $effects")
+    }
+
+    @Test
+    fun deleteFromTheSheet_removesTheRow_andAnswersOnce_notAsGone() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Buy milk", checked = false)
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith(item))
+        val effects = h.collectEffects(this)
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.Delete))
+        advanceUntilIdle()
+
+        assertTrue(h.repo.fills.getValue(INBOX_FILL_ID).items.none { it.id == item.id })
+        assertNull((h.vm.screenState.value as DeskScreenState.Content).itemSheet)
+        assertEquals(listOf(DeskSideEffect.ShowSheetMessage(Res.string.inbox_task_deleted_message)), effects)
+    }
+
+    @Test
+    fun deleteFromAnExtraFill_isFillOnly_theTemplateKeepsTheItem() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        val passport = packingWithTripFill(h)
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(PACKING_ID, TRIP_FILL_ID, passport.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.Delete))
+        advanceUntilIdle()
+
+        assertTrue(h.repo.fills.getValue(TRIP_FILL_ID).items.none { it.id == passport.id })
+        // Every future fill is built from the template: an extra fill's delete must not reach it.
+        assertEquals(listOf("Passport"), h.repo.getChecklistById(PACKING_ID)!!.items.map { it.text })
+        assertEquals(listOf("Passport"), h.repo.fills.getValue(PACKING_FILL_ID).items.map { it.text })
+    }
+
+    @Test
+    fun renameInAnExtraFill_isFillOnly_theTemplateKeepsItsText() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        val passport = packingWithTripFill(h)
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(PACKING_ID, TRIP_FILL_ID, passport.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.TextEditStart))
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.TextDraftChanged("Passport + visa")))
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.TextEditConfirm))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Passport + visa"), h.repo.fills.getValue(TRIP_FILL_ID).items.map { it.text })
+        assertEquals(listOf("Passport"), h.repo.getChecklistById(PACKING_ID)!!.items.map { it.text })
+    }
+
+    @Test
+    fun importantInAnExtraFill_isFillOnly_theTemplateKeepsItsPriority() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        val passport = packingWithTripFill(h)
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(PACKING_ID, TRIP_FILL_ID, passport.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.TogglePriority))
+        advanceUntilIdle()
+
+        assertEquals(1, h.repo.fills.getValue(TRIP_FILL_ID).items.single().priority)
+        assertEquals(0, h.repo.getChecklistById(PACKING_ID)!!.items.single().priority)
+        assertEquals(0, h.repo.fills.getValue(PACKING_FILL_ID).items.single().priority)
+        // The star flips under the finger: the sheet stays open.
+        assertEquals(passport.id, (h.vm.screenState.value as DeskScreenState.Content).itemSheet?.fillItemId)
+    }
+
+    @Test
+    fun importantInTheDefaultFill_stillMarksTheTemplate() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        packingWithTripFill(h)
+        val defaultItem = h.repo.fills.getValue(PACKING_FILL_ID).items.single()
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(PACKING_ID, PACKING_FILL_ID, defaultItem.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.TogglePriority))
+        advanceUntilIdle()
+
+        assertEquals(1, h.repo.getChecklistById(PACKING_ID)!!.items.single().priority)
+    }
+
+    @Test
+    fun deleteFromTheDefaultFill_stillRemovesTheTemplateRow() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        packingWithTripFill(h)
+        val defaultItem = h.repo.fills.getValue(PACKING_FILL_ID).items.single()
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(PACKING_ID, PACKING_FILL_ID, defaultItem.id)))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ItemSheet(ItemSheetAction.Delete))
+        advanceUntilIdle()
+
+        assertTrue(h.repo.getChecklistById(PACKING_ID)!!.items.isEmpty())
+    }
+
+    /** "Packing": template [Passport], default fill + an extra fill "Trip May", both linked to it. */
+    private fun packingWithTripFill(h: Harness): ChecklistFillItem {
+        val template = ChecklistItem(text = "Passport")
+        val checklist = Checklist(id = PACKING_ID, name = "Packing", items = listOf(template))
+        fun row() = ChecklistFillItem(text = "Passport", checked = false).withTemplateItemId(template.id)
+        h.repo.seed(checklist to ChecklistFill(id = PACKING_FILL_ID, checklistId = PACKING_ID, name = "default", isDefault = true, items = listOf(row())))
+        val trip = row()
+        h.repo.seed(checklist to ChecklistFill(id = TRIP_FILL_ID, checklistId = PACKING_ID, name = "Trip May", isDefault = false, items = listOf(trip)))
+        return trip
+    }
+
+    @Test
+    fun changeReminderTime_opensTheSheetsReminderSurface() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Pay rent", checked = false)
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith(item))
+        h.vm.sendIntent(DeskIntent.ChangeReminderTime(DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)))
+        advanceUntilIdle()
+
+        val ui = (h.vm.screenState.value as DeskScreenState.Content).itemSheetUi
+        assertEquals(item.id, ui?.item?.id)
+        assertTrue(ui?.reminder != null, "reminder surface should be open: $ui")
+    }
+
+    @Test
+    fun openSheet_survivesProcessDeath() = runTest(dispatcher) {
+        val item = ChecklistFillItem(text = "Buy milk", checked = false)
+        val saved = SavedStateHandle()
+        val target = DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)
+        val first = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), savedState = saved)
+        first.repo.seed(inboxWith(item))
+        first.vm.sendIntent(DeskIntent.OpenItem(target))
+        advanceUntilIdle()
+
+        val restored = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), savedState = saved, seed = inboxWith(item))
+        advanceUntilIdle()
+
+        val content = restored.vm.screenState.value as DeskScreenState.Content
+        assertEquals(target, content.itemSheet)
+        assertEquals(item.id, content.itemSheetUi?.item?.id)
+    }
+
+    // ── harness ──────────────────────────────────────────────────────────────
+
+    private class Harness(
+        val vm: DeskViewModel,
+        val dao: FakeDeskDao,
+        val repo: Repo,
+        val creator: FakeCreator,
+        val pinner: FakePinner,
+        val offer: FakeOffer,
+        val analytics: RecordingAnalytics,
+        val logger: RecordingLogger,
+    ) {
+        suspend fun layout(): List<DeskPlacement> =
+            DeskRepository(dao, ChecklistTransactionRunner { it() }, flowOf(false), RecordingLogger()).observeLayout().first().placements
+
+        fun collectEffects(scope: TestScope): List<DeskSideEffect> {
+            val list = mutableListOf<DeskSideEffect>()
+            // UNDISPATCHED: subscribed before this returns — the flow has no replay, and an effect
+            // emitted synchronously by the next intent would otherwise reach no one.
+            scope.backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { vm.sideEffect.collect { list += it } }
+            return list
+        }
+
+        fun collectStates(scope: TestScope): List<DeskScreenState> {
+            val list = mutableListOf<DeskScreenState>()
+            scope.backgroundScope.launch { vm.screenState.collect { list += it } }
+            scope.runCurrent()
+            return list
+        }
+    }
+
+    private suspend fun harness(
+        scope: TestScope,
+        tiles: List<DeskTileEntity>,
+        canCreate: Boolean = true,
+        creatorGate: CompletableDeferred<Unit>? = null,
+        pinner: FakePinner = FakePinner(supported = true, outcome = DeskExportOutcome.Cancelled),
+        offerAvailable: Boolean = false,
+        landing: DeskOnboardingLanding? = null,
+        savedState: SavedStateHandle? = null,
+        seed: Pair<Checklist, ChecklistFill>? = null,
+    ): Harness {
+        val dao = FakeDeskDao()
+        if (tiles.isNotEmpty()) dao.insertTiles(tiles)
+        dao.upsertState(DeskStateEntity(updatedAt = 1, syncStatus = SyncStatus.SYNCED.value))
+        val repo = Repo()
+        // Before the ViewModel: a restored sheet reads its row in init.
+        seed?.let(repo::seed)
+        val creator = FakeCreator(repo, creatorGate)
+        val offer = FakeOffer(offerAvailable)
+        val analytics = RecordingAnalytics()
+        val logger = RecordingLogger()
+        val vm = DeskViewModel(
+            deskRepository = DeskRepository(dao, ChecklistTransactionRunner { it() }, flowOf(false), logger, clock = { NOW }),
+            checklistRepository = repo,
+            completedItems = object : CompletedItemsRepository {
+                override fun observeItemsCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> = flowOf(emptyList())
+            },
+            deskPrefs = FakeDeskPrefs(),
+            homeView = HomeViewHolder(FakeHomeViewPrefs(), analytics, logger, deskSupported = true),
+            reminderScheduler = NoScheduler,
+            analytics = analytics,
+            logger = logger,
+            clock = { NOW },
+            timeZone = { TimeZone.UTC },
+            deps = DeskViewModelDeps(
+                widgetPinner = pinner,
+                exportSupported = true,
+                widgetOfferGate = offer,
+                exampleCreator = creator,
+                canCreateChecklist = { canCreate },
+                savedState = savedState,
+                landing = landing,
+            ),
+            resolveInboxTitle = { "Inbox" },
+        )
+        scope.backgroundScope.launch { vm.screenState.collect { } }
+        // AppViewModel's intent collector must be subscribed before the first sendIntent (tryEmit
+        // into a SharedFlow without subscribers drops it), and the first layout must have landed.
+        scope.advanceUntilIdle()
+        return Harness(vm, dao, repo, creator, pinner, offer, analytics, logger)
+    }
+
+    private fun tile(id: Long, kind: String, size: String, position: Int) =
+        DeskTileEntity(id = id, tileKey = "t$id", kind = kind, size = size, position = position, createdAt = 1)
+
+    private fun exampleTile(id: Long) = DeskTileEntity(
+        id = id, tileKey = "t$id", kind = "Checklist", size = "Square", position = 0,
+        bindingType = "example", templateId = "weekly-grocery-list", createdAt = 1,
+    )
+
+    private fun inboxWith(vararg items: ChecklistFillItem) = Checklist(id = INBOX_ID, name = "Inbox", items = emptyList(), isInbox = true) to
+        ChecklistFill(id = INBOX_FILL_ID, checklistId = INBOX_ID, name = "default", isDefault = true, items = items.toList())
+
+    // ── fakes ────────────────────────────────────────────────────────────────
+
+    private class FakeCreator(private val repo: Repo, private val gate: CompletableDeferred<Unit>?) : StarterChecklistCreator {
+        val calls = mutableListOf<String>()
+        override suspend fun createFromTemplate(templateId: String): Long {
+            calls += templateId
+            gate?.await()
+            repo.seed(
+                Checklist(id = NEW_LIST_ID, name = "Groceries", items = emptyList()) to ChecklistFill(
+                    id = NEW_FILL_ID, checklistId = NEW_LIST_ID, name = "default", isDefault = true,
+                    items = listOf("Milk", "Eggs", "Bread").map { ChecklistFillItem(text = it, checked = false) },
+                ),
+            )
+            return NEW_LIST_ID
+        }
+    }
+
+    private class FakePinner(private val supported: Boolean, private val outcome: DeskExportOutcome) : DeskWidgetPinner {
+        val requests = mutableListOf<DeskExportSpec>()
+        override fun isPinSupported(): Boolean = supported
+        override suspend fun requestPin(spec: DeskExportSpec): DeskExportOutcome {
+            requests += spec
+            return outcome
+        }
+    }
+
+    private class FakeOffer(private var available: Boolean) : WidgetOfferGate {
+        var claims = 0
+        override suspend fun isShown(): Boolean = !available
+        override suspend fun markShown() { available = false }
+        override suspend fun tryClaim(): Boolean {
+            if (!available) return false
+            available = false
+            claims++
+            return true
+        }
+    }
+
+    private class FakeDeskPrefs : DeskPrefsRepository {
+        private val tick = MutableStateFlow(false)
+        override suspend fun getBriefDay(): Long = Long.MAX_VALUE
+        override suspend fun setBriefDay(briefDay: Long) = Unit
+        override val firstTickDone: Flow<Boolean> = tick
+        override suspend fun markFirstTickDone() { tick.value = true }
+        override val glanceMatchWallpaper: Flow<Boolean> = flowOf(true)
+        override suspend fun setGlanceMatchWallpaper(enabled: Boolean) = Unit
+        override suspend fun isDeskInitialSyncDone(uid: String): Boolean = true
+        override suspend fun markDeskInitialSyncDone(uid: String) = Unit
+    }
+
+    private class FakeHomeViewPrefs : HomeViewPrefsRepository {
+        override suspend fun getHomeView(): String? = "desk"
+        override suspend fun setHomeView(value: String) = Unit
+        override suspend fun resolveHomeView(isOnboardingPassed: Boolean) = HomeViewResolution("desk", HomeViewResolveReason.Stored)
+    }
+
+    private object NoScheduler : ChecklistReminderScheduler {
+        override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) = Unit
+        override fun cancelReminder(checklistId: Long) = Unit
+        override suspend fun rescheduleAllActiveReminders() = Unit
+        override fun scheduleRepeat(checklistId: Long, triggerAtMillis: Long) = Unit
+        override fun cancelRepeat(checklistId: Long) = Unit
+        override suspend fun rescheduleAllActiveRepeats() = Unit
+        override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
+        override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) = Unit
+        override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
+        override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) = Unit
+    }
+
+    /** In-memory lists + fills; every write re-emits the flows like Room. */
+    private class Repo : ChecklistRepository {
+        private val lists = MutableStateFlow<List<Checklist>>(emptyList())
+        private val fillsFlow = MutableStateFlow<Map<Long, ChecklistFill>>(emptyMap())
+        val fills: Map<Long, ChecklistFill> get() = fillsFlow.value
+
+        fun seed(pair: Pair<Checklist, ChecklistFill>) {
+            lists.value = lists.value.filterNot { it.id == pair.first.id } + pair.first
+            fillsFlow.value = fillsFlow.value + (pair.second.id to pair.second)
+        }
+
+        override val checklists: Flow<List<Checklist>> = lists
+        override suspend fun addChecklist(checklist: Checklist): Long = 0L
+        override suspend fun updateChecklist(checklist: Checklist) {}
+        override suspend fun updateChecklistTemplate(checklist: Checklist) {
+            lists.value = lists.value.map { if (it.id == checklist.id) checklist else it }
+        }
+        override suspend fun deleteChecklist(checklist: Checklist) {}
+        override suspend fun getChecklistById(id: Long): Checklist? = lists.value.firstOrNull { it.id == id }
+        override fun observeChecklistById(id: Long): Flow<Checklist?> = lists.map { l -> l.firstOrNull { it.id == id } }
+        override suspend fun reorderChecklists(orderedIds: List<Long>) {}
+        override suspend fun setSeparateCompleted(checklistId: Long, value: Boolean) {}
+        override suspend fun setAutoDeleteCompleted(checklistId: Long, value: Boolean) {}
+        override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) {}
+        override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {}
+        override suspend fun countActiveReminders(): Int = 0
+        override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
+        override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = fills.values.firstOrNull { it.checklistId == checklistId && it.isDefault }
+        override suspend fun getAllItemRemindersForRescheduling(): List<ItemReminderInfo> = emptyList()
+        override suspend fun setRepeatSchedule(checklistId: Long, rule: ReminderRepeatRule, timeOfDayMinutes: Int, firstTriggerAt: Long) {}
+        override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) {}
+        override suspend fun clearRepeatSchedule(checklistId: Long) {}
+        override suspend fun resetDefaultFillChecks(checklistId: Long) {}
+        override suspend fun countActiveRepeatSchedules(): Int = 0
+        override suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo> = emptyList()
+        override suspend fun getPastDueRepeatSchedules(nowMillis: Long): List<ChecklistRepeatInfo> = emptyList()
+        override suspend fun getTotalAdditionalFillCount(): Int = 0
+        override suspend fun getWeeklyChecklistCount(): Int = 0
+        override val weeklyChecklistCount: Flow<Int> = flowOf(0)
+        override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> =
+            fillsFlow.map { m -> m.values.filter { it.checklistId == checklistId } }
+        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> =
+            fillsFlow.map { m -> m.values.firstOrNull { it.checklistId == checklistId && it.isDefault } }
+        override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
+        override suspend fun getFillById(id: Long): ChecklistFill? = fills[id]
+        override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 1
+        override suspend fun addFill(fill: ChecklistFill): Long = 0L
+        override suspend fun updateFill(fill: ChecklistFill) { fillsFlow.value = fillsFlow.value + (fill.id to fill) }
+        override suspend fun deleteFill(fill: ChecklistFill) {}
+        override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
+        override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = flowOf(emptyList())
+        override suspend fun getRemindersInRange(fromMs: Long, toMs: Long): List<TodayReminderInfo> = emptyList()
+        /** Mirrors `ChecklistRepositoryImpl.togglePriority`: fill AND the linked template row, any fill. */
+        override suspend fun togglePriority(fillId: Long, itemId: String): Result<Unit> {
+            val fill = fills[fillId] ?: return Result.failure(IllegalStateException("Fill $fillId not found"))
+            val item = fill.items.firstOrNull { it.id == itemId } ?: return Result.failure(IllegalStateException("no $itemId"))
+            val priority = if (item.priority == 0) 1 else 0
+            updateFill(fill.copy(items = fill.items.map { if (it.id == itemId) it.withPriority(priority) else it }))
+            lists.value = lists.value.map { c ->
+                if (c.id != fill.checklistId) c else c.copy(
+                    items = c.items.map { t ->
+                        val linked = item.templateItemId?.let { t.id == it } ?: (t.text == item.text)
+                        if (linked) t.withPriority(priority) else t
+                    },
+                )
+            }
+            return Result.success(Unit)
+        }
+        override suspend fun addAttachment(fillId: Long, itemId: String, attachment: Attachment) = Unit
+        override suspend fun removeAttachment(fillId: Long, itemId: String, attachmentId: String) = Unit
+    }
+
+    private companion object {
+        const val NOW = 1_700_000_000_000L
+        const val NEW_LIST_ID = 77L
+        const val NEW_FILL_ID = 770L
+        const val INBOX_ID = 1L
+        const val INBOX_FILL_ID = 10L
+        const val PACKING_ID = 2L
+        const val PACKING_FILL_ID = 20L
+        const val TRIP_FILL_ID = 21L
+    }
+}

@@ -53,6 +53,14 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChecklistRtl
+import androidx.compose.material3.HorizontalDivider
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 
 /**
  * Route of the Home desk — the v2 first tab when `home_view = desk` (FEATURE_SPEC §6). Public because
@@ -71,6 +79,7 @@ fun DeskRoute(
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
     val navigator: AppNavigator = koinInject()
+    val attachmentOpener: AttachmentOpener = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
     var exportManualVisible by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -90,16 +99,11 @@ fun DeskRoute(
                     val fillId = effect.fillId
                     if (fillId != null) navigator.navigateToFillDetail(fillId) else navigator.navigateToChecklistDetail(effect.checklistId)
                 }
-                is DeskSideEffect.FocusItemInList ->
-                    navigator.navigateToChecklistDetail(effect.target.checklistId, focusItemId = effect.target.fillItemId)
-                is DeskSideEffect.OpenReminderPlanner -> {
-                    val target = effect.target
-                    if (target != null) {
-                        navigator.navigateToChecklistDetail(target.checklistId, focusItemId = target.fillItemId)
-                    } else {
-                        latestOnAddItem(DeskHeroDay.Today)
-                    }
-                }
+                // INTERIM (no desk capture surface yet): the shell's capture dock takes the new item.
+                DeskSideEffect.OpenReminderPlanner -> latestOnAddItem(DeskHeroDay.Today)
+                is DeskSideEffect.ShowSheetMessage -> snackbarHostState.showSnackbar(getString(effect.text))
+                is DeskSideEffect.OpenAttachmentExternally -> attachmentOpener.openExternally(effect.path, effect.mimeType)
+                is DeskSideEffect.OpenPaywall -> navigator.navigateToPaywall(effect.source)
                 is DeskSideEffect.OpenAddItem -> latestOnAddItem(effect.day)
                 is DeskSideEffect.OpenCalendar -> navigator.navigateToCalendar()
                 is DeskSideEffect.OpenAnalyze ->
@@ -186,6 +190,7 @@ fun DeskRoute(
             actions = actions,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },
+            itemSheet = { DeskItemSheet(state as? DeskScreenState.Content, viewModel::sendIntent) },
         )
         SnackbarHost(
             hostState = snackbarHostState,
@@ -212,6 +217,38 @@ fun DeskRoute(
             onDismiss = { settingsOpen = false },
         )
     }
+}
+
+/**
+ * The shared v1 item sheet on the desk — [ItemSheetHost], the SAME host the Inbox uses, so every row
+ * (reminder, note, rename, links, attachments, priority, delete) behaves identically. The desk adds one
+ * host row, "Open list", hidden for the system Inbox (it has no detail screen).
+ *
+ * Shows nothing until the row is read ([DeskScreenState.Content.itemSheetUi] null for those frames).
+ */
+@Composable
+private fun DeskItemSheet(content: DeskScreenState.Content?, onIntent: (DeskIntent) -> Unit) {
+    val ui = content?.itemSheetUi ?: return
+    ItemSheetHost(
+        ui = ui,
+        onAction = { onIntent(DeskIntent.ItemSheet(it)) },
+        telegramSurface = AnalyticsEvents.Telegram.SURFACE_ITEM,
+        hostActions = if (content.itemSheetCanOpenList) {
+            {
+                ItemDetailsSheetRow(
+                    icon = Icons.Outlined.ChecklistRtl,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = stringResource(Res.string.inbox_open_project_action),
+                    subtitle = null,
+                    showChevron = true,
+                    onClick = { onIntent(DeskIntent.OpenItemSheetList) },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        } else {
+            null
+        },
+    )
 }
 
 /** The fill a Checklist tile's rows live in (its rows carry no fill id of their own). */
