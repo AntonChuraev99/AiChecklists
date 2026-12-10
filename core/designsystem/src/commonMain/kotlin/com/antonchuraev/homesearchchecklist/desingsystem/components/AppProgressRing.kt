@@ -58,7 +58,12 @@ object AppProgressRingDefaults {
  * label is cleared so TalkBack does not read "4/6" as a fraction.
  *
  * @param completeColor Stroke and check colour of the complete ring. The checklist-detail header
- *   keeps the `tertiary` default; the Home desk's All-done ring passes `GistiColors.success`.
+ *   keeps the `tertiary` default; the Home desk passes its green accent ink.
+ * @param progressColor Stroke colour while incomplete (default `primary`).
+ * @param trackColor The unfilled track (default [AppSurface.recessed]); the desk passes its accent tint.
+ * @param centre Replaces the built-in label AND the complete check, in every state: a caller that
+ *   passes it owns the ring's middle (the desk's Progress ring shows "9/9 · 100%" when complete, since
+ *   every desk ring carries a number). `null` keeps the label rule and the check above.
  */
 @Composable
 fun AppProgressRing(
@@ -68,12 +73,15 @@ fun AppProgressRing(
     size: Dp = AppProgressRingDefaults.Size,
     strokeWidth: Dp = AppProgressRingDefaults.StrokeWidth,
     completeColor: Color = MaterialTheme.colorScheme.tertiary,
+    progressColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = AppSurface.recessed(),
+    centre: (@Composable () -> Unit)? = null,
 ) {
     val safeTotal = total.coerceAtLeast(0)
     val safeChecked = checked.coerceIn(0, safeTotal)
     val complete = safeTotal > 0 && safeChecked == safeTotal
     val fraction = if (safeTotal == 0) 0f else safeChecked.toFloat() / safeTotal
-    val color = if (complete) completeColor else MaterialTheme.colorScheme.primary
+    val color = if (complete) completeColor else progressColor
     val description = stringResource(Res.string.detail_progress_content_description, safeChecked, safeTotal)
     val fontScale = LocalDensity.current.fontScale
 
@@ -88,11 +96,12 @@ fun AppProgressRing(
             modifier = Modifier.size(size),
             color = color,
             strokeWidth = strokeWidth,
-            trackColor = AppSurface.recessed(),
+            trackColor = trackColor,
             strokeCap = StrokeCap.Round,
             gapSize = 0.dp,
         )
         when {
+            centre != null -> centre()
             complete -> Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = null,

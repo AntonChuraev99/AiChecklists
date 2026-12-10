@@ -2252,7 +2252,6 @@
     <string name="desk_today_yesterday">Yesterday</string>
     <string name="desk_row_meta">%1$s · %2$s</string>
     <string name="desk_tile_next_reminder">Next reminder</string>
-    <string name="desk_reminder_status">%1$s · %2$s</string>
     <plurals name="desk_reminder_in_min">
         <item quantity="one">In %1$d min</item>
         <item quantity="other">In %1$d min</item>
@@ -2272,6 +2271,8 @@
     <string name="desk_reminder_empty_body">Set one and it shows here.</string>
     <string name="desk_reminder_add">Add reminder</string>
     <string name="desk_count">%1$d/%2$d</string>
+    <!-- %1$d = share done, 0..100, under the number in a desk progress ring. A single % on purpose: Compose Resources does not unescape %% (it renders both). -->
+    <string name="desk_percent">%1$d%</string>
     <string name="desk_checklist_example">Example</string>
     <string name="desk_checklist_remove">Remove</string>
     <string name="desk_checklist_all_done">All %1$d done</string>

@@ -2084,7 +2084,6 @@
     <string name="desk_today_yesterday">कल (बीता)</string>
     <string name="desk_row_meta">%1$s · %2$s</string>
     <string name="desk_tile_next_reminder">अगला रिमाइंडर</string>
-    <string name="desk_reminder_status">%1$s · %2$s</string>
     <plurals name="desk_reminder_in_min">
         <item quantity="one">%1$d मिनट में</item>
         <item quantity="other">%1$d मिनट में</item>
@@ -2104,6 +2103,8 @@
     <string name="desk_reminder_empty_body">रिमाइंडर सेट करें, वह यहाँ दिखेगा।</string>
     <string name="desk_reminder_add">रिमाइंडर जोड़ें</string>
     <string name="desk_count">%1$d/%2$d</string>
+    <!-- %1$d = share done, 0..100, under the number in a desk progress ring. A single % on purpose: Compose Resources does not unescape %% (it renders both). -->
+    <string name="desk_percent">%1$d%</string>
     <string name="desk_checklist_example">उदाहरण</string>
     <string name="desk_checklist_remove">हटाएँ</string>
     <string name="desk_checklist_all_done">सभी %1$d पूरे</string>

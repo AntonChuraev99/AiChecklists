@@ -375,6 +375,10 @@ internal object DeskFixtures {
                 DeskTileData.Checklist(51L, "Groceries", "Shopping Saturday", 9, 9, emptyList(), isExample = false),
             ),
             Triple(112L, DeskTileKind.NextReminder, DeskTileSize.Square) to DeskTileContent.Ready(DeskTileData.NextReminder(null)),
+            // The complete ring still carries its number (R4 "every ring carries a number").
+            Triple(113L, DeskTileKind.Progress, DeskTileSize.Square) to DeskTileContent.Ready(
+                DeskTileData.Progress(30L, "Groceries", "Shopping Saturday", 9, 9),
+            ),
         )
         return active(density).copy(
             headline = DeskHeadline.ItemsLeft(4),

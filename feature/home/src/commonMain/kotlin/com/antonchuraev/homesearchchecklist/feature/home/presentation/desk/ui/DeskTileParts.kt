@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
@@ -45,25 +46,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppAccentColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 
 /** True while the tile is drawn inside Edit Home: rows go inert and the header status gives way to ⋮. */
 internal val LocalDeskTileEditing = compositionLocalOf { false }
 
-/** The tile container: card tone, 1dp `outlineVariant`, no shadow (DESIGN_SPEC §2). */
+/** The tile container: white tile, 1dp warm border, no shadow (DESIGN_SPEC R4.1). */
 @Composable
 internal fun DeskTileSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = AppShapes.medium,
+    shape: Shape = AppDeskShapes.Tile,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = modifier
             .clip(shape)
-            .background(AppSurface.card())
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
+            .background(AppDeskColors.tile())
+            .border(1.dp, AppDeskColors.tileBorder(), shape),
     ) {
         // Not a Surface: provide the content colour, or un-coloured text is black in dark theme.
         androidx.compose.runtime.CompositionLocalProvider(
@@ -73,15 +79,147 @@ internal fun DeskTileSurface(
     }
 }
 
+// ─── R4 type scale of a tile (DESIGN_SPEC R4.3) ─────────────────────────────────
+
+/** Tile title: 15sp SemiBold `onSurface`. */
+@Composable
+internal fun deskTitleStyle(): TextStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+
+/** Row title: 16sp Medium. */
+@Composable
+internal fun deskRowTitleStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+
+/** A row title that leads its tile (reminder title, empty-state title, "All 9 done"): 16sp SemiBold. */
+@Composable
+internal fun deskRowTitleStrongStyle(): TextStyle = deskRowTitleStyle().copy(fontWeight = FontWeight.SemiBold)
+
+/** The coloured relative time beside a reminder's time ("In 25 min"): 12sp Bold. */
+@Composable
+internal fun deskWhenStyle(): TextStyle = deskMetaStyle().copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+
+/** Meta line: 13sp. */
+@Composable
+internal fun deskMetaStyle(): TextStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp)
+
+/** Row time and status numbers: 14sp SemiBold, tabular. */
+@Composable
+internal fun deskNumberStyle(): TextStyle =
+    MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+
+/** A hero value: Bold, tabular, [size]. */
+@Composable
+internal fun deskHeroStyle(size: TextUnit): TextStyle =
+    MaterialTheme.typography.displaySmall.copy(fontSize = size, lineHeight = size * 1.12f, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+
+/** The accent plate behind a header icon: tint ground, accent icon (R4.3). */
+@Composable
+internal fun DeskIconPlate(icon: ImageVector, accent: AppAccentColors, size: Dp = 32.dp, iconSize: Dp = 18.dp) {
+    Box(
+        Modifier.size(size).background(accent.tint, AppDeskShapes.IconPlate),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The icon takes the accent's TEXT tone, as on the approved canvas: the ink alone is under
+        // 3:1 on its own tint for peach and amber.
+        Icon(icon, contentDescription = null, tint = accent.text, modifier = Modifier.size(iconSize))
+    }
+}
+
 /**
- * The quiet header: icon 16 · title `labelMedium` onSurfaceVariant · spacer · ONE status element.
- * In edit mode the status slot is left free for the tile's ⋮ (drawn by the grid wrapper).
+ * A 12sp SemiBold pill: tint ground + accent text, or [solid] (accent ground + its on-colour).
+ * [maxLines] > 1 is for a status chip that must never ellipsize: it wraps instead (the pill becomes a
+ * rounded block — [AppDeskShapes.Control] radius, so two lines do not turn into a stadium).
+ */
+@Composable
+internal fun DeskChip(text: String, accent: AppAccentColors, modifier: Modifier = Modifier, solid: Boolean = false, maxLines: Int = 1) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (solid) FontWeight.Bold else FontWeight.SemiBold),
+        color = if (solid) accent.onText else accent.text,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .background(if (solid) accent.text else accent.tint, if (maxLines > 1) AppDeskShapes.Control else AppShapeTokens.Pill)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
+/**
+ * The plate + status chip of a header (the Square reminder): the chip is the fact, the plate is
+ * decoration. Both when they fit; otherwise the plate goes and the chip takes the whole width; a chip
+ * wider than even that wraps (never an ellipsis on a status). Measured, so it holds in every locale
+ * and font scale without a per-language width guess.
+ */
+@Composable
+internal fun DeskPlateAndStatus(plate: @Composable () -> Unit, status: (@Composable () -> Unit)?, modifier: Modifier = Modifier, gap: Dp = 8.dp) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId("plate")) { plate() }
+            if (status != null) Box(Modifier.layoutId("status")) { status() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val plate = measurables.first { it.layoutId == "plate" }.measure(loose)
+        val status = measurables.firstOrNull { it.layoutId == "status" }?.measure(loose)
+        val gapPx = gap.roundToPx()
+        val showPlate = status == null || plate.width + gapPx + status.width <= width
+        val height = maxOf(if (showPlate) plate.height else 0, status?.height ?: 0)
+        layout(width, height) {
+            if (showPlate) plate.placeRelative(0, (height - plate.height) / 2)
+            // Alone, the chip takes the plate's place at the start rather than floating at the end.
+            status?.placeRelative(if (showPlate) width - status.width else 0, (height - status.height) / 2)
+        }
+    }
+}
+
+/**
+ * A row title with its trailing flag and list chip (Today rows). The chip is the expendable part: it
+ * shows only when the title fits WHOLE beside the flag and the chip; otherwise it drops and the title
+ * gets the room — a row never truncates the title and the chip at once ("Submit lab rep… · Biol…").
+ */
+@Composable
+private fun DeskTitleWithChip(title: @Composable () -> Unit, flag: (@Composable () -> Unit)?, chip: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId("title")) { title() }
+            if (flag != null) Box(Modifier.layoutId("flag")) { flag() }
+            if (chip != null) Box(Modifier.layoutId("chip")) { chip() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val titleM = measurables.first { it.layoutId == "title" }
+        val flag = measurables.firstOrNull { it.layoutId == "flag" }?.measure(loose)
+        val chipFull = measurables.firstOrNull { it.layoutId == "chip" }?.measure(loose)
+        val flagW = flag?.width ?: 0
+        val titleNeeds = titleM.maxIntrinsicWidth(constraints.maxHeight)
+        val chip = chipFull?.takeIf { titleNeeds + flagW + it.width <= width }
+        val titleMax = (width - flagW - (chip?.width ?: 0)).coerceAtLeast(0)
+        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
+        val height = maxOf(titleP.height, flag?.height ?: 0, chip?.height ?: 0)
+        layout(width, height) {
+            titleP.placeRelative(0, (height - titleP.height) / 2)
+            // Flag and chip sit together at the end of the title block, beside the time column.
+            val chipW = chip?.width ?: 0
+            flag?.placeRelative(width - chipW - flagW, (height - flag.height) / 2)
+            chip?.placeRelative(width - chipW, (height - chip.height) / 2)
+        }
+    }
+}
+
+/**
+ * The tile header (R4.3): [icon] on a 32dp accent plate when the tile has an [accent] · title 15sp
+ * SemiBold `onSurface` · spacer · ONE status element. In edit mode the status slot is left free for the
+ * tile's ⋮ (drawn by the grid wrapper).
  */
 @Composable
 internal fun DeskQuietHeader(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     modifier: Modifier = Modifier,
+    accent: AppAccentColors? = null,
     status: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val editing = LocalDeskTileEditing.current
@@ -92,13 +230,14 @@ internal fun DeskQuietHeader(
             .padding(end = if (editing) 32.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
+        if (icon != null && accent != null) {
+            DeskIconPlate(icon, accent)
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = deskTitleStyle(),
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -110,20 +249,19 @@ internal fun DeskQuietHeader(
     }
 }
 
-/** A tabular status number such as "6/9". */
+/** A tabular status number such as "6/9": meta by default, the widget's accent when it is the status. */
 @Composable
-internal fun DeskStatusText(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+internal fun DeskStatusText(text: String, color: Color = AppDeskColors.tileMeta(), bold: Boolean = false) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-        fontWeight = FontWeight.Medium,
+        style = deskNumberStyle().copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold),
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** The 48dp footer action row with its divider inset 16dp (§3 anatomy). */
+/** The 48dp footer action row with its divider inset 16dp (§3 anatomy); [color] = the widget accent. */
 @Composable
 internal fun DeskFooterAction(
     icon: ImageVector?,
@@ -131,10 +269,11 @@ internal fun DeskFooterAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Box(modifier.fillMaxWidth()) {
         HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant,
+            color = AppDeskColors.tileDivider(),
             modifier = Modifier.padding(horizontal = 16.dp).align(Alignment.TopStart),
         )
         Row(
@@ -146,14 +285,13 @@ internal fun DeskFooterAction(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                color = color,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -183,9 +321,17 @@ internal fun DeskTaskRow(
     modifier: Modifier = Modifier,
     struck: Boolean = false,
     tint: Color = Color.Transparent,
+    /** Fill of the ticked box — the widget's or the list's accent ink (R4.4). */
+    checkedColor: Color = MaterialTheme.colorScheme.primary,
+    /** Ring of the unticked box — `overdueRing` on an overdue row. */
+    ringColor: Color = AppDeskColors.uncheckedRing(),
     meta: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     toggleTag: String? = null,
+    /** Drawn right after the title, never dropped (the priority flag). */
+    titleFlag: (@Composable () -> Unit)? = null,
+    /** Drawn after [titleFlag]; dropped whenever the title would not fit whole beside it. */
+    titleChip: (@Composable () -> Unit)? = null,
 ) {
     val editing = LocalDeskTileEditing.current
     Box(
@@ -202,17 +348,24 @@ internal fun DeskTaskRow(
                 .align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppRoundCheckbox(checked = checked, important = important)
+            AppRoundCheckbox(checked = checked, important = important, checkedColor = checkedColor, uncheckedRingColor = ringColor)
             Spacer(Modifier.width(12.dp))
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (struck) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    textDecoration = if (struck) TextDecoration.LineThrough else null,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val titleText: @Composable () -> Unit = {
+                    Text(
+                        text = title,
+                        style = if (struck) MaterialTheme.typography.bodyLarge else deskRowTitleStyle(),
+                        color = if (struck) AppDeskColors.doneText() else MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (struck) TextDecoration.LineThrough else null,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (titleFlag != null || titleChip != null) {
+                    DeskTitleWithChip(titleText, titleFlag, titleChip, Modifier.fillMaxWidth())
+                } else {
+                    titleText()
+                }
                 meta?.invoke()
             }
             trailing?.invoke(this)
@@ -247,7 +400,7 @@ internal fun DeskTaskRow(
 @Composable
 internal fun DeskRowDivider() {
     HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
+        color = AppDeskColors.tileDivider(),
         modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
@@ -276,10 +429,11 @@ internal fun CappedFontScale(max: Float, content: @Composable () -> Unit) {
  * decision has to be taken in measure, because the tile's height comes from the grid and the rows'
  * height from the font scale. Children are dropped lowest [fitPriority] first, the LAST of equal
  * priority first; the order of what stays is the order of declaration. A child with
- * [fitFill] takes the space left (at most one).
+ * [fitFill] takes the space left (at most one). [wrapHeight] (no fill child) sizes the column to what
+ * it keeps instead of the whole bound, so a parent can centre it.
  */
 @Composable
-internal fun FitColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun FitColumn(modifier: Modifier = Modifier, wrapHeight: Boolean = false, content: @Composable () -> Unit) {
     Layout(content = content, modifier = modifier) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
         val data = measurables.map { (it.parentData as? FitData) ?: FitData() }
@@ -320,7 +474,11 @@ internal fun FitColumn(modifier: Modifier = Modifier, content: @Composable () ->
         } else {
             null
         }
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else used() + (fillPlaceable?.height ?: 0)
+        val height = when {
+            wrapHeight && fillPlaceable == null -> used().coerceIn(constraints.minHeight, constraints.maxHeight)
+            constraints.hasBoundedHeight -> constraints.maxHeight
+            else -> used() + (fillPlaceable?.height ?: 0)
+        }
         layout(constraints.maxWidth, height) {
             var y = 0
             measurables.indices.forEach { i ->
@@ -477,7 +635,7 @@ internal fun DeskOverflowLine(text: String, modifier: Modifier = Modifier, start
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = AppDeskColors.tileMeta(),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 4.dp, bottom = 8.dp),

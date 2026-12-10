@@ -24,9 +24,16 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
-## Где остановились — 2026-12-07 (start the next session here)
+## Где остановились — 2026-12-10 (start the next session here)
 
-- **Milestone B is done and gate-checked, but NOT committed.** All of it is uncommitted WIP in this worktree, on top of `a8281de6`. Do not clean, stash or reset the tree. Gate: mode full, verdict READY WITH WARNINGS (iterations 20–21).
+- **Milestone B is committed** as `35ae3b69`, and `origin/master` is merged as `bd9e602f`. Nothing is pushed.
+- **The R4 restyle of the desk tiles is done in the working tree, NOT committed** (iteration 22). Scope: widgets only, by the owner's word. Next:
+  1. The owner reviews the APK.
+  2. `/task-gate`.
+  3. The Glance launcher widgets (R4.5) go to `@android-platform-expert` together with the two launcher defects from iteration 21, only after the owner accepts the desk.
+- The history of 2026-12-07 follows; steps 1–2 of its list are closed.
+
+- Milestone B (2026-12-07) was gate-checked with mode full, verdict READY WITH WARNINGS (iterations 20–21).
 - **Waiting on the owner.** The owner is reviewing the desk on the Pixel 9 and will send comments. The debug APK installed there was built from the gate's code state; only docs and a device-flow script changed after it.
 - **The report for the owner** is a private HTML artifact with emulator frames, the screenshot matrix, the fixed list and the open list. The link is in project memory, not here.
 - **Owner verdict on milestone B (2026-12-07): the look is rejected.** The owner said "everything blends into one mass, unreadable" and asked for a fresh design with coloured accents inside the tiles. A new widget design was drawn in Claude Design and **approved** ("да так лучше"). It is pinned as **`DESIGN_SPEC.md` § R4**, which overrides §2/§3 where they conflict. The canvas link is in project memory.
@@ -368,5 +375,48 @@ Defects, step-3 launcher scope:
 Visual, known from iteration 15: a tile with a single row keeps an empty band below it (Today, Projects Square, Checklist Large).
 
 Merged `origin/master` into the branch (`a8281de6`, docs + `AnalyticsTracker` only). The WIP stays uncommitted until the milestone-B gate.
+
+### Итерация 22 — 2026-12-10 — main: milestone B committed (`35ae3b69`, owner's go) + `origin/master` merged (`bd9e602f`, landing only); compose-expert: R4 restyle of the desk tiles → feature/home + designsystem 993 tests, only the known `CaptureDockShoulderTest` 2 red; new `DeskTileTokensTest` green; wasmJs compile OK
+
+**Owner scope (2026-12-10): «нужно поменять только виджеты».** R4.1's page ground `#F1ECE4` and bottom chrome `#E4DED3` are NOT applied. The page, bottom chrome, desk header and Inbox are unchanged; tiles separate by the white surface plus the `#DDD6CA` border.
+
+What landed:
+- **Tokens:** `core/designsystem/.../theme/DeskTileTokens.kt` holds `AppAccent` (6 accents, the avatar-palette order), `AppAccentColors` (ink/text/tint/onText), and `AppDeskColors`: one `TINT_SHARE = 0.16f` plus `mix()`, `accentFor(id)` on the same index as `GistiColors.paletteIndex` (so a list matches its avatar), and the tile surface/border/divider/meta colours. It also holds `AppDeskShapes`. The avatar palette is untouched, because the R4 inks are brighter than `tintContentLight`.
+- **Components:** `AppRoundCheckbox` and `AppProgressRing` got optional colour params and a `centre` slot, with defaults, so their other call sites are unchanged.
+- **Tiles:** R4.3 anatomy and R4.4 accents in `DeskTileParts.kt` and `DeskTiles.kt`.
+
+Departures:
+- The header icon uses the accent `text` tone, because peach and amber `ink` fall below 3:1 on their own tint.
+- The low Progress tile has no icon plate, so the title fits.
+- A done Today row hides its list chip.
+
+CONTRACT_GAPS for `@feature-expert`:
+- `DeskWeekDay` has only a dot count, so the Week dots are all blue, not the list colours.
+- `DeskProjectSummary` has no done/total, so there is no 4dp project bar.
+- `DeskCaptureKind` has no Voice.
+- There is no habit tile and no AI summary tile (v1b).
+
+Seen by the main agent: `desk_02`, `desk_36` and `desk_27` match the canvas hierarchy.
+
+### Итерация 23 — 2026-12-10 — gate full 2.3b on R4 (one reviewer, range `bd9e602f` → working tree): Standards 0 hard + 2 judgement · Spec 6, of which 2 triaged out against the canvas; compose-expert fixed the rest together with two 360dp ru defects the main agent found → same test results; assembleDebug + wasmJs compile OK
+
+Fixed:
+- an overdue item that is also important rings red on the desk;
+- a desk progress ring keeps its number at 100% ("9/9 · 100%"), because `AppProgressRing` now shows `centre` when complete;
+- the Square reminder shows the repeat line and the note again; the note drops first when space runs out;
+- the reminder status chip never ellipsizes: the plate gives way, then the chip wraps. On 360dp ru it reads "Через 25 мин" in full;
+- a Today list chip shows only when the task title fits beside it in full; otherwise the title gets the room;
+- `AppDeskColors.missedAccent()` is a token; the dead `desk_reminder_status` string is removed; the KDoc is updated.
+
+Triaged out:
+- Checklist, Quick capture and Projects headers have no icon plate, and the Projects count is grey. The canvas has them the same way.
+
+Declared deviation: the Today plate stays 32dp, not 36. At 36dp the header is 44dp tall and the Wide Today tile loses a row.
+
+Still open:
+- At 360dp and fontScale 2.0 (`desk_06`), a ~30dp band remains under "N more today".
+- No matrix frame shows the Small reminder at 360dp in ru/hi.
+
+Outside the branch, found by the reviewer and confirmed by the compose-expert's render of `%%`: `paywall_save_percent` is "Save %1$d%%" in en/ru/hi. Compose Resources does not unescape `%%`, so the paywall badge likely reads "Save 50%%" in prod. Not fixed here; this is a separate task for `master`.
 
 ## Выводы

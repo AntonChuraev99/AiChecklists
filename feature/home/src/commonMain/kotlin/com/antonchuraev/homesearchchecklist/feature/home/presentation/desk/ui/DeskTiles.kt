@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -66,12 +68,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppProgressRing
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppProgressRingDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppAccent
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppAccentColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
@@ -95,6 +102,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * Item-level actions whose intents need a fill id the contract does not carry yet (`DeskTask` and
@@ -174,10 +182,26 @@ private fun DeskTileKind.icon() = when (this) {
     DeskTileKind.Projects -> Icons.Outlined.FolderOpen
 }
 
-private fun DeskTileKind.shape() =
-    if (this == DeskTileKind.Today) AppShapeTokens.HeaderCard else AppShapes.medium
+internal fun DeskTileKind.shape() =
+    if (this == DeskTileKind.Today) AppDeskShapes.TodayTile else AppDeskShapes.Tile
 
+/**
+ * The accent of a kind whose header carries an icon plate (R4.4). Quick capture, Projects and
+ * Checklist head with the title alone, as on the approved canvas — their colour lives in the body
+ * (capture buttons, project squares, the list's accent).
+ */
+private fun DeskTileKind.plateAccent(): AppAccent? = when (this) {
+    DeskTileKind.Today, DeskTileKind.WeekAhead -> AppAccent.Blue
+    DeskTileKind.NextReminder -> AppAccent.Peach
+    DeskTileKind.Progress -> AppAccent.Green
+    DeskTileKind.Checklist, DeskTileKind.QuickCapture, DeskTileKind.Projects -> null
+}
+
+/** A title-only header: 12 over / 4 under its 24dp line — the §3 40dp header. */
 private val HeaderPadding = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+
+/** A header with a 32dp plate keeps the same 40dp: 8 over, nothing under. */
+private val PlateHeaderPadding = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
 
 /** A list row's 48dp minimum — the height a [DeskFitRows] fill claims per row it wants to show. */
 private val DeskRowMin = 48.dp
@@ -196,10 +220,11 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
 
     // The tile's box comes from the grid (R = 120 at most), so its text stops growing at 1.5×: past
     // that, two rows + "N more today" no longer fit and a dropped row would make the count lie.
-    DeskTileSurface(modifier, shape = AppShapeTokens.HeaderCard) { CappedFontScale(1.5f) {
+    val blue = AppDeskColors.accent(AppAccent.Blue)
+    DeskTileSurface(modifier, shape = AppDeskShapes.TodayTile) { CappedFontScale(1.5f) {
         FitColumn(Modifier.fillMaxSize()) {
-            // Header — icon 20 + titleMedium, the hero's one status element. Capped at 1.5× so the two
-            // two-line rows of the Huge density still fit under it (§1.2).
+            // Header — the hero's 32dp blue plate + 18sp Bold title, one status element (R4.3). Capped at
+            // 1.5× so the two two-line rows of the Huge density still fit under it (§1.2).
             // Wide is one row tall: its "N more today" rides in the header instead of an overflow row.
             val overflowInHeader = size == DeskTileSize.Wide && data.overflowCount > 0
             val moreText = stringResource(
@@ -208,14 +233,16 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
             )
             CappedFontScale(1.5f) {
             Row(
-                HeaderPadding.fitPriority(FitPriority.Header).fillMaxWidth().heightIn(min = 24.dp),
+                // 32dp plate, not 36: the §3 40dp header holds. A 36dp plate made it 44dp, and the Wide
+                // tile (88dp = header + one 48dp row) dropped its only row, the Large one its "Add for today".
+                PlateHeaderPadding.fitPriority(FitPriority.Header).fillMaxWidth().heightIn(min = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.EventAvailable, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
+                DeskIconPlate(Icons.Outlined.EventAvailable, blue, iconSize = 20.dp)
+                Spacer(Modifier.width(10.dp))
                 Text(
                     stringResource(if (tomorrow) Res.string.desk_tile_tomorrow else Res.string.desk_tile_today),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -229,24 +256,27 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                             Modifier.clickable(role = Role.Button) { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.weight(1f, fill = false)) { DeskStatusText(moreText) }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Box(Modifier.weight(1f, fill = false)) { DeskStatusText(moreText, blue.text) }
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = blue.text, modifier = Modifier.size(20.dp))
                         }
-                        tomorrow -> DeskStatusText(stringResource(Res.string.desk_today_clear))
+                        tomorrow -> DeskStatusText(stringResource(Res.string.desk_today_clear), blue.text)
                         overdue > 0 -> DeskStatusText(
                             pluralStringResource(Res.plurals.desk_today_overdue, overdue, overdue),
                             MaterialTheme.colorScheme.error,
                         )
                         data.total > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f, fill = false)) {
-                                DeskStatusText(stringResource(Res.string.desk_today_done_of, data.done, data.total))
+                                // Square is 2 columns: "3 of 7 done" ellipsized beside the 18sp title — "3/7".
+                                val doneOf = if (size == DeskTileSize.Square) Res.string.desk_count else Res.string.desk_today_done_of
+                                DeskStatusText(stringResource(doneOf, data.done, data.total), blue.text)
                             }
                             if (size != DeskTileSize.Square && LocalDensity.current.fontScale <= 1.3f) {
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(10.dp))
                                 AppLinearProgressIndicator(
                                     progress = { data.done.toFloat() / data.total },
-                                    trackColor = AppSurface.recessed(),
-                                    modifier = Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                                    color = blue.ink,
+                                    trackColor = blue.tint,
+                                    modifier = Modifier.width(48.dp).height(6.dp).clip(AppShapeTokens.Pill),
                                 )
                             }
                         }
@@ -259,10 +289,10 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
             if (empty) {
                 if (size == DeskTileSize.Wide) {
                     // 88dp: no room for the disc — the header already says "7 of 7 done".
-                    DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Footer))
+                    DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Footer), color = blue.text)
                 } else {
                     TodayEmptyBody(data, Modifier.fitFill())
-                    DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Footer))
+                    DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Footer), color = blue.text)
                 }
                 return@FitColumn
             }
@@ -301,7 +331,7 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                     }
                 }
                 // Room left under the rows (few items): the add row, first to go when it is short.
-                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra))
+                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra), color = blue.text)
             } else {
             data.rows.forEachIndexed { i, row ->
                 Box(Modifier.fitPriority(FitPriority.Row)) {
@@ -327,9 +357,9 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                 }
                 // Fewer rows than the tile holds (an item the reminder owns counts only as overflow):
                 // the add row takes the space instead of an empty band — first to go when it is short.
-                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra))
+                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra), color = blue.text)
             } else {
-                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra))
+                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra), color = blue.text)
             }
             }
             if (data.showFirstRunHint) {
@@ -374,11 +404,12 @@ private fun TodayEmptyBody(data: DeskTileData.Today, modifier: Modifier) {
                 val roomForDisc = maxHeight >= FreeDayDiscMinHeight
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (roomForDisc) {
+                        val blue = AppDeskColors.accent(AppAccent.Blue)
                         Box(
-                            Modifier.size(48.dp).background(AppSurface.recessed(), CircleShape),
+                            Modifier.size(48.dp).background(blue.tint, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.EventAvailable, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Outlined.EventAvailable, null, tint = blue.text, modifier = Modifier.size(24.dp))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
@@ -401,19 +432,26 @@ private fun TodayRow(row: DeskTodayRow, singleLine: Boolean, env: DeskTileEnv, m
 private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, singleLine: Boolean, env: DeskTileEnv, modifier: Modifier = Modifier) {
     val item = task.item
     val due = task.dueAtMillis
-    val metaColor = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val metaColor = if (overdue) MaterialTheme.colorScheme.error else AppDeskColors.tileMeta()
     val timeText = when {
         due == null -> null
         overdue -> deskOverdueMeta(due, env.nowMillis, env.timeZone)
         else -> deskTimeOfDay(due, env.timeZone)
     }
     val tint = rememberHighlightTint(active = env.highlightItemId == item.id)
+    // The list keeps its colour on every tile: the chip, the Week dots, the Projects squares (R4.4).
+    val list = AppDeskColors.accent(AppDeskColors.accentFor(task.checklistId))
     DeskTaskRow(
         title = item.text,
         checked = done || item.checked,
-        important = item.priority > 0,
+        // Overdue wins over important: the box's priority ring would hide the red one (R4 "Overdue: the
+        // checkbox ring #C0392B"). The flag still says "important" on a single-line row.
+        important = item.priority > 0 && !overdue,
         struck = done,
         tint = tint,
+        // Done = the green filled tick; overdue = the red ring (R4.2 / R4.4).
+        checkedColor = AppDeskColors.accent(AppAccent.Green).ink,
+        ringColor = if (overdue) AppDeskColors.overdueRing() else AppDeskColors.uncheckedRing(),
         modifier = modifier,
         onToggle = { env.actions.onTaskToggle(task, !(done || item.checked)) },
         onOpen = { env.actions.onTaskOpen(task) },
@@ -425,31 +463,41 @@ private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, single
                 } else {
                     timeText ?: task.listTitle
                 }
-                Text(meta, style = MaterialTheme.typography.bodySmall, color = metaColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    meta,
+                    style = if (overdue) deskMetaStyle().copy(fontWeight = FontWeight.Medium) else deskMetaStyle(),
+                    color = if (done) AppDeskColors.doneText() else metaColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        },
+        titleFlag = if (singleLine && item.priority > 0) {
+            { Icon(Icons.Outlined.Flag, null, tint = AppDeskColors.accent(AppAccent.Peach).text, modifier = Modifier.padding(start = 8.dp).size(16.dp)) }
+        } else {
+            null
+        },
+        // The list chip only when the title fits whole beside it; else it drops and the title gets the room.
+        titleChip = if (singleLine && !done) {
+            { DeskChip(task.listTitle, list, Modifier.padding(start = 10.dp).widthIn(max = 96.dp)) }
+        } else {
+            null
         },
         trailing = if (!singleLine) null else {
             {
-                if (item.priority > 0) {
-                    Icon(Icons.Outlined.Flag, null, tint = GistiColors.priorityIndicator, modifier = Modifier.padding(start = 8.dp).size(16.dp))
-                }
-                Text(
-                    task.listTitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // Shares the leftover with the title (2 : 1) so a narrow tile never crushes the title.
-                    modifier = Modifier.padding(start = 12.dp).widthIn(max = 96.dp).weight(0.5f, fill = false),
-                )
                 Text(
                     timeText.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = metaColor,
+                    style = if (overdue) deskMetaStyle().copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum") else deskNumberStyle(),
+                    color = when {
+                        done -> AppDeskColors.doneText()
+                        overdue -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp).width(64.dp),
+                    // A floor, not a fixed width: times line up at the end edge; "Yesterday" gets room.
+                    modifier = Modifier.padding(start = 8.dp).widthIn(min = 48.dp, max = 88.dp),
                 )
             }
         },
@@ -477,12 +525,17 @@ private fun OverflowRow(text: String, onClick: () -> Unit) {
             .padding(start = 52.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = AppDeskColors.tileMeta(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppDeskColors.tileMeta())
     }
 }
 
 // ─── Next reminder ──────────────────────────────────────────────────────────
+
+/** The reminder's chip accent: peach, or the missed set once it was missed (colour + the word "Missed"). */
+@Composable
+private fun reminderAccent(missed: Boolean): AppAccentColors =
+    if (missed) AppDeskColors.missedAccent() else AppDeskColors.accent(AppAccent.Peach)
 
 @Composable
 private fun NextReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
@@ -490,72 +543,141 @@ private fun NextReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: D
         NextReminderEmpty(size, env, modifier)
         return
     }
-    val statusText = reminderStatus(reminder, env)
-    val statusColor = if (reminder.missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val peach = AppDeskColors.accent(AppAccent.Peach)
+    val chip = reminderAccent(reminder.missed)
+    val whenText = reminderWhen(reminder, env)
+    val meta = reminderMeta(reminder)
     val time = deskTimeOfDay(reminder.dueAtMillis, env.timeZone)
     val onOpen = { env.actions.onTaskOpen(reminder.task) }
-    val tileClick = Modifier.clickable(enabled = !LocalDeskTileEditing.current, onClick = onOpen)
+    val editing = LocalDeskTileEditing.current
+    val tileClick = Modifier.clickable(enabled = !editing, onClick = onOpen)
 
     DeskTileSurface(modifier) {
         val huge = env.density == DeskDensity.Huge
         when {
-            size == DeskTileSize.Small && !huge -> Column(tileClick.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                ReminderStatusRow(statusText, statusColor)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(reminder.task.item.text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Text(time, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"))
-                }
-            }
-            size == DeskTileSize.Wide && !huge -> Row(tileClick.fillMaxSize().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    ReminderStatusRow(statusText, statusColor)
-                    Text(reminder.task.item.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    reminder.task.item.note?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Small (R4 Sizes): plate · big time with the coloured "in 25 min" · the title under it.
+            // The relative time is the fact this tile exists for: it never ellipsizes. When it does not
+            // fit beside the time it takes its own line, and the plate yields its width first. The
+            // repeat follows it while it fits ("In 25 min · Monthly"), and it is what drops first.
+            size == DeskTileSize.Small && !huge -> BoxWithConstraints(tileClick.fillMaxSize()) {
+                val showPlate = maxWidth >= SmallReminderPlateMinWidth
+                Row(
+                    Modifier.fillMaxSize().padding(start = 12.dp, end = if (editing) 40.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showPlate) {
+                        DeskIconPlate(Icons.Outlined.NotificationsNone, peach)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    FitColumn(Modifier.weight(1f).padding(vertical = 8.dp), wrapHeight = true) {
+                        FlowRow(
+                            Modifier.fitPriority(FitPriority.Header),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            itemVerticalAlignment = Alignment.Bottom,
+                        ) {
+                            CappedFontScale(1.3f) {
+                                Text(time, style = deskHeroStyle(20.sp), maxLines = 1)
+                            }
+                            Text(whenText, style = deskWhenStyle(), color = chip.text, modifier = Modifier.padding(bottom = 2.dp))
+                        }
+                        Text(
+                            reminder.task.item.text,
+                            style = deskMetaStyle(),
+                            color = AppDeskColors.tileMeta(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fitPriority(FitPriority.Row),
+                        )
+                        reminder.repeatRule?.shortLabel()?.let { rule ->
+                            ReminderRepeatLine(rule, Modifier.fitPriority(FitPriority.Extra))
+                        }
                     }
                 }
-                CappedFontScale(1.3f) {
-                    Text(time, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 8.dp))
-                }
-                if (reminder.dueToday) ReminderDoneButton(reminder, env)
             }
+            // Wide (R4 Sizes): 44dp plate · title + meta · 26sp time over "in 25 min" · icon-only Done.
+            size == DeskTileSize.Wide && !huge -> Row(
+                tileClick.fillMaxSize().padding(start = 16.dp, end = if (editing) 40.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DeskIconPlate(Icons.Outlined.NotificationsNone, peach, size = 44.dp, iconSize = 22.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(reminder.task.item.text, style = deskRowTitleStrongStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (meta != null) {
+                        Text(meta, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    CappedFontScale(1.3f) {
+                        Text(time, style = deskHeroStyle(26.sp), maxLines = 1)
+                    }
+                    Text(
+                        whenText,
+                        style = deskWhenStyle(),
+                        color = chip.text,
+                        maxLines = 1,
+                    )
+                }
+                if (reminder.dueToday) {
+                    Spacer(Modifier.width(4.dp))
+                    ReminderDoneButton(reminder, env, iconOnly = true)
+                }
+            }
+            // Square (R4 Main): plate + solid chip · title · 34sp time · repeat line · tonal Done.
             else -> FitColumn(tileClick.fillMaxSize()) {
-                ReminderStatusRow(statusText, statusColor, HeaderPadding.fitPriority(FitPriority.Header))
+                // The chip is the fact; the plate yields to it, and a chip wider than the tile wraps.
+                DeskPlateAndStatus(
+                    plate = { DeskIconPlate(Icons.Outlined.NotificationsNone, peach) },
+                    status = if (editing) null else { { DeskChip(whenText, chip, solid = true, maxLines = 2) } },
+                    modifier = PlateHeaderPadding.fitPriority(FitPriority.Header).fillMaxWidth().padding(end = if (editing) 32.dp else 0.dp),
+                )
+                FitGap(6.dp)
                 Text(
                     reminder.task.item.text,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = deskRowTitleStrongStyle().copy(lineHeight = 20.sp),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fitPriority(FitPriority.Row).padding(horizontal = 16.dp),
                 )
-                reminder.task.item.note?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fitPriority(FitPriority.Extra).padding(horizontal = 16.dp),
-                    )
-                }
+                // The leftover goes between the title and the value block, so the time, its repeat line
+                // and Done sit together over the tile's foot (a short tile leaves no band under the time).
                 Spacer(Modifier.fitFill())
                 CappedFontScale(1.3f) {
                     Text(
                         time,
-                        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+                        style = deskHeroStyle(34.sp),
                         maxLines = 1,
                         modifier = Modifier.fitPriority(FitPriority.Overflow).padding(horizontal = 16.dp),
                     )
                 }
+                // The repeat ("Monthly", as on the canvas) and the note, each on its own line; a short
+                // tile drops the note first, then the repeat.
+                reminder.repeatRule?.shortLabel()?.let { rule ->
+                    ReminderRepeatLine(rule, Modifier.fitPriority(FitPriority.Extra).padding(horizontal = 16.dp))
+                }
+                reminder.task.item.note?.takeIf { it.isNotBlank() }?.let { note ->
+                    Text(
+                        note,
+                        style = deskMetaStyle(),
+                        color = AppDeskColors.tileMeta(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fitPriority(FitPriority.Extra - 1).padding(horizontal = 16.dp),
+                    )
+                }
+                FitGap(4.dp)
                 if (reminder.dueToday) {
-                    Box(Modifier.fitPriority(FitPriority.Footer).padding(start = 12.dp, bottom = 4.dp)) { ReminderDoneButton(reminder, env) }
+                    Box(Modifier.fitPriority(FitPriority.Footer).padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) {
+                        ReminderDoneButton(reminder, env, fill = true)
+                    }
                 } else {
                     DeskFooterAction(
                         null,
                         stringResource(Res.string.desk_reminder_change_time),
                         { env.actions.onReminderChangeTime(reminder) },
                         Modifier.fitPriority(FitPriority.Footer),
+                        color = peach.text,
                     )
                 }
             }
@@ -563,55 +685,76 @@ private fun NextReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: D
     }
 }
 
-@Composable
-private fun reminderStatus(reminder: DeskReminder, env: DeskTileEnv): String {
-    val whenText = if (reminder.missed) {
-        stringResource(Res.string.desk_reminder_missed)
-    } else {
-        deskReminderWhen(reminder.dueAtMillis, env.nowMillis, env.timeZone)
-    }
-    val rule = reminder.repeatRule ?: return whenText
-    return stringResource(Res.string.desk_reminder_status, whenText, rule.shortLabel())
-}
+/** Below this width the Small reminder gives its plate's 42dp to the time and "In 25 min". */
+private val SmallReminderPlateMinWidth = 168.dp
 
+/** "⟳ Monthly" — the repeat line of a reminder. */
 @Composable
-private fun ReminderStatusRow(text: String, color: Color, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.NotificationsNone, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun ReminderRepeatLine(rule: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Repeat, null, tint = AppDeskColors.tileMeta(), modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(rule, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** 40dp tonal "✓ Done" with a 48dp target, left-aligned under the time (§3.2). */
+/** "In 25 min" / "Missed" — the chip of the tile. */
 @Composable
-private fun ReminderDoneButton(reminder: DeskReminder, env: DeskTileEnv) {
+private fun reminderWhen(reminder: DeskReminder, env: DeskTileEnv): String = if (reminder.missed) {
+    stringResource(Res.string.desk_reminder_missed)
+} else {
+    deskReminderWhen(reminder.dueAtMillis, env.nowMillis, env.timeZone)
+}
+
+/** The repeat line: "Ask about the crown · Monthly", either part alone, or nothing. */
+@Composable
+private fun reminderMeta(reminder: DeskReminder): String? {
+    val note = reminder.task.item.note?.takeIf { it.isNotBlank() }
+    val rule = reminder.repeatRule?.shortLabel()
+    return when {
+        note != null && rule != null -> stringResource(Res.string.desk_row_meta, note, rule)
+        else -> note ?: rule
+    }
+}
+
+/**
+ * The tonal peach "✓ Done" (R4.4) with a 48dp target. [fill] stretches it across a Square tile;
+ * [iconOnly] is the 44dp square of the Wide tile (its name stays in the a11y label).
+ */
+@Composable
+private fun ReminderDoneButton(reminder: DeskReminder, env: DeskTileEnv, fill: Boolean = false, iconOnly: Boolean = false) {
+    val peach = AppDeskColors.accent(AppAccent.Peach)
     val label = stringResource(Res.string.desk_reminder_done)
     val a11y = stringResource(Res.string.desk_reminder_done_a11y, reminder.task.item.text)
     Box(
         Modifier
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
             .heightIn(min = 48.dp)
             .testTag("desk_next_reminder_done")
-            .clip(RoundedCornerShape(12.dp))
+            .clip(AppDeskShapes.Control)
             .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.actions.onReminderDone(reminder) }
             .clearAndSetSemantics {
                 contentDescription = a11y
                 role = Role.Button
             }
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = if (iconOnly) 2.dp else 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier
-                .heightIn(min = 40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 16.dp),
+                .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+                .then(if (iconOnly) Modifier.size(44.dp) else Modifier.heightIn(min = 40.dp))
+                .clip(AppDeskShapes.Control)
+                .background(peach.tint)
+                .padding(horizontal = if (iconOnly) 0.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+            Icon(Icons.Filled.Check, null, tint = peach.text, modifier = Modifier.size(if (iconOnly) 20.dp else 18.dp))
+            if (!iconOnly) {
+                Spacer(Modifier.width(6.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = peach.text, maxLines = 1)
+            }
         }
     }
 }
@@ -619,24 +762,25 @@ private fun ReminderDoneButton(reminder: DeskReminder, env: DeskTileEnv) {
 @Composable
 private fun NextReminderEmpty(size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     val onAdd = { env.onIntent(DeskIntent.AddReminder) }
+    val peach = AppDeskColors.accent(AppAccent.Peach)
     DeskTileSurface(modifier) {
         if (size != DeskTileSize.Square) {
             Column(
-                Modifier.fillMaxSize().clickable(enabled = !LocalDeskTileEditing.current, onClick = onAdd).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxSize().clickable(enabled = !LocalDeskTileEditing.current, onClick = onAdd).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                DeskQuietHeader(Icons.Outlined.NotificationsNone, stringResource(Res.string.desk_tile_next_reminder))
-                Text(stringResource(Res.string.desk_reminder_empty_title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                DeskQuietHeader(Icons.Outlined.NotificationsNone, stringResource(Res.string.desk_tile_next_reminder), accent = peach)
+                Text(stringResource(Res.string.desk_reminder_empty_title), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             return@DeskTileSurface
         }
         FitColumn(Modifier.fillMaxSize()) {
-            DeskQuietHeader(Icons.Outlined.NotificationsNone, stringResource(Res.string.desk_tile_next_reminder), HeaderPadding.fitPriority(FitPriority.Header))
+            DeskQuietHeader(Icons.Outlined.NotificationsNone, stringResource(Res.string.desk_tile_next_reminder), PlateHeaderPadding.fitPriority(FitPriority.Header), accent = peach)
             Column(Modifier.fitFill().padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
-                Text(stringResource(Res.string.desk_reminder_empty_title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(Res.string.desk_reminder_empty_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.desk_reminder_empty_title), style = deskRowTitleStrongStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.desk_reminder_empty_body), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_reminder_add), onAdd, Modifier.fitPriority(FitPriority.Footer))
+            DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_reminder_add), onAdd, Modifier.fitPriority(FitPriority.Footer), color = peach.text)
         }
     }
 }
@@ -654,13 +798,17 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
     }
     val allDone = data.total > 0 && data.done >= data.total
     val busy = data.materializing
+    // The list's own accent — the same hue as its chip on Today and its avatar in the Inbox. An
+    // example list has no id yet: its tile id keeps the colour stable until it materializes.
+    val accent = AppDeskColors.accent(AppDeskColors.accentFor(data.checklistId ?: tileId))
+    val green = AppDeskColors.accent(AppAccent.Green)
     DeskTileSurface(modifier) {
         FitColumn(Modifier.fillMaxSize()) {
             DeskQuietHeader(
-                Icons.Outlined.Checklist,
+                null,
                 data.title,
                 HeaderPadding.fitPriority(FitPriority.Header).clickable(enabled = !LocalDeskTileEditing.current && !busy, onClick = open),
-            ) { DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total)) }
+            ) { DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total), accent.text) }
 
             when {
                 allDone -> Row(
@@ -668,18 +816,18 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(56.dp)) {
-                        AppProgressRing(checked = data.done, total = data.total, size = 56.dp, completeColor = GistiColors.success)
+                        AppProgressRing(checked = data.done, total = data.total, size = 56.dp, strokeWidth = 6.dp, completeColor = green.ink, trackColor = green.tint)
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.desk_checklist_all_done, data.total), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        data.fillName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        Text(stringResource(Res.string.desk_checklist_all_done, data.total), style = deskRowTitleStrongStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        data.fillName?.let { Text(it, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 data.uncheckedRows.isEmpty() -> Text(
                     stringResource(Res.string.desk_checklist_empty),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AppDeskColors.tileMeta(),
                     modifier = Modifier.fitPriority(FitPriority.Row).padding(horizontal = 16.dp, vertical = 12.dp),
                 )
                 else -> {
@@ -688,6 +836,7 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                             title = item.text,
                             checked = item.checked,
                             important = item.priority > 0,
+                            checkedColor = accent.ink,
                             modifier = m,
                             toggleTag = "desk_checklist_row_${item.id}_check",
                             onToggle = if (busy) null else {
@@ -738,18 +887,19 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
             }
             when {
                 busy -> ChecklistFooterLine(Modifier.fitPriority(FitPriority.Footer)) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(16.dp), color = accent.ink, trackColor = accent.tint, strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.desk_checklist_creating), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.desk_checklist_creating), style = deskMetaStyle(), color = AppDeskColors.tileMeta())
                 }
                 allDone && data.checklistId != null -> DeskFooterAction(
                     Icons.Outlined.Refresh,
                     stringResource(Res.string.desk_checklist_new_round),
                     { env.onIntent(DeskIntent.StartNewRound(data.checklistId)) },
                     Modifier.fitPriority(FitPriority.Footer),
+                    color = accent.text,
                 )
                 data.isExample -> ChecklistFooterLine(Modifier.fitPriority(FitPriority.Footer)) {
-                    Text(stringResource(Res.string.desk_checklist_example), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.desk_checklist_example), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), modifier = Modifier.weight(1f))
                     if (!LocalDeskTileEditing.current) {
                         AppButtonText(
                             text = stringResource(Res.string.desk_checklist_remove),
@@ -758,7 +908,7 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                     }
                 }
                 data.fillName != null -> ChecklistFooterLine(Modifier.fitPriority(FitPriority.Footer)) {
-                    Text(data.fillName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(data.fillName, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -782,42 +932,82 @@ private fun ChecklistFooterLine(modifier: Modifier, content: @Composable android
 @Composable
 private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     val open = Modifier.clickable(enabled = !LocalDeskTileEditing.current) { env.onIntent(DeskIntent.OpenChecklist(data.checklistId, null)) }
+    val green = AppDeskColors.accent(AppAccent.Green)
+    val fraction = if (data.total == 0) 0f else data.done.toFloat() / data.total
     DeskTileSurface(modifier) {
         if (size == DeskTileSize.Square) {
             FitColumn(open.fillMaxSize()) {
-                DeskQuietHeader(Icons.Outlined.Checklist, data.title, HeaderPadding.fitPriority(FitPriority.Header))
-                Row(Modifier.fitFill().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppProgressRing(checked = data.done, total = data.total, size = 72.dp, completeColor = GistiColors.success)
-                    Spacer(Modifier.width(12.dp))
-                    data.fillName?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    }
+                DeskQuietHeader(Icons.Outlined.Checklist, data.title, PlateHeaderPadding.fitPriority(FitPriority.Header), accent = green)
+                // The hero: a 96dp green ring on its tint track, the count in the middle (R4.3 / R4.4).
+                Box(Modifier.fitFill().fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AppProgressRing(
+                        checked = data.done,
+                        total = data.total,
+                        size = ProgressRingSize,
+                        strokeWidth = 10.dp,
+                        progressColor = green.ink,
+                        completeColor = green.ink,
+                        trackColor = green.tint,
+                        centre = {
+                            CappedFontScale(1.3f) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (data.total <= AppProgressRingDefaults.LabelMaxTotal) {
+                                        Text(stringResource(Res.string.desk_count, data.done, data.total), style = deskHeroStyle(22.sp), maxLines = 1)
+                                    }
+                                    Text(
+                                        stringResource(Res.string.desk_percent, (fraction * 100).roundToInt()),
+                                        style = deskNumberStyle().copy(fontSize = 11.sp, lineHeight = 14.sp),
+                                        color = green.text,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                data.fillName?.let {
+                    Text(
+                        it,
+                        style = deskMetaStyle(),
+                        color = AppDeskColors.tileMeta(),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fitPriority(FitPriority.Extra).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    )
                 }
             }
         } else {
-            Column(open.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                DeskQuietHeader(Icons.Outlined.Checklist, data.title) {
-                    DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total))
+            // Small (R4 Sizes): no plate — two columns are the list name's room; the green count + bar
+            // carry the colour.
+            FitColumn(open.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                DeskQuietHeader(null, data.title, Modifier.fitPriority(FitPriority.Header)) {
+                    DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total), green.text, bold = true)
                 }
+                Spacer(Modifier.fitFill())
                 data.fillName?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fitPriority(FitPriority.Extra).padding(bottom = 6.dp))
                 }
                 AppLinearProgressIndicator(
-                    progress = { if (data.total == 0) 0f else data.done.toFloat() / data.total },
-                    trackColor = AppSurface.recessed(),
-                    color = if (data.total > 0 && data.done >= data.total) GistiColors.success else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    progress = { fraction },
+                    color = green.ink,
+                    trackColor = green.tint,
+                    modifier = Modifier.fitPriority(FitPriority.Footer).fillMaxWidth().height(8.dp).clip(AppShapeTokens.Pill),
                 )
             }
         }
     }
 }
 
+/** The Square progress ring (R4.3: 96dp, stroke 10). */
+private val ProgressRingSize = 96.dp
+
 // ─── Week ahead ─────────────────────────────────────────────────────────────
 
 @Composable
 private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     val editing = LocalDeskTileEditing.current
+    val blue = AppDeskColors.accent(AppAccent.Blue)
     val dayLabels = data.days.map { day ->
         val date = LocalDate.fromEpochDays(day.epochDay.toInt())
         Triple(day, stringResource(weekdayAbbrRes(date.dayOfWeek.isoDayNumber)), date.day)
@@ -841,10 +1031,10 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
             }
             Column(whole.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 if (size == DeskTileSize.Large) {
-                    DeskQuietHeader(Icons.Outlined.DateRange, stringResource(Res.string.desk_tile_week), Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp))
+                    DeskQuietHeader(Icons.Outlined.DateRange, stringResource(Res.string.desk_tile_week), Modifier.padding(start = 8.dp, bottom = 4.dp), accent = blue)
                 }
                 // Large is two rows tall: a bare strip left ~80dp of empty tile around it (§3 fill rule).
-                // Each day becomes a full-height recessed column — a week calendar, today tinted.
+                // Each day becomes a full-height column — a week calendar, today on the blue tint.
                 val large = size == DeskTileSize.Large
                 Row(
                     Modifier.fillMaxWidth().weight(1f).padding(end = if (editing) 36.dp else 0.dp),
@@ -859,8 +1049,8 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                         val cell = if (large) {
                             Modifier
                                 .padding(top = 4.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (day.isToday) MaterialTheme.colorScheme.primaryContainer else AppSurface.recessed())
+                                .clip(AppDeskShapes.Control)
+                                .background(if (day.isToday) blue.tint else AppSurface.recessed())
                         } else {
                             Modifier
                         }
@@ -876,30 +1066,32 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                         ) {
                             Text(
                                 abbr,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (day.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                color = if (day.isToday) blue.text else AppDeskColors.tileMeta(),
                                 maxLines = 1,
                             )
                             if (!large) Spacer(Modifier.height(2.dp))
                             CappedFontScale(1.3f) {
                                 Box(
                                     Modifier
-                                        .size(32.dp)
-                                        .background(if (day.isToday) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape),
+                                        .size(36.dp)
+                                        .background(if (day.isToday) blue.ink else Color.Transparent, CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         num.toString(),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = if (day.isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                        color = if (day.isToday) blue.onText else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                     )
                                 }
                             }
+                            // Up to two dots a day (R4.4). Their per-list accents need the lists of the day
+                            // in the contract (CONTRACT_GAP); until then they wear the Week's blue.
                             val dots: @Composable () -> Unit = {
-                                Row(Modifier.height(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    repeat(day.dots.coerceAtMost(3)) {
-                                        Box(Modifier.size(4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+                                Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    repeat(day.dots.coerceAtMost(WeekMaxDots)) {
+                                        Box(Modifier.size(6.dp).background(blue.ink, CircleShape))
                                     }
                                 }
                             }
@@ -910,7 +1102,7 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                                 // The dots hang under the disc without taking height: most days have none, and
                                 // a reserved 8dp row read as an empty band under the whole strip (device check).
                                 Box(Modifier.height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                                    Box(Modifier.padding(top = 4.dp)) { dots() }
+                                    Box(Modifier.padding(top = 3.dp)) { dots() }
                                 }
                             }
                         }
@@ -921,39 +1113,50 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
     } }
 }
 
+/** R4.4: "up to two dots per day". */
+private const val WeekMaxDots = 2
+
 // ─── Quick capture ──────────────────────────────────────────────────────────
 
 @Composable
 private fun QuickCaptureTile(size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
+    // Photo blue · PDF pink · Link green (R4.4). Voice amber has no capture kind yet (CONTRACT_GAP).
     val buttons = listOf(
-        Triple(DeskCaptureKind.Photo, Icons.Outlined.PhotoCamera, Res.string.desk_capture_photo),
-        Triple(DeskCaptureKind.Pdf, Icons.Outlined.Description, Res.string.desk_capture_pdf),
-        Triple(DeskCaptureKind.Link, Icons.Outlined.Link, Res.string.desk_capture_link),
+        CaptureButton(DeskCaptureKind.Photo, Icons.Outlined.PhotoCamera, Res.string.desk_capture_photo, AppAccent.Blue),
+        CaptureButton(DeskCaptureKind.Pdf, Icons.Outlined.Description, Res.string.desk_capture_pdf, AppAccent.Pink),
+        CaptureButton(DeskCaptureKind.Link, Icons.Outlined.Link, Res.string.desk_capture_link, AppAccent.Green),
     )
     // Capped at 1.3×: the box is one grid row (≤ 120dp) and a one-word label cannot wrap, so a
     // larger scale clips "Photo" mid-word — worse than holding the label at 1.3× (§1.2).
     DeskTileSurface(modifier) { CappedFontScale(1.3f) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
-            DeskQuietHeader(Icons.Outlined.Add, stringResource(Res.string.desk_capture_title))
+            DeskQuietHeader(null, stringResource(Res.string.desk_capture_title))
             Spacer(Modifier.height(8.dp))
-            val button: @Composable (Modifier, Triple<DeskCaptureKind, androidx.compose.ui.graphics.vector.ImageVector, org.jetbrains.compose.resources.StringResource>) -> Unit = { m, (kind, icon, label) ->
+            val button: @Composable (Modifier, CaptureButton) -> Unit = { m, b ->
+                val accent = AppDeskColors.accent(b.accent)
                 Row(
                     m
                         .heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(AppSurface.recessed())
-                        .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.Capture(kind)) }
+                        .clip(AppDeskShapes.Control)
+                        .background(accent.tint)
+                        .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.Capture(b.kind)) }
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                    Icon(b.icon, null, tint = accent.text, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, maxLines = 2)
+                    Text(
+                        stringResource(b.label),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
                 }
             }
             if (size == DeskTileSize.Square) {
-                Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                     buttons.forEach { button(Modifier.fillMaxWidth(), it) }
                 }
             } else {
@@ -965,7 +1168,20 @@ private fun QuickCaptureTile(size: DeskTileSize, env: DeskTileEnv, modifier: Mod
     } }
 }
 
+private class CaptureButton(
+    val kind: DeskCaptureKind,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: org.jetbrains.compose.resources.StringResource,
+    val accent: AppAccent,
+)
+
 // ─── Projects ───────────────────────────────────────────────────────────────
+
+/** The 10dp rounded square in a project's own accent (R4.4). */
+@Composable
+private fun ProjectSquare(checklistId: Long) {
+    Box(Modifier.size(10.dp).background(AppDeskColors.accent(AppDeskColors.accentFor(checklistId)).ink, RoundedCornerShape(3.dp)))
+}
 
 @Composable
 private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
@@ -978,22 +1194,23 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                     Modifier.fillMaxSize().clickable(enabled = !editing) { env.onIntent(DeskIntent.NewProject) }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    DeskQuietHeader(Icons.Outlined.FolderOpen, title)
-                    Text(stringResource(Res.string.desk_projects_empty_title), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    DeskQuietHeader(null, title)
+                    Text(stringResource(Res.string.desk_projects_empty_title), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
                 FitColumn(Modifier.fillMaxSize()) {
-                    DeskQuietHeader(Icons.Outlined.FolderOpen, title, HeaderPadding.fitPriority(FitPriority.Header))
+                    DeskQuietHeader(null, title, HeaderPadding.fitPriority(FitPriority.Header))
                     Column(Modifier.fitFill().padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
-                        Text(stringResource(Res.string.desk_projects_empty_title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(Res.string.desk_projects_empty_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(Res.string.desk_projects_empty_title), style = deskRowTitleStrongStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(Res.string.desk_projects_empty_body), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
-                    DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_projects_new), { env.onIntent(DeskIntent.NewProject) }, Modifier.fitPriority(FitPriority.Footer))
+                    DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_projects_new), { env.onIntent(DeskIntent.NewProject) }, Modifier.fitPriority(FitPriority.Footer), color = AppDeskColors.accent(AppAccent.Blue).text)
                 }
             }
         }
         return
     }
+    val nameStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
     DeskTileSurface(modifier) {
         if (size == DeskTileSize.Small) {
             val top = data.top.first()
@@ -1002,22 +1219,26 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                 Modifier.fillMaxSize().clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                DeskQuietHeader(Icons.Outlined.FolderOpen, title) { DeskStatusText(data.projectCount.toString()) }
+                DeskQuietHeader(null, title) { DeskStatusText(data.projectCount.toString()) }
                 Column {
-                    Text(top.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProjectSquare(top.checklistId)
+                        Spacer(Modifier.width(8.dp))
+                        Text(top.name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     val open = stringResource(Res.string.desk_projects_open, top.openCount)
                     val sub = if (more > 0) {
                         stringResource(Res.string.desk_row_meta, open, pluralStringResource(Res.plurals.desk_projects_more, more, more))
                     } else {
                         open
                     }
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(sub, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 18.dp))
                 }
             }
         } else {
             FitColumn(Modifier.fillMaxSize()) {
                 DeskQuietHeader(
-                    Icons.Outlined.FolderOpen,
+                    null,
                     title,
                     HeaderPadding.fitPriority(FitPriority.Header).clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) },
                 ) { DeskStatusText(data.projectCount.toString()) }
@@ -1026,7 +1247,7 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                     count = data.top.size,
                     hiddenBeyond = (data.projectCount - data.top.size).coerceAtLeast(0),
                     modifier = Modifier.fitFill(minHeight = DeskRowMin * data.top.size),
-                    overflow = { hidden -> DeskOverflowLine(pluralStringResource(Res.plurals.desk_projects_more, hidden, hidden)) },
+                    overflow = { hidden -> DeskOverflowLine(pluralStringResource(Res.plurals.desk_projects_more, hidden, hidden), start = 34.dp) },
                 ) { i ->
                     val p = data.top[i]
                     Box(Modifier.fillMaxSize()) {
@@ -1039,12 +1260,14 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            ProjectSquare(p.checklistId)
+                            Spacer(Modifier.width(8.dp))
+                            Text(p.name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 stringResource(Res.string.desk_projects_open, p.openCount),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = deskMetaStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                                color = AppDeskColors.tileMeta(),
                                 maxLines = 1,
                             )
                         }
@@ -1057,9 +1280,16 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
 
 // ─── Tile-level states ──────────────────────────────────────────────────────
 
+/** The kind's header outside its data: the same plate (or none) as the ready tile, so states do not jump. */
 @Composable
 private fun TileTitleHeader(kind: DeskTileKind, modifier: Modifier = Modifier) {
-    DeskQuietHeader(kind.icon(), kind.label(), modifier)
+    val plate = kind.plateAccent()
+    DeskQuietHeader(
+        kind.icon(),
+        kind.label(),
+        (if (plate != null) PlateHeaderPadding else HeaderPadding).then(modifier),
+        accent = plate?.let { AppDeskColors.accent(it) },
+    )
 }
 
 /** Skeleton per tile, only after [delayMillis] (§3 common states) — a fast read never flashes it. */
@@ -1075,7 +1305,7 @@ internal fun DeskSkeletonTile(kind: DeskTileKind, size: DeskTileSize, delayMilli
     DeskTileSurface(modifier, shape = kind.shape()) {
         if (!visible) return@DeskTileSurface
         FitColumn(Modifier.fillMaxSize()) {
-            TileTitleHeader(kind, HeaderPadding.fitPriority(FitPriority.Header))
+            TileTitleHeader(kind, Modifier.fitPriority(FitPriority.Header))
             repeat(if (size.rows == 1) 1 else 3) { i ->
                 Box(Modifier.fitPriority(FitPriority.Row)) {
                     if (i > 0) DeskRowDivider()
@@ -1110,7 +1340,7 @@ private fun DeskErrorTile(kind: DeskTileKind, size: DeskTileSize, onRetry: () ->
             return@DeskTileSurface
         }
         FitColumn(Modifier.fillMaxSize()) {
-            TileTitleHeader(kind, HeaderPadding.fitPriority(FitPriority.Header))
+            TileTitleHeader(kind, Modifier.fitPriority(FitPriority.Header))
             Column(Modifier.fitFill().padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
                 Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.height(8.dp))
@@ -1124,9 +1354,9 @@ private fun DeskErrorTile(kind: DeskTileKind, size: DeskTileSize, onRetry: () ->
 
 @Composable
 private fun DeskSourceGoneTile(kind: DeskTileKind, title: String?, onRemove: () -> Unit, onChooseList: () -> Unit, modifier: Modifier) {
-    DeskTileSurface(modifier) {
+    DeskTileSurface(modifier, shape = kind.shape()) {
         FitColumn(Modifier.fillMaxSize()) {
-            TileTitleHeader(kind, HeaderPadding.fitPriority(FitPriority.Header))
+            TileTitleHeader(kind, Modifier.fitPriority(FitPriority.Header))
             Column(Modifier.fitFill().padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
                 Text(
                     if (title != null) stringResource(Res.string.desk_tile_gone_title, title) else stringResource(Res.string.desk_tile_gone_unknown),

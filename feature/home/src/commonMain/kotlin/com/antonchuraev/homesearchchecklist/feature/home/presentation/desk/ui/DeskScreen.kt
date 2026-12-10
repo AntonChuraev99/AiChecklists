@@ -593,7 +593,8 @@ private fun DeskBody(
             // The tile an Add just created pulses once: a primary ring fading out over 2 s.
             val pulse = rememberRevealPulse(active = state.revealTileId == id)
             val isDragged = dragging == id
-            val shape = if (placement.kind == DeskTileKind.Today) AppShapeTokens.HeaderCard else AppShapes.medium
+            // The selection / reveal ring traces the tile's own R4 corner.
+            val shape = placement.kind.shape()
             val canMove = placement.briefSlot == null
             val a11yActions = tileCustomActions(packed, state, onIntent, env.actions, onExport = {
                 onLocalChange(local.copy(exportTileId = id, exportSize = placement.size))
