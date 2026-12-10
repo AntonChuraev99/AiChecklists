@@ -16,7 +16,7 @@ import kotlinx.datetime.toLocalDateTime
  * Everything the capture dock's due rail currently has OPEN, as one value on the host's state.
  *
  * Deliberately not `remember`ed inside the dock, even though [plannerExpanded] is pure layout: the
- * dock lives in `AppScaffold`'s `bottomBar` slot, its planner is rendered by one slot lambda and the
+ * dock lives in the host's `CaptureDockOverlay`, its planner is rendered by one slot lambda and the
  * source row it hides by another, and a screenshot test has to be able to mount the expanded frame
  * without driving a tap through a focused text field (which never reaches idle — the caret blinks
  * forever, so `waitForIdle` hangs). State on the contract makes both trivial.

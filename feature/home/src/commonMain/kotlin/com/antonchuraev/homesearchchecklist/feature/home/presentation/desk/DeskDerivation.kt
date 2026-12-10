@@ -197,7 +197,7 @@ fun normalizeOrder(placements: List<DeskPlacement>): List<DeskPlacement> =
         .mapIndexed { i, p -> p.copy(order = i) }
 
 fun addTile(placements: List<DeskPlacement>, kind: DeskTileKind, size: DeskTileSize, binding: DeskTileBinding): List<DeskPlacement> {
-    val legal = if (size in kind.sizes) size else kind.defaultSize
+    val legal = kind.legalSize(size)
     val next = (placements.maxOfOrNull { it.order } ?: -1) + 1
     return normalizeOrder(placements + DeskPlacement(id = 0L, kind = kind, size = legal, order = next, binding = binding))
 }
@@ -404,7 +404,7 @@ private fun tileContent(
     }
     DeskTileKind.NextReminder -> DeskTileContent.Ready(DeskTileData.NextReminder(reminder))
     DeskTileKind.Checklist, DeskTileKind.Progress -> listTileContent(p, input, listsById)
-    DeskTileKind.WeekAhead -> DeskTileContent.Ready(DeskTileData.WeekAhead(weekAhead(pending, input.nowMillis, input.timeZone)))
+    DeskTileKind.WeekAhead -> DeskTileContent.Ready(weekAheadTile(pending, input.nowMillis, input.timeZone))
     DeskTileKind.QuickCapture -> DeskTileContent.Ready(DeskTileData.QuickCapture)
     DeskTileKind.Projects -> {
         val projects = input.lists.filterNot { it.checklist.isInbox }
@@ -497,16 +497,47 @@ private fun listTileContent(
 }
 
 /** Seven days from today; dots = pending dated items per day, capped at 3 at the source (§4.4). */
-fun weekAhead(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskWeekDay> {
+fun weekAhead(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskWeekDay> =
+    weekAheadTile(pending, nowMillis, timeZone).days
+
+/**
+ * The Week ahead tile (§4.4 + owner decision 2026-12-10): the 7-day dot strip and, under it on Large,
+ * the agenda — the week's pending dated items in due order.
+ *
+ * Dots and agenda come from ONE window list, so they cannot disagree: a day's dot count is
+ * `min(WEEK_DOTS_CAP, that day's items in the window)`, and the agenda is the first
+ * [WEEK_AGENDA_CAP] items of the same list. The window is local days `today .. today + 6`; an item due
+ * earlier TODAY that has passed is still in (it is on today's dot too — the Today tile's rule), an
+ * item from an earlier day is overdue and belongs to the Today tile, not here. Checked items never
+ * appear: the input is the pending stream.
+ *
+ * Not de-duplicated against Today / Next reminder (§4.2 is a rule between those two tiles): the week
+ * is a separate view of the same days, and its dots already count today's items.
+ */
+fun weekAheadTile(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): DeskTileData.WeekAhead {
     val today = epochDayOf(nowMillis, timeZone)
-    val perDay = pending.mapNotNull { t -> t.dueAtMillis?.let { epochDayOf(it, timeZone) } }.groupingBy { it }.eachCount()
-    return (0 until 7).map { offset ->
+    val window = pending
+        .mapNotNull { t ->
+            val due = t.dueAtMillis ?: return@mapNotNull null
+            val day = epochDayOf(due, timeZone)
+            if (day in today until today + WEEK_DAYS && !t.item.checked) DeskWeekAgendaRow(t, day, due) else null
+        }
+        // Stable: equal instants keep the pending stream's order (list order, then item order).
+        .sortedBy { it.dueAtMillis }
+    val perDay = window.groupingBy { it.epochDay }.eachCount()
+    val days = (0 until WEEK_DAYS).map { offset ->
         val day = today + offset
         DeskWeekDay(epochDay = day, isToday = offset == 0, dots = (perDay[day] ?: 0).coerceAtMost(WEEK_DOTS_CAP))
     }
+    val agenda = window.take(WEEK_AGENDA_CAP)
+    return DeskTileData.WeekAhead(days = days, agenda = agenda, agendaOverflowCount = window.size - agenda.size)
 }
 
 private const val BRIEF_SLOTS = 3
 private const val PROJECTS_TOP = 6
 private const val WEEK_DOTS_CAP = 3
+private const val WEEK_DAYS = 7
+
+/** Most agenda rows the data carries; the Large tile shows what fits (`DeskFitRows`) and counts the rest. */
+const val WEEK_AGENDA_CAP: Int = 6
 private const val DAY_MILLIS = 24L * 60L * 60L * 1000L

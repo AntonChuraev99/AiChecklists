@@ -13,7 +13,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -28,6 +32,33 @@ import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.credits_pro_badge
 import org.jetbrains.compose.resources.stringResource
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+
+/** Geometry of [AppCreditsChip] that a neighbour in the same header row has to match. */
+object AppCreditsChipDefaults {
+
+    /** Padding above and below the chip's single line. */
+    val VerticalPadding: Dp = 6.dp
+
+    /**
+     * The chip's drawn height at the current font scale: its one `labelMedium` line or its 16dp icon,
+     * whichever is taller, plus [VerticalPadding] twice. 28dp at fontScale 1.0, larger as the font
+     * grows.
+     *
+     * The line is MEASURED, not read off `lineHeight`: at large scales (2.0×) the font's own height
+     * outgrows the nonlinearly scaled line height and the text box follows the font.
+     *
+     * For a control that sits beside the chip and must read as the same height (the Home tab's
+     * List | Home switch, owner 2026-12-10).
+     */
+    @Composable
+    fun visualHeight(): Dp {
+        val style = MaterialTheme.typography.labelMedium
+        val measurer = rememberTextMeasurer(cacheSize = 1)
+        val linePx = remember(measurer, style) { measurer.measure("0", style, maxLines = 1).size.height }
+        val line = with(LocalDensity.current) { linePx.toDp() }
+        return maxOf(line, AppDimens.IconSizeSm) + VerticalPadding * 2
+    }
+}
 
 /**
  * Shared credit-balance pill chip used across screens that display AI credits.
@@ -138,7 +169,7 @@ fun AppCreditsChip(
                 }
             }
         )
-        .padding(horizontal = AppDimens.SpacingMd, vertical = 6.dp)
+        .padding(horizontal = AppDimens.SpacingMd, vertical = AppCreditsChipDefaults.VerticalPadding)
 
     Row(
         modifier = chipModifier,

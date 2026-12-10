@@ -54,12 +54,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,7 +110,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,11 +118,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -133,8 +128,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -176,17 +169,19 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositio
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegmentShape
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChromeScrim
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockTopUnmeasured
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ImportantStarToggle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSection
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSectionStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.captureDockScrimColor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.captureScrimBottomPx
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CollapsibleSourceRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
@@ -212,7 +207,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -340,7 +334,7 @@ fun InboxScreen(
     val content = state as? InboxScreenState.Content
 
     // Can the dock actually be drawn right now? Not the same question as [createDockOpen], because
-    // the dock also needs a page to capture INTO — see the `bottomBar` slot, which is the one place
+    // the dock also needs a page to capture INTO — see the [CaptureDockOverlay] mount below, which is the one place
     // that used to ask this.
     val captureDockRenders = createDockOpen && !content?.pages.isNullOrEmpty()
 
@@ -432,200 +426,163 @@ fun InboxScreen(
     // frame of a swipe.
     val currentPage = content?.pages?.getOrNull(content.selectedPage)
 
-    // ── Capture-dock scrim: TWO tiled scrims over the page, one ceiling ──────────────────────────
-    // Same anatomy as the item-create scrim on ChecklistDetailScreen. The dock lives in the
-    // scaffold's `bottomBar`, so the CONTENT scrim (a child of the content slot) is bounded by that
-    // slot's own size and can never reach the dock, the snackbar or the system-nav strip.
+    // ── Capture dock: an OVERLAY, never part of this screen's layout ──────────────────────────────
+    // The dock is drawn above the scaffold by [CaptureDockOverlay], lifted by its own
+    // ime ∪ navigationBars padding. It used to be the scaffold's `bottomBar`, and a Scaffold sizes its
+    // content as `window − bottomBar`: with the dock open and the keyboard up the page shrank under
+    // it and the project chips were cut in half by its top edge (owner, Pixel 9, 2026-12-10). Before
+    // that it sat in the page's Column with imePadding(), which squeezed the pager the same way. Now
+    // the dock's own height no longer sizes the page; the keyboard still does — AppScaffold pads its
+    // (empty) bottomBar slot by `ime ∪ navigationBars`, so the page ends above the keyboard and the
+    // list reserves only the dock body ([dockPageReservePx]).
     //
-    // A single full-screen scrim with the dock's height cut out of the bottom was tried instead and
-    // is what this replaces: the slot's ime ∪ navigationBars padding is applied by the scaffold
-    // OUTSIDE the measured node, so once the keyboard was up the cut-out sat a keyboard's height
-    // BELOW the dock — dimming the input and leaving a bright band under it.
-    //
-    // [contentTopPx] is the content slot's y in the root, i.e. the height of the zone the scaffold
-    // owns above it (status bar + app bar) — the TOP scrim's height, and the seam where the two tiles
-    // meet.
-    //
-    // ⚠️ [dockTopPx] is the CEILING, and it is a separate measurement because the two stop agreeing
-    // exactly when it matters. While the scaffold has room, the content slot's offset is above the
-    // dock and the seam is the whole story. Once `topBar + bottomBar` exceeds the window — a dock
-    // this tall reaches that as soon as the keyboard is up — Material3 places the two bars
-    // OVERLAPPING and collapses the content slot to zero height at the top bar's offset, which is now
-    // below the dock's top edge. Sized from that offset alone, the top tile ran 65px INTO the dock on
-    // a Pixel 9 (owner: "the black bar covers the sheet", 2026-08-17): the dock's first 24dp dimmed
-    // once, and its shoulders — already carrying the behind-the-dock tile — dimmed twice. See
-    // [captureScrimBottomPx].
-    //
-    // ⚠️ Both are held as UNDELEGATED state and never read in this body. They change on every frame of
-    // the keyboard animation — the dock rides the ime inset — so reading either here would invalidate
-    // the whole screen once per frame for the length of that animation (the repo's own
-    // `windowinsets-hoist-widens-recomposition-scope` trap). They are read inside
-    // [CaptureChromeScrim]'s layout lambda instead, in the LAYOUT phase of that one node.
-    val contentTopPx = remember { mutableFloatStateOf(0f) }
-    // Keyed on the dock's own gate so the ceiling goes back to "unmeasured" the moment the dock
-    // leaves the composition. Only the dock writes this, and a closed dock writes nothing: an
-    // unkeyed `remember` would hand the next OPEN its predecessor's number, and if the window
-    // changed in between (rotation, keyboard, a resized foldable) the first frame would cap the top
-    // tile at a stale offset — a bright band across the toolbar for one frame.
-    val dockTopPx = remember(captureDockRenders) { mutableFloatStateOf(CaptureDockTopUnmeasured) }
-    val captureScrimColor = captureDockScrimColor()
-    val contentSlotHeight = rememberSettlingSlotHeight()
+    // [dockReservePx] is how far the overlay reaches up from the window's bottom edge. It changes on
+    // every frame of the keyboard animation, so it is NEVER read in this body (the repo's
+    // `windowinsets-hoist-widens-recomposition-scope` trap): only the list's content padding (measure
+    // phase) and the snackbar's offset (placement phase) read it.
+    val dockReservePx = remember { mutableIntStateOf(0) }
+    val readDockReserve: () -> Int = { dockReservePx.intValue }
+    // The dock body alone: what the LIST reserves. The page already ends above the keyboard and the
+    // nav bar (AppScaffold), so [dockReservePx] — which includes that band — would count it twice.
+    val dockPageReservePx = remember { mutableIntStateOf(0) }
+    val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
 
-    // Root box so the TOP scrim can be a sibling ABOVE the scaffold — the app bar is the scaffold's
-    // own slot, and nothing inside the content can reach it.
+    // Tap-outside-to-dismiss reads the latest callback without restarting its gesture detector.
+    val dismissDock by rememberUpdatedState(onCreateDockDismiss)
+
+    // Root box: the dock overlay FIRST (measured before the page so the list reads this frame's
+    // reserve; it draws on top through its own zIndex — see [CaptureDockOverlay]), then the scaffold
+    // and, drawn over it, the dock's scrim and the snackbar.
     Box(modifier = Modifier.fillMaxSize()) {
+        // The capture dock — see the note above [dockReservePx]. Hidden while there is no page to
+        // capture into: with no target checklist the Add button would be an enabled affordance that
+        // does nothing. The shell hides the whole bottom navigation while the dock is up, so this
+        // condition and the flag must agree; see `captureDockRenders`, where the disagreement is
+        // resolved. `content != null` is redundant with it and kept only for the smart cast.
+        if (captureDockRenders && content != null) {
+            CaptureDockOverlay(reservePx = dockReservePx, pageReservePx = dockPageReservePx) {
+                QuickCaptureDock(
+                    text = content.draft.text,
+                    onTextChange = { onIntent(InboxIntent.OnQuickAddTextChanged(it)) },
+                    onAdd = { onIntent(InboxIntent.OnQuickAddSubmit) },
+                    placeholder = stringResource(Res.string.inbox_quick_add_placeholder),
+                    // Smart-Add made visible IN the sentence, not only in the leading chip: the
+                    // recognised phrase is tinted where the user typed it, so "which words did
+                    // it read as a date" has an answer without tapping anything. The extension
+                    // is what guarantees the offsets belong to THIS string — see its KDoc; both
+                    // capture hosts derive it exactly this way and neither computes offsets.
+                    highlightRange = content.draft.smartAddHighlightRange(),
+                    // Owner decision O3: the keyboard goes down while the planner is open (it
+                    // and the planner do not fit a 360×800 window together) and comes back on
+                    // Done. UI-local — the dock owns focus, the draft is untouched.
+                    inputSuspended = content.due.plannerExpanded,
+                    // The due rail, replacing the chip row this dock carried until now.
+                    //
+                    // Pick time and Repeat are no longer switched OFF: they moved into the rail's
+                    // planner panel, and the sheets behind them are mounted by THIS screen
+                    // ([DraftDueSheetHost], below the scaffold) rather than only by the detail
+                    // screen. The flags existed so a chip could not swallow its tap; the host now
+                    // exists, so the reason is gone.
+                    //
+                    // The Smart-Add token preview goes with the old row on purpose — the leading
+                    // chip is now the single answer to "when" and shows the parsed phrase itself.
+                    //
+                    // Inside the composer card since redesign B pass 2, under the text row: the
+                    // date is a property of the task being typed, so it shares the task's card.
+                    // 8dp edge inset — the card already sits 12dp in from the plate.
+                    attributes = {
+                        DueRailSection(
+                            draft = content.draft,
+                            due = content.due,
+                            onIntent = { onIntent(InboxIntent.OnDue(it)) },
+                            // The tab's own ticking clock, so the rail cannot disagree with the
+                            // list behind it about whether a time has passed — and so a
+                            // screenshot can pin it.
+                            nowMillis = content.nowMillis,
+                            horizontalPadding = AppDimens.SpacingSm,
+                        )
+                    },
+                    // Important, in the input row beside the "+" since 2026-09-03 — it used to be
+                    // pinned right of the due rail, where it read as a second primary action and
+                    // folded away with the offers whenever the planner was open. Same intent,
+                    // same draft flag; only the seat changed. See `ImportantStarToggle`.
+                    trailingToggle = {
+                        ImportantStarToggle(
+                            selected = content.draft.important,
+                            onClick = {
+                                onIntent(
+                                    InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)
+                                )
+                            },
+                        )
+                    },
+                    // The main entry into Analyze. Inside the dock rather than behind the "+"
+                    // or an overflow: content → checklist is HALF of all checklist creation
+                    // (20 of 40 unique creators), and the v2 shell shipped with no route to it
+                    // at all — the funnel "saw the v2 shell → started a analysis" read 31 → 0.
+                    // A door that has to be discovered is the state we are leaving, not
+                    // arriving at.
+                    //
+                    // With its HEADING, not bare: four unlabelled pills sitting under a task
+                    // field read as "attach one of these to the task you are typing" — an offer
+                    // the app already serves elsewhere — instead of "or hand me this and I will
+                    // build the whole list". The Inbox's in-list door has carried a heading for
+                    // that exact reason since it shipped; this copy had none, and the owner
+                    // reported it (2026-08-17). Its own string rather than the Inbox's: here the
+                    // row is the ALTERNATIVE to a task already being typed, so the copy has to
+                    // say "or".
+                    belowInput = {
+                        // Folded away while the planner is open, and folded BACK when it closes.
+                        //
+                        // Not decoration: measured on a 320dp window at fontScale 1.3 in RU, the
+                        // expanded panel and this row together overrun the window and the "Link"
+                        // and "Voice" pills are cut off by its edge — with `ime = 0`, i.e. before
+                        // a real keyboard takes its ~250dp. Animated rather than swapped, because
+                        // a row that vanishes on an unrelated tap reads as a feature that was
+                        // removed; this project has shipped that report before.
+                        CollapsibleSourceRow(collapsed = content.due.plannerExpanded) {
+                            SourceRowSection(
+                                title = stringResource(Res.string.capture_dock_ai_entry_title),
+                                style = SourceRowSectionStyle.Dock,
+                                onSelect = { kind ->
+                                    onIntent(
+                                        InboxIntent.OnAiSourceTapped(
+                                            kind = kind,
+                                            source = AiEntrySource.CAPTURE_DOCK_INBOX,
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
         // No title, no actions: AppScaffold then draws NO top bar (redesign B, spec §3.1). The header
         // — date, page title, open count, credits chip and toolbar actions — is [InboxHeader] in the
         // content slot below, composed in EVERY state so the paywall entry survives Loading/Error.
         AppScaffold(
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            // The capture dock lives in the bottomBar SLOT, not inside the content.
-            //
-            // AppScaffold insets its content by statusBars only and wraps this slot in
-            // windowInsetsPadding(ime ∪ navigationBars) — so the slot is the one place that is
-            // automatically lifted above the keyboard. Hosting the dock inside the content instead forced
-            // a manual imePadding(), and because a bottom inset counts toward a composable's measured
-            // HEIGHT, the non-weighted row then claimed the keyboard's height out of the Column: the input
-            // slid off-screen while the pager and tab row were squeezed to nothing. That defect is the
-            // reason this stays a slot even though the dock is now conditional.
-            //
-            // Also hidden while there is no page to capture into: with no target checklist the Add button
-            // would be an enabled affordance that does nothing (the ViewModel can only log and drop the
-            // text). No longer merely defensive — the shell hides the whole bottom navigation while the
-            // dock is up, so this condition and the flag must agree; see `captureDockRenders` above,
-            // which is where the disagreement is now resolved rather than just tolerated.
-            //
-            // `content != null` is redundant with `captureDockRenders` (it cannot be non-empty on a
-            // null Content) and kept only because the body below smart-casts off it.
-            bottomBar = {
-                if (captureDockRenders && content != null) {
-                    QuickCaptureDock(
-                        text = content.draft.text,
-                        onTextChange = { onIntent(InboxIntent.OnQuickAddTextChanged(it)) },
-                        onAdd = { onIntent(InboxIntent.OnQuickAddSubmit) },
-                        placeholder = stringResource(Res.string.inbox_quick_add_placeholder),
-                        // Smart-Add made visible IN the sentence, not only in the leading chip: the
-                        // recognised phrase is tinted where the user typed it, so "which words did
-                        // it read as a date" has an answer without tapping anything. The extension
-                        // is what guarantees the offsets belong to THIS string — see its KDoc; both
-                        // capture hosts derive it exactly this way and neither computes offsets.
-                        highlightRange = content.draft.smartAddHighlightRange(),
-                        // Owner decision O3: the keyboard goes down while the planner is open (it
-                        // and the planner do not fit a 360×800 window together) and comes back on
-                        // Done. UI-local — the dock owns focus, the draft is untouched.
-                        inputSuspended = content.due.plannerExpanded,
-                        // The THIRD tile of the scrim, and the one that is easy to forget because
-                        // nothing about it is dim: it is painted BEHIND an opaque dock, so the only
-                        // pixels it ever reaches are the two the dock's `SheetTop` clips away. Those
-                        // corners showed the raw page (`#FBFAF8`) against the 45%-dimmed page beside
-                        // them (`#8A8988`) — ΔL* +41, the brightest thing in the lower half of the
-                        // screen, reported from a Pixel 9 as two light corners next to the dock. The
-                        // content scrim cannot reach them: it stops at the content slot's edge, which
-                        // is deliberately the dock's top edge. Same colour, same alpha, so the
-                        // shoulder and the page above it composite to the same value.
-                        //
-                        // ...which holds only while this tile is the ONLY one painting below the
-                        // dock's top edge, and that is what the measurement in the same chain buys.
-                        // It is taken here, on the dock itself, because no slot of the scaffold
-                        // reports it once the two bars overlap — see [captureScrimBottomPx]. Reported
-                        // in root coordinates to match [contentTopPx], which the tiles below share.
-                        modifier = Modifier
-                            .onGloballyPositioned { dockTopPx.floatValue = it.positionInRoot().y }
-                            .background(captureScrimColor),
-                        // The due rail, replacing the chip row this dock carried until now.
-                        //
-                        // Pick time and Repeat are no longer switched OFF: they moved into the rail's
-                        // planner panel, and the sheets behind them are mounted by THIS screen
-                        // ([DraftDueSheetHost], below the scaffold) rather than only by the detail
-                        // screen. The flags existed so a chip could not swallow its tap; the host now
-                        // exists, so the reason is gone.
-                        //
-                        // The Smart-Add token preview goes with the old row on purpose — the leading
-                        // chip is now the single answer to "when" and shows the parsed phrase itself.
-                        //
-                        // Inside the composer card since redesign B pass 2, under the text row: the
-                        // date is a property of the task being typed, so it shares the task's card.
-                        // 8dp edge inset — the card already sits 12dp in from the plate.
-                        attributes = {
-                            DueRailSection(
-                                draft = content.draft,
-                                due = content.due,
-                                onIntent = { onIntent(InboxIntent.OnDue(it)) },
-                                // The tab's own ticking clock, so the rail cannot disagree with the
-                                // list behind it about whether a time has passed — and so a
-                                // screenshot can pin it.
-                                nowMillis = content.nowMillis,
-                                horizontalPadding = AppDimens.SpacingSm,
-                            )
-                        },
-                        // Important, in the input row beside the "+" since 2026-09-03 — it used to be
-                        // pinned right of the due rail, where it read as a second primary action and
-                        // folded away with the offers whenever the planner was open. Same intent,
-                        // same draft flag; only the seat changed. See `ImportantStarToggle`.
-                        trailingToggle = {
-                            ImportantStarToggle(
-                                selected = content.draft.important,
-                                onClick = {
-                                    onIntent(
-                                        InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)
-                                    )
-                                },
-                            )
-                        },
-                        // The main entry into Analyze. Inside the dock rather than behind the "+"
-                        // or an overflow: content → checklist is HALF of all checklist creation
-                        // (20 of 40 unique creators), and the v2 shell shipped with no route to it
-                        // at all — the funnel "saw the v2 shell → started a analysis" read 31 → 0.
-                        // A door that has to be discovered is the state we are leaving, not
-                        // arriving at.
-                        //
-                        // With its HEADING, not bare: four unlabelled pills sitting under a task
-                        // field read as "attach one of these to the task you are typing" — an offer
-                        // the app already serves elsewhere — instead of "or hand me this and I will
-                        // build the whole list". The Inbox's in-list door has carried a heading for
-                        // that exact reason since it shipped; this copy had none, and the owner
-                        // reported it (2026-08-17). Its own string rather than the Inbox's: here the
-                        // row is the ALTERNATIVE to a task already being typed, so the copy has to
-                        // say "or".
-                        belowInput = {
-                            // Folded away while the planner is open, and folded BACK when it closes.
-                            //
-                            // Not decoration: measured on a 320dp window at fontScale 1.3 in RU, the
-                            // expanded panel and this row together overrun the window and the "Link"
-                            // and "Voice" pills are cut off by its edge — with `ime = 0`, i.e. before
-                            // a real keyboard takes its ~250dp. Animated rather than swapped, because
-                            // a row that vanishes on an unrelated tap reads as a feature that was
-                            // removed; this project has shipped that report before.
-                            CollapsibleSourceRow(collapsed = content.due.plannerExpanded) {
-                                SourceRowSection(
-                                    title = stringResource(Res.string.capture_dock_ai_entry_title),
-                                    style = SourceRowSectionStyle.Dock,
-                                    onSelect = { kind ->
-                                        onIntent(
-                                            InboxIntent.OnAiSourceTapped(
-                                                kind = kind,
-                                                source = AiEntrySource.CAPTURE_DOCK_INBOX,
-                                            )
-                                        )
-                                    },
-                                )
-                            }
-                        },
-                    )
-                }
-            },
+            // The snackbar is NOT a scaffold slot here: it is drawn above the dock's scrim and lifted
+            // over the dock overlay at the end of the root Box below.
         ) {
-            // The header lives INSIDE the measured box: the content slot now starts right under the
-            // status bar, so [contentTopPx] is the status-bar height, the top scrim tile covers only
-            // that strip, and the content scrim below dims header + chips + list in one piece.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    // See [holdContentHeightWhileSlotMoves]: the page keeps one height while the
-                    // capture dock rides the keyboard, and is clipped back to the slot it really has.
-                    .clipToBounds()
-                    .holdContentHeightWhileSlotMoves(contentSlotHeight)
-                    .onGloballyPositioned { contentTopPx.floatValue = it.positionInRoot().y },
+                    .testTag(InboxContentTag)
+                    // No clip and no height juggling: nothing below this box resizes it any more.
+                    //
+                    // Tap-outside-to-dismiss, on this ANCESTOR of the list rather than as a layer
+                    // over it: a tap anywhere on the dimmed page closes the dock, a drag still
+                    // scrolls the list (and the keyboard stays). A sibling layer over the list
+                    // starved it of the drag and turned every slow swipe into a dismissal
+                    // (emulator QA 2026-12-10) — see [detectCaptureDockDismissTap].
+                    .then(
+                        if (createDockOpen && content != null) {
+                            Modifier.pointerInput(Unit) { detectCaptureDockDismissTap { dismissDock() } }
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     InboxHeader(
@@ -683,10 +640,11 @@ fun InboxScreen(
                             content = content,
                             pages = content.pages,
                             layout = content.displayOptions.layout,
-                            // While the dock is up it occupies the bottomBar slot, so the Scaffold has
-                            // already shortened the content by its height — reserving the shell's gap
-                            // on top of that would strand the list above chrome that is not on screen.
+                            // While the dock is up the shell's plate is gone (the dock IS the bottom
+                            // chrome then), so its gap would strand the list above chrome that is not on
+                            // screen; the dock's own reach is added in the list's measure pass instead.
                             contentBottomPadding = if (createDockOpen) 0.dp else contentBottomPadding,
+                            dockReservePx = if (captureDockRenders) readDockPageReserve else NoDockReserve,
                             showAddTaskRow = showAddTaskRow,
                             showAiSourceRow = showAiSourceRow,
                             onIntent = onIntent,
@@ -697,54 +655,23 @@ fun InboxScreen(
                         )
                     }
                 }
-
-                // CONTENT scrim + tap-outside-to-dismiss, in one node, and the ONE tile that needs no
-                // ceiling: `matchParentSize` binds it to the content slot, which the scaffold lays out
-                // either inside `[contentTop, dockTop]` or — when the keyboard leaves no room at all —
-                // at zero height. Neither reaches the dock, so the dock, the snackbar and the
-                // system-nav strip its slot pads for stay out of the dim (rule `designsystem`).
-                //
-                // `detectTapGestures`, NOT `clickable`: the dock stays open across several adds, and
-                // `clickable` claims the initial press, so the list underneath would stop scrolling
-                // while capturing. A tap detector leaves the press unconsumed, so a drag falls through
-                // to the LazyColumn and only a real tap dismisses.
-                if (createDockOpen && content != null) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(captureScrimColor)
-                            .pointerInput(Unit) {
-                                detectTapGestures(onTap = { onCreateDockDismiss() })
-                            },
-                    )
-                }
             }
         }
 
-        // TOP-BAR scrim — the other tile. Dims the status-bar zone and the app bar, which belong to
-        // the scaffold and are out of reach from inside its content slot. It reaches the content
-        // slot's offset, so it meets the content scrim edge-to-edge — but never past the dock's top
-        // edge, which is a different number as soon as the keyboard over-constrains the scaffold and
-        // is the whole subject of [captureScrimBottomPx].
-        //
-        // Capping it rather than moving the dim into the scaffold: the tile split exists so the app
-        // bar is dimmed WITHOUT its actions being swallowed, and merging the two would cost either
-        // the toolbar's tappability (a tap detector over it) or the snackbar's brightness (a single
-        // root tile is drawn over the snackbar, which the content tile is not).
-        //
-        // No pointer-input modifier on purpose: a node with only a background takes no part in
-        // hit-testing, so the toolbar's actions stay pressable through the dim instead of being
-        // swallowed by it.
-        //
-        // Both positions arrive as LAMBDAS and the height gate lives in the tile's layout pass — see
-        // [CaptureChromeScrim]. Read here instead, they would recompose this whole screen on every
-        // frame the keyboard is moving.
-        CaptureChromeScrim(
-            visible = createDockOpen,
-            color = captureScrimColor,
-            contentTopPx = { contentTopPx.floatValue },
-            dockTopPx = { dockTopPx.floatValue },
+        // The dim: ONE full-window tile over the whole page (status-bar zone, header, chips, list),
+        // under the snackbar and the dock, which stay bright (rule `designsystem` § Scrim z-order).
+        // No pointer input — taps go to the content box's own dismiss detector above.
+        if (createDockOpen && content != null) {
+            CaptureDockScrim()
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .aboveCaptureDock(readDockReserve),
         )
+
     }
 
     // Sheets live OUTSIDE the scaffold so they float above the whole screen, matching the detail
@@ -1105,6 +1032,7 @@ private fun InboxContent(
     pages: List<InboxPage>,
     layout: InboxLayout,
     contentBottomPadding: Dp,
+    dockReservePx: () -> Int,
     showAddTaskRow: Boolean,
     showAiSourceRow: Boolean,
     onIntent: (InboxIntent) -> Unit,
@@ -1197,10 +1125,9 @@ private fun InboxContent(
         }
     }
 
-    // No imePadding here: the keyboard inset is owned by the capture dock, and the dock lives in the
-    // scaffold's bottomBar slot, which applies it already. Insetting this Column on top of that
-    // shortens the content twice — AppScaffold's content slot already sits inside the resolved
-    // window insets.
+    // No imePadding here: the keyboard inset is owned by the capture dock's overlay, which floats
+    // above this page. Insetting this Column would shrink the page under the dock — the defect the
+    // overlay exists to remove.
     Column(modifier = Modifier.fillMaxSize()) {
         if (pages.isEmpty()) {
             // Defensive only: the ViewModel holds InboxScreenState.Loading until the system Inbox row
@@ -1307,6 +1234,7 @@ private fun InboxContent(
                         // re-filed while the user is reading it.
                         sheetOpen = content.sheetForTaskId != null,
                         contentBottomPadding = contentBottomPadding,
+                        dockReservePx = dockReservePx,
                         showAddTaskRow = showAddTaskRow,
                         showAiSourceRow = showAiSourceRow,
                         planNudgeSuppressed = content.planNudgeDismissed,
@@ -1318,12 +1246,10 @@ private fun InboxContent(
             }
         }
 
-        // The capture DOCK is not here — it is the scaffold's bottomBar (see InboxScreen), the only
-        // slot that gets lifted above the keyboard automatically. What this Column owns is the
-        // add-task ROW that raises it, and that row sits INSIDE the pager's LazyColumn rather than
-        // pinned here. No imePadding() belongs anywhere in this content: the dock owns the keyboard
-        // inset from its slot, and a second reader of it here would fight the scaffold for the same
-        // space (that defect already shipped once on this screen).
+        // The capture DOCK is not here — it is an overlay drawn over this whole page (see
+        // InboxScreen). What this Column owns is the add-task ROW that raises it, and that row sits
+        // INSIDE the pager's LazyColumn rather than pinned here. No imePadding() belongs anywhere in
+        // this content: the dock's overlay owns the keyboard inset.
     }
 }
 
@@ -1352,6 +1278,7 @@ private fun InboxPageList(
     nowMillis: Long,
     sheetOpen: Boolean,
     contentBottomPadding: Dp,
+    dockReservePx: () -> Int,
     showAddTaskRow: Boolean,
     showAiSourceRow: Boolean,
     planNudgeSuppressed: Boolean,
@@ -1441,10 +1368,13 @@ private fun InboxPageList(
             // container, separated by the segment's own inset divider; groups are separated by the
             // section header's top gap.
             verticalArrangement = Arrangement.spacedBy(0.dp),
-            // 4dp under the chip row; the bottom reserve is the shell's gap above its plate.
-            contentPadding = PaddingValues(
+            // 4dp under the chip row; the bottom reserve is the shell's gap above its plate, plus — while
+            // the capture dock is up — the dock overlay's reach, read in the list's measure pass so the
+            // last row scrolls clear of it without the keyboard animation recomposing the page.
+            contentPadding = rememberDockReservePadding(
                 top = AppDimens.SpacingXs,
                 bottom = AppDimens.SpacingXl + contentBottomPadding,
+                reservePx = dockReservePx,
             ),
         ) {
             // Always composed (a hidden banner is a 0-height item) so its grant / dismiss exit
@@ -1668,7 +1598,7 @@ private fun InboxPageList(
             // `SOURCE_PROJECT`), and this row must not contradict it.
             //
             // Nothing is lost on a project page: the capture dock hosts the SAME row for the whole
-            // tab (see this screen's `bottomBar`), one "+" tap away, and reports its own surface.
+            // tab (see this screen's [CaptureDockOverlay]), one "+" tap away, and reports its own surface.
             //
             // Sparse-only because this is the moment it helps: an empty or nearly-empty list is a
             // user with nothing to act on, and "hand me a photo instead" is a real answer to that.
@@ -1805,6 +1735,9 @@ private fun InboxEmptyStartCard(
 
 /** testTag of the empty-Inbox start card (`<screen>_<element>`). */
 internal const val InboxEmptyStartTag = "inbox_empty_start"
+
+/** The page under the capture dock (header, chips, pager) — the region a dock must never resize. */
+internal const val InboxContentTag = "inbox_content"
 
 /** Below this window height the empty card drops its picture (spec 3C, height degradation). */
 private val InboxIllustrationMinWindowHeight = 640.dp
@@ -2186,75 +2119,3 @@ private val InboxSkeletonWidthFractions = listOf(0.72f, 0.55f, 0.84f, 0.44f, 0.6
 /** Error glyph. Small: the sentence is the message, the icon only labels its genre. */
 private val InboxErrorIconSize = 20.dp
 
-/**
- * The content slot's height, as seen by [holdContentHeightWhileSlotMoves].
- *
- * [slotPx] is written in the measure pass and read by nothing in measure or composition — only by
- * the settle effect in [rememberSettlingSlotHeight]. [settledPx] is the one value measure reads, so
- * it changes once per resize, at its end. [tallestPx] and [widthPx] are plain fields: they only
- * shape the NEXT measure and must not schedule one.
- */
-@Stable
-private class SettlingSlotHeight {
-    var slotPx by mutableIntStateOf(-1)
-    var settledPx by mutableIntStateOf(-1)
-    var tallestPx = -1
-    var widthPx = -1
-}
-
-@Composable
-private fun rememberSettlingSlotHeight(): SettlingSlotHeight {
-    val holder = remember { SettlingSlotHeight() }
-    LaunchedEffect(holder) {
-        snapshotFlow { holder.slotPx }.collectLatest { slot ->
-            // collectLatest cancels the wait whenever the slot moves again, so the height is only
-            // declared settled once it survived whole frames unchanged.
-            repeat(ContentSlotSettleFrames) { withFrameNanos { } }
-            holder.settledPx = slot
-        }
-    }
-    return holder
-}
-
-/**
- * Keeps the page at ONE height while the scaffold's content slot is resizing, and snaps it to the
- * slot once the slot has come to rest.
- *
- * The capture dock lives in the scaffold's bottomBar slot, which is padded by the keyboard inset,
- * so while the keyboard animates — and while the dock's own planner folds open — the content slot
- * changes height on EVERY frame. Laid out directly in that slot, the whole page (header, pager,
- * task list) was re-measured once per frame: 24 distinct heights in one open, ~90 ms of
- * `measureAndLayout` on a Pixel 9 AVD (Perfetto, 2026-11-04).
- *
- * Now, while the slot moves, the page is measured at the tallest slot height seen, i.e. the
- * height it had before the keyboard rose, so its constraints do not change from frame to frame;
- * it is re-measured once more when the slot settles. The node still REPORTS the real slot height and
- * [clipToBounds] sits outside it, so nothing of the page is drawn or hit below the slot's bottom
- * edge — that strip belongs to the dock, and the dock's shoulders must keep showing the scaffold
- * container under their scrim tile, never the page. The visible part of the page is top-anchored,
- * so it is pixel-identical to the per-frame layout; only content anchored to the page's BOTTOM
- * (the empty state's 60 % band) reaches its new position at the end of the resize instead of
- * following it.
- */
-private fun Modifier.holdContentHeightWhileSlotMoves(state: SettlingSlotHeight): Modifier =
-    layout { measurable, constraints ->
-        if (!constraints.hasBoundedHeight) {
-            val placeable = measurable.measure(constraints)
-            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }
-        val slot = constraints.maxHeight
-        if (constraints.maxWidth != state.widthPx) {
-            // A new width is a new window (rotation, a resized foldable): heights seen at the old
-            // width say nothing about this one.
-            state.widthPx = constraints.maxWidth
-            state.tallestPx = slot
-        }
-        state.tallestPx = maxOf(state.tallestPx, slot)
-        state.slotPx = slot
-        val height = if (slot == state.settledPx) slot else state.tallestPx
-        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-        layout(placeable.width, slot) { placeable.place(0, 0) }
-    }
-
-/** Frames the content slot must hold still before [holdContentHeightWhileSlotMoves] snaps to it. */
-private const val ContentSlotSettleFrames = 2

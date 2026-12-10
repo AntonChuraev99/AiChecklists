@@ -114,6 +114,30 @@ class DeskRepositoryTest {
         assertEquals(DeskTileSize.Small, repo.observeLayout().first().placements.single().size)
     }
 
+    /**
+     * Next reminder Wide was retired 2026-12-10: an old row (local, or synced from an older build) is
+     * read as Small — not the kind's default Square — and stays "Wide" in storage until the next save
+     * writes the mapped size back (map-on-read, so an older client still reading the doc is fine).
+     */
+    @Test
+    fun retiredNextReminderWide_readAsSmall_writtenBackOnNextSave() = runTest {
+        dao.insertTiles(
+            listOf(
+                DeskTileEntity(tileKey = "r", kind = "NextReminder", size = "Wide", position = 0, createdAt = 1),
+                DeskTileEntity(tileKey = "p", kind = "Projects", size = "Small", position = 1, createdAt = 1),
+            ),
+        )
+        dao.upsertState(DeskStateEntity(updatedAt = 1, syncStatus = 0))
+
+        val placements = repo.observeLayout().first().placements
+        assertEquals(DeskTileSize.Small, placements[0].size)
+        assertEquals("Wide", dao.getTiles()[0].size, "reading never rewrites the row")
+
+        repo.applyPlacements(removeTile(placements, placements[1].id))
+
+        assertEquals(listOf("Small"), dao.getTiles().map { it.size })
+    }
+
     @Test
     fun checklistBinding_unresolvedCloudId_isPending_resolved_isChecklist() = runTest {
         dao.insertTiles(

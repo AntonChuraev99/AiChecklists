@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -56,6 +57,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
@@ -72,6 +79,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
@@ -100,6 +108,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodayRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekAgendaRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DESK_SKELETON_DELAY_MILLIS
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
@@ -126,10 +135,12 @@ class DeskItemActions(
     val onAddListTile: (kind: com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind, size: DeskTileSize) -> Unit,
     /** "Change by voice" (v1b, rendered only while `voiceEditAvailable`); the contract has no voice intent yet. */
     val onVoiceEdit: (tileId: Long?) -> Unit,
+    /** A tick on a Week ahead agenda row: [onTaskToggle] with the Week surface (analytics). */
+    val onWeekTaskToggle: (task: DeskTask, checked: Boolean) -> Unit,
 ) {
     companion object {
         /** For previews and screenshot tests only. */
-        val Preview = DeskItemActions({ _, _ -> }, {}, { _, _, _, _ -> }, { _, _, _ -> }, {}, {}, {}, { _, _ -> }, {})
+        val Preview = DeskItemActions({ _, _ -> }, {}, { _, _, _, _ -> }, { _, _, _ -> }, {}, {}, {}, { _, _ -> }, {}, { _, _ -> })
     }
 }
 
@@ -263,19 +274,17 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                     .heightIn(min = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DeskIconPlate(Icons.Outlined.EventAvailable, blue, iconSize = 20.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    stringResource(if (tomorrow) Res.string.desk_tile_tomorrow else Res.string.desk_tile_today),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.width(12.dp))
-                // The title is never the one that shrinks; the status takes what is left and ellipsizes.
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                if (!LocalDeskTileEditing.current && !(empty && size != DeskTileSize.Wide)) {
+                val plate: @Composable () -> Unit = { DeskIconPlate(Icons.Outlined.EventAvailable, blue, iconSize = 20.dp) }
+                val title: @Composable () -> Unit = {
+                    Text(
+                        stringResource(if (tomorrow) Res.string.desk_tile_tomorrow else Res.string.desk_tile_today),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val status: (@Composable () -> Unit)? = if (LocalDeskTileEditing.current || (empty && size != DeskTileSize.Wide)) null else { {
                     when {
                         overflowInHeader -> Row(
                             Modifier.clickable(role = Role.Button) { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) },
@@ -300,7 +309,18 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                             )
                         }
                     }
-                }
+                } }
+                if (size == DeskTileSize.Square) {
+                    // Two columns at 1.3× left the status a lone "…" beside the 18sp title (audit
+                    // 2026-12-10): the plate yields first, then the status — never an ellipsis for a count.
+                    DeskHeaderFit(plate = plate, title = title, status = status, modifier = Modifier.weight(1f))
+                } else {
+                    plate()
+                    Spacer(Modifier.width(10.dp))
+                    title()
+                    Spacer(Modifier.width(12.dp))
+                    // The title is never the one that shrinks; the status takes what is left and ellipsizes.
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { status?.invoke() }
                 }
                 if (addInHeader) {
                     Spacer(Modifier.width(8.dp))
@@ -333,12 +353,23 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                     hiddenBeyond = beyond,
                     // The struck "recently done" row only takes a row that is free (§3.1).
                     optionalTail = if (done != null) 1 else 0,
-                    modifier = Modifier.fitFill(minHeight = DeskRowMin * candidates.size.coerceAtLeast(1)),
+                    // Rows + their "N more" line when items are already left out: the add row goes before a
+                    // row does (audit 2026-12-10: Large showed 1 of 2 rows, "3 more today" and the add row).
+                    modifier = Modifier.fitFill(minHeight = DeskRowMin * (candidates.size.coerceAtLeast(1) + if (beyond > 0) 1 else 0)),
                     overflow = { hidden ->
                         Box {
                             DeskRowDivider()
                             OverflowRow(
-                                text = stringResource(if (tomorrow) Res.string.desk_tomorrow_more else Res.string.desk_today_more, hidden),
+                                // Square is 2 columns: "3 more today" wrapped or read "3 more …" there; the
+                                // tile already names the day, so it says "3 more" (audit 2026-12-10).
+                                text = stringResource(
+                                    when {
+                                        size == DeskTileSize.Square -> Res.string.desk_today_more_compact
+                                        tomorrow -> Res.string.desk_tomorrow_more
+                                        else -> Res.string.desk_today_more
+                                    },
+                                    hidden,
+                                ),
                                 onClick = { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) },
                             )
                         }
@@ -347,7 +378,9 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                     Box(Modifier.fillMaxSize()) {
                         if (i > 0) DeskRowDivider()
                         if (i < candidates.size) {
-                            TodayRow(candidates[i], singleLine, env, Modifier.fillMaxHeight())
+                            // A lone row on a 2-column tile names itself in two lines, not "Collect t…".
+                            val lone = size == DeskTileSize.Square && candidates.size == 1 && beyond == 0 && done == null
+                            TodayRow(candidates[i], singleLine, env, Modifier.fillMaxHeight(), titleMaxLines = if (lone) 2 else 1)
                         } else if (done != null) {
                             TodayTaskRow(task = done, overdue = false, done = true, singleLine = singleLine, env = env, modifier = Modifier.fillMaxHeight())
                         }
@@ -509,16 +542,34 @@ private fun TodayEmptyBody(data: DeskTileData.Today, modifier: Modifier) {
 private val FreeDayDiscMinHeight = 88.dp
 
 @Composable
-private fun TodayRow(row: DeskTodayRow, singleLine: Boolean, env: DeskTileEnv, modifier: Modifier = Modifier) {
-    TodayTaskRow(task = row.task, overdue = row.overdue, done = false, singleLine = singleLine, env = env, modifier = modifier)
+private fun TodayRow(row: DeskTodayRow, singleLine: Boolean, env: DeskTileEnv, modifier: Modifier = Modifier, titleMaxLines: Int = 1) {
+    TodayTaskRow(task = row.task, overdue = row.overdue, done = false, singleLine = singleLine, env = env, modifier = modifier, titleMaxLines = titleMaxLines)
 }
 
+/**
+ * A task row of the Today tile — and of the Week ahead agenda, which passes its own [timeLabel]
+ * ("Fri · 7:00 PM"), its own tick ([onToggleTask], the Week surface), [tagPrefix] and a wider
+ * [trailingMaxWidth] for the day + time.
+ */
 @Composable
-private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, singleLine: Boolean, env: DeskTileEnv, modifier: Modifier = Modifier) {
+private fun TodayTaskRow(
+    task: DeskTask,
+    overdue: Boolean,
+    done: Boolean,
+    singleLine: Boolean,
+    env: DeskTileEnv,
+    modifier: Modifier = Modifier,
+    timeLabel: String? = null,
+    onToggleTask: (DeskTask, Boolean) -> Unit = env.actions.onTaskToggle,
+    tagPrefix: String = "desk_today_row",
+    trailingMaxWidth: Dp = 88.dp,
+    titleMaxLines: Int = 1,
+) {
     val item = task.item
     val due = task.dueAtMillis
     val metaColor = if (overdue) MaterialTheme.colorScheme.error else AppDeskColors.tileMeta()
     val timeText = when {
+        timeLabel != null -> timeLabel
         due == null -> null
         overdue -> deskOverdueMeta(due, env.nowMillis, env.timeZone)
         else -> deskTimeOfDay(due, env.timeZone)
@@ -538,13 +589,16 @@ private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, single
         checkedColor = AppDeskColors.accent(AppAccent.Green).ink,
         ringColor = if (overdue) AppDeskColors.overdueRing() else AppDeskColors.uncheckedRing(),
         modifier = modifier,
-        onToggle = { env.actions.onTaskToggle(task, !(done || item.checked)) },
+        onToggle = { onToggleTask(task, !(done || item.checked)) },
         onOpen = { env.actions.onTaskOpen(task) },
-        toggleTag = "desk_today_row_${item.id}_check",
+        toggleTag = "${tagPrefix}_${item.id}_check",
+        titleMaxLines = titleMaxLines,
         meta = if (singleLine) null else {
             {
+                // The time leads: on a 2-column tile the list name is what ellipsizes ("15:00 · Biol…"),
+                // never the time ("Biology · 1…", audit 2026-12-10).
                 val meta = if (timeText != null && !overdue) {
-                    stringResource(Res.string.desk_row_meta, task.listTitle, timeText)
+                    stringResource(Res.string.desk_row_meta, timeText, task.listTitle)
                 } else {
                     timeText ?: task.listTitle
                 }
@@ -582,7 +636,7 @@ private fun TodayTaskRow(task: DeskTask, overdue: Boolean, done: Boolean, single
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // A floor, not a fixed width: times line up at the end edge; "Yesterday" gets room.
-                    modifier = Modifier.padding(start = 8.dp).widthIn(min = 48.dp, max = 88.dp),
+                    modifier = Modifier.padding(start = 8.dp).widthIn(min = 48.dp, max = trailingMaxWidth),
                 )
             }
         },
@@ -610,7 +664,8 @@ private fun OverflowRow(text: String, onClick: () -> Unit) {
             .padding(start = 52.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = AppDeskColors.tileMeta(), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Two lines in a narrow locale rather than "3 more …": the count is the point (the fit measures it).
+        Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = AppDeskColors.tileMeta(), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppDeskColors.tileMeta())
     }
 }
@@ -1090,7 +1145,8 @@ private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: D
             FitColumn(open.fillMaxSize()) {
                 DeskQuietHeader(Icons.Outlined.Checklist, data.title, PlateHeaderPadding.fitPriority(FitPriority.Header), accent = green, titleMaxLines = 2)
                 // The hero: a 96dp green ring on its tint track, the count in the middle (R4.3 / R4.4).
-                Box(Modifier.fitFill().fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // The ring claims its own height: the fill name goes before the ring is clipped.
+                Box(Modifier.fitFill(minHeight = ProgressRingSize + 8.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     AppProgressRing(
                         checked = data.done,
                         total = data.total,
@@ -1122,7 +1178,8 @@ private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: D
                         style = deskMetaStyle(),
                         color = AppDeskColors.tileMeta(),
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        // Two lines on a 2-column tile rather than "Shopping Satur…" (audit 2026-12-10).
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fitPriority(FitPriority.Extra).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     )
@@ -1161,6 +1218,144 @@ private val ProgressRingSize = 96.dp
 
 @Composable
 private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
+    if (size == DeskTileSize.Large) {
+        WeekAheadLargeTile(data, env, modifier)
+        return
+    }
+    val editing = LocalDeskTileEditing.current
+    DeskTileSurface(modifier) { CappedFontScale(1.3f) {
+        // Edit mode's ⋮ sits top-end: beside the bare strip it needs the room.
+        WeekStrip(
+            data = data,
+            env = env,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = if (editing) 44.dp else 8.dp, bottom = 8.dp),
+            fillHeight = true,
+        )
+    } }
+}
+
+/**
+ * Week ahead Large (owner decision 2026-12-10): the Wide tile's 7-day strip on top, then the week's
+ * nearest tasks as Today-anatomy rows, as many as the measured height holds, and "N more this week"
+ * for the rest — it opens the week, like a tap on the strip. Dots and rows come from one source
+ * ([DeskTileData.WeekAhead.agenda] and its days), so they never disagree.
+ */
+@Composable
+private fun WeekAheadLargeTile(data: DeskTileData.WeekAhead, env: DeskTileEnv, modifier: Modifier) {
+    val editing = LocalDeskTileEditing.current
+    val blue = AppDeskColors.accent(AppAccent.Blue)
+    val singleLine = env.density != DeskDensity.Huge
+    val openWeek = { env.onIntent(DeskIntent.OpenWeekDay(null)) }
+    DeskTileSurface(modifier) { CappedFontScale(1.3f) {
+        FitColumn(Modifier.fillMaxSize()) {
+            // No header row: the strip names the tile (as on Wide), and its height is the second
+            // agenda row on a phone (360dp / 1.0: one row under a header, two without it).
+            WeekStrip(
+                data = data,
+                env = env,
+                modifier = Modifier.fitPriority(FitPriority.Header),
+                contentPadding = PaddingValues(start = 8.dp, top = 6.dp, end = if (editing) 44.dp else 8.dp, bottom = 12.dp),
+                fillHeight = false,
+                discSize = 32.dp,
+            )
+            if (data.agenda.isEmpty()) {
+                // A short line, not seven empty columns and a band (§3 fill rule).
+                WeekEmptyBody(Modifier.fitFill(minHeight = 24.dp))
+                DeskFooterAction(
+                    Icons.Outlined.Add,
+                    stringResource(Res.string.desk_week_add),
+                    { env.onIntent(DeskIntent.AddItemFor(DeskHeroDay.Today)) },
+                    Modifier.fitPriority(FitPriority.Footer).testTag("desk_week_add"),
+                    color = blue.text,
+                )
+                return@FitColumn
+            }
+            DeskFitRows(
+                count = data.agenda.size,
+                hiddenBeyond = data.agendaOverflowCount,
+                modifier = Modifier.fitFill(minHeight = DeskRowMin),
+                overflow = { hidden ->
+                    Box {
+                        DeskRowDivider()
+                        OverflowRow(text = stringResource(Res.string.desk_week_more, hidden), onClick = openWeek)
+                    }
+                },
+            ) { i ->
+                Box(Modifier.fillMaxSize()) {
+                    // The first divider parts the strip from the agenda.
+                    DeskRowDivider()
+                    WeekAgendaRow(data.agenda[i], singleLine, env, Modifier.fillMaxHeight())
+                }
+            }
+        }
+    } }
+}
+
+/** One agenda row: the Today row, its meta "Fri · 7:00 PM", its tick on the Week surface. */
+@Composable
+private fun WeekAgendaRow(row: DeskWeekAgendaRow, singleLine: Boolean, env: DeskTileEnv, modifier: Modifier) {
+    val date = LocalDate.fromEpochDays(row.epochDay.toInt())
+    val label = stringResource(
+        Res.string.desk_row_meta,
+        stringResource(weekdayAbbrRes(date.dayOfWeek.isoDayNumber)),
+        deskTimeOfDay(row.dueAtMillis, env.timeZone),
+    )
+    TodayTaskRow(
+        task = row.task,
+        // Today's earlier hour already passed: the red ring, as on the Today tile.
+        overdue = row.dueAtMillis < env.nowMillis,
+        done = false,
+        singleLine = singleLine,
+        env = env,
+        modifier = modifier,
+        timeLabel = label,
+        onToggleTask = env.actions.onWeekTaskToggle,
+        tagPrefix = "desk_week_row",
+        trailingMaxWidth = 120.dp,
+    )
+}
+
+/** "Nothing planned this week" over the calm week disc — the disc only when the room holds it. */
+@Composable
+private fun WeekEmptyBody(modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        val roomForDisc = maxHeight >= FreeDayDiscMinHeight
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (roomForDisc) {
+                val blue = AppDeskColors.accent(AppAccent.Blue)
+                Box(Modifier.size(48.dp).background(blue.tint, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.DateRange, null, tint = blue.text, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(
+                stringResource(Res.string.desk_week_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppDeskColors.tileMeta(),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * The 7-day strip of the Week tile: day · date disc (today on the blue disc) · up to two dots. Each
+ * day is its own target when a column is a full 48dp (§3.5); otherwise the whole strip opens the week
+ * and each day is a custom a11y action. [fillHeight] stretches the columns over the box (Wide); the
+ * Large strip wraps its content.
+ */
+@Composable
+private fun WeekStrip(
+    data: DeskTileData.WeekAhead,
+    env: DeskTileEnv,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+    fillHeight: Boolean,
+    discSize: Dp = 36.dp,
+) {
     val editing = LocalDeskTileEditing.current
     val blue = AppDeskColors.accent(AppAccent.Blue)
     val dayLabels = data.days.map { day ->
@@ -1169,105 +1364,73 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
     }
     val itemsWords = dayLabels.map { (day, _, _) -> pluralStringResource(Res.plurals.desk_week_items_a11y, day.dots, day.dots) }
     val openWords = dayLabels.map { (_, abbr, num) -> stringResource(Res.string.desk_week_open_day_a11y, abbr, num) }
-    DeskTileSurface(modifier) { CappedFontScale(1.3f) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Per-day targets only when each column is a full 48dp target (§3.5).
-            val perDay = maxWidth / 7 >= 48.dp
-            val whole = if (perDay || editing) {
-                Modifier
-            } else {
-                Modifier
-                    .clickable { env.onIntent(DeskIntent.OpenWeekDay(null)) }
-                    .semantics {
-                        customActions = data.days.mapIndexed { i, day ->
-                            CustomAccessibilityAction(openWords[i]) { env.onIntent(DeskIntent.OpenWeekDay(day.epochDay)); true }
-                        }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val perDay = maxWidth / 7 >= 48.dp
+        val whole = if (perDay || editing) {
+            Modifier
+        } else {
+            Modifier
+                .clickable { env.onIntent(DeskIntent.OpenWeekDay(null)) }
+                .semantics {
+                    customActions = data.days.mapIndexed { i, day ->
+                        CustomAccessibilityAction(openWords[i]) { env.onIntent(DeskIntent.OpenWeekDay(day.epochDay)); true }
                     }
-            }
-            Column(whole.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
-                if (size == DeskTileSize.Large) {
-                    DeskQuietHeader(Icons.Outlined.DateRange, stringResource(Res.string.desk_tile_week), Modifier.padding(start = 8.dp, bottom = 4.dp), accent = blue)
                 }
-                // Large is two rows tall: a bare strip left ~80dp of empty tile around it (§3 fill rule).
-                // Each day becomes a full-height column — a week calendar, today on the blue tint.
-                val large = size == DeskTileSize.Large
-                Row(
-                    // Edit mode's ⋮ sits top-end: beside a bare strip it needs the room, but Large has a
-                    // header row for it — the day columns keep the full width (QA 2026-12-10: 28dp short).
-                    Modifier.fillMaxWidth().weight(1f).padding(end = if (editing && !large) 36.dp else 0.dp),
-                    horizontalArrangement = if (large) Arrangement.spacedBy(4.dp) else Arrangement.Start,
+        }
+        Row(
+            whole
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(contentPadding),
+        ) {
+            dayLabels.forEachIndexed { i, (day, abbr, num) ->
+                val dayClick = if (perDay && !editing) {
+                    Modifier.clickable(role = Role.Button) { env.onIntent(DeskIntent.OpenWeekDay(day.epochDay)) }
+                } else {
+                    Modifier
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                        .then(dayClick)
+                        .semantics(mergeDescendants = true) { contentDescription = "${openWords[i]}, ${itemsWords[i]}" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    dayLabels.forEachIndexed { i, (day, abbr, num) ->
-                        val dayClick = if (perDay && !editing) {
-                            Modifier.clickable(role = Role.Button) { env.onIntent(DeskIntent.OpenWeekDay(day.epochDay)) }
-                        } else {
-                            Modifier
-                        }
-                        val cell = if (large) {
-                            Modifier
-                                .padding(top = 4.dp)
-                                .clip(AppDeskShapes.Control)
-                                .background(if (day.isToday) blue.tint else AppSurface.recessed())
-                        } else {
-                            Modifier
-                        }
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxSize()
-                                .then(cell)
-                                .then(dayClick)
-                                .semantics(mergeDescendants = true) { contentDescription = "${openWords[i]}, ${itemsWords[i]}" },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = if (large) Arrangement.SpaceEvenly else Arrangement.Center,
-                        ) {
-                            Text(
-                                abbr,
-                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                                color = if (day.isToday) blue.text else AppDeskColors.tileMeta(),
-                                maxLines = 1,
-                            )
-                            if (!large) Spacer(Modifier.height(2.dp))
-                            CappedFontScale(1.3f) {
-                                Box(
-                                    Modifier
-                                        .size(36.dp)
-                                        .background(if (day.isToday) blue.ink else Color.Transparent, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        num.toString(),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                                        color = if (day.isToday) blue.onText else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                            // Up to two dots a day (R4.4). Their per-list accents need the lists of the day
-                            // in the contract (CONTRACT_GAP); until then they wear the Week's blue.
-                            val dots: @Composable () -> Unit = {
-                                Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    repeat(day.dots.coerceAtMost(WeekMaxDots)) {
-                                        Box(Modifier.size(6.dp).background(blue.ink, CircleShape))
-                                    }
-                                }
-                            }
-                            if (large) {
-                                // A tall cell has room: the dots take their own slot of the even spacing.
-                                dots()
-                            } else {
-                                // The dots hang under the disc without taking height: most days have none, and
-                                // a reserved 8dp row read as an empty band under the whole strip (device check).
-                                Box(Modifier.height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
-                                    Box(Modifier.padding(top = 3.dp)) { dots() }
-                                }
+                    Text(
+                        abbr,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                        color = if (day.isToday) blue.text else AppDeskColors.tileMeta(),
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        Modifier
+                            .size(discSize)
+                            .background(if (day.isToday) blue.ink else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            num.toString(),
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                            color = if (day.isToday) blue.onText else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                    // Up to two dots a day (R4.4), hanging under the disc without taking height: most
+                    // days have none, and a reserved 8dp row read as an empty band (device check).
+                    Box(Modifier.height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+                        Row(Modifier.padding(top = 3.dp).height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            repeat(day.dots.coerceAtMost(WeekMaxDots)) {
+                                Box(Modifier.size(6.dp).background(blue.ink, CircleShape))
                             }
                         }
                     }
                 }
             }
         }
-    } }
+    }
 }
 
 /** R4.4: "up to two dots per day". */
@@ -1286,49 +1449,200 @@ private fun QuickCaptureTile(size: DeskTileSize, env: DeskTileEnv, modifier: Mod
     // Capped at 1.3×: the box is one grid row (≤ 120dp) and a one-word label cannot wrap, so a
     // larger scale clips "Photo" mid-word — worse than holding the label at 1.3× (§1.2).
     DeskTileSurface(modifier) { CappedFontScale(1.3f) {
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+        QuickCaptureLayout(
+            square = size == DeskTileSize.Square,
+            modifier = Modifier.fillMaxSize(),
+        ) {
             DeskQuietHeader(
                 null,
                 stringResource(Res.string.desk_capture_title),
                 Modifier.testTag("desk_capture_title"),
                 titleMaxLines = if (size == DeskTileSize.Square) 2 else 1,
             )
-            Spacer(Modifier.height(8.dp))
-            val button: @Composable (Modifier, CaptureButton) -> Unit = { m, b ->
-                val accent = AppDeskColors.accent(b.accent)
-                Row(
-                    m
-                        .heightIn(min = 40.dp)
-                        .clip(AppDeskShapes.Control)
-                        .background(accent.tint)
-                        .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.Capture(b.kind)) }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(b.icon, null, tint = accent.text, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(b.label),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                    )
-                }
-            }
-            if (size == DeskTileSize.Square) {
-                Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-                    buttons.forEach { button(Modifier.fillMaxWidth(), it) }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    buttons.forEach { button(Modifier.weight(1f), it) }
-                }
-            }
+            buttons.forEach { b -> QuickCaptureButton(b, env) }
         }
     } }
 }
+
+/** One capture action: tint ground, icon + label — side by side when they fit, else stacked. */
+@Composable
+private fun QuickCaptureButton(b: CaptureButton, env: DeskTileEnv) {
+    val accent = AppDeskColors.accent(b.accent)
+    Box(
+        Modifier
+            .heightIn(min = CaptureButtonMin)
+            .clip(AppDeskShapes.Control)
+            .background(accent.tint)
+            .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.Capture(b.kind)) }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Layout(
+            content = {
+                Icon(b.icon, null, tint = accent.text, modifier = Modifier.size(20.dp))
+                Text(
+                    stringResource(b.label),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            measurePolicy = CaptureButtonContentPolicy,
+        )
+    }
+}
+
+/**
+ * Icon + label side by side when the label fits whole beside the icon, else the label under the
+ * icon. Intrinsics follow the same rule, so [QuickCaptureLayout] can ask how tall a button is at a
+ * width ([minIntrinsicHeight]) and how narrow it can be with its label whole ([minIntrinsicWidth]).
+ */
+private object CaptureButtonContentPolicy : MeasurePolicy {
+    private const val GAP_H = 8
+    private const val GAP_V = 2
+
+    private fun IntrinsicMeasureScope.sideBySide(icon: IntrinsicMeasurable, label: IntrinsicMeasurable, width: Int) =
+        icon.maxIntrinsicWidth(Constraints.Infinity) + GAP_H.dp.roundToPx() + label.maxIntrinsicWidth(Constraints.Infinity) <= width
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val (iconM, labelM) = measurables
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val icon = iconM.measure(loose)
+        return if (sideBySide(iconM, labelM, constraints.maxWidth)) {
+            val gap = GAP_H.dp.roundToPx()
+            val label = labelM.measure(loose.copy(maxWidth = (constraints.maxWidth - icon.width - gap).coerceAtLeast(0)))
+            val w = icon.width + gap + label.width
+            val h = maxOf(icon.height, label.height)
+            layout(w.coerceIn(constraints.minWidth, constraints.maxWidth), h.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+                icon.placeRelative(0, (h - icon.height) / 2)
+                label.placeRelative(icon.width + gap, (h - label.height) / 2)
+            }
+        } else {
+            val gap = GAP_V.dp.roundToPx()
+            val label = labelM.measure(loose)
+            val w = maxOf(icon.width, label.width)
+            val h = icon.height + gap + label.height
+            layout(w.coerceIn(constraints.minWidth, constraints.maxWidth), h.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+                icon.placeRelative((w - icon.width) / 2, 0)
+                label.placeRelative((w - label.width) / 2, icon.height + gap)
+            }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
+        val (icon, label) = measurables
+        return maxOf(icon.maxIntrinsicWidth(height), label.maxIntrinsicWidth(height))
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
+        val (icon, label) = measurables
+        return icon.maxIntrinsicWidth(height) + GAP_H.dp.roundToPx() + label.maxIntrinsicWidth(height)
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val (icon, label) = measurables
+        val iconH = icon.maxIntrinsicHeight(width)
+        val labelH = label.minIntrinsicHeight(width)
+        return if (sideBySide(icon, label, width)) maxOf(iconH, labelH) else iconH + GAP_V.dp.roundToPx() + labelH
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        minIntrinsicHeight(measurables, width)
+}
+
+/**
+ * The Quick capture body: the header, then the three actions — all three always whole (owner report
+ * 2026-12-10: the gallery's Square preview squeezed "Link" into a sliver). A measure-phase ladder over
+ * the tile's own box, first that fits wins:
+ *
+ * 1. header + the size's natural arrangement (Square: a column of three; Wide: a row of three);
+ * 2. header + the other compact arrangements (Photo | PDF over a full-width Link; the row / column);
+ * 3. the same with tighter padding;
+ * 4. no header — the actions are the tile; the header yields before any action does.
+ *
+ * Every child is measured on every pass (the header too when it is left out), so an Edit Home resize
+ * (lookahead + approach passes) can place any of them.
+ */
+@Composable
+private fun QuickCaptureLayout(square: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val header = measurables[0]
+        val buttons = measurables.drop(1)
+        val width = constraints.maxWidth
+        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
+        val side = 16.dp.roundToPx()
+        val inner = (width - 2 * side).coerceAtLeast(0)
+        val minButton = CaptureButtonMin.roundToPx()
+        val slack = FitSlack.roundToPx()
+        val headerP = header.measure(Constraints(maxWidth = inner))
+
+        fun h(i: Int, w: Int) = maxOf(minButton, buttons[i].minIntrinsicHeight(w))
+        fun fits(i: Int, w: Int) = buttons[i].minIntrinsicWidth(Constraints.Infinity) <= w
+
+        // Each arrangement: the slot of every button (x, y within the block, width, height) and the block height.
+        fun column(gap: Int): List<IntArray> {
+            var y = 0
+            return buttons.indices.map { i -> intArrayOf(0, y, inner, h(i, inner)).also { y += it[3] + gap } }
+        }
+        fun row(gap: Int): List<IntArray>? {
+            val w = (inner - 2 * gap) / 3
+            if (buttons.indices.any { !fits(it, w) }) return null
+            val rowH = buttons.indices.maxOf { h(it, w) }
+            return buttons.indices.map { i -> intArrayOf(i * (w + gap), 0, w, rowH) }
+        }
+        fun grid(gap: Int): List<IntArray>? {
+            val w = (inner - gap) / 2
+            if (!fits(0, w) || !fits(1, w)) return null
+            val topH = maxOf(h(0, w), h(1, w))
+            return listOf(intArrayOf(0, 0, w, topH), intArrayOf(w + gap, 0, w, topH), intArrayOf(0, topH + gap, inner, h(2, inner)))
+        }
+        fun blockHeight(slots: List<IntArray>) = slots.maxOf { it[1] + it[3] }
+
+        class Pad(val top: Int, val bottom: Int, val afterHeader: Int, val gap: Int)
+        val regular = Pad(12.dp.roundToPx(), 12.dp.roundToPx(), 8.dp.roundToPx(), (if (square) 6 else 8).dp.roundToPx())
+        val tight = Pad(8.dp.roundToPx(), 8.dp.roundToPx(), 4.dp.roundToPx(), 4.dp.roundToPx())
+        fun arrangements(gap: Int): List<List<IntArray>> =
+            (if (square) listOf(column(gap), grid(gap), row(gap)) else listOf(row(gap), grid(gap), column(gap))).filterNotNull()
+
+        var chosen: Triple<Boolean, Pad, List<IntArray>>? = null
+        loop@ for (withHeader in listOf(true, false)) {
+            for (pad in listOf(regular, tight)) {
+                for (slots in arrangements(pad.gap)) {
+                    val need = pad.top + (if (withHeader) headerP.height + pad.afterHeader else 0) + blockHeight(slots) + pad.bottom
+                    if (need <= height + slack) {
+                        chosen = Triple(withHeader, pad, slots)
+                        break@loop
+                    }
+                }
+            }
+        }
+        // Nothing fits even bare: the shortest block, no header — the actions stay whole and the tile
+        // clips its own padding, never a button.
+        val (withHeader, pad, slots) = chosen ?: Triple(false, tight, arrangements(tight.gap).minBy { blockHeight(it) })
+        val placeables = buttons.mapIndexed { i, m -> m.measure(Constraints.fixed(slots[i][2], slots[i][3])) }
+        val layoutH = if (height == Int.MAX_VALUE) {
+            pad.top + (if (withHeader) headerP.height + pad.afterHeader else 0) + blockHeight(slots) + pad.bottom
+        } else {
+            height
+        }
+        layout(width, layoutH) {
+            var top = pad.top
+            if (withHeader) {
+                headerP.placeRelative(side, top)
+                top += headerP.height + pad.afterHeader
+            }
+            // The block is centred in the room under the header (the old weight(1f) + centred arrangement).
+            val room = layoutH - pad.bottom - top
+            val y0 = top + ((room - blockHeight(slots)) / 2).coerceAtLeast(0)
+            placeables.forEachIndexed { i, p -> p.placeRelative(side + slots[i][0], y0 + slots[i][1]) }
+        }
+    }
+}
+
+/** A capture button's minimum height — never squeezed below it (the tile's layout drops the header first). */
+private val CaptureButtonMin = 40.dp
 
 private class CaptureButton(
     val kind: DeskCaptureKind,

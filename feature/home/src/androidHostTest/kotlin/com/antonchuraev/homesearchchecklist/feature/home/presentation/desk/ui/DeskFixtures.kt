@@ -27,11 +27,15 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileTag
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodayRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekAgendaRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.briefTodayFitsWide
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.withStoredPlacement
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 
@@ -142,6 +146,43 @@ internal object DeskFixtures {
 
     val weekDays = (0..6).map { i -> DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = listOf(3, 2, 1, 0, 2, 1, 0)[i]) }
 
+    private class WeekSpec(val offset: Int, val hour: Int, val minute: Int, val text: String, val list: String)
+
+    /** The week's dated items, in due order; per day 3 · 2 · 1 · 0 · 2 · 1 · 0 — the dots of [weekDays]. */
+    private val weekPool = listOf(
+        WeekSpec(0, 15, 0, "Send the invoice", "Work"),
+        WeekSpec(0, 18, 0, "Pick up dry cleaning", "Errands"),
+        WeekSpec(0, 20, 30, "Read chapter 4", "Biology"),
+        WeekSpec(1, 7, 0, "Gym · Push", "Gym"),
+        WeekSpec(1, 17, 30, "Dentist check-up", "Health"),
+        WeekSpec(2, 9, 0, "Pay the electricity bill before the due date", "Home"),
+        WeekSpec(4, 12, 0, "Call mom about the party", "Family"),
+        WeekSpec(4, 19, 0, "Book the train tickets", "Travel"),
+        WeekSpec(5, 8, 0, "Water the plants", "Home"),
+    )
+
+    /**
+     * Week ahead as `weekAheadTile` derives it from the [weekPool] items at [indices]: dots per day from
+     * the same items, at most 6 agenda rows (WEEK_AGENDA_CAP), the rest counted in the overflow.
+     */
+    fun weekAhead(indices: List<Int>): DeskTileData.WeekAhead {
+        val specs = indices.sorted().map { weekPool[it] }
+        val rows = specs.map { s ->
+            val due = LocalDateTime(Day.plus(s.offset, DateTimeUnit.DAY), LocalTime(s.hour, s.minute)).toInstant(Tz).toEpochMilliseconds()
+            DeskWeekAgendaRow(task(s.text, s.list, due).copy(fillId = 500L), TodayEpochDay + s.offset, due)
+        }
+        val days = (0..6).map { i -> DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = specs.count { it.offset == i }.coerceAtMost(3)) }
+        val agenda = rows.take(6)
+        return DeskTileData.WeekAhead(days, agenda, agendaOverflowCount = rows.size - agenda.size)
+    }
+
+    /** [weekAhead] with 0, 2 (two different days) or 8 items — the Task A fixtures. */
+    fun weekAheadOf(count: Int): DeskTileData.WeekAhead = when (count) {
+        0 -> weekAhead(emptyList())
+        2 -> weekAhead(listOf(3, 6))
+        else -> weekAhead((0 until count).toList())
+    }
+
     fun activeTiles(): Map<Long, DeskTileContent> = mapOf(
         TodayId to DeskTileContent.Ready(todayActive),
         ReminderId to DeskTileContent.Ready(DeskTileData.NextReminder(dentist)),
@@ -153,7 +194,8 @@ internal object DeskFixtures {
             ),
         ),
         CaptureId to DeskTileContent.Ready(DeskTileData.QuickCapture),
-        WeekId to DeskTileContent.Ready(DeskTileData.WeekAhead(weekDays)),
+        // All nine pool items: the dots of [weekDays], six agenda rows + 3 beyond the cap.
+        WeekId to DeskTileContent.Ready(weekAhead(weekPool.indices.toList())),
     )
 
     fun active(density: DeskDensity = DeskDensity.Regular) = DeskScreenState.Content(

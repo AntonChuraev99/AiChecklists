@@ -237,6 +237,17 @@ class DeskViewModelTest {
         assertNull((states.last() as DeskScreenState.Content).revealTileId)
     }
 
+    /** A stale "make it Wide" on Next reminder (retired 2026-12-10) lands on Small, not dropped silently. */
+    @Test
+    fun resizeNextReminderToRetiredWide_landsOnSmall() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0), tile(2, "NextReminder", "Square", 1)))
+
+        h.vm.sendIntent(DeskIntent.ResizeTile(2, DeskTileSize.Wide, DeskOpSource.TileMenu))
+        advanceUntilIdle()
+
+        assertEquals(DeskTileSize.Small, h.layout().first { it.id == 2L }.size)
+    }
+
     @Test
     fun onboardingLanding_showsItemAdded_andUndoDeletesTheItem() = runTest(dispatcher) {
         val item = ChecklistFillItem(text = "Call mom", checked = false)

@@ -487,4 +487,37 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
   - Red test: `DeskTodayOverflowReachTest`.
 - Also: `DeskFitRows` now measures the "N more" probe without placing it, the same shape as the ANR root fix.
 
+### Итерация 27 — 2026-12-10 — owner's device review, second batch: capture dock as an overlay, header heights + mode-switch animation, widget fit audit, Week ahead Large agenda, Next reminder Wide retired → feature/home 1119 tests, only the known `CaptureDockShoulderTest` shortWindow 2 red; wasmJs compile OK
+
+- **The capture dock squeezed the page behind it.**
+  - The owner saw this as half-cut project chips in the Inbox: «шторка должна быть поверх экрана и не должна влиять на экран сзади».
+  - Root: `QuickCaptureDock` sat in `AppScaffold(bottomBar)`. Scaffold sizes the content slot as window − bottomBar, and that slot carries the ime ∪ navigationBars padding. With the keyboard up the Inbox page shrank from 411.8dp to 197.9dp (375×412dp window, fs1.3).
+  - Fix: a shared `CaptureDockOverlay` (core/designsystem `QuickCaptureDock.kt`), a sibling above the scaffold on Inbox, Calendar and Checklist detail. Plus one full-window scrim, and `rememberDockReservePadding` / `aboveCaptureDock` for list and snackbar room, read in layout only.
+  - Deleted, because it only compensated for the slot hosting: `CaptureChromeScrim`, `captureScrimBottomPx`, `CaptureDockTopUnmeasured`, `SettlingSlotHeight`.
+  - The App.kt chat dock was already an overlay.
+  - Red test: `CaptureDockOverlayTest`.
+- **Header:** the List|Home switch is drawn at the credits chip's measured height, `AppCreditsChipDefaults.visualHeight()`. The chip itself is unchanged for other tabs; 48dp touch targets are kept.
+- **List ⇄ Home is animated:** `HomePaneSwitcher` (AnimatedContent, `AppMotion` tokens) with the `SaveableStateProvider("home_desk")` inside it. The thumb slides. The transient "Add for today" list only crossfades. Test: `HomePaneSwitcherTest`.
+- **Widget fit audit at the owner config:**
+  - Quick capture Square squeezed Link into a sliver. It now steps through: column → grid (Photo | PDF / Link) → tight → no header. Every button is ≥ 40dp. Red test: `DeskQuickCaptureFitTest`.
+  - Today Large/Square and Progress Square fit better.
+  - Audit frames are in the scratchpad, not in the repo.
+- **Week ahead Large = 7-day strip + agenda** (owner decision: Large added nothing over Wide).
+  - Data: `WeekAhead.agenda` / `agendaOverflowCount`, one source with the dots, `WEEK_AGENDA_CAP = 6`.
+  - Week takes no part in the Today/Next reminder dedupe.
+  - A tick goes through `DeskItemSurface.Week`.
+  - Empty week: "Nothing planned this week" + "Add a task".
+- **Next reminder Wide retired** (owner: Small and Wide looked the same).
+  - Sizes are now Small and Square. A stored Wide is mapped to Small on read and written back on the next save.
+  - The Wide render branch stays: Small renders Wide at fontScale > 1.15 (`FirstFitDeskPacker.renderSizes`). That is why the owner's phone showed the two sizes alike.
+- **Open:**
+  - 11 `ChecklistDetailRedesignScreenshotTest` goldens differ only at the dock's top corners, which now show the dimmed list. Re-record is pending.
+  - The 2 `CaptureDockShoulderTest` shortWindow probes still scan for the dock edge the old way.
+  - The switch is now drawn 28dp at fs1.0; the owner may want ~36dp.
+- **Emulator pass with a real docked keyboard found three dock defects; all fixed red-first** (`CaptureDockListGestureTest`):
+  - Opening the dock with the list at its end jumped it by about 610px. Root: the list read the overlay's height from the previous frame, which was 0 on the opening frame, while the shell bar and the trailing row left. Fix: the overlay records its height in its own measure, is called first in the host `Box` and is raised with `zIndex`.
+  - A slow drag over the dimmed list closed the dock instead of scrolling it. This existed at 36f23378. Root: a transparent sibling with `detectTapGestures` sat over the list. Fix: `detectCaptureDockDismissTap` on the list's parent; it steps aside past touch slop.
+  - With the keyboard up the list scrolled past its end. Root: the keyboard was reserved twice, once in the overlay height and once by `AppScaffold`. Fix: lists read `pageReservePx`, the dock body only; the snackbar keeps `reservePx`.
+  - A stale incremental dex merge dropped `ChecklistDatabase_Impl` from one APK. The app crashed on launch; a clean rebuild fixed it. The build was not a code defect. Two agents had built the same worktree at once.
+
 ## Выводы

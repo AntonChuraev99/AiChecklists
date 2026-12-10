@@ -531,6 +531,7 @@ object AnalyticsEvents {
         const val SURFACE_DESK_TODAY = "desk_today"
         const val SURFACE_DESK_CHECKLIST = "desk_checklist"
         const val SURFACE_DESK_REMINDER = "desk_reminder"
+        const val SURFACE_DESK_WEEK = "desk_week"
 
         // ── desk_sync_conflict.outcome ──
         const val SYNC_OUTCOME_REMOTE_APPLIED = "remote_applied"

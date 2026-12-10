@@ -231,9 +231,22 @@ sealed interface DeskTileData {
         val total: Int,
     ) : DeskTileData
 
-    /** Seven days from today; [DeskWeekDay.dots] is capped at 3 at the source. */
+    /**
+     * Seven days from today; [DeskWeekDay.dots] is capped at 3 at the source.
+     *
+     * @property agenda Large only (Wide ignores it): the week's pending dated items in due order, at
+     *   most `WEEK_AGENDA_CAP` (6). Same window as [days], so dots and rows never disagree. Rows are
+     *   NOT de-duplicated against Today / Next reminder — the week is its own view.
+     * @property agendaOverflowCount week items beyond [agenda]. "N more this week" =
+     *   `agenda.size - rowsShown + agendaOverflowCount`; `agenda.size + agendaOverflowCount` = every
+     *   pending dated item in the 7 days.
+     */
     @Immutable
-    data class WeekAhead(val days: List<DeskWeekDay>) : DeskTileData
+    data class WeekAhead(
+        val days: List<DeskWeekDay>,
+        val agenda: List<DeskWeekAgendaRow> = emptyList(),
+        val agendaOverflowCount: Int = 0,
+    ) : DeskTileData
 
     data object QuickCapture : DeskTileData
 
@@ -265,6 +278,14 @@ data class DeskReminder(
 
 @Immutable
 data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int)
+
+/**
+ * One Week-ahead agenda row: "Fri · Gym 7:00". [task] is the same carrier a Today row holds, so a tap
+ * and a tick go through the same item actions (sheet / `ToggleItem`). Every week item is dated, so
+ * [dueAtMillis] (= `task.dueAtMillis`) is never null — the row always has a time.
+ */
+@Immutable
+data class DeskWeekAgendaRow(val task: DeskTask, val epochDay: Long, val dueAtMillis: Long)
 
 @Immutable
 data class DeskProjectSummary(val checklistId: Long, val name: String, val openCount: Int)
@@ -328,7 +349,12 @@ enum class DeskOpSource { Gallery, Preset, Onboarding, TileMenu, EditBar, Handle
 enum class DeskCaptureKind { Photo, Pdf, Link }
 
 /** Which tile a tick came from — `item_checked.surface` (FEATURE_SPEC §12). */
-enum class DeskItemSurface { Today, Checklist, Reminder }
+enum class DeskItemSurface {
+    Today, Checklist, Reminder,
+
+    /** A Week-ahead (Large) agenda row. Not [Today]: the first-tick pin offer is Today-only. */
+    Week,
+}
 
 sealed interface DeskIntent : Intent {
     // Lifecycle / environment

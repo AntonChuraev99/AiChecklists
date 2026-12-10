@@ -32,12 +32,30 @@ const val DESK_GRID_COLUMNS: Int = 4
  */
 enum class DeskTileKind(val sizes: List<DeskTileSize>, val defaultSize: DeskTileSize) {
     Today(listOf(DeskTileSize.Large, DeskTileSize.Wide, DeskTileSize.Square), DeskTileSize.Large),
-    NextReminder(listOf(DeskTileSize.Square, DeskTileSize.Small, DeskTileSize.Wide), DeskTileSize.Square),
+    /** Wide retired 2026-12-10 (owner: it showed Small's content, only wider) — see [legalSize]. */
+    NextReminder(listOf(DeskTileSize.Square, DeskTileSize.Small), DeskTileSize.Square),
     Checklist(listOf(DeskTileSize.Square, DeskTileSize.Large), DeskTileSize.Square),
     Progress(listOf(DeskTileSize.Small, DeskTileSize.Square), DeskTileSize.Small),
     WeekAhead(listOf(DeskTileSize.Wide, DeskTileSize.Large), DeskTileSize.Wide),
     QuickCapture(listOf(DeskTileSize.Wide, DeskTileSize.Square), DeskTileSize.Wide),
     Projects(listOf(DeskTileSize.Small, DeskTileSize.Square, DeskTileSize.Large), DeskTileSize.Small),
+}
+
+/**
+ * The size a stored or requested [size] becomes for this kind: itself when legal; a RETIRED size maps
+ * to its nearest successor (Next reminder Wide → Small: the same one-row height, the content it
+ * already showed); anything else illegal → [DeskTileKind.defaultSize].
+ *
+ * Map-on-read: the stored row keeps its old value until the next layout save writes the mapped size
+ * back, so an older client reading the synced doc in between still sees a size it knows.
+ */
+fun DeskTileKind.legalSize(size: DeskTileSize): DeskTileSize =
+    if (size in sizes) size else retiredSizeSuccessor(size) ?: defaultSize
+
+/** The size a once-legal, now retired [size] of this kind became; `null` = never legal / not retired. */
+fun DeskTileKind.retiredSizeSuccessor(size: DeskTileSize): DeskTileSize? = when {
+    this == DeskTileKind.NextReminder && size == DeskTileSize.Wide -> DeskTileSize.Small
+    else -> null
 }
 
 /**

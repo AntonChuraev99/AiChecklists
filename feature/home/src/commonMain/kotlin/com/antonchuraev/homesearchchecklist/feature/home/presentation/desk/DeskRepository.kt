@@ -175,13 +175,15 @@ class DeskRepository(
             return null
         }
         val stored = DeskTileSize.entries.firstOrNull { it.name == size }
+        // Map on read (a retired size → its successor, see legalSize); the next save writes it back.
         val size = if (stored != null && stored in kind.sizes) {
             stored
         } else {
+            val mapped = stored?.let { kind.legalSize(it) } ?: kind.defaultSize
             if (warn && warnedRows.add("size:$tileKey:$size")) {
-                logger.warning(TAG, "desk_tile $tileKey: size '$size' not legal for $kind — shown as ${kind.defaultSize}")
+                logger.warning(TAG, "desk_tile $tileKey: size '$size' not legal for $kind — shown as $mapped")
             }
-            kind.defaultSize
+            mapped
         }
         val binding = when (bindingType) {
             DESK_BINDING_CHECKLIST -> when {

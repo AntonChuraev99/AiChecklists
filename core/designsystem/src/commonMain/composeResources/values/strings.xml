@@ -2281,7 +2281,11 @@
     <string name="desk_checklist_creating">Creating the list…</string>
     <string name="desk_checklist_empty">No items yet</string>
     <string name="desk_checklist_more">%1$d more</string>
+    <string name="desk_today_more_compact">%1$d more</string>
     <string name="desk_tile_week">Week ahead</string>
+    <string name="desk_week_more">%1$d more this week</string>
+    <string name="desk_week_empty">Nothing planned this week</string>
+    <string name="desk_week_add">Add a task</string>
     <string name="desk_week_open_day_a11y">Open %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
         <item quantity="one">%1$d item</item>

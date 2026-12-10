@@ -876,7 +876,7 @@ class DeskViewModel(
             emit(DeskSideEffect.ShowMessage(DeskMessage.HomeFull))
             return
         }
-        val legal = if (size in kind.sizes) size else kind.defaultSize
+        val legal = kind.legalSize(size)
         runOp(DeskOpKind.Add, subject = listTitle(binding), transform = { addTile(it, kind, legal, binding) }) {
             analytics.event(
                 AnalyticsEvents.Desk.TILE_ADDED,
@@ -917,8 +917,11 @@ class DeskViewModel(
         }
     }
 
-    private fun resizeTile(tileId: Long, size: DeskTileSize, source: DeskOpSource) {
+    private fun resizeTile(tileId: Long, requested: DeskTileSize, source: DeskOpSource) {
         val tile = latestLayout?.placements?.firstOrNull { it.id == tileId }
+        // A retired size (Next reminder Wide, from an older layout or a stale request) lands on its
+        // successor instead of being dropped; a size the kind never had is still refused.
+        val size = tile?.kind?.retiredSizeSuccessor(requested) ?: requested
         if (tile == null || size !in tile.kind.sizes || size == tile.size) {
             logger.warning(TAG, "resize ignored: tile=$tileId size=$size (current ${tile?.size})")
             if (tile == null) emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
@@ -1300,6 +1303,7 @@ internal fun DeskItemSurface.wire(): String = when (this) {
     DeskItemSurface.Today -> AnalyticsEvents.Desk.SURFACE_DESK_TODAY
     DeskItemSurface.Checklist -> AnalyticsEvents.Desk.SURFACE_DESK_CHECKLIST
     DeskItemSurface.Reminder -> AnalyticsEvents.Desk.SURFACE_DESK_REMINDER
+    DeskItemSurface.Week -> AnalyticsEvents.Desk.SURFACE_DESK_WEEK
 }
 
 internal fun DeskCaptureKind.wire(): String = when (this) {

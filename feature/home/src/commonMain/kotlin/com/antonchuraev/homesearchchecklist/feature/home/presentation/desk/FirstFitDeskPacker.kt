@@ -33,7 +33,7 @@ fun deskPreviewRenderSize(
     density: DeskDensity,
     packer: DeskPacker = FirstFitDeskPacker,
 ): DeskTileSize {
-    val legal = if (size in kind.sizes) size else kind.defaultSize
+    val legal = kind.legalSize(size)
     val candidate = DeskPlacement(
         id = PREVIEW_TILE_ID,
         kind = kind,

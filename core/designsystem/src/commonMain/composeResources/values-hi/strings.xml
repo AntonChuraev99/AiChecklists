@@ -2113,7 +2113,11 @@
     <string name="desk_checklist_creating">सूची बन रही है…</string>
     <string name="desk_checklist_empty">अभी कोई आइटम नहीं</string>
     <string name="desk_checklist_more">%1$d और</string>
+    <string name="desk_today_more_compact">%1$d और</string>
     <string name="desk_tile_week">आने वाला हफ़्ता</string>
+    <string name="desk_week_more">इस हफ़्ते %1$d और</string>
+    <string name="desk_week_empty">इस हफ़्ते कुछ तय नहीं है</string>
+    <string name="desk_week_add">काम जोड़ें</string>
     <string name="desk_week_open_day_a11y">%1$s %2$d खोलें</string>
     <plurals name="desk_week_items_a11y">
         <item quantity="one">%1$d आइटम</item>

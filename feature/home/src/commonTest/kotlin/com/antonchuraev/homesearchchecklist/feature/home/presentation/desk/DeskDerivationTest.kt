@@ -497,6 +497,94 @@ class DeskDerivationTest {
         assertTrue(days[0].isToday)
     }
 
+    // ── Week ahead agenda (owner decision 2026-12-10) ────────────────────────
+
+    private fun week(items: List<ChecklistFillItem>, now: Long = at(10, 0)) =
+        weekAheadTile(pendingTasks(listOf(inbox(items)), INBOX), now, ZONE)
+
+    @Test
+    fun weekAgenda_ordersByDayThenTime_acrossDays() {
+        val data = week(
+            listOf(
+                item("d3 late", at(18, 0) + 3 * DAY),
+                item("tomorrow 9", tomorrowAt(9, 0)),
+                item("today 15", at(15, 0)),
+                item("d3 early", at(7, 0) + 3 * DAY),
+                item("today 11", at(11, 0)),
+            ),
+        )
+
+        assertEquals(listOf("today 11", "today 15", "tomorrow 9", "d3 early", "d3 late"), data.agenda.map { it.task.item.text })
+        val today = data.days[0].epochDay
+        assertEquals(listOf(today, today, today + 1, today + 3, today + 3), data.agenda.map { it.epochDay })
+        data.agenda.forEach { assertEquals(it.task.dueAtMillis, it.dueAtMillis) }
+    }
+
+    /** A passed time earlier today is still today's (same as its dot); an earlier DAY is Today's overdue. */
+    @Test
+    fun weekAgenda_keepsPassedTimeToday_dropsEarlierDays_andUndated() {
+        val data = week(listOf(item("this morning", at(8, 0)), item("yesterday", at(9, 0) - DAY), item("someday", null)))
+
+        assertEquals(listOf("this morning"), data.agenda.map { it.task.item.text })
+        assertEquals(0, data.agendaOverflowCount)
+    }
+
+    @Test
+    fun weekAgenda_excludesDoneItems() {
+        val data = week(listOf(item("open", tomorrowAt(9, 0)), item("done", tomorrowAt(10, 0)).withChecked(true, at(9, 0))))
+
+        assertEquals(listOf("open"), data.agenda.map { it.task.item.text })
+        assertEquals(1, data.days[1].dots)
+    }
+
+    @Test
+    fun weekAgenda_windowIsDayZeroToDaySix_daySevenIsOut() {
+        val data = week(listOf(item("d0", at(23, 0)), item("d6", at(23, 59) + 6 * DAY), item("d7", at(0, 0) + 7 * DAY)))
+
+        assertEquals(listOf("d0", "d6"), data.agenda.map { it.task.item.text })
+        assertEquals(0, data.agendaOverflowCount, "day 7 is not \"more this week\"")
+        assertEquals(listOf(1, 0, 0, 0, 0, 0, 1), data.days.map { it.dots })
+    }
+
+    @Test
+    fun weekAgenda_cappedAtSix_restIsOverflow() {
+        val data = week((0 until 9).map { item("t$it", at(8, 0) + (it % 7) * DAY + it * 60_000L) })
+
+        assertEquals(WEEK_AGENDA_CAP, data.agenda.size)
+        assertEquals(3, data.agendaOverflowCount)
+        assertEquals(listOf("t0", "t7", "t1", "t8", "t2", "t3"), data.agenda.map { it.task.item.text })
+    }
+
+    /** Dots and rows come from one list: a day's dots == its agenda rows (below the dot cap). */
+    @Test
+    fun weekAgenda_perDayCountsMatchTheDots() {
+        val data = week(
+            listOf(item("a", at(15, 0)), item("b", tomorrowAt(9, 0)), item("c", tomorrowAt(10, 0)), item("d", at(9, 0) + 4 * DAY)),
+        )
+
+        val rowsPerDay = data.agenda.groupingBy { it.epochDay }.eachCount()
+        assertEquals(data.days.map { it.dots }, data.days.map { rowsPerDay[it.epochDay] ?: 0 })
+        assertEquals(listOf(1, 2, 0, 0, 1, 0, 0), data.days.map { it.dots })
+    }
+
+    /** The week is its own view: an item owned by the Next-reminder tile / a Today row still shows here. */
+    @Test
+    fun weekTile_onTheDesk_isNotDedupedAgainstTodayOrNextReminder() {
+        val view = build(
+            items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0))),
+            placements = listOf(
+                tile(1, DeskTileKind.Today, DeskTileSize.Large),
+                tile(2, DeskTileKind.NextReminder, DeskTileSize.Square),
+                tile(3, DeskTileKind.WeekAhead, DeskTileSize.Large),
+            ),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.WeekAhead>(assertIs<DeskTileContent.Ready>(view.tiles[3]).data)
+        assertEquals(listOf("dentist", "a"), data.agenda.map { it.task.item.text })
+        assertEquals("dentist", view.reminder()?.task?.item?.text)
+    }
+
     @Test
     fun projects_excludeTheInbox_countOpenLeafItems() {
         val view = build(

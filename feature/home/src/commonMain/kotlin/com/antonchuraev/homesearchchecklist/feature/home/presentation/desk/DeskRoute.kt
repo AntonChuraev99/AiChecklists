@@ -132,6 +132,14 @@ fun DeskRoute(
                     viewModel.sendIntent(DeskIntent.OpenChecklist(task.checklistId, null))
                 }
             },
+            onWeekTaskToggle = { task, checked ->
+                val fillId = task.fillId
+                if (fillId != null) {
+                    viewModel.sendIntent(DeskIntent.ToggleItem(task.checklistId, fillId, task.item.id, checked, DeskItemSurface.Week))
+                } else {
+                    viewModel.sendIntent(DeskIntent.OpenChecklist(task.checklistId, null))
+                }
+            },
             onTaskOpen = { task -> viewModel.sendIntent(task.openIntent()) },
             onChecklistRowToggle = { tileId, checklistId, item, checked ->
                 val fillId = viewModel.checklistTileFill(tileId)

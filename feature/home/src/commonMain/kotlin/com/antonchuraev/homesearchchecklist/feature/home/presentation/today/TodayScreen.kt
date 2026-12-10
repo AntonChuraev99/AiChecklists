@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +62,8 @@ import aichecklists.core.designsystem.generated.resources.today_section_today
 import aichecklists.core.designsystem.generated.resources.today_title
 import com.antonchuraev.homesearchchecklist.core.common.api.State
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -300,6 +301,11 @@ fun TodayBody(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 0.dp,
+    /**
+     * The host's capture-dock overlay reach, in px, added to the agenda's bottom content padding in
+     * its MEASURE pass (it moves with the keyboard). Default: no dock.
+     */
+    dockReservePx: () -> Int = NoDockReserve,
     canCapture: Boolean = false,
     onAddTaskClick: (() -> Unit)? = null,
 ) {
@@ -358,6 +364,7 @@ fun TodayBody(
                 state = state,
                 onReminderClick = onReminderClick,
                 contentBottomPadding = contentBottomPadding,
+                dockReservePx = dockReservePx,
             )
         }
     }
@@ -386,6 +393,7 @@ private fun TodaySuccessContent(
     state: TodayScreenState.Success,
     onReminderClick: (checklistId: Long, focusItemId: String?) -> Unit,
     contentBottomPadding: Dp = 0.dp,
+    dockReservePx: () -> Int = NoDockReserve,
 ) {
     LazyColumn(
         // wrapContentWidth between the fill and the cap is what makes the cap bind at all:
@@ -400,7 +408,10 @@ private fun TodaySuccessContent(
             .wrapContentWidth(Alignment.CenterHorizontally)
             .adaptiveContentWidth(),
         // Host reserve ADDED to the existing SpacingXl (0.dp in the control arm → unchanged).
-        contentPadding = PaddingValues(bottom = AppDimens.SpacingXl + contentBottomPadding),
+        contentPadding = rememberDockReservePadding(
+            bottom = AppDimens.SpacingXl + contentBottomPadding,
+            reservePx = dockReservePx,
+        ),
     ) {
         // ---- Date header ----
         item(key = "date_header") {

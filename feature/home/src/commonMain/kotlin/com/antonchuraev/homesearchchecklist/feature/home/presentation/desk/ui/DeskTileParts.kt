@@ -175,6 +175,60 @@ internal fun DeskPlateAndStatus(plate: @Composable () -> Unit, status: (@Composa
 }
 
 /**
+ * Plate · title · status of a narrow header, measured: all three when they fit whole; otherwise the
+ * plate (decoration) yields first, then the status — which is never left as a lone "…". The title
+ * ellipsizes only when it does not fit even alone. The status is measured on every pass, shown or not.
+ */
+@Composable
+internal fun DeskHeaderFit(
+    plate: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    status: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    plateGap: Dp = 10.dp,
+    statusGap: Dp = 12.dp,
+) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId(HeaderPlate)) { plate() }
+            Box(Modifier.layoutId(HeaderTitle)) { title() }
+            if (status != null) Box(Modifier.layoutId(HeaderStatus)) { status() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val plateP = measurables.first { it.layoutId == HeaderPlate }.measure(loose)
+        val titleM = measurables.first { it.layoutId == HeaderTitle }
+        val statusM = measurables.firstOrNull { it.layoutId == HeaderStatus }
+        val titleNeed = titleM.maxIntrinsicWidth(constraints.maxHeight)
+        val statusNeed = statusM?.maxIntrinsicWidth(constraints.maxHeight) ?: 0
+        val plateW = plateP.width + plateGap.roundToPx()
+        val statusW = if (statusNeed > 0) statusNeed + statusGap.roundToPx() else 0
+        val (showPlate, showStatus) = when {
+            plateW + titleNeed + statusW <= width -> true to true
+            titleNeed + statusW <= width -> false to true
+            plateW + titleNeed <= width -> true to false
+            else -> false to false
+        }
+        val statusP = statusM?.measure(loose.copy(maxWidth = statusNeed.coerceAtMost(width)))
+        val titleMax = (width - (if (showPlate) plateW else 0) - (if (showStatus) statusW else 0)).coerceAtLeast(0)
+        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
+        val height = maxOf(titleP.height, if (showPlate) plateP.height else 0, if (showStatus) statusP?.height ?: 0 else 0)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            var x = 0
+            if (showPlate) {
+                plateP.placeRelative(0, (height - plateP.height) / 2)
+                x = plateW
+            }
+            titleP.placeRelative(x, (height - titleP.height) / 2)
+            if (showStatus && statusP != null) statusP.placeRelative(width - statusP.width, (height - statusP.height) / 2)
+        }
+    }
+}
+
+/**
  * A row title with its trailing flag and list chip (Today rows). The chip is the expendable part: it
  * shows only when the title fits WHOLE beside the flag and the chip; otherwise it drops and the title
  * gets the room — a row never truncates the title and the chip at once ("Submit lab rep… · Biol…").
