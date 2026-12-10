@@ -364,6 +364,14 @@ sealed interface DeskIntent : Intent {
     data class OpenChecklist(val checklistId: Long, val fillId: Long?) : DeskIntent
     data class StartNewRound(val checklistId: Long) : DeskIntent
 
+    /**
+     * "Add an item" footer on a REAL list's Checklist tile (the Example twin is [AddItemToExample]).
+     * Opens the list's own v1 screen, whose add-task input takes the item — the desk has no input of
+     * its own. [fillId] = [DeskTileData.Checklist.fillId]: the default fill (or null) opens the list's
+     * detail, any other fill opens that fill's screen, so the item lands where the tile's rows come from.
+     */
+    data class AddItemToChecklist(val checklistId: Long, val fillId: Long?) : DeskIntent
+
     // Virtual Example tiles — each is a "first touch" that materialises the real list first
     data class OpenExample(val tileId: Long) : DeskIntent
     data class ToggleExampleItem(val tileId: Long, val templateItemId: String, val checked: Boolean) : DeskIntent
@@ -374,7 +382,12 @@ sealed interface DeskIntent : Intent {
     data object NewProject : DeskIntent
 
     // Layout edits — each one is a separately undoable op
-    data class EnterEdit(val entry: DeskEditEntry) : DeskIntent
+    /**
+     * @param tileId the tile whose menu opened Edit Home ([DeskEditEntry.TileMenu]): the edit grid
+     *   repacks without the brief, so the ViewModel reveals that tile ([DeskScreenState.Content.revealTileId])
+     *   instead of leaving the user wherever the old scroll offset now points (QA 2026-12-10 frame 49).
+     */
+    data class EnterEdit(val entry: DeskEditEntry, val tileId: Long? = null) : DeskIntent
     data object ExitEdit : DeskIntent
     data class SelectTile(val tileId: Long?) : DeskIntent
     data class AddTile(val kind: DeskTileKind, val size: DeskTileSize, val binding: DeskTileBinding, val source: DeskOpSource) : DeskIntent
@@ -435,7 +448,12 @@ sealed interface DeskSideEffect : SideEffect {
     data class OpenAnalyze(val kind: DeskCaptureKind) : DeskSideEffect
     data object OpenProjects : DeskSideEffect
     data object OpenNewProject : DeskSideEffect
-    data class OpenAddItem(val day: DeskHeroDay) : DeskSideEffect
+    /**
+     * Raise the shell's capture dock. [day] = the day the item is FOR ("+ Add for today/tomorrow"):
+     * the dock arrives with that day's chip on. Null = a plain add (the Inbox list tile's "+ Add an
+     * item"): no date is forced on an item the user only asked to put in a list.
+     */
+    data class OpenAddItem(val day: DeskHeroDay?) : DeskSideEffect
     /**
      * "Set a reminder" on the Next-reminder tile with nothing to point at. INTERIM: the desk has no
      * capture surface of its own yet (DESIGN_SPEC gap), so the Route raises the Inbox capture dock.

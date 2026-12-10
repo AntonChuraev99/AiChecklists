@@ -245,8 +245,50 @@ fun freedCells(old: DeskCellRect, newSize: DeskTileSize): DeskCellRect? = when {
  * - otherwise (R is the hero's only candidate, or R is a Tomorrow-hero row) → Today keeps R and the
  *   tile shows the next reminder that is not a hero row, or collapses.
  * Whatever the tile shows is never counted again in Today's "N more".
+ *
+ * The brief's own Today is sized by its content at rest: stored Large with exactly one row to show
+ * renders Wide (see [briefTodayFitsWide]). User tiles and edit mode are never resized.
  */
 fun buildDeskView(input: DeskViewInput): DeskView {
+    val view = buildDeskViewAsStored(input)
+    if (input.editing) return view
+    val stored = input.placements.firstOrNull {
+        it.briefSlot != null && it.kind == DeskTileKind.Today && it.size == DeskTileSize.Large
+    } ?: return view
+    val today = (view.tiles[stored.id] as? DeskTileContent.Ready)?.data as? DeskTileData.Today ?: return view
+    if (!briefTodayFitsWide(today)) return view
+    val fitted = buildDeskViewAsStored(
+        input.copy(placements = input.placements.map { if (it === stored) it.copy(size = DeskTileSize.Wide) else it }),
+    )
+    return fitted.copy(pack = fitted.pack.withStoredPlacement(stored))
+}
+
+/**
+ * The brief's Today, stored Large, renders Wide when it has exactly ONE row and nothing else to fill
+ * the second grid row (owner's device, 375dp × 1.3: ~83dp empty band between the row and "Add for
+ * today" — the §3 fill rule allows ≤ 24dp). The brief already rearranges itself; this resizes it by
+ * what it holds, live: a second task or the first-run hint (which Wide's 88dp would drop) bring Large
+ * back. No rows keeps Large — its empty body is drawn to fill the tile.
+ *
+ * The recently-done row does NOT size the tile: both renders treat it as optional (Large only puts it
+ * in a free row, Wide has none for it), and it appears on a tick in ANY list and expires an hour later.
+ * Sizing by it reflowed the whole desk one grid row on a tick in a Checklist tile (emulator QA
+ * 2026-12-10) and back again an hour later.
+ */
+fun briefTodayFitsWide(today: DeskTileData.Today): Boolean =
+    today.candidateRows.size == 1 &&
+        today.overflowCount == 0 &&
+        !today.showFirstRunHint
+
+/**
+ * The pack keeps the STORED placement on the content-sized tile: the tile menu, a11y resize and the
+ * ViewModel's resize guard compare against the stored size, only [DeskPackedTile.renderSize] is Wide.
+ */
+fun DeskPackResult.withStoredPlacement(stored: DeskPlacement): DeskPackResult = copy(
+    tiles = tiles.map { if (it.placement.id == stored.id && it.placement.briefSlot == stored.briefSlot) it.copy(placement = stored) else it },
+)
+
+private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
     val tz = input.timeZone
     val now = input.nowMillis
     val todayEpochDay = epochDayOf(now, tz)
@@ -324,7 +366,10 @@ private fun packDesk(placements: List<DeskPlacement>, input: DeskViewInput): Des
     fun DeskCellRect.down() = copy(row = row + offset)
     return DeskPackResult(
         tiles = brief.tiles + users.tiles.map { it.copy(cells = it.cells.down()) },
-        holes = brief.holes + users.holes.map { DeskHole(it.cells.down()) },
+        // The user grid's holes only: the brief is drawn as one locked row in edit mode, so the free
+        // cells beside its tiles do not exist on screen — offered as drop slots, they were drawn over
+        // the brief row (owner's device).
+        holes = users.holes.map { DeskHole(it.cells.down()) },
         rowCount = offset + users.rowCount,
     )
 }
@@ -366,17 +411,26 @@ private fun tileContent(
         DeskTileContent.Ready(
             DeskTileData.Projects(
                 projectCount = projects.size,
-                top = projects.take(PROJECTS_TOP).map { data ->
-                    DeskProjectSummary(
-                        checklistId = data.checklist.id,
-                        name = data.checklist.name,
-                        openCount = data.defaultFill?.leafItems(data.checklist)?.count { !it.checked } ?: 0,
-                    )
-                },
+                top = rankProjects(projects).take(PROJECTS_TOP),
             ),
         )
     }
 }
+
+/**
+ * The Projects tile's order: the project with the most open items leads (DESIGN_SPEC §3.7 "top
+ * project … 7 open"), ties go to the most recently touched (default fill, else the checklist), and
+ * projects with nothing open come last. Repository order put two empty projects in front and hid the
+ * one with 5 open behind "2 more projects" (QA 2026-12-10 frame 60). Stable for full ties.
+ */
+private fun rankProjects(projects: List<DeskListData>): List<DeskProjectSummary> = projects
+    .map { data ->
+        val open = data.defaultFill?.leafItems(data.checklist)?.count { !it.checked } ?: 0
+        val touched = maxOf(data.defaultFill?.updatedAt ?: 0L, data.checklist.updatedAt)
+        Triple(data, open, touched)
+    }
+    .sortedWith(compareByDescending<Triple<DeskListData, Int, Long>> { it.second }.thenByDescending { it.third })
+    .map { (data, open, _) -> DeskProjectSummary(checklistId = data.checklist.id, name = data.checklist.name, openCount = open) }
 
 private fun listTileContent(
     p: DeskPlacement,

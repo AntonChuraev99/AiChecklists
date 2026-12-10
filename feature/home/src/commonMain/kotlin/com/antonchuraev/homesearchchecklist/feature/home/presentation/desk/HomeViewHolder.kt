@@ -6,6 +6,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewResolveReason
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDay
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -103,7 +105,7 @@ class HomeViewHolder(
             return false
         }
         _view.value = target
-        _transientList.value = false
+        closeTransientList()
         analytics.event(
             AnalyticsEvents.Desk.HOME_VIEW_SWITCHED,
             mapOf(
@@ -116,13 +118,74 @@ class HomeViewHolder(
         return true
     }
 
-    /** "N more today": the Inbox list on top of the desk, not persisted. */
+    /**
+     * The transient list exists only to carry the Inbox's capture dock for a desk add flow
+     * ("+ Add for today", "Set a reminder"): closing that dock ends it. Null = no borrow (the list
+     * is "N more today", or not transient at all); false = waiting for the dock to open; true = open.
+     */
+    private var captureDockSeenOpen: Boolean? = null
+
+    private val _captureDay = MutableStateFlow<CaptureDay?>(null)
+
+    /**
+     * The day the current desk add flow is FOR ("+ Add for today / tomorrow"), for the Inbox dock to
+     * pre-select. Lives exactly as long as the borrowed list: null outside a desk add flow, and null for
+     * a plain add (the Inbox list tile's "+ Add an item" forces no date).
+     */
+    val captureDay: StateFlow<CaptureDay?> = _captureDay.asStateFlow()
+
+    private val _captureRequest = MutableStateFlow<CaptureRequest?>(null)
+    private var lastCaptureFlowId = 0L
+
+    /**
+     * [captureDay] plus a flow id minted on every START of a desk add flow — what the Inbox dock
+     * dedupes by. Deduping by the day alone lost a repeat "+ Add for today": the flow's end (null)
+     * never reaches the dock (the Inbox route leaves composition in the frame the flow ends), so the
+     * second Today looked like the first one still running and the chip was not seeded again.
+     */
+    val captureRequest: StateFlow<CaptureRequest?> = _captureRequest.asStateFlow()
+
+    /** "N more today": the Inbox list on top of the desk, not persisted. Back ends it. */
     fun openTransientList() {
         if (_view.value == HomeView.Desk) _transientList.value = true
+        captureDockSeenOpen = null
+        setCaptureDay(null)
     }
 
     fun closeTransientList() {
         _transientList.value = false
+        captureDockSeenOpen = null
+        setCaptureDay(null)
+    }
+
+    private fun setCaptureDay(day: CaptureDay?) {
+        _captureDay.value = day
+        _captureRequest.value = day?.let { CaptureRequest(it, ++lastCaptureFlowId) }
+    }
+
+    /**
+     * A desk add flow borrows the Inbox's capture dock (INTERIM: the desk owns no input surface yet).
+     * Same transient list as "N more today" — not persisted, Back returns to the desk — plus: the
+     * dock closing (dismiss, Back, tap outside, the Inbox's own guard) returns to the desk.
+     *
+     * @param dockAlreadyOpen the host's dock flag at the tap. It is shared with the Calendar tab, so
+     *   it can already be up; then there is no open transition to wait for.
+     * @param day the day the item is FOR ([captureDay]); null = a plain add, no date.
+     */
+    fun openTransientCapture(dockAlreadyOpen: Boolean, day: CaptureDay? = null) {
+        if (_view.value != HomeView.Desk) return
+        _transientList.value = true
+        captureDockSeenOpen = dockAlreadyOpen
+        setCaptureDay(day)
+    }
+
+    /** The host's capture-dock flag, on every change (and on first composition). */
+    fun onCaptureDockChanged(open: Boolean) {
+        val seenOpen = captureDockSeenOpen ?: return
+        when {
+            open -> captureDockSeenOpen = true
+            seenOpen -> closeTransientList()
+        }
     }
 
     private fun fromWire(value: String): HomeView? = HomeView.entries.firstOrNull { it.storageKey == value }

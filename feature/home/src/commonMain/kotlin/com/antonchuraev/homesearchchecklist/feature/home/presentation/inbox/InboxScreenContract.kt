@@ -15,6 +15,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeed
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
@@ -311,6 +313,14 @@ sealed interface InboxIntent : Intent {
      * a reminder.
      */
     data class OnDue(val due: DraftDueIntent) : InboxIntent
+
+    /**
+     * The Home desk's add flow currently running (null = none). Sent by the route, not the screen:
+     * it is host state, not a user action. Every new [request] — each flow START, even for the same
+     * day — gives the draft that day's chip ([seededFor]); every capture of the flow starts from it
+     * again; on null an untouched seed is taken back ([withoutSeed]). See [CaptureSeed.onRequest].
+     */
+    data class OnCaptureRequestChanged(val request: CaptureRequest?) : InboxIntent
 
     /**
      * One of the AI source pills (Photo / PDF / Web Link / Voice) was tapped.

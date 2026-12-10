@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -403,6 +404,68 @@ class DeskViewModelTest {
         assertTrue(h.repo.getChecklistById(PACKING_ID)!!.items.isEmpty())
     }
 
+    // ── "Add an item" on a real list's tile ─────────────────────────────────
+
+    @Test
+    fun addItemToChecklist_onTheDefaultFill_opensTheListDetail() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        packingWithTripFill(h)
+        advanceUntilIdle()
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.AddItemToChecklist(PACKING_ID, PACKING_FILL_ID))
+        advanceUntilIdle()
+        // The effect collector lives in backgroundScope: advanceUntilIdle alone never resumes it.
+        runCurrent()
+
+        assertEquals(listOf<DeskSideEffect>(DeskSideEffect.OpenChecklist(PACKING_ID, null)), effects)
+    }
+
+    @Test
+    fun addItemToChecklist_onAnExtraFill_opensThatFill() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        packingWithTripFill(h)
+        advanceUntilIdle()
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.AddItemToChecklist(PACKING_ID, TRIP_FILL_ID))
+        advanceUntilIdle()
+        // The effect collector lives in backgroundScope: advanceUntilIdle alone never resumes it.
+        runCurrent()
+
+        assertEquals(listOf<DeskSideEffect>(DeskSideEffect.OpenChecklist(PACKING_ID, TRIP_FILL_ID)), effects)
+    }
+
+    @Test
+    fun addItemToChecklist_withoutAFill_opensTheListDetail() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        packingWithTripFill(h)
+        advanceUntilIdle()
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.AddItemToChecklist(PACKING_ID, null))
+        advanceUntilIdle()
+        // The effect collector lives in backgroundScope: advanceUntilIdle alone never resumes it.
+        runCurrent()
+
+        assertEquals(listOf<DeskSideEffect>(DeskSideEffect.OpenChecklist(PACKING_ID, null)), effects)
+    }
+
+    @Test
+    fun addItemToChecklist_onTheSystemInbox_raisesTheCaptureDock_notADetailScreen() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith())
+        advanceUntilIdle()
+        val effects = h.collectEffects(this)
+
+        h.vm.sendIntent(DeskIntent.AddItemToChecklist(INBOX_ID, INBOX_FILL_ID))
+        advanceUntilIdle()
+        runCurrent()
+
+        // No day: a plain add to the Inbox list must not arrive with a "Tonight" chip (QA 2026-12-10).
+        assertEquals(listOf<DeskSideEffect>(DeskSideEffect.OpenAddItem(day = null)), effects)
+    }
+
     /** "Packing": template [Passport], default fill + an extra fill "Trip May", both linked to it. */
     private fun packingWithTripFill(h: Harness): ChecklistFillItem {
         val template = ChecklistItem(text = "Passport")
@@ -412,6 +475,61 @@ class DeskViewModelTest {
         val trip = row()
         h.repo.seed(checklist to ChecklistFill(id = TRIP_FILL_ID, checklistId = PACKING_ID, name = "Trip May", isDefault = false, items = listOf(trip)))
         return trip
+    }
+
+    // ── Scroll survives a round-trip (QA 2026-12-10 frame 40) ───────────────
+
+    /**
+     * Away longer than the 5 s WhileSubscribed window (a list detail, the borrowed capture dock), the
+     * upstream restarts. A Loading frame on the way back collapses the desk to its header, which clamps
+     * the restored scroll to 0 — the desk then reopens at the top.
+     */
+    @Test
+    fun resubscribingAfterTheSharingWindow_neverFallsBackToLoading() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), keepSubscribed = false)
+        val seen = mutableListOf<DeskScreenState>()
+        val first = backgroundScope.launch { h.vm.screenState.collect { seen += it } }
+        advanceUntilIdle()
+        runCurrent()
+        assertIs<DeskScreenState.Content>(h.vm.screenState.value, "first visit: $seen")
+        first.cancel()
+        advanceTimeBy(6_000)
+        runCurrent()
+
+        val states = mutableListOf<DeskScreenState>()
+        backgroundScope.launch { h.vm.screenState.collect { states += it } }
+        advanceUntilIdle()
+        // The collector lives in backgroundScope: advanceUntilIdle alone never resumes it.
+        runCurrent()
+
+        assertTrue(states.isNotEmpty(), "the second visit saw no state at all")
+        assertTrue(states.all { it is DeskScreenState.Content }, "a Loading frame on return resets the scroll: $states")
+    }
+
+    // ── Edit Home from a tile's menu keeps that tile in view (QA frame 49) ──
+
+    @Test
+    fun enterEditFromATileMenu_revealsThatTile() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0), tile(7, "QuickCapture", "Wide", 1)))
+
+        h.vm.sendIntent(DeskIntent.EnterEdit(DeskEditEntry.TileMenu, tileId = 7))
+        advanceUntilIdle()
+
+        val content = h.vm.screenState.value as DeskScreenState.Content
+        assertEquals(DeskEditEntry.TileMenu, content.editMode?.entry)
+        assertEquals(7L, content.revealTileId)
+    }
+
+    @Test
+    fun exitEdit_dropsTheReveal_soTheNextEntryRevealsAgain() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0), tile(7, "QuickCapture", "Wide", 1)))
+        h.vm.sendIntent(DeskIntent.EnterEdit(DeskEditEntry.TileMenu, tileId = 7))
+        advanceUntilIdle()
+
+        h.vm.sendIntent(DeskIntent.ExitEdit)
+        advanceUntilIdle()
+
+        assertNull((h.vm.screenState.value as DeskScreenState.Content).revealTileId)
     }
 
     @Test
@@ -486,6 +604,7 @@ class DeskViewModelTest {
         landing: DeskOnboardingLanding? = null,
         savedState: SavedStateHandle? = null,
         seed: Pair<Checklist, ChecklistFill>? = null,
+        keepSubscribed: Boolean = true,
     ): Harness {
         val dao = FakeDeskDao()
         if (tiles.isNotEmpty()) dao.insertTiles(tiles)
@@ -521,7 +640,7 @@ class DeskViewModelTest {
             ),
             resolveInboxTitle = { "Inbox" },
         )
-        scope.backgroundScope.launch { vm.screenState.collect { } }
+        if (keepSubscribed) scope.backgroundScope.launch { vm.screenState.collect { } }
         // AppViewModel's intent collector must be subscribed before the first sendIntent (tryEmit
         // into a SharedFlow without subscribers drops it), and the first layout must have landed.
         scope.advanceUntilIdle()

@@ -53,10 +53,15 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Pendin
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeed
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeedResult
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.onRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.cleared
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.reseed
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dateInputMethod
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dueDateOffsetDays
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.observeDraftTextForSmartAdd
@@ -768,6 +773,7 @@ class InboxViewModel(
                 _draft.value = _draft.value.copy(text = intent.text)
             is InboxIntent.OnCreateChipAction -> applyCreateChip(intent.action)
             is InboxIntent.OnDue -> dueController.onIntent(intent.due)
+            is InboxIntent.OnCaptureRequestChanged -> onCaptureRequestChanged(intent.request)
             InboxIntent.OnQuickAddSubmit -> addTask()
 
             // Analytics ONLY — raising the dock is the host's job (see InboxRoute).
@@ -1009,6 +1015,26 @@ class InboxViewModel(
         bootstrap()
     }
 
+    /** The Home desk's add flow this dock last applied, and the chip it seeded (to take back if untouched). */
+    private var captureSeed = CaptureSeed()
+
+    /**
+     * The desk's "+ Add for today / tomorrow" borrows this dock (QA 2026-12-10: it opened with
+     * "When?" unset, so the task landed undated and never reached the Today tile). Same answer as the
+     * day tabs give — a pre-selected chip on the rail, one tap from removal. Idempotent per REQUEST
+     * (day + flow id), not per day: a remount of the route does not overwrite a date the user changed,
+     * yet a repeat "+ Add for today" seeds again even when this dock never saw the previous flow end
+     * (gate review 2026-12-10 — the route leaves composition in the frame the flow ends).
+     */
+    private fun onCaptureRequestChanged(request: CaptureRequest?) {
+        applyCaptureSeed(captureSeed.onRequest(request, _draft.value))
+    }
+
+    private fun applyCaptureSeed(result: CaptureSeedResult) {
+        captureSeed = result.seed
+        _draft.value = result.draft
+    }
+
     /**
      * Applies a capture-dock chip to the draft.
      *
@@ -1123,6 +1149,9 @@ class InboxViewModel(
                 }
             }.onSuccess {
                 _draft.value = _draft.value.cleared()
+                // A desk "+ Add for today" flow stays one: the next capture in the same open dock is
+                // for the same day, re-resolved against the clock now (as the Today tab does).
+                applyCaptureSeed(captureSeed.reseed(_draft.value))
                 // The dock stays open for the next capture, so the rail has to go back to "No date"
                 // with it — a planner left expanded would sit over a fresh draft claiming a date it
                 // does not have, and would keep the AI source row hidden while it did.

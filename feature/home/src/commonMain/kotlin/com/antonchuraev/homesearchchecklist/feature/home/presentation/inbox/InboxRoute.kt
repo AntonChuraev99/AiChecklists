@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import androidx.lifecycle.Lifecycle
@@ -89,9 +90,21 @@ fun InboxRoute(
     creditsSource: String? = CreditsChipSource.V2_INBOX,
     /** The list ⇄ Home segment in the header (Home Deck); null = no segment (see [InboxScreen]). */
     onShowDesk: (() -> Unit)? = null,
+    /**
+     * The Home-desk add flow running now ("+ Add for today / tomorrow"): the dock's draft arrives with
+     * that day's chip on, on every start of the flow. Null = no desk flow; a seed the user did not
+     * touch is taken back then.
+     */
+    captureRequest: CaptureRequest? = null,
     viewModel: InboxViewModel = koinViewModel(),
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle()
+    // A state, not an event: re-sending the same request is a no-op in the ViewModel, so a remount of
+    // this route while the flow is open does not overwrite a date the user changed in the dock — but
+    // each new flow start carries a new id, so a repeat "+ Add for today" seeds again.
+    LaunchedEffect(viewModel, captureRequest) {
+        viewModel.sendIntent(InboxIntent.OnCaptureRequestChanged(captureRequest))
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val attachmentOpener: AttachmentOpener = koinInject()

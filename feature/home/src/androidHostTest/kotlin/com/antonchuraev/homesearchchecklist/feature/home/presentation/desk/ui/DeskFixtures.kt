@@ -28,6 +28,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileTag
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodayRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekDay
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.briefTodayFitsWide
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.withStoredPlacement
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -477,6 +479,108 @@ internal object DeskFixtures {
     /** The same desk a moment after "Add widget → Checklist": the new tile and its Undo snackbar. */
     fun liveAdded(density: DeskDensity = DeskDensity.Regular) =
         live(density).copy(snackbar = DeskSnackbar(opId = 9, kind = DeskOpKind.Add, subject = "Grocery List"), revealTileId = LiveGroceryId)
+
+    // ─── The owner's Pixel 9 (375dp, density 460, fontScale 1.3) after the R4 restyle ─────────────
+
+    private const val DeviceProgressId = 70L
+    const val DeviceChecklistId = 71L
+    const val DeviceEmptyListId = 72L
+    const val DeviceOneItemListId = 73L
+
+    private fun devicePlacements(added: Boolean) = buildList {
+        add(DeskPlacement(TodayId, DeskTileKind.Today, DeskTileSize.Large, 0, briefSlot = 0))
+        add(DeskPlacement(DeviceProgressId, DeskTileKind.Progress, DeskTileSize.Small, 1, DeskTileBinding.Checklist(75L), briefSlot = 1))
+        add(DeskPlacement(ReminderId, DeskTileKind.NextReminder, DeskTileSize.Square, 2, briefSlot = 2))
+        add(DeskPlacement(CaptureId, DeskTileKind.QuickCapture, DeskTileSize.Wide, 3))
+        add(DeskPlacement(ProjectsId, DeskTileKind.Projects, DeskTileSize.Small, 4))
+        add(DeskPlacement(WeekId, DeskTileKind.WeekAhead, DeskTileSize.Wide, 5))
+        if (added) {
+            // "Add widget → Checklist": the "ai" list as a Wide tile, a fresh list with no items, one with 1 item.
+            add(DeskPlacement(DeviceChecklistId, DeskTileKind.Checklist, DeskTileSize.Wide, 6, DeskTileBinding.Checklist(75L)))
+            add(DeskPlacement(DeviceEmptyListId, DeskTileKind.Checklist, DeskTileSize.Square, 7, DeskTileBinding.Checklist(76L)))
+            add(DeskPlacement(DeviceOneItemListId, DeskTileKind.Checklist, DeskTileSize.Square, 8, DeskTileBinding.Checklist(77L)))
+        }
+    }
+
+    /**
+     * What the owner's device showed: Today with one row + "Add for today", the "ai" list (1/3) as the
+     * brief's Progress tile, an empty Next reminder Square, Quick capture, Projects over 4 projects, Week.
+     * [added] appends the tiles of the "adding new checklists" flow.
+     */
+    fun device(density: DeskDensity, added: Boolean = false): DeskScreenState.Content {
+        val ai = listOf(item("Draft the outline", checked = true), item("Collect the sources"), item("Write the summary"))
+        val tiles = buildMap {
+            put(
+                TodayId,
+                DeskTileContent.Ready(
+                    DeskTileData.Today(
+                        DeskHeroDay.Today, 0, 1, listOf(DeskTodayRow(task("Collect the sources", "ai", at(27, 15)), false)),
+                        overflowCount = 0, recentlyDone = null, showFirstRunHint = false,
+                        candidateRows = listOf(DeskTodayRow(task("Collect the sources", "ai", at(27, 15)), false)),
+                    ),
+                ),
+            )
+            put(DeviceProgressId, DeskTileContent.Ready(DeskTileData.Progress(75L, "ai", null, 1, 3)))
+            put(ReminderId, DeskTileContent.Ready(DeskTileData.NextReminder(null)))
+            put(CaptureId, DeskTileContent.Ready(DeskTileData.QuickCapture))
+            put(
+                ProjectsId,
+                DeskTileContent.Ready(
+                    DeskTileData.Projects(4, listOf("ai" to 2, "Daily Routine" to 6, "Project Tasks" to 4, "Garden" to 2).mapIndexed { i, (n, o) -> DeskProjectSummary(75L + i, n, o) }),
+                ),
+            )
+            put(WeekId, DeskTileContent.Ready(DeskTileData.WeekAhead(weekDays.mapIndexed { i, d -> d.copy(dots = if (i == 0) 1 else 0) })))
+            if (added) {
+                put(DeviceChecklistId, DeskTileContent.Ready(DeskTileData.Checklist(75L, "ai", null, 1, 3, ai.filterNot { it.checked }, isExample = false, fillId = 85L)))
+                put(DeviceEmptyListId, DeskTileContent.Ready(DeskTileData.Checklist(76L, "New checklist", null, 0, 0, emptyList(), isExample = false, fillId = 86L)))
+                put(DeviceOneItemListId, DeskTileContent.Ready(DeskTileData.Checklist(77L, "Weekend", null, 0, 1, listOf(item("Book the tickets")), isExample = false, fillId = 87L)))
+            }
+        }
+        // As `buildDeskView` sizes it: the brief's Today with one row renders Wide, stored Large.
+        val placements = devicePlacements(added)
+        val storedToday = placements.first { it.id == TodayId }
+        val todayData = (tiles.getValue(TodayId) as DeskTileContent.Ready).data as DeskTileData.Today
+        val fitWide = briefTodayFitsWide(todayData)
+        val packed = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.FirstFitDeskPacker.pack(
+            com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackInput(
+                placements.map { if (fitWide && it.id == TodayId) it.copy(size = DeskTileSize.Wide) else it },
+                density,
+            ),
+        )
+        return DeskScreenState.Content(
+            todayEpochDay = TodayEpochDay,
+            headline = DeskHeadline.ItemsLeft(1),
+            pack = if (fitWide) packed.withStoredPlacement(storedToday) else packed,
+            tiles = tiles,
+            isEmpty = false,
+            briefEnabled = true,
+        )
+    }
+
+    /**
+     * [device] in Edit Home, packed the way `DeskDerivation.packDesk` did before the fix: the brief on
+     * its own, the user's tiles under the brief's rows — and the holes of BOTH packs, so the brief's
+     * free cells reach the grid as drop slots. Kept that way on purpose: the UI must not draw a hole
+     * that lies in the collapsed brief's rows whatever the producer sends (`DeskDerivationTest` pins
+     * the producer side).
+     */
+    fun deviceEditing(density: DeskDensity): DeskScreenState.Content {
+        val base = device(density)
+        val packer = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.FirstFitDeskPacker
+        val placements = devicePlacements(added = false)
+        val brief = packer.pack(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackInput(placements.filter { it.briefSlot != null }, density))
+        val users = packer.pack(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackInput(placements.filter { it.briefSlot == null }, density))
+        val offset = brief.rowCount
+        fun DeskCellRect.down() = copy(row = row + offset)
+        return base.copy(
+            pack = DeskPackResult(
+                tiles = brief.tiles + users.tiles.map { it.copy(cells = it.cells.down()) },
+                holes = brief.holes + users.holes.map { DeskHole(it.cells.down()) },
+                rowCount = offset + users.rowCount,
+            ),
+            editMode = DeskEditMode(DeskEditEntry.LongPressDrag),
+        )
+    }
 
     fun pinOffer() = active().copy(pinOffer = true)
 

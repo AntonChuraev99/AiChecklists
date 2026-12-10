@@ -632,6 +632,124 @@ class TaskDraftTest {
         }
     }
 
+    // ── seededFor: the desk's "+ Add for today / tomorrow" (QA 2026-12-10 frame 35) ───────────
+
+    @Test
+    fun seededForToday_usesTheDayScreenPreset() {
+        val seeded = TaskDraft().seededFor(CaptureDay.Today, at(8, 15), tz)
+
+        assertEquals(ItemCreateReminderPreset.TONIGHT, seeded.reminderPreset)
+        assertEquals(computePresetReminderAt(ItemCreateReminderPreset.TONIGHT, at(8, 15), tz), seeded.reminderAt)
+    }
+
+    @Test
+    fun seededForToday_inTheEvening_staysToday() {
+        assertEquals(ItemCreateReminderPreset.ONE_HOUR, TaskDraft().seededFor(CaptureDay.Today, at(19, 0), tz).reminderPreset)
+    }
+
+    @Test
+    fun seededForTomorrow_usesTomorrowMorning() {
+        assertEquals(
+            ItemCreateReminderPreset.TOMORROW_MORNING,
+            TaskDraft().seededFor(CaptureDay.Tomorrow, at(8, 15), tz).reminderPreset,
+        )
+    }
+
+    /** withPreset toggles: seeding the chip that is already on must not switch it OFF. */
+    @Test
+    fun seededFor_theSamePresetTwice_keepsIt() {
+        val once = TaskDraft().seededFor(CaptureDay.Today, at(8, 15), tz)
+
+        assertEquals(ItemCreateReminderPreset.TONIGHT, once.seededFor(CaptureDay.Today, at(8, 15), tz).reminderPreset)
+    }
+
+    @Test
+    fun seededFor_replacesAStagedRepeatAndKeepsTheText() {
+        val draft = TaskDraft(text = "Call mom").withRepeat(com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig())
+
+        val seeded = draft.seededFor(CaptureDay.Tomorrow, at(8, 15), tz)
+
+        assertNull(seeded.repeat)
+        assertEquals("Call mom", seeded.text)
+        assertEquals(ItemCreateReminderPreset.TOMORROW_MORNING, seeded.reminderPreset)
+    }
+
+    /** The dock closed without a capture: the seeded chip must not leak into the next plain "+". */
+    @Test
+    fun withoutSeed_dropsAnUntouchedSeed() {
+        val seeded = TaskDraft().seededFor(CaptureDay.Today, at(8, 15), tz)
+
+        val cleared = seeded.withoutSeed(ItemCreateReminderPreset.TONIGHT)
+
+        assertNull(cleared.reminderPreset)
+        assertNull(cleared.reminderAt)
+    }
+
+    @Test
+    fun withoutSeed_keepsAChoiceTheUserMadeOrAnUnsentText() {
+        val changed = TaskDraft().seededFor(CaptureDay.Today, at(8, 15), tz)
+            .withPreset(ItemCreateReminderPreset.WEEKEND, at(8, 15), tz)
+        assertEquals(ItemCreateReminderPreset.WEEKEND, changed.withoutSeed(ItemCreateReminderPreset.TONIGHT).reminderPreset)
+
+        val typed = TaskDraft(text = "Buy milk").seededFor(CaptureDay.Today, at(8, 15), tz)
+        assertEquals(ItemCreateReminderPreset.TONIGHT, typed.withoutSeed(ItemCreateReminderPreset.TONIGHT).reminderPreset)
+    }
+
+    // ── CaptureSeed: one seed per desk add-flow START (gate review 2026-12-10) ─────────────────
+
+    /**
+     * Flow 1 seeds Today, the user removes the chip, the flow ends while the Inbox route is already
+     * out of composition (the dock never sees null), then a second "+ Add for today" starts: its
+     * draft must carry Today's chip again.
+     */
+    @Test
+    fun captureSeed_aRepeatFlowForTheSameDay_seedsAgain_evenIfTheEndWasNeverSeen() {
+        val flow1 = CaptureSeed().onRequest(CaptureRequest(CaptureDay.Today, flowId = 1), TaskDraft(), at(8, 15), tz)
+        val chipRemoved = flow1.draft.copy(reminderPreset = null, reminderAt = null)
+
+        val flow2 = flow1.seed.onRequest(CaptureRequest(CaptureDay.Today, flowId = 2), chipRemoved, at(8, 15), tz)
+
+        assertEquals(ItemCreateReminderPreset.TONIGHT, flow2.draft.reminderPreset)
+    }
+
+    /** A remount re-sends the SAME request: a chip the user changed in the open dock stays theirs. */
+    @Test
+    fun captureSeed_theSameRequestAgain_keepsTheUsersChip() {
+        val request = CaptureRequest(CaptureDay.Today, flowId = 1)
+        val flow = CaptureSeed().onRequest(request, TaskDraft(), at(8, 15), tz)
+        val changed = flow.draft.withPreset(ItemCreateReminderPreset.WEEKEND, at(8, 15), tz)
+
+        val remount = flow.seed.onRequest(request, changed, at(8, 15), tz)
+
+        assertEquals(ItemCreateReminderPreset.WEEKEND, remount.draft.reminderPreset)
+    }
+
+    @Test
+    fun captureSeed_flowEnd_takesBackAnUntouchedSeed() {
+        val flow = CaptureSeed().onRequest(CaptureRequest(CaptureDay.Today, flowId = 1), TaskDraft(), at(8, 15), tz)
+
+        val ended = flow.seed.onRequest(null, flow.draft, at(8, 15), tz)
+
+        assertNull(ended.draft.reminderPreset)
+        assertEquals(CaptureSeed(), ended.seed)
+    }
+
+    /** Each Send in the same open dock starts the next draft with the flow's day, re-resolved now. */
+    @Test
+    fun captureSeed_reseedAfterSend_usesTheClockAtSend() {
+        val flow = CaptureSeed().onRequest(CaptureRequest(CaptureDay.Today, flowId = 1), TaskDraft(), at(8, 15), tz)
+
+        val next = flow.seed.reseed(TaskDraft(), at(19, 0), tz)
+
+        assertEquals(ItemCreateReminderPreset.ONE_HOUR, next.draft.reminderPreset)
+        assertEquals(ItemCreateReminderPreset.ONE_HOUR, next.seed.seeded)
+    }
+
+    @Test
+    fun captureSeed_reseedWithoutAFlow_leavesThePlainDraft() {
+        assertNull(CaptureSeed().reseed(TaskDraft(), at(8, 15), tz).draft.reminderPreset)
+    }
+
     /** The mirror image: an offset preset must NOT reuse the value it captured. */
     @Test
     fun everyOffsetPreset_movesWithSend() {

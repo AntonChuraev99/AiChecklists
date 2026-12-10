@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -220,34 +221,62 @@ internal fun DeskQuietHeader(
     title: String,
     modifier: Modifier = Modifier,
     accent: AppAccentColors? = null,
+    titleMaxLines: Int = 1,
     status: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val editing = LocalDeskTileEditing.current
-    Row(
+    val showStatus = status != null && !editing
+    // The title is the fact, the plate decoration: on a narrow tile at a large font scale ("Next re…" on
+    // a 2-column tile at 1.3×) the plate yields its 42dp when that is what lets the title fit whole.
+    // Measured, so it holds in every locale and font scale without a per-language width guess.
+    Layout(
+        content = {
+            if (icon != null && accent != null) Box(Modifier.layoutId(HeaderPlate)) { DeskIconPlate(icon, accent) }
+            Text(
+                text = title,
+                style = deskTitleStyle(),
+                color = MaterialTheme.colorScheme.onSurface,
+                // A 2-column tile names itself in two lines rather than "New checklis…" (QA 2026-12-10).
+                maxLines = titleMaxLines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.layoutId(HeaderTitle),
+            )
+            if (showStatus) Row(Modifier.layoutId(HeaderStatus), verticalAlignment = Alignment.CenterVertically) { status!!.invoke(this) }
+        },
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 24.dp)
             .padding(end = if (editing) 32.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null && accent != null) {
-            DeskIconPlate(icon, accent)
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            text = title,
-            style = deskTitleStyle(),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (status != null && !editing) {
-            Spacer(Modifier.width(8.dp))
-            status()
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val titleM = measurables.first { it.layoutId == HeaderTitle }
+        val statusP = measurables.firstOrNull { it.layoutId == HeaderStatus }?.measure(loose)
+        val statusW = statusP?.let { it.width + 8.dp.roundToPx() } ?: 0
+        val plateM = measurables.firstOrNull { it.layoutId == HeaderPlate }
+        val plateP = plateM?.measure(loose)
+        val plateW = plateP?.let { it.width + 10.dp.roundToPx() } ?: 0
+        val titleNeed = titleM.maxIntrinsicWidth(constraints.maxHeight)
+        val showPlate = plateP != null && !(titleNeed + plateW + statusW > width && titleNeed + statusW <= width)
+        val titleMax = (width - statusW - (if (showPlate) plateW else 0)).coerceAtLeast(0)
+        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
+        val height = maxOf(titleP.height, statusP?.height ?: 0, if (showPlate) plateP!!.height else 0)
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            var x = 0
+            if (showPlate) {
+                plateP!!.placeRelative(0, (height - plateP.height) / 2)
+                x = plateW
+            }
+            titleP.placeRelative(x, (height - titleP.height) / 2)
+            statusP?.placeRelative(width - statusP.width, (height - statusP.height) / 2)
         }
     }
 }
+
+private const val HeaderPlate = "plate"
+private const val HeaderTitle = "title"
+private const val HeaderStatus = "status"
 
 /** A tabular status number such as "6/9": meta by default, the widget's accent when it is the status. */
 @Composable
@@ -276,25 +305,39 @@ internal fun DeskFooterAction(
             color = AppDeskColors.tileDivider(),
             modifier = Modifier.padding(horizontal = 16.dp).align(Alignment.TopStart),
         )
-        Row(
+        val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        // The label is the action, the icon decoration: when the label fits on one line only without the
+        // icon ("Add reminder" on a 2-column tile at 1.3×), the icon yields its 34dp. A label that wraps
+        // anyway keeps the icon, centred on its FIRST line — not floating between the two.
+        Layout(
+            content = {
+                if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.layoutId(HeaderPlate).size(22.dp))
+                Text(text = label, style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId(HeaderTitle))
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clickable(enabled = enabled && !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(12.dp))
+        ) { measurables, constraints ->
+            val width = constraints.maxWidth
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val labelM = measurables.first { it.layoutId == HeaderTitle }
+            val iconP = measurables.firstOrNull { it.layoutId == HeaderPlate }?.measure(loose)
+            val iconW = iconP?.let { it.width + 12.dp.roundToPx() } ?: 0
+            val need = labelM.maxIntrinsicWidth(constraints.maxHeight)
+            val showIcon = iconP != null && !(need + iconW > width && need <= width)
+            val x = if (showIcon) iconW else 0
+            val labelP = labelM.measure(loose.copy(maxWidth = (width - x).coerceAtLeast(0)))
+            val height = maxOf(labelP.height, iconP?.height ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+            val labelY = (height - labelP.height) / 2
+            layout(width, height) {
+                if (showIcon) {
+                    val line = if (style.lineHeight.isSp) style.lineHeight.roundToPx().coerceAtMost(labelP.height) else labelP.height
+                    iconP!!.placeRelative(0, labelY + (line - iconP.height) / 2)
+                }
+                labelP.placeRelative(x, labelY)
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                color = color,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -332,6 +375,8 @@ internal fun DeskTaskRow(
     titleFlag: (@Composable () -> Unit)? = null,
     /** Drawn after [titleFlag]; dropped whenever the title would not fit whole beside it. */
     titleChip: (@Composable () -> Unit)? = null,
+    /** 2 on a narrow tile: "Call mom about the party" in two lines, not "Call mo…". */
+    titleMaxLines: Int = 1,
 ) {
     val editing = LocalDeskTileEditing.current
     Box(
@@ -357,7 +402,7 @@ internal fun DeskTaskRow(
                         style = if (struck) MaterialTheme.typography.bodyLarge else deskRowTitleStyle(),
                         color = if (struck) AppDeskColors.doneText() else MaterialTheme.colorScheme.onSurface,
                         textDecoration = if (struck) TextDecoration.LineThrough else null,
-                        maxLines = 1,
+                        maxLines = titleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -537,7 +582,24 @@ internal fun deskFitRowCount(
     hiddenBeyond: Int,
     overflowHeight: Int,
     optionalTail: Int = 0,
-): Int {
+): Int = deskFitRows(rowHeights, available, hiddenBeyond, overflowHeight, optionalTail).shown
+
+/** What [DeskFitRows] draws: [shown] rows, then the "N more" line when [overflowLine]. */
+internal data class DeskRowFit(val shown: Int, val overflowLine: Boolean)
+
+/**
+ * [deskFitRowCount] with the overflow decision. A list tile never trades its LAST row for the overflow
+ * line: "4 more projects" over zero projects (a one-row-tall tile at 1.3×, owner's device) says less
+ * than one project row, and the tile header already carries the count ("Projects 4", "1/3"). So when
+ * the line leaves no row, the rows that fit alone are shown and the line goes.
+ */
+internal fun deskFitRows(
+    rowHeights: List<Int>,
+    available: Int,
+    hiddenBeyond: Int,
+    overflowHeight: Int,
+    optionalTail: Int = 0,
+): DeskRowFit {
     val required = (rowHeights.size - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
     val requiredHeight = rowHeights.take(required).sum()
     if (hiddenBeyond <= 0 && requiredHeight <= available) {
@@ -547,15 +609,23 @@ internal fun deskFitRowCount(
             used += rowHeights[k]
             k++
         }
+        return DeskRowFit(k, overflowLine = false)
+    }
+    fun fill(start: Int): Int {
+        var used = start
+        var k = 0
+        while (k < required && used + rowHeights[k] <= available) {
+            used += rowHeights[k]
+            k++
+        }
         return k
     }
-    var used = overflowHeight
-    var k = 0
-    while (k < required && used + rowHeights[k] <= available) {
-        used += rowHeights[k]
-        k++
+    val withLine = fill(overflowHeight)
+    if (withLine == 0) {
+        val alone = fill(0)
+        if (alone > 0) return DeskRowFit(alone, overflowLine = false)
     }
-    return k
+    return DeskRowFit(withLine, overflowLine = required - withLine + hiddenBeyond > 0)
 }
 
 /**
@@ -571,6 +641,8 @@ internal fun deskFitRowCount(
  * @param hiddenBeyond items the source already left out (a capped list) — always counted as hidden.
  * @param optionalTail the last rows are extras (Today's struck-through "recently done"): shown only
  *   when every other row fits, never counted as hidden.
+ * @param centerLeftover the height the grown rows still leave is split above and below them instead of
+ *   left as one band under the last row (a short list in a tall tile).
  */
 @Composable
 internal fun DeskFitRows(
@@ -578,28 +650,56 @@ internal fun DeskFitRows(
     modifier: Modifier = Modifier,
     hiddenBeyond: Int = 0,
     optionalTail: Int = 0,
+    centerLeftover: Boolean = false,
     overflow: @Composable (hidden: Int) -> Unit,
     row: @Composable (index: Int) -> Unit,
 ) {
+    // A row slot outlives its row by one frame: when the list shrinks (a row ticked off), the new [row]
+    // lambda recomposes EVERY slot it was composed into — the one past the new end too — before this
+    // layout measures again and drops it. A slot therefore renders only while its index is in range,
+    // read from state so the stale slot sees the new count (LazyLayout guards its item slots the same way).
+    val liveCount = rememberUpdatedState(count)
+    // Under animateBounds (Edit Home resize) the tile is measured twice a frame: the lookahead pass at
+    // its target size, the approach pass at the animated one. Which rows show is decided ONCE, in the
+    // lookahead pass, and the approach pass lays out that same set: a row the target leaves out was never
+    // measured in lookahead, and placing it in approach fails ("LookaheadDelegate has not been measured")
+    // or, on device, re-requests the lookahead every pass — the Large → Square resize ANR (2026-12-10).
+    // A plain field, not state: it is written in measure and must not invalidate anything.
+    val lookahead = remember { FitRowsLookahead() }
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth
         val bounded = constraints.hasBoundedHeight
         val available = if (bounded) constraints.maxHeight else Int.MAX_VALUE
         val slack = if (bounded) FitSlack.roundToPx() else 0
-        val rows = (0 until count).map { i -> subcompose(FitRowSlot(i)) { row(i) } }
+        val rows = (0 until count).map { i -> subcompose(FitRowSlot(i)) { if (i < liveCount.value) row(i) } }
         // Intrinsics, not measure: each row is measured exactly once below, at its final height.
         val heights = rows.map { slot -> slot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0 }
         val required = (count - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
-        val needOverflow = hiddenBeyond > 0 || heights.take(required).sum() > available + slack
-        val probeHeight = if (needOverflow) {
-            // Measured at the largest count it can show: the widest number, the tallest line.
-            subcompose(FitOverflowProbe) { overflow(required + hiddenBeyond) }.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
-        } else {
-            0
+        val target = lookahead.fit?.takeIf { !isLookingAhead && lookahead.count == count }
+        val fit = target ?: run {
+            val needOverflow = hiddenBeyond > 0 || heights.take(required).sum() > available + slack
+            val probeHeight = if (needOverflow) {
+                // Measured at the largest count it can show: the widest number, the tallest line.
+                // Measured as well as asked (never placed), like the hidden rows below: a child whose
+                // intrinsics this layout reads must not be left with a remeasure pending.
+                subcompose(FitOverflowProbe) { overflow(required + hiddenBeyond) }
+                    .maxOfOrNull { probe ->
+                        val h = probe.minIntrinsicHeight(width)
+                        probe.measure(Constraints(minWidth = width, maxWidth = width))
+                        h
+                    } ?: 0
+            } else {
+                0
+            }
+            deskFitRows(heights, available + slack, hiddenBeyond, probeHeight, optionalTail)
         }
-        val shown = deskFitRowCount(heights, available + slack, hiddenBeyond, probeHeight, optionalTail)
+        if (isLookingAhead) {
+            lookahead.fit = fit
+            lookahead.count = count
+        }
+        val shown = fit.shown.coerceAtMost(count)
         val hidden = (required - shown).coerceAtLeast(0) + hiddenBeyond
-        val overflowPlaceables = if (hidden > 0) {
+        val overflowPlaceables = if (fit.overflowLine && hidden > 0) {
             subcompose(FitOverflowSlot) { overflow(hidden) }.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
         } else {
             emptyList()
@@ -610,9 +710,18 @@ internal fun DeskFitRows(
         val placed = (0 until shown).map { i ->
             rows[i].map { it.measure(Constraints.fixed(width, heights[i] + grow)) }
         }
+        // The rows left out are measured too — never placed. A row measured on an earlier pass (Projects
+        // at Large shows all 3) and only asked for intrinsics now (Square shows 1) stays "remeasure
+        // pending" in the lookahead pass; its parent uses its intrinsics, so every pass hands the pending
+        // remeasure back to this layout, which again does not measure the row: the lookahead loops forever
+        // inside one measureAndLayout — the Edit Home Projects Large → Square ANR (device repro 2026-12-10:
+        // lookahead re-ran at the same 481×499 tens of thousands of times; measuring the rest stops it).
+        (shown until count).forEach { i -> rows[i].forEach { it.measure(Constraints.fixed(width, heights[i])) } }
         val height = if (bounded) available else used + grow * shown
+        // Height the capped rows cannot take: split above and below them, not one band under the last row.
+        val top = if (centerLeftover && bounded) ((height - used - grow * shown) / 2).coerceAtLeast(0) else 0
         layout(width, height) {
-            var y = 0
+            var y = top
             placed.forEach { slot ->
                 slot.forEach { it.placeRelative(0, y) }
                 y += slot.maxOfOrNull { it.height } ?: 0
@@ -620,6 +729,12 @@ internal fun DeskFitRows(
             overflowPlaceables.forEach { it.placeRelative(0, y) }
         }
     }
+}
+
+/** The lookahead pass's row decision, reused by the approach pass of the same layout (see [DeskFitRows]). */
+private class FitRowsLookahead {
+    var fit: DeskRowFit? = null
+    var count: Int = -1
 }
 
 private data class FitRowSlot(val index: Int)
@@ -636,7 +751,8 @@ internal fun DeskOverflowLine(text: String, modifier: Modifier = Modifier, start
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = AppDeskColors.tileMeta(),
-        maxLines = 1,
+        // Two lines on a narrow tile ("2 more projects" at 1.3×), not "2 more proje…": the fit measures it.
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 4.dp, bottom = 8.dp),
     )

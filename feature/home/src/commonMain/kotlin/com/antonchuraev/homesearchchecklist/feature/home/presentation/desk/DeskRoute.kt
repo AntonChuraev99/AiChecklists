@@ -67,12 +67,12 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
  * App.kt mounts it from the Inbox tab entry. [DeskScreen] stays stateless.
  *
  * @param onAddItem "+ Add for today/tomorrow", "Set a reminder" and the like: the shell raises its
- *   capture dock (the desk owns no input of its own yet).
+ *   capture dock (the desk owns no input of its own yet). The day the item is FOR, null = no date.
  * @param onOpenProjects the Projects tab.
  */
 @Composable
 fun DeskRoute(
-    onAddItem: (DeskHeroDay) -> Unit,
+    onAddItem: (DeskHeroDay?) -> Unit,
     onOpenProjects: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DeskViewModel = koinViewModel(),

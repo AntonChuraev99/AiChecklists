@@ -55,6 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -64,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -227,15 +232,35 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
             // 1.5× so the two two-line rows of the Huge density still fit under it (§1.2).
             // Wide is one row tall: its "N more today" rides in the header instead of an overflow row.
             val overflowInHeader = size == DeskTileSize.Wide && data.overflowCount > 0
+            // Wide is header + one row: no room for the "Add for today" row, so the add moves into the
+            // header as a round "+" (owner decision). Empty Wide keeps its footer — it has the room.
+            val addInHeader = size == DeskTileSize.Wide && !empty && !LocalDeskTileEditing.current
             val moreText = stringResource(
                 if (tomorrow) Res.string.desk_tomorrow_more else Res.string.desk_today_more,
                 data.overflowCount,
             )
+            // Large / Square: the header opens the day's list. Their rows are fitted to the measured height,
+            // and when only one row fits, "N more today" yields rather than leave zero rows (deskFitRows) —
+            // this header has no count of its own and no other way in, so the hidden tasks stay one tap away
+            // here whatever the fit decided (diff review 2026-12-10). Wide keeps its "N more today" status
+            // link and its "+" in the header instead; an empty tile has nothing hidden.
+            val headerOpensDay = size != DeskTileSize.Wide && !empty && !LocalDeskTileEditing.current
             CappedFontScale(1.5f) {
             Row(
                 // 32dp plate, not 36: the §3 40dp header holds. A 36dp plate made it 44dp, and the Wide
                 // tile (88dp = header + one 48dp row) dropped its only row, the Large one its "Add for today".
-                PlateHeaderPadding.fitPriority(FitPriority.Header).fillMaxWidth().heightIn(min = 24.dp),
+                Modifier
+                    .fitPriority(FitPriority.Header)
+                    .then(
+                        if (headerOpensDay) {
+                            Modifier.testTag("desk_today_header").clickable(role = Role.Button) { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(PlateHeaderPadding)
+                    .fillMaxWidth()
+                    .heightIn(min = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DeskIconPlate(Icons.Outlined.EventAvailable, blue, iconSize = 20.dp)
@@ -264,24 +289,22 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                             pluralStringResource(Res.plurals.desk_today_overdue, overdue, overdue),
                             MaterialTheme.colorScheme.error,
                         )
-                        data.total > 0 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f, fill = false)) {
-                                // Square is 2 columns: "3 of 7 done" ellipsized beside the 18sp title — "3/7".
-                                val doneOf = if (size == DeskTileSize.Square) Res.string.desk_count else Res.string.desk_today_done_of
-                                DeskStatusText(stringResource(doneOf, data.done, data.total), blue.text)
-                            }
-                            if (size != DeskTileSize.Square && LocalDensity.current.fontScale <= 1.3f) {
-                                Spacer(Modifier.width(10.dp))
-                                AppLinearProgressIndicator(
-                                    progress = { data.done.toFloat() / data.total },
-                                    color = blue.ink,
-                                    trackColor = blue.tint,
-                                    modifier = Modifier.width(48.dp).height(6.dp).clip(AppShapeTokens.Pill),
-                                )
-                            }
+                        data.total > 0 -> {
+                            // Square is 2 columns: "3 of 7 done" ellipsized beside the 18sp title — "3/7".
+                            val doneOf = if (size == DeskTileSize.Square) Res.string.desk_count else Res.string.desk_today_done_of
+                            TodayDoneStatus(
+                                text = stringResource(doneOf, data.done, data.total),
+                                progress = data.done.toFloat() / data.total,
+                                showBar = size != DeskTileSize.Square && LocalDensity.current.fontScale <= 1.3f,
+                                accent = blue,
+                            )
                         }
                     }
                 }
+                }
+                if (addInHeader) {
+                    Spacer(Modifier.width(8.dp))
+                    TodayHeaderAddButton(addLabel, onAdd, blue)
                 }
             }
             }
@@ -355,12 +378,8 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
                         onClick = { env.onIntent(DeskIntent.OpenOverflow(data.heroDay)) },
                     )
                 }
-                // Fewer rows than the tile holds (an item the reminder owns counts only as overflow):
-                // the add row takes the space instead of an empty band — first to go when it is short.
-                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra), color = blue.text)
-            } else {
-                DeskFooterAction(Icons.Outlined.Add, addLabel, onAdd, Modifier.fitPriority(FitPriority.Extra), color = blue.text)
             }
+            // Wide's add is the header "+" (addInHeader) — never also a footer row.
             }
             if (data.showFirstRunHint) {
                 Text(
@@ -373,6 +392,72 @@ private fun TodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTil
             if (size == DeskTileSize.Wide) Spacer(Modifier.fitFill())
         }
     } }
+}
+
+/**
+ * "3 of 7 done" + its 48dp bar, measured: the bar goes when the count would not fit whole beside it
+ * (Wide at 375dp / 1.3× with the header "+"). The count only ellipsizes once the bar is already gone.
+ */
+@Composable
+private fun TodayDoneStatus(text: String, progress: Float, showBar: Boolean, accent: AppAccentColors) {
+    Layout(
+        content = {
+            Box(Modifier.layoutId(TodayStatusText)) { DeskStatusText(text, accent.text) }
+            if (showBar) {
+                AppLinearProgressIndicator(
+                    progress = { progress },
+                    color = accent.ink,
+                    trackColor = accent.tint,
+                    modifier = Modifier.layoutId(TodayStatusBar).width(48.dp).height(6.dp).clip(AppShapeTokens.Pill),
+                )
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gap = 10.dp.roundToPx()
+        val textM = measurables.first { it.layoutId == TodayStatusText }
+        val barM = measurables.firstOrNull { it.layoutId == TodayStatusBar }
+        val bar = barM?.measure(Constraints())
+        val need = textM.maxIntrinsicWidth(Int.MAX_VALUE)
+        val keepBar = bar != null && need + gap + bar.width <= width
+        val textW = if (keepBar) width - gap - bar!!.width else width
+        val textP = textM.measure(Constraints(maxWidth = textW.coerceAtLeast(0)))
+        val rowW = textP.width + if (keepBar) gap + bar!!.width else 0
+        val h = maxOf(textP.height, if (keepBar) bar!!.height else 0)
+        layout(rowW, h) {
+            textP.placeRelative(0, (h - textP.height) / 2)
+            if (keepBar) bar!!.placeRelative(textP.width + gap, (h - bar.height) / 2)
+        }
+    }
+}
+
+private object TodayStatusText
+private object TodayStatusBar
+
+/**
+ * The Wide Today's add: a 32dp blue disc that keeps the header's 40dp — the 48dp touch target hangs
+ * 8dp over every side of the disc, outside the slot it reports, so the one row under it still fits.
+ */
+@Composable
+private fun TodayHeaderAddButton(label: String, onClick: () -> Unit, accent: AppAccentColors) {
+    Box(
+        Modifier
+            .layout { m, _ ->
+                val target = 48.dp.roundToPx()
+                val disc = 32.dp.roundToPx()
+                val p = m.measure(Constraints.fixed(target, target))
+                layout(disc, disc) { p.placeRelative((disc - target) / 2, (disc - target) / 2) }
+            }
+            .testTag("desk_today_add")
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(32.dp).background(accent.tint, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = accent.text, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable
@@ -632,17 +717,21 @@ private fun NextReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: D
                     status = if (editing) null else { { DeskChip(whenText, chip, solid = true, maxLines = 2) } },
                     modifier = PlateHeaderPadding.fitPriority(FitPriority.Header).fillMaxWidth().padding(end = if (editing) 32.dp else 0.dp),
                 )
-                FitGap(6.dp)
-                Text(
-                    reminder.task.item.text,
-                    style = deskRowTitleStrongStyle().copy(lineHeight = 20.sp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fitPriority(FitPriority.Row).padding(horizontal = 16.dp),
-                )
-                // The leftover goes between the title and the value block, so the time, its repeat line
-                // and Done sit together over the tile's foot (a short tile leaves no band under the time).
-                Spacer(Modifier.fitFill())
+                // The title takes the room between the header and the value block, centred in it: the
+                // leftover splits above and below the title instead of one ~48dp band under it (QA
+                // 2026-12-10), and the time, its repeat line and Done still sit together over the foot.
+                // It claims one line, so the repeat and the note go before it is squeezed out.
+                Box(
+                    Modifier.fitFill(minHeight = with(LocalDensity.current) { 26.sp.toDp() }).fillMaxWidth().padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        reminder.task.item.text,
+                        style = deskRowTitleStrongStyle().copy(lineHeight = 20.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 CappedFontScale(1.3f) {
                     Text(
                         time,
@@ -765,12 +854,14 @@ private fun NextReminderEmpty(size: DeskTileSize, env: DeskTileEnv, modifier: Mo
     val peach = AppDeskColors.accent(AppAccent.Peach)
     DeskTileSurface(modifier) {
         if (size != DeskTileSize.Square) {
+            // Header + "Nothing coming up" as one centred group: split to the two edges they left a ~31dp
+            // band on a Wide tile; the line may take two lines on a narrow one ("Nothing coming …").
             Column(
                 Modifier.fillMaxSize().clickable(enabled = !LocalDeskTileEditing.current, onClick = onAdd).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 DeskQuietHeader(Icons.Outlined.NotificationsNone, stringResource(Res.string.desk_tile_next_reminder), accent = peach)
-                Text(stringResource(Res.string.desk_reminder_empty_title), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(Res.string.desk_reminder_empty_title), style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             return@DeskTileSurface
         }
@@ -808,6 +899,7 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                 null,
                 data.title,
                 HeaderPadding.fitPriority(FitPriority.Header).clickable(enabled = !LocalDeskTileEditing.current && !busy, onClick = open),
+                titleMaxLines = if (size == DeskTileSize.Square) 2 else 1,
             ) { DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total), accent.text) }
 
             when {
@@ -824,12 +916,8 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                         data.fillName?.let { Text(it, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
-                data.uncheckedRows.isEmpty() -> Text(
-                    stringResource(Res.string.desk_checklist_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppDeskColors.tileMeta(),
-                    modifier = Modifier.fitPriority(FitPriority.Row).padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                // A fresh list: the calm disc + "No items yet", centred in the room the add row leaves.
+                data.uncheckedRows.isEmpty() -> ChecklistEmptyBody(accent, Modifier.fitFill(minHeight = DeskRowMin))
                 else -> {
                     val row: @Composable (ChecklistFillItem, Modifier) -> Unit = { item, m ->
                         DeskTaskRow(
@@ -839,6 +927,10 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                             checkedColor = accent.ink,
                             modifier = m,
                             toggleTag = "desk_checklist_row_${item.id}_check",
+                            // Square is 2 columns: a lone row name gets a second line rather than "Call mo…".
+                            // With two or more rows the second line would push a row out (fs1.3 showed one
+                            // two-line row and hid the rest), so they stay one line each.
+                            titleMaxLines = if (size == DeskTileSize.Square && data.uncheckedRows.size == 1) 2 else 1,
                             onToggle = if (busy) null else {
                                 {
                                     if (data.isExample || data.checklistId == null) {
@@ -865,6 +957,7 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                     // As many lines as the tile's height holds; "N more" names the unchecked items left out.
                     DeskFitRows(
                         count = lines.size,
+                        centerLeftover = true,
                         modifier = Modifier.fitFill(minHeight = DeskRowMin * lines.size),
                         overflow = { hiddenLines ->
                             val hiddenItems = lines.takeLast(hiddenLines).sumOf { it.size }
@@ -881,9 +974,22 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
                     }
                 }
             }
-            if (!allDone && data.uncheckedRows.isEmpty()) Spacer(Modifier.fitFill())
+            if (!data.isExample && !allDone && !busy && data.uncheckedRows.isNotEmpty()) {
+                // Room under few rows: how far along the list is, in its own accent — real data in place
+                // of an empty band (R4.3 fill rule). The first thing to go when rows need the room.
+                ChecklistProgressStrip(data.done, data.total, accent, Modifier.fitPriority(FitPriority.Extra - 1))
+            }
             if (data.isExample && size == DeskTileSize.Large && !busy) {
                 DeskFooterAction(Icons.Outlined.Add, stringResource(Res.string.desk_checklist_add_item), { env.onIntent(DeskIntent.AddItemToExample(tileId)) }, Modifier.fitPriority(FitPriority.Extra))
+            } else if (!data.isExample && data.checklistId != null && !allDone && !busy) {
+                // The same add row on a real list: room under its rows is where the next item goes.
+                DeskFooterAction(
+                    Icons.Outlined.Add,
+                    stringResource(Res.string.desk_checklist_add_item),
+                    { env.onIntent(DeskIntent.AddItemToChecklist(data.checklistId, data.fillId)) },
+                    Modifier.fitPriority(FitPriority.Extra).testTag("desk_checklist_${data.checklistId}_add_item"),
+                    color = accent.text,
+                )
             }
             when {
                 busy -> ChecklistFooterLine(Modifier.fitPriority(FitPriority.Footer)) {
@@ -915,6 +1021,51 @@ private fun ChecklistTile(tileId: Long, data: DeskTileData.Checklist, size: Desk
     }
 }
 
+/** "No items yet" over the list's tint disc — the disc only when the room holds it (like Free day). */
+@Composable
+private fun ChecklistEmptyBody(accent: AppAccentColors, modifier: Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        val roomForDisc = maxHeight >= FreeDayDiscMinHeight
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (roomForDisc) {
+                Box(Modifier.size(48.dp).background(accent.tint, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Checklist, null, tint = accent.text, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(
+                stringResource(Res.string.desk_checklist_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppDeskColors.tileMeta(),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** "1 of 3 done" over a bar in the list's accent — under the rows of a list with room to spare. */
+@Composable
+private fun ChecklistProgressStrip(done: Int, total: Int, accent: AppAccentColors, modifier: Modifier) {
+    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+        Text(
+            stringResource(Res.string.desk_today_done_of, done, total),
+            style = deskMetaStyle(),
+            color = AppDeskColors.tileMeta(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(6.dp))
+        AppLinearProgressIndicator(
+            progress = { if (total == 0) 0f else done.toFloat() / total },
+            color = accent.ink,
+            trackColor = accent.tint,
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(AppShapeTokens.Pill),
+        )
+    }
+}
+
 @Composable
 private fun ChecklistFooterLine(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Box(modifier) {
@@ -937,7 +1088,7 @@ private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: D
     DeskTileSurface(modifier) {
         if (size == DeskTileSize.Square) {
             FitColumn(open.fillMaxSize()) {
-                DeskQuietHeader(Icons.Outlined.Checklist, data.title, PlateHeaderPadding.fitPriority(FitPriority.Header), accent = green)
+                DeskQuietHeader(Icons.Outlined.Checklist, data.title, PlateHeaderPadding.fitPriority(FitPriority.Header), accent = green, titleMaxLines = 2)
                 // The hero: a 96dp green ring on its tint track, the count in the middle (R4.3 / R4.4).
                 Box(Modifier.fitFill().fillMaxWidth(), contentAlignment = Alignment.Center) {
                     AppProgressRing(
@@ -980,11 +1131,14 @@ private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: D
         } else {
             // Small (R4 Sizes): no plate — two columns are the list name's room; the green count + bar
             // carry the colour.
-            FitColumn(open.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            // The group is centred in the tile, not split to its two edges: a fill between header and bar
+            // left a ~46dp empty band on a one-row tile at 1.3× (owner's device; R4.3 fill rule ≤ 24dp).
+            Box(open.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+            FitColumn(Modifier.fillMaxWidth(), wrapHeight = true) {
                 DeskQuietHeader(null, data.title, Modifier.fitPriority(FitPriority.Header)) {
                     DeskStatusText(stringResource(Res.string.desk_count, data.done, data.total), green.text, bold = true)
                 }
-                Spacer(Modifier.fitFill())
+                FitGap(10.dp)
                 data.fillName?.let {
                     Text(it, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fitPriority(FitPriority.Extra).padding(bottom = 6.dp))
                 }
@@ -994,6 +1148,7 @@ private fun ProgressTile(data: DeskTileData.Progress, size: DeskTileSize, env: D
                     trackColor = green.tint,
                     modifier = Modifier.fitPriority(FitPriority.Footer).fillMaxWidth().height(8.dp).clip(AppShapeTokens.Pill),
                 )
+            }
             }
         }
     }
@@ -1037,7 +1192,9 @@ private fun WeekAheadTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                 // Each day becomes a full-height column — a week calendar, today on the blue tint.
                 val large = size == DeskTileSize.Large
                 Row(
-                    Modifier.fillMaxWidth().weight(1f).padding(end = if (editing) 36.dp else 0.dp),
+                    // Edit mode's ⋮ sits top-end: beside a bare strip it needs the room, but Large has a
+                    // header row for it — the day columns keep the full width (QA 2026-12-10: 28dp short).
+                    Modifier.fillMaxWidth().weight(1f).padding(end = if (editing && !large) 36.dp else 0.dp),
                     horizontalArrangement = if (large) Arrangement.spacedBy(4.dp) else Arrangement.Start,
                 ) {
                     dayLabels.forEachIndexed { i, (day, abbr, num) ->
@@ -1130,7 +1287,12 @@ private fun QuickCaptureTile(size: DeskTileSize, env: DeskTileEnv, modifier: Mod
     // larger scale clips "Photo" mid-word — worse than holding the label at 1.3× (§1.2).
     DeskTileSurface(modifier) { CappedFontScale(1.3f) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
-            DeskQuietHeader(null, stringResource(Res.string.desk_capture_title))
+            DeskQuietHeader(
+                null,
+                stringResource(Res.string.desk_capture_title),
+                Modifier.testTag("desk_capture_title"),
+                titleMaxLines = if (size == DeskTileSize.Square) 2 else 1,
+            )
             Spacer(Modifier.height(8.dp))
             val button: @Composable (Modifier, CaptureButton) -> Unit = { m, b ->
                 val accent = AppDeskColors.accent(b.accent)
@@ -1183,6 +1345,45 @@ private fun ProjectSquare(checklistId: Long) {
     Box(Modifier.size(10.dp).background(AppDeskColors.accent(AppDeskColors.accentFor(checklistId)).ink, RoundedCornerShape(3.dp)))
 }
 
+/**
+ * A project's name and its "N open", measured: side by side while the name fits whole beside the
+ * count; otherwise the name takes the row's width and the count goes under it — on a 2-column tile at
+ * 1.3× side by side read "QA B… 0 open" (QA 2026-12-10).
+ */
+@Composable
+private fun ProjectNameAndOpen(name: String, open: String, nameStyle: TextStyle, openStyle: TextStyle, modifier: Modifier) {
+    Layout(
+        content = {
+            Text(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(open, style = openStyle, color = AppDeskColors.tileMeta(), maxLines = 1)
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val (nameM, openM) = measurables
+        // Widths from intrinsics, not from a measure: this policy also answers the row's intrinsic height
+        // (DeskFitRows decides with it), and there an unbounded measure reports no real width.
+        val openW = openM.maxIntrinsicWidth(Constraints.Infinity)
+        val sideBySide = nameM.maxIntrinsicWidth(Constraints.Infinity) + gap + openW <= width
+        val openP = openM.measure(Constraints(maxWidth = width))
+        if (sideBySide) {
+            val nameP = nameM.measure(Constraints(maxWidth = (width - gap - openW).coerceAtLeast(0)))
+            val h = maxOf(nameP.height, openP.height)
+            layout(width, h) {
+                nameP.placeRelative(0, (h - nameP.height) / 2)
+                openP.placeRelative(width - openP.width, (h - openP.height) / 2)
+            }
+        } else {
+            val nameP = nameM.measure(Constraints(maxWidth = width))
+            layout(width, nameP.height + openP.height) {
+                nameP.placeRelative(0, 0)
+                openP.placeRelative(0, nameP.height)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     val editing = LocalDeskTileEditing.current
@@ -1215,13 +1416,16 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
         if (size == DeskTileSize.Small) {
             val top = data.top.first()
             val more = (data.projectCount - 1).coerceAtLeast(0)
-            Column(
-                Modifier.fillMaxSize().clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
+            // Header · project · its "N open" line, centred as a group; a one-row tile at 1.3× has no room
+            // for all three (the "1 open" line was cut at the tile's foot, QA 2026-12-10) — the line goes.
+            Box(
+                Modifier.fillMaxSize().clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                DeskQuietHeader(null, title) { DeskStatusText(data.projectCount.toString()) }
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                FitColumn(Modifier.fillMaxWidth(), wrapHeight = true) {
+                    DeskQuietHeader(null, title, Modifier.fitPriority(FitPriority.Header)) { DeskStatusText(data.projectCount.toString()) }
+                    FitGap(4.dp)
+                    Row(Modifier.fitPriority(FitPriority.Row), verticalAlignment = Alignment.CenterVertically) {
                         ProjectSquare(top.checklistId)
                         Spacer(Modifier.width(8.dp))
                         Text(top.name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1232,7 +1436,7 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                     } else {
                         open
                     }
-                    Text(sub, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 18.dp))
+                    Text(sub, style = deskMetaStyle(), color = AppDeskColors.tileMeta(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fitPriority(FitPriority.Extra).padding(start = 18.dp))
                 }
             }
         } else {
@@ -1243,9 +1447,11 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                     HeaderPadding.fitPriority(FitPriority.Header).clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(null)) },
                 ) { DeskStatusText(data.projectCount.toString()) }
                 // As many projects as the tile's height holds; the rest — capped list included — is "N more".
+                val openStyle = deskMetaStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum")
                 DeskFitRows(
                     count = data.top.size,
                     hiddenBeyond = (data.projectCount - data.top.size).coerceAtLeast(0),
+                    centerLeftover = true,
                     modifier = Modifier.fitFill(minHeight = DeskRowMin * data.top.size),
                     overflow = { hidden -> DeskOverflowLine(pluralStringResource(Res.plurals.desk_projects_more, hidden, hidden), start = 34.dp) },
                 ) { i ->
@@ -1257,21 +1463,31 @@ private fun ProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, env: D
                                 .fillMaxSize()
                                 .heightIn(min = 48.dp)
                                 .clickable(enabled = !editing) { env.onIntent(DeskIntent.OpenProject(p.checklistId)) }
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ProjectSquare(p.checklistId)
                             Spacer(Modifier.width(8.dp))
-                            Text(p.name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                stringResource(Res.string.desk_projects_open, p.openCount),
-                                style = deskMetaStyle().copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
-                                color = AppDeskColors.tileMeta(),
-                                maxLines = 1,
+                            ProjectNameAndOpen(
+                                name = p.name,
+                                open = stringResource(Res.string.desk_projects_open, p.openCount),
+                                nameStyle = nameStyle,
+                                openStyle = openStyle,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
+                }
+                // Room under few projects (one project on a tall tile): where the next one starts —
+                // the same fill rule as a list's "Add an item"; the first thing to go when rows need it.
+                if (!editing) {
+                    DeskFooterAction(
+                        Icons.Outlined.Add,
+                        stringResource(Res.string.desk_projects_new),
+                        { env.onIntent(DeskIntent.NewProject) },
+                        Modifier.fitPriority(FitPriority.Extra),
+                        color = AppDeskColors.accent(AppAccent.Blue).text,
+                    )
                 }
             }
         }

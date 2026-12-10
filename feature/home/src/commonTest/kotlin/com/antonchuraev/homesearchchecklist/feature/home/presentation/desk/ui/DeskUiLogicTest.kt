@@ -36,6 +36,19 @@ class DeskUiLogicTest {
         assertEquals(1, deskFitRowCount(listOf(48, 48, 48, 48), available = 100, hiddenBeyond = 0, overflowHeight = 48, optionalTail = 1))
     }
 
+    /**
+     * Owner's device (Projects Wide at 1.3×, 460dpi): ~178px under the header, a 138px row and a 109px
+     * "4 more projects" line. Row + line do not fit, the row alone does — it was "4 more projects"
+     * over zero rows. The row wins; the header already says "4".
+     */
+    @Test
+    fun theOverflowLineNeverTakesTheLastRow() {
+        assertEquals(DeskRowFit(1, overflowLine = false), deskFitRows(listOf(138, 138, 138, 138), available = 178, hiddenBeyond = 0, overflowHeight = 109))
+        assertEquals(DeskRowFit(1, overflowLine = false), deskFitRows(listOf(138), available = 178, hiddenBeyond = 3, overflowHeight = 109))
+        // Room for one row AND the line: the line stays.
+        assertEquals(DeskRowFit(1, overflowLine = true), deskFitRows(listOf(138, 138), available = 250, hiddenBeyond = 0, overflowHeight = 109))
+    }
+
     @Test
     fun nothingFitsGivesZeroRows() {
         assertEquals(0, deskFitRowCount(listOf(48), available = 40, hiddenBeyond = 0, overflowHeight = 30))

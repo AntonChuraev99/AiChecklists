@@ -162,18 +162,28 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
         val windowClass = classifyWindowWidth(frame.w)
         val density = DeskDensity.of(frame.fontScale)
         when (frame.state) {
-            "gallery", "galleryReminder" -> SheetFrame {
-                val kind = if (frame.state == "gallery") DeskTileKind.Today else DeskTileKind.NextReminder
+            "gallery", "galleryReminder", "galleryChecklist", "galleryReminderSmall" -> SheetFrame {
+                val kind = when (frame.state) {
+                    "gallery" -> DeskTileKind.Today
+                    "galleryChecklist" -> DeskTileKind.Checklist
+                    else -> DeskTileKind.NextReminder
+                }
                 DeskGalleryContent(
                     kinds = DeskTileKind.entries,
                     selectedKind = kind,
-                    selectedSize = kind.defaultSize,
+                    selectedSize = if (frame.state == "galleryReminderSmall") DeskTileSize.Small else kind.defaultSize,
+                    // The owner's desk: the preview shows the size the tile lands at on it.
+                    visible = f.device(density).pack.tiles.map { it.placement },
                     presets = listOf(
                         DeskPresetUi("exam", "Exam prep", listOf(DeskTileKind.Checklist, DeskTileKind.Progress, DeskTileKind.WeekAhead)),
                         DeskPresetUi("groceries", "Groceries board", listOf(DeskTileKind.Checklist, DeskTileKind.Progress)),
                     ),
-                    previewContent = { k -> f.activeTiles()[f.activePlacements.first { it.kind == k }.id] },
-                    env = env(),
+                    previewContent = { k ->
+                        f.activePlacements.firstOrNull { it.kind == k }?.let { f.activeTiles()[it.id] }
+                            ?: f.device(density, added = true).tiles[f.DeviceChecklistId].takeIf { k == DeskTileKind.Checklist }
+                    },
+                    // The sheet draws its previews with the screen's env, density included.
+                    env = env(density),
                     onSelectKind = {},
                     onSelectSize = {},
                     onAdd = {},
@@ -262,14 +272,17 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
             "liveEdit" -> Triple(f.live(density).copy(editMode = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode(com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry.Overflow)), none, null)
             "snackRemove" -> Triple(f.moved(), none, null)
             "catalog" -> Triple(f.catalog(density), none, null)
+            "device" -> Triple(f.device(density), none, null)
+            "deviceAdded" -> Triple(f.device(density, added = true), none, null)
+            "deviceEditDrag" -> Triple(f.deviceEditing(density), none.copy(draggingTileId = f.ProjectsId), null)
             else -> error("unknown state $name")
         }
     }
 
-    private fun env() = DeskTileEnv(
+    private fun env(density: DeskDensity = DeskDensity.Regular) = DeskTileEnv(
         nowMillis = DeskFixtures.NowMorning,
         timeZone = DeskFixtures.Tz,
-        density = DeskDensity.Regular,
+        density = density,
         onIntent = {},
         actions = DeskItemActions.Preview,
         skeletonDelayMillis = 0L,
@@ -384,6 +397,22 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 f("gallery", 360, 800, 1.0f, lang = "ru"),
                 f("export", 412, 915, 1.0f),
                 f("exportManual", 360, 800, 1.0f),
+                // The owner's Pixel 9: 1080×2424 px at a 460dpi override (≈375×843dp), fontScale 1.3.
+                Frame(++n, "device", 375, 843, 1.3f, plate = true, dpi = "460dpi", insets = true),
+                Frame(++n, "device", 375, 843, 1.3f, plate = true, scrollEnd = true, dpi = "460dpi", insets = true),
+                Frame(++n, "deviceAdded", 375, 843, 1.3f, plate = true, scrollEnd = true, dpi = "460dpi", insets = true),
+                Frame(++n, "deviceEditDrag", 375, 843, 1.3f, dpi = "460dpi", insets = true),
+                Frame(++n, "gallery", 375, 843, 1.3f, dpi = "460dpi"),
+                Frame(++n, "galleryChecklist", 375, 843, 1.3f, dpi = "460dpi"),
+                // The freshly added empty list lands in the hole beside the brief's Square (top of the desk).
+                Frame(++n, "deviceAdded", 375, 843, 1.3f, plate = true, dpi = "460dpi", insets = true),
+                // The Wide Today's header "+" beside its status at the narrow width: ru, and 2.0×.
+                f("device", 360, 800, 1.0f, lang = "ru", plate = true),
+                f("device", 360, 800, 2.0f, plate = true),
+                f("catalog", 360, 800, 1.0f, lang = "ru", end = false),
+                f("catalog", 360, 800, 2.0f, end = false),
+                // "Small" Next reminder in the gallery at 1.3×: previewed at the size it lands at.
+                Frame(++n, "galleryReminderSmall", 375, 843, 1.3f, dpi = "460dpi"),
             )
         }
     }

@@ -370,6 +370,38 @@ class InboxAddTaskRowTest {
         )
     }
 
+    /**
+     * Catches: the desk's "+ Add for today" raising the dock into an Inbox that has not loaded yet.
+     *
+     * The desk borrows this dock, so the Inbox composes for the first time (or re-subscribes after
+     * `WhileSubscribed` stopped) with the flag already up and its first frame is Loading. Loading is
+     * on its way to a page, not a dead end like Error: dropping the flag there killed the dock before
+     * it ever drew, and the user was left on a bare list. The dock must wait for the page instead.
+     */
+    @Test
+    fun inboxScreen_whileLoading_keepsTheDockFlag_andDrawsTheDockOnceLoaded() {
+        var dismissCount = 0
+        var placeholder = ""
+        var state by mutableStateOf<InboxScreenState>(InboxScreenState.Loading)
+        composeTestRule.setContent {
+            placeholder = stringResource(Res.string.inbox_quick_add_placeholder)
+            InboxUnderTest(
+                state = state,
+                createDockOpen = true,
+                onCreateDockDismiss = { dismissCount++ },
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, dismissCount, "Loading is not a reason to close a dock the user just asked for")
+
+        state = inboxContent(tasks = listOf(inboxTask(id = "t1", text = "First task")))
+        composeTestRule.waitForIdle()
+
+        assertEquals(0, dismissCount)
+        composeTestRule.onNodeWithText(placeholder).assertIsDisplayed()
+    }
+
     /** The mirror image: with a page to capture into, nothing may close the dock behind the user. */
     @Test
     fun inboxScreen_whenTheDockCanRender_doesNotReportItClosed() {

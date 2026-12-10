@@ -401,6 +401,101 @@ fun dayScreenDraft(
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): TaskDraft = TaskDraft().withPreset(defaultDayScreenPreset(now, timeZone), now, timeZone)
 
+/** The day a capture was asked FOR — the Home desk's "+ Add for today" / "+ Add for tomorrow". */
+enum class CaptureDay { Today, Tomorrow }
+
+/** The chip a capture for [day] arrives with: the day screens' own rule for today, 09:00 for tomorrow. */
+fun captureDayPreset(
+    day: CaptureDay,
+    now: Instant = Clock.System.now(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): ItemCreateReminderPreset = when (day) {
+    CaptureDay.Today -> defaultDayScreenPreset(now, timeZone)
+    CaptureDay.Tomorrow -> ItemCreateReminderPreset.TOMORROW_MORNING
+}
+
+/**
+ * The draft a capture for [day] starts from: the text the user left is kept, the answer to "when"
+ * becomes [day]'s chip — the same pre-selection the Today / Calendar tabs make, so the date is
+ * visible on the rail and one tap from being removed, never stamped silently.
+ *
+ * Not [withPreset] alone: that one TOGGLES, so seeding the chip that is already on would switch it
+ * off. A staged repeat goes, as with any preset (see [DraftDueController]).
+ */
+fun TaskDraft.seededFor(
+    day: CaptureDay,
+    now: Instant = Clock.System.now(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): TaskDraft {
+    val preset = captureDayPreset(day, now, timeZone)
+    return if (reminderPreset == preset) this else withPreset(preset, now, timeZone).copy(repeat = null)
+}
+
+/**
+ * Takes a seed back when its capture ended without one: only the untouched seed — the chip still
+ * [seeded] and no text typed. A chip the user changed, or text they left in the dock, is theirs.
+ */
+fun TaskDraft.withoutSeed(seeded: ItemCreateReminderPreset): TaskDraft =
+    if (reminderPreset == seeded && text.isBlank()) copy(reminderPreset = null, reminderAt = null) else this
+
+/**
+ * One START of a Home-desk add flow ("+ Add for today / tomorrow"): the [day] it is for, and a
+ * [flowId] the desk mints anew on every start. The id is what makes a repeat tap a NEW request — the
+ * dock's end-of-flow reset can be lost (the Inbox route leaves composition in the same frame the
+ * flow ends), so a second "+ Add for today" must not look like the first one still running.
+ */
+data class CaptureRequest(val day: CaptureDay, val flowId: Long)
+
+/**
+ * What the capture dock remembers of the desk's add flow: the [request] it last applied and the
+ * chip it [seeded] (to take back if the user never touched it).
+ */
+data class CaptureSeed(
+    val request: CaptureRequest? = null,
+    val seeded: ItemCreateReminderPreset? = null,
+)
+
+/** The dock's seed and draft after a capture-request change. */
+data class CaptureSeedResult(val seed: CaptureSeed, val draft: TaskDraft)
+
+/**
+ * Applies the desk's current capture [request] to [draft].
+ *
+ * - The same request again (a remount of the route while the flow is open) changes nothing, so a
+ *   chip the user changed in the open dock is not overwritten.
+ * - A new request (every flow start, even for the same day) seeds that day's chip.
+ * - Null (no desk flow) takes back a seed the user did not touch.
+ */
+fun CaptureSeed.onRequest(
+    request: CaptureRequest?,
+    draft: TaskDraft,
+    now: Instant = Clock.System.now(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): CaptureSeedResult {
+    if (request == this.request) return CaptureSeedResult(this, draft)
+    if (request == null) {
+        val restored = seeded?.let(draft::withoutSeed) ?: draft
+        return CaptureSeedResult(CaptureSeed(), restored)
+    }
+    return reseeded(request, draft, now, timeZone)
+}
+
+/**
+ * The next draft of the same open flow (after a Send): the flow's day chip again, re-resolved
+ * against the clock now. No flow — the draft as it is.
+ */
+fun CaptureSeed.reseed(
+    draft: TaskDraft,
+    now: Instant = Clock.System.now(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): CaptureSeedResult = request?.let { reseeded(it, draft, now, timeZone) } ?: CaptureSeedResult(this, draft)
+
+private fun reseeded(request: CaptureRequest, draft: TaskDraft, now: Instant, timeZone: TimeZone) =
+    CaptureSeedResult(
+        CaptureSeed(request, captureDayPreset(request.day, now, timeZone)),
+        draft.seededFor(request.day, now, timeZone),
+    )
+
 /**
  * The reminder to actually write on Send, resolved from the ACTIVE preset at this moment — or, with
  * no preset active, from the phrase Smart-Add recognised in the text ([TaskDraft.parsedToken]).

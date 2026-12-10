@@ -27,10 +27,20 @@ Sources of truth:
 ## Где остановились — 2026-12-10 (start the next session here)
 
 - **Milestone B is committed** as `35ae3b69`, and `origin/master` is merged as `bd9e602f`. Nothing is pushed.
-- **The R4 restyle of the desk tiles is done in the working tree, NOT committed** (iteration 22). Scope: widgets only, by the owner's word. Next:
-  1. The owner reviews the APK.
-  2. `/task-gate`.
-  3. The Glance launcher widgets (R4.5) go to `@android-platform-expert` together with the two launcher defects from iteration 21, only after the owner accepts the desk.
+- **The R4 restyle is committed** as `e4983709`. Scope: widgets only, by the owner's word.
+- **The device-config fixes on top of R4 are done in the working tree** (iterations 23–26):
+  - what they fix: the owner's phone report (375dp, density 460, fontScale 1.3), the emulator-pass defects, and two gate-review defects;
+  - the gate runs and the commit stay in the branch; nothing is pushed.
+- **Next:**
+  1. The owner reviews the APK on the Pixel 9.
+  2. **Inbox header redesign:** the owner picks a variant on the picker page (link in project memory). Spec: `docs/designs/inbox-header-2026-12-10/DESIGN_SPEC.md`. P0: at 0 credits, ⋮ is pushed off-screen. Then `@compose-expert` + `@feature-expert` implement it.
+  3. After the owner accepts the desk, the Glance launcher widgets (R4.5) go to `@android-platform-expert` together with the two launcher defects from iteration 21.
+- **Open owner questions:**
+  - Fix the paywall "%%" in master?
+  - The two one-off Today resizes.
+  - Edit-mode packing vs the resting desk.
+  - Back-to-root after creating a project.
+  - Auto-focus of the add-item input; it needs a `core/navigation` arg.
 - The history of 2026-12-07 follows; steps 1–2 of its list are closed.
 
 - Milestone B (2026-12-07) was gate-checked with mode full, verdict READY WITH WARNINGS (iterations 20–21).
@@ -418,5 +428,63 @@ Still open:
 - No matrix frame shows the Small reminder at 360dp in ru/hi.
 
 Outside the branch, found by the reviewer and confirmed by the compose-expert's render of `%%`: `paywall_save_percent` is "Save %1$d%%" in en/ru/hi. Compose Resources does not unescape `%%`, so the paywall badge likely reads "Save 50%%" in prod. Not fixed here; this is a separate task for `master`.
+
+### Итерация 24 — 2026-12-10 — owner installed R4 (`e4983709`) on the Pixel 9 and found the layout broken; compose-expert + feature-expert fixed the device-config defects → feature/home 1020 tests, only the known `CaptureDockShoulderTest` 2 red; assembleDebug + wasmJs compile OK
+
+The cause: the owner's phone runs display size 460dpi (physical 420), ~375dp wide, at fontScale 1.3. The matrix had 360/412dp and large fonts only at the stock density, so this combination was never rendered. The compose-expert added the device config as frames 61–71, rendered "before" frames matching the owner's screenshots, and then fixed:
+
+- Projects / Checklist Wide showed "N more" and zero rows. Root: `deskFitRowCount` reserved the overflow line first, so on a one-row tile at fontScale 1.3 (the owner's phone setting) nothing was left for a row. The new pure `deskFitRows` drops the line when it would take the last row.
+- The "ai 1/3" Progress tile had all its spare height in one band. The header, bar and fill name are now one centred group.
+- The empty Next reminder read "Next re…" and wrapped "+ Add reminder". `DeskQuietHeader` and `DeskFooterAction` are now measured: the icon drops only when that makes the text fit whole.
+- Edit Home drew the "Drop a small widget here" slots over the Morning brief and its "Fixed" chip. Root: `packDesk` returned `brief.holes + users.holes` while the brief is collapsed to one locked row in edit mode, so `DeskGrid` shifted those slots to negative rows. Edit mode now offers only the user grid's holes, and `DeskGrid` never draws a slot above `rowOffset` (red-first `DeskDerivationTest.editMode_dropSlotsAreOnlyTheUserGridsHoles`).
+- Sparse lists left big empty bands. The feature-expert added `DeskIntent.AddItemToChecklist(checklistId, fillId)`. It opens the list's or fill's own detail screen (v1 surface), or the capture dock for an Inbox-bound tile. The tiles now show "Add an item", an empty-list body and a progress strip.
+- Today with a single task left an ~83dp band. The brief's Today now renders Wide when it has exactly one candidate row, nothing recently done and no first-run hint. Only the rendered size changes; the stored Large and its placement are kept, so the tile menu and the resize guard still work. The owner chose to keep the "Add for today" shortcut as a round "+" in the Wide header (`desk_today_add`, same `AddItemFor` intent).
+
+The feature-expert fixed navigation. "Add for today" opened the Inbox in its transient mode, which only Back leaves, and the header toggle is hidden there, so the owner was stuck in the list. `HomeViewHolder.openTransientCapture` now ends the transient list when the capture dock closes (`captureDockOpen` comes from `App.kt`). `InboxScreen` no longer closes a just-requested dock on its first `Loading` frame. Red-first tests are in `HomeViewHolderTest` and `InboxAddTaskRowTest`. "Add reminder" goes through the same path.
+
+A mobile-tester emulator pass on the same config confirmed all five owner defects fixed. It also found a crash: ticking a row on a Checklist tile that then drops a row throws `IndexOutOfBoundsException` in the tile's row list (tested on a build before the "Add an item" and "+" rounds). It also found more defects: long-press on a tile header navigates, fs1.3 truncations, the Add-for-today item gets no date, Projects order, lost scroll position, edit vs desk packing mismatch, the gallery preview size, and navigation after creating a project. Both specialists are on them (iteration 25). The flows are `tests/device-flows/desk-reverify.sh` (PASS) and `desk-checklist-tile-tick.sh` (reproduces the crash).
+
+In parallel, the owner asked to rethink the Inbox header, where credits, the view switch and display options share one row. The design-expert wrote `docs/designs/inbox-header-2026-12-10/DESIGN_SPEC.md` with variants A, B and C. It found a P0: at 0 credits on 375dp at fontScale 1.3 (the owner's phone setting) the "Get More Credits" chip pushes ⋮ off-screen, so Rename and Delete project become unreachable. The variants went to the owner on a picker page, and the choice is pending.
+
+### Итерация 25 — 2026-12-10 — compose-expert + feature-expert fixed the emulator-pass defects; mobile-tester re-verified twice on the owner's config → feature/home 1048 tests, only the known `CaptureDockShoulderTest` 2 red; assembleDebug + wasmJs compile OK; APK installed on the owner's Pixel 9
+
+- **Crash on ticking a row.** Root: `DeskFitRows` composes rows with `subcompose(FitRowSlot(i)) { row(i) }`. When the list shrinks, the new lambda recomposes the slot past the new end before the layout drops it, so `lines[i]` throws `IndexOutOfBoundsException`. The slot now renders only while `i < liveCount`, read through `rememberUpdatedState`, the same way LazyLayout guards its item slots. Red-first tests: `DeskFitRowsShrinkTest`.
+- **Long-press on a tile header opened the list.** `detectDragGesturesAfterLongPress` does not consume the release. `Modifier.longPressSwallowsInnerClick()` now consumes it on the Initial pass when the finger did not move. Red-first: `DeskTileLongPressTest`.
+- **ANR on resizing the Projects tile from Large to Square in Edit Home.** It took two fixes; the root was confirmed on the emulator by logging measure passes.
+  - The first fix let only the lookahead pass decide the rows and made the approach pass reuse that decision. It is kept, because it closes a separate real failure: placing a slot that lookahead never measured. That case is pinned by `DeskFitRowsLookaheadTest`. It did not stop the ANR.
+  - The "new content lambda per measure pass" hypothesis was tested with a stable-lambda build and refuted: no recomposition, same loop.
+  - Real root: rows that no longer fit were queried for intrinsics but never measured. Each kept a pending lookahead remeasure that bounced back to `DeskFitRows`, so lookahead looped inside one `measureAndLayout`. Hidden rows are now measured and not placed.
+  - Robolectric does not reproduce this mechanism; the proof is the device run.
+- **Desk jumped about one grid row after any tick.** `briefTodayFitsWide` required `recentlyDone == null`, so ticking an item in any list turned the one-task brief Today from Wide to Large, and an hour later it turned back. Neither render needs the done row to choose the size, so that condition is gone. `briefToday_oneRowPlusRecentlyDone_staysLarge` pinned the defect itself and is now `briefToday_oneRowPlusRecentlyDone_staysWide_withoutTheDoneRow`. The red-first test is `briefToday_oneRow_tickInAnotherList_keepsTheDeskLayout`.
+- **Behaviour fixes:**
+  - "Add for today" / "tomorrow" seed the capture dock's day chip through `HomeViewHolder.captureDay` → `InboxIntent.OnCaptureDayChanged`, using the same presets as the Today and Calendar tabs. An untouched seed is cleared when the flow ends.
+  - The Projects tile ranks projects by most open, then most recent, with empty projects last (`rankProjects`).
+  - The desk keeps its scroll position: `onStart` re-emits the last data instead of `LOADING`, and `HomeTabRoute` holds the desk in a `SaveableStateProvider`.
+  - "Edit Home" from a tile menu reveals that tile.
+  - The gallery preview renders at the size the tile will get (`deskPreviewRenderSize`).
+- **UI:**
+  - fs1.3 truncations get two-line titles where there is room.
+  - `ProjectNameAndOpen` stacks the count under the name when side by side does not fit.
+  - Projects gets a "+ New project" row and centred rows.
+  - Week ahead Large in edit mode reaches the right edge.
+  - Tile containers are tagged `desk_tile_<kind>_<id>`.
+- **Not changed, owner decisions:**
+  - Edit-mode packing still differs from the resting desk, by design: at rest, user tiles fill holes beside the brief. Making them match would reverse `DeskPackerTest:34` and `DeskDerivationTest:189`.
+  - Back after creating a project or deleting a list lands on the v2 root. That is pre-existing `core/navigation` behaviour (`navigateToMainScreen(clearBackStack = true)`), not caused by this branch.
+  - Two remaining one-off Today resizes: the first tick ever drops the first-run hint, and ticking Today's only task brings back the empty body.
+- **Emulator** (density 460, fs1.3): `tests/device-flows/desk-checklist-tile-tick.sh` and `desk-reverify.sh` both PASS. Projects and Checklist resize Large↔Square with no ANR, and tile bounds are identical before and after a tick.
+
+### Итерация 26 — 2026-12-10 — gate diff review (2.3b) found 2 spec defects; feature-expert + compose-expert fixed both red-first → feature/home 1055 tests, only the known `CaptureDockShoulderTest` 2 red; wasmJs compile OK
+
+- **A repeat "+ Add for today" could open the dock without the Today chip.**
+  - Root: `InboxViewModel` deduped capture requests by day (`if (day == captureDay) return`). The end-of-flow `null` never reached it, because `HomeTabRoute` drops `InboxRoute` from composition in the same frame that `HomeViewHolder.closeTransientList()` clears the day. A second Today flow then looked like the first one still running.
+  - Fix: every desk start mints a `CaptureRequest(day, flowId)` in `HomeViewHolder`. The dock dedupes by request, not by day: pure `CaptureSeed.onRequest` / `reseed` in `create/TaskDraft.kt`. The intent changed: the old day-only intent (не проверено — removed in this iteration, so it is no longer in the code) became `InboxIntent.OnCaptureRequestChanged`.
+  - Red test: `TaskDraftTest.captureSeed_aRepeatFlowForTheSameDay_seedsAgain_evenIfTheEndWasNeverSeen`.
+- **Today Large/Square lost its way to hidden tasks.**
+  - Root: the shared `deskFitRows` rule "the N-more line never takes the last row" is safe only where the header opens the list (Projects, Checklist). Today's header was not clickable.
+  - Fix: the Today Large/Square header opens the day's list (`OpenOverflow`, tag `desk_today_header`), except when empty, in edit mode, or Wide.
+  - Restoring the line at the last row was rejected: that is the original "N more and zero rows" defect.
+  - Red test: `DeskTodayOverflowReachTest`.
+- Also: `DeskFitRows` now measures the "N more" probe without placing it, the same shape as the ANR root fix.
 
 ## Выводы

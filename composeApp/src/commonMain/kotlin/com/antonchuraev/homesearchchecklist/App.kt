@@ -2589,13 +2589,16 @@ fun App() {
                       // The first tab is the Inbox list OR the Home desk (Home Deck, FEATURE_SPEC §6).
                       // HomeTabRoute decides; on platforms without the desk it always shows this Inbox.
                       HomeTabRoute(
-                        onAddItem = {
+                        // The day the item is FOR travels through HomeTabRoute → `captureDay` below;
+                        // here the shell only raises its dock.
+                        onAddItem = { _ ->
                             v2ChatDockOpen = false
                             v2CreateDockOpen = true
                         },
+                        captureDockOpen = v2CreateDockOpen,
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
-                        inbox = { onShowDesk, transientList ->
+                        inbox = { onShowDesk, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the screen's own capture affordance (the shell's Compact "+"
@@ -2626,6 +2629,9 @@ fun App() {
                             // the set of surfaces is visible in one place.
                             creditsSource = CreditsChipSource.V2_INBOX,
                             onShowDesk = onShowDesk,
+                            // "+ Add for today / tomorrow" on the desk: the dock arrives with that
+                            // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
+                            captureRequest = captureRequest,
                         )
                         },
                       )

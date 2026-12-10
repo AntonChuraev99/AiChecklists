@@ -192,6 +192,26 @@ class DeskPackerTest {
         assertEquals(cells.size, cells.toSet().size, "no two tiles share a cell")
     }
 
+    // ── Gallery preview = what the desk will render (QA 2026-12-10 frames 15/16) ──────────
+
+    @Test
+    fun previewRenderSize_smallAtLargeDensity_isWide() {
+        val desk = listOf(p(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0))
+
+        assertEquals(DeskTileSize.Wide, deskPreviewRenderSize(desk, DeskTileKind.NextReminder, DeskTileSize.Small, DeskDensity.Large))
+        assertEquals(DeskTileSize.Small, deskPreviewRenderSize(desk, DeskTileKind.NextReminder, DeskTileSize.Small, DeskDensity.Regular))
+    }
+
+    /** At Huge an unpaired Square renders Large — whether the new one is unpaired depends on the desk. */
+    @Test
+    fun previewRenderSize_hugeSquare_dependsOnTheSquaresAlreadyOnTheDesk() {
+        val none = listOf(p(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0))
+        val one = none + p(2, DeskTileKind.Progress, DeskTileSize.Square, order = 1)
+
+        assertEquals(DeskTileSize.Large, deskPreviewRenderSize(none, DeskTileKind.QuickCapture, DeskTileSize.Square, DeskDensity.Huge))
+        assertEquals(DeskTileSize.Square, deskPreviewRenderSize(one, DeskTileKind.QuickCapture, DeskTileSize.Square, DeskDensity.Huge))
+    }
+
     private fun p(id: Long, kind: DeskTileKind, size: DeskTileSize, order: Int = 0, brief: Int? = null) =
         DeskPlacement(id = id, kind = kind, size = size, order = brief ?: order, briefSlot = brief)
 

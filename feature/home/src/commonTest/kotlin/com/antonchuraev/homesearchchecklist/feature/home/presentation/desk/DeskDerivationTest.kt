@@ -95,6 +95,101 @@ class DeskDerivationTest {
         assertEquals(false, view.today().showFirstRunHint, "no circle to tick → no hint")
     }
 
+    // ── The brief's Today is sized by its content (owner's device, 375dp × 1.3) ──
+
+    private val briefDesk = listOf(
+        tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+        tile(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 1),
+        tile(10, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 3),
+        tile(11, DeskTileKind.Projects, DeskTileSize.Small, order = 4),
+    )
+
+    /** One row and nothing recently done: Large left an ~83dp empty band → the brief renders it Wide. */
+    @Test
+    fun briefToday_oneRowNothingRecentlyDone_rendersWide_storedSizeKept() {
+        val view = build(items = listOf(item("collect", at(15, 0))), placements = briefDesk, now = at(10, 0))
+
+        val today = view.pack.tiles.first { it.placement.id == 1L }
+        assertEquals(DeskTileSize.Wide, today.renderSize)
+        assertEquals(DeskCellRect(0, 0, 4, 1), today.cells)
+        assertEquals(DeskTileSize.Large, today.placement.size, "the stored size the menu and resize guard read")
+        assertEquals(listOf("collect"), view.today().rows.map { it.task.item.text })
+        assertEquals(DeskCellRect(0, 1, 2, 1), view.pack.cellsOf(3), "the brief's Small moves up under Today")
+        assertEquals(DeskCellRect(0, 2, 4, 1), view.pack.cellsOf(10))
+        assertEquals(DeskCellRect(2, 1, 2, 1), view.pack.cellsOf(11), "first-fit closes the hole beside the Small")
+        assertEquals(emptyList(), view.pack.holes)
+    }
+
+    @Test
+    fun briefToday_threeRows_staysLarge() {
+        val items = listOf(item("a", at(12, 0)), item("b", at(13, 0)), item("c", at(14, 0)))
+
+        val view = build(items = items, placements = briefDesk, now = at(10, 0))
+
+        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
+    }
+
+    /**
+     * Was `briefToday_oneRowPlusRecentlyDone_staysLarge` (2026-12-10): the recently-done row is
+     * optional in both renders, so it no longer sizes the tile — it reflowed the desk on every tick.
+     * Wide has no free row for it, so the struck row is simply not drawn there.
+     */
+    @Test
+    fun briefToday_oneRowPlusRecentlyDone_staysWide_withoutTheDoneRow() {
+        val done = DeskTask(item("done", null).withChecked(true, at(9, 50)), checklistId = 1, listTitle = INBOX, fillId = INBOX_FILL_ID)
+
+        val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), completed = listOf(done))
+
+        assertEquals(DeskTileSize.Wide, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
+        assertEquals(listOf("a"), view.today().rows.map { it.task.item.text })
+        assertNull(view.today().recentlyDone, "Wide's only row is the task")
+    }
+
+    /**
+     * Emulator QA 2026-12-10 (frames desk-qa2 a1/a2): Today had one task; ticking a row on a Checklist
+     * tile further down made that item "recently done", Today flipped Wide → Large and every tile under
+     * it moved down one grid row. A tick elsewhere must not reflow the desk.
+     */
+    @Test
+    fun briefToday_oneRow_tickInAnotherList_keepsTheDeskLayout() {
+        val items = listOf(item("QA dated", at(15, 0)))
+        val ticked = DeskTask(item("milk", null).withChecked(true, at(9, 59)), checklistId = 2, listTitle = "Groceries", fillId = 20)
+
+        val before = build(items = items, placements = briefDesk, now = at(10, 0))
+        val after = build(items = items, placements = briefDesk, now = at(10, 0), completed = listOf(ticked))
+
+        assertEquals(DeskTileSize.Wide, after.pack.tiles.first { it.placement.id == 1L }.renderSize, "Today render size after the tick")
+        assertEquals(before.pack.tiles.map { it.placement.id to it.cells }, after.pack.tiles.map { it.placement.id to it.cells })
+    }
+
+    @Test
+    fun briefToday_noRows_staysLarge_itsEmptyBodyFillsTheTile() {
+        val view = build(placements = briefDesk, now = at(10, 0))
+
+        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
+    }
+
+    @Test
+    fun briefToday_oneRow_firstRunHint_staysLarge() {
+        val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), firstTickDone = false)
+
+        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
+    }
+
+    @Test
+    fun userPlacedToday_oneRow_isNotResized() {
+        val view = build(items = listOf(item("a", at(12, 0))), placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, order = 0)), now = at(10, 0))
+
+        assertEquals(DeskTileSize.Large, view.pack.tiles.single().renderSize)
+    }
+
+    @Test
+    fun editMode_briefTodayKeepsItsStoredSize() {
+        val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), editing = true)
+
+        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
+    }
+
     // ── Edit mode packs the user's tiles on their own (emulator frame 04a) ───
 
     /**
@@ -119,6 +214,36 @@ class DeskDerivationTest {
         val briefBottom = editing.pack.tiles.filter { it.placement.briefSlot != null }.maxOf { it.cells.row + it.cells.rows }
         assertEquals(DeskCellRect(0, briefBottom, 2, 1), editing.pack.cellsOf(10), "left column, first row under the brief")
         assertEquals(DeskCellRect(0, briefBottom + 1, 4, 1), editing.pack.cellsOf(11))
+    }
+
+    /**
+     * Owner's device, Edit Home while dragging: the brief collapses into one locked row, so the free
+     * cells beside the brief's Square no longer exist — yet they were offered as "Drop a small widget
+     * here" slots, drawn over the brief row. Drop slots are the user grid's holes only.
+     */
+    @Test
+    fun editMode_dropSlotsAreOnlyTheUserGridsHoles() {
+        val placements = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+            tile(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 1),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 2),
+            tile(10, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 3),
+            tile(11, DeskTileKind.Projects, DeskTileSize.Small, order = 4),
+        )
+
+        val editing = build(placements = placements, now = at(10, 0), editing = true)
+
+        val briefBottom = editing.pack.tiles.filter { it.placement.briefSlot != null }.maxOf { it.cells.row + it.cells.rows }
+        assertEquals(
+            emptyList(),
+            editing.pack.holes.filter { it.cells.row < briefBottom },
+            "no drop slot in the collapsed brief's rows",
+        )
+        assertEquals(
+            listOf(DeskHole(DeskCellRect(2, briefBottom + 1, 2, 1))),
+            editing.pack.holes,
+            "the hole beside the user's Small stays",
+        )
     }
 
     @Test
@@ -385,6 +510,30 @@ class DeskDerivationTest {
         assertEquals(listOf(DeskProjectSummary(5, "Trip", 1)), data.top)
     }
 
+    /**
+     * QA 2026-12-10 frame 60: two empty projects were listed first and the one with 5 open items hid
+     * behind "2 more projects". Most open first, then the most recently touched, empty ones last.
+     */
+    @Test
+    fun projects_mostOpenFirst_thenMostRecent_emptyLast() {
+        val open = { n: Int -> (0 until n).map { item("o$it", null) } }
+        val view = build(
+            lists = listOf(
+                inbox(emptyList()),
+                list(2, "Empty old", emptyList(), updatedAt = 1),
+                list(3, "Empty new", emptyList(), updatedAt = 9),
+                list(4, "Five", open(5), updatedAt = 1),
+                list(5, "Two old", open(2), updatedAt = 1),
+                list(6, "Two new", open(2), updatedAt = 5),
+            ),
+            placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Small)),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data)
+        assertEquals(listOf("Five", "Two new", "Two old", "Empty new", "Empty old"), data.top.map { it.name })
+    }
+
     @Test
     fun todayRows_carryTheirFillId_soATickReachesTheRightFill() {
         val view = build(items = listOf(item("a", at(12, 0))), placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)), now = at(10, 0))
@@ -440,9 +589,9 @@ class DeskDerivationTest {
         ChecklistFill(id = INBOX_FILL_ID, checklistId = 1, name = "default", isDefault = true, items = items),
     )
 
-    private fun list(id: Long, name: String, items: List<ChecklistFillItem>) = DeskListData(
-        Checklist(id = id, name = name, items = emptyList(), updatedAt = 1),
-        ChecklistFill(id = id * 10, checklistId = id, name = "default", isDefault = true, items = items, updatedAt = 1),
+    private fun list(id: Long, name: String, items: List<ChecklistFillItem>, updatedAt: Long = 1) = DeskListData(
+        Checklist(id = id, name = name, items = emptyList(), updatedAt = updatedAt),
+        ChecklistFill(id = id * 10, checklistId = id, name = "default", isDefault = true, items = items, updatedAt = updatedAt),
     )
 
     private fun tile(

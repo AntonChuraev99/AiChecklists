@@ -78,7 +78,9 @@ internal fun DeskGrid(
     Layout(
         modifier = modifier,
         content = {
-            hints.forEach { hole ->
+            // A hole above the first drawn row lies in rows this grid does not show (the brief collapsed
+            // in edit mode): shifted, it would land over whatever sits above the grid.
+            hints.filter { it.cells.row >= rowOffset }.forEach { hole ->
                 DeskHintSlot(hole.cells.cols >= DESK_GRID_COLUMNS, Modifier.then(GridSlot(hole.cells.shift(), SlotRole.Cell)))
             }
             if (ghost != null) DeskGhostSlot(Modifier.then(GridSlot(ghost.shift(), SlotRole.Cell)))

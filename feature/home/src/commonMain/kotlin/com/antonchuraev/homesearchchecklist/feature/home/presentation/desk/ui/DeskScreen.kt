@@ -55,6 +55,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -458,7 +461,7 @@ fun DeskContent(
                     },
                     onEditHome = {
                         onLocalChange(local.copy(menuTileId = null))
-                        onIntent(DeskIntent.EnterEdit(DeskEditEntry.TileMenu))
+                        onIntent(DeskIntent.EnterEdit(DeskEditEntry.TileMenu, placement.id))
                     },
                     onRemove = {
                         onLocalChange(local.copy(menuTileId = null))
@@ -481,6 +484,7 @@ fun DeskContent(
                         presets = presets,
                         previewContent = { kind -> content.previewContentFor(kind) },
                         env = env,
+                        visible = content.pack.tiles.map { it.placement },
                         onSelectKind = { onLocalChange(local.copy(galleryKind = it, gallerySize = it.defaultSize)) },
                         onSelectSize = { onLocalChange(local.copy(gallerySize = it)) },
                         onAdd = {
@@ -626,7 +630,9 @@ private fun DeskBody(
                             else -> Modifier
                         },
                     )
+                    .testTag(deskTileTag(placement.kind, id))
                     .semantics { customActions = a11yActions }
+                    .longPressSwallowsInnerClick()
                     .pointerInput(id, canMove) {
                         val slop = 8.dp.toPx()
                         var total = Offset.Zero
@@ -698,6 +704,40 @@ private fun DeskBody(
                         Icon(Icons.Outlined.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * A long press on a tile opens its menu and nothing else. The tile's header, rows and buttons are
+ * `clickable` children: they see the release first (the Main pass runs child → parent), so a press held
+ * past the long-press timeout and released in place fired their click too — the header opened the list
+ * or the Projects tab under the menu (emulator QA, 2026-12-10). Watching in the Initial pass, before any
+ * child, this consumes that release, and only that one: a press that moved past the touch slop is a
+ * drag, whose release the tile's drag detector must still see to drop the tile.
+ */
+private fun Modifier.longPressSwallowsInnerClick(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val slop = viewConfiguration.touchSlop
+        val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed || (change.position - down.position).getDistance() > slop) break
+            }
+            true
+        }
+        if (released != null) return@awaitEachGesture
+        // Held past the timeout: the menu is open. Swallow the in-place release.
+        var moved = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if ((change.position - down.position).getDistance() > slop) moved = true
+            if (!change.pressed) {
+                if (!moved) change.consume()
+                break
             }
         }
     }
@@ -844,7 +884,10 @@ internal fun DeskTileKind.tagName(): String =
     name.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
 
 /** `desk_tile_<kind>_<tileId>_options` — per instance; select by the `desk_tile_<kind>_` prefix when the id is unknown. */
-internal fun deskTileOptionsTag(kind: DeskTileKind, tileId: Long): String = "desk_tile_${kind.tagName()}_${tileId}_options"
+internal fun deskTileOptionsTag(kind: DeskTileKind, tileId: Long): String = "${deskTileTag(kind, tileId)}_options"
+
+/** The tile container itself (long-press target of device flows): `desk_tile_<kind>_<id>`. */
+internal fun deskTileTag(kind: DeskTileKind, tileId: Long): String = "desk_tile_${kind.tagName()}_$tileId"
 
 /**
  * The scroll that brings `[top, bottom]` into the visible band `[visibleTop, visibleBottom]` (all in

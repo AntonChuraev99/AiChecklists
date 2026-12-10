@@ -51,6 +51,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskC
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskPreviewRenderSize
+import androidx.compose.ui.platform.LocalDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
@@ -83,7 +85,10 @@ internal fun DeskGalleryContent(
     onPreset: (DeskPresetUi) -> Unit,
     onSeeAllPresets: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The desk's packed placements: the preview shows the size the new tile will RENDER at there. */
+    visible: List<DeskPlacement> = emptyList(),
 ) {
+    val density = DeskDensity.of(LocalDensity.current.fontScale)
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(
             stringResource(Res.string.desk_gallery_title),
@@ -106,7 +111,10 @@ internal fun DeskGalleryContent(
                         Text(kind.label(), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(kind.galleryDescriptionRes()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(12.dp))
-                        DeskTilePreviewWell(kind, selectedSize, previewContent(kind), env)
+                        // The size chip stays what the user picked; the preview is what the desk will
+                        // draw — a Small reminder at 1.3× lands full-width (QA 2026-12-10, frames 15/16).
+                        val renderSize = deskPreviewRenderSize(visible, kind, selectedSize, density)
+                        DeskTilePreviewWell(kind, selectedSize, previewContent(kind), env, renderSize = renderSize)
                         Spacer(Modifier.height(12.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             kind.sizes.forEach { size ->
@@ -182,11 +190,13 @@ internal fun DeskTilePreviewWell(
     env: DeskTileEnv,
     modifier: Modifier = Modifier,
     wellColor: androidx.compose.ui.graphics.Color = AppSurface.recessed(),
+    /** The size the packer will draw [size] at (density promotion); the box and the tile follow it. */
+    renderSize: DeskTileSize = size,
 ) {
     val colW: Dp = 76.dp
     val unit = deskRowUnit(DeskDensity.Regular)
-    val tileW = colW * size.cols + DeskGutter * (size.cols - 1)
-    val tileH = unit * size.rows + DeskGutter * (size.rows - 1)
+    val tileW = colW * renderSize.cols + DeskGutter * (renderSize.cols - 1)
+    val tileH = unit * renderSize.rows + DeskGutter * (renderSize.rows - 1)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -211,8 +221,8 @@ internal fun DeskTilePreviewWell(
                 DeskTile(
                     packed = DeskPackedTile(
                         placement = DeskPlacement(id = PREVIEW_TILE_ID, kind = kind, size = size, order = 0),
-                        renderSize = size,
-                        cells = DeskCellRect(0, 0, size.cols, size.rows),
+                        renderSize = renderSize,
+                        cells = DeskCellRect(0, 0, renderSize.cols, renderSize.rows),
                     ),
                     content = content,
                     env = env,

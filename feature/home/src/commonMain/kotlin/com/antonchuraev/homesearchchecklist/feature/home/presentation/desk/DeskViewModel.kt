@@ -239,8 +239,15 @@ class DeskViewModel(
             }
     }
 
+    /**
+     * The last data the desk rendered. A return after the 5 s sharing window restarts the upstream;
+     * starting it from LOADING again collapsed the desk to its header for a frame, which clamped the
+     * restored scroll to 0 (QA 2026-12-10 frame 40). It starts from what was on screen instead.
+     */
+    private var lastData: Data? = null
+
     override val screenState: StateFlow<DeskScreenState> = combine(
-        dataFlow.onStart { emit(LOADING) },
+        dataFlow.onEach { if (it != null) lastData = it }.onStart { emit(lastData ?: LOADING) },
         _now,
         _density,
         combine(_ui, itemSheetUiFlow) { ui, sheetUi -> ui to sheetUi },
@@ -371,6 +378,7 @@ class DeskViewModel(
             is DeskIntent.OpenChecklist -> emit(DeskSideEffect.OpenChecklist(intent.checklistId, intent.fillId))
             DeskIntent.OpenItemSheetList -> openItemSheetList()
             is DeskIntent.StartNewRound -> startNewRound(intent.checklistId)
+            is DeskIntent.AddItemToChecklist -> addItemToChecklist(intent.checklistId, intent.fillId)
             is DeskIntent.OpenExample -> materialize(intent.tileId, ExampleTouch.Open)
             is DeskIntent.ToggleExampleItem ->
                 materialize(intent.tileId, ExampleTouch.Tick(intent.templateItemId, intent.checked))
@@ -384,7 +392,7 @@ class DeskViewModel(
                 emit(intent.checklistId?.let { DeskSideEffect.OpenChecklist(it, null) } ?: DeskSideEffect.OpenProjects)
             DeskIntent.NewProject -> emit(DeskSideEffect.OpenNewProject)
 
-            is DeskIntent.EnterEdit -> enterEdit(intent.entry)
+            is DeskIntent.EnterEdit -> enterEdit(intent.entry, intent.tileId)
             DeskIntent.ExitEdit -> exitEdit()
             is DeskIntent.SelectTile -> {
                 _ui.update { ui -> ui.copy(editMode = ui.editMode?.copy(selectedTileId = intent.tileId)) }
@@ -586,6 +594,26 @@ class DeskViewModel(
         )
         homeView.openTransientList()
         emit(DeskSideEffect.OpenInbox(if (day == DeskHeroDay.Today) DeskInboxTarget.Today else DeskInboxTarget.Upcoming))
+    }
+
+    /**
+     * "Add an item" on a real list's tile: the list's own v1 screen takes the item (its add-task input),
+     * same rule as [openItemSheetList] — the default fill opens the list's detail, any other fill its own
+     * fill screen. A plain push over the desk: BACK pops straight to it, the transient Inbox is not involved.
+     *
+     * The system Inbox has no detail screen (same rule as the sheet's "Open list"): its add path is the
+     * shell's capture dock, which writes into the Inbox — the same route as "+ Add for today", but
+     * WITHOUT a day: the user asked to put an item in a list, not to schedule it, and a pre-selected
+     * "Tonight" would arm an alarm they never asked for (QA 2026-12-10).
+     */
+    private fun addItemToChecklist(checklistId: Long, fillId: Long?) {
+        val list = latestLists.firstOrNull { it.checklist.id == checklistId }
+        if (list?.checklist?.isInbox == true) {
+            emit(DeskSideEffect.OpenAddItem(day = null))
+            return
+        }
+        val isDefaultFill = fillId == null || list?.defaultFill?.id == fillId
+        emit(DeskSideEffect.OpenChecklist(checklistId, fillId.takeUnless { isDefaultFill }))
     }
 
     private fun startNewRound(checklistId: Long) {
@@ -810,12 +838,17 @@ class DeskViewModel(
 
     // ─── Edit mode + ops ────────────────────────────────────────────────────
 
-    private fun enterEdit(entry: DeskEditEntry) {
+    /**
+     * @param tileId the tile whose menu opened Edit Home: the edit grid repacks without the brief, so
+     *   the old scroll offset points somewhere else — the reveal brings that tile back into view (the
+     *   Screen's revealTileId effect, the same one "Widget added" uses).
+     */
+    private fun enterEdit(entry: DeskEditEntry, tileId: Long? = null) {
         if (_ui.value.editMode != null) return
         editOpCount = 0
         // The edit grid packs without the brief: a ghost from the resting pack would sit in the wrong rows.
         ghostJob?.cancel()
-        _ui.update { it.copy(editMode = DeskEditMode(entry), ghost = null) }
+        _ui.update { it.copy(editMode = DeskEditMode(entry), ghost = null, revealTileId = tileId ?: it.revealTileId) }
         saveEditMode()
         analytics.event(AnalyticsEvents.Desk.EDIT_ENTERED, mapOf(AnalyticsEvents.Desk.PARAM_ENTRY to entry.name.lowercase()))
     }
@@ -823,7 +856,8 @@ class DeskViewModel(
     private fun exitEdit() {
         if (_ui.value.editMode == null) return
         ghostJob?.cancel()
-        _ui.update { it.copy(editMode = null, ghost = null) }
+        // The reveal of an edit entry ends with it; the next entry from the same tile must reveal again.
+        _ui.update { it.copy(editMode = null, ghost = null, revealTileId = null) }
         saveEditMode()
         analytics.event(AnalyticsEvents.Desk.EDIT_EXITED, mapOf(AnalyticsEvents.Desk.PARAM_OP_COUNT to editOpCount))
     }

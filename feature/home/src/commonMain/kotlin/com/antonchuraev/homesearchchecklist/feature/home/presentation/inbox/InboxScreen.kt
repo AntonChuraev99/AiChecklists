@@ -355,8 +355,14 @@ fun InboxScreen(
     //
     // Reported to the HOST rather than patched locally: the host owns the flag, and it is the same
     // channel the dismiss gestures use, so the shell's chrome comes back through exactly one path.
-    LaunchedEffect(createDockOpen, captureDockRenders) {
-        if (createDockOpen && !captureDockRenders) onCreateDockDismiss()
+    //
+    // Except on Loading: it is on its way to a page, not a dead end. The desk's "+ Add for today"
+    // raises this dock as the Inbox composes (first visit, or a re-subscribe after WhileSubscribed
+    // stopped), so the first frame IS Loading — dropping the flag there killed the dock before it
+    // drew (owner report 2026-12-10). The flag waits; Error and an empty pager still close it.
+    val awaitingPage = state is InboxScreenState.Loading
+    LaunchedEffect(createDockOpen, captureDockRenders, awaitingPage) {
+        if (createDockOpen && !captureDockRenders && !awaitingPage) onCreateDockDismiss()
     }
 
     // The planner belongs to an OPEN dock, and the dock closes through half a dozen paths (BACK, a

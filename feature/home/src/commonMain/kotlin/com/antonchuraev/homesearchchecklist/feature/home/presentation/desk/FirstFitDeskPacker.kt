@@ -17,6 +17,36 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
  *
  * Pure: no clock, no randomness — same input, same output.
  */
+/**
+ * The size a tile of [kind] added at [size] will RENDER at on this desk — what the widget gallery must
+ * preview. The packer's density rules decide it, and one of them (the Huge orphan Square) depends on
+ * the Squares already placed, so the answer is read off a real pack with the new tile appended last,
+ * where Add puts it. QA 2026-12-10 frames 15/16: a "Small" Next reminder previewed half-width and
+ * landed full-width at fontScale 1.3.
+ *
+ * @param visible the placements currently packed (`DeskScreenState.Content.pack.tiles[*].placement`).
+ */
+fun deskPreviewRenderSize(
+    visible: List<DeskPlacement>,
+    kind: DeskTileKind,
+    size: DeskTileSize,
+    density: DeskDensity,
+    packer: DeskPacker = FirstFitDeskPacker,
+): DeskTileSize {
+    val legal = if (size in kind.sizes) size else kind.defaultSize
+    val candidate = DeskPlacement(
+        id = PREVIEW_TILE_ID,
+        kind = kind,
+        size = legal,
+        order = (visible.maxOfOrNull { it.order } ?: -1) + 1,
+    )
+    return packer.pack(DeskPackInput(visible + candidate, density))
+        .tiles.first { it.placement.id == PREVIEW_TILE_ID }.renderSize
+}
+
+/** Never a stored id (Room ids are positive). */
+private const val PREVIEW_TILE_ID = -1L
+
 object FirstFitDeskPacker : DeskPacker {
 
     override fun pack(input: DeskPackInput): DeskPackResult {
