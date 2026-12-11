@@ -426,14 +426,22 @@ private fun V2ShellCompactBar(
     overlayContent: (@Composable () -> Unit)?,
     content: @Composable (DrawerState?) -> Unit,
 ) {
-    val items = listOf(
-        inboxNavBarItem(stringResource(Res.string.nav_tab_inbox)),
-        // Reuses the existing calendar label — a v2-specific duplicate key would drift in
-        // translation against the control arm's drawer item for the same destination.
-        calendarNavBarItem(stringResource(Res.string.calendar_nav_label)),
-        projectsNavBarItem(stringResource(Res.string.nav_tab_projects)),
-        overviewNavBarItem(stringResource(Res.string.nav_tab_overview)),
-    )
+    val inboxLabel = stringResource(Res.string.nav_tab_inbox)
+    // Reuses the existing calendar label — a v2-specific duplicate key would drift in
+    // translation against the control arm's drawer item for the same destination.
+    val calendarLabel = stringResource(Res.string.calendar_nav_label)
+    val projectsLabel = stringResource(Res.string.nav_tab_projects)
+    val overviewLabel = stringResource(Res.string.nav_tab_overview)
+    // PERF: remembered on the labels, so a tab switch (which recomposes this bar for the new
+    // selectedTab) hands V2SplitNavigationBar the SAME list instance instead of a fresh one.
+    val items = remember(inboxLabel, calendarLabel, projectsLabel, overviewLabel) {
+        listOf(
+            inboxNavBarItem(inboxLabel),
+            calendarNavBarItem(calendarLabel),
+            projectsNavBarItem(projectsLabel),
+            overviewNavBarItem(overviewLabel),
+        )
+    }
     // The VISIBLE label is the accessible name (owner decision 2026-10-16: "Ask Gisti or add a
     // task"). A contentDescription that differs from what is on screen breaks voice control
     // ("tap Ask Gisti or add a task" would find nothing), so the old "Ask Gisti" string stays on the
