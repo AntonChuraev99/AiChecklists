@@ -18,13 +18,10 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlin.time.Clock
 
 /**
  * Ktor implementation of [ChatAgentApiService].
@@ -104,18 +101,9 @@ internal class ChatAgentApiServiceImpl(
                     // drops the key when absent, keeping the legacy path byte-identical.
                     requestId = requestId,
                     transcript = transcript.map { it.toDto() },
-                    locale = locale.toApiString(),
-                    timezoneOffsetMinutes = currentTimezoneOffsetMinutes(),
-                    checklistsSummary = checklistsSummary.map { ctx ->
-                        ChecklistSummaryDto(
-                            name = ctx.name,
-                            totalItems = ctx.totalItems,
-                            doneItems = ctx.doneItems,
-                            recentItems = ctx.recentItems.map {
-                                ChecklistItemSummaryDto(text = it.text, checked = it.checked, position = it.position)
-                            },
-                        )
-                    },
+                    locale = AgentContextWire.locale(locale),
+                    timezoneOffsetMinutes = AgentContextWire.timezoneOffsetMinutes(),
+                    checklistsSummary = AgentContextWire.checklistsSummary(checklistsSummary),
                     // Only send the context object when a checklist is actually focused.
                     // explicitNulls=false drops the field entirely when null, so the server
                     // sees no `context_checklist` key (treated as "home screen, no focus").
@@ -452,25 +440,6 @@ internal class ChatAgentApiServiceImpl(
     )
 
     @Serializable
-    private data class ChecklistSummaryDto(
-        val name: String,
-        @SerialName("totalItems") val totalItems: Int,
-        @SerialName("doneItems") val doneItems: Int,
-        // Bounded tail-of-list slice of recent item text — lets Layer 3 answer
-        // "what did I add recently / find the task about X". Omitted when empty
-        // (explicitNulls=false drops it; the server treats absent as no recent items).
-        @SerialName("recentItems") val recentItems: List<ChecklistItemSummaryDto> = emptyList(),
-    )
-
-    @Serializable
-    private data class ChecklistItemSummaryDto(
-        val text: String,
-        val checked: Boolean,
-        // 0-based list index — recency proxy (no per-item timestamp in the domain model).
-        val position: Int,
-    )
-
-    @Serializable
     private data class AgentResponseDto(
         val success: Boolean = false,
         val type: String? = null,
@@ -501,21 +470,4 @@ internal class ChatAgentApiServiceImpl(
         val success: Boolean = false,
         val error: String? = null,
     )
-
-    // ─── Helpers ──────────────────────────────────────────────────────────────
-
-    private fun ChatLocale.toApiString(): String = when (this) {
-        ChatLocale.Ru -> "ru"
-        ChatLocale.En -> "en"
-    }
-
-    /**
-     * Current device's timezone offset from UTC, in minutes.
-     * Mirrors [ChatCompletionApiServiceImpl.currentTimezoneOffsetMinutes].
-     */
-    private fun currentTimezoneOffsetMinutes(): Int {
-        val now = Clock.System.now()
-        val offsetSeconds = now.offsetIn(TimeZone.currentSystemDefault()).totalSeconds
-        return offsetSeconds / 60
-    }
 }

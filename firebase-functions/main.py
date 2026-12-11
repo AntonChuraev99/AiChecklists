@@ -3719,6 +3719,79 @@ CHAT_AGENT_TOOLS = _build_chat_agent_tools(include_options=False)
 CHAT_AGENT_TOOLS_WITH_OPTIONS = _build_chat_agent_tools(include_options=True)
 
 
+def _schema_to_json(schema) -> dict:
+    """A types.Schema as a plain OpenAPI-style JSON schema dict (lowercase type names).
+
+    Dumped by the SDK model itself (every field it carries, None-fields dropped), so a field
+    added to a declaration in _build_chat_agent_tools reaches the Live client without a second
+    hand-written copy here. Only the enum-valued `type` is rewritten: "OBJECT" -> "object".
+    """
+    if schema is None:
+        return {"type": "object", "properties": {}}
+
+    def lower_types(node):
+        if isinstance(node, dict):
+            return {
+                k: (v.lower() if k == "type" and isinstance(v, str) else lower_types(v))
+                for k, v in node.items()
+            }
+        if isinstance(node, list):
+            return [lower_types(v) for v in node]
+        return node
+
+    return lower_types(schema.model_dump(mode="json", exclude_none=True))
+
+
+def _chat_agent_tools_as_json(tools) -> list:
+    """Function declarations of a chat_agent tool set as [{name, description, parameters}].
+
+    present_options is skipped even if a caller passes the options variant: it is a
+    server-terminal chip tool that only the text chat can render.
+    """
+    out = []
+    for tool in tools:
+        for fd in tool.function_declarations or []:
+            if fd.name == "present_options":
+                continue
+            out.append({
+                "name": fd.name,
+                "description": fd.description or "",
+                "parameters": _schema_to_json(fd.parameters),
+            })
+    return out
+
+
+# The tools a Gemini Live voice call declares: the chat_agent base set (no present_options),
+# executed client-side by the same ToolCallDispatcher. Static, so built once.
+VOICE_LIVE_TOOLS = _chat_agent_tools_as_json(CHAT_AGENT_TOOLS)
+
+
+def _build_chat_agent_system_instruction(
+    *,
+    locale: str,
+    tz_offset_minutes: int,
+    checklists_raw: list,
+    checklists_summary_text: str,
+    context_block: str,
+    response_language,
+    voice: bool,
+) -> str:
+    """The chat_agent system instruction — ONE builder for chat_agent turns and the Live block
+    of voice_session start, so the two engines of a voice call speak from the same prompt."""
+    features_block = FEATURE_CATALOG_RU if locale == "ru" else FEATURE_CATALOG_EN
+    system_instruction = CHAT_AGENT_SYSTEM_TEMPLATE.format(
+        locale=locale,
+        now_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        tz_offset=tz_offset_minutes,
+        checklists_count=min(len(checklists_raw), CHAT_AGENT_MAX_CHECKLISTS),
+        checklists_summary=checklists_summary_text,
+        context_block=context_block,
+        features=features_block,
+    )
+    system_instruction += _language_directive(response_language)
+    if voice:
+        system_instruction += _voice_directive()
+    return system_instruction
 
 
 SCREEN_SNAPSHOT_MAX_ITEMS = 20          # hard clamp; the client sends 15
@@ -4265,19 +4338,15 @@ def chat_agent(request: Request):
     else:
         context_block = "The user is on the home screen — no specific checklist is open."
 
-    features_block = FEATURE_CATALOG_RU if locale == "ru" else FEATURE_CATALOG_EN
-    system_instruction = CHAT_AGENT_SYSTEM_TEMPLATE.format(
+    system_instruction = _build_chat_agent_system_instruction(
         locale=locale,
-        now_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        tz_offset=tz_offset_minutes,
-        checklists_count=min(len(checklists_raw), CHAT_AGENT_MAX_CHECKLISTS),
-        checklists_summary=checklists_summary_text,
+        tz_offset_minutes=tz_offset_minutes,
+        checklists_raw=checklists_raw,
+        checklists_summary_text=checklists_summary_text,
         context_block=context_block,
-        features=features_block,
+        response_language=response_language,
+        voice=bool(voice_session_id),
     )
-    system_instruction += _language_directive(response_language)
-    if voice_session_id:
-        system_instruction += _voice_directive()
 
     # Capability gate: only clients that advertise `supports_options` can render type:"options",
     # so only they get the present_options tool. Absent/false → base tools (old-client safe).
@@ -4421,9 +4490,126 @@ def chat_agent(request: Request):
 #   voice_free_lifetime_seconds   default 300   — free: voice seconds for the life of the user
 #   voice_premium_daily_seconds   default 1200  — premium: voice seconds per UTC day
 #   voice_max_call_seconds        default 600   — one call, any plan
+#   voice_live_enabled            default False — offer the Gemini Live engine (`live` block of
+#                                                 start) to a client that sends live_capable=true
+#   voice_live_model              default VOICE_LIVE_DEFAULT_MODEL
+#   voice_live_location           default VOICE_LIVE_DEFAULT_LOCATION
+#   voice_live_voice              default unset — the model's own default voice
 #
 # Pure decisions (charge, quota, liveness, rate limit) live in voice_logic.py.
+#
+# Gemini Live: the client talks to the model itself (firebase-ai, Vertex backend) and runs the
+# model's tool calls through the same ToolCallDispatcher as chat. The server only decides whether
+# Live is offered and hands out its config; the minutes are counted by the same heartbeats, and a
+# client whose Live fails falls back to the cascade inside the SAME session.
 # ============================================================================
+
+# gemini-live-2.5-flash-native-audio retires on Vertex AI on 2026-12-13; its replacement is
+# gemini-3.8-live (GA). 3.8 Live is served only in the us / eu multi-regions, us-central1 and
+# asia-south1 — not europe-west1, and not `global` (the firebase-ai default) — so the location
+# moves with the model. Source: Vertex AI model-versions table + the 3.8 Live model page.
+VOICE_LIVE_DEFAULT_MODEL = "gemini-3.8-live"
+VOICE_LIVE_DEFAULT_LOCATION = "us-central1"
+# Allowlist, not a pattern (mirrors MODEL_OVERRIDE_ALLOWLIST): a typo or a retired model in
+# Firestore must not silently send every Live call into the cascade fallback. New model = a deploy.
+VOICE_LIVE_MODEL_ALLOWLIST = frozenset({VOICE_LIVE_DEFAULT_MODEL})
+# Config strings the client feeds straight into the Live SDK: an id-shaped value or the default.
+_VOICE_LIVE_LOCATION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+_VOICE_LIVE_VOICE_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def _voice_live_config(raw: dict) -> dict:
+    """Live flag + model / location / voice from the remote_config/current dict.
+
+    The flag defaults OFF and only an explicit truthy value turns it on (the inverse of the
+    kill switch, which defaults on). The model must be in VOICE_LIVE_MODEL_ALLOWLIST — anything
+    else (unknown, malformed, non-string) falls back to VOICE_LIVE_DEFAULT_MODEL. A malformed
+    location falls back to the default and a malformed voice to none — each with a warning,
+    never an error.
+    """
+    flag = raw.get("voice_live_enabled", False)
+    if not isinstance(flag, bool):
+        flag = str(flag).strip().lower() in ("true", "1", "yes", "on")
+
+    def pick(key, pattern, default):
+        value = raw.get(key)
+        if value is None:
+            return default
+        value = value.strip() if isinstance(value, str) else ""
+        if pattern.match(value):
+            return value
+        logger.warning("voice: remote_config %s is malformed — using the default", key)
+        return default
+
+    def pick_model():
+        value = raw.get("voice_live_model")
+        if value is None:
+            return VOICE_LIVE_DEFAULT_MODEL
+        value = value.strip() if isinstance(value, str) else ""
+        # Module global read at call time, so a test can monkeypatch the allowlist.
+        if value in VOICE_LIVE_MODEL_ALLOWLIST:
+            return value
+        logger.warning("voice: remote_config voice_live_model %r is not in the allowlist — "
+                       "using the default", value[:80])
+        return VOICE_LIVE_DEFAULT_MODEL
+
+    return {
+        "live_enabled": flag,
+        "live_model": pick_model(),
+        "live_location": pick("voice_live_location", _VOICE_LIVE_LOCATION_RE,
+                              VOICE_LIVE_DEFAULT_LOCATION),
+        "live_voice": pick("voice_live_voice", _VOICE_LIVE_VOICE_RE, None),
+    }
+
+
+def _voice_live_block(config: dict, data: dict) -> dict | None:
+    """The `live` block of a start: model, location, voice?, system_instruction, tools.
+
+    system_instruction is chat_agent's own prompt (same builder) in voice mode. It carries the
+    per-user context the start request brings — the same optional fields a chat_agent turn sends
+    (locale, timezone_offset_minutes, response_language, checklists_summary); a client that sends
+    none gets the defaults chat_agent would use (en, UTC, Auto language, no checklists, home
+    screen). The model grounds itself through read_checklist / find_items either way.
+
+    Returns None (and logs) when the instruction cannot be built — the caller then offers no
+    Live, and the client runs the cascade.
+    """
+    locale = data.get("locale")
+    locale = locale.strip().lower() if isinstance(locale, str) else "en"
+    if locale not in ("ru", "en"):
+        locale = "en"
+    try:
+        tz_offset_minutes = int(data.get("timezone_offset_minutes") or 0)
+    except (TypeError, ValueError):
+        tz_offset_minutes = 0
+    tz_offset_minutes = max(-720, min(840, tz_offset_minutes))
+    checklists_raw = data.get("checklists_summary")
+    if not isinstance(checklists_raw, list):
+        checklists_raw = []
+    try:
+        system_instruction = _build_chat_agent_system_instruction(
+            locale=locale,
+            tz_offset_minutes=tz_offset_minutes,
+            checklists_raw=checklists_raw,
+            checklists_summary_text=_format_checklists_summary(checklists_raw),
+            # The default (home-screen) block, from the builder chat_agent uses for screens.
+            context_block=_build_screen_context_block({}),
+            response_language=_normalise_response_language(data.get("response_language")),
+            voice=True,
+        )
+    except Exception as e:
+        logger.error("voice_session: live system instruction failed (%s) — offering cascade",
+                     type(e).__name__, exc_info=True)
+        return None
+    block = {
+        "model": config["live_model"],
+        "location": config["live_location"],
+        "system_instruction": system_instruction,
+        "tools": VOICE_LIVE_TOOLS,
+    }
+    if config.get("live_voice"):
+        block["voice"] = config["live_voice"]
+    return block
 
 
 def _voice_now() -> float:
@@ -4448,7 +4634,7 @@ def _voice_config() -> dict:
     enabled = raw.get("voice_call_enabled", True)
     if not isinstance(enabled, bool):
         enabled = str(enabled).strip().lower() not in ("false", "0", "no", "off")
-    return {"enabled": enabled, **voice_logic.normalise_limits(raw)}
+    return {"enabled": enabled, **voice_logic.normalise_limits(raw), **_voice_live_config(raw)}
 
 
 def _voice_session_ref(user_id: str, session_id: str):
@@ -4539,6 +4725,16 @@ def _voice_start(user_id: str, data: dict, config: dict):
                 "client_session_id must be 8-64 chars of [A-Za-z0-9_-]", 400
             )
 
+    live_capable = data.get("live_capable")
+    if live_capable is not None and not isinstance(live_capable, bool):
+        return create_error_response("live_capable must be a boolean", 400)
+    # Built before the transaction (pure, no I/O): a block that cannot be built means no Live,
+    # so the session never records an offer the response did not carry.
+    live_block = (
+        _voice_live_block(config, data)
+        if config["live_enabled"] and live_capable is True else None
+    )
+
     session_ref = _voice_session_ref(user_id, session_id)
     usage_ref = _voice_usage_ref(user_id)
     max_call = config["max_call"]
@@ -4567,6 +4763,8 @@ def _voice_start(user_id: str, data: dict, config: dict):
             "charged_seconds": 0,
             "turns": 0,
             "turn_times": [],
+            # The engine decision of this call, made once: a retried start answers the same.
+            "live_offered": live_block is not None,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         transaction.set(session_ref, doc)
@@ -4583,14 +4781,27 @@ def _voice_start(user_id: str, data: dict, config: dict):
         return _voice_error_response(
             "voice_session_closed", 409, reason=session.get("end_reason") or "closed"
         )
-    return create_success_response({
+    # Live as decided at the first start (the client may already be talking to it), while the
+    # flag still allows it. A session created before Live existed has no field -> cascade.
+    live_offered = session.get("live_offered") is True and config["live_enabled"]
+    if live_offered and live_block is None:
+        # A retry that did not say live_capable, or whose instruction failed to build: cascade.
+        logger.warning("voice_session: live decided at first start but not offered on retry "
+                       "user=%s live_capable=%s", user_id[:8], live_capable)
+        live_offered = False
+    logger.info("voice_session: start user=%s premium=%s live_capable=%s live_offered=%s",
+                user_id[:8], is_premium, live_capable is True, live_offered)
+    payload = {
         "session_id": session_id,
         "remaining_seconds": remaining,
         "call_remaining_seconds": voice_logic.call_remaining(session, remaining, max_call),
         "max_call_seconds": max_call,
         "heartbeat_interval_seconds": voice_logic.HEARTBEAT_INTERVAL_SEC,
         "is_premium": is_premium,
-    })
+    }
+    if live_offered:
+        payload["live"] = live_block
+    return create_success_response(payload)
 
 
 def _voice_beat(user_id: str, session_id: str, config: dict, closing: bool):
@@ -4684,10 +4895,21 @@ def voice_session(request: Request):
 
     Request body (all actions): {"user_id": "string", "action": "start" | "heartbeat" | "end", ...}
 
-    start     {"client_session_id": "uuid"?}   # optional; makes a retried start idempotent
+    start     {"client_session_id": "uuid"?,   # optional; makes a retried start idempotent
+               "live_capable": bool?,          # optional; the client can run Gemini Live
+               # optional per-user context of the Live prompt, same shapes as chat_agent:
+               "locale"?, "timezone_offset_minutes"?, "response_language"?,
+               "checklists_summary"?}
         200 -> {"success": true, "session_id": "...", "remaining_seconds": int,
                 "call_remaining_seconds": int, "max_call_seconds": int,
-                "heartbeat_interval_seconds": 15, "is_premium": bool}
+                "heartbeat_interval_seconds": 15, "is_premium": bool,
+                "live"?: {"model": str, "location": str, "voice"?: str,
+                          "system_instruction": str,
+                          "tools": [{"name": str, "description": str,
+                                     "parameters": {JSON schema object}}, ...]}}
+               `live` only when remote config voice_live_enabled is true AND live_capable is
+               true; decided once per session (a retried start answers the same). Absent ->
+               the cascade engine (chat_agent voice turns).
         402 -> {"success": false, "error": "voice_quota_exhausted", "is_premium": bool,
                 "remaining_seconds": 0}
         404 -> {"success": false, "error": "user_not_found", "reason": "no_user"}
