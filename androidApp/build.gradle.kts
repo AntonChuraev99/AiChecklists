@@ -26,7 +26,7 @@ android {
     // while applicationId (the Play Store package) stays "com.antonchuraev.aichecklists".
     // This avoids R class namespace collision with composeApp which uses the base namespace.
     namespace = "com.antonchuraev.aichecklists.app"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
 
     defaultConfig {
         applicationId = "com.antonchuraev.aichecklists"

@@ -2,10 +2,11 @@
 
 _Last updated: 2026-12-11_
 
-Быстрый поиск по 100 накопленным решениям. Для полного контента — открой файл по ссылке.
+Быстрый поиск по 101 накопленным решениям. Для полного контента — открой файл по ссылке.
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-11 | pattern | migration, upgrade, compileSdk, minorApiLevel, binaryenArguments, Robolectric, RevenueCat 4 | [Kotlin 2.5 / CMP 1.13 / AGP 9.5 dependency upgrade — traps](kotlin-25-cmp-113-deps-upgrade-2026-12-11.md) |
 | 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
 | 2026-12-11 | feature | audio, gemini-live, voice-call, firebase-ai-logic, app-check, api-key-restrictions | [Gemini Live voice call: what must exist outside the code](gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md) |
 | 2026-12-10 | feature | seo, indexing, crawled-not-indexed, search-console, gallery, guide, dateModified | [SEO gallery: optional `guide` field against «Crawled – currently not indexed»](seo-gallery-guide-field-crawled-not-indexed-2026-12-10.md) |

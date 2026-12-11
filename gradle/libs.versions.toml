@@ -1,10 +1,13 @@
 [versions]
-agp = "9.3.1"
-ktor = "3.6.0"
+agp = "9.5.3"
+ktor = "3.6.2"
 
-# compileSdk 37: required by AAR metadata of Compose 1.12 / CMP 1.12, core 1.19, coil 3.6.
+# compileSdk 37.1: CMP 1.13 / androidx Compose 1.13 and coil 3.7 declare minCompileSdk 37 + minor 1 in
+# AAR metadata (checkAarMetadata fails on 37.0). Applied in every module as
+# `compileSdk { version = release(compileSdk) { minorApiLevel = compileSdkMinor } }`.
 # targetSdk stays 36 — compileSdk does not change runtime behaviour.
 android-compileSdk = "37"
+android-compileSdkMinor = "1"
 android-minSdk = "24"
 android-targetSdk = "36"
 
@@ -15,20 +18,20 @@ androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
 androidx-testOrchestrator = "1.6.1"
-androidx-uiautomator = "2.4.0"
+androidx-uiautomator = "2.4.1"
 # Macrobenchmark + Baseline Profile Gradle plugin (androidx.baselineprofile) ship on one train.
 # 1.5.0 stable (2026-09-09) is the first stable that runs on AGP 9 without android.newDsl=false.
 benchmark = "1.5.0"
 # Explicit in :androidApp (was only transitive): installs baseline.prof on API 24-27 and on
 # non-Play installs, and hosts the ProfileInstallReceiver broadcasts Macrobenchmark relies on.
 profileinstaller = "1.4.1"
-mockk = "1.14.11"
+mockk = "1.14.13"
 
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 junit = "4.13.2"
-kotlin = "2.4.21"
-navigationCompose = "2.9.2"
-kotlinxSerializationCore = "1.12.0"
+kotlin = "2.5.0"
+navigationCompose = "2.10.0"
+kotlinxSerializationCore = "1.13.0"
 koin = "4.2.2"
 koinCompose = "4.2.2"
 koinComposeViewModel = "4.2.2"
@@ -38,7 +41,7 @@ sqlite = "2.7.1"
 sqlite3 = "2.7.1"
 kotlinxCoroutines = "1.11.0"
 datastore = "1.3.0"
-ksp = "2.3.12"
+ksp = "2.3.15"
 glance = "1.2.0"
 # WorkManager: background AI analysis (feature/analyze AnalysisWorker) + widget sync. Floor 2.11.2 —
 # 2.11.1/2.11.2 fixed network constraints that passed while connectivity was blocked on Android 15+;
@@ -46,24 +49,24 @@ glance = "1.2.0"
 workmanager = "2.12.0"
 # EXIF orientation for the Analyze photo downscale (feature/analyze AndroidImageDownscaler).
 exifinterface = "1.4.2"
-revenuecat = "3.15.0"
-# RevenueCat 3.15.0 → purchases-android 10.28.1 pulls billing 8.3.0; the explicit declaration is
+revenuecat = "4.4.0"
+# RevenueCat 4.4.0 → purchases-android 11.7.0 pulls billing 9.1.0; the explicit declaration is
 # needed to compile feature/paywall androidMain (AndroidBillingPlatformPreCheck). Keep it equal to the
 # RevenueCat transitive. Check on every RevenueCat bump:
 # `:androidApp:dependencies --configuration releaseRuntimeClasspath` — billing must not be upgraded by conflict.
-billing = "8.3.0"
+billing = "9.1.0"
 kotlinxBrowser = "0.5.0"
-googleServices = "4.5.0"
-# 35.2.0 (2026-11-11) for firebase-ai 18.2.0: the voice call's Gemini Live channel needs
+googleServices = "4.6.0"
+# Floor 35.2.0 (2026-11-11) for firebase-ai 18.2.0: the voice call's Gemini Live channel needs
 # GenerativeBackend.agentPlatform(location) and the Live receive()/tool-call API of that line.
-firebaseBom = "35.2.0"
+firebaseBom = "35.3.0"
 firebaseCrashlytics = "3.0.8"
 playReview = "2.0.2"
 appUpdate = "2.1.0"
 kotlinxDatetime = "0.8.0"
 kotlinxDatetimeWasm = "0.8.0"
 # Core library desugaring — backports java.time.* (API 26+) down to minSdk 24.
-# 2.1.x requires AGP 8.0+ (we run 9.3.1). Do NOT swap for desugar_jdk_libs_minimal:
+# 2.1.x requires AGP 8.0+ (we run 9.5.3). Do NOT swap for desugar_jdk_libs_minimal:
 # minimal ships only java.util.function + concurrent-collection fixes, NOT java.time.
 desugarJdk = "2.1.5"
 # ⛔ HARD FLOOR 1.26.1 — do NOT downgrade below it, a downgrade makes the phantom-session fix a
@@ -75,14 +78,19 @@ desugarJdk = "2.1.5"
 # Since 1.34.0 the foreground flag comes from androidx ProcessLifecycleOwner (not activity callbacks),
 # which is started by androidx.startup's ProcessLifecycleInitializer — never remove the whole
 # InitializationProvider in the manifest (only individual initializers like WorkManager's).
-amplitude = "1.36.0"
+amplitude = "1.37.2"
 # Play Install Referrer Library — 2.2 (2021) is the current stable API release, NOT deprecated.
 # Only source of the encoded install `referrer` (utm_* + gclid) Play attaches to ad/store installs.
 installreferrer = "2.2"
 reorderable = "3.1.0"
-roborazzi = "1.77.0"
+roborazzi = "1.81.0"
+# Held on 4.17: with 4.18.1 the ru/hi screenshot tests render English — they call
+# Locale.setDefault(locale) and then RuntimeEnvironment.setQualifiers(...) without a locale
+# qualifier, and under 4.18 Compose Resources no longer pick up that locale (bisected 2026-12-11:
+# ChatDockOutOfCreditsScreenshotTest, AnalyzeJobStatesScreenshotTest, DueRail, QuickCaptureComposer,
+# SourceRow). Bump together with moving the locale into the qualifiers string in those tests.
 robolectric = "4.17"
-coil3 = "3.6.3"
+coil3 = "3.7.0"
 composeAdaptive = "1.3.0"
 androidxWindow = "1.5.1"
 credentialManager = "1.6.0"
@@ -240,8 +248,9 @@ coil3-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil3
 
 # Haze 1.7.x (stable) — backdrop blur for Compose Multiplatform (Android + wasmJs/Skiko, no expect/actual).
 # Single module: blur + HazeStyle/HazeTint live in `haze` core (hazeSource/hazeEffect(state, style=...)).
-# NOT 2.0-alpha — that split blur into a separate haze-blur module + blurEffect{} DSL whose backdrop
-# sampling did not render in this project (reverted 2026-06-07).
+# NOT 2.x (stable since 2.0.0, 2.2.0 as of 2026-12) — 2.0 split blur into a separate haze-blur module +
+# blurEffect{} DSL whose backdrop sampling did not render in this project (alpha reverted 2026-06-07).
+# 1.7.3 is the last 1.x release.
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 
 # Compose Multiplatform adaptive (JetBrains fork — KMP support including wasmJs)
@@ -264,9 +273,11 @@ roborazzi-junit-rule = { group = "io.github.takahirom.roborazzi", name = "robora
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 # Compose UI tooling (Android, needed by Robolectric Compose tests)
-androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version = "1.12.1" }
-androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version = "1.12.1" }
-androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version = "1.12.1" }
+# Keep equal to the androidx.compose.ui version CMP resolves to on Android (CMP 1.13.0 → 1.13.0);
+# never newer than CMP's — a Google/CMP skew caused IncompatibleClassChangeError before.
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version = "1.13.0" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version = "1.13.0" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version = "1.13.0" }
 
 [bundles]
 koin-feature = [

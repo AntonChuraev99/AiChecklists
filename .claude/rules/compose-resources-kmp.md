@@ -15,7 +15,8 @@ After AGP 9 migration the new AKMP DSL (`kotlin { android { ... } }`) **does not
 kotlin {
     android {
         namespace = "..."
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        // compileSdk 37.1 (CMP 1.13 AAR metadata) — the integer form cannot express the minor level.
+        compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
         minSdk = libs.versions.android.minSdk.get().toInt()
         withHostTest {}
         androidResources {           // ← REQUIRED for any module with composeResources/
