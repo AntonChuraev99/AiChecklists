@@ -1,5 +1,10 @@
 package com.antonchuraev.homesearchchecklist
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -668,14 +673,21 @@ fun App() {
             // The dock re-opens only via an explicit AskGisti / chip tap on the new screen.
             // (A dock opened in place does NOT re-trigger this: backStack.last is unchanged,
             // so currentTopRoute is stable and the effect does not re-run.)
-            val currentTopRoute = remember(navigator.backStack.toList()) {
-                navigator.backStack.lastOrNull()
+            //
+            // PERF: every back-stack value this body needs is a `derivedStateOf` delegate, read ONLY
+            // inside a [ReadScope] / lambda — never in this body. A direct read here subscribed the
+            // whole App root to the SnapshotStateList, so each tab switch re-ran the shell, the file
+            // pickers, renderNav and the entryProvider (Perfetto composition trace, 2026-12-11).
+            val currentTopRoute by remember(navigator) {
+                derivedStateOf { navigator.backStack.lastOrNull() }
             }
-            LaunchedEffect(currentTopRoute) {
-                // Tell the mounted screens to collapse their dock to Peek, and clear the mirror.
-                routeCollapseSignal++
-                if (chatSheetOpen) {
-                    chatSheetOpen = false
+            ReadScope {
+                LaunchedEffect(currentTopRoute) {
+                    // Tell the mounted screens to collapse their dock to Peek, and clear the mirror.
+                    routeCollapseSignal++
+                    if (chatSheetOpen) {
+                        chatSheetOpen = false
+                    }
                 }
             }
 
@@ -710,10 +722,12 @@ fun App() {
             // pre-resolution CONTROL seed and then swapped. Seeded from the resolver's own cache, so a
             // launch that already resolved during Splash renders its shell on the very first frame.
             var armResolved by remember { mutableStateOf(navResolver.isArmAssigned()) }
-            LaunchedEffect(currentTopRoute) {
-                if (!armLatched) {
-                    navVariant = navResolver.ensureResolved()
-                    armResolved = true
+            ReadScope {
+                LaunchedEffect(currentTopRoute) {
+                    if (!armLatched) {
+                        navVariant = navResolver.ensureResolved()
+                        armResolved = true
+                    }
                 }
             }
 
@@ -742,12 +756,12 @@ fun App() {
             val chatInputBlankState = remember { derivedStateOf { chatUiStateHolder.value.inputText.isBlank() } }
             val chatFeedbackTarget by remember { derivedStateOf { chatUiStateHolder.value.feedbackTarget } }
 
-            // WHERE the dock is anchored — derived, never stored (see [chatSurfaceFor]). Keyed on
-            // the back stack App.kt already reads for currentTopRoute, so this adds no new
-            // recomposition source; `Unknown` in the control arm makes every screen-aware branch
-            // below inert there.
-            val chatSurface = remember(navigator.backStack.toList(), navVariant, chatSheetContextId) {
-                chatSurfaceFor(navigator.backStack.toList(), navVariant, chatSheetContextId)
+            // WHERE the dock is anchored — derived, never stored (see [chatSurfaceFor]). `Unknown` in
+            // the control arm makes every screen-aware branch below inert there.
+            // derivedStateOf (PERF note at currentTopRoute): navVariant and chatSheetContextId are read
+            // inside the derivation, so it re-evaluates on all three inputs without keying remember.
+            val chatSurface by remember(navigator) {
+                derivedStateOf { chatSurfaceFor(navigator.backStack.toList(), navVariant, chatSheetContextId) }
             }
 
             // When the panel opens, seed the screen context so Layer 1/2/3 requests default to the
@@ -768,18 +782,22 @@ fun App() {
             // from a screen that shows no inbox. Invariant: a surface is set only while the screen
             // it names is showing. ChatRoute seeds the same "no screen behind me" value on entry,
             // so the two ends of the invariant do not depend on each other.
-            LaunchedEffect(chatSheetOpen, chatSheetContextId, chatSurface) {
-                if (chatSheetOpen) {
-                    chatViewModel.sendIntent(
-                        ChatScreenIntent.OnSetScreenContext(chatSheetContextId, chatSurface)
-                    )
-                } else {
-                    // Surface only — the checklist id deliberately survives. Before screen-awareness
-                    // existed this effect wrote nothing on close, so the id outlived the dock; the
-                    // control arm's hintless writes are biased by that id, and moving where they land
-                    // would be a regression inside the frozen baseline of a live A/B. The surface is
-                    // the half that must go: it is what makes the Inbox and the day addressable.
-                    chatViewModel.sendIntent(ChatScreenIntent.OnScreenSurfaceCleared)
+            ReadScope {
+                // Snapshotted for the body, exactly like the former plain `val` key.
+                val surface = chatSurface
+                LaunchedEffect(chatSheetOpen, chatSheetContextId, surface) {
+                    if (chatSheetOpen) {
+                        chatViewModel.sendIntent(
+                            ChatScreenIntent.OnSetScreenContext(chatSheetContextId, surface)
+                        )
+                    } else {
+                        // Surface only — the checklist id deliberately survives. Before screen-awareness
+                        // existed this effect wrote nothing on close, so the id outlived the dock; the
+                        // control arm's hintless writes are biased by that id, and moving where they land
+                        // would be a regression inside the frozen baseline of a live A/B. The surface is
+                        // the half that must go: it is what makes the Inbox and the day addressable.
+                        chatViewModel.sendIntent(ChatScreenIntent.OnScreenSurfaceCleared)
+                    }
                 }
             }
 
@@ -1352,7 +1370,9 @@ fun App() {
                 rememberListDetailSceneStrategy<NavKey>()
             }
 
-            val selectedDestination = remember(navigator.backStack.toList()) {
+            // All back-stack values below are lazy `derivedStateOf` delegates (PERF note at
+            // currentTopRoute): each is read only where it is consumed, never in this body.
+            val selectedDestination by remember(navigator) { derivedStateOf {
                 val topLevel = navigator.backStack.findLast { key ->
                     key is AppNavRoute.Main || key is AppNavRoute.Today ||
                     key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
@@ -1366,13 +1386,15 @@ fun App() {
                     is AppNavRoute.Settings -> DrawerDestination.Settings
                     else -> DrawerDestination.Main
                 }
-            }
+            } }
 
-            val showShell = navigator.backStack.any { key ->
-                key is AppNavRoute.Main || key is AppNavRoute.Today ||
-                key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
-                key is AppNavRoute.UpdateFeed || key is AppNavRoute.Settings
-            }
+            val showShell by remember(navigator) { derivedStateOf {
+                navigator.backStack.any { key ->
+                    key is AppNavRoute.Main || key is AppNavRoute.Today ||
+                    key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
+                    key is AppNavRoute.UpdateFeed || key is AppNavRoute.Settings
+                }
+            } }
 
             // ── v2 shell computations (parallel to selectedDestination / showShell above) ─────
             // Written as SIBLINGS of the three control-arm blocks rather than as branches inside
@@ -1382,18 +1404,29 @@ fun App() {
 
             // True while ANY v2 tab route is anywhere in the stack — mirrors showShell's .any {} so the
             // shell stays mounted (and the tab state alive) under a pushed detail screen.
-            val v2AnyTabInStack = navigator.backStack.any(::isV2TabRoute)
+            // Read in this body (showV2Shell), which is fine: as a derived value it only invalidates
+            // the root when the answer flips, and a tab switch keeps it true.
+            val v2AnyTabInStack by remember(navigator) {
+                derivedStateOf { navigator.backStack.any(::isV2TabRoute) }
+            }
 
             // findLast, not last (see [v2TabFor]): on Expanded two-pane a ChecklistDetail sits on
             // top while Main still renders in the list pane, and the bar must keep pointing at the
             // tab underneath.
-            val v2SelectedTab = remember(navigator.backStack.toList()) {
-                v2TabFor(navigator.backStack)
+            val v2SelectedTab by remember(navigator) {
+                derivedStateOf { v2TabFor(navigator.backStack) }
             }
 
             // Chrome visibility is decided by the TOP entry (unlike showV2Shell): the bar and the FAB
             // must not float over ChecklistDetail / AiChat / Settings pushed on top of a tab.
-            val v2BarVisible = isV2TabRoute(navigator.backStack.lastOrNull())
+            val v2BarVisible by remember(navigator) {
+                derivedStateOf { isV2TabRoute(navigator.backStack.lastOrNull()) }
+            }
+
+            // Swallow-BACK gate of the Inbox entry; read only inside that entry's content.
+            val v2InboxOnTop by remember(navigator) {
+                derivedStateOf { navigator.backStack.lastOrNull() is AppNavRoute.Inbox }
+            }
 
             val showV2Shell = navVariant == NavVariant.V2 && v2AnyTabInStack
 
@@ -1552,12 +1585,15 @@ fun App() {
             // whichever of the two runs first, the dock opened on THIS route stays open, and the
             // marker is spent on the first route change it survives.
             var v2DockLaunchRoute by remember { mutableStateOf<Any?>(null) }
-            LaunchedEffect(currentTopRoute) {
-                val spareDock = v2DockLaunchRoute != null && v2DockLaunchRoute == currentTopRoute
-                v2DockLaunchRoute = null
-                if (!spareDock) {
-                    v2ChatDockOpen = false
-                    v2CreateDockOpen = false
+            ReadScope {
+                val topRoute = currentTopRoute
+                LaunchedEffect(topRoute) {
+                    val spareDock = v2DockLaunchRoute != null && v2DockLaunchRoute == topRoute
+                    v2DockLaunchRoute = null
+                    if (!spareDock) {
+                        v2ChatDockOpen = false
+                        v2CreateDockOpen = false
+                    }
                 }
             }
 
@@ -1676,8 +1712,12 @@ fun App() {
             // This is also where the arm is LATCHED: from the first mounted shell onwards the value
             // is frozen for the process, so no later resolution can swap the shell under the user.
             var shellEventSent by remember { mutableStateOf(false) }
-            LaunchedEffect(showShell, showV2Shell) {
-                if (!shellEventSent && (showShell || showV2Shell)) {
+            // ReadScope: showShell flips on a v2 tab switch (it counts Calendar), so its read must not
+            // sit in the App body. Snapshotted into a val, exactly like the former plain `val` key.
+            ReadScope {
+            val classicShellShown = showShell
+            LaunchedEffect(classicShellShown, showV2Shell) {
+                if (!shellEventSent && (classicShellShown || showV2Shell)) {
                     val arm = navResolver.ensureResolved()
                     navVariant = arm
                     armLatched = true
@@ -1703,6 +1743,7 @@ fun App() {
                     )
                 }
             }
+            } // end ReadScope
 
             val shellOnNavigate: (String) -> Unit = { dest ->
                 when (dest) {
@@ -1752,15 +1793,23 @@ fun App() {
             val chatContextToday = stringResource(Res.string.chat_dock_context_today)
             val chatContextProjects = stringResource(Res.string.chat_dock_context_projects)
             val chatContextOverview = stringResource(Res.string.chat_dock_context_overview)
-            val resolvedContextLabel = chatSheetContextLabel?.let { name ->
-                chatDockAskAboutFmt.replace("%1\$s", name)
-            } ?: when (chatSurface) {
-                ChatSurface.Inbox -> chatContextInbox
-                ChatSurface.Agenda -> chatContextToday
-                ChatSurface.Projects -> chatContextProjects
-                ChatSurface.Overview -> chatContextOverview
-                // Unknown / ChecklistDetail-without-a-label → the generic placeholder, as today.
-                ChatSurface.Unknown, ChatSurface.ChecklistDetail -> null
+            // Derived and read only inside chatDockContent (PERF note at currentTopRoute): chatSurface
+            // changes on every tab switch. Keyed on the resolved strings so a locale change rebuilds it.
+            val resolvedContextLabel by remember(
+                chatDockAskAboutFmt, chatContextInbox, chatContextToday, chatContextProjects, chatContextOverview,
+            ) {
+                derivedStateOf {
+                    chatSheetContextLabel?.let { name ->
+                        chatDockAskAboutFmt.replace("%1\$s", name)
+                    } ?: when (chatSurface) {
+                        ChatSurface.Inbox -> chatContextInbox
+                        ChatSurface.Agenda -> chatContextToday
+                        ChatSurface.Projects -> chatContextProjects
+                        ChatSurface.Overview -> chatContextOverview
+                        // Unknown / ChecklistDetail-without-a-label → the generic placeholder, as today.
+                        ChatSurface.Unknown, ChatSurface.ChecklistDetail -> null
+                    }
+                }
             }
             // Derived states, read ONLY inside chatDockContent below (its own scope), never here.
             val lastAssistantMessageState = remember {
@@ -2545,7 +2594,12 @@ fun App() {
                     entry<AppNavRoute.Calendar>(
                         metadata = ListDetailSceneStrategy.listPane(
                             detailPlaceholder = { EmptyDetailPlaceholder() }
-                        )
+                        ) + if (navVariant == NavVariant.V2) {
+                            // A v2 tab: fade-through. The classic drawer's Calendar keeps the default.
+                            V2TabFadeThroughMetadata
+                        } else {
+                            emptyMap()
+                        }
                     ) {
                         CalendarRoute(
                             drawerState = drawerState,
@@ -2617,8 +2671,9 @@ fun App() {
                             // this entry is a listPane that stays composed beside a pushed
                             // ChecklistDetail, and a handler registered later than NavDisplay's wins —
                             // so an always-on handler makes BACK dead instead of dismissing the detail
-                            // pane. backStack is a SnapshotStateList, so this re-evaluates on push/pop.
-                            swallowRootBack = navigator.backStack.lastOrNull() is AppNavRoute.Inbox,
+                            // pane. Derived from the SnapshotStateList, so this re-evaluates on push/pop
+                            // but recomposes this entry only when the answer flips.
+                            swallowRootBack = v2InboxOnTop,
                             homeSignal = v2InboxHomeSignal,
                             // The paywall entry point on the v2 HOME tab. Passed explicitly even
                             // though InboxRoute defaults to it, so all four tabs read alike here and
@@ -2630,7 +2685,7 @@ fun App() {
                     entry<AppNavRoute.Projects>(
                         metadata = ListDetailSceneStrategy.listPane(
                             detailPlaceholder = { EmptyDetailPlaceholder() }
-                        )
+                        ) + V2TabFadeThroughMetadata
                     ) {
                         ProjectsRoute(
                             contentBottomPadding = v2FabBandPadding,
@@ -2638,7 +2693,7 @@ fun App() {
                         )
                     }
 
-                    entry<AppNavRoute.Overview> {
+                    entry<AppNavRoute.Overview>(metadata = V2TabFadeThroughMetadata) {
                         OverviewScreen(
                             contentBottomPadding = v2FabBandPadding,
                             // Rows that point at a v2 TAB go through the tab router; everything else
@@ -2700,13 +2755,21 @@ fun App() {
             // the request is made in the frame that navigates to main, before this subtree exists.
             val shellLaunchRequests: ShellLaunchRequests = koinInject()
             val pendingShellLaunch by shellLaunchRequests.pending.collectAsState()
-            val v2InboxRooted = navigator.backStack.any { it is AppNavRoute.Inbox }
-            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, showShell, v2RootApplied, v2InboxRooted, currentTopRoute) {
+            val v2InboxRootedState = remember(navigator) {
+                derivedStateOf { navigator.backStack.any { it is AppNavRoute.Inbox } }
+            }
+            // ReadScope: showShell and currentTopRoute change on a tab switch (PERF note at
+            // currentTopRoute). Snapshotted into vals, exactly like the former plain `val` keys.
+            ReadScope {
+            val launchShowShell = showShell
+            val v2InboxRooted = v2InboxRootedState.value
+            val launchTopRoute = currentTopRoute
+            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute) {
                 val request = pendingShellLaunch ?: return@LaunchedEffect
                 // Shell not stable yet: wait for the next key change. In v2 that also means the one-shot
                 // Inbox re-root (above) has already happened — before it, the stack is still [Main]
                 // and the re-root is about to swap the top route, which closes any dock opened now.
-                if (!isShellStableForLaunch(armResolved, showShell, showV2Shell, v2RootApplied, v2InboxRooted)) {
+                if (!isShellStableForLaunch(armResolved, launchShowShell, showV2Shell, v2RootApplied, v2InboxRooted)) {
                     return@LaunchedEffect
                 }
                 when (request) {
@@ -2723,7 +2786,7 @@ fun App() {
                             v2CreateDockOpen = false
                             v2ChatDockOpen = true
                             // Spare THIS route from the route-change dock closer (see v2DockLaunchRoute).
-                            v2DockLaunchRoute = currentTopRoute
+                            v2DockLaunchRoute = launchTopRoute
                         } else {
                             // The classic (v1) shell has no dock: the chat is a screen there.
                             navigator.navigateToAiChat()
@@ -2755,6 +2818,7 @@ fun App() {
                 }
                 shellLaunchRequests.consume(request)
             }
+            } // end ReadScope
 
             // Shell mount. The v2 branch is checked FIRST and the control branch below is a literal
             // copy of the pre-experiment `if (showShell) { … }` body — no reordering, no added
@@ -2780,7 +2844,10 @@ fun App() {
                     )
                 }
 
-                showV2Shell -> V2NavigationShell(
+                // ReadScope: v2SelectedTab / v2BarVisible / chatSurface change on a tab switch, so the
+                // shell call is the narrowest scope that reads them — the tab switch recomposes the
+                // bar's selection here, and renderNav (a stable lambda) is skipped by the shell.
+                showV2Shell -> ReadScope { V2NavigationShell(
                     selectedTab = v2SelectedTab,
                     onNavigate = v2OnNavigate,
                     onOpenChatVoice = openChatInVoice,
@@ -2921,7 +2988,7 @@ fun App() {
                         )
                     },
                     content = renderNav,
-                )
+                ) }
 
                 showShell -> AdaptiveNavigationShell(
                     selectedDestination = selectedDestination,
@@ -3221,6 +3288,45 @@ private fun v2TabFor(backStack: List<Any?>): String = when (backStack.findLast(:
     is AppNavRoute.Main -> V2Destination.Projects
     is AppNavRoute.Overview -> V2Destination.Overview
     else -> V2Destination.Inbox
+}
+
+// ─── v2 tab transition (Material "fade through") ───────────────────────────────────────────────
+
+/** Outgoing tab fades out first… */
+private const val V2_TAB_FADE_OUT_MS = 90
+
+/** …then the incoming tab fades in, starting where the outgoing one ended. */
+private const val V2_TAB_FADE_IN_MS = 210
+
+/**
+ * Short fade-through for switching between v2 tabs, replacing NavDisplay's default 700 ms
+ * crossfade during which BOTH full tab screens are composed and drawn (~50 frames per tap).
+ *
+ * Attached as entry METADATA to the Calendar / Projects / Overview entries, which is where
+ * navigation3-ui 1.2.0 looks (verified in its bytecode): a push and an equal-size replacement
+ * (`[Inbox, Calendar] → [Inbox, Projects]`, which `isPop` classifies as a push) take the TARGET
+ * scene's [NavDisplay.TransitionKey]; a pop (`[Inbox, Calendar] → [Inbox]`) takes the INITIAL
+ * scene's [NavDisplay.PopTransitionKey]. A scene's metadata is its last entry's, so the tab entry
+ * covers every tab-to-tab and tab-to-Inbox move. Every other destination keeps the library default,
+ * and predictive back is untouched (no PredictivePopTransitionKey).
+ */
+private val V2TabFadeThroughMetadata: Map<String, Any> =
+    NavDisplay.transitionSpec { v2TabFadeThrough() } +
+        NavDisplay.popTransitionSpec { v2TabFadeThrough() }
+
+private fun v2TabFadeThrough(): ContentTransform =
+    fadeIn(tween(durationMillis = V2_TAB_FADE_IN_MS, delayMillis = V2_TAB_FADE_OUT_MS)) togetherWith
+        fadeOut(tween(durationMillis = V2_TAB_FADE_OUT_MS))
+
+/**
+ * Runs [content] in its OWN restart scope, so a State read inside it invalidates only that scope and
+ * not the caller. App() wraps every read of a back-stack-derived value in this: read directly in the
+ * App body, it recomposed the whole root (shell, file pickers, renderNav, entryProvider) on each tab
+ * switch.
+ */
+@Composable
+private fun ReadScope(content: @Composable () -> Unit) {
+    content()
 }
 
 /**
