@@ -1,11 +1,12 @@
 # Solutions Index — Checklists
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
-Быстрый поиск по 99 накопленным решениям. Для полного контента — открой файл по ссылке.
+Быстрый поиск по 100 накопленным решениям. Для полного контента — открой файл по ссылке.
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
 | 2026-12-11 | feature | audio, gemini-live, voice-call, firebase-ai-logic, app-check, api-key-restrictions | [Gemini Live voice call: what must exist outside the code](gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md) |
 | 2026-12-10 | feature | seo, indexing, crawled-not-indexed, search-console, gallery, guide, dateModified | [SEO gallery: optional `guide` field against «Crawled – currently not indexed»](seo-gallery-guide-field-crawled-not-indexed-2026-12-10.md) |
 | 2026-12-02 | analytics | retention, amplitude, _active, session_start, screen_view, inactive-events, phantom-session, benchmark | [Real retention: return = a foreground event, not `_active`](analytics/retention-measurement-real-return-event-2026-12-02.md) |
