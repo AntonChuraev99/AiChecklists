@@ -786,10 +786,31 @@ fun App() {
             // Funnel: fire ai_chat_opened + screenView(CHAT) each time the inline dock opens.
             // Keyed on chatSheetOpen so it fires on the false→true transition only (the
             // ViewModel is a singleton — its init can't count per-open dock toggles).
+            //
+            // ai_chat_closed fires on the true→false transition only. `chatDockWasOpen` is plain
+            // `remember` on purpose: after Activity recreation it starts false, so a dock restored
+            // open (rememberSaveable) re-counts as an open but never as a close that did not happen.
+            var chatDockWasOpen by remember { mutableStateOf(false) }
             LaunchedEffect(chatSheetOpen) {
                 if (chatSheetOpen) {
+                    chatDockWasOpen = true
                     chatViewModel.sendIntent(ChatScreenIntent.OnChatOpened(source = "dock"))
+                } else if (chatDockWasOpen) {
+                    chatDockWasOpen = false
+                    chatViewModel.sendIntent(ChatScreenIntent.OnChatClosed(source = "dock"))
                 }
+            }
+
+            // The full-screen chat (AppNavRoute.AiChat) closes when it stops being the top route —
+            // popped, replaced by another drawer destination, or covered by a pushed screen. Tracked
+            // here and not in ChatRoute's onDispose, which also runs on Activity recreation.
+            var chatRouteWasTop by remember { mutableStateOf(false) }
+            LaunchedEffect(currentTopRoute) {
+                val chatRouteIsTop = currentTopRoute is AppNavRoute.AiChat
+                if (chatRouteWasTop && !chatRouteIsTop) {
+                    chatViewModel.sendIntent(ChatScreenIntent.OnChatClosed(source = "screen"))
+                }
+                chatRouteWasTop = chatRouteIsTop
             }
 
             // Quick-action prefill seeds (resolved in Composable scope — stringResource is @Composable).

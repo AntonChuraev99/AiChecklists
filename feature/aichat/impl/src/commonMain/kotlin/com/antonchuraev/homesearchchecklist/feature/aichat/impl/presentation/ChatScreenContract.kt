@@ -477,6 +477,15 @@ sealed interface ChatScreenIntent : Intent {
      * @param source Where the chat was opened from ("screen", "dock", or a future deeplink tag).
      */
     data class OnChatOpened(val source: String) : ChatScreenIntent
+
+    /**
+     * The chat left the screen — the pair of [OnChatOpened], sent by the host on the open → closed
+     * transition (never on backgrounding or Activity recreation). Fires
+     * [AnalyticsEvents.Chat.CLOSED]; the milestone review prompt for the first AI answer waits on it.
+     *
+     * @param source Same values as [OnChatOpened.source] ("screen", "dock").
+     */
+    data class OnChatClosed(val source: String) : ChatScreenIntent
 }
 
 // ---------------------------------------------------------------------------

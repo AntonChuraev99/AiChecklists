@@ -473,6 +473,14 @@ object AnalyticsEvents {
     // ─── AI Chat (flagship interaction layer) ────────────────────────────────
     object Chat {
         const val OPENED = "ai_chat_opened"
+
+        /**
+         * The chat left the screen — the pair of [OPENED]; `source` = dock | screen, the same values.
+         * Fired by the host (App.kt) on the open → closed transition of the dock mirror and when the
+         * full-screen chat route stops being the top route. NOT fired when the app goes to the
+         * background (the chat is still on screen when the user returns) nor on Activity recreation.
+         */
+        const val CLOSED = "ai_chat_closed"
         const val MESSAGE_SENT = "ai_chat_message_sent"
         const val RESPONSE_RECEIVED = "ai_chat_response_received"
         const val THUMB_UP = "ai_chat_thumb_up"
@@ -714,6 +722,30 @@ object AnalyticsEvents {
         const val SUBMITTED = "csat_submitted"
         const val CHIP_TOGGLED = "csat_chip_toggled"
         const val FEEDBACK_SUBMITTED = "feedback_submitted"
+    }
+
+    /**
+     * Native store review requested at a first-time milestone (not through the CSAT survey).
+     * Each milestone asks at most once per install, at most one milestone per app session.
+     *
+     * [REQUESTED] carries `trigger` ([TRIGGER_FIRST_ITEM] / [TRIGGER_FIRST_AI_REPLY] /
+     * [TRIGGER_FIRST_VOICE_CALL]). [COMPLETED] carries `trigger` + `outcome` = [OUTCOME_LAUNCHED] |
+     * [OUTCOME_NOT_SHOWN], plus `reason` on not_shown (`ReviewLaunchOutcome.analyticsReason`).
+     * "launched" means the platform ACCEPTED the flow, not that a card appeared — Play renders
+     * nothing once its quota is spent and reports no error for it.
+     */
+    object ReviewPrompt {
+        const val REQUESTED = "review_prompt_requested"
+        const val COMPLETED = "review_prompt_completed"
+
+        const val PARAM_TRIGGER = "trigger"
+
+        const val TRIGGER_FIRST_ITEM = "first_item"
+        const val TRIGGER_FIRST_AI_REPLY = "first_ai_reply"
+        const val TRIGGER_FIRST_VOICE_CALL = "first_voice_call"
+
+        const val OUTCOME_LAUNCHED = "launched"
+        const val OUTCOME_NOT_SHOWN = "not_shown"
     }
 
     // ─── Updates feed ────────────────────────────────────────────────────────
