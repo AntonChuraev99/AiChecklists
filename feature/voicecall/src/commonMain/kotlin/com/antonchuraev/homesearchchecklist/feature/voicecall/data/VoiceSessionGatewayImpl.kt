@@ -1,6 +1,8 @@
 package com.antonchuraev.homesearchchecklist.feature.voicecall.data
 
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveConfig
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveToolDeclaration
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallError
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceHeartbeat
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoicePlan
@@ -13,6 +15,7 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionId
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionStart
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionStartRequest
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentRequestContextProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -27,6 +30,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /**
  * [VoiceSessionGateway] over the `voice_session` Cloud Function: start / heartbeat / end of a call's
@@ -38,6 +47,9 @@ import kotlinx.serialization.json.Json
  *    server sends no reset time, so [VoiceQuota.resetsAtEpochMs] is `null`.
  *  - `chat_agent` does not stream sentences, so [VoiceSessionStart.Started.stream] is `false`: the
  *    engine speaks the final text of each turn.
+ *  - `start` with [VoiceSessionStartRequest.liveCapable] sends `live_capable: true` plus the chat_agent
+ *    context fields ([AgentRequestContextProvider]); the optional `live` block of the answer →
+ *    [VoiceSessionStart.Started.live] (absent or malformed → `null`, the cascade).
  *
  * Status mapping (`start`): 200 → Started · 402 `voice_quota_exhausted` → LimitReached · 503
  * `voice_disabled` → Disabled · 404 `user_not_found` → NotEntitled · other 4xx → ClientBug / Other ·
@@ -50,10 +62,21 @@ internal class VoiceSessionGatewayImpl(
     private val logger: AppLogger,
     private val httpClient: HttpClient = defaultHttpClient(),
     private val url: String = SESSION_URL,
+    /** The chat_agent context fields for a Live-capable start; `null` = not bound (sent without them). */
+    private val contextProvider: AgentRequestContextProvider? = null,
 ) : VoiceSessionGateway {
 
-    override suspend fun start(r: VoiceSessionStartRequest): VoiceResult<VoiceSessionStart> =
-        call("start", SessionRequest(action = "start", clientSessionId = r.sessionId.value)) { status, body ->
+    override suspend fun start(r: VoiceSessionStartRequest): VoiceResult<VoiceSessionStart> {
+        val request = SessionRequest(
+            action = "start",
+            clientSessionId = r.sessionId.value,
+            // Only a Live-capable build says so; the cascade-only request stays byte-identical.
+            liveCapable = r.liveCapable.takeIf { it },
+        )
+        // The Live system instruction is built server-side from the chat_agent context: sent only when
+        // Live may be offered, so a cascade-only start does not read the lists for nothing.
+        val extras = if (r.liveCapable) agentContext(r.listenLocale.language) else null
+        return call("start", request, extras) { status, body ->
             when (status) {
                 in 200..299 -> {
                     val dto = wireJson.decodeFromString<SessionResponseDto>(body)
@@ -63,6 +86,7 @@ internal class VoiceSessionGatewayImpl(
                             quota = dto.toQuota(),
                             heartbeatSec = dto.heartbeatIntervalSeconds ?: DEFAULT_HEARTBEAT_SEC,
                             stream = false,
+                            live = liveOf(dto.live),
                         ),
                     )
                 }
@@ -71,6 +95,7 @@ internal class VoiceSessionGatewayImpl(
                 else -> VoiceResult.Failure(errorFor(status, body))
             }
         }
+    }
 
     override suspend fun heartbeat(id: VoiceSessionId, elapsedSec: Int): VoiceResult<VoiceHeartbeat> =
         call("heartbeat", SessionRequest(action = "heartbeat", sessionId = id.value)) { status, body ->
@@ -105,6 +130,7 @@ internal class VoiceSessionGatewayImpl(
     private suspend fun <T> call(
         action: String,
         request: SessionRequest,
+        extras: JsonObject? = null,
         map: (status: Int, body: String) -> VoiceResult<T>,
     ): VoiceResult<T> {
         val uid = userId()
@@ -112,10 +138,13 @@ internal class VoiceSessionGatewayImpl(
             logger.warning(TAG, "$action skipped: userId blank (user not registered yet)")
             return VoiceResult.Failure(VoiceCallError.NotEntitled("user_not_registered"))
         }
+        val base = wireJson.encodeToJsonElement(SessionRequest.serializer(), request.copy(userId = uid)).jsonObject
+        // The request's own keys win over a context field of the same name.
+        val payload = if (extras.isNullOrEmpty()) base else JsonObject(extras + base)
         val response: HttpResponse = try {
             httpClient.post(url) {
                 contentType(ContentType.Application.Json)
-                setBody(request.copy(userId = uid))
+                setBody(payload)
             }
         } catch (e: CancellationException) {
             throw e
@@ -153,6 +182,72 @@ internal class VoiceSessionGatewayImpl(
         return reason
     }
 
+    /**
+     * The chat_agent context for [language]. Its absence only weakens the Live system instruction (the
+     * server has defaults), so a missing binding or a failure is logged and the start goes on without it.
+     */
+    private suspend fun agentContext(language: String): JsonObject? {
+        val provider = contextProvider ?: run {
+            logger.warning(TAG, "start: no AgentRequestContextProvider bound — Live start without chat context")
+            return null
+        }
+        return try {
+            provider.contextFields(language)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "start: chat context failed — ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * The optional `live` block → [LiveConfig]. Absent or `null` = the cascade. A block missing a
+     * required field (model, location, system_instruction, a tool's name / description / parameters
+     * object) is never half-used: it is logged and the call stays on the cascade, the start itself
+     * succeeds.
+     */
+    private fun liveOf(element: JsonElement?): LiveConfig? {
+        if (element == null || element is JsonNull) return null
+        return try {
+            val block = element.jsonObject
+            LiveConfig(
+                model = block.requiredString("model"),
+                location = block.requiredString("location"),
+                voice = block.optionalString("voice"),
+                systemInstruction = block.requiredString("system_instruction", allowBlank = true),
+                tools = when (val tools = block["tools"]) {
+                    null, JsonNull -> emptyList()
+                    else -> tools.jsonArray.map { it.jsonObject.toToolDeclaration() }
+                },
+            )
+        } catch (e: Exception) {
+            // jsonObject / jsonArray on the wrong element type, or a required field missing.
+            logger.warning(TAG, "start: malformed live block, staying on the cascade — ${e.message}")
+            null
+        }
+    }
+
+    private fun JsonObject.toToolDeclaration(): LiveToolDeclaration {
+        val parameters = this["parameters"] as? JsonObject
+            ?: throw IllegalArgumentException("tool '${this["name"]}' has no parameters object")
+        return LiveToolDeclaration(
+            name = requiredString("name"),
+            description = requiredString("description", allowBlank = true),
+            parametersJson = parameters.toString(),
+        )
+    }
+
+    private fun JsonObject.requiredString(key: String, allowBlank: Boolean = false): String {
+        val value = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ?: throw IllegalArgumentException("'$key' is missing or not a string")
+        require(allowBlank || value.isNotBlank()) { "'$key' is blank" }
+        return value
+    }
+
+    private fun JsonObject.optionalString(key: String): String? =
+        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
     private fun errorOf(body: String): SessionResponseDto =
         runCatching { wireJson.decodeFromString<SessionResponseDto>(body) }.getOrDefault(SessionResponseDto())
 
@@ -181,6 +276,8 @@ internal class VoiceSessionGatewayImpl(
         val action: String,
         @SerialName("session_id") val sessionId: String? = null,
         @SerialName("client_session_id") val clientSessionId: String? = null,
+        // `start` only, and only when true: dropped by explicitNulls=false otherwise.
+        @SerialName("live_capable") val liveCapable: Boolean? = null,
     )
 
     @Serializable
@@ -196,6 +293,8 @@ internal class VoiceSessionGatewayImpl(
         val reason: String? = null,
         @SerialName("charged_seconds") val chargedSeconds: Int? = null,
         val error: String? = null,
+        // Raw: a malformed block must not fail the whole start, liveOf() parses it leniently.
+        val live: JsonElement? = null,
     )
 
     companion object {
