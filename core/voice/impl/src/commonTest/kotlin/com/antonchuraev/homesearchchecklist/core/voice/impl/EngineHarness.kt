@@ -5,6 +5,8 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.CallConfig
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallEngineEvent
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallEngineState
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallPhase
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveAudioChannelFactory
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceToolExecutor
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechLocale
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechRate
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpokenSegment
@@ -59,7 +61,12 @@ fun callConfig(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class EngineHarness(private val test: TestScope, config: CallConfig = callConfig()) {
+class EngineHarness(
+    private val test: TestScope,
+    config: CallConfig = callConfig(),
+    liveChannels: LiveAudioChannelFactory = UnsupportedLiveAudioChannelFactory,
+    toolExecutor: VoiceToolExecutor? = null,
+) {
     val input = FakeSpeechInput()
     val output = FakeSpeechOutput()
     val focus = FakeAudioFocusController()
@@ -86,6 +93,8 @@ class EngineHarness(private val test: TestScope, config: CallConfig = callConfig
             isOnline = online,
             nowMs = { test.testScheduler.currentTime },
             newId = { "id${++ids}" },
+            liveChannels = liveChannels,
+            toolExecutor = toolExecutor,
         ),
     )
 
