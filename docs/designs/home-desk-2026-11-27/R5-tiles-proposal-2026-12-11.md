@@ -22,7 +22,7 @@ This is a delta to `DESIGN_SPEC.md` § R4. It covers tiles only. The header, gro
 - Empty Week Large: the 56dp disc.
 - Checklist Square.
 
-**P1 — left hit zone below 48dp.** In a narrow Square, 30% of the width is about 40dp.
+**P1 — left hit zone below 48dp.** In a narrow Square, 30% of the width (the 30/70 split, source: `.claude/rules/ui-card-patterns.md`) is about 40dp (approximately).
 
 **P2.**
 - Week dots are all blue; R4.4 asks for list colours.

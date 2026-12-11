@@ -24,7 +24,28 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
-## Где остановились — 2026-12-10 (start the next session here)
+## Где остановились — 2026-12-11 (start the next session here)
+
+- **R5 tiles are committed** as `afabef95`, on top of the `origin/master` merge `97f7bd9f`. Nothing is pushed.
+  - Gate full: READY WITH WARNINGS. The detail is in iterations 28–33.
+  - Spec: DESIGN_SPEC § R5 + `docs/designs/home-desk-2026-11-27/R5-tiles-proposal-2026-12-11.md` (variant A, owner-approved).
+- **The R5 APK is built but NOT installed on the Pixel 9.** The owner did not answer the install question.
+  - Path: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`, built after the last prod edit; `ChecklistDatabase_Impl` is in the dex.
+  - If the code has not changed, install with `adb install -r`. Otherwise rebuild first.
+- **Next session:**
+  1. Install the APK with the owner's OK and let the owner review the desk on the device. Check that switching Today Large ↔ Square ↔ Wide in Edit Home keeps the "+" stable; a tick adds a struck row without reflowing the desk; "+ Add" and "New round" go where they did.
+  2. Ask the owner: should a full Today Square also get the header "+"? Today it has no add when full, the same as in R4.
+  3. The Inbox header pick (picker link in project memory) and the 12-10 owner questions below are still open.
+  4. After the owner accepts the desk: Glance R4.5 + the two launcher defects → `@android-platform-expert`.
+- **Known P2s, not scheduled:**
+  - at fs 2.0, "3 more to…" is truncated in Today Wide, and titles are truncated in a narrow Today Square;
+  - Week Large with 9 items stretches its one agenda row;
+  - Checklist Large all-done keeps a band above "New round";
+  - visible rows are now composed twice (probe + real), and perf is not measured;
+  - a lone Next reminder Square leaves a hole (packing §1).
+- The 2026-12-10 state follows.
+
+## Где остановились — 2026-12-10
 
 - **Milestone B is committed** as `35ae3b69`, and `origin/master` is merged as `bd9e602f`. Nothing is pushed.
 - **The R4 restyle is committed** as `e4983709`. Scope: widgets only, by the owner's word.
@@ -570,5 +591,25 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
 - A full Today Large had no visible add in R4 or in preview A.
 - **Owner decision:** when the add row does not fit, Large shows the header "+", the same as Wide. The test contract changes on the owner's word.
 - compose-expert round 4: the header "+", the updated test, and the Checklist Square all-done band at fs 2.0.
+
+### Итерация 33 — 2026-12-11 — compose-expert round 4 + feature-expert Sp1 test + gate close → feature/home 1189/0, `DeskDerivationTest` 56/0, wasmJs + assembleDebug OK; committed `afabef95`; gate full READY WITH WARNINGS
+
+**Today Large header "+".**
+- The header and rows share one layout (`DeskHeadedRows`). The fit decides in measure: if the add row is not drawn, the header shows `desk_today_add`.
+- There is exactly one add point per tile.
+
+**Test contract, changed on the owner's word.** `DeskTestTagsTest.largeTodayHasNoHeaderAdd` became two tests:
+- `largeTodayAddIsAlwaysReachableOnce`;
+- `largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd`.
+
+**Other changes.**
+- Checklist all-done yields its disc, then its title lines (`DeskFirstFitHeight`).
+- `TodayDoneStatus` no longer throws on an unbounded intrinsic width.
+- Sp1 test: `projects_withoutDefaultFill_countTemplateLeavesAsOpen_andRankByThem`.
+
+**Gate.**
+- The review covered the task diff only.
+- The gate's review mark did not advance (field `reviewedSha` in the session state of `~/.claude/skills/task-gate/scripts/gate-log.py`, source: its output this session), because the diff changed after the review.
+- The APK was not installed: the owner did not answer the install question.
 
 ## Выводы
