@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.antonchuraev.aichecklists.baselineprofile"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
 
     defaultConfig {
         // Macrobenchmark / BaselineProfileRule on a non-rooted device need API 28+ (33+ to
