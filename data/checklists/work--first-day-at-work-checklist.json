@@ -32,6 +32,56 @@
     { "q": "How do I make a good impression on my first day?", "a": "Show up early, be friendly and remember people's names, and listen more than you talk. Ask thoughtful questions, take notes, and follow through on anything you're asked to do. You're not expected to know everything on day one — being organized, approachable, and willing to learn makes the strongest impression." },
     { "q": "What should I focus on in my first week?", "a": "Learn the people, the tools, and how work actually gets done, and ask your manager what your priorities and first goals should be. Set up your accounts and access, understand the basics like expenses and rooms, and start building relationships. Capture questions as they arise — the first week is for learning, not proving yourself." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Settle logistics by email in the week before you start",
+      "paragraphs": [
+        "Most first-day friction comes from things that could have been sorted in advance: a badge that isn't printed, a laptop still being set up, a payroll form nobody sent. A short email to your recruiter or new manager a few working days before your start date turns most of those unknowns into facts.",
+        "The documents you need to prove your right to work and set up tax and payroll differ by country, and sometimes by employer. Ask HR for the exact list and whether they need originals or copies, rather than guessing from a generic list."
+      ],
+      "bullets": [
+        "Which entrance to use, what time to arrive, and the name of the person meeting you",
+        "Which documents HR needs on day one and in what form",
+        "Whether your laptop and accounts will be ready, or whether you start on a loaner",
+        "Whether two-factor login will need an authenticator app on your personal phone",
+        "For a remote start: when the equipment ships, to which address, and who to call if it is late"
+      ]
+    },
+    {
+      "heading": "A note system for names, tools, and acronyms",
+      "paragraphs": [
+        "You will meet more people on day one than you can remember. Write each name down with the person's role and what you would go to them for, for example 'Priya, finance, approves expenses'. That third part is what makes the note useful in week three, when you need something and can't recall who handles it.",
+        "Do the same for systems. Every time a tool is mentioned, note what it is for and whether you already have access. By the end of the day this becomes a ready-made list of access gaps to send to IT in one message, instead of discovering them one at a time when a task stalls."
+      ],
+      "bullets": [
+        "People: name, role, what to ask them about",
+        "Tools: name, purpose, access yes or no",
+        "Acronyms and internal project names, with their meaning",
+        "Open questions, each marked with who is likely to know"
+      ]
+    },
+    {
+      "heading": "Getting a usable answer about your first-week priorities",
+      "paragraphs": [
+        "Asked 'what should I focus on?', many managers give a vague answer because they haven't planned it yet. Specific questions get specific answers: what success looks like after 30 days, one small task you could finish this week, who you should meet first, and how they prefer to receive updates.",
+        "A small finished task in the first week, such as fixing an outdated document or closing a simple ticket, teaches you the tools and the approval path faster than reading. At the end of the first day, send your manager a two-line summary of what you understood your priorities to be. It costs a minute and catches misunderstandings while they are still cheap."
+      ]
+    },
+    {
+      "heading": "First-day mistakes that are easy to avoid",
+      "paragraphs": [
+        "New starters rarely go wrong through lack of effort. The usual problems come from trying too hard to look useful before understanding how the place works."
+      ],
+      "bullets": [
+        "Agreeing to deadlines before you have seen the process. Say you will confirm once you know the steps involved.",
+        "Opening sentences with 'at my last company we...'. In the first weeks it reads as criticism; save suggestions until you understand why things are done the current way.",
+        "Sitting blocked in silence. If missing access stops you for more than half a day, tell your manager; they expect it and can escalate.",
+        "Turning down lunch or coffee to look busy. Those conversations are where you learn how work really gets done.",
+        "Working remotely without check-ins. A short message at the start and end of the day makes you visible while people are still learning who you are."
+      ]
+    }
+  ],
   "related": ["job-interview-checklist", "new-employee-onboarding-checklist", "remote-work-setup-checklist", "weekly-work-review-checklist"],
   "hi": {
     "title": "नौकरी के पहले दिन की चेकलिस्ट",
