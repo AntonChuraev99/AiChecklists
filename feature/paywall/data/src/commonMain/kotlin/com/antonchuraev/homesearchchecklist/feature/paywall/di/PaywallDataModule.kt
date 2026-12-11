@@ -11,6 +11,9 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetSu
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.PurchaseProductUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.RestorePurchasesUseCase
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -41,6 +44,15 @@ val paywallDataModule = module {
     // `factory`, not `single`: stateless over repositories that are already singletons, so there is
     // nothing to share and nothing to leak into a dead composition.
     factory<CreditsBadgeProvider> { CreditsBadgeProviderImpl(get(), get(), getOrNull()) }
+
+    // Store half of `premium = revenueCat || firestore`, exposed through feature/user so the AI
+    // chat can read it without depending on feature/paywall.
+    factory<StoreEntitlementSource> {
+        val repository = get<PaywallRepository>()
+        object : StoreEntitlementSource {
+            override val isEntitled: Flow<Boolean> = repository.subscriptionStatus.map { it.isActive }
+        }
+    }
 
     // Use cases
     factory { GetSubscriptionStatusUseCase(get()) }

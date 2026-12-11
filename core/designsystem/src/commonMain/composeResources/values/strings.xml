@@ -567,7 +567,7 @@
     <string name="credits_get_more">Get More Credits</string>
     <string name="credits_pro_badge">PRO</string>
     <string name="credits_your_credits">Your AI Credits</string>
-    <string name="credits_refill_info">Refills daily at 12:00 CET</string>
+    <string name="credits_refill_info">Refills daily at 12:00 CET</string>
     <string name="credits_refill_to">up to %1$d</string>
     <string name="credits_premium_benefit">Premium: daily refill to %1$d credits</string>
 
@@ -1096,7 +1096,7 @@
          notification we don't actually send, which is a Google Play "Deceptive behavior"
          policy risk. If we add real pre-trial-end push notifications, restore Day 2.) -->
     <string name="paywall_v1_timeline_step1_title">Today</string>
-    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI requests every day, unlimited checklists and recurring reminders.</string>
+    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI credits every day, unlimited checklists and recurring reminders.</string>
     <string name="paywall_v1_timeline_step3_title">Day 3</string>
     <string name="paywall_v1_timeline_step3_body">Your free trial ends and your Pro subscription begins.</string>
 
@@ -1118,7 +1118,7 @@
     <string name="paywall_v1_feature_link_title">Any link</string>
     <string name="paywall_v1_feature_link_body">Articles and posts, distilled into steps.</string>
     <!-- Active feature rows -->
-    <string name="paywall_v1_feature_ai_runs_title">300 AI requests every day</string>
+    <string name="paywall_v1_feature_ai_runs_title">300 AI credits every day</string>
     <string name="paywall_v1_feature_ai_runs_body">Refilled daily. Plan a week of trips, recipes, and projects.</string>
     <string name="paywall_v1_feature_unlimited_lists_title">Unlimited checklists</string>
     <string name="paywall_v1_feature_unlimited_lists_body">No 4-checklist cap. Build as many as you need.</string>
@@ -1152,7 +1152,7 @@
     <string name="paywall_v1_compare_row_reminders">Smart reminders</string>
     <string name="paywall_v1_compare_row_priority_ai">Best AI model (Gemini 2.5 Flash)</string>
     <!-- Active compare rows + values -->
-    <string name="paywall_v1_compare_row_ai_requests">AI requests</string>
+    <string name="paywall_v1_compare_row_ai_requests">AI credits</string>
     <string name="paywall_v1_compare_row_checklists">Checklists</string>
     <string name="paywall_v1_compare_row_fills">Fills / list</string>
     <string name="paywall_v1_compare_row_recurring_reminders">Recurring reminders</string>
@@ -1372,9 +1372,20 @@
     <string name="month_december">December</string>
     <string name="chat_unknown_intent_hint">I didn't catch that. Try «add milk to shopping» or «remind me on Friday at 6pm».</string>
     <string name="chat_ask_ai_fallback">Ask AI</string>
-    <!-- CTA on the out-of-credits reply. %1$s = Premium daily AI credits (Remote Config
-         ai_daily_limit_premium) — never hardcode the number, the label promises it. -->
-    <string name="chat_paywall_cta_credits">Become Pro and get %1$s credits now and every day</string>
+    <!-- Out-of-credits banner pinned above the AI chat input (replaces the refusal bubble).
+         Copy by @design-expert (DESIGN_SPEC 2026-11-26). %1$s = premium_daily_credits_cap from
+         the server credits config, never a literal; config not loaded -> the _no_amount body.
+         Premium body reuses credits_refill_info, guest CTA reuses drawer_sign_in. -->
+    <string name="chat_out_of_credits_free_title">Free AI credits used up</string>
+    <string name="chat_out_of_credits_free_body">Pro gives you up to %1$s a day</string>
+    <string name="chat_out_of_credits_free_body_no_amount">Pro refills your credits every day</string>
+    <string name="chat_out_of_credits_cta_pro">Get Pro</string>
+    <string name="chat_out_of_credits_low_title">Not enough AI credits</string>
+    <string name="chat_out_of_credits_premium_title">Today's AI credits used up</string>
+    <string name="chat_out_of_credits_guest_title">Sign in to ask Gisti</string>
+    <string name="chat_out_of_credits_guest_body">It's free with your Google account</string>
+    <!-- Accessibility only: announced when a send was refused for lack of credits. -->
+    <string name="chat_out_of_credits_not_sent">Not sent.</string>
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">How AI Chat charges credits</string>
@@ -2087,4 +2098,125 @@
     <string name="web_project_title">Project</string>
     <string name="web_template_title">Template</string>
     <string name="web_template_use_pending">This template will be added to your lists.</string>
+
+    <!-- Telegram bot account linking (docs/designs/telegram-screen-2026-11-19/spec.md) -->
+    <string name="drawer_item_telegram">Telegram</string>
+    <string name="telegram_title">Telegram</string>
+    <string name="telegram_hero_title">Your checklists in Telegram</string>
+    <string name="telegram_hero_body">Send anything to the Gisti bot and get a checklist — on the same account as the app.</string>
+    <string name="telegram_benefit_capture">Send a note, photo or voice — get a checklist</string>
+    <string name="telegram_benefit_lists">Open and tick off your lists right in the chat</string>
+    <string name="telegram_benefit_sync">One account — everything syncs with the app</string>
+    <string name="telegram_signin_title">Sign in to connect Telegram</string>
+    <string name="telegram_signin_body">The bot uses your Google account, so your checklists stay the same everywhere.</string>
+    <string name="telegram_signin_cta">Sign in</string>
+    <string name="telegram_connect_cta">Connect Telegram</string>
+    <string name="telegram_connect_hint">Opens Telegram. Tap Start in the bot to finish.</string>
+    <string name="telegram_pending_title">Waiting for Telegram</string>
+    <string name="telegram_pending_step_open">Open the Gisti bot in Telegram</string>
+    <string name="telegram_pending_step_start">Tap Start</string>
+    <string name="telegram_pending_body">We'll update this screen once you're connected.</string>
+    <string name="telegram_pending_open_cta">Open Telegram</string>
+    <string name="telegram_pending_check_cta">Check again</string>
+    <string name="telegram_pending_not_yet">Not connected yet. Tap Start in the bot, then check again.</string>
+    <string name="telegram_linked_since">Connected since %1$s</string>
+    <!-- %1$s = localized day + month (due_date), %2$s = year. Order is locale data, not Kotlin. -->
+    <string name="telegram_linked_date">%1$s, %2$s</string>
+    <string name="telegram_linked_no_username">Telegram account</string>
+    <string name="telegram_status_cd">Telegram connected as %1$s since %2$s</string>
+    <string name="telegram_open_bot_cta">Open bot</string>
+    <string name="telegram_disconnect_cta">Disconnect</string>
+    <string name="telegram_disconnecting">Disconnecting…</string>
+    <string name="telegram_disconnect_dialog_title">Disconnect Telegram?</string>
+    <string name="telegram_disconnect_dialog_body">The bot will stop working with your account. Your checklists stay in the app.</string>
+    <string name="telegram_disconnect_confirm">Disconnect</string>
+    <string name="telegram_disconnected_snackbar">Telegram disconnected</string>
+    <string name="telegram_disconnect_failed">Couldn't disconnect. Try again.</string>
+    <string name="telegram_linked_snackbar">Telegram connected: @%1$s</string>
+    <string name="telegram_linked_snackbar_plain">Telegram connected</string>
+    <string name="telegram_error_network">Couldn't reach Gisti. Check your connection and try again.</string>
+    <string name="telegram_error_server">Something went wrong on our side. Try again in a moment.</string>
+    <string name="telegram_error_account">We couldn't find your account. Sign out, sign in again, then retry.</string>
+    <string name="telegram_retry">Try again</string>
+    <string name="telegram_reminders_title">Reminders</string>
+    <string name="telegram_reminders_option_push">Phone notification</string>
+    <string name="telegram_reminders_option_telegram">Telegram message</string>
+    <string name="telegram_reminders_option_telegram_body">No notification on the phone</string>
+    <string name="telegram_reminders_option_both">Phone and Telegram</string>
+    <string name="telegram_reminders_web_on">Send to Telegram</string>
+    <string name="telegram_reminders_web_on_body">The web app can't send notifications</string>
+    <string name="telegram_reminders_web_off">Don't send to Telegram</string>
+    <string name="telegram_reminders_save_failed">Couldn't change where reminders go. Try again.</string>
+    <string name="telegram_reminders_saving_cd">Saving</string>
+    <!-- Telegram promo banner on Inbox + reminder sheet delivery row (docs/designs/telegram-channel-banner-2026-11-21/spec.md §9) -->
+    <string name="telegram_promo_title">Reminders and AI chat in Telegram</string>
+    <string name="telegram_promo_cta_short">Connect</string>
+    <string name="telegram_promo_body">Get reminders as messages and turn any message into a checklist.</string>
+    <string name="telegram_promo_body_web">The web app has no notifications — the bot sends reminders to Telegram.</string>
+    <string name="telegram_promo_dismiss_cd">Hide Telegram tip</string>
+    <string name="reminder_channel_title">Where all reminders go</string>
+    <string name="reminder_channel_caption">For every reminder, not just this one.</string>
+    <string name="reminder_channel_value_web_on">In Telegram</string>
+    <string name="reminder_channel_value_web_off">Not sent to Telegram</string>
+    <string name="reminder_channel_save_failed_short">Couldn't save. Try again.</string>
+    <string name="reminder_channel_connect_title">Get reminders in Telegram</string>
+    <string name="reminder_channel_connect_body">Connect the Gisti bot — works for all reminders</string>
+    <string name="reminder_channel_connect_body_web">No notifications on the web — connect the Gisti bot</string>
+    <string name="reminder_channel_show_options">Show options</string>
+    <string name="reminder_channel_hide_options">Hide options</string>
+    <string name="reminder_channel_expanded_sd">Expanded</string>
+    <string name="reminder_channel_collapsed_sd">Collapsed</string>
+    <string name="telegram_reminders_disconnect_note">Reminders will go back to phone notifications.</string>
+    <string name="telegram_reminders_disconnect_note_web">Reminders in Telegram will stop.</string>
+    <string name="telegram_reminders_benefit">Get reminders as messages and tick them off in the chat</string>
+    <string name="telegram_open_failed">Couldn't open Telegram on this device.</string>
+    <string name="telegram_link_expired">This link has expired. Send /start to the bot to get a new one.</string>
+    <string name="telegram_link_failed">Couldn't connect Telegram. Open the link from the bot again.</string>
+    <!-- Background AI analysis: Android system notifications (AndroidAnalysisReadyNotifier, AnalysisWorker). -->
+    <string name="analysis_notification_channel_results">AI results</string>
+    <string name="analysis_notification_channel_results_desc">When a checklist made by AI is ready</string>
+    <string name="analysis_notification_channel_progress">Analysis in progress</string>
+    <string name="analysis_notification_progress_title">Analyzing your content</string>
+    <string name="analysis_notification_checklist_ready_title">Your checklist is ready</string>
+    <string name="analysis_notification_tap_to_open">Tap to open</string>
+    <string name="analysis_notification_fill_ready_title">Answers are ready to review</string>
+    <string name="analysis_notification_failed_title">Couldn't create a checklist</string>
+    <string name="analysis_notification_failed_body">Tap to see what happened</string>
+    <!-- Background AI analysis: Analyze screen (waiting / failed) and the in-app ready snackbar. -->
+    <string name="analyze_failed_title">Couldn't create a checklist</string>
+    <string name="analyze_error_nothing_found">We found nothing to turn into a checklist. Try a clearer photo or different text.</string>
+    <string name="analyze_error_input_too_large">This file is too large to analyze. Try a smaller file or a photo of the page.</string>
+    <string name="analyze_error_input_unreadable">We couldn't read this file. Pick it again.</string>
+    <string name="analyze_error_interrupted">The page reloaded before the analysis finished. Pick the file again.</string>
+    <string name="analyze_error_server">Something went wrong on our side. Try again in a moment.</string>
+    <string name="analyze_change_input">Change input</string>
+    <string name="analyze_try_again">Try again</string>
+    <!-- Analyze Failed phase, Free user refused for credits (402) → paywall. -->
+    <string name="analyze_failed_get_pro">Get Pro</string>
+    <string name="analyze_too_many_jobs">You already have %1$d analyses running. Wait for one to finish.</string>
+    <string name="analyze_loading_slow">Large files can take up to a minute</string>
+    <string name="analyze_waiting_leave_hint">You can leave — we'll let you know when it's ready</string>
+    <string name="analyze_continue_in_background">Continue in background</string>
+    <string name="analyze_waiting_network_title">Waiting for a connection</string>
+    <string name="analyze_waiting_network_description">The analysis starts automatically when you're back online</string>
+    <string name="analyze_waiting_notify_rationale">Allow notifications and we'll tell you when it's ready</string>
+    <plurals name="analyze_jobs_in_progress">
+        <item quantity="one">%1$d analysis in progress</item>
+        <item quantity="other">%1$d analyses in progress</item>
+    </plurals>
+    <string name="analyze_ready_snackbar">“%1$s” is ready</string>
+    <string name="analyze_ready_open">Open</string>
+    <string name="analyze_ready_fill_snackbar">Answers for “%1$s” are ready</string>
+    <string name="analyze_ready_review">Review</string>
+    <plurals name="analyze_ready_many_snackbar">
+        <item quantity="one">%1$d checklist is ready</item>
+        <item quantity="other">%1$d checklists are ready</item>
+    </plurals>
+    <string name="analyze_ready_view">View</string>
+    <string name="analyze_failed_snackbar">Couldn't create a checklist</string>
+    <string name="analyze_details">Details</string>
+    <string name="analyze_interrupted_snackbar">Analysis interrupted by a page reload</string>
+    <string name="analyze_error_checklist_gone">This checklist no longer exists.</string>
+    <string name="analyze_error_invalid_input">We couldn't use this input. Try different text, a link or another file.</string>
+    <string name="onboarding_try_ai_nothing_found">Gisti found nothing to turn into a list. Try describing it differently.</string>
 </resources>

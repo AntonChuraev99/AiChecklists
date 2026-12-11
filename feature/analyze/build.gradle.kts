@@ -13,7 +13,7 @@ plugins {
 kotlin {
     android {
         namespace = "com.antonchuraev.homesearchchecklist.feature.analyze"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
         minSdk = libs.versions.android.minSdk.get().toInt()
         // isIncludeAndroidResources lets Robolectric resolve the Activity theme the Compose test rule
         // inflates for androidHostTest.
@@ -45,6 +45,8 @@ kotlin {
             implementation(projects.core.navigation.api)
             implementation(projects.core.filepicker.api)
             implementation(projects.core.remoteconfig.api)
+            // AnalysisJobStore persists background analysis jobs in one DataStore key.
+            implementation(projects.core.datastore.api)
 
             implementation(projects.feature.checklist)
             implementation(projects.feature.user)
@@ -86,6 +88,15 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            // Background analysis: AnalysisWorker + WorkManagerAnalysisJobLauncher. WorkManager is
+            // built lazily through the Application's Configuration.Provider (the androidx.startup
+            // WorkManagerInitializer is removed in the androidApp manifest) — never call the no-arg
+            // WorkManager.getInstance().
+            implementation(libs.workmanager)
+            // AndroidImageDownscaler: EXIF orientation of the picked photo.
+            implementation(libs.androidx.exifinterface)
+            // ProcessLifecycleAppForegroundMonitor.
+            implementation(libs.androidx.lifecycle.process)
         }
     }
 }

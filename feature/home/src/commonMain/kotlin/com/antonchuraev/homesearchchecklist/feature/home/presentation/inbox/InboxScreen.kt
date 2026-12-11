@@ -74,6 +74,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -163,6 +164,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentFullscreenViewer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ItemDetailsSheetRow
@@ -172,6 +176,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Not
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AnimatedNotificationsOffBanner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
@@ -951,6 +956,7 @@ private fun InboxItemSheetHost(
     // ViewModel keeps `reminderSheet` non-null across both so their state (notably the full-screen
     // toggle) survives and dismissing them lands back here instead of closing everything.
     content.reminderSheet?.takeIf { surface == InboxItemSheetSurface.REMINDER_SHEET }?.let { reminder ->
+        val delivery = rememberReminderDelivery(AnalyticsEvents.Telegram.SURFACE_INBOX_TASK)
         ReminderSheet(
             state = ReminderSheetState(
                 activeTab = reminder.tab,
@@ -962,7 +968,7 @@ private fun InboxItemSheetHost(
                 isLocked = reminder.locked,
                 showFullScreenOption = true,
                 fullScreenEnabled = reminder.fullScreen,
-            ),
+            ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(InboxIntent.OnReminderTabSelected(it)) },
                 onPresetSelected = { onIntent(InboxIntent.OnReminderPresetSelected(it)) },
@@ -983,7 +989,7 @@ private fun InboxItemSheetHost(
                 onFullScreenToggled = { onIntent(InboxIntent.OnReminderFullScreenToggled(it)) },
                 onDismiss = { onIntent(InboxIntent.OnReminderSheetDismiss) },
                 onUpgradeClick = { onIntent(InboxIntent.OnReminderUpgradeClick) },
-            ),
+            ).withDelivery(delivery),
         )
     }
 
@@ -1314,9 +1320,20 @@ private fun InboxContent(
     // here on settle — one direction each, so no feedback loop.
     // Deliberately NOT keyed on `pages`: re-running it on every list edit would re-report an index
     // the user never moved to.
-    LaunchedEffect(pagerState.currentPage) {
-        onAnchorChecklistChanged(pages.getOrNull(pagerState.currentPage)?.checklistId)
-        onIntent(InboxIntent.OnPageSelected(pagerState.currentPage))
+    //
+    // Observed through snapshotFlow rather than as a LaunchedEffect KEY: a key is read in composition,
+    // so every page flip — including the mid-swipe one — recomposed this whole screen (chip row,
+    // pager, banners) before the ViewModel's own emission recomposed it again. snapshotFlow emits the
+    // initial page and then each distinct change, which is exactly when the keyed effect re-ran; the
+    // updated-state holders keep the long-lived collector on the latest `pages` and callbacks.
+    val latestPages by rememberUpdatedState(pages)
+    val latestOnIntent by rememberUpdatedState(onIntent)
+    val latestOnAnchorChanged by rememberUpdatedState(onAnchorChecklistChanged)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            latestOnAnchorChanged(latestPages.getOrNull(page)?.checklistId)
+            latestOnIntent(InboxIntent.OnPageSelected(page))
+        }
     }
 
     // Tapping the tab named "Inbox" returns to the Inbox page. The pager's page survives the tab's
@@ -1377,16 +1394,21 @@ private fun InboxContent(
             // Resolved outside the map: stringResource is @Composable and the lambda is not. The
             // pure rule then keeps the Inbox chip in the current UI language.
             val inboxName = stringResource(Res.string.inbox_checklist_name)
-            AppPageChipRow(
-                pages = pages.map { page ->
-                    val chipTitle = resolveChecklistDisplayName(page.title, page.isInbox, inboxName)
-                    if (page.isInbox) {
-                        PageChip(title = chipTitle, leadingIcon = Icons.Outlined.Inbox)
-                    } else {
-                        PageChip(title = chipTitle, dotColor = GistiColors.avatarContent(page.checklistId))
-                    }
-                },
-                selectedIndex = pagerState.currentPage,
+            // Not `remember`ed: avatarContent is a (read-only) composable and cannot run inside a
+            // remember block. It does not need to be — a rebuilt list of equal PageChips compares
+            // equal, so the chip row and every unchanged chip still skip. Since the current page is
+            // read in InboxPageChipRow, not here, this map runs only when the Content itself changes.
+            val chips = pages.map { page ->
+                val chipTitle = resolveChecklistDisplayName(page.title, page.isInbox, inboxName)
+                if (page.isInbox) {
+                    PageChip(title = chipTitle, leadingIcon = Icons.Outlined.Inbox)
+                } else {
+                    PageChip(title = chipTitle, dotColor = GistiColors.avatarContent(page.checklistId))
+                }
+            }
+            InboxPageChipRow(
+                pagerState = pagerState,
+                chips = chips,
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1401,9 +1423,17 @@ private fun InboxContent(
             // Same placement as checklist detail, where the banner is already a list item. Nothing in
             // the page list addresses items by index, so the extra leading item moves no logic.
             // One lambda for all pages: the banner is per-screen state, not per-project.
+            //
+            // The header lambdas capture the three fields they read, NOT `content`: a captured
+            // `content` is a new instance on every emission (a page change included), so the lambda
+            // was rebuilt every time and every page's InboxPageList recomposed with it. Captured
+            // fields keep the same identity across a page change, so the pages skip.
+            val bannerState = content.notificationsBanner
+            val promoTracksSlot = content.telegramPromoTracksSlot
+            val promoVisible = content.telegramPromoVisible
             val notificationsBanner: @Composable () -> Unit = {
                 AnimatedNotificationsOffBanner(
-                    banner = content.notificationsBanner,
+                    banner = bannerState,
                     onCta = { onIntent(InboxIntent.OnNotificationsBannerCta(bannerPermission.request())) },
                     onDismiss = { onIntent(InboxIntent.OnNotificationsBannerDismiss) },
                     modifier = Modifier
@@ -1411,7 +1441,43 @@ private fun InboxContent(
                         .padding(bottom = AppDimens.SpacingSm),
                 )
             }
+            // The Inbox page's header: the same ONE slot, at most one banner in it (spec §4.1). The
+            // notifications-off banner reports something broken and wins; the Telegram promo is a
+            // suggestion, Inbox page only (a project page gets `notificationsBanner` alone). The VM
+            // already yields the promo to the notifications banner — the guard below keeps the UI
+            // from ever drawing both even if the two flags disagree for a frame.
+            val inboxHeader: @Composable () -> Unit = {
+                // "On screen" signal for the promo's seen days / shown event / auto-rest: this header
+                // is a LazyColumn item, so it is composed only while (near) visible, and the effect
+                // reports pause and disposal (scrolled away, page gone, app backgrounded) as off.
+                if (promoTracksSlot) {
+                    LifecycleResumeEffect(Unit) {
+                        onIntent(InboxIntent.OnTelegramPromoSlotOnScreen(true))
+                        onPauseOrDispose { onIntent(InboxIntent.OnTelegramPromoSlotOnScreen(false)) }
+                    }
+                }
+                Column {
+                    notificationsBanner()
+                    AnimatedTelegramPromoBanner(
+                        visible = promoVisible && bannerState == null,
+                        onOpenTelegram = { onIntent(InboxIntent.OnTelegramPromoClick) },
+                        onDismiss = { onIntent(InboxIntent.OnTelegramPromoDismiss) },
+                        modifier = Modifier
+                            .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+                            .padding(bottom = AppDimens.SpacingSm),
+                    )
+                }
+            }
 
+            // Same reason as the header fields above: the page lambda captures the values it reads,
+            // not `content`, so a page change (a new Content with equal fields) leaves it unchanged.
+            val groupByDate = content.displayOptions.groupByDate
+            val nowMillis = content.nowMillis
+            val sheetOpen = content.sheetForTaskId != null
+            val planNudgeSuppressed = content.planNudgeDismissed
+            // beyondViewportPageCount stays at its default 0 on purpose: the pager already prefetches
+            // the neighbour in the scroll direction once a swipe starts, while 1 would compose THREE
+            // full task lists on every entry into the tab — the frame the tab switch already pays for.
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
@@ -1428,19 +1494,19 @@ private fun InboxContent(
                     else -> InboxPageList(
                         page = page,
                         compact = layout == InboxLayout.COMPACT,
-                        groupByDate = content.displayOptions.groupByDate,
-                        nowMillis = content.nowMillis,
+                        groupByDate = groupByDate,
+                        nowMillis = nowMillis,
                         // The other half of the "do not move a row out from under the finger"
                         // rule: a sheet is open over the list, so the row it describes must not be
                         // re-filed while the user is reading it.
-                        sheetOpen = content.sheetForTaskId != null,
+                        sheetOpen = sheetOpen,
                         contentBottomPadding = contentBottomPadding,
                         showAddTaskRow = showAddTaskRow,
                         showAiSourceRow = showAiSourceRow,
-                        planNudgeSuppressed = content.planNudgeDismissed,
+                        planNudgeSuppressed = planNudgeSuppressed,
                         onPlanDayClick = onPlanDayClick,
                         onIntent = onIntent,
-                        listHeader = notificationsBanner,
+                        listHeader = if (page.isInbox) inboxHeader else notificationsBanner,
                     )
                 }
             }
@@ -1456,6 +1522,26 @@ private fun InboxContent(
 }
 
 /**
+ * The chip row bound to [pagerState]. Its own composable so that `currentPage` — which flips
+ * mid-swipe — is read in THIS restart scope only: a page change recomposes the chip row, not the
+ * whole [InboxContent] around it.
+ */
+@Composable
+private fun InboxPageChipRow(
+    pagerState: PagerState,
+    chips: List<PageChip>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AppPageChipRow(
+        pages = chips,
+        selectedIndex = pagerState.currentPage,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+/**
  * One page of the pager: the task list of a single checklist, its empty state, and the add-task row.
  *
  * A composable of its own rather than a lambda body inside [InboxContent] — it is the page anatomy,
@@ -1468,8 +1554,9 @@ private fun InboxContent(
  * @param showAddTaskRow whether the trailing add-task row is composed. Decided by [InboxScreen] (see
  *   its `showAddTaskRow`), never here: the reasons are the window size and the host's dock flag, and
  *   neither is this composable's business.
- * @param listHeader the first item of the list (the notifications-off banner), composed on every
- *   page and always present — it animates its own visibility, so an empty banner is a 0-height item.
+ * @param listHeader the first item of the list (the notifications-off banner; on the Inbox page also
+ *   the Telegram promo), composed on every page and always present — it animates its own
+ *   visibility, so an empty banner is a 0-height item.
  */
 @Composable
 private fun InboxPageList(
@@ -1576,7 +1663,9 @@ private fun InboxPageList(
         ) {
             // Always composed (a hidden banner is a 0-height item) so its grant / dismiss exit
             // animates inside the list instead of the item being removed under it.
-            item(key = "notifications_banner") { listHeader() }
+            // contentType on every item (here and below): task rows are recycled only into slots of
+            // their own type, so a header or a banner leaving the viewport is not reused as a row.
+            item(key = "notifications_banner", contentType = "notifications_banner") { listHeader() }
 
             // The empty state is an ITEM of the list rather than a replacement for it, and that is
             // the whole point: it used to be rendered INSTEAD of the LazyColumn, so an add-task row
@@ -1607,7 +1696,7 @@ private fun InboxPageList(
             //
             // Project pages keep their own `EmptyState` placeholder in the branch further down.
             if (page.tasks.isEmpty() && page.isInbox) {
-                item(key = "empty_state") {
+                item(key = "empty_state", contentType = "inbox_empty_state") {
                     if (showAiSourceRow || emptyStateHostsAddTask) {
                         InboxEmptyStartCard(
                             showSources = showAiSourceRow,
@@ -1639,7 +1728,7 @@ private fun InboxPageList(
             }
 
             if (page.tasks.isEmpty() && !page.isInbox) {
-                item(key = "empty_state") {
+                item(key = "empty_state", contentType = "project_empty_state") {
                     // ── The add-task action IS the placeholder's action slot ──────────────────────
                     // On an empty page the "add task" affordance moved from a separate row under the
                     // illustration INTO `EmptyState`'s own `action` slot (owner request, 2026-08-17;
@@ -1702,7 +1791,7 @@ private fun InboxPageList(
                     // NOT `stickyHeader`: a pinned heading eats the list's top padding and its
                     // arrangement spacing, and this list is short enough per group that a heading
                     // scrolling away is not a loss of context.
-                    item(key = sectionHeaderKey(section.header)) {
+                    item(key = sectionHeaderKey(section.header), contentType = "section_header") {
                         InboxSectionHeader(
                             kind = section.header,
                             openCount = section.tasks.count { !it.checked },
@@ -1711,7 +1800,11 @@ private fun InboxPageList(
                     }
                 }
 
-                itemsIndexed(section.tasks, key = { _, task -> task.fillItemId }) { index, task ->
+                itemsIndexed(
+                    section.tasks,
+                    key = { _, task -> task.fillItemId },
+                    contentType = { _, _ -> "task_row" },
+                ) { index, task ->
                     val position = groupPositionOf(index, groupSize)
                     // ONE grouped container per section, painted per item (spec §2.1 / grabli 1):
                     // the rows stay separate lazy items, so `animateItem`, swipe and reorder keep
@@ -1746,7 +1839,7 @@ private fun InboxPageList(
                 }
 
                 if (showPlanNudge && onPlanDayClick != null) {
-                    item(key = "inbox_plan_nudge") {
+                    item(key = "inbox_plan_nudge", contentType = "inbox_plan_nudge") {
                         PlanNudgeRow(
                             onClick = onPlanDayClick,
                             onDismiss = { onIntent(InboxIntent.OnPlanNudgeDismissed) },
@@ -1773,7 +1866,7 @@ private fun InboxPageList(
             // out, and it would put two nodes labelled "Add task" on one screen, which the strings file
             // explicitly forbids for exactly this pair.
             if (showAddTaskRow && !emptyStateHostsAddTask) {
-                item(key = "inline_add_task") {
+                item(key = "inline_add_task", contentType = "inline_add_task") {
                     AddTaskRow(
                         onClick = { onIntent(InboxIntent.OnAddTaskRowClick) },
                         // 12dp: the list has no arrangement spacing any more, so this gap alone is
@@ -1812,7 +1905,7 @@ private fun InboxPageList(
             // From ONE task up, never at zero: an empty Inbox already carries the same four doors in
             // its `"empty_state"` card, and both at once would put eight tiles on one page.
             if (showAiSourceRow && page.isInbox && page.tasks.size in 1..SparseInboxTaskLimit) {
-                item(key = "ai_source_row") {
+                item(key = "ai_source_row", contentType = "ai_source_row") {
                     // The heading carries the promise; the tiles carry the doors. Without it four
                     // bare doors read as "attach something to a task", which is a different (and
                     // already-served) offer — the words are what make this the listing's own

@@ -1,8 +1,29 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.di
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.default_checklist_name
+import aichecklists.core.designsystem.generated.resources.default_fill_name
+import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeEntryArgs
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJobManager
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJobProcessorImpl
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisReadySignalImpl
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisJobStore
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisNotificationAskLatch
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobHandoff
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisNotificationAskLatch
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.util.FileReader
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobProcessor
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobScheduler
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobStore
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisScreenAttachments
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeViewModel
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.AnalyzeResultPreviewViewModel
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -10,9 +31,67 @@ import org.koin.dsl.module
  * UI bindings of the analyze feature. The data bindings live in [analyzeDataModule]
  * (`:feature:analyze:data`); it is included here so this module stays self-contained, and Koin
  * loads a module included from several places once.
+ *
+ * The background analysis (job store, processor, scheduler, ready signal and their platform ports)
+ * stays in this module for now: its notifications and default names resolve `Res` strings, and the
+ * Android side is WorkManager + notifications. Moving it into `:feature:analyze:data` needs those
+ * strings passed in as ports first.
  */
 val analyzeFeatureModule = module {
     includes(analyzeDataModule)
+    // Platform ports of the background analysis (launcher, payload store, downscaler, notifier,
+    // foreground monitor) — WorkManager on Android, app-scope coroutine on web / iOS.
+    includes(analyzePlatformModule)
+
+    // ── Background analysis (FEATURE_SPEC analyze-reliability-background-2026-11-20) ──────────
+    // All app-scoped singles: the analysis outlives the screen. The Android worker resolves
+    // AnalysisJobProcessor + AnalysisJobStore from here; MainActivity resolves AnalysisReadySignal.
+    // AiActionCostProvider (the cost the screen shows) is a data binding — analyzeDataModule.
+    single<AnalysisJobStore> { DataStoreAnalysisJobStore(datastore = get<AppDatastore>(), logger = get()) }
+    single { AnalysisScreenAttachments() }
+    single { AnalysisJobHandoff() }
+    single<AnalysisNotificationAskLatch> { DataStoreAnalysisNotificationAskLatch(datastore = get<AppDatastore>()) }
+    single<AnalysisJobProcessor> {
+        AnalysisJobProcessorImpl(
+            store = get(),
+            payloadStore = get(),
+            downscaler = get(),
+            analyzeRepository = get(),
+            findChecklist = get<ChecklistRepository>()::getChecklistById,
+            analyticsTracker = get(),
+            foregroundMonitor = get(),
+            notifier = get(),
+            logger = get(),
+            defaultChecklistName = { getString(Res.string.default_checklist_name) },
+            aiModelExperimentTracker = getOrNull<AiModelExperimentTracker>(),
+        )
+    }
+    single<AnalysisJobScheduler> {
+        AnalysisJobManager(
+            store = get(),
+            payloadStore = get(),
+            launcher = get(),
+            analyticsTracker = get(),
+            logger = get(),
+            scope = get<CoroutineScope>(),
+            readFileBytes = FileReader::readBytes,
+            readFileText = FileReader::readText,
+        )
+    }
+    single<AnalysisReadySignal> {
+        AnalysisReadySignalImpl(
+            scheduler = get(),
+            foregroundMonitor = get(),
+            attachments = get(),
+            activationCoordinator = get(),
+            analyticsTracker = get(),
+            notifier = get(),
+            logger = get(),
+            scope = get<CoroutineScope>(),
+            defaultFillName = { getString(Res.string.default_fill_name) },
+            handoff = get(),
+        )
+    }
 
     // ViewModel with optional checklistId, fillDefault, initialText, autoAnalyze parameters, plus
     // the v2 entry-point pair (which material the door chose, and which door it was).
@@ -42,6 +121,13 @@ val analyzeFeatureModule = module {
             analyticsTracker = get(),
             activationCoordinator = get(),
             aiModelExperimentTracker = get(),
+            actionCostProvider = get(),
+            jobScheduler = get(),
+            attachments = get(),
+            foregroundMonitor = get(),
+            readyNotifier = get(),
+            jobHandoff = get(),
+            notificationAskLatch = get(),
         )
     }
 

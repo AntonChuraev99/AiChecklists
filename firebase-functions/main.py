@@ -6,7 +6,7 @@ Functions:
 1b. link_google_account - Link Google account to existing user (web: grants starter pack)
 2. analyze_and_fill_checklist - Auto-fill existing checklist based on user data
 3. generate_checklist - Create new checklist from prompt + user data
-4. get_usage_stats - Get user's AI usage statistics
+4. get_usage_stats - Get user's AI usage log for today (telemetry; no daily request limit exists)
 5. refill_premium_credits - Daily credits refill for premium users (called by Cloud Scheduler at 12:00 CET)
 6. restore_credits_after_purchase - Instantly restore credits after premium purchase
 7. get_credits_info - Get credits configuration and user's current credits
@@ -17,9 +17,11 @@ Credits are deducted for all users (including premium). Premium users get daily 
 
 import asyncio
 import base64
+import dataclasses
 import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -30,6 +32,7 @@ import firebase_admin
 from firebase_admin import auth as firebase_auth, credentials, firestore, messaging, remote_config
 from flask import Request, jsonify, make_response
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 # Firestore query filters MUST be built with FieldFilter, never positionally:
 # `query.where("f", "==", v)` is deprecated and makes the SDK emit a UserWarning
@@ -44,11 +47,13 @@ import requests as http_requests  # avoid conflict with flask Request
 from flask import request as flask_request  # global request context for CORS origin echo-back
 
 import cors  # local module: CORS origin whitelist (unit-testable without firebase_admin)
-from generated_items import MAX_FOLDER_DEPTH, sanitize_generated_items  # nested AI-item sanitizer (unit-testable)
+from generated_items import MAX_FOLDER_DEPTH, has_leaf_item, sanitize_generated_items  # nested AI-item sanitizer (unit-testable)
 from credits_logic import reservation_decision  # local module: reserve-credits branch (unit-testable)
 from chat_agent_logic import scan_current_turn  # local module: chat_agent turn boundary (unit-testable)
 import voice_logic  # local module: voice-call minutes / session / rate-limit decisions (unit-testable)
 import push_promotions  # local module: promo-push audience filter / copy A/B / payload (unit-testable)
+import telegram_link  # local module: Telegram account link tokens / 1:1 link transaction (unit-testable)
+import telegram_reminders  # local module: Telegram reminder index, triggers, claim / snooze (unit-testable)
 
 # Module logger — replaces bare print(); logger.exception() in except blocks emits the
 # traceback to Cloud Logging stderr so real 5xx causes are no longer invisible.
@@ -300,9 +305,8 @@ VERIFIED = "verified"
 NOT_VERIFIED = "not_verified"
 UNAVAILABLE = "unavailable"
 
-# Usage limits (can be overridden via Remote Config)
-DEFAULT_DAILY_LIMIT_FREE = 10
-DEFAULT_DAILY_LIMIT_PREMIUM = 100
+# Input size cap (can be overridden via Remote Config). There is deliberately NO daily request
+# limit: credits are the only gate on AI actions (owner decision 2026-11-26).
 DEFAULT_MAX_INPUT_LENGTH = 10000
 
 # AI Credits system (configurable via remote_config collection in Firestore)
@@ -313,7 +317,7 @@ DEFAULT_PREMIUM_DAILY_CREDITS_CAP = 300  # Max credits premium users get refille
 
 
 def get_user_usage(user_id: str) -> dict:
-    """Get user's daily usage stats."""
+    """Get user's daily usage log (telemetry only — it gates nothing)."""
     today = datetime.utcnow().strftime("%Y-%m-%d")
     doc_ref = db.collection("usage").document(f"{user_id}_{today}")
     doc = doc_ref.get()
@@ -339,16 +343,6 @@ def increment_usage(user_id: str, function_name: str, input_type: str) -> dict:
 
     doc_ref.set(usage)
     return usage
-
-
-def check_usage_limit(user_id: str, is_premium: bool = False) -> tuple[bool, str]:
-    """Check if user has exceeded daily usage limit."""
-    usage = get_user_usage(user_id)
-    limit = DEFAULT_DAILY_LIMIT_PREMIUM if is_premium else DEFAULT_DAILY_LIMIT_FREE
-
-    if usage["count"] >= limit:
-        return False, f"Daily limit of {limit} requests exceeded. Resets at midnight UTC."
-    return True, ""
 
 
 def get_remote_config_value(key: str, default: Any) -> Any:
@@ -383,12 +377,17 @@ def validate_request(request: Request) -> tuple[dict | None, str | None]:
     return data, None
 
 
-def create_error_response(message: str, status_code: int = 400):
+def create_error_response(message: str, status_code: int = 400, error_code: str | None = None):
     """Create standardized error response with CORS headers so the web client
-    can read the body even on non-2xx status."""
-    return add_cors_headers(make_response(
-        jsonify({"success": False, "error": message}), status_code
-    ))
+    can read the body even on non-2xx status.
+
+    [error_code] is the machine-readable twin of [message] (e.g. "input_too_large") for clients
+    that branch on the cause; it is added only when given, so every existing body stays the same.
+    """
+    body = {"success": False, "error": message}
+    if error_code:
+        body["error_code"] = error_code
+    return add_cors_headers(make_response(jsonify(body), status_code))
 
 
 def credit_error_response(action: str, message: str = "insufficient credits"):
@@ -646,14 +645,34 @@ def verify_premium_from_firestore(user_id: str) -> str:
 
 def verify_premium(user_id: str) -> str:
     """
-    Premium verification with defence-in-depth:
+    Premium = store (RevenueCat) OR Telegram Stars (telegram_premium_until > now).
+
+    The store chain (verify_store_premium) runs first and its answer is returned unchanged for
+    everyone without an active Telegram subscription. Only when the store does not verify is the
+    credit doc read for telegram_premium_until — without this, refill_premium_credits would flip
+    is_premium to false on every Stars buyer the next morning.
+
+    Callsites: restore_credits_after_purchase, refill_premium_credits.
+    """
+    store_result = verify_store_premium(user_id)
+    if store_result == VERIFIED:
+        return VERIFIED
+    if telegram_link.telegram_premium_active(get_user_data(user_id), datetime.now(timezone.utc)):
+        return VERIFIED
+    return store_result
+
+
+def verify_store_premium(user_id: str) -> str:
+    """
+    Store (RevenueCat) premium verification with defence-in-depth:
     1. Read from Firestore (rc_customers/{user_id}) — fast, no external call,
        race-condition-free because the Extension writes before webhook ACK.
     2. Fall back to RevenueCat REST when Firestore has no active record. This
        protects against (a) extension not yet installed, (b) transient sync
        lag, (c) historical users created before the extension went live.
 
-    Callsites: restore_credits_after_purchase, refill_premium_credits.
+    Callsites: verify_premium; the Telegram bot's premium_status / revoke_payment (which must
+    tell a store subscriber apart from a Stars one).
     """
     firestore_result = verify_premium_from_firestore(user_id)
     if firestore_result == VERIFIED:
@@ -869,35 +888,202 @@ def refund_credits(user_id: str, amount: int, reason: str, request_id: str | Non
 # Shared AI helpers
 # ============================================================================
 
-def call_gemini(prompt: str, input_type: str, input_data: str, audio_mime_type: str = "audio/mp4", model_id: str = None):
+# ----------------------------------------------------------------------------
+# Analyze inputs (analyze_and_fill_checklist / generate_checklist).
+# ----------------------------------------------------------------------------
+
+# Inputs Gemini receives as bytes (a Part), never as prompt text. Every other accepted type is text
+# the prompt quotes verbatim. A type outside the accepted set is refused with 400 BEFORE credits are
+# reserved: the old fall-through pasted input_data into the prompt, so an unknown binary type (the
+# client's new pdf_base64 was one) sent megabytes of base64 to the model as "text" and billed for it.
+BINARY_INPUT_TYPES = ("image_base64", "audio_base64", "pdf_base64")
+ANALYZE_INPUT_TYPES = ("text", "url") + BINARY_INPUT_TYPES
+# generate_checklist also takes "none" (prompt only); it is its default when input_type is absent.
+GENERATE_INPUT_TYPES = ANALYZE_INPUT_TYPES + ("none",)
+
+# Containers that are fixed per input type. Audio varies per request, see normalize_audio_mime.
+_FIXED_BINARY_MIME = {"image_base64": "image/jpeg", "pdf_base64": "application/pdf"}
+
+# Decoded-size cap for a binary input. The binding limit is the Cloud Functions gen2 request cap
+# of 32 MB: base64 adds a third, so 20 MB decoded is ~27 MB on the wire and still leaves room for
+# the JSON envelope. Gemini's own inline cap is higher. A body over 32 MB is rejected by the
+# platform before this code runs; this guard answers the rest with a reason the client can show.
+MAX_BINARY_INPUT_BYTES = 20 * 1024 * 1024
+
+# 422 `nothing_found`: the model found nothing to put in a checklist (a silent voice note, a blank
+# photo). The reserved credits are refunded — an empty checklist is not a result worth paying for.
+NOTHING_FOUND_MESSAGE = "Couldn't find anything to turn into a checklist. Try a clearer photo or more text."
+
+
+def check_analyze_input(input_type, input_data, accepted_types) -> tuple[int, str, str] | None:
+    """Return (status, error_code, message) when the input must be refused, else None.
+
+    Callers run this BEFORE reserving credits, so a refused input is never billed. Binary data
+    is decoded here exactly as call_gemini decodes it, which validates it and measures the
+    payload Gemini would receive.
+    """
+    if input_type not in accepted_types:
+        return 400, "unsupported_input_type", f"Unsupported input_type: {input_type}"
+    if input_type not in BINARY_INPUT_TYPES:
+        return None
+    try:
+        size = len(base64.b64decode(input_data))
+    except (ValueError, TypeError):  # binascii.Error is a ValueError
+        return 400, "invalid_input", "input_data is not valid base64"
+    if size == 0:
+        return 400, "invalid_input", "input_data is empty"
+    if size > MAX_BINARY_INPUT_BYTES:
+        limit_mb = MAX_BINARY_INPUT_BYTES // (1024 * 1024)
+        return 413, "input_too_large", f"File is too large. The limit is {limit_mb} MB."
+    return None
+
+
+# ----------------------------------------------------------------------------
+# Gemini overload resilience for the Analyze flows.
+#
+# google-genai never retries unless retry_options is set. Prod 2026-11-19: a 503 UNAVAILABLE
+# ("high demand") became our 500 within two seconds, and the same request succeeded when the user
+# retried by hand 40 s later. The SDK now retries 408/429/500/502/503/504 and transport timeouts
+# with exponential backoff; an overload that outlives the retries gets ONE call on the rollback
+# model (call_gemini_with_fallback).
+#
+# Budget: both functions run with --timeout=60s, and a request the platform kills is never
+# refunded — the reserve already happened. One resilient call costs at most 3 attempts x 15 s plus
+# backoff waits of 1-2 s and 2-3 s = 50 s, which fits ANALYZE_DEADLINE_SECONDS; the fallback only
+# starts when time is left and its timeout is clamped to what remains. 15 s per attempt sits well
+# above the latency of a normal Analyze call, so a slow-but-healthy answer is not cut off.
+# test_retry_budget_fits_inside_the_function_timeout checks this arithmetic against deploy.sh.
+# ----------------------------------------------------------------------------
+
+ANALYZE_ATTEMPT_TIMEOUT_MS = 15_000
+ANALYZE_GEMINI_HTTP_OPTIONS = types.HttpOptions(
+    timeout=ANALYZE_ATTEMPT_TIMEOUT_MS,
+    retry_options=types.HttpRetryOptions(attempts=3, initial_delay=1.0, max_delay=8.0, exp_base=2, jitter=1),
+)
+# Documents and audio: Gemini reads every page / second before it answers. Prod 2026-11-20 (smoke
+# after deploy): a one-page PDF did not answer within three 15 s attempts (httpx ReadTimeout, 42.7 s)
+# — the short-attempt policy above suits text, links and photos only. One long attempt instead; an
+# overload still gets the fallback call when time is left.
+ANALYZE_DOCUMENT_ATTEMPT_TIMEOUT_MS = 45_000
+ANALYZE_DOCUMENT_HTTP_OPTIONS = types.HttpOptions(
+    timeout=ANALYZE_DOCUMENT_ATTEMPT_TIMEOUT_MS,
+    retry_options=types.HttpRetryOptions(attempts=1),
+)
+_DOCUMENT_INPUT_TYPES = ("pdf_base64", "audio_base64")
+
+
+def analyze_attempt_timeout_ms(input_type: str) -> int:
+    """Per-attempt Gemini timeout of the Analyze flows for this input type."""
+    if input_type in _DOCUMENT_INPUT_TYPES:
+        return ANALYZE_DOCUMENT_ATTEMPT_TIMEOUT_MS
+    return ANALYZE_ATTEMPT_TIMEOUT_MS
+
+
+# Seconds from handler entry after which no fallback call may start; the remaining seconds up to
+# the 60 s function timeout are kept for the refund and the response.
+ANALYZE_DEADLINE_SECONDS = 55
+# A fallback with less time than this would most likely time out — and still cost a model call.
+_FALLBACK_MIN_SECONDS = 5
+# The model the Analyze flows fall back to on overload: the allow-listed rollback target.
+ANALYZE_FALLBACK_MODEL = "gemini-3.1-flash-lite"
+
+
+def call_gemini(
+    prompt: str,
+    input_type: str,
+    input_data: str,
+    audio_mime_type: str = "audio/mp4",
+    model_id: str = None,
+    http_options: types.HttpOptions | None = ANALYZE_GEMINI_HTTP_OPTIONS,
+):
     """Call Gemini API with appropriate content type.
 
-    [audio_mime_type] is honored only when input_type == "audio_base64".
+    Binary inputs (BINARY_INPUT_TYPES) are sent as a bytes Part next to the prompt; anything else
+    sends the prompt alone. [audio_mime_type] is honored only when input_type == "audio_base64".
     Allowed by Gemini: audio/mp4, audio/mpeg, audio/wav, audio/webm, audio/flac, audio/ogg.
     Callers must normalize browser variants (e.g. "audio/m4a", "audio/webm;codecs=opus")
     before invoking this function.
 
     [model_id] defaults to gemini-3.5-flash-lite. Callers may pass a test-override value
     already resolved via [resolve_model]; never pass an unvalidated client value here.
+
+    [http_options] defaults to the Analyze retry policy (ANALYZE_GEMINI_HTTP_OPTIONS). Callers
+    whose budget differs pass their own, or None for the client's plain single attempt:
+    classify_chat_intent's client gives up after 30 s, inside the Analyze worst case.
     """
     model_id = model_id or "gemini-3.5-flash-lite"
-    if input_type == "image_base64" and input_data:
-        return gemini_client.models.generate_content(
-            model=model_id,
-            contents=[
-                prompt,
-                types.Part.from_bytes(data=base64.b64decode(input_data), mime_type="image/jpeg"),
-            ],
+    contents = prompt
+    if input_type in BINARY_INPUT_TYPES and input_data:
+        mime_type = audio_mime_type if input_type == "audio_base64" else _FIXED_BINARY_MIME[input_type]
+        contents = [
+            prompt,
+            types.Part.from_bytes(data=base64.b64decode(input_data), mime_type=mime_type),
+        ]
+    if http_options is ANALYZE_GEMINI_HTTP_OPTIONS and input_type in _DOCUMENT_INPUT_TYPES:
+        http_options = ANALYZE_DOCUMENT_HTTP_OPTIONS
+    config_kwargs = {}
+    if http_options is not None:
+        config_kwargs["config"] = types.GenerateContentConfig(http_options=http_options)
+    return gemini_client.models.generate_content(model=model_id, contents=contents, **config_kwargs)
+
+
+def is_gemini_overload(exc: BaseException) -> bool:
+    """True when another model can absorb the failure: 503 UNAVAILABLE or 429 RESOURCE_EXHAUSTED.
+
+    NOT 402 — "prepayment credits are depleted" is the shared prepay wallet, so every model
+    refuses alike (it arrives as 402 RESOURCE_EXHAUSTED; the text check also covers it should it
+    ever come as 429). NOT other 4xx: a rejected input fails the same way on any model.
+    """
+    if not isinstance(exc, genai_errors.APIError) or exc.code not in (429, 503):
+        return False
+    return "prepayment" not in str(exc.message or "").lower()
+
+
+def call_gemini_with_fallback(prompt, input_type, input_data, *, user_id, flow, deadline, **gemini_kwargs):
+    """call_gemini, plus ONE call on ANALYZE_FALLBACK_MODEL when the model stays overloaded.
+
+    [gemini_kwargs] go to call_gemini unchanged for the first call. The SDK has already retried
+    by the time an overload reaches this function; the fallback is a single attempt whose
+    timeout is clamped to the time left before [deadline] (a time.monotonic() value). It is
+    skipped when the model already IS the fallback model or too little time remains, and the
+    error then propagates. This function never touches credits: the handler refunds once per
+    outcome, whichever call failed.
+
+    Returns (response, model_id that answered).
+    """
+    model_id = gemini_kwargs.get("model_id")
+    try:
+        return call_gemini(prompt, input_type, input_data, **gemini_kwargs), model_id
+    except Exception as exc:
+        if not is_gemini_overload(exc) or model_id == ANALYZE_FALLBACK_MODEL:
+            raise
+        remaining = deadline - time.monotonic()
+        if remaining < _FALLBACK_MIN_SECONDS:
+            logger.warning(
+                "%s: model=%s overloaded after retries (status=%s), %.1fs left — no fallback, user=%s",
+                flow, model_id, exc.code, remaining, user_id[:8],
+            )
+            raise
+        logger.warning(
+            "%s: model=%s overloaded after retries (status=%s) — falling back to %s, user=%s",
+            flow, model_id, exc.code, ANALYZE_FALLBACK_MODEL, user_id[:8],
         )
-    if input_type == "audio_base64" and input_data:
-        return gemini_client.models.generate_content(
-            model=model_id,
-            contents=[
-                prompt,
-                types.Part.from_bytes(data=base64.b64decode(input_data), mime_type=audio_mime_type),
-            ],
+    fallback_kwargs = {
+        **gemini_kwargs,
+        "model_id": ANALYZE_FALLBACK_MODEL,
+        "http_options": types.HttpOptions(
+            timeout=min(analyze_attempt_timeout_ms(input_type), int(remaining * 1000)),
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    }
+    try:
+        return call_gemini(prompt, input_type, input_data, **fallback_kwargs), ANALYZE_FALLBACK_MODEL
+    except Exception as exc:
+        logger.warning(
+            "%s: fallback model=%s failed too (%s: %s), user=%s",
+            flow, ANALYZE_FALLBACK_MODEL, type(exc).__name__, getattr(exc, "code", "-"), user_id[:8],
         )
-    return gemini_client.models.generate_content(model=model_id, contents=prompt)
+        raise
 
 
 # ----------------------------------------------------------------------------
@@ -1394,8 +1580,8 @@ def analyze_and_fill_checklist(request: Request):
             "name": "string",
             "items": [{"text": "string", "checked": boolean}]
         },
-        "input_type": "text" | "url" | "image_base64" | "audio_base64",
-        "input_data": "string (text content, URL, base64 image, or base64 audio)"
+        "input_type": "text" | "url" | "image_base64" | "audio_base64" | "pdf_base64",
+        "input_data": "string (text content, URL, or base64 image / audio / PDF)"
     }
 
     Response:
@@ -1404,12 +1590,19 @@ def analyze_and_fill_checklist(request: Request):
         "filled_items": [...],
         "summary": "string",
         "confidence": 0.0-1.0,
-        "usage": {"count": number, "limit": number}
+        "ai_credits": number  // wallet balance after this action
     }
+
+    Refusals carry a machine-readable `error_code` next to `error`, none of them billed:
+        400 unsupported_input_type / invalid_input, 413 input_too_large (refused before reserve);
+        422 nothing_found (the model filled nothing — credits refunded).
     """
     # CORS preflight — browsers send OPTIONS before cross-origin POST
     if request.method == "OPTIONS":
         return cors_preflight_ok()
+
+    # Monotonic time after which no Gemini fallback may start (see ANALYZE_DEADLINE_SECONDS).
+    deadline = time.monotonic() + ANALYZE_DEADLINE_SECONDS
 
     # Validate request
     data, error = validate_request(request)
@@ -1430,19 +1623,19 @@ def analyze_and_fill_checklist(request: Request):
         return create_error_response("checklist with items is required")
     if not input_type or not input_data:
         return create_error_response("input_type and input_data are required")
+    # Unknown type, undecodable or oversized binary -> refused here, before any credit is reserved.
+    refusal = check_analyze_input(input_type, input_data, ANALYZE_INPUT_TYPES)
+    if refusal:
+        status, error_code, message = refusal
+        return create_error_response(message, status, error_code)
 
     # Check feature flag
     if not get_remote_config_value("feature_ai_analysis_enabled", True):
         return create_error_response("AI analysis is currently disabled", 503)
 
-    # Check daily usage limit (before spending credits)
-    usage_allowed, usage_error = check_usage_limit(user_id, is_premium)
-    if not usage_allowed:
-        return create_error_response(usage_error, 429)
-
     # Check input length (skip for binary data types) — BEFORE reserving credits,
     # so a rejected (too-long) input never deducts credits.
-    if input_type not in ("image_base64", "audio_base64"):
+    if input_type not in BINARY_INPUT_TYPES:
         max_length = get_remote_config_value("ai_analysis_max_input_length", DEFAULT_MAX_INPUT_LENGTH)
         if len(input_data) > max_length:
             return create_error_response(f"Input data exceeds maximum length of {max_length} characters")
@@ -1467,6 +1660,8 @@ def analyze_and_fill_checklist(request: Request):
         user_data_for_prompt = "[Image data provided]"
     elif input_type == "audio_base64":
         user_data_for_prompt = "[Audio data provided - transcribe and analyze the voice recording]"
+    elif input_type == "pdf_base64":
+        user_data_for_prompt = "[PDF document provided - read the document and analyze its content]"
     else:
         user_data_for_prompt = input_data
 
@@ -1480,7 +1675,10 @@ def analyze_and_fill_checklist(request: Request):
     exp_meta = {"model_variant": model_arm, "model_id": model_id, "ai_flow": "analyze"}
 
     try:
-        response = call_gemini(prompt, input_type, input_data, model_id=model_id)
+        response, answered_by = call_gemini_with_fallback(
+            prompt, input_type, input_data,
+            user_id=user_id, flow="analyze_and_fill_checklist", deadline=deadline, model_id=model_id,
+        )
         result = parse_gemini_json(response.text)
     except json.JSONDecodeError as e:
         logger.exception("analyze_and_fill_checklist: parse failed for user=%s", user_id[:8])
@@ -1490,13 +1688,24 @@ def analyze_and_fill_checklist(request: Request):
         logger.exception("analyze_and_fill_checklist: gemini call failed for user=%s", user_id[:8])
         refund_credits(user_id, cost, "gemini_error", request_id)
         return create_error_response("AI processing failed. Please try again.", 500)
+    exp_meta["model_id"] = answered_by
+
+    # Nothing filled = nothing the user can use: refund instead of billing an empty answer.
+    filled_items = result.get("filled_items") if isinstance(result, dict) else None
+    if not isinstance(filled_items, list) or not filled_items:
+        logger.warning(
+            "analyze_and_fill_checklist: empty result (input_type=%s, model=%s) — refunding, user=%s",
+            input_type, answered_by, user_id[:8],
+        )
+        refund_credits(user_id, cost, "nothing_found", request_id)
+        return create_error_response(NOTHING_FOUND_MESSAGE, 422, "nothing_found")
 
     # Increment usage stats
     increment_usage(user_id, "analyze_and_fill_checklist", input_type)
 
     return create_success_response({
         **exp_meta,
-        "filled_items": result.get("filled_items", []),
+        "filled_items": filled_items,
         "summary": result.get("summary", ""),
         "confidence": result.get("confidence", 0.8),
         "ai_credits": remaining
@@ -1520,8 +1729,11 @@ def generate_checklist(request: Request):
         "user_id": "string",
         "is_premium": boolean (optional),
         "prompt": "string (user's description of what checklist they need)",
-        "input_type": "text" | "url" | "image_base64" | "audio_base64" | "none" (optional),
-        "input_data": "string (additional context data, base64 image, or base64 audio)" (optional)
+        "input_type": "text" | "url" | "image_base64" | "audio_base64" | "pdf_base64" | "none" (optional),
+        "input_data": "string (additional context data, or base64 image / audio / PDF)" (optional),
+        "mime_type": "audio/ogg | audio/mpeg | ..." (optional; audio_base64 only — normalized by
+                     normalize_audio_mime, absent = audio/mp4. The Telegram bot sends OGG/Opus
+                     voice notes; the app does not send it.)
     }
 
     Response:
@@ -1531,12 +1743,19 @@ def generate_checklist(request: Request):
         "items": [{"text": "string", "checked": false}],
         "summary": "string",
         "confidence": 0.0-1.0,
-        "usage": {"count": number, "limit": number}
+        "ai_credits": number  // wallet balance after this action
     }
+
+    Refusals carry a machine-readable `error_code` next to `error`, none of them billed:
+        400 unsupported_input_type / invalid_input, 413 input_too_large (refused before reserve);
+        422 nothing_found (the model produced no checkable item — credits refunded).
     """
     # CORS preflight — browsers send OPTIONS before cross-origin POST
     if request.method == "OPTIONS":
         return cors_preflight_ok()
+
+    # Monotonic time after which no Gemini fallback may start (see ANALYZE_DEADLINE_SECONDS).
+    deadline = time.monotonic() + ANALYZE_DEADLINE_SECONDS
 
     # Validate request
     data, error = validate_request(request)
@@ -1546,7 +1765,8 @@ def generate_checklist(request: Request):
     user_id = data["user_id"]
     is_premium = get_user_premium_status(user_id)
     user_prompt = data.get("prompt")
-    input_type = data.get("input_type", "none")
+    # An explicit null reads as "none", as the absent key always has.
+    input_type = data.get("input_type") or "none"
     input_data = data.get("input_data", "")
     locale = (data.get("locale") or "en").strip().lower()
     output_language = "Russian" if locale == "ru" else "English"
@@ -1557,20 +1777,20 @@ def generate_checklist(request: Request):
     # Validate required fields
     if not user_prompt:
         return create_error_response("prompt is required")
+    # Unknown type, undecodable or oversized binary -> refused here, before any credit is reserved.
+    refusal = check_analyze_input(input_type, input_data, GENERATE_INPUT_TYPES)
+    if refusal:
+        status, error_code, message = refusal
+        return create_error_response(message, status, error_code)
 
     # Check feature flag
     if not get_remote_config_value("feature_ai_analysis_enabled", True):
         return create_error_response("AI analysis is currently disabled", 503)
 
-    # Check daily usage limit (before spending credits)
-    usage_allowed, usage_error = check_usage_limit(user_id, is_premium)
-    if not usage_allowed:
-        return create_error_response(usage_error, 429)
-
     # Check input length (skip binary data in length calculation) — BEFORE reserving
     # credits, so a rejected (too-long) input never deducts credits.
     max_length = get_remote_config_value("ai_analysis_max_input_length", DEFAULT_MAX_INPUT_LENGTH)
-    if input_type in ("image_base64", "audio_base64"):
+    if input_type in BINARY_INPUT_TYPES:
         total_input = user_prompt  # Only check prompt length for binary inputs
     else:
         total_input = user_prompt + (input_data or "")
@@ -1591,7 +1811,10 @@ def generate_checklist(request: Request):
         user_data_text = "[Image data provided - analyze the image for context]"
     elif input_type == "audio_base64":
         user_data_text = "[Audio data provided - transcribe and analyze the voice recording for context]"
-    elif input_data and input_type not in ("image_base64", "audio_base64"):
+    elif input_type == "pdf_base64":
+        user_data_text = "[PDF document provided - read the document for context]"
+    elif input_data:
+        # Only text types reach here: check_analyze_input refused every other type above.
         user_data_text = input_data
     else:
         user_data_text = "No additional data provided"
@@ -1607,13 +1830,27 @@ def generate_checklist(request: Request):
     model_id, model_arm = resolve_experiment_model(user_id, "generate", "gemini-3.5-flash-lite", data)
     exp_meta = {"model_variant": model_arm, "model_id": model_id, "ai_flow": "generate"}
 
+    # Audio container: the Telegram bot sends OGG/Opus voice notes and says so in `mime_type`.
+    # The app sends no mime_type, which normalizes to call_gemini's own default (audio/mp4), so
+    # app traffic is unchanged. Non-audio calls keep call_gemini's signature exactly as before.
+    gemini_kwargs = {"model_id": model_id}
+    if input_type == "audio_base64":
+        raw_mime = data.get("mime_type")
+        gemini_kwargs["audio_mime_type"] = normalize_audio_mime(
+            raw_mime if isinstance(raw_mime, str) else ""
+        )
+
     # An empty or non-JSON completion is a transient generation blip, not a property of the
     # input — retry the SAME call ONCE before failing the request (prod: three 500s in eleven
     # seconds for one user, all "Expecting value: line 1 column 1 (char 0)"). The final parse
     # error is re-raised into the handler below, so the refund stays in one place per outcome.
+    # Each call may also fall back to the rollback model on overload (call_gemini_with_fallback).
     try:
         for attempt in (1, 2):
-            response = call_gemini(prompt, input_type, input_data, model_id=model_id)
+            response, answered_by = call_gemini_with_fallback(
+                prompt, input_type, input_data,
+                user_id=user_id, flow="generate_checklist", deadline=deadline, **gemini_kwargs,
+            )
             try:
                 result = parse_gemini_json(response.text)
                 break
@@ -1632,6 +1869,18 @@ def generate_checklist(request: Request):
         logger.exception("generate_checklist: gemini call failed for user=%s", user_id[:8])
         refund_credits(user_id, cost, "gemini_error", request_id)
         return create_error_response("AI processing failed. Please try again.", 500)
+    exp_meta["model_id"] = answered_by
+
+    # No checkable item (an empty list, only empty folders, or JSON that is not an object) would
+    # become an empty checklist the user paid for: refund and say so instead.
+    items = sanitize_generated_items(result.get("items", [])) if isinstance(result, dict) else []
+    if not has_leaf_item(items):
+        logger.warning(
+            "generate_checklist: empty result (input_type=%s, model=%s) — refunding, user=%s",
+            input_type, answered_by, user_id[:8],
+        )
+        refund_credits(user_id, cost, "nothing_found", request_id)
+        return create_error_response(NOTHING_FOUND_MESSAGE, 422, "nothing_found")
 
     # Increment usage stats
     increment_usage(user_id, "generate_checklist", input_type)
@@ -1639,7 +1888,7 @@ def generate_checklist(request: Request):
     return create_success_response({
         **exp_meta,
         "checklist_name": result.get("checklist_name", "New Checklist"),
-        "items": sanitize_generated_items(result.get("items", [])),
+        "items": items,
         "summary": result.get("summary", ""),
         "confidence": result.get("confidence", 0.8),
         "ai_credits": remaining
@@ -1653,12 +1902,12 @@ def generate_checklist(request: Request):
 @functions_framework.http
 def get_usage_stats(request: Request):
     """
-    Get user's AI usage statistics.
+    Get user's AI usage log for today (telemetry, not a quota).
 
     Request body:
     {
         "user_id": "string",
-        "is_premium": boolean (optional)
+        "is_premium": boolean (optional, ignored — kept so old clients' bodies still validate)
     }
 
     Response:
@@ -1666,11 +1915,13 @@ def get_usage_stats(request: Request):
         "success": true,
         "usage": {
             "today": number,
-            "limit": number,
-            "remaining": number,
             "requests": [...]
         }
     }
+
+    There is no daily request limit (credits are the only gate), so the former `limit` /
+    `remaining` fields are gone rather than faked. Safe for old clients: their `UsageDto`
+    declares both as nullable with defaults, so an absent field deserializes fine.
     """
     # CORS preflight — browsers send OPTIONS before cross-origin POST
     if request.method == "OPTIONS":
@@ -1680,17 +1931,11 @@ def get_usage_stats(request: Request):
     if error:
         return create_error_response(error)
 
-    user_id = data["user_id"]
-    is_premium = data.get("is_premium", False)
-
-    usage = get_user_usage(user_id)
-    limit = DEFAULT_DAILY_LIMIT_PREMIUM if is_premium else DEFAULT_DAILY_LIMIT_FREE
+    usage = get_user_usage(data["user_id"])
 
     return create_success_response({
         "usage": {
             "today": usage["count"],
-            "limit": limit,
-            "remaining": max(0, limit - usage["count"]),
             "requests": usage.get("requests", [])[-10:]  # Last 10 requests
         }
     })
@@ -2361,6 +2606,12 @@ def _handle_rc_event_payload(data: dict, event_id: str | None) -> None:
                     "credits_restored_at": now_iso,
                     "updated_at": now_iso,
                 })
+        elif event_type in _RC_REVOKE_EVENT_TYPES and telegram_link.telegram_premium_active(prev, now_dt):
+            # The store subscription ended, but a Telegram Stars subscription still pays for
+            # premium on the same credit doc: leave is_premium alone. When the Telegram period
+            # runs out, the daily refill (verify_premium -> NOT_VERIFIED) clears it.
+            logger.info("on_rc_event_created: %s kept premium — Telegram subscription active",
+                        event_type)
         elif event_type in _RC_REVOKE_EVENT_TYPES:
             # Credits stay untouched on revoke — the user keeps what they have
             # until the next daily refill cycle, which will see is_premium=False.
@@ -2433,6 +2684,63 @@ def on_rc_event_created(event: firestore_fn.Event) -> None:
         pass
 
     _handle_rc_event_payload(data, event_id)
+
+
+# ============================================================================
+# Telegram reminders (phase 4) — Firestore triggers that keep telegram_reminders in sync.
+# Thin wrappers over telegram_reminders.py (decoded payloads in), deployed like
+# on_rc_event_created: --trigger-location=nam5, --cpu=1 (see deploy.sh).
+# ============================================================================
+
+def _snapshot_dict(snap) -> dict | None:
+    if snap is None or not getattr(snap, "exists", True):
+        return None
+    return snap.to_dict() or {}
+
+
+def _event_params(event) -> dict:
+    params = getattr(event, "params", None)
+    return params if isinstance(params, dict) else {}
+
+
+@firestore_fn.on_document_written(
+    document="users/{uid}/checklists/{checklistId}",
+    region="us-central1",
+)
+def on_checklist_written_tg(event: firestore_fn.Event) -> None:
+    """A checklist changed: rebuild its Telegram reminder entries (most writes return early —
+    no reminder data in either version means no read at all)."""
+    change = event.data
+    params = _event_params(event)
+    try:
+        telegram_reminders.on_checklist_written(
+            db, _telegram_now(), params.get("uid"), params.get("checklistId"),
+            _snapshot_dict(getattr(change, "before", None)),
+            _snapshot_dict(getattr(change, "after", None)),
+        )
+    except Exception as e:
+        logger.exception("on_checklist_written_tg: failed (%s)", type(e).__name__)
+
+
+@firestore_fn.on_document_written(
+    document="users/{uid}",
+    region="us-central1",
+)
+def on_user_settings_written_tg(event: firestore_fn.Event) -> None:
+    """users/{uid} changed. Returns at once unless timezone / reminder_channel changed — credit
+    docs in this collection are written on every AI call. A channel change is also sent to the
+    account's phones as a data-only FCM (the Android app caches the channel)."""
+    change = event.data
+    params = _event_params(event)
+    try:
+        telegram_reminders.on_user_written(
+            db, _telegram_now(), params.get("uid"),
+            _snapshot_dict(getattr(change, "before", None)),
+            _snapshot_dict(getattr(change, "after", None)),
+            messaging=messaging,
+        )
+    except Exception as e:
+        logger.exception("on_user_settings_written_tg: failed (%s)", type(e).__name__)
 
 
 # ============================================================================
@@ -2614,7 +2922,9 @@ def classify_chat_intent(request: Request):
     )
 
     try:
-        response = call_gemini(prompt, "text", "", model_id=model_id)
+        # http_options=None: single attempt, as before — the classifier's 30 s client timeout is
+        # shorter than the Analyze retry budget call_gemini applies by default.
+        response = call_gemini(prompt, "text", "", model_id=model_id, http_options=None)
         result = parse_gemini_json(response.text)
 
         # Light validation — never trust LLM output blindly
@@ -2746,7 +3056,11 @@ def transcribe_audio(request: Request):
         return credit_error_response(reserve_action)
 
     try:
-        response = call_gemini(TRANSCRIBE_AUDIO_PROMPT, "audio_base64", audio_b64, audio_mime_type=gemini_mime)
+        # http_options=None: single attempt without a per-attempt timeout, as before — a long
+        # recording can legitimately outlast the Analyze 15 s attempt timeout.
+        response = call_gemini(
+            TRANSCRIBE_AUDIO_PROMPT, "audio_base64", audio_b64, audio_mime_type=gemini_mime, http_options=None,
+        )
         transcript = (response.text or "").strip()
 
         # Defensive: strip outer quotes if Gemini wrapped the transcript despite
@@ -3405,6 +3719,79 @@ CHAT_AGENT_TOOLS = _build_chat_agent_tools(include_options=False)
 CHAT_AGENT_TOOLS_WITH_OPTIONS = _build_chat_agent_tools(include_options=True)
 
 
+def _schema_to_json(schema) -> dict:
+    """A types.Schema as a plain OpenAPI-style JSON schema dict (lowercase type names).
+
+    Dumped by the SDK model itself (every field it carries, None-fields dropped), so a field
+    added to a declaration in _build_chat_agent_tools reaches the Live client without a second
+    hand-written copy here. Only the enum-valued `type` is rewritten: "OBJECT" -> "object".
+    """
+    if schema is None:
+        return {"type": "object", "properties": {}}
+
+    def lower_types(node):
+        if isinstance(node, dict):
+            return {
+                k: (v.lower() if k == "type" and isinstance(v, str) else lower_types(v))
+                for k, v in node.items()
+            }
+        if isinstance(node, list):
+            return [lower_types(v) for v in node]
+        return node
+
+    return lower_types(schema.model_dump(mode="json", exclude_none=True))
+
+
+def _chat_agent_tools_as_json(tools) -> list:
+    """Function declarations of a chat_agent tool set as [{name, description, parameters}].
+
+    present_options is skipped even if a caller passes the options variant: it is a
+    server-terminal chip tool that only the text chat can render.
+    """
+    out = []
+    for tool in tools:
+        for fd in tool.function_declarations or []:
+            if fd.name == "present_options":
+                continue
+            out.append({
+                "name": fd.name,
+                "description": fd.description or "",
+                "parameters": _schema_to_json(fd.parameters),
+            })
+    return out
+
+
+# The tools a Gemini Live voice call declares: the chat_agent base set (no present_options),
+# executed client-side by the same ToolCallDispatcher. Static, so built once.
+VOICE_LIVE_TOOLS = _chat_agent_tools_as_json(CHAT_AGENT_TOOLS)
+
+
+def _build_chat_agent_system_instruction(
+    *,
+    locale: str,
+    tz_offset_minutes: int,
+    checklists_raw: list,
+    checklists_summary_text: str,
+    context_block: str,
+    response_language,
+    voice: bool,
+) -> str:
+    """The chat_agent system instruction — ONE builder for chat_agent turns and the Live block
+    of voice_session start, so the two engines of a voice call speak from the same prompt."""
+    features_block = FEATURE_CATALOG_RU if locale == "ru" else FEATURE_CATALOG_EN
+    system_instruction = CHAT_AGENT_SYSTEM_TEMPLATE.format(
+        locale=locale,
+        now_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        tz_offset=tz_offset_minutes,
+        checklists_count=min(len(checklists_raw), CHAT_AGENT_MAX_CHECKLISTS),
+        checklists_summary=checklists_summary_text,
+        context_block=context_block,
+        features=features_block,
+    )
+    system_instruction += _language_directive(response_language)
+    if voice:
+        system_instruction += _voice_directive()
+    return system_instruction
 
 
 SCREEN_SNAPSHOT_MAX_ITEMS = 20          # hard clamp; the client sends 15
@@ -3951,19 +4338,15 @@ def chat_agent(request: Request):
     else:
         context_block = "The user is on the home screen — no specific checklist is open."
 
-    features_block = FEATURE_CATALOG_RU if locale == "ru" else FEATURE_CATALOG_EN
-    system_instruction = CHAT_AGENT_SYSTEM_TEMPLATE.format(
+    system_instruction = _build_chat_agent_system_instruction(
         locale=locale,
-        now_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        tz_offset=tz_offset_minutes,
-        checklists_count=min(len(checklists_raw), CHAT_AGENT_MAX_CHECKLISTS),
-        checklists_summary=checklists_summary_text,
+        tz_offset_minutes=tz_offset_minutes,
+        checklists_raw=checklists_raw,
+        checklists_summary_text=checklists_summary_text,
         context_block=context_block,
-        features=features_block,
+        response_language=response_language,
+        voice=bool(voice_session_id),
     )
-    system_instruction += _language_directive(response_language)
-    if voice_session_id:
-        system_instruction += _voice_directive()
 
     # Capability gate: only clients that advertise `supports_options` can render type:"options",
     # so only they get the present_options tool. Absent/false → base tools (old-client safe).
@@ -4107,9 +4490,126 @@ def chat_agent(request: Request):
 #   voice_free_lifetime_seconds   default 300   — free: voice seconds for the life of the user
 #   voice_premium_daily_seconds   default 1200  — premium: voice seconds per UTC day
 #   voice_max_call_seconds        default 600   — one call, any plan
+#   voice_live_enabled            default False — offer the Gemini Live engine (`live` block of
+#                                                 start) to a client that sends live_capable=true
+#   voice_live_model              default VOICE_LIVE_DEFAULT_MODEL
+#   voice_live_location           default VOICE_LIVE_DEFAULT_LOCATION
+#   voice_live_voice              default unset — the model's own default voice
 #
 # Pure decisions (charge, quota, liveness, rate limit) live in voice_logic.py.
+#
+# Gemini Live: the client talks to the model itself (firebase-ai, Vertex backend) and runs the
+# model's tool calls through the same ToolCallDispatcher as chat. The server only decides whether
+# Live is offered and hands out its config; the minutes are counted by the same heartbeats, and a
+# client whose Live fails falls back to the cascade inside the SAME session.
 # ============================================================================
+
+# gemini-live-2.5-flash-native-audio retires on Vertex AI on 2026-12-13; its replacement is
+# gemini-3.8-live (GA). 3.8 Live is served only in the us / eu multi-regions, us-central1 and
+# asia-south1 — not europe-west1, and not `global` (the firebase-ai default) — so the location
+# moves with the model. Source: Vertex AI model-versions table + the 3.8 Live model page.
+VOICE_LIVE_DEFAULT_MODEL = "gemini-3.8-live"
+VOICE_LIVE_DEFAULT_LOCATION = "us-central1"
+# Allowlist, not a pattern (mirrors MODEL_OVERRIDE_ALLOWLIST): a typo or a retired model in
+# Firestore must not silently send every Live call into the cascade fallback. New model = a deploy.
+VOICE_LIVE_MODEL_ALLOWLIST = frozenset({VOICE_LIVE_DEFAULT_MODEL})
+# Config strings the client feeds straight into the Live SDK: an id-shaped value or the default.
+_VOICE_LIVE_LOCATION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+_VOICE_LIVE_VOICE_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def _voice_live_config(raw: dict) -> dict:
+    """Live flag + model / location / voice from the remote_config/current dict.
+
+    The flag defaults OFF and only an explicit truthy value turns it on (the inverse of the
+    kill switch, which defaults on). The model must be in VOICE_LIVE_MODEL_ALLOWLIST — anything
+    else (unknown, malformed, non-string) falls back to VOICE_LIVE_DEFAULT_MODEL. A malformed
+    location falls back to the default and a malformed voice to none — each with a warning,
+    never an error.
+    """
+    flag = raw.get("voice_live_enabled", False)
+    if not isinstance(flag, bool):
+        flag = str(flag).strip().lower() in ("true", "1", "yes", "on")
+
+    def pick(key, pattern, default):
+        value = raw.get(key)
+        if value is None:
+            return default
+        value = value.strip() if isinstance(value, str) else ""
+        if pattern.match(value):
+            return value
+        logger.warning("voice: remote_config %s is malformed — using the default", key)
+        return default
+
+    def pick_model():
+        value = raw.get("voice_live_model")
+        if value is None:
+            return VOICE_LIVE_DEFAULT_MODEL
+        value = value.strip() if isinstance(value, str) else ""
+        # Module global read at call time, so a test can monkeypatch the allowlist.
+        if value in VOICE_LIVE_MODEL_ALLOWLIST:
+            return value
+        logger.warning("voice: remote_config voice_live_model %r is not in the allowlist — "
+                       "using the default", value[:80])
+        return VOICE_LIVE_DEFAULT_MODEL
+
+    return {
+        "live_enabled": flag,
+        "live_model": pick_model(),
+        "live_location": pick("voice_live_location", _VOICE_LIVE_LOCATION_RE,
+                              VOICE_LIVE_DEFAULT_LOCATION),
+        "live_voice": pick("voice_live_voice", _VOICE_LIVE_VOICE_RE, None),
+    }
+
+
+def _voice_live_block(config: dict, data: dict) -> dict | None:
+    """The `live` block of a start: model, location, voice?, system_instruction, tools.
+
+    system_instruction is chat_agent's own prompt (same builder) in voice mode. It carries the
+    per-user context the start request brings — the same optional fields a chat_agent turn sends
+    (locale, timezone_offset_minutes, response_language, checklists_summary); a client that sends
+    none gets the defaults chat_agent would use (en, UTC, Auto language, no checklists, home
+    screen). The model grounds itself through read_checklist / find_items either way.
+
+    Returns None (and logs) when the instruction cannot be built — the caller then offers no
+    Live, and the client runs the cascade.
+    """
+    locale = data.get("locale")
+    locale = locale.strip().lower() if isinstance(locale, str) else "en"
+    if locale not in ("ru", "en"):
+        locale = "en"
+    try:
+        tz_offset_minutes = int(data.get("timezone_offset_minutes") or 0)
+    except (TypeError, ValueError):
+        tz_offset_minutes = 0
+    tz_offset_minutes = max(-720, min(840, tz_offset_minutes))
+    checklists_raw = data.get("checklists_summary")
+    if not isinstance(checklists_raw, list):
+        checklists_raw = []
+    try:
+        system_instruction = _build_chat_agent_system_instruction(
+            locale=locale,
+            tz_offset_minutes=tz_offset_minutes,
+            checklists_raw=checklists_raw,
+            checklists_summary_text=_format_checklists_summary(checklists_raw),
+            # The default (home-screen) block, from the builder chat_agent uses for screens.
+            context_block=_build_screen_context_block({}),
+            response_language=_normalise_response_language(data.get("response_language")),
+            voice=True,
+        )
+    except Exception as e:
+        logger.error("voice_session: live system instruction failed (%s) — offering cascade",
+                     type(e).__name__, exc_info=True)
+        return None
+    block = {
+        "model": config["live_model"],
+        "location": config["live_location"],
+        "system_instruction": system_instruction,
+        "tools": VOICE_LIVE_TOOLS,
+    }
+    if config.get("live_voice"):
+        block["voice"] = config["live_voice"]
+    return block
 
 
 def _voice_now() -> float:
@@ -4134,7 +4634,7 @@ def _voice_config() -> dict:
     enabled = raw.get("voice_call_enabled", True)
     if not isinstance(enabled, bool):
         enabled = str(enabled).strip().lower() not in ("false", "0", "no", "off")
-    return {"enabled": enabled, **voice_logic.normalise_limits(raw)}
+    return {"enabled": enabled, **voice_logic.normalise_limits(raw), **_voice_live_config(raw)}
 
 
 def _voice_session_ref(user_id: str, session_id: str):
@@ -4225,6 +4725,16 @@ def _voice_start(user_id: str, data: dict, config: dict):
                 "client_session_id must be 8-64 chars of [A-Za-z0-9_-]", 400
             )
 
+    live_capable = data.get("live_capable")
+    if live_capable is not None and not isinstance(live_capable, bool):
+        return create_error_response("live_capable must be a boolean", 400)
+    # Built before the transaction (pure, no I/O): a block that cannot be built means no Live,
+    # so the session never records an offer the response did not carry.
+    live_block = (
+        _voice_live_block(config, data)
+        if config["live_enabled"] and live_capable is True else None
+    )
+
     session_ref = _voice_session_ref(user_id, session_id)
     usage_ref = _voice_usage_ref(user_id)
     max_call = config["max_call"]
@@ -4253,6 +4763,8 @@ def _voice_start(user_id: str, data: dict, config: dict):
             "charged_seconds": 0,
             "turns": 0,
             "turn_times": [],
+            # The engine decision of this call, made once: a retried start answers the same.
+            "live_offered": live_block is not None,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         transaction.set(session_ref, doc)
@@ -4269,14 +4781,27 @@ def _voice_start(user_id: str, data: dict, config: dict):
         return _voice_error_response(
             "voice_session_closed", 409, reason=session.get("end_reason") or "closed"
         )
-    return create_success_response({
+    # Live as decided at the first start (the client may already be talking to it), while the
+    # flag still allows it. A session created before Live existed has no field -> cascade.
+    live_offered = session.get("live_offered") is True and config["live_enabled"]
+    if live_offered and live_block is None:
+        # A retry that did not say live_capable, or whose instruction failed to build: cascade.
+        logger.warning("voice_session: live decided at first start but not offered on retry "
+                       "user=%s live_capable=%s", user_id[:8], live_capable)
+        live_offered = False
+    logger.info("voice_session: start user=%s premium=%s live_capable=%s live_offered=%s",
+                user_id[:8], is_premium, live_capable is True, live_offered)
+    payload = {
         "session_id": session_id,
         "remaining_seconds": remaining,
         "call_remaining_seconds": voice_logic.call_remaining(session, remaining, max_call),
         "max_call_seconds": max_call,
         "heartbeat_interval_seconds": voice_logic.HEARTBEAT_INTERVAL_SEC,
         "is_premium": is_premium,
-    })
+    }
+    if live_offered:
+        payload["live"] = live_block
+    return create_success_response(payload)
 
 
 def _voice_beat(user_id: str, session_id: str, config: dict, closing: bool):
@@ -4370,10 +4895,21 @@ def voice_session(request: Request):
 
     Request body (all actions): {"user_id": "string", "action": "start" | "heartbeat" | "end", ...}
 
-    start     {"client_session_id": "uuid"?}   # optional; makes a retried start idempotent
+    start     {"client_session_id": "uuid"?,   # optional; makes a retried start idempotent
+               "live_capable": bool?,          # optional; the client can run Gemini Live
+               # optional per-user context of the Live prompt, same shapes as chat_agent:
+               "locale"?, "timezone_offset_minutes"?, "response_language"?,
+               "checklists_summary"?}
         200 -> {"success": true, "session_id": "...", "remaining_seconds": int,
                 "call_remaining_seconds": int, "max_call_seconds": int,
-                "heartbeat_interval_seconds": 15, "is_premium": bool}
+                "heartbeat_interval_seconds": 15, "is_premium": bool,
+                "live"?: {"model": str, "location": str, "voice"?: str,
+                          "system_instruction": str,
+                          "tools": [{"name": str, "description": str,
+                                     "parameters": {JSON schema object}}, ...]}}
+               `live` only when remote config voice_live_enabled is true AND live_capable is
+               true; decided once per session (a retried start answers the same). Absent ->
+               the cascade engine (chat_agent voice turns).
         402 -> {"success": false, "error": "voice_quota_exhausted", "is_premium": bool,
                 "remaining_seconds": 0}
         404 -> {"success": false, "error": "user_not_found", "reason": "no_user"}
@@ -4423,3 +4959,399 @@ def voice_session(request: Request):
     except Exception:
         logger.exception("voice_session: %s failed for user=%s", action, user_id[:8])
         return create_error_response("Voice session step failed", 500)
+
+
+# ============================================================================
+# Telegram bot — account linking (phase 1)
+#
+# Two thin HTTP shells over telegram_link.py (pure decisions + the one link transaction):
+#   telegram_account       app / web caller, authenticated ONLY by a Firebase ID token
+#   telegram_bot_internal  the gisti-telegram worker, authenticated ONLY by X-Gisti-Internal-Key
+# Spec: docs/active/telegram-bot-phase1-2026-11-19.md. Link state lives in server-only
+# collections (firestore.rules denies telegram_link_tokens / telegram_links to every client).
+# Never log a raw link token, the bot token or the internal key.
+# ============================================================================
+
+_TELEGRAM_ACCOUNT_ACTIONS = ("create_token", "claim", "status", "unlink",
+                             # Phase 4 — reminders in Telegram
+                             "set_reminder_channel")
+_TELEGRAM_INTERNAL_ACTIONS = (
+    "consume_app_token", "create_login_token", "unlink",
+    # Phase 3 — Stars subscription
+    "premium_status", "apply_payment", "subscription_update", "revoke_payment",
+    # Phase 4 — reminders in Telegram
+    "claim_due_reminders", "snooze_reminder",
+)
+_TELEGRAM_RID_RE = re.compile(r"^[0-9a-f]{24}$")
+
+
+def _store_premium_for_bot(credit_user_id: str):
+    """RevenueCat-only premium as True / False / None (unreachable) for telegram_link."""
+    return {VERIFIED: True, NOT_VERIFIED: False}.get(verify_store_premium(credit_user_id))
+
+
+def _telegram_price_stars() -> int:
+    return telegram_link.price_stars_or_default(
+        get_remote_config_value("telegram_premium_price_stars", telegram_link.DEFAULT_PRICE_STARS)
+    )
+
+
+def _telegram_now() -> datetime:
+    """Server clock for token expiry and link timestamps. A function so tests can drive it."""
+    return datetime.now(timezone.utc)
+
+
+def _telegram_bot_token() -> str:
+    """Read per request, not at import: the secret is mounted as env, and tests set it late."""
+    return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+
+
+def _telegram_body(request: Request) -> dict | None:
+    try:
+        data = request.get_json(silent=True)
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _telegram_response(outcome: "telegram_link.Outcome"):
+    if outcome.status == 200:
+        return create_success_response(outcome.body)
+    return create_error_response(outcome.body.get("error", "error"), outcome.status)
+
+
+def _notify_telegram_unlinked(notify) -> None:
+    """Best-effort "you were unlinked" message to each removed chat; never affects the response."""
+    if not notify:
+        return
+    bot_token = _telegram_bot_token()
+    if not bot_token:
+        logger.error("telegram_account: unlink notice skipped — TELEGRAM_BOT_TOKEN is not configured")
+        return
+    for chat_id, language_code in notify:
+        delivered, reason = telegram_link.notify_unlinked(
+            bot_token, chat_id, language_code, http_requests.post
+        )
+        if not delivered:
+            # `reason` is an exception type or Telegram's status/description — never the
+            # exception text, whose URL would carry the bot token.
+            logger.warning("telegram_account: unlink notice not delivered (%s)", reason)
+
+
+def _telegram_reminders_after_link(linked) -> bool:
+    """After a committed link: rebuild that account's reminder index (the chat may have changed)
+    and tell whether the "reminders here?" offer applies. Best-effort — never fails the link."""
+    if not linked:
+        return False
+    google_uid = linked.get("google_uid")
+    try:
+        telegram_reminders.recompute_user(db, _telegram_now(), google_uid)
+    except Exception as e:
+        logger.exception("telegram reminders: recompute after link failed (%s)", type(e).__name__)
+    try:
+        return telegram_reminders.should_offer(db, google_uid)
+    except Exception as e:
+        logger.exception("telegram reminders: channel read after link failed (%s)", type(e).__name__)
+        return False
+
+
+def _telegram_reminders_after_unlink(google_uids) -> None:
+    """After a committed unlink: drop every index entry of the accounts that lost Telegram (the
+    channel was already reset to push in the unlink transaction). The claim re-checks the link,
+    so a failure here cannot deliver to an unlinked chat."""
+    for google_uid in google_uids or ():
+        try:
+            telegram_reminders.delete_user_entries(db, google_uid)
+        except Exception as e:
+            logger.exception("telegram reminders: cleanup after unlink failed (%s)", type(e).__name__)
+
+
+def _send_telegram_channel_offer(linked) -> None:
+    """Bot → app link: the bot did not see the link happen, so Python sends the channel offer."""
+    bot_token = _telegram_bot_token()
+    if not bot_token:
+        logger.error("telegram_account: channel offer skipped — TELEGRAM_BOT_TOKEN is not configured")
+        return
+    delivered, reason = telegram_reminders.send_channel_offer(
+        bot_token, linked.get("chat_id"), linked.get("language_code"), http_requests.post
+    )
+    if not delivered:
+        logger.warning("telegram_account: channel offer not delivered (%s)", reason)
+
+
+@functions_framework.http
+def telegram_account(request: Request):
+    """
+    Telegram link, app / web side. Headers: Authorization: Bearer <Firebase ID token> (only).
+    Body: {"action": ..., ...}. Error bodies are {"success": false, "error": "<code>"}.
+
+    create_token {"user_id"?}  — app → bot
+        200 -> {"success": true, "token": "...", "deep_link": "https://t.me/gisti_app_bot?start=<token>",
+                "expires_in_sec": 600}
+        409 -> "no_account"  (no credit doc carries this google_uid)
+    claim {"token", "user_id"?}  — bot → app (token from ?tg_link=)
+        200 -> {"success": true, "linked": true, "telegram_username": str | null,
+                "telegram_first_name": str | null, "premium_applied"?: int}
+               premium_applied — present only when the link applied that Telegram account's
+               unassigned Stars payments whose period is still running (count)
+        404 -> "unknown_token" (also a token minted for the other direction — not consumed)
+        410 -> "token_used" | "token_expired"
+        409 -> "no_account"
+               After a successful claim the account's reminder index is rebuilt and, while its
+               reminder channel is push, the bot sends the "reminders here?" offer (best-effort).
+    status
+        200 -> {"success": true, "linked": false}
+             | {"success": true, "linked": true, "telegram_username": str | null,
+                "telegram_first_name": str | null, "linked_at_ms": int,
+                "reminder_channel": "push" | "telegram" | "both", "timezone": str | null}
+    unlink  — idempotent; best-effort Bot API notice to the removed chat; the reminder channel
+              goes back to push and the account's Telegram reminders are deleted
+        200 -> {"success": true, "linked": false}
+    set_reminder_channel {"channel": "push" | "telegram" | "both", "timezone"?: IANA id}
+        — one write of users/{google_uid}: reminder_channel (+ timezone, timezone_source "device")
+        200 -> {"success": true, "reminder_channel": str, "timezone"?: str}
+        400 -> "invalid_channel" | "invalid_timezone"  (nothing written)
+
+    401 missing/invalid token · 403 disabled user · 400 bad body/action · 500 internal.
+    """
+    if request.method == "OPTIONS":
+        return cors_preflight_ok()
+    if request.method != "POST":
+        return create_error_response("Only POST method is allowed", 405)
+
+    decoded_token, error = verify_firebase_token(request)
+    if error:
+        return create_error_response(error[0], error[1])
+    if not decoded_token:
+        return create_error_response("Firebase ID token required in Authorization header", 401)
+
+    data = _telegram_body(request)
+    if data is None:
+        return create_error_response("Invalid JSON body", 400)
+    action = data.get("action")
+    if action not in _TELEGRAM_ACCOUNT_ACTIONS:
+        return create_error_response(
+            "action must be create_token/claim/status/unlink/set_reminder_channel", 400)
+    if action == "claim" and not isinstance(data.get("token"), str):
+        return create_error_response("token is required", 400)
+    if action == "set_reminder_channel":
+        if data.get("channel") not in telegram_reminders.CHANNELS:
+            return create_error_response(telegram_reminders.ERR_INVALID_CHANNEL, 400)
+        tz = data.get("timezone")
+        if tz is not None and telegram_reminders.rs.parse_zone(tz) is None:
+            return create_error_response(telegram_reminders.ERR_INVALID_TIMEZONE, 400)
+
+    google_uid = decoded_token["uid"]
+    try:
+        now = _telegram_now()
+        if action == "status":
+            outcome = telegram_link.status(db, google_uid)
+            if outcome.status == 200 and outcome.body.get("linked"):
+                # Only the Linked screen shows the reminder choice.
+                outcome = telegram_link.Outcome(200, {
+                    **outcome.body, **telegram_reminders.reminder_settings(db, google_uid)})
+        elif action == "set_reminder_channel":
+            outcome = telegram_reminders.set_reminder_channel(
+                db, google_uid, data["channel"], data.get("timezone"))
+        elif action == "unlink":
+            outcome = telegram_link.unlink(db, google_uid)
+        else:
+            credit_user_id = telegram_link.resolve_credit_user_id(db, google_uid, data.get("user_id"))
+            if credit_user_id is None:
+                outcome = telegram_link.Outcome(409, {"error": telegram_link.ERR_NO_ACCOUNT})
+            elif action == "create_token":
+                outcome = telegram_link.create_token(
+                    db, now, google_uid=google_uid, credit_user_id=credit_user_id
+                )
+            else:
+                outcome = telegram_link.claim(
+                    db, now, data["token"], google_uid=google_uid, credit_user_id=credit_user_id,
+                    credits_cap=get_credits_config()["premium_daily_credits_cap"],
+                )
+    except Exception as e:
+        logger.exception("telegram_account: %s failed (%s)", action, type(e).__name__)
+        return create_error_response("Telegram account step failed", 500)
+
+    if outcome.status != 200:
+        logger.info("telegram_account: %s refused: %s %s",
+                    action, outcome.status, outcome.body.get("error"))
+    _notify_telegram_unlinked(outcome.notify)
+    _telegram_reminders_after_unlink(outcome.unlinked)
+    if outcome.linked and _telegram_reminders_after_link(outcome.linked):
+        _send_telegram_channel_offer(outcome.linked)
+    return _telegram_response(outcome)
+
+
+@functions_framework.http
+def telegram_bot_internal(request: Request):
+    """
+    Telegram link, worker side. Header X-Gisti-Internal-Key = derive_key(TELEGRAM_BOT_TOKEN,
+    "gisti-telegram-internal-v1") — the only accepted credential. Body: {"action": ..., ...}.
+    Error bodies are {"success": false, "error": "<code>"}.
+
+    consume_app_token {"token", "telegram_user_id", "chat_id", "username"?, "first_name"?,
+                       "language_code"?}
+        200 -> {"success": true, "google_uid": "...", "credit_user_id": "...",
+                "premium_applied"?: int}  — present only when unassigned live Stars payments
+                                            of this Telegram account were applied (count)
+               Python sends no reminder-channel offer here: the worker reads
+               users/{google_uid}.reminder_channel and offers after its «linked» message.
+        404 -> "unknown_token" · 410 -> "token_used" | "token_expired" · 409 -> "no_account"
+    create_login_token {"telegram_user_id", "chat_id", "username"?, "first_name"?, "language_code"?}
+        200 -> {"success": true, "token": "...", "url": "https://app.gisti-ai.com/?tg_link=<token>"}
+    unlink {"telegram_user_id"}  — idempotent; the account's reminder channel goes back to push
+                                   and its Telegram reminders are deleted
+        200 -> {"success": true, "ok": true}
+
+    Phase 4 — reminders in Telegram (index: telegram_reminders, see telegram_reminders.py):
+    claim_due_reminders {"limit"?: 1..200, default 50}  — every minute from the worker's cron.
+        Claimed BEFORE sending (at most once); an entry more than 6 h late is consumed but not
+        returned.
+        200 -> {"success": true, "reminders": [{"rid", "chat_id", "telegram_user_id",
+                "language_code", "kind": "oneshot" | "repeat" | "snooze", "checklist_cloud_id",
+                "checklist_owner_uid", "item_id": str | null (null = checklist-level),
+                "checklist_name", "item_text": str | null, "fire_at_ms", "google_uid",
+                "timezone"}]}
+    snooze_reminder {"rid": 24 hex, "minutes": 1..10080, "telegram_user_id"?}
+        200 -> {"success": true, "rid": "<snooze rid>", "fire_at_ms": int, "timezone": str}
+        404 -> "unknown_reminder" (also when telegram_user_id does not own the reminder)
+        409 -> "channel_off" (account unlinked, or its reminder channel is push) — nothing written
+
+    Phase 3 — Stars subscription:
+    premium_status {"telegram_user_id"}
+        200 -> {"success": true, "linked": bool, "is_premium": bool,
+                "source": "store" | "telegram" | null, "telegram_premium_until_ms": int | null,
+                "subscription_state": "active" | "canceled" | "failed" | null, "price_stars": int}
+    apply_payment {"telegram_user_id", "telegram_payment_charge_id", "currency": "XTR",
+                   "total_amount", "invoice_payload"?, "is_recurring"?, "is_first_recurring"?,
+                   "subscription_expiration_date"? (unix seconds)}  — idempotent by charge id
+        200 -> {"success": true, "applied": bool, "status": "applied" | "unassigned" | "refunded",
+                "telegram_premium_until_ms": int | null, "duplicate": bool}
+        400 -> currency other than XTR / bad fields
+    subscription_update {"telegram_user_id", "state": "active" | "canceled" | "failed",
+                         "telegram_payment_charge_id"?}
+        200 -> {"success": true, "updated": bool, "subscription_state": str | null}
+    revoke_payment {"telegram_payment_charge_id"}  — after refundStarPayment; idempotent
+        200 -> {"success": true, "revoked": true, "status": "refunded", "duplicate": bool,
+                "is_premium": bool, "telegram_premium_until_ms": int | null}
+        404 -> "unknown_payment"
+
+    401 "unauthorized" (bad/missing key) · 503 "bot_not_configured" (no TELEGRAM_BOT_TOKEN)
+    · 400 bad body/action · 405 non-POST · 500 internal.
+    """
+    if request.method != "POST":
+        return create_error_response("Only POST method is allowed", 405)
+
+    bot_token = _telegram_bot_token()
+    if not bot_token:
+        logger.error("telegram_bot_internal: TELEGRAM_BOT_TOKEN is not configured — refusing")
+        return create_error_response("bot_not_configured", 503)
+    if not telegram_link.internal_key_matches(request.headers.get("X-Gisti-Internal-Key"), bot_token):
+        logger.warning("telegram_bot_internal: rejected a request without a valid internal key")
+        return create_error_response("unauthorized", 401)
+
+    data = _telegram_body(request)
+    if data is None:
+        return create_error_response("Invalid JSON body", 400)
+    action = data.get("action")
+    if action not in _TELEGRAM_INTERNAL_ACTIONS:
+        return create_error_response("action must be one of " + "/".join(_TELEGRAM_INTERNAL_ACTIONS), 400)
+
+    telegram = None
+    payment = None
+    charge_id = data.get("telegram_payment_charge_id")
+    if action == "claim_due_reminders":
+        limit = data.get("limit", telegram_reminders.CLAIM_DEFAULT_LIMIT)
+        if (not isinstance(limit, int) or isinstance(limit, bool)
+                or not 1 <= limit <= telegram_reminders.CLAIM_MAX_LIMIT):
+            return create_error_response(
+                f"limit must be 1..{telegram_reminders.CLAIM_MAX_LIMIT}", 400)
+    elif action == "snooze_reminder":
+        rid = data.get("rid")
+        minutes = data.get("minutes")
+        if not isinstance(rid, str) or not _TELEGRAM_RID_RE.match(rid):
+            return create_error_response("rid must be 24 lowercase hex chars", 400)
+        if (not isinstance(minutes, int) or isinstance(minutes, bool)
+                or not 1 <= minutes <= telegram_reminders.SNOOZE_MAX_MINUTES):
+            return create_error_response(
+                f"minutes must be 1..{telegram_reminders.SNOOZE_MAX_MINUTES}", 400)
+        tg_owner = data.get("telegram_user_id")
+        if tg_owner is not None and not telegram_link.is_telegram_user_id(tg_owner):
+            return create_error_response("telegram_user_id must be a positive integer", 400)
+    elif action in ("unlink", "premium_status", "subscription_update"):
+        if not telegram_link.is_telegram_user_id(data.get("telegram_user_id")):
+            return create_error_response("telegram_user_id must be a positive integer", 400)
+    elif action in ("consume_app_token", "create_login_token"):
+        telegram, field_error = telegram_link.parse_telegram_fields(data)
+        if field_error:
+            return create_error_response(field_error, 400)
+    elif action == "apply_payment":
+        payment, field_error = telegram_link.parse_payment(data)
+        if field_error:
+            return create_error_response(field_error, 400)
+    elif not telegram_link.is_charge_id(charge_id):  # revoke_payment
+        return create_error_response("telegram_payment_charge_id is required", 400)
+    if action == "consume_app_token" and not isinstance(data.get("token"), str):
+        return create_error_response("token is required", 400)
+    if action == "subscription_update":
+        if data.get("state") not in telegram_link.SUBSCRIPTION_STATES:
+            return create_error_response("state must be active/canceled/failed", 400)
+        if charge_id is not None and not telegram_link.is_charge_id(charge_id):
+            return create_error_response("telegram_payment_charge_id is invalid", 400)
+
+    try:
+        now = _telegram_now()
+        if action == "consume_app_token":
+            outcome = telegram_link.consume_app_token(
+                db, now, data["token"], telegram,
+                credits_cap=get_credits_config()["premium_daily_credits_cap"],
+            )
+        elif action == "create_login_token":
+            outcome = telegram_link.create_login_token(db, now, telegram)
+        elif action == "unlink":
+            outcome = telegram_link.unlink_by_telegram(db, data["telegram_user_id"])
+        elif action == "premium_status":
+            outcome = telegram_link.premium_status(
+                db, now, data["telegram_user_id"],
+                store_premium=_store_premium_for_bot, price_stars=_telegram_price_stars(),
+            )
+        elif action == "apply_payment":
+            outcome = telegram_link.apply_payment(
+                db, now, payment, credits_cap=get_credits_config()["premium_daily_credits_cap"],
+            )
+        elif action == "subscription_update":
+            outcome = telegram_link.subscription_update(
+                db, now, data["telegram_user_id"], data["state"], charge_id,
+            )
+        elif action == "claim_due_reminders":
+            outcome = telegram_reminders.claim_due_reminders(
+                db, now, data.get("limit", telegram_reminders.CLAIM_DEFAULT_LIMIT))
+        elif action == "snooze_reminder":
+            outcome = telegram_reminders.snooze_reminder(
+                db, now, data["rid"], data["minutes"], data.get("telegram_user_id"))
+        else:
+            outcome = telegram_link.revoke_payment(
+                db, now, charge_id, store_premium=_store_premium_for_bot,
+            )
+    except Exception as e:
+        logger.exception("telegram_bot_internal: %s failed (%s)", action, type(e).__name__)
+        return create_error_response("Telegram link step failed", 500)
+
+    _telegram_reminders_after_unlink(outcome.unlinked)
+    if outcome.linked:
+        # app → bot: the response body stays as it was (the worker reads the profile's
+        # reminder_channel itself and sends the offer after its «linked» message).
+        _telegram_reminders_after_link(outcome.linked)
+
+    if outcome.status != 200:
+        logger.info("telegram_bot_internal: %s refused: %s %s",
+                    action, outcome.status, outcome.body.get("error"))
+    elif action == "apply_payment" and outcome.body.get("status") == telegram_link.PAYMENT_UNASSIGNED:
+        # Money was taken but there is no account to credit. Needs a human: refund it
+        # (scripts/refund.mjs) or link the account and apply by hand. The charge id is in
+        # telegram_payments (status == "unassigned"); it is not repeated in the log.
+        logger.error("telegram_bot_internal: Stars payment from an unlinked Telegram account "
+                     "recorded as unassigned (duplicate=%s)", outcome.body.get("duplicate"))
+    elif action == "subscription_update" and not outcome.body.get("updated"):
+        logger.warning("telegram_bot_internal: subscription_update for an unlinked Telegram account")
+    return _telegram_response(outcome)

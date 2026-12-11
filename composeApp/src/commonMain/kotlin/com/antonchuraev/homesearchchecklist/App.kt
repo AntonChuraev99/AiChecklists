@@ -1,5 +1,10 @@
 package com.antonchuraev.homesearchchecklist
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -27,6 +32,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
@@ -80,6 +86,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalysisReadySnackbarEffect
+import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AppRootSnackbar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -147,7 +155,6 @@ import aichecklists.core.designsystem.generated.resources.chat_feedback_blank_hi
 import aichecklists.core.designsystem.generated.resources.chat_feedback_submitted
 import aichecklists.core.designsystem.generated.resources.chat_generic_error
 import aichecklists.core.designsystem.generated.resources.chat_history_load_error
-import aichecklists.core.designsystem.generated.resources.chat_insufficient_credits
 import aichecklists.core.designsystem.generated.resources.chat_completion_error
 import aichecklists.core.designsystem.generated.resources.chat_error_offline
 import aichecklists.core.designsystem.generated.resources.chat_error_message_too_long
@@ -248,6 +255,10 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiA
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDefaultPromptChips
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiInboxPromptChips
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentChipStrip
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBanner
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBannerDefaults
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ctaIntent
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioRecorderLauncher
@@ -277,9 +288,19 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.Subscri
 import com.antonchuraev.homesearchchecklist.feature.sharing.presentation.ShareScreen
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.presentation.UpdateFeedScreen
 import com.antonchuraev.homesearchchecklist.mcp.McpScreen
+import com.antonchuraev.homesearchchecklist.telegram.PendingTelegramLink
+import com.antonchuraev.homesearchchecklist.telegram.ReminderProfileSync
+import com.antonchuraev.homesearchchecklist.telegram.TelegramLinkRepository
+import com.antonchuraev.homesearchchecklist.telegram.TelegramRoute
+import com.antonchuraev.homesearchchecklist.telegram.handleTelegramLinkClaim
+import com.antonchuraev.homesearchchecklist.telegram.resolveTelegramSnackbar
+import com.antonchuraev.homesearchchecklist.telegram.telegramAuthPhaseFlow
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.LocalReminderDeliveryHost
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDeliveryChannelController
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDeliveryHost
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
@@ -477,6 +498,12 @@ fun App() {
         val userCreditsSync: UserCreditsSync = koinInject()
         LaunchedEffect(Unit) { userCreditsSync.start() }
 
+        // Telegram reminders (phase 4): device zone → users/{google_uid} and the reminder-channel
+        // cache ReminderReceiver reads; re-checked on every foreground (ON_START below).
+        val reminderProfileSync: ReminderProfileSync = koinInject()
+        LaunchedEffect(Unit) { reminderProfileSync.start() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { reminderProfileSync.onForeground() }
+
         var showWidgetInstruction by remember { mutableStateOf(false) }
         val createWeeklyChecklistUseCase: CreateWeeklyChecklistUseCase = koinInject()
         val weeklyActivationCoordinator: ActivationCoordinator = koinInject()
@@ -529,6 +556,11 @@ fun App() {
                 signInFailed.collect { snackbarHostState.showSnackbar(signInUnavailableMessage) }
             }
 
+            // Background AI analyses that finished while no Analyze screen watched them: one app
+            // snackbar "ready · Open" (never an automatic navigation), plus resumePending() once at
+            // start so jobs interrupted by process death / a web reload run again.
+            AnalysisReadySnackbarEffect(snackbarHostState = snackbarHostState, navigator = navigator)
+
             // ── Gallery deep-link (app.gisti-ai.com/?g=create&template={slug}) ─────────
             // Platform entry points (wasmJs main.kt / Android MainActivity) parse the link and
             // push it into PendingGalleryDeepLink; we observe it here and hand each arrival to
@@ -557,6 +589,66 @@ fun App() {
                 }
             }
 
+            // ── Telegram screen + bot sign-in link (app.gisti-ai.com/?tg_link=<token>) ──────
+            // Pushed as a detail screen like MCP, with the same top-of-stack dedupe (in the navigator).
+            // `source` goes out with telegram_screen_opened (spec §6).
+            val openTelegramScreen: (source: String) -> Unit = { source ->
+                navigator.navigateToTelegram(source)
+            }
+            // Reminder sheet "Where all reminders go" row (spec §5.2): one app-scoped controller for
+            // every sheet. Connect pushes the Telegram screen; the sheet's host entry leaves
+            // composition (NavDisplay draws only the top scene, and the Telegram entry has no pane
+            // metadata, so even two-pane Expanded collapses to it), which disposes the
+            // ModalBottomSheet window. The open sheet + pending Repeat config live in the host VM,
+            // so Back re-shows the same sheet with the new link state.
+            val reminderDeliveryController: ReminderDeliveryChannelController = koinInject()
+            val reminderDeliveryHost = remember(reminderDeliveryController) {
+                ReminderDeliveryHost(
+                    controller = reminderDeliveryController,
+                    openTelegram = {
+                        navigator.navigateToTelegram(AnalyticsEvents.Telegram.SCREEN_SOURCE_REMINDER_SHEET)
+                    },
+                )
+            }
+            // Platform entry points (wasmJs main.kt / Android MainActivity) push the token into
+            // PendingTelegramLink; handleTelegramLinkClaim waits for Google sign-in, claims it and
+            // answers with an app-level snackbar (spec §4.7) — the body lives in
+            // telegram/TelegramLinkClaimHandler.kt so it is unit-testable.
+            val pendingTelegramLink: PendingTelegramLink = koinInject()
+            val telegramLinkRepository: TelegramLinkRepository = koinInject()
+            LaunchedEffect(Unit) {
+                val telegramAuthPhase = telegramAuthPhaseFlow(googleAuthRepository, userDataRepository)
+                pendingTelegramLink.pending.collect { token ->
+                    if (token.isNullOrBlank()) return@collect
+                    handleTelegramLinkClaim(
+                        token = token,
+                        pending = pendingTelegramLink,
+                        authPhase = telegramAuthPhase,
+                        repository = telegramLinkRepository,
+                        analyticsTracker = analyticsTracker,
+                        // Cold start: the stack is [Splash] / [WelcomeOnboarding]; both end in a
+                        // replaceStack that would wipe a Telegram route pushed earlier. Wait for a
+                        // shell root (Main / Inbox / any v2 tab) — the same set the navigator treats
+                        // as the stack's root.
+                        awaitAppShell = {
+                            snapshotFlow {
+                                navigator.backStack.any { isV2TabRoute(it) }
+                            }.first { it }
+                        },
+                        openTelegramScreen = {
+                            openTelegramScreen(AnalyticsEvents.Telegram.SCREEN_SOURCE_DEEP_LINK)
+                        },
+                        showSnackbar = { message ->
+                            val withDuration = resolveTelegramSnackbar(message)
+                            snackbarHostState.showSnackbar(
+                                message = withDuration.text,
+                                duration = withDuration.duration,
+                            )
+                        },
+                    )
+                }
+            }
+
             // ── App-level Inline Chat Panel ────────────────────────────────────────
             // One shared inline panel hosted at the root Box level so both MainScreen
             // and ChecklistDetailScreen can open it without importing feature/aichat.
@@ -581,14 +673,21 @@ fun App() {
             // The dock re-opens only via an explicit AskGisti / chip tap on the new screen.
             // (A dock opened in place does NOT re-trigger this: backStack.last is unchanged,
             // so currentTopRoute is stable and the effect does not re-run.)
-            val currentTopRoute = remember(navigator.backStack.toList()) {
-                navigator.backStack.lastOrNull()
+            //
+            // PERF: every back-stack value this body needs is a `derivedStateOf` delegate, read ONLY
+            // inside a [ReadScope] / lambda — never in this body. A direct read here subscribed the
+            // whole App root to the SnapshotStateList, so each tab switch re-ran the shell, the file
+            // pickers, renderNav and the entryProvider (Perfetto composition trace, 2026-12-11).
+            val currentTopRoute by remember(navigator) {
+                derivedStateOf { navigator.backStack.lastOrNull() }
             }
-            LaunchedEffect(currentTopRoute) {
-                // Tell the mounted screens to collapse their dock to Peek, and clear the mirror.
-                routeCollapseSignal++
-                if (chatSheetOpen) {
-                    chatSheetOpen = false
+            ReadScope {
+                LaunchedEffect(currentTopRoute) {
+                    // Tell the mounted screens to collapse their dock to Peek, and clear the mirror.
+                    routeCollapseSignal++
+                    if (chatSheetOpen) {
+                        chatSheetOpen = false
+                    }
                 }
             }
 
@@ -623,10 +722,12 @@ fun App() {
             // pre-resolution CONTROL seed and then swapped. Seeded from the resolver's own cache, so a
             // launch that already resolved during Splash renders its shell on the very first frame.
             var armResolved by remember { mutableStateOf(navResolver.isArmAssigned()) }
-            LaunchedEffect(currentTopRoute) {
-                if (!armLatched) {
-                    navVariant = navResolver.ensureResolved()
-                    armResolved = true
+            ReadScope {
+                LaunchedEffect(currentTopRoute) {
+                    if (!armLatched) {
+                        navVariant = navResolver.ensureResolved()
+                        armResolved = true
+                    }
                 }
             }
 
@@ -655,12 +756,12 @@ fun App() {
             val chatInputBlankState = remember { derivedStateOf { chatUiStateHolder.value.inputText.isBlank() } }
             val chatFeedbackTarget by remember { derivedStateOf { chatUiStateHolder.value.feedbackTarget } }
 
-            // WHERE the dock is anchored — derived, never stored (see [chatSurfaceFor]). Keyed on
-            // the back stack App.kt already reads for currentTopRoute, so this adds no new
-            // recomposition source; `Unknown` in the control arm makes every screen-aware branch
-            // below inert there.
-            val chatSurface = remember(navigator.backStack.toList(), navVariant, chatSheetContextId) {
-                chatSurfaceFor(navigator.backStack.toList(), navVariant, chatSheetContextId)
+            // WHERE the dock is anchored — derived, never stored (see [chatSurfaceFor]). `Unknown` in
+            // the control arm makes every screen-aware branch below inert there.
+            // derivedStateOf (PERF note at currentTopRoute): navVariant and chatSheetContextId are read
+            // inside the derivation, so it re-evaluates on all three inputs without keying remember.
+            val chatSurface by remember(navigator) {
+                derivedStateOf { chatSurfaceFor(navigator.backStack.toList(), navVariant, chatSheetContextId) }
             }
 
             // When the panel opens, seed the screen context so Layer 1/2/3 requests default to the
@@ -681,28 +782,53 @@ fun App() {
             // from a screen that shows no inbox. Invariant: a surface is set only while the screen
             // it names is showing. ChatRoute seeds the same "no screen behind me" value on entry,
             // so the two ends of the invariant do not depend on each other.
-            LaunchedEffect(chatSheetOpen, chatSheetContextId, chatSurface) {
-                if (chatSheetOpen) {
-                    chatViewModel.sendIntent(
-                        ChatScreenIntent.OnSetScreenContext(chatSheetContextId, chatSurface)
-                    )
-                } else {
-                    // Surface only — the checklist id deliberately survives. Before screen-awareness
-                    // existed this effect wrote nothing on close, so the id outlived the dock; the
-                    // control arm's hintless writes are biased by that id, and moving where they land
-                    // would be a regression inside the frozen baseline of a live A/B. The surface is
-                    // the half that must go: it is what makes the Inbox and the day addressable.
-                    chatViewModel.sendIntent(ChatScreenIntent.OnScreenSurfaceCleared)
+            ReadScope {
+                // Snapshotted for the body, exactly like the former plain `val` key.
+                val surface = chatSurface
+                LaunchedEffect(chatSheetOpen, chatSheetContextId, surface) {
+                    if (chatSheetOpen) {
+                        chatViewModel.sendIntent(
+                            ChatScreenIntent.OnSetScreenContext(chatSheetContextId, surface)
+                        )
+                    } else {
+                        // Surface only — the checklist id deliberately survives. Before screen-awareness
+                        // existed this effect wrote nothing on close, so the id outlived the dock; the
+                        // control arm's hintless writes are biased by that id, and moving where they land
+                        // would be a regression inside the frozen baseline of a live A/B. The surface is
+                        // the half that must go: it is what makes the Inbox and the day addressable.
+                        chatViewModel.sendIntent(ChatScreenIntent.OnScreenSurfaceCleared)
+                    }
                 }
             }
 
             // Funnel: fire ai_chat_opened + screenView(CHAT) each time the inline dock opens.
             // Keyed on chatSheetOpen so it fires on the false→true transition only (the
             // ViewModel is a singleton — its init can't count per-open dock toggles).
+            //
+            // ai_chat_closed fires on the true→false transition only. `chatDockWasOpen` is plain
+            // `remember` on purpose: after Activity recreation it starts false, so a dock restored
+            // open (rememberSaveable) re-counts as an open but never as a close that did not happen.
+            var chatDockWasOpen by remember { mutableStateOf(false) }
             LaunchedEffect(chatSheetOpen) {
                 if (chatSheetOpen) {
+                    chatDockWasOpen = true
                     chatViewModel.sendIntent(ChatScreenIntent.OnChatOpened(source = "dock"))
+                } else if (chatDockWasOpen) {
+                    chatDockWasOpen = false
+                    chatViewModel.sendIntent(ChatScreenIntent.OnChatClosed(source = "dock"))
                 }
+            }
+
+            // The full-screen chat (AppNavRoute.AiChat) closes when it stops being the top route —
+            // popped, replaced by another drawer destination, or covered by a pushed screen. Tracked
+            // here and not in ChatRoute's onDispose, which also runs on Activity recreation.
+            var chatRouteWasTop by remember { mutableStateOf(false) }
+            LaunchedEffect(currentTopRoute) {
+                val chatRouteIsTop = currentTopRoute is AppNavRoute.AiChat
+                if (chatRouteWasTop && !chatRouteIsTop) {
+                    chatViewModel.sendIntent(ChatScreenIntent.OnChatClosed(source = "screen"))
+                }
+                chatRouteWasTop = chatRouteIsTop
             }
 
             // Quick-action prefill seeds (resolved in Composable scope — stringResource is @Composable).
@@ -905,7 +1031,6 @@ fun App() {
             val sm_dispatchMovedItem = stringResource(Res.string.chat_dispatch_moved_item)
             val sm_dispatchMoveSameList = stringResource(Res.string.chat_dispatch_move_same_list)
             val sm_dispatchMoveBlocked = stringResource(Res.string.chat_dispatch_move_blocked)
-            val sm_insufficientCredits = stringResource(Res.string.chat_insufficient_credits)
             val sm_completionError = stringResource(Res.string.chat_completion_error)
             // F1 connectivity-aware error replies. Keep in step with ChatRoute.kt's map.
             val sm_errorOffline = stringResource(Res.string.chat_error_offline)
@@ -998,7 +1123,6 @@ fun App() {
                     "chat_dispatch_moved_item" to sm_dispatchMovedItem,
                     "chat_dispatch_move_same_list" to sm_dispatchMoveSameList,
                     "chat_dispatch_move_blocked" to sm_dispatchMoveBlocked,
-                    "chat_insufficient_credits" to sm_insufficientCredits,
                     "chat_completion_error" to sm_completionError,
                     "chat_error_offline" to sm_errorOffline,
                     "chat_error_service" to sm_errorService,
@@ -1085,6 +1209,9 @@ fun App() {
             // while the strings were long since loaded. Same stale-closure trap as the wasmJs
             // FilePicker callbacks (project memory: filepicker-rememberupdatedstate-closure-trap).
             val currentSheetMessages by rememberUpdatedState(sheetMessages)
+            // Bumped on every ChatScreenSideEffect.OutOfCreditsRefused — the out-of-credits banner
+            // pulses on each change. UI-local: a one-shot reaction, not screen state.
+            var dockOutOfCreditsNudge by remember { mutableIntStateOf(0) }
             LaunchedEffect(chatViewModel) {
                 chatViewModel.sideEffect.collect { effect ->
                     when (effect) {
@@ -1100,7 +1227,6 @@ fun App() {
                                     text = resolved,
                                     linkedChecklistId = effect.linkedChecklistId,
                                     askAiForText = effect.askAiForText,
-                                    paywallCtaCredits = effect.paywallCtaCredits,
                                     retryText = effect.retryText,
                                     routedLayer = effect.routedLayer,
                                 )
@@ -1121,6 +1247,13 @@ fun App() {
                             navigator.navigateToPaywall(source = effect.source)
                         }
                         is ChatScreenSideEffect.OpenFilePicker -> Unit // handled via trigger-flag
+                        // Refused send (402): the banner is already in state; this bump is what
+                        // pulses it and re-announces "Not sent." (read by the dock / overlay
+                        // banner slots as their nudgeKey).
+                        ChatScreenSideEffect.OutOfCreditsRefused -> dockOutOfCreditsNudge++
+                        // Web guest tapped "Sign in" on the banner: the same flow as the drawer's
+                        // sign-in, including its failure snackbar.
+                        ChatScreenSideEffect.RequestGoogleSignIn -> handleSignIn()
                     }
                 }
             }
@@ -1237,7 +1370,9 @@ fun App() {
                 rememberListDetailSceneStrategy<NavKey>()
             }
 
-            val selectedDestination = remember(navigator.backStack.toList()) {
+            // All back-stack values below are lazy `derivedStateOf` delegates (PERF note at
+            // currentTopRoute): each is read only where it is consumed, never in this body.
+            val selectedDestination by remember(navigator) { derivedStateOf {
                 val topLevel = navigator.backStack.findLast { key ->
                     key is AppNavRoute.Main || key is AppNavRoute.Today ||
                     key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
@@ -1251,13 +1386,15 @@ fun App() {
                     is AppNavRoute.Settings -> DrawerDestination.Settings
                     else -> DrawerDestination.Main
                 }
-            }
+            } }
 
-            val showShell = navigator.backStack.any { key ->
-                key is AppNavRoute.Main || key is AppNavRoute.Today ||
-                key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
-                key is AppNavRoute.UpdateFeed || key is AppNavRoute.Settings
-            }
+            val showShell by remember(navigator) { derivedStateOf {
+                navigator.backStack.any { key ->
+                    key is AppNavRoute.Main || key is AppNavRoute.Today ||
+                    key is AppNavRoute.Calendar || key is AppNavRoute.AiChat ||
+                    key is AppNavRoute.UpdateFeed || key is AppNavRoute.Settings
+                }
+            } }
 
             // ── v2 shell computations (parallel to selectedDestination / showShell above) ─────
             // Written as SIBLINGS of the three control-arm blocks rather than as branches inside
@@ -1267,18 +1404,29 @@ fun App() {
 
             // True while ANY v2 tab route is anywhere in the stack — mirrors showShell's .any {} so the
             // shell stays mounted (and the tab state alive) under a pushed detail screen.
-            val v2AnyTabInStack = navigator.backStack.any(::isV2TabRoute)
+            // Read in this body (showV2Shell), which is fine: as a derived value it only invalidates
+            // the root when the answer flips, and a tab switch keeps it true.
+            val v2AnyTabInStack by remember(navigator) {
+                derivedStateOf { navigator.backStack.any(::isV2TabRoute) }
+            }
 
             // findLast, not last (see [v2TabFor]): on Expanded two-pane a ChecklistDetail sits on
             // top while Main still renders in the list pane, and the bar must keep pointing at the
             // tab underneath.
-            val v2SelectedTab = remember(navigator.backStack.toList()) {
-                v2TabFor(navigator.backStack)
+            val v2SelectedTab by remember(navigator) {
+                derivedStateOf { v2TabFor(navigator.backStack) }
             }
 
             // Chrome visibility is decided by the TOP entry (unlike showV2Shell): the bar and the FAB
             // must not float over ChecklistDetail / AiChat / Settings pushed on top of a tab.
-            val v2BarVisible = isV2TabRoute(navigator.backStack.lastOrNull())
+            val v2BarVisible by remember(navigator) {
+                derivedStateOf { isV2TabRoute(navigator.backStack.lastOrNull()) }
+            }
+
+            // Swallow-BACK gate of the Inbox entry; read only inside that entry's content.
+            val v2InboxOnTop by remember(navigator) {
+                derivedStateOf { navigator.backStack.lastOrNull() is AppNavRoute.Inbox }
+            }
 
             val showV2Shell = navVariant == NavVariant.V2 && v2AnyTabInStack
 
@@ -1437,12 +1585,15 @@ fun App() {
             // whichever of the two runs first, the dock opened on THIS route stays open, and the
             // marker is spent on the first route change it survives.
             var v2DockLaunchRoute by remember { mutableStateOf<Any?>(null) }
-            LaunchedEffect(currentTopRoute) {
-                val spareDock = v2DockLaunchRoute != null && v2DockLaunchRoute == currentTopRoute
-                v2DockLaunchRoute = null
-                if (!spareDock) {
-                    v2ChatDockOpen = false
-                    v2CreateDockOpen = false
+            ReadScope {
+                val topRoute = currentTopRoute
+                LaunchedEffect(topRoute) {
+                    val spareDock = v2DockLaunchRoute != null && v2DockLaunchRoute == topRoute
+                    v2DockLaunchRoute = null
+                    if (!spareDock) {
+                        v2ChatDockOpen = false
+                        v2CreateDockOpen = false
+                    }
                 }
             }
 
@@ -1561,8 +1712,12 @@ fun App() {
             // This is also where the arm is LATCHED: from the first mounted shell onwards the value
             // is frozen for the process, so no later resolution can swap the shell under the user.
             var shellEventSent by remember { mutableStateOf(false) }
-            LaunchedEffect(showShell, showV2Shell) {
-                if (!shellEventSent && (showShell || showV2Shell)) {
+            // ReadScope: showShell flips on a v2 tab switch (it counts Calendar), so its read must not
+            // sit in the App body. Snapshotted into a val, exactly like the former plain `val` key.
+            ReadScope {
+            val classicShellShown = showShell
+            LaunchedEffect(classicShellShown, showV2Shell) {
+                if (!shellEventSent && (classicShellShown || showV2Shell)) {
                     val arm = navResolver.ensureResolved()
                     navVariant = arm
                     armLatched = true
@@ -1588,6 +1743,7 @@ fun App() {
                     )
                 }
             }
+            } // end ReadScope
 
             val shellOnNavigate: (String) -> Unit = { dest ->
                 when (dest) {
@@ -1610,6 +1766,15 @@ fun App() {
                             navigator.backStack.add(AppNavRoute.Mcp)
                         }
                     }
+                    // The v2 Overview tab and the drawer share this destination; the Overview tab is
+                    // the top route only when the tap came from its row.
+                    DrawerDestination.Telegram -> openTelegramScreen(
+                        if (navigator.backStack.lastOrNull() is AppNavRoute.Overview) {
+                            AnalyticsEvents.Telegram.SCREEN_SOURCE_OVERVIEW
+                        } else {
+                            AnalyticsEvents.Telegram.SCREEN_SOURCE_DRAWER
+                        },
+                    )
                     DrawerDestination.UpdateFeed -> navigator.navigateToUpdateFeed()
                     DrawerDestination.Settings -> navigator.navigateToSettings()
                 }
@@ -1628,15 +1793,23 @@ fun App() {
             val chatContextToday = stringResource(Res.string.chat_dock_context_today)
             val chatContextProjects = stringResource(Res.string.chat_dock_context_projects)
             val chatContextOverview = stringResource(Res.string.chat_dock_context_overview)
-            val resolvedContextLabel = chatSheetContextLabel?.let { name ->
-                chatDockAskAboutFmt.replace("%1\$s", name)
-            } ?: when (chatSurface) {
-                ChatSurface.Inbox -> chatContextInbox
-                ChatSurface.Agenda -> chatContextToday
-                ChatSurface.Projects -> chatContextProjects
-                ChatSurface.Overview -> chatContextOverview
-                // Unknown / ChecklistDetail-without-a-label → the generic placeholder, as today.
-                ChatSurface.Unknown, ChatSurface.ChecklistDetail -> null
+            // Derived and read only inside chatDockContent (PERF note at currentTopRoute): chatSurface
+            // changes on every tab switch. Keyed on the resolved strings so a locale change rebuilds it.
+            val resolvedContextLabel by remember(
+                chatDockAskAboutFmt, chatContextInbox, chatContextToday, chatContextProjects, chatContextOverview,
+            ) {
+                derivedStateOf {
+                    chatSheetContextLabel?.let { name ->
+                        chatDockAskAboutFmt.replace("%1\$s", name)
+                    } ?: when (chatSurface) {
+                        ChatSurface.Inbox -> chatContextInbox
+                        ChatSurface.Agenda -> chatContextToday
+                        ChatSurface.Projects -> chatContextProjects
+                        ChatSurface.Overview -> chatContextOverview
+                        // Unknown / ChecklistDetail-without-a-label → the generic placeholder, as today.
+                        ChatSurface.Unknown, ChatSurface.ChecklistDetail -> null
+                    }
+                }
             }
             // Derived states, read ONLY inside chatDockContent below (its own scope), never here.
             val lastAssistantMessageState = remember {
@@ -1674,8 +1847,12 @@ fun App() {
                         // the answer frame) and are PINNED (chipsPinned below) so they stay visible with the
                         // keyboard up AND the create⇄chat peek is the same height → Back swaps the chip
                         // content in place with no shrink/grow.
+                        // While the out-of-credits banner is up the prompt chips go: each would only
+                        // prefill a turn the wallet cannot pay for (DESIGN_SPEC 2026-11-26 §5).
                         chipsContent = if (itemCreateOverride != null) {
                             { itemCreateOverride.chips() }
+                        } else if (chatUiState.outOfCredits != null) {
+                            null
                         } else {
                             chips
                         },
@@ -1817,9 +1994,6 @@ fun App() {
                                             onAskAiFallback = lastAssistantMessage.askAiForText?.let { text ->
                                                 { chatViewModel.sendIntent(ChatScreenIntent.OnAskAiFallback(text)) }
                                             },
-                                            onPaywallCta = lastAssistantMessage.paywallCtaCredits?.let {
-                                                { chatViewModel.sendIntent(ChatScreenIntent.OnPaywallCtaClick) }
-                                            },
                                             onOpenChecklist = lastAssistantMessage.linkedChecklistId?.let { id ->
                                                 {
                                                     chatSheetOpen = false
@@ -1875,15 +2049,41 @@ fun App() {
                             // A post-action offer (Undo / move) is not a question and has no escape
                             // chip — hiding the input there trapped the dock: the offer stayed up and
                             // only Back got out, collapsing the chat. Keep typing enabled for it.
-                            if (ic != null ||
+                            val dockInputVisible = ic != null ||
                                 chatUiState.pendingChoice == null ||
                                 chatUiState.pendingChoice!!.isPostAction
-                            ) {
+                            // The out-of-credits banner stays above a question's chips too (the input
+                            // is hidden then), but never in item-create — that mode spends no credits.
+                            val dockBannerState = if (ic == null) chatUiState.outOfCredits else null
+                            if (dockInputVisible || dockBannerState != null) {
                               Column {
-                                // Item-create only: pending-attachment preview strip ABOVE the input.
-                                // In chat mode (ic == null) the strip lambda is absent → nothing renders,
-                                // and the Column wraps a single fillMaxWidth child (layout-neutral).
-                                if (ic != null) ic.attachmentStrip()
+                                // Out-of-credits notice (DESIGN_SPEC 2026-11-26 §6): first child of the
+                                // input slot, above the attachment strip. Inside inputContent so the
+                                // dock's own onSizeChanged measures it; the slot has no horizontal
+                                // padding of its own (the strip and the row pad themselves) → default gutter.
+                                OutOfCreditsBanner(
+                                    state = dockBannerState,
+                                    nudgeKey = dockOutOfCreditsNudge,
+                                    onCtaClick = {
+                                        chatUiState.outOfCredits?.ctaIntent()?.let { chatViewModel.sendIntent(it) }
+                                    },
+                                    contentPadding = OutOfCreditsBannerDefaults.contentPadding(inputBelow = dockInputVisible),
+                                )
+                                if (dockInputVisible) {
+                                // Pending-attachment preview strip ABOVE the input, in both modes:
+                                // item-create shows its staged files; chat shows the files picked via
+                                // the "+" pill / attach sheet (same strip as the full-screen ChatScreen),
+                                // so a picked file is visible before Send. The strip collapses to zero
+                                // height when empty. ChatInputRow stays the same node right after this
+                                // if/else group, so the chat ⇄ item-create morph and focus are untouched.
+                                if (ic != null) {
+                                    ic.attachmentStrip()
+                                } else {
+                                    ChatAttachmentChipStrip(
+                                        attachments = chatUiState.pendingAttachments,
+                                        onRemove = { chatViewModel.sendIntent(ChatScreenIntent.OnRemoveAttachment(it)) },
+                                    )
+                                }
                                 ChatInputRow(
                                     text = ic?.text ?: chatUiState.inputText,
                                     onTextChange = ic?.onTextChange
@@ -1928,6 +2128,7 @@ fun App() {
                                     // Same call entry as the home pill; the row hides it in item-create.
                                     onCallClick = startVoiceCallFromChat,
                                 )
+                                }
                               }
                             }
                         },
@@ -1983,7 +2184,25 @@ fun App() {
                     inputContent = {
                         // Hidden while a pending choice block is shown (chips are the only interaction),
                         // mirroring the full ChatScreen.
-                        if (chatUiState.pendingChoice == null) {
+                        val fullInputVisible = chatUiState.pendingChoice == null
+                        if (fullInputVisible || chatUiState.outOfCredits != null) {
+                          Column {
+                            // Out-of-credits notice above the attachments and the input (DESIGN_SPEC
+                            // 2026-11-26 §6); stays above a question's chips when the input is hidden.
+                            OutOfCreditsBanner(
+                                state = chatUiState.outOfCredits,
+                                nudgeKey = dockOutOfCreditsNudge,
+                                onCtaClick = {
+                                    chatUiState.outOfCredits?.ctaIntent()?.let { chatViewModel.sendIntent(it) }
+                                },
+                                contentPadding = OutOfCreditsBannerDefaults.contentPadding(inputBelow = fullInputVisible),
+                            )
+                            if (fullInputVisible) {
+                            // Pending attachments above the input, as in the full-screen ChatScreen.
+                            ChatAttachmentChipStrip(
+                                attachments = chatUiState.pendingAttachments,
+                                onRemove = { chatViewModel.sendIntent(ChatScreenIntent.OnRemoveAttachment(it)) },
+                            )
                             ChatInputRow(
                                 text = chatUiState.inputText,
                                 onTextChange = { chatViewModel.sendIntent(ChatScreenIntent.OnInputChange(it)) },
@@ -2002,6 +2221,8 @@ fun App() {
                                 focusRequester = chatFullInputFocusRequester,
                                 onCallClick = startVoiceCallFromChat,
                             )
+                            }
+                          }
                         }
                     },
                     recordingOverlay = {
@@ -2015,6 +2236,7 @@ fun App() {
             }
 
             val renderNav: @Composable (DrawerState?) -> Unit = { drawerState ->
+            CompositionLocalProvider(LocalReminderDeliveryHost provides reminderDeliveryHost) {
             NavDisplay(
                 backStack = navigator.backStack,
                 onBack = { navigator.onBack() },
@@ -2338,6 +2560,14 @@ fun App() {
                         McpScreen(onBack = { navigator.onBack() })
                     }
 
+                    entry<AppNavRoute.Telegram> { route ->
+                        TelegramRoute(
+                            source = route.source,
+                            onBack = { navigator.onBack() },
+                            onSignInClick = handleSignIn,
+                        )
+                    }
+
                     entry<AppNavRoute.Today>(
                         metadata = ListDetailSceneStrategy.listPane(
                             detailPlaceholder = { EmptyDetailPlaceholder() }
@@ -2364,7 +2594,12 @@ fun App() {
                     entry<AppNavRoute.Calendar>(
                         metadata = ListDetailSceneStrategy.listPane(
                             detailPlaceholder = { EmptyDetailPlaceholder() }
-                        )
+                        ) + if (navVariant == NavVariant.V2) {
+                            // A v2 tab: fade-through. The classic drawer's Calendar keeps the default.
+                            V2TabFadeThroughMetadata
+                        } else {
+                            emptyMap()
+                        }
                     ) {
                         CalendarRoute(
                             drawerState = drawerState,
@@ -2436,8 +2671,9 @@ fun App() {
                             // this entry is a listPane that stays composed beside a pushed
                             // ChecklistDetail, and a handler registered later than NavDisplay's wins —
                             // so an always-on handler makes BACK dead instead of dismissing the detail
-                            // pane. backStack is a SnapshotStateList, so this re-evaluates on push/pop.
-                            swallowRootBack = navigator.backStack.lastOrNull() is AppNavRoute.Inbox,
+                            // pane. Derived from the SnapshotStateList, so this re-evaluates on push/pop
+                            // but recomposes this entry only when the answer flips.
+                            swallowRootBack = v2InboxOnTop,
                             homeSignal = v2InboxHomeSignal,
                             // The paywall entry point on the v2 HOME tab. Passed explicitly even
                             // though InboxRoute defaults to it, so all four tabs read alike here and
@@ -2449,7 +2685,7 @@ fun App() {
                     entry<AppNavRoute.Projects>(
                         metadata = ListDetailSceneStrategy.listPane(
                             detailPlaceholder = { EmptyDetailPlaceholder() }
-                        )
+                        ) + V2TabFadeThroughMetadata
                     ) {
                         ProjectsRoute(
                             contentBottomPadding = v2FabBandPadding,
@@ -2457,7 +2693,7 @@ fun App() {
                         )
                     }
 
-                    entry<AppNavRoute.Overview> {
+                    entry<AppNavRoute.Overview>(metadata = V2TabFadeThroughMetadata) {
                         OverviewScreen(
                             contentBottomPadding = v2FabBandPadding,
                             // Rows that point at a v2 TAB go through the tab router; everything else
@@ -2505,10 +2741,13 @@ fun App() {
                             onNavigateToPaywall = { source ->
                                 navigator.navigateToPaywall(source = source)
                             },
+                            // Web guest's out-of-credits banner CTA → the shared sign-in flow.
+                            onRequestSignIn = handleSignIn,
                         )
                     }
                 }, // end entryProvider
             ) // end NavDisplay
+            } // end CompositionLocalProvider(LocalReminderDeliveryHost)
             } // end renderNav lambda
 
             // Shell hand-offs requested by a feature that cannot reach the shell (today: the
@@ -2516,13 +2755,21 @@ fun App() {
             // the request is made in the frame that navigates to main, before this subtree exists.
             val shellLaunchRequests: ShellLaunchRequests = koinInject()
             val pendingShellLaunch by shellLaunchRequests.pending.collectAsState()
-            val v2InboxRooted = navigator.backStack.any { it is AppNavRoute.Inbox }
-            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, showShell, v2RootApplied, v2InboxRooted, currentTopRoute) {
+            val v2InboxRootedState = remember(navigator) {
+                derivedStateOf { navigator.backStack.any { it is AppNavRoute.Inbox } }
+            }
+            // ReadScope: showShell and currentTopRoute change on a tab switch (PERF note at
+            // currentTopRoute). Snapshotted into vals, exactly like the former plain `val` keys.
+            ReadScope {
+            val launchShowShell = showShell
+            val v2InboxRooted = v2InboxRootedState.value
+            val launchTopRoute = currentTopRoute
+            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute) {
                 val request = pendingShellLaunch ?: return@LaunchedEffect
                 // Shell not stable yet: wait for the next key change. In v2 that also means the one-shot
                 // Inbox re-root (above) has already happened — before it, the stack is still [Main]
                 // and the re-root is about to swap the top route, which closes any dock opened now.
-                if (!isShellStableForLaunch(armResolved, showShell, showV2Shell, v2RootApplied, v2InboxRooted)) {
+                if (!isShellStableForLaunch(armResolved, launchShowShell, showV2Shell, v2RootApplied, v2InboxRooted)) {
                     return@LaunchedEffect
                 }
                 when (request) {
@@ -2539,7 +2786,7 @@ fun App() {
                             v2CreateDockOpen = false
                             v2ChatDockOpen = true
                             // Spare THIS route from the route-change dock closer (see v2DockLaunchRoute).
-                            v2DockLaunchRoute = currentTopRoute
+                            v2DockLaunchRoute = launchTopRoute
                         } else {
                             // The classic (v1) shell has no dock: the chat is a screen there.
                             navigator.navigateToAiChat()
@@ -2571,6 +2818,7 @@ fun App() {
                 }
                 shellLaunchRequests.consume(request)
             }
+            } // end ReadScope
 
             // Shell mount. The v2 branch is checked FIRST and the control branch below is a literal
             // copy of the pre-experiment `if (showShell) { … }` body — no reordering, no added
@@ -2596,7 +2844,10 @@ fun App() {
                     )
                 }
 
-                showV2Shell -> V2NavigationShell(
+                // ReadScope: v2SelectedTab / v2BarVisible / chatSurface change on a tab switch, so the
+                // shell call is the narrowest scope that reads them — the tab switch recomposes the
+                // bar's selection here, and renderNav (a stable lambda) is skipped by the shell.
+                showV2Shell -> ReadScope { V2NavigationShell(
                     selectedTab = v2SelectedTab,
                     onNavigate = v2OnNavigate,
                     onOpenChatVoice = openChatInVoice,
@@ -2737,7 +2988,7 @@ fun App() {
                         )
                     },
                     content = renderNav,
-                )
+                ) }
 
                 showShell -> AdaptiveNavigationShell(
                     selectedDestination = selectedDestination,
@@ -2766,6 +3017,9 @@ fun App() {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding(),
+                // Same Snackbar as the default; only a ready-analysis snackbar may move its action
+                // to a new line (long copy / large font).
+                snackbar = { data -> AppRootSnackbar(data) },
             )
 
             // The voice call overlay: LAST in the root Box, outside Nav3, so a call covers every route
@@ -3034,6 +3288,45 @@ private fun v2TabFor(backStack: List<Any?>): String = when (backStack.findLast(:
     is AppNavRoute.Main -> V2Destination.Projects
     is AppNavRoute.Overview -> V2Destination.Overview
     else -> V2Destination.Inbox
+}
+
+// ─── v2 tab transition (Material "fade through") ───────────────────────────────────────────────
+
+/** Outgoing tab fades out first… */
+private const val V2_TAB_FADE_OUT_MS = 90
+
+/** …then the incoming tab fades in, starting where the outgoing one ended. */
+private const val V2_TAB_FADE_IN_MS = 210
+
+/**
+ * Short fade-through for switching between v2 tabs, replacing NavDisplay's default 700 ms
+ * crossfade during which BOTH full tab screens are composed and drawn (~50 frames per tap).
+ *
+ * Attached as entry METADATA to the Calendar / Projects / Overview entries, which is where
+ * navigation3-ui 1.2.0 looks (verified in its bytecode): a push and an equal-size replacement
+ * (`[Inbox, Calendar] → [Inbox, Projects]`, which `isPop` classifies as a push) take the TARGET
+ * scene's [NavDisplay.TransitionKey]; a pop (`[Inbox, Calendar] → [Inbox]`) takes the INITIAL
+ * scene's [NavDisplay.PopTransitionKey]. A scene's metadata is its last entry's, so the tab entry
+ * covers every tab-to-tab and tab-to-Inbox move. Every other destination keeps the library default,
+ * and predictive back is untouched (no PredictivePopTransitionKey).
+ */
+private val V2TabFadeThroughMetadata: Map<String, Any> =
+    NavDisplay.transitionSpec { v2TabFadeThrough() } +
+        NavDisplay.popTransitionSpec { v2TabFadeThrough() }
+
+private fun v2TabFadeThrough(): ContentTransform =
+    fadeIn(tween(durationMillis = V2_TAB_FADE_IN_MS, delayMillis = V2_TAB_FADE_OUT_MS)) togetherWith
+        fadeOut(tween(durationMillis = V2_TAB_FADE_OUT_MS))
+
+/**
+ * Runs [content] in its OWN restart scope, so a State read inside it invalidates only that scope and
+ * not the caller. App() wraps every read of a back-stack-derived value in this: read directly in the
+ * App body, it recomposed the whole root (shell, file pickers, renderNav, entryProvider) on each tab
+ * switch.
+ */
+@Composable
+private fun ReadScope(content: @Composable () -> Unit) {
+    content()
 }
 
 /**

@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.di
 
 import com.antonchuraev.homesearchchecklist.AppViewModel
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
+import com.antonchuraev.homesearchchecklist.csat.MilestoneReviewTrigger
 import com.antonchuraev.homesearchchecklist.core.navigation.impl.di.navigationCoreModule
 import com.antonchuraev.homesearchchecklist.feature.create.di.createFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.debug.di.debugFeatureModule
@@ -18,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatFeature
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallLanguage
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.voiceCallFeatureModule
 import com.antonchuraev.homesearchchecklist.aichat.currentSystemLanguage
+import com.antonchuraev.homesearchchecklist.telegram.telegramModule
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -48,13 +50,19 @@ val appModule = module {
         settingsModule,
         aiChatFeatureModule,
         voiceCallFeatureModule,
+        // Telegram link + reminder channel (data bindings and TelegramViewModel together; it also
+        // binds the checklist UI's ReminderDeliveryChannelController). Before platformModule, which
+        // overrides its DeviceTimeZoneProvider on wasmJs.
+        telegramModule,
         platformModule()
     )
+    // Milestone review prompts (first item / AI answer / voice call) — observed by CsatViewModel.
+    single { MilestoneReviewTrigger(get()) }
     viewModelOf(::AppViewModel)
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }
     // CsatViewModel as singleton — accessed from App.kt and DebugScreen
-    single { CsatViewModel(get(), get()) }
+    single { CsatViewModel(get(), get(), get()) }
 }
 
 expect fun platformModule(): Module

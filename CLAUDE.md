@@ -20,7 +20,7 @@ Guidance for Claude Code in this repo. Keep this file **≤200 lines** (Anthropi
 **→ Start here for anything product-shaped: `docs/PRODUCT.md`** — positioning, competitors, business model, live A/B, decisions-not-to-reopen, current metrics, open forks. Feature-level detail (per-feature UX, parity matrix, version history): `docs/product-features.md`. Both gitignored.
 
 **Business model:** Free (5 checklists, 5 fills each, 10 recurring reminders, 1 weekly, 3 attachments/item) · Premium $1.99/mo (unlimited + Calendar + Weekly) · 3-day trial · entitlement `"AiChecklists Pro"`, premium = `revenueCat || firestore`.
-⚠️ **The binding Free limit is the credit wallet, not the daily cap:** 100 lifetime credits at 20/action = **5 AI generations ever**, no Free refill, 0 on web until Google sign-in (Firestore `remote_config/current`, not Firebase RC). `ai_daily_limit_free=10` is effectively unreachable.
+⚠️ **Credits are the ONLY AI gate — there is no daily request cap (owner decision 2026-11-26: «никакой логики лимитов, всё через кредиты»).** 100 lifetime credits at 20/action = **5 AI generations ever**, no Free refill, 0 on web until Google sign-in; Premium refills to `premium_daily_credits_cap` at 12:00 CET (Firestore `remote_config/current`, not Firebase RC). An empty wallet = HTTP 402 → the chat's out-of-credits banner / Analyze's "Become Pro" CTA; never reintroduce a 429 request counter (the old `ai_daily_limit_*` keys are gone).
 
 ## Repository Visibility & Security
 
@@ -147,13 +147,13 @@ Strategy + phased plan: **`docs/plans/2026-07-14-seo-organic-growth-strategy.md`
 
 ## Dependencies & Economics
 
-All dependency versions live in `gradle/libs.versions.toml` — the single source of truth; check it, don't trust a number duplicated in prose. **Gemini SDK is intentionally NOT a client dependency** — all AI inference is server-side. Unit economics: `docs/unit-economics.md` (gemini-2.5-flash-lite ~$0.0002/req, positive at max usage). Geo-tiered pricing & organic-growth strategy (India + low-ARPU markets priced at minimal markup to drive organic installs/ratings; **gitignored, business-sensitive**): `docs/pricing-strategy.md`.
+All dependency versions live in `gradle/libs.versions.toml` — the single source of truth; check it, don't trust a number duplicated in prose. **Gemini SDK is intentionally NOT a client dependency** — all AI inference is server-side, with ONE exception: the Android voice call's Gemini Live engine (`firebase-ai`, Vertex via Firebase AI Logic + App Check, no key on the client) streams audio from the device. Its config — including `chat_agent`'s system prompt — comes from `voice_session` `start`, so that prompt is readable by any signed-in caller (owner accepted 2026-12-11). Live Vertex traffic is client-side: look for it outside the CFs. Prerequisites: `docs/solutions/gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md`. Unit economics: `docs/unit-economics.md` (gemini-2.5-flash-lite ~$0.0002/req, positive at max usage). Geo-tiered pricing & organic-growth strategy (India + low-ARPU markets priced at minimal markup to drive organic installs/ratings; **gitignored, business-sensitive**): `docs/pricing-strategy.md`.
 
 **Gemini models are an allowlist, not a constant** (`MODEL_OVERRIDE_ALLOWLIST` in `main.py`): `gemini-3.1-flash-lite` · `gemini-3.5-flash` · `gemini-3.5-flash-lite` (2.5 removed 2026-10-14); anything else falls back to the default. Since 2026-10-14 every in-code default runs `gemini-3.5-flash-lite`, and 3.1 Flash-Lite is the RC rollback target. ⚠️ 3.5 Flash-Lite returns 400 on `thinking_budget`, so use `thinking_level` (`docs/solutions/gemini-3-5-flash-lite-migration-2026-10-14.md`). The A/B is closed (`docs/decisions/2026-09-17-lock-ab-winners-stop-experiments.md`). ⏰ **All `gemini-2.5-*` hit EOL 2026-10-16** — the `main.py` defaults reach prod only with a Cloud Functions redeploy before that date.
 
 | Limit (Remote Config) | Free | Premium | Defaults in code |
 |---|---|---|---|
-| AI requests/day | 10 | 300 | `RemoteConfigKeys.kt:75-76` | <!-- docs-leak-scan: reviewed — published Free/Premium limits, visible in-app -->
+| AI credits | 100 once | refill to 300/day | Firestore `remote_config/current` (not RC) | <!-- docs-leak-scan: reviewed — published Free/Premium limits, visible in-app -->
 | Max checklists | 5 | unlimited | `:82` |
 | Max fills/checklist | 5 | unlimited | `:83` |
 | Recurring reminders | 10 | unlimited | `:84` |
@@ -161,7 +161,7 @@ All dependency versions live in `gradle/libs.versions.toml` — the single sourc
 | Attachments per item | 3 | unlimited | `:86` |
 | Items per checklist | 100 | 100 | `:70` |
 
-⚠️ **Read limits from Remote Config, never from a local constant.** A comment saying "mirrors X" is not checked by the compiler — treat it as a smell, not as documentation. Known stale mirrors, tracked in `docs/todos/` + `docs/backlog/`: `ToolCallDispatcherImpl.kt` still hardcodes `FREE_ATTACH_LIMIT_PER_ITEM = 3` against `max_attachments_per_item_free`, `PaywallScreen.kt:572` carries the same stale comment, and `main.py:292` holds a third value for the premium daily cap.
+⚠️ **Read limits from Remote Config, never from a local constant.** A comment saying "mirrors X" is not checked by the compiler — treat it as a smell, not as documentation. Known stale mirrors, tracked in `docs/todos/` + `docs/backlog/`: `ToolCallDispatcherImpl.kt` still hardcodes `FREE_ATTACH_LIMIT_PER_ITEM = 3` against `max_attachments_per_item_free`, `PaywallScreen.kt:572` carries the same stale comment, and `main.py` `DEFAULT_PREMIUM_DAILY_CREDITS_CAP` is the server-side fallback for the premium credit cap — the client must read that number only via `get_credits_info` (`CreditsConfigProvider`), never a literal.
 
 The shape of that class of defect matters more than any one number: a gate copy-pasted into two handlers drifts, so fixing one site leaves the other wrong — collapse it into one helper. Regression tests must pin **two different** config values; a fake pinned to the served value passes against a hardcoded number just as happily. Reference fix: `ToolCallDispatcherImpl.freeChecklistCeilingReached()` (2026-08-10).
 

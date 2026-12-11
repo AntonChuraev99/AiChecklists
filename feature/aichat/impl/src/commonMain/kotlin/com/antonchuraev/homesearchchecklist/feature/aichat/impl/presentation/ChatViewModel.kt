@@ -9,9 +9,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AttachmentSource
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
@@ -57,6 +54,10 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
+import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.CreditsConfigProvider
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
@@ -164,11 +165,15 @@ class ChatViewModel(
     private val aiChatPreferencesRepository: AiChatPreferencesRepository,
     private val analytics: AnalyticsTracker,
     private val aiModelExperimentTracker: AiModelExperimentTracker,
-    // Reads ai_daily_limit_premium for the out-of-credits paywall CTA label. The CTA promises a
-    // concrete allowance ("300 credits now and every day"), so the number must track the live RC
-    // value — a literal turns into a false promise the day the limit is retuned.
-    private val remoteConfigProvider: RemoteConfigProvider,
     private val logger: AppLogger,
+    // Server credit economics (get_credits_info): `premium_daily_credits_cap` is the number the
+    // out-of-credits banner promises. Null in tests that do not care → the copy without a number.
+    private val creditsConfigProvider: CreditsConfigProvider? = null,
+    // Store half of `premium = revenueCat || firestore`; the Firestore half is UserData.isPremium.
+    // Null (no binding / tests) = not entitled by the store.
+    private val storeEntitlementSource: StoreEntitlementSource? = null,
+    // "web" → a not-Google-linked user gets the Guest banner (sign in) instead of Free (upsell).
+    private val platformName: String = getPlatformName(),
 ) : AppViewModel<ChatScreenState, ChatScreenIntent, ChatScreenSideEffect>() {
 
     // Welcome message is rendered as a fixed UI affordance in ChatScreen
@@ -199,11 +204,20 @@ class ChatViewModel(
      * When the agent returns mutating tool calls, [runAgentTurn] sets this to a new
      * [CompletableDeferred] and suspends on [await()]. The choice handlers
      * ([handleChoiceSelected] for the ExecuteAll chip / [handleChoiceDismissed] for the
-     * escape chip) complete it with true/false respectively. The loop resumes after the
-     * user decides. Cleared to null at the start of each new turn so stale completions are ignored.
+     * escape chip) complete it with [AgentPlanDecision.Approved] / [AgentPlanDecision.Declined].
+     * The loop resumes after the user decides. "Clear chat" completes it with
+     * [AgentPlanDecision.Abandoned] so the suspended turn ends without a reply. Cleared to null at
+     * the start of each new turn so stale completions are ignored.
      */
     @Volatile
-    private var _pendingAgentDecision: CompletableDeferred<Boolean>? = null
+    private var _pendingAgentDecision: CompletableDeferred<AgentPlanDecision>? = null
+
+    /**
+     * How a suspended agent plan card was resolved. Three outcomes, not a Boolean: a plan the user
+     * never answered because they wiped the chat is neither consent nor refusal — answering it
+     * "declined" would send one more server round and write its reply into the empty chat.
+     */
+    private enum class AgentPlanDecision { Approved, Declined, Abandoned }
 
     /**
      * Escalation context for the currently-shown write-intent choice block. Captured when the
@@ -222,6 +236,26 @@ class ChatViewModel(
      */
     @Volatile
     private var _turnStartMs: Long? = null
+
+    // ── Out-of-credits banner inputs (see resolveOutOfCreditsBanner) ─────────────
+    // Kept outside ChatScreenState on purpose: the state carries only the derived banner, so the
+    // UI cannot re-derive it differently. Every write goes through recomputeOutOfCredits().
+
+    /** Latest user doc; null until the first emission (→ not registered → no banner, no flicker). */
+    private var bannerUser: UserData? = null
+
+    /** RevenueCat half of Premium. */
+    private var storeEntitled: Boolean = false
+
+    /** Balance snapshot at the last 402; null = no refusal pending. */
+    private var refusedAtBalance: Int? = null
+
+    /**
+     * True once the chat was opened in this process. The ViewModel is an app-scoped singleton that
+     * reads the wallet at startup: without this gate a user who never opens the chat would still
+     * log `banner_shown`. Transition events count only after the first open.
+     */
+    private var chatOpenedOnce: Boolean = false
 
     init {
         // Seed the message list from persisted history so the user sees
@@ -274,10 +308,31 @@ class ChatViewModel(
         // feedback; the next Firestore sync will reconcile any drift.
         viewModelScope.launch {
             userDataRepository.getUserDataFlow().collect { userData ->
+                bannerUser = userData
                 _screenState.value = _screenState.value.copy(
                     creditBalance = userData.aiCredits,
                     isPremium = userData.isPremium,
                 )
+                recomputeOutOfCredits(BANNER_REASON_BALANCE)
+            }
+        }
+
+        // Store entitlement (RevenueCat) and the server credits config feed the banner too. Both
+        // are best-effort: a failing flow is logged and the banner falls back to Firestore-only
+        // Premium / the copy without a number — never a made-up value.
+        storeEntitlementSource?.let { source ->
+            viewModelScope.launch {
+                source.isEntitled
+                    .catch { e -> logger.error(TAG, "store entitlement flow failed — Firestore premium only", e) }
+                    .collect { entitled ->
+                        storeEntitled = entitled
+                        recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                    }
+            }
+        }
+        creditsConfigProvider?.let { provider ->
+            viewModelScope.launch {
+                provider.config.collect { recomputeOutOfCredits(BANNER_REASON_BALANCE) }
             }
         }
 
@@ -324,6 +379,9 @@ class ChatViewModel(
             }
 
             is ChatScreenIntent.OnPrefillAndSend -> {
+                // Checked BEFORE the prefill: a rejected duplicate must not park the chip text in
+                // the composer, where it would wait to be sent a second time after the turn ends.
+                if (!admitNewTurn(source = "prefill_and_send")) return
                 // Set text then dispatch in the same step (state updates are synchronous,
                 // so handleSend() sees the freshly-set inputText).
                 // forceAgent=true (checklist reasoning chips) bypasses classify() — see handleSend.
@@ -370,13 +428,11 @@ class ChatViewModel(
                 // the final text back so it lands in chat history with correct locale.
                 // linkedChecklistId is preserved for the "Open checklist" button.
                 // askAiForText is preserved for the "Ask AI" fallback button on Unknown responses.
-                // paywallCtaCredits is preserved for the "Become Pro" CTA on out-of-credits replies.
                 // routedLayer is preserved so thumb feedback reports the tier, not "unknown".
                 addAssistantMessage(
                     intent.text,
                     linkedChecklistId = intent.linkedChecklistId,
                     askAiForText = intent.askAiForText,
-                    paywallCtaCredits = intent.paywallCtaCredits,
                     retryText = intent.retryText,
                     routedLayer = intent.routedLayer,
                 )
@@ -386,12 +442,14 @@ class ChatViewModel(
                 // Re-send the failed message through the normal pipeline. State updates are
                 // synchronous, so handleSend() reads the freshly-seeded inputText (it also
                 // clears the field afterwards). A fresh user bubble is appended — honest.
+                // Gated before the prefill for the same reason as OnPrefillAndSend.
+                if (!admitNewTurn(source = "retry")) return
                 _screenState.value = _screenState.value.copy(inputText = intent.text)
                 handleSend()
             }
 
             ChatScreenIntent.OnPaywallCtaClick -> {
-                // The user acted on the out-of-credits reply. Nothing to undo or clean up —
+                // The user acted on the out-of-credits banner. Nothing to undo or clean up —
                 // just hand them to the paywall (both hosts observe NavigateToPaywall).
                 //
                 // The source tag is the point, not decoration: "paywall_shown with source=chat —
@@ -399,6 +457,7 @@ class ChatViewModel(
                 // disconnect is judged on (docs/decisions/2026-07-15-remove-ai-chat-layer1.md).
                 // Merged with the credits chip, that number cannot answer the question it was
                 // written for.
+                trackOutOfCreditsCtaTapped(OutOfCreditsBannerState.Free(premiumDailyCredits = null))
                 viewModelScope.launch {
                     _sideEffect.emit(
                         ChatScreenSideEffect.NavigateToPaywall(
@@ -406,6 +465,13 @@ class ChatViewModel(
                         )
                     )
                 }
+            }
+
+            ChatScreenIntent.OnOutOfCreditsSignInClick -> {
+                // Web guest: the host owns Google sign-in (and its failure snackbar). The banner
+                // goes away by itself when the linked balance arrives through the user-data flow.
+                trackOutOfCreditsCtaTapped(OutOfCreditsBannerState.Guest)
+                viewModelScope.launch { _sideEffect.emit(ChatScreenSideEffect.RequestGoogleSignIn) }
             }
 
             ChatScreenIntent.OnHelpClick -> {
@@ -477,6 +543,10 @@ class ChatViewModel(
             }
 
             is ChatScreenIntent.OnClearChat -> {
+                // Release a turn suspended on its plan card before wiping its state, else
+                // runAgentTurn hangs on await() forever. Abandoned (not Declined): no declined
+                // round to the server, no reply into the chat that is being emptied.
+                abandonPendingPlan(reason = "chat cleared")
                 viewModelScope.launch {
                     chatHistoryRepository.clear()
                     // Clear the agent's tool memory too, else "Clear chat" would wipe the visible
@@ -636,6 +706,21 @@ class ChatViewModel(
                     ),
                 )
                 logger.debug(TAG, "chat opened: source=${intent.source} surface=${_screenState.value.contextSurface}")
+                chatOpenedOnce = true
+                // The banner is already in state (derived from the cached wallet) — report that the
+                // user SAW it on this open. No event when there is no banner.
+                _screenState.value.outOfCredits?.let { trackOutOfCreditsBannerShown(it, BANNER_REASON_OPEN, intent.source) }
+                // Fresh credits config for the banner copy (premium_daily_credits_cap). A failure
+                // keeps the last good value and is logged inside the provider.
+                creditsConfigProvider?.let { provider -> viewModelScope.launch { provider.refresh() } }
+            }
+
+            is ChatScreenIntent.OnChatClosed -> {
+                analytics.event(
+                    name = AnalyticsEvents.Chat.CLOSED,
+                    params = mapOf(AnalyticsParams.SOURCE to intent.source),
+                )
+                logger.debug(TAG, "chat closed: source=${intent.source}")
             }
         }
     }
@@ -738,6 +823,11 @@ class ChatViewModel(
         modelId?.let { params[AnalyticsParams.AI_MODEL_ID] = it }
         aiFlow?.let { params[AnalyticsParams.AI_FLOW] = it }
         analytics.event(name = AnalyticsEvents.Chat.RESPONSE_RECEIVED, params = params)
+        // A turn the server answered (it charged → the wallet works) releases the refusal latch.
+        if (refusedAtBalance != null && outcome in ANSWERED_OUTCOMES) {
+            refusedAtBalance = null
+            recomputeOutOfCredits(BANNER_REASON_BALANCE)
+        }
     }
 
     /** The AI-model A/B arm carried by a step result, if any (only success-carrying variants have it). */
@@ -779,17 +869,64 @@ class ChatViewModel(
         -> null
     }
 
+    // ─── Out-of-credits banner ──────────────────────────────────────────────────
+
     /**
-     * The Premium daily AI credit allowance advertised by the out-of-credits CTA.
+     * Re-derives [ChatScreenState.outOfCredits] from the current inputs and logs
+     * `ai_chat_out_of_credits_banner_shown` on a transition (null → variant, or a variant change).
+     * Also releases the refusal latch when the live balance rose above its snapshot.
      *
-     * Read from Remote Config on every use (cheap local lookup) rather than cached: the CTA
-     * promises a concrete number to a user who is about to pay for it, so a stale/hardcoded
-     * value is a false promise. Falls back to the compiled default before the first fetch.
+     * Called after EVERY write to an input: the user doc, the store entitlement, the credits config,
+     * the optimistic balance from a server response, the latch itself. Synchronous on purpose — the
+     * banner is in state by the time the refusal effect reaches the host.
      */
-    private fun premiumDailyCredits(): Int =
-        remoteConfigProvider
-            .getLong(RemoteConfigKeys.AI_DAILY_LIMIT_PREMIUM, RemoteConfigDefaults.AI_DAILY_LIMIT_PREMIUM)
-            .toInt()
+    private fun recomputeOutOfCredits(reason: String) {
+        val state = _screenState.value
+        refusedAtBalance = releaseRefusalLatchOnBalance(refusedAtBalance, state.creditBalance)
+        val user = bannerUser
+        val banner = resolveOutOfCreditsBanner(
+            registered = user?.userId?.isNotBlank() == true,
+            balance = state.creditBalance,
+            isPremium = state.isPremium || storeEntitled,
+            isWebGuest = platformName == PLATFORM_WEB && user?.isGoogleLinked != true,
+            refusedAtBalance = refusedAtBalance,
+            premiumDailyCreditsCap = creditsConfigProvider?.config?.value?.premiumDailyCreditsCap,
+        )
+        val previous = state.outOfCredits
+        if (banner == previous) return
+        _screenState.value = _screenState.value.copy(outOfCredits = banner)
+        if (banner != null && chatOpenedOnce && banner.analyticsVariant != previous?.analyticsVariant) {
+            trackOutOfCreditsBannerShown(banner, reason, source = null)
+        }
+    }
+
+    private fun trackOutOfCreditsBannerShown(banner: OutOfCreditsBannerState, reason: String, source: String?) {
+        val params = mutableMapOf<String, Any>(
+            AnalyticsParams.VARIANT to banner.analyticsVariant,
+            AnalyticsParams.REASON to reason,
+        )
+        source?.let { params[AnalyticsParams.SOURCE] = it }
+        analytics.event(name = AnalyticsEvents.Chat.OUT_OF_CREDITS_BANNER_SHOWN, params = params)
+    }
+
+    private fun trackOutOfCreditsCtaTapped(variant: OutOfCreditsBannerState) {
+        analytics.event(
+            name = AnalyticsEvents.Chat.OUT_OF_CREDITS_CTA_TAPPED,
+            params = mapOf(AnalyticsParams.VARIANT to variant.analyticsVariant),
+        )
+    }
+
+    /**
+     * Sets the refusal latch at the current balance, re-derives the banner and fires
+     * [ChatScreenSideEffect.OutOfCreditsRefused] — the visible response to the refused tap (nudge +
+     * "Not sent."), emitted even when the banner was already up. Shared by every 402: chat turns
+     * ([emitInsufficientCredits]) and voice transcription.
+     */
+    private suspend fun latchRefusal() {
+        refusedAtBalance = _screenState.value.creditBalance
+        recomputeOutOfCredits(BANNER_REASON_REFUSAL)
+        _sideEffect.emit(ChatScreenSideEffect.OutOfCreditsRefused)
+    }
 
     /**
      * The single answer to "the server refused this turn — the wallet is empty" (HTTP 402),
@@ -801,8 +938,11 @@ class ChatViewModel(
      * tagged outcome="error" and billed 3 credits for a turn that cost 0), and fixing them one at
      * a time is how the survivors stayed hidden. One helper = one behaviour:
      *
-     *   - The reply states the billing reason and carries the paywall CTA; no "Ask AI" button
-     *     (it asks an empty wallet for 3 more credits and 402s again).
+     *   - The answer is the out-of-credits banner ([ChatScreenState.outOfCredits]), not a chat
+     *     bubble (owner decision 2026-11-26, reference: the Claude app): the refusal latch is set,
+     *     NO assistant message is written, the user's bubble stays, and
+     *     [ChatScreenSideEffect.OutOfCreditsRefused] nudges the banner. No "Ask AI" anywhere (it
+     *     asks an empty wallet for 3 more credits and 402s again), no escalation to Layer 3.
      *   - Analytics report outcome="insufficient_credits" with credits_used=0 — a refused turn is
      *     neither an "answer" nor an "error" nor a charge.
      *   - The spinner stops.
@@ -816,16 +956,10 @@ class ChatViewModel(
      *   still tell a 1-credit refusal from a 3-credit one even though both charged nothing.
      */
     private suspend fun emitInsufficientCredits(layer: RoutingLayer?) {
-        logger.info(TAG, "${layer?.name ?: "Unknown layer"} refused the turn (402) — replying out-of-credits + paywall CTA")
-        _sideEffect.emit(
-            ChatScreenSideEffect.ShowAssistantMessage(
-                messageKey = "chat_insufficient_credits",
-                paywallCtaCredits = premiumDailyCredits(),
-                routedLayer = layer,
-            )
-        )
+        logger.info(TAG, "${layer?.name ?: "Unknown layer"} refused the turn (402) — out-of-credits banner, no bubble")
         trackResponseReceived(layer, outcome = OUTCOME_INSUFFICIENT_CREDITS, creditsUsed = 0)
         _screenState.value = _screenState.value.copy(isProcessing = false)
+        latchRefusal()
     }
 
     /** Maps a routing layer to its credit cost (Layer 1 = 0, Layer 2 = 1, Layer 3 = 3). */
@@ -851,6 +985,55 @@ class ChatViewModel(
     // ─── Send flow ────────────────────────────────────────────────────────────
 
     /**
+     * The single gate every entry that starts a NEW turn passes first (Send, prefill chips, Retry,
+     * Ask AI). Prefill chips, Retry and Ask AI reach the send path from outside the composer, whose
+     * disabled Send never covered them — a double tap started two parallel agent turns: two
+     * 3-credit charges, the same user message twice, the second turn orphaning the first one's
+     * plan-card decision (prod 2026-11-22). Two states, two answers:
+     *
+     *  - **A turn is running** ([ChatScreenState.isProcessing]): the request is refused. The user is
+     *    looking at that turn's typing indicator and the extra tap repeats the request already on
+     *    screen, so a snackbar per tap would only add noise — the drop is logged with its reason.
+     *  - **A plan card waits for an answer** (isProcessing is false there): the user ignored the
+     *    card and asked for something else — a new intent, not a duplicate. Owner decision
+     *    2026-11-23: the new request REPLACES the plan ([abandonPendingPlan]) and goes through.
+     *    The VM is an app singleton and the card survives a closed dock, so refusing here would
+     *    swallow a chip tapped on another screen with no feedback at all.
+     *
+     * @return true when the caller may start the turn; false when it must stop.
+     */
+    private fun admitNewTurn(source: String): Boolean {
+        if (_screenState.value.isProcessing) {
+            logger.warning(TAG, "send ignored ($source): a turn is already in flight")
+            return false
+        }
+        abandonPendingPlan(reason = "replaced by a new request ($source)")
+        return true
+    }
+
+    /**
+     * Ends a turn suspended on its plan card WITHOUT an answer: no declined round to the server (a
+     * Gemini call for a reply nobody will see), no reply, nothing further billed — round 1 already
+     * charged and is not refundable from the client. No-op when no plan is waiting.
+     *
+     * The card is removed HERE, synchronously, by the caller that abandons it — never by the
+     * suspended turn when it resumes. That resume is dispatched later; a new turn started right
+     * after this call may by then own [ChatScreenState.isProcessing] and its own card, which the
+     * old turn would wipe. So the abandoned turn writes no screen state at all (see the Abandoned
+     * branch in [runAgentTurn]), on any dispatcher.
+     */
+    private fun abandonPendingPlan(reason: String) {
+        val decision = _pendingAgentDecision?.takeIf { it.isActive } ?: return
+        logger.info(TAG, "agent plan card abandoned: $reason")
+        _pendingAgentDecision = null
+        val pending = _screenState.value.pendingChoice
+        if (pending != null && pending.choice.options.any { it.action is ChoiceAction.ExecuteAll }) {
+            _screenState.value = _screenState.value.copy(pendingChoice = null)
+        }
+        decision.complete(AgentPlanDecision.Abandoned)
+    }
+
+    /**
      * @param forceAgent When true, skip Layer 1/2 classification and route the message straight
      *                  to the reasoning agent ([runAgentTurn]). Used by the checklist-detail
      *                  reasoning chips (What's missing? / Summary / Add items) whose intent is
@@ -862,6 +1045,7 @@ class ChatViewModel(
      *                  CreateChecklistFromAttachment path that never reaches the agent).
      */
     private fun handleSend(forceAgent: Boolean = false) {
+        if (!admitNewTurn(source = "send")) return
         val text = _screenState.value.inputText.trim()
         val attachments = _screenState.value.pendingAttachments
 
@@ -1840,7 +2024,7 @@ class ChatViewModel(
                     params = mapOf(AnalyticsParams.ACTION_TYPE to "agent_plan"),
                 )
                 // Resume the suspended agent loop (runAgentTurn clears pendingChoice itself).
-                _pendingAgentDecision?.complete(true)
+                _pendingAgentDecision?.complete(AgentPlanDecision.Approved)
             }
             is ChoiceAction.FreeForm -> {
                 analytics.event(
@@ -2083,7 +2267,7 @@ class ChatViewModel(
         if (isAgentBatch) {
             // The agent loop owns clearing pendingChoice after the deferred resolves (it sends
             // declined results then continues). Just resolve the decision with "declined".
-            _pendingAgentDecision?.complete(false)
+            _pendingAgentDecision?.complete(AgentPlanDecision.Declined)
             return
         }
 
@@ -2372,7 +2556,9 @@ class ChatViewModel(
                         params = mapOf(AnalyticsParams.OUTCOME to OUTCOME_INSUFFICIENT_CREDITS),
                     )
                     _screenState.value = _screenState.value.copy(isTranscribing = false)
-                    _sideEffect.emit(ChatScreenSideEffect.ShowSnackbar("chat_insufficient_credits"))
+                    // Same answer as a refused chat turn: the banner (latch) + the nudge. The input
+                    // field is left as it was — transcription never became a turn.
+                    latchRefusal()
                 }
             }
         }
@@ -2662,6 +2848,7 @@ class ChatViewModel(
                     _screenState.value = _screenState.value.copy(
                         creditBalance = stepResult.creditsRemaining,
                     )
+                    recomputeOutOfCredits(BANNER_REASON_BALANCE)
 
                     // Partition into read-only (no confirmation needed) and mutating (plan-card).
                     val readOnlyNames = setOf("find_items", "read_checklist")
@@ -2718,7 +2905,7 @@ class ChatViewModel(
                             modelId = stepResult.modelId,
                             aiFlow = stepResult.aiFlow,
                         )
-                        val decision = CompletableDeferred<Boolean>()
+                        val decision = CompletableDeferred<AgentPlanDecision>()
                         _pendingAgentDecision = decision
                         // Agent batch choice: one Primary "Do it all" (ExecuteAll) + Dismiss escape.
                         val batchChoice = ChatChoice(
@@ -2744,10 +2931,23 @@ class ChatViewModel(
                             pendingChoice = PendingChoice(choice = batchChoice, batchItems = planItems),
                         )
 
-                        val approved = decision.await()
+                        val outcome = decision.await()
+                        // Only release the slot if it is still ours: after an abandon a new turn
+                        // may already own it, and nulling its deferred would orphan that turn.
+                        if (_pendingAgentDecision === decision) _pendingAgentDecision = null
+
+                        if (outcome == AgentPlanDecision.Abandoned) {
+                            // Clear chat or a new request replaced this plan (abandonPendingPlan).
+                            // The turn ends HERE — no declined round, no persisted round, no reply —
+                            // and it writes NO screen state: the abandoner already removed the card,
+                            // and by the time this resume is dispatched a new turn may own
+                            // isProcessing and its own card. Touching either here would wipe that
+                            // turn's state on a dispatcher that runs the new turn first.
+                            return
+                        }
+                        val approved = outcome == AgentPlanDecision.Approved
 
                         // Clear choice block and resume processing.
-                        _pendingAgentDecision = null
                         _screenState.value = _screenState.value.copy(
                             pendingChoice = null,
                             isProcessing = true,
@@ -2824,6 +3024,7 @@ class ChatViewModel(
                         creditBalance = stepResult.creditsRemaining,
                         isProcessing = false,
                     )
+                    recomputeOutOfCredits(BANNER_REASON_BALANCE)
                     runCatching {
                         val currentUserData = userDataRepository.getUserData()
                         userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
@@ -2852,6 +3053,7 @@ class ChatViewModel(
                         creditBalance = stepResult.creditsRemaining,
                         isProcessing = false,
                     )
+                    recomputeOutOfCredits(BANNER_REASON_BALANCE)
                     runCatching {
                         val currentUserData = userDataRepository.getUserData()
                         userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
@@ -3856,7 +4058,6 @@ class ChatViewModel(
         content: String,
         linkedChecklistId: Long? = null,
         askAiForText: String? = null,
-        paywallCtaCredits: Int? = null,
         retryText: String? = null,
         routedLayer: RoutingLayer? = null,
     ) {
@@ -3874,9 +4075,7 @@ class ChatViewModel(
             // askAiForText is transient: NOT persisted to Room (toEntry() ignores it).
             // The "Ask AI" button disappears on app restart — intentional to avoid migration.
             askAiForText = askAiForText,
-            // Same deal for the paywall CTA: transient, so a stale offer can't outlive the turn.
-            paywallCtaCredits = paywallCtaCredits,
-            // And the Retry handle: transient, so a restart (which loses the failed turn) doesn't
+            // Same deal for the Retry handle: transient, so a restart (which loses the failed turn) doesn't
             // leave a button that would retry nothing.
             retryText = retryText,
         )
@@ -3925,6 +4124,9 @@ class ChatViewModel(
      * We set [isProcessing] to match the UX of any other Layer 3 call.
      */
     private fun handleAskAiFallback(text: String) {
+        // The "Ask AI" button lives on an Unknown bubble in the HISTORY, so it stays tappable
+        // while a later turn runs or waits on its plan card — same one-turn-at-a-time gate as Send.
+        if (!admitNewTurn(source = "ask_ai")) return
         _screenState.value = _screenState.value.copy(isProcessing = true)
         viewModelScope.launch {
             runCatching {
@@ -3991,6 +4193,17 @@ class ChatViewModel(
          * them countable from the client side.
          */
         const val OUTCOME_INPUT_REJECTED = "input_rejected"
+
+        /**
+         * `outcome` values of a turn the server ANSWERED (and so charged) — the ones that release
+         * the refusal latch. Errors, input rejections and refusals do not.
+         */
+        val ANSWERED_OUTCOMES = setOf("answer", "preview", "action", "options")
+
+        /** `reason` of `ai_chat_out_of_credits_banner_shown`. */
+        const val BANNER_REASON_OPEN = "open"
+        const val BANNER_REASON_REFUSAL = "refusal"
+        const val BANNER_REASON_BALANCE = "balance"
         // Stable chip ids for the AiChoiceResponse block.
         const val CHOICE_EXECUTE = "execute"
         const val CHOICE_EXECUTE_ALL = "execute_all"

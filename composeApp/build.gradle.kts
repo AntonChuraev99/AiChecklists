@@ -18,7 +18,7 @@ plugins {
 kotlin {
     android {
         namespace = "com.antonchuraev.aichecklists"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
         minSdk = libs.versions.android.minSdk.get().toInt()
         // isIncludeAndroidResources lets Robolectric resolve the Compose-Resources strings the
         // navigation shells read from core/designsystem (Res.string.nav_*) during host tests.
@@ -309,22 +309,29 @@ afterEvaluate {
 // optimization passes with a single -O2. Bundle grows ~10–20%; the
 // Optimize task drops from 5–7 min to ~30–90 sec.
 //
-// Default args reference (kotlin-gradle-plugin BinaryenConfig):
+// Default args reference (Kotlin 2.5.0 BinaryenConfig.binaryenArgs):
 //   --enable-gc, --enable-reference-types, --enable-exception-handling,
-//   --enable-bulk-memory, --enable-nontrapping-float-to-int, --closed-world,
+//   --enable-bulk-memory, --enable-stack-switching, --enable-multivalue,
+//   --enable-tail-call, --enable-nontrapping-float-to-int,
 //   --no-inline=kotlin.wasm.internal.throwValue,
 //   --no-inline=kotlin.wasm.internal.getKotlinException,
 //   --no-inline=kotlin.wasm.internal.jsToKotlinStringAdapter,
 //   --inline-functions-with-loops, --traps-never-happen, --fast-math,
-//   --type-ssa, -O3, -O3, --gufa, -O3, --type-merging, -O3, -Oz
+//   --closed-world, --type-ssa, -O3, -O3, --gufa, -O3, --type-merging, -O3, -Oz
+// Re-check this list on every Kotlin bump: a new feature flag in the default
+// set (2.5.0 added stack-switching / multivalue / tail-call) must be mirrored here.
+// Kotlin 2.5.0 removed the deprecated `binaryenArgs` setter — use `binaryenArguments`.
 // ============================================================
 tasks.withType<BinaryenExec>().configureEach {
-    binaryenArgs = mutableListOf(
+    binaryenArguments.set(listOf(
         // Feature flags — required by Kotlin/Wasm-GC bytecode
         "--enable-gc",
         "--enable-reference-types",
         "--enable-exception-handling",
         "--enable-bulk-memory",
+        "--enable-stack-switching",
+        "--enable-multivalue",
+        "--enable-tail-call",
         "--enable-nontrapping-float-to-int",
         "--closed-world",
         // No-inline directives — correctness (preserve exception unwinding)
@@ -337,5 +344,5 @@ tasks.withType<BinaryenExec>().configureEach {
         "--fast-math",
         // Single -O2 pass instead of 5x -O3 + --gufa + --type-merging + -Oz
         "-O2",
-    )
+    ))
 }

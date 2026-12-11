@@ -94,16 +94,27 @@ class FirebaseAiServiceImpl(
         checklist: Checklist,
         inputType: AiInputType,
         inputData: String
+    ): Result<AiServiceResponse<FillChecklistResult>> =
+        analyzeAndFillChecklist(userId, isPremium, checklist, inputType, inputData, requestId = null)
+
+    override suspend fun analyzeAndFillChecklist(
+        userId: String,
+        isPremium: Boolean,
+        checklist: Checklist,
+        inputType: AiInputType,
+        inputData: String,
+        requestId: String?,
     ): Result<AiServiceResponse<FillChecklistResult>> = aiRunCatching {
         logger.debug(TAG, "analyzeAndFillChecklist: userId=${userId.take(8)}..., checklistId=${checklist.id}, inputType=$inputType")
 
         val request = FillChecklistRequest(
             userId = userId,
             isPremium = isPremium,
-            // Idempotency key generated ONCE here. HttpRequestRetry re-sends the SAME request
-            // body on a transport-drop retry, so the server sees an identical request_id and
-            // dedups the credit reservation (no double-charge). See reserve_credits (server).
-            requestId = newRequestId(),
+            // Idempotency key: the background job's id (same on every attempt of that job), or one
+            // generated ONCE here. HttpRequestRetry re-sends the SAME request body on a
+            // transport-drop retry, so the server sees an identical request_id and dedups the
+            // credit reservation (no double-charge). See reserve_credits (server).
+            requestId = requestId ?: newRequestId(),
             checklist = ChecklistDto(
                 id = checklist.id,
                 name = checklist.name,
@@ -139,16 +150,16 @@ class FirebaseAiServiceImpl(
                     confidence = responseBody.confidence ?: 0.8f,
                     aiCredits = responseBody.aiCredits ?: -1
                 ),
-                usage = responseBody.usage?.toUsageInfo(),
                 modelVariant = responseBody.modelVariant,
                 modelId = responseBody.modelId,
                 aiFlow = responseBody.aiFlow,
             )
         } else {
-            logger.error(TAG, "analyzeAndFillChecklist: FAILED - ${responseBody.error}")
+            logger.error(TAG, "analyzeAndFillChecklist: FAILED - ${responseBody.error} (code=${responseBody.errorCode})")
             AiServiceResponse(
                 success = false,
-                error = responseBody.error ?: "Unknown error"
+                error = responseBody.error ?: "Unknown error",
+                errorCode = responseBody.errorCode,
             )
         }
     }
@@ -159,6 +170,16 @@ class FirebaseAiServiceImpl(
         prompt: String,
         inputType: AiInputType,
         inputData: String?
+    ): Result<AiServiceResponse<GenerateChecklistResult>> =
+        generateChecklist(userId, isPremium, prompt, inputType, inputData, requestId = null)
+
+    override suspend fun generateChecklist(
+        userId: String,
+        isPremium: Boolean,
+        prompt: String,
+        inputType: AiInputType,
+        inputData: String?,
+        requestId: String?,
     ): Result<AiServiceResponse<GenerateChecklistResult>> = aiRunCatching {
         logger.debug(TAG, "generateChecklist: userId=${userId.take(8)}..., inputType=$inputType, promptLength=${prompt.length}")
 
@@ -166,7 +187,7 @@ class FirebaseAiServiceImpl(
             userId = userId,
             isPremium = isPremium,
             // See analyzeAndFillChecklist: stable idempotency key, reused across retries.
-            requestId = newRequestId(),
+            requestId = requestId ?: newRequestId(),
             prompt = prompt,
             inputType = inputType.toApiString(),
             inputData = inputData
@@ -204,51 +225,16 @@ class FirebaseAiServiceImpl(
                     aiCredits = responseBody.aiCredits ?: -1,
                     hasFolders = hasFolders
                 ),
-                usage = responseBody.usage?.toUsageInfo(),
                 modelVariant = responseBody.modelVariant,
                 modelId = responseBody.modelId,
                 aiFlow = responseBody.aiFlow,
             )
         } else {
-            logger.error(TAG, "generateChecklist: FAILED - ${responseBody.error}")
+            logger.error(TAG, "generateChecklist: FAILED - ${responseBody.error} (code=${responseBody.errorCode})")
             AiServiceResponse(
                 success = false,
-                error = responseBody.error ?: "Unknown error"
-            )
-        }
-    }
-
-    override suspend fun getUsageStats(
-        userId: String,
-        isPremium: Boolean
-    ): Result<AiServiceResponse<UsageInfo>> = runCatching {
-        logger.debug(TAG, "getUsageStats: userId=${userId.take(8)}..., isPremium=$isPremium")
-
-        val request = UsageStatsRequest(
-            userId = userId,
-            isPremium = isPremium
-        )
-
-        logger.debug(TAG, "getUsageStats: calling $baseUrl/get_usage_stats")
-        val response: HttpResponse = httpClient.post("$baseUrl/get_usage_stats") {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }
-        logger.debug(TAG, "getUsageStats: response status=${response.status}")
-
-        val responseBody = response.body<UsageStatsResponseDto>()
-
-        if (responseBody.success && responseBody.usage != null) {
-            logger.info(TAG, "getUsageStats: SUCCESS - count=${responseBody.usage.count}, limit=${responseBody.usage.limit}")
-            AiServiceResponse(
-                success = true,
-                data = responseBody.usage.toUsageInfo()
-            )
-        } else {
-            logger.error(TAG, "getUsageStats: FAILED - ${responseBody.error}")
-            AiServiceResponse(
-                success = false,
-                error = responseBody.error ?: "Failed to get usage stats"
+                error = responseBody.error ?: "Unknown error",
+                errorCode = responseBody.errorCode,
             )
         }
     }
@@ -300,19 +286,7 @@ class FirebaseAiServiceImpl(
     @OptIn(ExperimentalUuidApi::class)
     private fun newRequestId(): String = Uuid.random().toString()
 
-    private fun AiInputType.toApiString(): String = when (this) {
-        AiInputType.TEXT -> "text"
-        AiInputType.URL -> "url"
-        AiInputType.IMAGE_BASE64 -> "image_base64"
-        AiInputType.AUDIO_BASE64 -> "audio_base64"
-        AiInputType.NONE -> "none"
-    }
-
-    private fun UsageDto.toUsageInfo() = UsageInfo(
-        count = today ?: count ?: 0,
-        limit = limit ?: 10,
-        remaining = remaining ?: (limit ?: 10) - (today ?: count ?: 0)
-    )
+    private fun AiInputType.toApiString(): String = wire
 
     // ── Transient-failure resilience helpers ────────────────────────────────────────────────────
 
@@ -350,17 +324,22 @@ class FirebaseAiServiceImpl(
     private suspend fun HttpResponse.throwIfHttpError() {
         if (status.isSuccess()) return
         val bodyText = runCatching { bodyAsText() }.getOrNull()
-        val serverError = bodyText
-            ?.let { runCatching { json.decodeFromString(ErrorEnvelopeDto.serializer(), it).error }.getOrNull() }
-            ?: bodyText?.take(MAX_ERROR_BODY_CHARS)
-        logger.error(TAG, "HTTP ${status.value} from AI function: ${serverError ?: "<no body>"}")
-        throw AiAnalyzeError.Http(status.value, serverError)
+        val envelope = bodyText
+            ?.let { runCatching { json.decodeFromString(ErrorEnvelopeDto.serializer(), it) }.getOrNull() }
+        val serverError = envelope?.error ?: bodyText?.take(MAX_ERROR_BODY_CHARS)
+        logger.error(TAG, "HTTP ${status.value} from AI function (code=${envelope?.errorCode}): ${serverError ?: "<no body>"}")
+        throw AiAnalyzeError.Http(status.value, serverError, envelope?.errorCode)
     }
 }
 
 /** Minimal envelope to extract the server `error` field from any non-2xx JSON body (both flows). */
 @Serializable
-private data class ErrorEnvelopeDto(val error: String? = null)
+private data class ErrorEnvelopeDto(
+    val error: String? = null,
+    // Machine twin of `error` (input_too_large / nothing_found / invalid_input /
+    // unsupported_input_type). Absent on older servers → null → classified by status + message.
+    @SerialName("error_code") val errorCode: String? = null,
+)
 
 // ============================================================================
 // DTOs for API communication
@@ -393,11 +372,11 @@ private data class ItemDto(
 private data class FillChecklistResponseDto(
     val success: Boolean,
     val error: String? = null,
+    @SerialName("error_code") val errorCode: String? = null,
     @SerialName("filled_items") val filledItems: List<FilledItemDto>? = null,
     val summary: String? = null,
     val confidence: Float? = null,
     @SerialName("ai_credits") val aiCredits: Int? = null,
-    val usage: UsageDto? = null,
     // Server-driven AI-model A/B assignment. Nullable + ignoreUnknownKeys → older servers stay
     // compatible; null means "experiment off / unknown", never a real arm.
     @SerialName("model_variant") val modelVariant: String? = null,
@@ -427,46 +406,17 @@ private data class GenerateChecklistRequest(
 private data class GenerateChecklistResponseDto(
     val success: Boolean,
     val error: String? = null,
+    @SerialName("error_code") val errorCode: String? = null,
     @SerialName("checklist_name") val checklistName: String? = null,
     val items: List<GenItemDto>? = null,
     val summary: String? = null,
     val confidence: Float? = null,
     @SerialName("ai_credits") val aiCredits: Int? = null,
-    val usage: UsageDto? = null,
     // Server-driven AI-model A/B assignment. Nullable + ignoreUnknownKeys → older servers stay
     // compatible; null means "experiment off / unknown", never a real arm.
     @SerialName("model_variant") val modelVariant: String? = null,
     @SerialName("model_id") val modelId: String? = null,
     @SerialName("ai_flow") val aiFlow: String? = null,
-)
-
-@Serializable
-private data class UsageStatsRequest(
-    @SerialName("user_id") val userId: String,
-    @SerialName("is_premium") val isPremium: Boolean
-)
-
-@Serializable
-private data class UsageStatsResponseDto(
-    val success: Boolean,
-    val error: String? = null,
-    val usage: UsageDto? = null
-)
-
-@Serializable
-private data class UsageDto(
-    val today: Int? = null,
-    val count: Int? = null,
-    val limit: Int? = null,
-    val remaining: Int? = null,
-    val requests: List<RequestLogDto>? = null
-)
-
-@Serializable
-private data class RequestLogDto(
-    val function: String? = null,
-    @SerialName("input_type") val inputType: String? = null,
-    val timestamp: String? = null
 )
 
 @Serializable

@@ -486,7 +486,7 @@
     <string name="credits_get_more">Получить кредиты</string>
     <string name="credits_pro_badge">PRO</string>
     <string name="credits_your_credits">Ваши кредиты ИИ</string>
-    <string name="credits_refill_info">Пополняются ежедневно в 12:00 CET</string>
+    <string name="credits_refill_info">Пополняются ежедневно в 12:00 CET</string>
     <string name="credits_refill_to">до %1$d</string>
     <string name="credits_premium_benefit">Премиум: ежедневное пополнение до %1$d кредитов</string>
 
@@ -571,6 +571,8 @@
     <string name="fill_error_name_required">Введите название</string>
     <string name="analyze_error_select_checklist">Выберите чек-лист</string>
     <string name="analyze_error_analysis_failed">Не удалось проанализировать</string>
+    <string name="analyze_error_network">Проблема с подключением. Проверьте интернет и попробуйте снова</string>
+    <string name="analyze_error_user_not_ready">Выполняем вход… попробуйте ещё раз через минуту</string>
     <!-- Имена по умолчанию (используются во ViewModel) -->
     <string name="default_checklist_name">Новый чек-лист</string>
     <string name="default_fill_name">AI-заполнение</string>
@@ -985,7 +987,7 @@
          Google Play «Обманчивое поведение». Если добавим реальные уведомления перед
          окончанием пробного периода — вернуть.) -->
     <string name="paywall_v1_timeline_step1_title">Сегодня</string>
-    <string name="paywall_v1_timeline_step1_body">Разблокируйте Gisti Про — 300 ИИ-запросов каждый день, безлимитные чек-листы и повторяющиеся напоминания.</string>
+    <string name="paywall_v1_timeline_step1_body">Разблокируйте Gisti Про — 300 ИИ-кредитов каждый день, безлимитные чек-листы и повторяющиеся напоминания.</string>
     <string name="paywall_v1_timeline_step3_title">День 3</string>
     <string name="paywall_v1_timeline_step3_body">Пробный период заканчивается, начинается платная Про-подписка.</string>
 
@@ -1007,7 +1009,7 @@
     <string name="paywall_v1_feature_link_title">Любая ссылка</string>
     <string name="paywall_v1_feature_link_body">Статьи и посты — превращаются в шаги.</string>
     <!-- Активные строки функций -->
-    <string name="paywall_v1_feature_ai_runs_title">300 ИИ-запросов каждый день</string>
+    <string name="paywall_v1_feature_ai_runs_title">300 ИИ-кредитов каждый день</string>
     <string name="paywall_v1_feature_ai_runs_body">Пополняются ежедневно. Планируйте поездки, рецепты и проекты на неделю.</string>
     <string name="paywall_v1_feature_unlimited_lists_title">Безлимитные чек-листы</string>
     <string name="paywall_v1_feature_unlimited_lists_body">Никакого ограничения в 4 чек-листа. Создавайте столько, сколько нужно.</string>
@@ -1038,7 +1040,7 @@
     <string name="paywall_v1_compare_row_reminders">Умные напоминания</string>
     <string name="paywall_v1_compare_row_priority_ai">Лучшая ИИ-модель (Gemini 2.5 Flash)</string>
     <!-- Активные строки + значения -->
-    <string name="paywall_v1_compare_row_ai_requests">ИИ-запросы</string>
+    <string name="paywall_v1_compare_row_ai_requests">ИИ-кредиты</string>
     <string name="paywall_v1_compare_row_checklists">Чек-листы</string>
     <string name="paywall_v1_compare_row_fills">Заполнений / список</string>
     <string name="paywall_v1_compare_row_recurring_reminders">Повторяющиеся напоминания</string>
@@ -1263,12 +1265,16 @@
     <!-- AI-чат: подсказки и сообщения -->
     <string name="chat_unknown_intent_hint">Не понял запрос. Попробуйте «добавь молоко в покупки» или «напомни в пятницу в 18».</string>
     <string name="chat_ask_ai_fallback">Спросить AI</string>
-    <!-- %1$s = ai_daily_limit_premium (Remote Config, меняется). Число стоит ПОСЛЕ двоеточия
-         намеренно: русский требует согласования существительного с числительным, поэтому
-         «%1$s кредитов» ломается на 1/21/101 («1 кредитов»). После «лимит:» согласование не
-         нужно при любом числе. Не переписывать в «%1$s кредитов» — строка RC-driven именно
-         затем, чтобы число менялось. EN так не ломается: там форма одна. -->
-    <string name="chat_paywall_cta_credits">Оформите Pro — кредиты сразу и каждый день, лимит: %1$s</string>
+    <!-- Плашка «кредиты кончились» над полем ввода AI-чата (копирайт @design-expert). -->
+    <string name="chat_out_of_credits_free_title">Бесплатные кредиты закончились</string>
+    <string name="chat_out_of_credits_free_body">В Pro — до %1$s в день</string>
+    <string name="chat_out_of_credits_free_body_no_amount">В Pro кредиты пополняются каждый день</string>
+    <string name="chat_out_of_credits_cta_pro">Оформить Pro</string>
+    <string name="chat_out_of_credits_low_title">Не хватает AI-кредитов</string>
+    <string name="chat_out_of_credits_premium_title">AI-кредиты на сегодня закончились</string>
+    <string name="chat_out_of_credits_guest_title">Войдите, чтобы спросить Gisti</string>
+    <string name="chat_out_of_credits_guest_body">Бесплатно, через аккаунт Google</string>
+    <string name="chat_out_of_credits_not_sent">Не отправлено.</string>
 
     <!-- AI-чат: pricing bottom sheet -->
     <string name="chat_pricing_sheet_title">Как AI-чат списывает кредиты</string>
@@ -1838,4 +1844,125 @@
         <item quantity="many">%1$d секунд</item>
         <item quantity="other">%1$d секунды</item>
     </plurals>
+    <!-- Telegram bot account linking (docs/designs/telegram-screen-2026-11-19/spec.md) -->
+    <string name="drawer_item_telegram">Telegram</string>
+    <string name="telegram_title">Telegram</string>
+    <string name="telegram_hero_title">Ваши чек-листы в Telegram</string>
+    <string name="telegram_hero_body">Отправьте боту Gisti что угодно — и получите чек-лист в том же аккаунте, что и в приложении.</string>
+    <string name="telegram_benefit_capture">Заметка, фото или голос — и готов чек-лист</string>
+    <string name="telegram_benefit_lists">Открывайте списки и отмечайте пункты прямо в чате</string>
+    <string name="telegram_benefit_sync">Один аккаунт — всё синхронизируется с приложением</string>
+    <string name="telegram_signin_title">Войдите, чтобы подключить Telegram</string>
+    <string name="telegram_signin_body">Бот работает с вашим аккаунтом Google — чек-листы везде одни и те же.</string>
+    <string name="telegram_signin_cta">Войти</string>
+    <string name="telegram_connect_cta">Подключить Telegram</string>
+    <string name="telegram_connect_hint">Откроется Telegram. Нажмите «Запустить» в боте, чтобы завершить.</string>
+    <string name="telegram_pending_title">Ждём вас в Telegram</string>
+    <string name="telegram_pending_step_open">Откройте бота Gisti в Telegram</string>
+    <string name="telegram_pending_step_start">Нажмите «Запустить»</string>
+    <string name="telegram_pending_body">Экран обновится сам, когда всё подключится.</string>
+    <string name="telegram_pending_open_cta">Открыть Telegram</string>
+    <string name="telegram_pending_check_cta">Проверить ещё раз</string>
+    <string name="telegram_pending_not_yet">Пока не подключено. Нажмите «Запустить» в боте и проверьте ещё раз.</string>
+    <string name="telegram_linked_since">Подключено с %1$s</string>
+    <!-- %1$s = число и месяц (due_date, родительный падеж), %2$s = год. -->
+    <string name="telegram_linked_date">%1$s %2$s г.</string>
+    <string name="telegram_linked_no_username">Аккаунт Telegram</string>
+    <string name="telegram_status_cd">Telegram подключён: %1$s, с %2$s</string>
+    <string name="telegram_open_bot_cta">Открыть бота</string>
+    <string name="telegram_disconnect_cta">Отключить</string>
+    <string name="telegram_disconnecting">Отключаем…</string>
+    <string name="telegram_disconnect_dialog_title">Отключить Telegram?</string>
+    <string name="telegram_disconnect_dialog_body">Бот перестанет работать с вашим аккаунтом. Чек-листы останутся в приложении.</string>
+    <string name="telegram_disconnect_confirm">Отключить</string>
+    <string name="telegram_disconnected_snackbar">Telegram отключён</string>
+    <string name="telegram_disconnect_failed">Не удалось отключить. Попробуйте ещё раз.</string>
+    <string name="telegram_linked_snackbar">Telegram подключён: @%1$s</string>
+    <string name="telegram_linked_snackbar_plain">Telegram подключён</string>
+    <string name="telegram_error_network">Не удалось связаться с Gisti. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="telegram_error_server">Что-то пошло не так на нашей стороне. Попробуйте чуть позже.</string>
+    <string name="telegram_error_account">Не нашли ваш аккаунт. Выйдите, войдите снова и повторите.</string>
+    <string name="telegram_retry">Повторить</string>
+    <string name="telegram_reminders_title">Напоминания</string>
+    <string name="telegram_reminders_option_push">Уведомление на телефоне</string>
+    <string name="telegram_reminders_option_telegram">Сообщение в Telegram</string>
+    <string name="telegram_reminders_option_telegram_body">Без уведомления на телефоне</string>
+    <string name="telegram_reminders_option_both">Телефон и Telegram</string>
+    <string name="telegram_reminders_web_on">Присылать в Telegram</string>
+    <string name="telegram_reminders_web_on_body">В веб-версии нет уведомлений</string>
+    <string name="telegram_reminders_web_off">Не присылать в Telegram</string>
+    <string name="telegram_reminders_save_failed">Не удалось изменить, куда приходят напоминания. Попробуйте ещё раз.</string>
+    <string name="telegram_reminders_saving_cd">Сохраняем</string>
+    <!-- Telegram promo banner on Inbox + reminder sheet delivery row (docs/designs/telegram-channel-banner-2026-11-21/spec.md §9) -->
+    <string name="telegram_promo_title">Напоминания и ИИ-чат в Telegram</string>
+    <string name="telegram_promo_cta_short">Подключить</string>
+    <string name="telegram_promo_body">Получайте напоминания сообщениями и превращайте любое сообщение в чек-лист.</string>
+    <string name="telegram_promo_body_web">В веб-версии нет уведомлений — бот пришлёт их в Telegram.</string>
+    <string name="telegram_promo_dismiss_cd">Скрыть подсказку о Telegram</string>
+    <string name="reminder_channel_title">Куда приходят все напоминания</string>
+    <string name="reminder_channel_caption">Для всех напоминаний, не только для этого.</string>
+    <string name="reminder_channel_value_web_on">В Telegram</string>
+    <string name="reminder_channel_value_web_off">Не присылаются в Telegram</string>
+    <string name="reminder_channel_save_failed_short">Не сохранилось. Попробуйте ещё раз.</string>
+    <string name="reminder_channel_connect_title">Напоминания в Telegram</string>
+    <string name="reminder_channel_connect_body">Подключите бота Gisti — для всех напоминаний</string>
+    <string name="reminder_channel_connect_body_web">В веб-версии нет уведомлений — подключите бота Gisti</string>
+    <string name="reminder_channel_show_options">Показать варианты</string>
+    <string name="reminder_channel_hide_options">Скрыть варианты</string>
+    <string name="reminder_channel_expanded_sd">Развёрнуто</string>
+    <string name="reminder_channel_collapsed_sd">Свёрнуто</string>
+    <string name="telegram_reminders_disconnect_note">Напоминания снова будут приходить уведомлениями на телефон.</string>
+    <string name="telegram_reminders_disconnect_note_web">Напоминания в Telegram прекратятся.</string>
+    <string name="telegram_reminders_benefit">Напоминания приходят сообщениями — отмечайте прямо в чате</string>
+    <string name="telegram_open_failed">Не удалось открыть Telegram на этом устройстве.</string>
+    <string name="telegram_link_expired">Ссылка устарела. Отправьте боту /start, чтобы получить новую.</string>
+    <string name="telegram_link_failed">Не удалось подключить Telegram. Откройте ссылку из бота ещё раз.</string>
+    <string name="analysis_notification_channel_results">Результаты AI</string>
+    <string name="analysis_notification_channel_results_desc">Когда чек-лист, созданный AI, готов</string>
+    <string name="analysis_notification_channel_progress">Идёт анализ</string>
+    <string name="analysis_notification_progress_title">Анализируем ваш материал</string>
+    <string name="analysis_notification_checklist_ready_title">Чек-лист готов</string>
+    <string name="analysis_notification_tap_to_open">Нажмите, чтобы открыть</string>
+    <string name="analysis_notification_fill_ready_title">Ответы готовы к проверке</string>
+    <string name="analysis_notification_failed_title">Не удалось создать чек-лист</string>
+    <string name="analysis_notification_failed_body">Нажмите, чтобы узнать подробности</string>
+    <string name="analyze_failed_title">Не удалось создать чек-лист</string>
+    <string name="analyze_error_nothing_found">Не нашли, из чего сделать чек-лист. Попробуйте более чёткое фото или другой текст.</string>
+    <string name="analyze_error_input_too_large">Файл слишком большой для анализа. Попробуйте файл поменьше или фото страницы.</string>
+    <string name="analyze_error_input_unreadable">Не удалось прочитать этот файл. Выберите его ещё раз.</string>
+    <string name="analyze_error_interrupted">Страница перезагрузилась до конца анализа. Выберите файл ещё раз.</string>
+    <string name="analyze_error_server">У нас что-то пошло не так. Попробуйте ещё раз чуть позже.</string>
+    <string name="analyze_change_input">Изменить материал</string>
+    <string name="analyze_try_again">Попробовать снова</string>
+    <string name="analyze_failed_get_pro">Оформить Pro</string>
+    <string name="analyze_too_many_jobs">У вас уже идут анализы: %1$d. Дождитесь, пока один закончится.</string>
+    <string name="analyze_loading_slow">Большие файлы могут обрабатываться до минуты</string>
+    <string name="analyze_waiting_leave_hint">Можно уйти с экрана — мы сообщим, когда будет готово</string>
+    <string name="analyze_continue_in_background">Продолжить в фоне</string>
+    <string name="analyze_waiting_network_title">Ждём подключения</string>
+    <string name="analyze_waiting_network_description">Анализ начнётся сам, когда появится интернет</string>
+    <string name="analyze_waiting_notify_rationale">Разрешите уведомления — сообщим, когда будет готово</string>
+    <plurals name="analyze_jobs_in_progress">
+        <item quantity="one">%1$d анализ в процессе</item>
+        <item quantity="few">%1$d анализа в процессе</item>
+        <item quantity="many">%1$d анализов в процессе</item>
+        <item quantity="other">%1$d анализа в процессе</item>
+    </plurals>
+    <string name="analyze_ready_snackbar">«%1$s» готов</string>
+    <string name="analyze_ready_open">Открыть</string>
+    <string name="analyze_ready_fill_snackbar">Ответы для «%1$s» готовы</string>
+    <string name="analyze_ready_review">Проверить</string>
+    <plurals name="analyze_ready_many_snackbar">
+        <item quantity="one">Готов %1$d чек-лист</item>
+        <item quantity="few">Готово %1$d чек-листа</item>
+        <item quantity="many">Готово %1$d чек-листов</item>
+        <item quantity="other">Готово %1$d чек-листа</item>
+    </plurals>
+    <string name="analyze_ready_view">Смотреть</string>
+    <string name="analyze_failed_snackbar">Не удалось создать чек-лист</string>
+    <string name="analyze_details">Подробнее</string>
+    <string name="analyze_interrupted_snackbar">Анализ прерван перезагрузкой страницы</string>
+    <string name="analyze_error_checklist_gone">Этого чек-листа больше нет.</string>
+    <string name="analyze_error_invalid_input">Не получилось использовать этот материал. Попробуйте другой текст, ссылку или файл.</string>
+    <string name="onboarding_try_ai_nothing_found">Gisti не нашёл, из чего сделать список. Попробуйте описать иначе.</string>
 </resources>

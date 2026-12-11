@@ -31,6 +31,45 @@
     { "q": "What questions should I ask the landlord or agent during a viewing?", "a": "Ask what's included in the rent (utilities, water, parking, internet), how much the deposit is, who handles repairs, and how long previous tenants stayed. Ask why the current tenant is leaving and when the place is available. Getting the answers in writing protects you later." },
     { "q": "Should I view an apartment more than once?", "a": "If you're seriously considering it, yes — a second visit at a different time of day is worth it. A place that's quiet on a weekday afternoon can be loud in the evening or on weekends, and the light changes a lot through the day. A second look also lets you re-check anything you rushed the first time." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "Screen the listing by message before you travel",
+      "paragraphs": [
+        "A viewing takes an hour or more once you count travel, so rule out the obvious mismatches first. Ask the agent or landlord in writing for the total monthly cost including utilities and building fees, the deposit, the minimum lease length and any break clause, the pet policy, and the earliest move-in date. Written answers also give you something to point to later.",
+        "Rules on deposits, agent fees, and what a landlord may charge differ by country and often by city. Some places cap deposits or ban certain tenant fees. Check the current rule with your local housing authority or a tenants' association before paying anything."
+      ],
+      "bullets": [
+        "A phone charger, to test outlets",
+        "Your phone torch, for under sinks and inside cupboards",
+        "A tape measure, plus the dimensions of your bed, sofa, and wardrobe",
+        "This checklist, so you don't rely on memory under time pressure"
+      ]
+    },
+    {
+      "heading": "Spotting damp and neglected maintenance",
+      "paragraphs": [
+        "Fresh paint on one patch of ceiling or around a single window can cover a water stain, so ask why that area was painted. Look for black spots on the silicone around the bath and shower, streaks under windows where condensation runs, and furniture pushed tight against an outside wall, which can hide mould behind it. A dehumidifier in the corner or strong air freshener during a viewing is worth asking about.",
+        "Check the ventilation. Switch on the bathroom and kitchen extractor fans and hold a tissue near them; if it doesn't move, moisture has nowhere to go. Ask when the boiler or water heater was last serviced. In some countries, such as the UK, landlords must have gas appliances safety-checked every year and give tenants a copy of the record.",
+        "Walk through the shared areas on the way in. Stairwells, bin stores, and post areas show how quickly the building's management deals with problems, and that is roughly how quickly your repairs will be handled."
+      ]
+    },
+    {
+      "heading": "Checking the flat against your actual life",
+      "paragraphs": [
+        "Measure the front door, stairwell turns, and lift for your largest piece of furniture. A sofa that can't make the turn on the stairs is a common and expensive surprise on moving day. In an unfurnished flat, check the fridge space and the washing machine connections against your own appliances.",
+        "Count the outlets where you will actually use them: beside the bed, at the desk, behind the TV. Then do the trip you will make most often at the time you will make it, such as the commute at rush hour or the walk from the station after dark. Ask where bins go, where bikes can be stored, and how parcels are received when you're out."
+      ]
+    },
+    {
+      "heading": "Comparing viewings and moving fast without signing blind",
+      "paragraphs": [
+        "Good rentals often go within days, so have your ID, proof of income, and references ready to send the same day. Speed should not replace checks, though. Don't pay a holding deposit before you have read the lease and confirmed the landlord or agent is who they say they are.",
+        "Common scam signs include being asked to transfer money before a viewing, a rent far below similar flats nearby, and a landlord who is 'abroad' and can only send keys by post. If the person can't show you the inside, walk away.",
+        "Score each flat on one page: total monthly cost, commute time, problems found, and anything that rules it out. Label your photos with the address as you take them. If you sign, repeat the photo walk-through on move-in day and send the dated photos to the landlord so the record exists before any deposit dispute."
+      ]
+    }
+  ],
   "related": ["house-inspection-checklist", "rental-agreement-checklist", "home-buying-checklist"],
   "hi": {
     "title": "अपार्टमेंट देखने की चेकलिस्ट",

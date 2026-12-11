@@ -2,7 +2,9 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.di
 
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceToolExecutor
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentRequestContextProvider
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentTranscriptRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AiChatRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatAgentApiService
@@ -12,6 +14,9 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatHi
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscribeAudioApiService
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentChecklistsSummary
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice.ChatAgentVoiceTurnGateway
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice.LiveVoiceToolExecutor
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice.VoiceToolCallRunner
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.AgentRequestContextProviderImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatAgentApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatClassifierApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatCompletionApiServiceImpl
@@ -88,6 +93,21 @@ val aiChatDataModule = module {
             logger = logger,
         )
     }
+    // Gemini Live voice call: the model's function calls run through the same map → dispatch → serialize
+    // path as the cascade's turns (VoiceToolCallRunner). Stateless apart from its dispatch lock, so one
+    // app-wide; :core:voice:impl resolves it with getOrNull<VoiceToolExecutor>().
+    single<VoiceToolExecutor> {
+        LiveVoiceToolExecutor(runner = VoiceToolCallRunner(dispatcher = get()), logger = get())
+    }
+    // The chat_agent context (locale, clock, lists) for voice_session start: the Live system instruction
+    // is built from exactly what a chat turn sends.
+    single<AgentRequestContextProvider> {
+        val checklistRepository = get<ChecklistRepository>()
+        val logger = get<AppLogger>()
+        AgentRequestContextProviderImpl(
+            checklistsSummary = { AgentChecklistsSummary.load(checklistRepository, logger, "VoiceSessionContext") },
+        )
+    }
     // Voice call session transport (voice_session): one per call too — the transport is stateless,
     // but it is cheap and keeps calls apart. Moved here from voiceCallFeatureModule (3.1b).
     factory<VoiceSessionGateway> {
@@ -95,6 +115,8 @@ val aiChatDataModule = module {
         VoiceSessionGatewayImpl(
             userId = { userDataRepository.getUserData().userId },
             logger = get<AppLogger>(),
+            // Bound above; getOrNull keeps a graph without it on the cascade context-free.
+            contextProvider = getOrNull<AgentRequestContextProvider>(),
         )
     }
 }

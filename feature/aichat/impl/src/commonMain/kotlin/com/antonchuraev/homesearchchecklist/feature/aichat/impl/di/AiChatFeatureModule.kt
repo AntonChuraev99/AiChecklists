@@ -6,13 +6,15 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.Cha
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ChatDateFormatterImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRendererImpl
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
  * UI bindings of feature/aichat/impl. The data bindings (API services, repositories, the voice
- * gateways) live in [aiChatDataModule] (`:feature:aichat:data`); it is included here so this module
- * stays self-contained, and Koin loads a module included from several places once.
+ * gateways, the Gemini Live tool executor and the agent request context) live in [aiChatDataModule]
+ * (`:feature:aichat:data`); it is included here so this module stays self-contained, and Koin loads
+ * a module included from several places once.
  *
  * [ChatDateFormatter] and [ToolCallPreviewRenderer] stay here: both resolve `Res` strings. The
  * data-side `ToolCallDispatcherImpl` (`:shared`) depends only on the [ChatDateFormatter] interface
@@ -45,10 +47,12 @@ val aiChatFeatureModule = module {
             aiChatPreferencesRepository = get<AiChatPreferencesRepository>(),
             analytics = get(),
             aiModelExperimentTracker = get(),
-            // Bound in remoteConfigModule (registered in appModule) — read for the Premium
-            // credit allowance advertised by the out-of-credits paywall CTA.
-            remoteConfigProvider = get(),
             logger = get(),
+            // userFeatureModule: server credits config (premium_daily_credits_cap) for the banner.
+            creditsConfigProvider = get(),
+            // paywallDataModule: RevenueCat half of `premium = revenueCat || firestore`.
+            // getOrNull — a graph without the paywall module degrades to Firestore-only premium.
+            storeEntitlementSource = getOrNull<StoreEntitlementSource>(),
         )
     }
 }

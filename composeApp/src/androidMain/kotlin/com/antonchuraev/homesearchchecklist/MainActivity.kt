@@ -37,7 +37,13 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.deeplink.GalleryDeepLink
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.DeliveryClaimant
+import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationIntents
+import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.navigateToReadyDestination
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.telegram.PendingTelegramLink
+import com.antonchuraev.homesearchchecklist.telegram.TelegramConfig
 import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
@@ -59,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private val retentionPrefs: RetentionPrefs by inject()
     private val logger: AppLogger by inject()
     private val pendingGalleryDeepLink: PendingGalleryDeepLink by inject()
+    private val pendingTelegramLink: PendingTelegramLink by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
@@ -81,6 +88,36 @@ class MainActivity : ComponentActivity() {
     private var pendingProcessText: ProcessTextRequest? = null
 
     private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
+
+    /**
+     * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
+     * can run (same as [pendingChecklistId]).
+     */
+    private var pendingAnalysisJobId: String? = null
+
+    /**
+     * Notification tap → claim the delivery, navigate only on a win. A null from `onOpen` means the
+     * outcome was already delivered in-app (row 26): the app simply opens where it was. Idempotent, so
+     * a config-change recreate re-delivering the launch intent cannot navigate twice.
+     */
+    private suspend fun openAnalysisResult(jobId: String) {
+        val signal: AnalysisReadySignal? = GlobalContext.getOrNull()?.getOrNull()
+        if (signal == null) {
+            logger.error(ANALYSIS_TAG, "no AnalysisReadySignal bound — notification tap for $jobId ignored", IllegalStateException("missing binding"))
+            return
+        }
+        val destination = runCatching { signal.onOpen(jobId, DeliveryClaimant.NOTIFICATION) }
+            .getOrElse { e ->
+                if (e is CancellationException) throw e
+                logger.error(ANALYSIS_TAG, "onOpen($jobId) from notification failed: ${e.message}", e)
+                return
+            }
+        if (destination == null) {
+            logger.info(ANALYSIS_TAG, "notification tap for $jobId: already delivered — no navigation")
+            return
+        }
+        appNavigator.navigateToReadyDestination(destination)
+    }
 
     private fun extractProcessTextRequest(intent: Intent?): ProcessTextRequest? {
         if (intent?.action != ProcessTextContract.ACTION_PROCESS_TEXT) return null
@@ -130,6 +167,9 @@ class MainActivity : ComponentActivity() {
         extractDeepLinkChecklistId(intent)?.let { id ->
             pendingChecklistId = id
         }
+        // Cold start from an analysis-ready notification. No savedInstanceState guard needed: onOpen
+        // claims the delivery once, a re-delivered intent gets null and does nothing.
+        pendingAnalysisJobId = AnalysisNotificationIntents.jobIdFrom(intent)
         // Cold-start push tap: emit push_opened once. Guarded on savedInstanceState == null so a
         // config-change recreate (which re-delivers the same launch intent) never double-counts.
         if (savedInstanceState == null) {
@@ -154,6 +194,9 @@ class MainActivity : ComponentActivity() {
         // re-submit is indistinguishable from a genuinely new tap at that layer.
         if (savedInstanceState == null) {
             submitGalleryDeepLinkIfPresent(intent)
+            // Same guard, same reason: a recreate re-delivers the launch intent, and re-submitting a
+            // spent tg_link token would answer a successful link with "expired".
+            submitTelegramLinkIfPresent(intent)
         }
 
         setContent {
@@ -244,6 +287,12 @@ class MainActivity : ComponentActivity() {
                     pendingProcessText = null
                     routeProcessText(request)
                 }
+
+                // Consume a pending analysis-ready notification tap (cold start).
+                pendingAnalysisJobId?.let { jobId ->
+                    pendingAnalysisJobId = null
+                    openAnalysisResult(jobId)
+                }
             }
         }
     }
@@ -332,6 +381,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val RETENTION_TAG = "Retention"
         const val PUSH_TAG = "PushToken"
+        const val ANALYSIS_TAG = "AnalysisJob"
+        const val TELEGRAM_LINK_HOST = "app.gisti-ai.com"
 
         /** Outlives any single Activity instance; the writes are tiny and fire-and-forget. */
         val retentionWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -351,6 +402,11 @@ class MainActivity : ComponentActivity() {
                 ))
             }
         }
+        // Warm start from an analysis-ready notification — its own action, never ACTION_OPEN_CHECKLIST,
+        // so it is not counted as reminder_notification_tapped above.
+        AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
+            lifecycleScope.launch { openAnalysisResult(jobId) }
+        }
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)
@@ -358,6 +414,7 @@ class MainActivity : ComponentActivity() {
         // Warm start from a gallery App Link — submit the slug; App.kt's collector re-fires on the
         // distinct value and invokes the create-from-template UseCase.
         submitGalleryDeepLinkIfPresent(intent)
+        submitTelegramLinkIfPresent(intent)
         // Warm-start push tap: emit push_opened. Cold vs warm are mutually exclusive per tap
         // (onCreate handles cold, onNewIntent handles warm), so this fires exactly once.
         emitPushOpenedIfPresent(intent)
@@ -405,6 +462,20 @@ class MainActivity : ComponentActivity() {
                 utm = AnalyticsUtm.from { key -> uri.getQueryParameter(key) },
             )
         )
+    }
+
+    /**
+     * App Link entry for the Telegram bot's sign-in link `https://app.gisti-ai.com/?tg_link=<token>`.
+     * The manifest already claims the whole `app.gisti-ai.com` host (see the gallery link above), so
+     * no manifest change is needed — the query is inspected here. The token goes to
+     * [PendingTelegramLink]; App.kt claims it after Google sign-in.
+     */
+    private fun submitTelegramLinkIfPresent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.host != TELEGRAM_LINK_HOST) return
+        val token = uri.getQueryParameter(TelegramConfig.TG_LINK_QUERY_PARAM)?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: return
+        pendingTelegramLink.submit(token)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

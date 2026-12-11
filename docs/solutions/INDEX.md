@@ -1,11 +1,21 @@
 # Solutions Index — Checklists
 
-_Last updated: 2026-11-18_
+_Last updated: 2026-12-11_
 
-Быстрый поиск по 94 накопленным решениям. Для полного контента — открой файл по ссылке.
+Быстрый поиск по 102 накопленным решениям. Для полного контента — открой файл по ссылке.
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-11 | pattern | migration, upgrade, compileSdk, minorApiLevel, binaryenArguments, Robolectric, RevenueCat 4 | [Kotlin 2.5 / CMP 1.13 / AGP 9.5 dependency upgrade — traps](kotlin-25-cmp-113-deps-upgrade-2026-12-11.md) |
+| 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
+| 2026-12-11 | feature | audio, gemini-live, voice-call, firebase-ai-logic, app-check, api-key-restrictions | [Gemini Live voice call: what must exist outside the code](gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md) |
+| 2026-12-10 | feature | seo, indexing, crawled-not-indexed, search-console, gallery, guide, dateModified | [SEO gallery: optional `guide` field against «Crawled – currently not indexed»](seo-gallery-guide-field-crawled-not-indexed-2026-12-10.md) |
+| 2026-12-02 | analytics | retention, amplitude, _active, session_start, screen_view, inactive-events, phantom-session, benchmark | [Real retention: return = a foreground event, not `_active`](analytics/retention-measurement-real-return-event-2026-12-02.md) |
+| 2026-11-27 | feature | appfunctions, android-mcp, AppFunctionService, ToolCallDispatcher, connected-apps, gemini | [AppFunctions (Android MCP): операции с чек-листами для Gemini через ToolCallDispatcher](appfunctions-android-mcp-2026-11-27.md) |
+| 2026-11-26 | decision | paywall, credits, out-of-credits-banner, OutOfCreditsBannerState, emitInsufficientCredits, daily-limit, http-402 | [Credits are the only AI gate; an empty wallet is a banner above the chat input](../decisions/2026-11-26-credits-only-ai-gate-and-out-of-credits-banner.md) |
+| 2026-11-21 | architecture | network, retry, notification, analyze, WorkManager, resolveDelivery, request_id, gemini-503 | [Analyze: анализ как задание уровня приложения, доставка одной стороной, повторы Gemini на сервере](analyze-background-job-and-reliability-2026-11-21.md) |
+| 2026-11-20 | bug-fix | itemsJson, encodeFillItem, alarmEnabled, reminderFullScreen, unknown keys, mcp, telegram bot | [Серверный писатель данных приложения обязан сохранять ключи, которых не знает](mcp-fill-encoder-drops-unknown-keys-2026-11-20.md) |
+| 2026-11-19 | decision | telegram, stars, XTR, premium, verify_premium, anti-steering, refund | [Премиум за Telegram Stars — второй канал оплаты, общий на все платформы](../decisions/2026-11-19-telegram-stars-second-billing-channel.md) |
 | 2026-11-18 | pattern | storage, kotlin-js, JsExport, vite, room3, opfs-sahpool, d.mts, web | [Kotlin/JS library from KMP consumed by Vite, reading the wasm app's OPFS database](kotlin-js-library-vite-shared-opfs-2026-11-18.md) |
 | 2026-11-17 | decision | generate_checklist, item-count, prompts_private, onboarding, analyze, prompt | [Размер AI-чек-листа: из идеи 8–12 пунктов, из источника — все](../decisions/2026-11-17-ai-checklist-size-from-idea.md) |
 | 2026-11-16 | pattern | theme, edge-to-edge, navigationBars, AppScaffold, bottomBarInsetColor, titleRevealedOnScroll, derivedStateOf | [AppScaffold: полоса навбара под bottomBar не красится; название в toolbar при скролле](appscaffold-bottombar-inset-strip-and-title-reveal-2026-11-16.md) |

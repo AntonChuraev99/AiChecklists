@@ -473,6 +473,14 @@ object AnalyticsEvents {
     // ─── AI Chat (flagship interaction layer) ────────────────────────────────
     object Chat {
         const val OPENED = "ai_chat_opened"
+
+        /**
+         * The chat left the screen — the pair of [OPENED]; `source` = dock | screen, the same values.
+         * Fired by the host (App.kt) on the open → closed transition of the dock mirror and when the
+         * full-screen chat route stops being the top route. NOT fired when the app goes to the
+         * background (the chat is still on screen when the user returns) nor on Activity recreation.
+         */
+        const val CLOSED = "ai_chat_closed"
         const val MESSAGE_SENT = "ai_chat_message_sent"
         const val RESPONSE_RECEIVED = "ai_chat_response_received"
         const val THUMB_UP = "ai_chat_thumb_up"
@@ -481,6 +489,14 @@ object AnalyticsEvents {
         const val PREVIEW_SHOWN = "ai_chat_preview_shown"
         const val PREVIEW_CONFIRMED = "ai_chat_preview_confirmed"
         const val PREVIEW_REJECTED = "ai_chat_preview_rejected"
+
+        // ── Out-of-credits banner pinned above the chat input (2026-11-26) ──────────
+        // BANNER_SHOWN: `variant` (free / premium / guest) + `reason` (open / refusal / balance),
+        // plus `source` (dock / screen) when reason=open. Sent on a transition null → variant, on a
+        // variant change and on chat open while visible — never per recomposition.
+        // CTA_TAPPED: `variant` (free / guest).
+        const val OUT_OF_CREDITS_BANNER_SHOWN = "ai_chat_out_of_credits_banner_shown"
+        const val OUT_OF_CREDITS_CTA_TAPPED = "ai_chat_out_of_credits_cta_tapped"
 
         // ── Reversible actions (D1: apply now, offer Undo after) ──────────────────
         // Confident add/complete no longer emit PREVIEW_SHOWN — there is no preview to show, the
@@ -706,6 +722,30 @@ object AnalyticsEvents {
         const val SUBMITTED = "csat_submitted"
         const val CHIP_TOGGLED = "csat_chip_toggled"
         const val FEEDBACK_SUBMITTED = "feedback_submitted"
+    }
+
+    /**
+     * Native store review requested at a first-time milestone (not through the CSAT survey).
+     * Each milestone asks at most once per install, at most one milestone per app session.
+     *
+     * [REQUESTED] carries `trigger` ([TRIGGER_FIRST_ITEM] / [TRIGGER_FIRST_AI_REPLY] /
+     * [TRIGGER_FIRST_VOICE_CALL]). [COMPLETED] carries `trigger` + `outcome` = [OUTCOME_LAUNCHED] |
+     * [OUTCOME_NOT_SHOWN], plus `reason` on not_shown (`ReviewLaunchOutcome.analyticsReason`).
+     * "launched" means the platform ACCEPTED the flow, not that a card appeared — Play renders
+     * nothing once its quota is spent and reports no error for it.
+     */
+    object ReviewPrompt {
+        const val REQUESTED = "review_prompt_requested"
+        const val COMPLETED = "review_prompt_completed"
+
+        const val PARAM_TRIGGER = "trigger"
+
+        const val TRIGGER_FIRST_ITEM = "first_item"
+        const val TRIGGER_FIRST_AI_REPLY = "first_ai_reply"
+        const val TRIGGER_FIRST_VOICE_CALL = "first_voice_call"
+
+        const val OUTCOME_LAUNCHED = "launched"
+        const val OUTCOME_NOT_SHOWN = "not_shown"
     }
 
     // ─── Updates feed ────────────────────────────────────────────────────────
@@ -975,6 +1015,92 @@ object AnalyticsEvents {
          */
         const val INSTALL_ATTRIBUTED = "install_attributed"
     }
+
+    // ─── Telegram bot account link (composeApp/commonMain/telegram) ──────────
+    object Telegram {
+        /**
+         * The Telegram screen was entered (every push of the route). Param [AnalyticsParams.SOURCE] =
+         * [SCREEN_SOURCE_HOME_BANNER] | [SCREEN_SOURCE_REMINDER_SHEET] | [SCREEN_SOURCE_DRAWER] |
+         * [SCREEN_SOURCE_OVERVIEW] | [SCREEN_SOURCE_DEEP_LINK] (absent only on builds before 2026-11-21).
+         */
+        const val SCREEN_OPENED = "telegram_screen_opened"
+        const val SCREEN_SOURCE_HOME_BANNER = "home_banner"
+        const val SCREEN_SOURCE_REMINDER_SHEET = "reminder_sheet"
+        const val SCREEN_SOURCE_DRAWER = "drawer"
+        const val SCREEN_SOURCE_OVERVIEW = "overview"
+        const val SCREEN_SOURCE_DEEP_LINK = "deep_link"
+
+        /**
+         * Inbox Telegram promo banner composed visible — at most once per app session. Params:
+         * [PARAM_CYCLE] (1..3), [AnalyticsParams.SCREEN] = "inbox", [PARAM_STATE] = signed_out|not_linked.
+         */
+        const val PROMO_SHOWN = "telegram_promo_shown"
+
+        /** Promo card tapped (the link is part of the card). Params: [PARAM_CYCLE], [PARAM_STATE]. */
+        const val PROMO_TAPPED = "telegram_promo_tapped"
+
+        /**
+         * Promo × tapped. Params: [PARAM_CYCLE], [PARAM_STATE], [AnalyticsParams.DISMISS_COUNT] =
+         * persisted count AFTER this dismissal.
+         */
+        const val PROMO_DISMISSED = "telegram_promo_dismissed"
+
+        /** A promo cycle closed by itself after 7 seen days. Params: [PARAM_CYCLE], [PARAM_STATE]. */
+        const val PROMO_AUTO_RESTED = "telegram_promo_auto_rested"
+
+        /**
+         * Tap on the reminder sheet's "Where all reminders go" header or its Connect row. Params:
+         * [PARAM_STATE] = linked|not_linked|signed_out, [AnalyticsParams.ACTION] = expand|collapse|connect,
+         * [AnalyticsParams.SURFACE] = checklist|item|inbox_task|draft|create.
+         */
+        const val REMINDER_ROW_TAPPED = "telegram_reminder_row_tapped"
+
+        /**
+         * A reminder-channel save failed. Params: [PARAM_CHANNEL] (attempted), [AnalyticsParams.SOURCE]
+         * = [SOURCE_APP] (screen) | [SOURCE_REMINDER_SHEET], [AnalyticsParams.REASON] = network|server|account.
+         */
+        const val REMINDER_CHANNEL_SET_FAILED = "tg_reminder_channel_set_failed"
+
+        const val PARAM_CYCLE = "cycle"
+        const val PARAM_STATE = "state"
+        const val STATE_SIGNED_OUT = "signed_out"
+        const val STATE_NOT_LINKED = "not_linked"
+        const val STATE_LINKED = "linked"
+        const val ACTION_EXPAND = "expand"
+        const val ACTION_COLLAPSE = "collapse"
+        const val ACTION_CONNECT = "connect"
+        const val SURFACE_CHECKLIST = "checklist"
+        const val SURFACE_ITEM = "item"
+        const val SURFACE_INBOX_TASK = "inbox_task"
+        const val SURFACE_DRAFT = "draft"
+        const val SURFACE_CREATE = "create"
+
+        /** Connect tapped on the screen (fires per tap, whether or not the link token was ready). */
+        const val CONNECT_TAPPED = "telegram_connect_tapped"
+
+        /**
+         * The account became linked. Param [AnalyticsParams.SOURCE] = [SOURCE_SCREEN] (Pending →
+         * Linked on the screen) | [SOURCE_WEB_LINK] (`?tg_link` claim). Exactly one per link.
+         */
+        const val LINK_COMPLETED = "telegram_link_completed"
+
+        /** Disconnect confirmed and `unlink` succeeded. */
+        const val UNLINKED = "telegram_unlinked"
+
+        /**
+         * The reminder channel was saved (server confirmed). Same event name as the bot's
+         * (`tg_reminder_channel_set`, telegram-bot worker) so one chart covers every surface.
+         * Params: [PARAM_CHANNEL] = push|telegram|both, [AnalyticsParams.SOURCE] = [SOURCE_APP]
+         * (Telegram screen) | [SOURCE_REMINDER_SHEET] (reminder sheet row).
+         */
+        const val REMINDER_CHANNEL_SET = "tg_reminder_channel_set"
+        const val PARAM_CHANNEL = "channel"
+
+        const val SOURCE_SCREEN = "screen"
+        const val SOURCE_WEB_LINK = "web_link"
+        const val SOURCE_APP = "app"
+        const val SOURCE_REMINDER_SHEET = "reminder_sheet"
+    }
 }
 
 /**
@@ -1068,7 +1194,7 @@ object AnalyticsParams {
     const val QUERY_LEN = "query_len"
 
     // AI analyze failure taxonomy on ai_analyze_failed — coarse machine reason so failures group in
-    // Amplitude WITHOUT regex over the free-text [ERROR]. Values (wire): credit_gate | daily_limit |
+    // Amplitude WITHOUT regex over the free-text [ERROR]. Values (wire): credit_gate |
     // input_too_long | network | timeout | server_5xx | auth_403 | user_not_ready | unknown.
     // Kept alongside [ERROR] (raw string) for the long tail. See AiFailureReason.
     const val FAILURE_REASON = "failure_reason"

@@ -10,19 +10,14 @@ data class AiServiceResponse<T>(
     val success: Boolean,
     val data: T? = null,
     val error: String? = null,
-    val usage: UsageInfo? = null,
     // Server-driven AI-model A/B assignment (dimensions only, never affect behaviour). Null =
     // experiment off / older server. Flow-agnostic, so it lives on the shared response wrapper
     // (both analyze_and_fill and generate_checklist carry it), mirroring the chat_agent response.
     val modelVariant: String? = null,
     val modelId: String? = null,
     val aiFlow: String? = null,
-)
-
-data class UsageInfo(
-    val count: Int,
-    val limit: Int,
-    val remaining: Int = limit - count
+    /** Machine-readable `error_code` of a failed response; null on success and on older servers. */
+    val errorCode: String? = null,
 )
 
 /**
@@ -78,12 +73,18 @@ data class GenerateChecklistResult(
 /**
  * Input types supported by the AI service.
  */
-enum class AiInputType {
-    TEXT,
-    URL,
-    IMAGE_BASE64,
-    AUDIO_BASE64,
-    NONE
+enum class AiInputType(
+    /** Value of `input_type` on the wire. Change only together with the Cloud Function. */
+    val wire: String,
+) {
+    TEXT("text"),
+    URL("url"),
+    IMAGE_BASE64("image_base64"),
+    AUDIO_BASE64("audio_base64"),
+
+    /** Base64 of the PDF file bytes; the server sends it to the model as `application/pdf`. */
+    PDF_BASE64("pdf_base64"),
+    NONE("none"),
 }
 
 /**
@@ -144,14 +145,28 @@ interface FirebaseAiService {
     ): Result<AiServiceResponse<GenerateChecklistResult>>
 
     /**
-     * Get user's AI usage statistics.
-     *
-     * @param userId User identifier
-     * @param isPremium Whether user has premium subscription
-     * @return Usage stats or error
+     * [analyzeAndFillChecklist] with a caller-owned idempotency key. A background job passes its id
+     * on every attempt so the server reserves credits once per job; null = a fresh key per call.
+     * The default ignores the key so test doubles keep compiling; the real service overrides it.
      */
-    suspend fun getUsageStats(
+    suspend fun analyzeAndFillChecklist(
         userId: String,
-        isPremium: Boolean
-    ): Result<AiServiceResponse<UsageInfo>>
+        isPremium: Boolean,
+        checklist: Checklist,
+        inputType: AiInputType,
+        inputData: String,
+        requestId: String?,
+    ): Result<AiServiceResponse<FillChecklistResult>> =
+        analyzeAndFillChecklist(userId, isPremium, checklist, inputType, inputData)
+
+    /** [generateChecklist] with a caller-owned idempotency key; see the fill overload. */
+    suspend fun generateChecklist(
+        userId: String,
+        isPremium: Boolean,
+        prompt: String,
+        inputType: AiInputType,
+        inputData: String?,
+        requestId: String?,
+    ): Result<AiServiceResponse<GenerateChecklistResult>> =
+        generateChecklist(userId, isPremium, prompt, inputType, inputData)
 }

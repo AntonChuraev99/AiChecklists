@@ -35,6 +35,55 @@
     { "q": "What should I not bring to college?", "a": "Skip candles, halogen lamps, and most hot plates or space heaters — they usually break fire-safety rules. Don't double up on big items like a fridge, microwave, or TV; coordinate with your roommate first. And leave anything you rarely use at home, since dorm rooms are small and storage is tight." },
     { "q": "What is the most forgotten item when packing for college?", "a": "The commonly forgotten ones are a surge-protected power strip, shower flip-flops, a basic first-aid kit, and spare phone and laptop chargers. A small toolkit, command hooks, and a mattress topper are also easy to overlook but make dorm life much more comfortable." }
   ],
+  "updated": "2026-12-10",
+  "guide": [
+    {
+      "heading": "What to confirm with housing before you buy anything",
+      "paragraphs": [
+        "Most college packing mistakes come from shopping before you know the room. Your housing office or residence portal usually answers the questions that decide what you need, and the answers differ from one hall to the next, even on the same campus.",
+        "Bed height matters more than people expect. Under-bed bins only work if there is enough clearance, so check whether the bed frame can be raised or lofted, and measure or ask for the gap before buying storage. Some halls ban bed risers, so check that too."
+      ],
+      "bullets": [
+        "Mattress size, and whether the bed can be raised or lofted.",
+        "Whether a fridge or microwave is provided or can be rented through the school.",
+        "The banned-items list: candles, heaters, extension cords without surge protection, and cooking appliances are common entries.",
+        "Whether the room has air conditioning or heating you can control, which decides between a fan and an extra blanket.",
+        "How laundry is paid for: coins, a card, or an app.",
+        "Whether the mailroom accepts packages before your move-in date."
+      ]
+    },
+    {
+      "heading": "Bring it, buy it there, or wait",
+      "paragraphs": [
+        "Sort every item into one of three groups. Bring things that are personal, important, or hard to replace: documents, medications, your laptop, and bedding you already like. Buy near campus the things that are bulky and cheap: detergent, cleaning supplies, storage bins, snacks, and hangers. Wait on anything you are unsure about, such as a rug, extra shelving, or kitchen gear, until you have seen the room and what your roommate brought.",
+        "If you are flying in, this split matters even more. Order bulky items for in-store pickup near campus or delivery to your campus address, timed to arrive after the mailroom opens to students. A suitcase full of storage bins is a waste of baggage allowance."
+      ]
+    },
+    {
+      "heading": "Coordinating with a roommate",
+      "paragraphs": [
+        "Message your roommate a few weeks before move-in and agree in writing who brings each shared item. A shared note or a short list in your chat is enough. The rule is one of each: if one person brings the fridge, the other brings the microwave, and neither brings one if the school rents a combined unit.",
+        "Use the same conversation to raise the things that cause friction later: sleep and wake times, guests, music, and room temperature. It is easier to agree on these before either of you has settled habits in the room."
+      ],
+      "bullets": [
+        "Shared items to split: fridge, microwave, rug, trash can, cleaning supplies, fan, and any TV or speaker.",
+        "Personal items each person brings: bedding, towels, desk lamp, toiletries, and storage for their own side."
+      ]
+    },
+    {
+      "heading": "Move-in day in the right order",
+      "paragraphs": [
+        "Pack a first-night bag that goes into the room before anything else: sheets, a pillow, one towel, toiletries, phone and laptop chargers, medications, and a change of clothes. If unpacking runs late, you can still sleep and shower without opening every box.",
+        "Before you unpack, photograph the room, including walls, floor, furniture, and any existing damage. Many schools give you a room condition form to fill in; note everything on it, because that record is what protects your deposit when you move out."
+      ],
+      "bullets": [
+        "Use soft bags and collapsible bins instead of rigid suitcases. They fold flat and slide under the bed once empty.",
+        "Keep documents, medications, and valuables in the bag you carry, not in boxes in the car.",
+        "Wipe down the mattress, desk, and shelves before the bedding and clothes go in.",
+        "Make the bed first, then unpack one zone at a time: desk, wardrobe, bathroom kit."
+      ]
+    }
+  ],
   "related": ["back-to-school-supplies-checklist", "exam-prep-checklist", "study-plan-checklist", "groceries/pantry-staples-checklist"],
   "hi": {
     "title": "कॉलेज पैकिंग चेकलिस्ट",
