@@ -9,9 +9,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +44,39 @@ class DeskFitRowsLookaheadTest {
     /** Square → Large: the target shows every row, the animated, shorter frame leaves one out. */
     @Test(timeout = 60_000)
     fun fitRowsSettleWhenTheAnimatedFrameHidesRowsTheTargetShows() = measureApart(target = 300, animated = 90)
+
+    /**
+     * R5 word-safe title (gate review S1): the target width is too narrow for the widest word (one ellipsized
+     * line), the animated width wraps it — the title flips its child between the two passes inside a header
+     * that reads its intrinsics. It must settle, as the fit rows do.
+     */
+    @Test(timeout = 60_000)
+    fun wordSafeTitleSettlesWhenTheTwoPassesPickDifferentChildren() = titleApart(targetWidth = 60, animatedWidth = 320)
+
+    @Test(timeout = 60_000)
+    fun wordSafeTitleSettlesWhenTheAnimatedPassIsTheNarrowOne() = titleApart(targetWidth = 320, animatedWidth = 60)
+
+    private fun titleApart(targetWidth: Int, animatedWidth: Int) {
+        composeRule.setContent {
+            LookaheadScope {
+                Box(Modifier.width(targetWidth.dp).height(120.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .approachLayout(isMeasurementApproachInProgress = { true }) { measurable, constraints ->
+                                val w = animatedWidth.dp.roundToPx()
+                                val p = measurable.measure(Constraints(maxWidth = w, maxHeight = constraints.maxHeight))
+                                layout(p.width, p.height) { p.place(0, 0) }
+                            },
+                    ) {
+                        DeskQuietHeader(null, "Passportholderbag and documents", titleMaxLines = 2)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("Passportholderbag and documents", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
 
     private fun measureApart(target: Int, animated: Int) {
         composeRule.setContent {

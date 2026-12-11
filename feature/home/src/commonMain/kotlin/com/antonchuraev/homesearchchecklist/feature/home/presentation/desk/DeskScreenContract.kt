@@ -193,6 +193,17 @@ sealed interface DeskTileData {
          * always holds, so "N more today" stays exact whichever list the UI draws from.
          */
         val candidateRows: List<DeskTodayRow> = emptyList(),
+        /**
+         * R5 ladder step 2: every item completed today (any list, any fill), most recent first, at most
+         * `DESK_DONE_TODAY_CAP` — drawn struck under the pending rows as far as the height holds. The same
+         * stream [done] counts. [recentlyDone], when set, is this list's first item.
+         */
+        val doneToday: List<DeskTask> = emptyList(),
+        /**
+         * R5 ladder step 3: tomorrow's first pending item, only on a Today hero (`null` on a Tomorrow
+         * hero), never the item the Next-reminder tile shows (one item on Home once).
+         */
+        val tomorrowNext: DeskTask? = null,
     ) : DeskTileData
 
     /**
@@ -276,8 +287,13 @@ data class DeskReminder(
     val missed: Boolean,
 )
 
+/**
+ * @property dots that day's pending dated items, capped at 3.
+ * @property dotListIds the list (checklist id) of each dot, in due order — `dotListIds.size == dots`
+ *   when built by `weekAheadTile`; empty from a hand-built value (the UI then falls back to blue).
+ */
 @Immutable
-data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int)
+data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int, val dotListIds: List<Long> = emptyList())
 
 /**
  * One Week-ahead agenda row: "Fri · Gym 7:00". [task] is the same carrier a Today row holds, so a tap
@@ -287,8 +303,18 @@ data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int)
 @Immutable
 data class DeskWeekAgendaRow(val task: DeskTask, val epochDay: Long, val dueAtMillis: Long)
 
+/**
+ * One project on the Projects tile. Counted by the Projects screen's own rule (`toProjectRow`): leaf
+ * items of the default fill, folder mirrors excluded; no fill = every template leaf is open.
+ *
+ * @property total leaf items; [done] = `total - openCount`, derived so the two cannot drift (the
+ *   Projects screen derives it the same way). Defaults to [openCount] (nothing done) for hand-built values.
+ */
 @Immutable
-data class DeskProjectSummary(val checklistId: Long, val name: String, val openCount: Int)
+data class DeskProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val total: Int = openCount) {
+    /** Items ticked — R5 Projects Large's 4dp progress bar is `done / total`. */
+    val done: Int get() = (total - openCount).coerceAtLeast(0)
+}
 
 // ─── Transient feedback ──────────────────────────────────────────────────────
 

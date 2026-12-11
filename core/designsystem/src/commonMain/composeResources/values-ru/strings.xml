@@ -2056,6 +2056,13 @@
     <string name="desk_week_more">Ещё %1$d на этой неделе</string>
     <string name="desk_week_empty">На этой неделе ничего не запланировано</string>
     <string name="desk_week_add">Добавить задачу</string>
+    <!-- R5 tile action slots and ladder rows -->
+    <string name="desk_action_add">Добавить</string>
+    <string name="desk_action_new">Новый</string>
+    <string name="desk_action_new_round">Новый круг</string>
+    <string name="desk_checklist_new_round_a11y">Начать новый круг: %1$s</string>
+    <string name="desk_row_tomorrow">Завтра</string>
+    <string name="desk_left">осталось %1$d</string>
     <string name="desk_week_open_day_a11y">Открыть %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
         <item quantity="one">%1$d дело</item>

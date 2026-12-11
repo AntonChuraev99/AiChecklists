@@ -520,4 +520,55 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
   - With the keyboard up the list scrolled past its end. Root: the keyboard was reserved twice, once in the overlay height and once by `AppScaffold`. Fix: lists read `pageReservePx`, the dock body only; the snackbar keeps `reservePx`.
   - A stale incremental dex merge dropped `ChecklistDatabase_Impl` from one APK. The app crashed on launch; a clean rebuild fixed it. The build was not a code defect. Two agents had built the same worktree at once.
 
+### Итерация 28 — 2026-12-11 — design-expert (updated agent): R5 tile pass as an HTML preview, no code → variants A (white tiles, recommended) and B (tinted tiles) vs R4; picker page published, waiting on the owner's choice
+
+- Scope: tiles only. Header, ground, bottom chrome and Inbox are untouched.
+- R5 delta to R4:
+  - a header plate on every tile;
+  - content top-aligned, with a fill ladder of real rows;
+  - row height grows with the grid row;
+  - 2-line titles before ellipsis;
+  - a fixed yield order;
+  - an action slot in empty and all-done states;
+  - Week dots in list colours;
+  - Projects Large gets bars.
+- Frames live in the session scratchpad only. The picker link is in project memory.
+- Known gap in the preview: at fs 2.0, Today Large in A still leaves an empty band.
+- Outside the tile scope: at 375 · fs 1.3 a lone Next reminder Square leaves a hole beside it. That is packing (§1).
+- Code changes only after the owner picks A or B. R4 stays if the owner says so.
+- **Owner picked A as is (2026-12-11).** R5 is folded into DESIGN_SPEC § R5. `origin/master` is merged as `97f7bd9f`; the one `AppModule.kt` conflict kept both bindings.
+
+### Итерация 29 — 2026-12-11 — compose-expert: R5-A tiles (plates, row height by R, top-aligned ladder, word-safe 2-line titles, action slots, Week list-colour dots, Quick capture 2+1) → feature/home 1176/0, wasmJs compile + assembleDebug OK; 47 R5 frames in `build/ux-report/desk-r5/`
+
+- Not closed in the UI layer, because the contract does not carry the data: (a) `Today.doneToday`, (b) `Today.tomorrowNext`, (c) `DeskWeekDay.dotListIds`, (d) `DeskProjectSummary.done/total`.
+- So Today Large with one task still has an empty band (~80–100dp), and Projects Large has no bars.
+- Main found one visual defect on review: the Projects meta "7 open" is centred, not aligned under the project name.
+
+### Итерация 30 — 2026-12-11 — feature-expert: R5 data fields (a) `doneToday` (b) `tomorrowNext` with Next-reminder de-dup (c) `dotListIds` (d) project `done/total` via `toProjectRow` → feature/home 1184/0, `DeskDerivationTest` 55 (8 new); wasmJs compile + assembleDebug OK
+
+- Week dots are now in list colours on every day.
+- Today Large at fs 1.3 with one task is filled.
+- Left for compose-expert:
+  - Projects Large bars;
+  - a ~50dp band at fs 2.0, where a 2-line done row does not fit;
+  - the centred Projects meta;
+  - done-today rows drawn under a Tomorrow hero;
+  - Square "1 task" not filling.
+- Behaviour change, per spec: Today now lists every item done today, not only the last hour. `recentlyDone` is the first of them.
+- One existing assertion got the new `total` field. It compares the whole object, so the check got stricter, not weaker.
+
+### Итерация 31 — 2026-12-11 — compose-expert round 2 (Projects Large bars, skip-step ladder, Projects meta alignment, no done-today rows under a Tomorrow hero) → 1185/0; gate full 2.3b on the task diff `97f7bd9f` → working tree: Standards 1 · Spec 2 → S1 and Sp2 confirmed, Sp1 kept + test pending; plus empty bands main found on frames → compose-expert round 3
+
+- S1: `WordSafeTextPolicy` measures only the chosen child. It is the same class as the 12-10 resize ANR; `DeskFirstFitText` measures both.
+- Sp2: in a Wide reminder, a 2-line title drops the repeat rule along with the note. Per the spec only the note should drop.
+- Sp1 is kept. A project without a default fill now counts its template leaves as open, the same as the Projects screen. Before, the tile and the screen disagreed. A no-fill test goes to feature-expert.
+- Main found empty bands of 35–100dp where the next mandatory row does not fit in 2 lines: Week Large with 9 items, Checklist Square with long RU titles, and Today Square with 4 tasks at fs 1.3. Fix: the spec's last resort, a one-line ellipsis.
+
+### Итерация 32 — 2026-12-11 — compose-expert round 3: S1 fixed with a red repro (2 cases in `DeskFitRowsLookaheadTest` fell with `LookaheadDelegate has not been measured yet`), Sp2 fixed, a one-line fallback for mandatory rows, hidden rows dropped from the semantics tree → 1188 tests, 1 red: `DeskTestTagsTest.largeTodayHasNoHeaderAdd`
+
+- The red test passed before only on a phantom "Add for today" node: it was composed but never placed, and TalkBack still read it.
+- A full Today Large had no visible add in R4 or in preview A.
+- **Owner decision:** when the add row does not fit, Large shows the header "+", the same as Wide. The test contract changes on the owner's word.
+- compose-expert round 4: the header "+", the updated test, and the Checklist Square all-done band at fs 2.0.
+
 ## Выводы

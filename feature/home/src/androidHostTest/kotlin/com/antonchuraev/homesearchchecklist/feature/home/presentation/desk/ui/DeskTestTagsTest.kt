@@ -124,9 +124,31 @@ class DeskTestTagsTest {
     }
 
     @Test
-    fun largeTodayHasNoHeaderAdd() {
+    fun largeTodayAddIsAlwaysReachableOnce() {
+        // (a) A full Large (rows + "N more today"): the "Add for today" row does not fit, so the round
+        // header "+" carries the add — the only one (owner decision 2026-12-11).
         render(DeskFixtures.active())
-        composeRule.onAllNodesWithTag("desk_today_add").assertCountEquals(0)
+        composeRule.onAllNodes(
+            hasTestTag("desk_today_add") and hasClickAction() and hasContentDescription("Add for today"),
+            useUnmergedTree = true,
+        ).assertCountEquals(1)
+        composeRule.onAllNodesWithText("Add for today").assertCountEquals(0)
+    }
+
+    @Test
+    fun largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd() {
+        // (b) One task in a Large: the add row fits, so there is no header "+".
+        val s = DeskFixtures.active()
+        render(
+            s.copy(
+                tiles = s.tiles + (
+                    DeskFixtures.TodayId to DeskTileContent.Ready(
+                        DeskFixtures.todayActive.copy(rows = DeskFixtures.todayActive.rows.take(1), overflowCount = 0),
+                    )
+                ),
+            ),
+        )
+        composeRule.onAllNodesWithTag("desk_today_add", useUnmergedTree = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("Add for today").assertCountEquals(1)
     }
 

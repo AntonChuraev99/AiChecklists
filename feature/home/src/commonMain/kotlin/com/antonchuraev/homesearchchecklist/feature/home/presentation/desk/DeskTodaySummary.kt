@@ -212,6 +212,35 @@ fun deskTodaySummary(
     )
 }
 
+/** Most "done today" rows the Today data carries; the tile shows what fits (R5 ladder step 2). */
+const val DESK_DONE_TODAY_CAP: Int = 6
+
+/**
+ * R5 ladder step 2 — the struck "done today" rows under the pending ones: [completedToday] (the same
+ * stream [deskTodaySummary] counts `done` from), most recently completed first, at most
+ * [DESK_DONE_TODAY_CAP]. A `completedAt` ahead of now reads as now (the [completedOnDay] rule).
+ *
+ * Superset of [DeskTodaySummary.recentlyDone]: when that is set it is this list's first item, so a
+ * renderer that draws this list never needs the other (and never draws the same item twice).
+ */
+fun doneTodayRows(completedToday: List<DeskTask>, nowMillis: Long): List<DeskTask> =
+    completedToday
+        .sortedByDescending { minOf(it.item.completedAt ?: 0L, nowMillis) }
+        .take(DESK_DONE_TODAY_CAP)
+
+/**
+ * R5 ladder step 3 — the one "Tomorrow" row under a TODAY hero: tomorrow's earliest pending item
+ * (due order, the hero rows' sort), skipping [shownElsewhere] — the item the Next-reminder tile shows,
+ * so one item is on Home once (§3.1 de-dup). `null` on a Tomorrow hero: tomorrow's items ARE its rows.
+ */
+fun tomorrowNextTask(heroDay: DeskHeroDay, tomorrow: List<DeskTask>, shownElsewhere: DeskTaskKey?): DeskTask? {
+    if (heroDay != DeskHeroDay.Today) return null
+    return tomorrow
+        .filterNot { it.item.checked }
+        .sortedWith(compareBy(nullsLast()) { it.dueAtMillis })
+        .firstOrNull { it.key != shownElsewhere }
+}
+
 /** Identity of a task across lists: item ids are unique inside one fill, not across the app. */
 @Immutable
 data class DeskTaskKey(val checklistId: Long, val itemId: String)

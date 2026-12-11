@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.toProjectRow
 import kotlinx.datetime.TimeZone
 
 // Pure derivation of the desk from its data (FEATURE_SPEC §4). No clock, no I/O: the ViewModel feeds
@@ -337,10 +339,18 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
     val collapse = hasReminderTile && first != null && reminder == null
     val pack = if (collapse) packDesk(visible.filterNot { it.kind == DeskTileKind.NextReminder }, input) else firstPack
 
+    // The R5 "Tomorrow" row skips what the Next-reminder tile shows (one item on Home once); with no
+    // such tile, or a collapsed one (`reminder == null`), nothing is shown elsewhere.
+    val onReminderTile = reminder?.task?.key?.takeIf { hasReminderTile }
+    val ladder = TodayLadder(
+        doneToday = doneTodayRows(input.completed, now),
+        tomorrowNext = { heroDay -> tomorrowNextTask(heroDay, buckets.tomorrow, onReminderTile) },
+    )
+
     val listsById = input.lists.associateBy { it.checklist.id }
     val tiles = pack.tiles.associate { packed ->
         val p = packed.placement
-        p.id to tileContent(p, packed.renderSize, input, listsById, pending, reminder, todayFor)
+        p.id to tileContent(p, packed.renderSize, input, listsById, pending, reminder, todayFor, ladder)
     }
     return DeskView(
         todayEpochDay = todayEpochDay,
@@ -382,6 +392,7 @@ private fun tileContent(
     pending: List<DeskTask>,
     reminder: DeskReminder?,
     summary: (Int) -> DeskTodaySummary,
+    ladder: TodayLadder,
 ): DeskTileContent = when (p.kind) {
     DeskTileKind.Today -> {
         val s = summary(todayRowCapacity(renderSize, input.density))
@@ -399,6 +410,8 @@ private fun tileContent(
                 showFirstRunHint = !input.firstTickDone && s.rows.isNotEmpty(),
                 overdueCount = s.overdueCount,
                 candidateRows = all.rows.mapIndexed { i, task -> DeskTodayRow(task, overdue = i < all.overdueRowCount) },
+                doneToday = ladder.doneToday,
+                tomorrowNext = ladder.tomorrowNext(s.heroDay),
             ),
         )
     }
@@ -425,12 +438,18 @@ private fun tileContent(
  */
 private fun rankProjects(projects: List<DeskListData>): List<DeskProjectSummary> = projects
     .map { data ->
-        val open = data.defaultFill?.leafItems(data.checklist)?.count { !it.checked } ?: 0
+        // The Projects screen's counting rule, so the tile and that screen agree on every project.
+        val row = toProjectRow(data.checklist, data.defaultFill)
         val touched = maxOf(data.defaultFill?.updatedAt ?: 0L, data.checklist.updatedAt)
-        Triple(data, open, touched)
+        Triple(data, row, touched)
     }
-    .sortedWith(compareByDescending<Triple<DeskListData, Int, Long>> { it.second }.thenByDescending { it.third })
-    .map { (data, open, _) -> DeskProjectSummary(checklistId = data.checklist.id, name = data.checklist.name, openCount = open) }
+    .sortedWith(compareByDescending<Triple<DeskListData, ProjectRow, Long>> { it.second.openCount }.thenByDescending { it.third })
+    .map { (data, row, _) ->
+        DeskProjectSummary(checklistId = data.checklist.id, name = data.checklist.name, openCount = row.openCount, total = row.totalCount)
+    }
+
+/** The R5 Today ladder fillers under the pending rows (DESIGN_SPEC R5 rule 2, steps 2–3). */
+private class TodayLadder(val doneToday: List<DeskTask>, val tomorrowNext: (DeskHeroDay) -> DeskTask?)
 
 private fun listTileContent(
     p: DeskPlacement,
@@ -524,10 +543,12 @@ fun weekAheadTile(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone):
         }
         // Stable: equal instants keep the pending stream's order (list order, then item order).
         .sortedBy { it.dueAtMillis }
-    val perDay = window.groupingBy { it.epochDay }.eachCount()
+    // Each dot carries its item's list (R5 Week: dots in list colours), in due order, from the same window.
+    val perDay = window.groupBy({ it.epochDay }, { it.task.checklistId })
     val days = (0 until WEEK_DAYS).map { offset ->
         val day = today + offset
-        DeskWeekDay(epochDay = day, isToday = offset == 0, dots = (perDay[day] ?: 0).coerceAtMost(WEEK_DOTS_CAP))
+        val listIds = perDay[day].orEmpty().take(WEEK_DOTS_CAP)
+        DeskWeekDay(epochDay = day, isToday = offset == 0, dots = listIds.size, dotListIds = listIds)
     }
     val agenda = window.take(WEEK_AGENDA_CAP)
     return DeskTileData.WeekAhead(days = days, agenda = agenda, agendaOverflowCount = window.size - agenda.size)

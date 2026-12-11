@@ -31,6 +31,19 @@
     - Own item: "Return library books", reminder tomorrow at 9:00 AM.
     - Starter lists from her picks: Groceries 0/8 and Exam prep 0/6 (Make a study schedule +5).
 
+## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
+
+Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles only; the palette and white tiles of R4 stay.
+- Every tile has the icon plate, except Quick capture and Week.
+- Content is top-aligned.
+- Spare height fills with a ladder of real rows.
+- Row height grows with the grid row.
+- Titles wrap to 2 lines before they ellipsize.
+- When space runs out, elements give way in one fixed order.
+- An action slot appears in empty and all-done states.
+- Week dots take list colours.
+- Projects Large gets bars.
+
 ## R4 — colour and readability refresh (owner-approved 2026-12-07) — OVERRIDES §2 and §3 where they conflict
 
 **Why.** The owner reviewed milestone B on the device: "everything blends into one mass and is unreadable", and the desk lost the life of the Claude mockup. Root cause: the R2/R3 pass "remove the AI feel" stripped all colour together with the glows. §2 made every icon `onSurfaceVariant`, every selection and progress fill blue, and allowed no tinted plates or coloured chips. The goal of R4 is not "one colour per widget". It refreshes the whole desk with coloured accents **inside** the tiles and fixes the hierarchy.

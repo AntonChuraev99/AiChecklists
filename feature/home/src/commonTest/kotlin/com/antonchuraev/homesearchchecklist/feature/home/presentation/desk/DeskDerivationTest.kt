@@ -595,7 +595,147 @@ class DeskDerivationTest {
 
         val data = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data)
         assertEquals(1, data.projectCount)
-        assertEquals(listOf(DeskProjectSummary(5, "Trip", 1)), data.top)
+        assertEquals(listOf(DeskProjectSummary(5, "Trip", 1, total = 2)), data.top)
+    }
+
+    // ── R5 contract: ladder fillers, dot lists, project progress (2026-12-11) ──
+
+    @Test
+    fun todayDoneToday_everyItemDoneToday_mostRecentFirst_recentlyDoneIsItsHead() {
+        val early = DeskTask(item("early", null).withChecked(true, at(7, 0)), checklistId = 1, listTitle = INBOX, fillId = INBOX_FILL_ID)
+        val recent = DeskTask(item("recent", null).withChecked(true, at(9, 40)), checklistId = 5, listTitle = "Trip", fillId = 50)
+
+        val view = build(
+            items = listOf(item("a", at(12, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)),
+            now = at(10, 0),
+            completed = listOf(early, recent),
+        )
+
+        val today = view.today()
+        assertEquals(listOf("recent", "early"), today.doneToday.map { it.item.text })
+        assertEquals(today.doneToday.first(), today.recentlyDone, "the 1-hour row is the ladder's first done row, not a second copy")
+        assertEquals(2, today.done, "the ladder and the counter read the same stream")
+    }
+
+    @Test
+    fun todayDoneToday_cappedAtTheContractCap() {
+        val completed = (0 until DESK_DONE_TODAY_CAP + 3).map {
+            DeskTask(item("d$it", null).withChecked(true, at(8, it)), checklistId = 1, listTitle = INBOX, fillId = INBOX_FILL_ID)
+        }
+
+        val view = build(placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)), now = at(10, 0), completed = completed)
+
+        assertEquals(DESK_DONE_TODAY_CAP, view.today().doneToday.size)
+        assertEquals("d${DESK_DONE_TODAY_CAP + 2}", view.today().doneToday.first().item.text)
+    }
+
+    @Test
+    fun todayTomorrowNext_isTomorrowsFirstPending_withoutAReminderTile() {
+        val view = build(
+            items = listOf(item("a", at(12, 0)), item("t late", tomorrowAt(11, 0)), item("t early", tomorrowAt(9, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)),
+            now = at(10, 0),
+        )
+
+        assertEquals("t early", view.today().tomorrowNext?.item?.text)
+    }
+
+    /** §3.1 de-dup: the Next-reminder tile shows tomorrow's first item, so the Tomorrow row takes the next one. */
+    @Test
+    fun todayTomorrowNext_skipsTheItemTheReminderTileShows() {
+        val view = build(
+            items = listOf(item("a", at(12, 0)), item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(11, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        assertEquals("t1", view.reminder()?.task?.item?.text)
+        assertEquals("t2", view.today().tomorrowNext?.item?.text)
+    }
+
+    @Test
+    fun todayTomorrowNext_onlyItemShownByReminder_isNull() {
+        val view = build(
+            items = listOf(item("a", at(12, 0)), item("t1", tomorrowAt(9, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        assertEquals("t1", view.reminder()?.task?.item?.text)
+        assertNull(view.today().tomorrowNext, "t1 is on Home once — in the reminder tile")
+    }
+
+    /** Evening rule (§1.4): the hero IS tomorrow, its items are the rows — no extra Tomorrow row. */
+    @Test
+    fun todayTomorrowNext_isNull_onATomorrowHero() {
+        val view = build(
+            items = listOf(item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(11, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large)),
+            now = at(21, 0),
+        )
+
+        assertEquals(DeskHeroDay.Tomorrow, view.today().heroDay)
+        assertNull(view.today().tomorrowNext)
+    }
+
+    @Test
+    fun weekDots_carryTheirListIds_inDueOrder_cappedAtThree() {
+        val trip = list(5, "Trip", listOf(item("trip 8", tomorrowAt(8, 0)), item("trip 12", tomorrowAt(12, 0))))
+        val inboxList = inbox(listOf(item("in 9", tomorrowAt(9, 0)), item("in 13", tomorrowAt(13, 0)), item("in today", at(15, 0))))
+
+        val data = weekAheadTile(pendingTasks(listOf(inboxList, trip), INBOX), at(10, 0), ZONE)
+
+        assertEquals(listOf(1L), data.days[0].dotListIds)
+        assertEquals(listOf(5L, 1L, 5L), data.days[1].dotListIds, "8:00 Trip, 9:00 Inbox, 12:00 Trip; 13:00 is past the cap")
+        data.days.forEach { assertEquals(it.dots, it.dotListIds.size) }
+        assertEquals(emptyList(), data.days[2].dotListIds)
+    }
+
+    /**
+     * Gate Sp1: a project with NO default fill yet (freshly synced) counts every template leaf as open —
+     * the Projects screen's `toProjectRow` rule — not 0, so it ranks by those open items (most open first).
+     */
+    @Test
+    fun projects_withoutDefaultFill_countTemplateLeavesAsOpen_andRankByThem() {
+        val folder = ChecklistItem(text = "Docs", type = ChecklistNodeType.FOLDER)
+        val tripTemplate = listOf(folder) + (1..5).map { ChecklistItem(text = "leaf $it") }
+        val trip = DeskListData(Checklist(id = 5, name = "Trip", items = tripTemplate, updatedAt = 1), defaultFill = null)
+        val home = list(6, "Home", listOf(item("h1", null), item("h2", null), item("h3", null)), updatedAt = 9)
+
+        val view = build(lists = listOf(inbox(emptyList()), home, trip), placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Large)), now = at(10, 0))
+
+        val top = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data).top
+        assertEquals(listOf("Trip", "Home"), top.map { it.name }, "5 open beats 3 open, though Home was touched later")
+        val tripSummary = top.first()
+        assertEquals(5, tripSummary.openCount, "no fill = nothing ticked; the folder row is not a task")
+        assertEquals(5, tripSummary.total)
+        assertEquals(0, tripSummary.done)
+    }
+
+    @Test
+    fun projects_carryDoneAndTotal_byTheProjectsScreenRule() {
+        val folder = ChecklistItem(text = "Folder", type = ChecklistNodeType.FOLDER)
+        val tripChecklist = Checklist(id = 5, name = "Trip", items = listOf(folder))
+        val trip = DeskListData(
+            tripChecklist,
+            ChecklistFill(
+                id = 50, checklistId = 5, name = "default", isDefault = true,
+                items = listOf(
+                    ChecklistFillItem(text = "Folder", checked = false, templateItemId = folder.id),
+                    item("a", null).withChecked(true, at(9, 0)),
+                    item("b", null).withChecked(true, at(9, 5)),
+                    item("c", null),
+                ),
+            ),
+        )
+
+        val view = build(lists = listOf(inbox(emptyList()), trip), placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Large)), now = at(10, 0))
+
+        val top = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data).top.single()
+        assertEquals(3, top.total, "the folder mirror row is not a task")
+        assertEquals(2, top.done)
+        assertEquals(1, top.openCount)
     }
 
     /**

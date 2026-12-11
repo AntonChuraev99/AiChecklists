@@ -171,7 +171,11 @@ internal object DeskFixtures {
             val due = LocalDateTime(Day.plus(s.offset, DateTimeUnit.DAY), LocalTime(s.hour, s.minute)).toInstant(Tz).toEpochMilliseconds()
             DeskWeekAgendaRow(task(s.text, s.list, due).copy(fillId = 500L), TodayEpochDay + s.offset, due)
         }
-        val days = (0..6).map { i -> DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = specs.count { it.offset == i }.coerceAtMost(3)) }
+        // Each dot's list, as weekAheadTile derives it (the same items, due order, at most 3 a day).
+        val days = (0..6).map { i ->
+            val listIds = rows.filter { it.epochDay == TodayEpochDay + i }.map { it.task.checklistId }.take(3)
+            DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = listIds.size, dotListIds = listIds)
+        }
         val agenda = rows.take(6)
         return DeskTileData.WeekAhead(days, agenda, agendaOverflowCount = rows.size - agenda.size)
     }
@@ -190,7 +194,7 @@ internal object DeskFixtures {
         ProjectsId to DeskTileContent.Ready(
             DeskTileData.Projects(
                 3,
-                listOf(DeskProjectSummary(40L, "Apartment move", 7), DeskProjectSummary(41L, "Garden", 2), DeskProjectSummary(42L, "Wedding", 11)),
+                listOf(DeskProjectSummary(40L, "Apartment move", 7, total = 12), DeskProjectSummary(41L, "Garden", 2, total = 8), DeskProjectSummary(42L, "Wedding", 11, total = 14)),
             ),
         ),
         CaptureId to DeskTileContent.Ready(DeskTileData.QuickCapture),

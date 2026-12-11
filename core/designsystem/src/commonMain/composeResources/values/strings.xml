@@ -2286,6 +2286,13 @@
     <string name="desk_week_more">%1$d more this week</string>
     <string name="desk_week_empty">Nothing planned this week</string>
     <string name="desk_week_add">Add a task</string>
+    <!-- R5 tile action slots and ladder rows -->
+    <string name="desk_action_add">Add</string>
+    <string name="desk_action_new">New</string>
+    <string name="desk_action_new_round">New round</string>
+    <string name="desk_checklist_new_round_a11y">Start a new round of %1$s</string>
+    <string name="desk_row_tomorrow">Tomorrow</string>
+    <string name="desk_left">%1$d left</string>
     <string name="desk_week_open_day_a11y">Open %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
         <item quantity="one">%1$d item</item>
