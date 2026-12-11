@@ -18,18 +18,19 @@ fun isWithinFreeLimit(isPremium: Boolean, currentCount: Int, freeLimit: Int): Bo
     isPremium || currentCount < freeLimit
 
 // ── Remote Config reads: one function per key, so the key/default pair is written once ──────────
+// Public so the web facade in `:shared` reads the same key/default pairs as the screens and gates.
 
-internal fun RemoteConfigProvider.freeChecklistLimit(): Int =
+fun RemoteConfigProvider.freeChecklistLimit(): Int =
     getLong(RemoteConfigKeys.MAX_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_CHECKLISTS_FREE).toInt()
 
-internal fun RemoteConfigProvider.freeFillLimit(): Int =
+fun RemoteConfigProvider.freeFillLimit(): Int =
     getLong(RemoteConfigKeys.MAX_FILLS_FREE, RemoteConfigDefaults.MAX_FILLS_FREE).toInt()
 
-internal fun RemoteConfigProvider.freeWeeklyChecklistLimit(): Int =
+fun RemoteConfigProvider.freeWeeklyChecklistLimit(): Int =
     getLong(RemoteConfigKeys.MAX_WEEKLY_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_WEEKLY_CHECKLISTS_FREE).toInt()
 
-internal fun RemoteConfigProvider.freeRecurringReminderLimit(): Int =
+fun RemoteConfigProvider.freeRecurringReminderLimit(): Int =
     getLong(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE, RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE).toInt()
 
-internal fun RemoteConfigProvider.freeAttachmentLimitPerItem(): Int =
+fun RemoteConfigProvider.freeAttachmentLimitPerItem(): Int =
     getLong(RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE, RemoteConfigDefaults.MAX_ATTACHMENTS_PER_ITEM_FREE).toInt()

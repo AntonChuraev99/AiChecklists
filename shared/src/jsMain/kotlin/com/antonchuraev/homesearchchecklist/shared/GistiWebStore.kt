@@ -19,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigPr
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatSurface
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCreditCost
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionController
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionEvent
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
@@ -38,6 +39,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.FillLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.RecurringReminderLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeAttachmentLimitPerItem
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeChecklistLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeFillLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeRecurringReminderLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeWeeklyChecklistLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionKind
@@ -163,6 +171,8 @@ class GistiWebStore(
     private val session: SessionCoordinator = koin.get()
     private val boot: BootUseCase = koin.get()
     private val checklistGate: ChecklistLimitGate = koin.get()
+    private val fillGate: FillLimitGate = koin.get()
+    private val recurringGate: RecurringReminderLimitGate = koin.get()
     private val remoteConfigProvider: RemoteConfigProvider = koin.get()
     private val userData: UserDataRepository = koin.get()
     private val creditsConfig: CreditsConfigProvider = koin.get()
@@ -273,11 +283,11 @@ class GistiWebStore(
     fun subscribeLimits(onNext: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
         stream(combine(creditsConfig.config, actionCost.actionCost, remoteConfigVersion) { config, cost, _ ->
             buildJsonObject {
-                put("maxChecklistsFree", rcInt(RemoteConfigKeys.MAX_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_CHECKLISTS_FREE))
-                put("maxFillsPerChecklistFree", rcInt(RemoteConfigKeys.MAX_FILLS_FREE, RemoteConfigDefaults.MAX_FILLS_FREE))
-                put("maxRecurringRemindersFree", rcInt(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE, RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE))
-                put("maxWeeklyChecklistsFree", rcInt(RemoteConfigKeys.MAX_WEEKLY_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_WEEKLY_CHECKLISTS_FREE))
-                put("maxAttachmentsPerItemFree", rcInt(RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE, RemoteConfigDefaults.MAX_ATTACHMENTS_PER_ITEM_FREE))
+                put("maxChecklistsFree", remoteConfigProvider.freeChecklistLimit())
+                put("maxFillsPerChecklistFree", remoteConfigProvider.freeFillLimit())
+                put("maxRecurringRemindersFree", remoteConfigProvider.freeRecurringReminderLimit())
+                put("maxWeeklyChecklistsFree", remoteConfigProvider.freeWeeklyChecklistLimit())
+                put("maxAttachmentsPerItemFree", remoteConfigProvider.freeAttachmentLimitPerItem())
                 put("maxItemsPerChecklist", maxItemsPerChecklist())
                 // No daily request limit exists any more (credits are the only gate, 2026-11-26).
                 put("aiDailyLimitFree", 0)
@@ -286,8 +296,8 @@ class GistiWebStore(
                     buildJsonObject {
                         // Server credits config; 0 only until it has loaded (the UI reads it per action).
                         put("createFromSource", cost ?: config?.actionCost ?: 0)
-                        put("chatClassify", CHAT_CLASSIFY_COST)
-                        put("chatAgentTurn", CHAT_AGENT_TURN_COST)
+                        put("chatClassify", ChatCreditCost.CLASSIFY)
+                        put("chatAgentTurn", ChatCreditCost.AGENT_TURN)
                     },
                 )
                 // `initial_credits` and the Telegram Stars price are not exposed by CreditsConfig yet.
@@ -410,8 +420,7 @@ class GistiWebStore(
     fun createFill(checklistId: Double, name: String): Promise<String> = mutation {
         val checklist = checklistOrThrow(checklistId.toLong())
         val count = repository.getFillCountByChecklistId(checklist.id)
-        val limit = rcInt(RemoteConfigKeys.MAX_FILLS_FREE, RemoteConfigDefaults.MAX_FILLS_FREE)
-        if (!isPremium() && count >= limit) return@mutation limitJson("free_fill_limit", limit)
+        if (!fillGate.canCreate(isPremium(), count)) return@mutation limitJson("free_fill_limit", fillGate.freeLimit())
         val fill = ChecklistFill(
             checklistId = checklist.id,
             name = name.trim(),
@@ -461,9 +470,8 @@ class GistiWebStore(
         if ("repeatRule" in patch || "reminderAt" in patch) {
             val rule = if ("repeatRule" in patch) parseRepeatRule(patch["repeatRule"]) else item.repeatRule
             val reminderAt = if ("reminderAt" in patch) patch["reminderAt"]?.jsonPrimitive?.longOrNull else item.reminderAt
-            if (rule != null && item.repeatRule == null && !isPremium()) {
-                val limit = rcInt(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE, RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE)
-                if (countRecurring() >= limit) return@mutation limitJson("free_recurring_reminder_limit", limit)
+            if (rule != null && item.repeatRule == null && !recurringGate.canCreate(isPremium()) { countRecurring() }) {
+                return@mutation limitJson("free_recurring_reminder_limit", recurringGate.freeLimit())
             }
             val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
             item = reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
@@ -934,9 +942,8 @@ class GistiWebStore(
 
     private fun isPremium(): Boolean = session.session.value.isPremium
 
-    private fun rcInt(key: String, default: Long): Int = remoteConfigProvider.getLong(key, default).toInt()
-
-    private fun maxItemsPerChecklist(): Int = rcInt(RemoteConfigKeys.MAX_CHECKLIST_ITEMS, RemoteConfigDefaults.MAX_CHECKLIST_ITEMS)
+    private fun maxItemsPerChecklist(): Int =
+        remoteConfigProvider.getLong(RemoteConfigKeys.MAX_CHECKLIST_ITEMS, RemoteConfigDefaults.MAX_CHECKLIST_ITEMS).toInt()
 
     private fun undoToken(action: suspend () -> Unit): JsonObject {
         undoCounter += 1
@@ -1009,10 +1016,6 @@ class GistiWebStore(
         const val REFUSAL_GRACE_MS = 300L
         const val CLEAR_CHAT_TIMEOUT_MS = 5_000L
         const val MAX_UNDO_TOKENS = 20
-
-        // ChatSessionController.creditsForLayer: Layer 2 = 1, Layer 3 = 3.
-        const val CHAT_CLASSIFY_COST = 1
-        const val CHAT_AGENT_TURN_COST = 3
 
         /** Upload ceiling shown on `file_too_large` (the analyze CF rejects bigger bodies with 413). */
         const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024

@@ -4,7 +4,9 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.billing.BillingPlatformPreCheck
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.FillLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.RecurringReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProviderImpl
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
@@ -84,4 +86,6 @@ val paywallDataModule = module {
     factory { ChecklistLimitGate(get(), get()) }
     factory { AttachmentLimitGate(get()) }
     factory { OneShotReminderLimitGate(get()) }
+    factory { FillLimitGate(get()) }
+    factory { RecurringReminderLimitGate(get()) }
 }

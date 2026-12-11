@@ -73,8 +73,8 @@ Design decisions (owner, 2026-11-18):
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
-| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; `master` merged and web scaffold (3.3, React side on the mock store) done 2026-12-11; next 3.2 |
-| 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; `master` merged and web scaffold (3.3, React side on the mock store) done 2026-12-11; 3.2a–d, 3.3a–b, 3.4 W1/W2 done 2026-12-11 |
+| 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | hosting switched in the branch 2026-12-11 (preview build); wasm removal in a follow-up PR |
 
 ## Phase 2 — answers
 
@@ -178,17 +178,15 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Branch state (paused by the owner, 2026-12-11 15:43 local).** Last commit: merge of `master` `8df9268f` (local, not pushed). Everything after it is **uncommitted** in the worktree (~100 paths):
-- Verified green (3822 host tests, Android / wasm / `:shared` js builds): 3.2a limit gates, 3.2b `ReminderCoordinator`, 3.2c `BootUseCase` + `SessionCoordinator` (Iterations below).
-- Verified green (typecheck, 80 Vitest, build, 94 Playwright): 3.4 W1 web screens + `strings_web.xml`.
-- Doc-only: DESIGN_SPEC §6.6 Upgrade (design-expert).
-- **Stopped mid-work, unverified:** 3.2d (feature-expert, shared chat controller + typed previews) — touched `feature/aichat/api/.../ChatChoice.kt`, `feature/aichat/impl/.../{AiChoiceResponse,ChatScreenContract,ChatViewModel,ToolCallPreviewRenderer}.kt`, new `PendingChoice.kt`, `ResChatCopy.kt` and new files under `feature/aichat/data`; it stopped before compiling `feature/aichat/impl`. 3.4 W2 (react-ui-expert) — new `telegramLink.ts` + test, `UpgradeDialog.tsx` deleted, probably `contract.ts` / mock edits; it stopped while starting the ⌘K palette.
+**Branch state (2026-12-11 evening).** Everything is committed and pushed (`ed77fab9` feat + merge of `master` `85affb9d`); the Cloudflare preview build of the branch runs the new `.cloudflare/build.sh`. Steps 3.2a–d, 3.3a, 3.3b, 3.4 W1/W2 and the hosting switch (3.3c without the wasm removal) are done — see Iterations. The React app runs on the Kotlin store by default and was checked live on :9090 against Firebase and the Cloud Functions.
 
-**Owner decisions (2026-12-11):** finish everything in this session so the site is ready to publish; the wasm web app has no users and may be switched off and dropped; Cloudflare builds and deploys the new app (rewrite `.cloudflare/build.sh` + `wrangler.jsonc` `assets.directory` in the branch — both Workers Builds triggers already run that script, no dashboard change). Still valid from 2026-11-18: Claude drives the smoke on the emulator `Pixel_9`; the branch may be pushed for a preview; merge into `master` = production web deploy, done after the gate.
+**Owner decisions (2026-12-11):** finish in this session so the site is ready to publish; the wasm web app has no users and may be switched off and dropped; Cloudflare builds and deploys the new app (both Workers Builds triggers run `.cloudflare/build.sh` — no dashboard change). Claude drives the smoke on the emulator `Pixel_9`; merge into `master` = production web deploy, done after `/task-gate` and the owner's confirmation.
 
-**Resume order:** (1) re-run 3.2d with a fresh feature-expert, starting from the WIP diff (finish, compile, tests) — or revert the aichat WIP and redo; (2) re-run W2 the same way (scope: chat in `ChatSlot`, ⌘K, Today, Calendar, Projects, Templates, Updates, Settings, sign-in, Upgrade per §6.6, contract additions: Telegram link API, `?tg_link=`, `refreshPlan`, `premiumDailyCreditsCap`, Upgrade `source`, wider `SignInFailure`); W2 and the Kotlin track run in parallel (disjoint files), Kotlin steps one at a time (one Gradle); (3) 3.3a `js` targets + actuals + stubs (`feature:paywall:data`, `feature:user`, `core:datastore:api`, `core:remoteconfig:api`; no-op `ChecklistReminderScheduler`, `js` `PaywallRepository` stub, `getPlatformName()`); (4) 3.3b Firebase ports (TS from `init.js.template`) + `@JsExport` facade implementing `GistiStore` + `KotlinGistiStore` adapter; (5) 3.3c cutover: `build.sh` (JDK 17 in CI — check it builds Kotlin 2.5), `wrangler.jsonc` → `web/dist`, move `_headers` (COOP) to `web/public`, `FIREBASE_WEB_*` → Vite env, drop the `wasmJs` target and the Compose web code; (6) push → Cloudflare preview signs in and lists real data; emulator smoke of 3.2 (scenarios in the 3.2a–c reports); `/task-gate` full. Move the 11 `web_*` keys from `strings.xml` to `strings_web.xml` once 3.2d no longer edits `strings.xml`.
+**Left after the cutover merge:** (1) a separate PR that removes the `wasmJs` target and the Compose web code (kept in this MR so a rollback is one revert of `build.sh` + `wrangler.jsonc`), plus the dead `/composeResources/` branch and the "Compose/Skiko canvas" wording in `src/redirect.js`, and the 11 legacy `web_*` keys moved from `strings.xml` to `strings_web.xml`; (2) a real Google sign-in on the production origin (auth proxy `/__/auth/*`), a successful AI turn and a Telegram link — need a person; (3) web gaps from 3.3b (attachments, several photos, link `focus`, repeat expansion in Calendar); (4) emulator smoke of the 3.2 changes on Android (the emulator was closed for low memory — ask before restarting it); (5) `strings_web.xml` exists only in `values/` — the web-only strings show in English on the RU and HI interface until `values-ru` / `values-hi` copies exist; (6) Google sign-in on the `*.workers.dev` preview host is not expected to work (not a Firebase authorized domain) — verify sign-in on `app.gisti-ai.com` after the merge.
 
-**Open owner questions:** (a) the recurring-reminder sheet of a new item is gated by the one-shot count (3.2a, kept); (b) Upgrade Q1–Q4 taken at the designer's recommendation; the official Play badge needs the owner to accept the partner-hub terms; (c) `login_*` funnel only from the home path (3.2c, kept).
+**Open owner questions:** (a) the recurring-reminder sheet of a new item is gated by the one-shot count (3.2a, kept); (b) Upgrade Q1–Q4 taken at the designer's recommendation; the official Play badge needs the owner to accept the partner-hub terms; (c) `login_*` events only from the home path (3.2c, kept); (d) `web/e2e/scaffold.spec.ts:18` expects the legacy gallery link to stay on the template page, the app now creates the list and opens `/p/<id>` — the new expectation needs the owner's word; (e) template icons show the first letter, not the real icon; (f) the one-shot reminder ceiling is a constant (`OneShotReminderLimitGate.FREE_ACTIVE_REMINDERS`) — no Remote Config key exists, adding one is a product call; (g) recurring reminders are counted three ways: Android detail / Create count checklist-level schedules, the Inbox / Today dock counts `countActiveReminders()`, the web counts checklist- and task-level repeats — one counter for all three needs a decision on what "a recurring reminder" means. <!-- docs-leak-scan: reviewed — line numbers and question ids, no metrics -->
+
+
 
 Open inputs from 3.1b:
 - On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
@@ -413,6 +411,18 @@ Open inputs from 3.1b:
   does not expand repeats. Console: anonymous `observeUserDoc` permission denied, the
   `AMPLITUDE_DEBUG_KEY` is rejected by Amplitude. Not verified: a real Google sign-in, a
   successful AI turn, Telegram link, the production auth proxy.
+- 2026-12-11 — hosting switch (wasmjs-expert): `.cloudflare/build.sh` builds the `:shared` js
+  library and the Vite app (`FIREBASE_WEB_*` / `AMPLITUDE_KEY` → `VITE_*`), `wrangler.jsonc`
+  serves `./web/dist`, `web/public/_headers` carries COOP and the cache rules; the worker
+  (`src/redirect.js`, auth proxy, App Links, 301s) is unchanged. Pushed: the Cloudflare preview
+  build of the branch passed in about 4 minutes; on the preview the app boots on the Kotlin
+  store, a task added in Inbox survives a reload, templates load, a deep link returns the SPA
+  shell with COOP, `assetlinks.json` is served.
+- 2026-12-11 — `/task-gate` full, diff review (Standards + Spec): Spec clean; Standards found a
+  copied free-tier gate in the facade, screen-named log tags in the shared session classes and
+  the chat credit costs mirrored in the facade. Fixed by wasmjs-expert: `FillLimitGate` and
+  `RecurringReminderLimitGate` over public `FreeTierLimit` readers (8 tests pinning two config
+  values), tags `Session` / `Boot`, one `ChatCreditCost`. 3912 host tests green.
 - 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
   smoke itself; the branch may be pushed for a preview deploy.
 - 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,

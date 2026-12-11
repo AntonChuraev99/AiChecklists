@@ -252,8 +252,7 @@ class SessionCoordinatorImpl(
     )
 
     private companion object {
-        // Kept from the screen this logic came from, so existing log searches still match.
-        const val TAG = "MainScreenViewModel"
+        const val TAG = "Session"
         const val SESSION_STOP_TIMEOUT_MS = 5_000L
     }
 }

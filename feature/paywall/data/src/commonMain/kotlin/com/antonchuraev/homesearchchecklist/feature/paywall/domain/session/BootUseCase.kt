@@ -255,8 +255,7 @@ class BootUseCase(
     }
 
     private companion object {
-        // Log tag kept from the pre-extraction class so existing log searches still match.
-        const val TAG = "SplashViewModel"
+        const val TAG = "Boot"
 
         // A failure faster than this is treated as transient, not the SDK fetch timeout (offline):
         // only fast failures are retried, so an offline first launch is never multi-waited.

@@ -692,11 +692,11 @@ class ChatSessionController(
         latchRefusal()
     }
 
-    /** Maps a routing layer to its credit cost (Layer 1 = 0, Layer 2 = 1, Layer 3 = 3). */
+    /** Maps a routing layer to its credit cost ([ChatCreditCost]). */
     private fun creditsForLayer(layer: RoutingLayer?): Int? = when (layer) {
-        RoutingLayer.Local -> 0
-        RoutingLayer.Classifier -> 1
-        RoutingLayer.FullChat -> 3
+        RoutingLayer.Local -> ChatCreditCost.LOCAL
+        RoutingLayer.Classifier -> ChatCreditCost.CLASSIFY
+        RoutingLayer.FullChat -> ChatCreditCost.AGENT_TURN
         null -> null
     }
 
@@ -872,8 +872,8 @@ class ChatSessionController(
                     // alone (until 2026-07-16) this row claimed 1 credit and made the chat's own
                     // history disagree with the wallet. Must stay ahead of the Classifier branch.
                     classification.intent is ChatIntent.InsufficientCredits -> 0
-                    // Layer 2: a successful classify_chat_intent costs 1 credit.
-                    classification.layer == RoutingLayer.Classifier -> 1
+                    // Layer 2: a successful classify_chat_intent is billed.
+                    classification.layer == RoutingLayer.Classifier -> ChatCreditCost.CLASSIFY
                     // Layer 1 (local, parked) is free; unknown → 0.
                     else -> 0
                 }

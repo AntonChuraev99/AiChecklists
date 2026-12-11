@@ -108,6 +108,76 @@ class OneShotLimitGatesTest {
         assertFalse(AttachmentLimitGate.allows(null, fallback))
     }
 
+    // ── FillLimitGate ────────────────────────────────────────────────────────
+
+    private fun fillGate(served: Long) = FillLimitGate(
+        ServedRemoteConfig(mapOf(RemoteConfigKeys.MAX_FILLS_FREE to served)),
+    )
+
+    @Test
+    fun fill_freeUnderServedCeiling_canCreate() {
+        assertTrue(fillGate(served = 5).canCreate(isPremium = false, currentCount = 4))
+        assertTrue(fillGate(served = 7).canCreate(isPremium = false, currentCount = 6))
+    }
+
+    @Test
+    fun fill_freeAtServedCeiling_cannotCreate() {
+        assertFalse(fillGate(served = 5).canCreate(isPremium = false, currentCount = 5))
+        assertFalse(fillGate(served = 7).canCreate(isPremium = false, currentCount = 7))
+    }
+
+    /** Five fills: closed under a served 5, still open under a served 7 — the ceiling MOVES with RC. */
+    @Test
+    fun fill_sameCount_followsTheServedValue() {
+        assertFalse(fillGate(served = 5).canCreate(isPremium = false, currentCount = 5))
+        assertTrue(fillGate(served = 7).canCreate(isPremium = false, currentCount = 5))
+        assertEquals(5, fillGate(served = 5).freeLimit())
+        assertEquals(7, fillGate(served = 7).freeLimit())
+    }
+
+    @Test
+    fun fill_premium_canAlwaysCreate_andDoesNotReadTheCeiling() {
+        val rc = ServedRemoteConfig(emptyMap())
+        assertTrue(FillLimitGate(rc).canCreate(isPremium = true, currentCount = 500))
+        assertTrue(rc.reads.isEmpty(), "premium short-circuits before Remote Config is read")
+    }
+
+    // ── RecurringReminderLimitGate ───────────────────────────────────────────
+
+    private fun recurringGate(served: Long) = RecurringReminderLimitGate(
+        ServedRemoteConfig(mapOf(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE to served)),
+    )
+
+    @Test
+    fun recurring_freeUnderServedCeiling_canCreate() = runTest {
+        assertTrue(recurringGate(served = 5).canCreate(isPremium = false) { 4 })
+        assertTrue(recurringGate(served = 7).canCreate(isPremium = false) { 6 })
+    }
+
+    @Test
+    fun recurring_freeAtServedCeiling_cannotCreate() = runTest {
+        assertFalse(recurringGate(served = 5).canCreate(isPremium = false) { 5 })
+        assertFalse(recurringGate(served = 7).canCreate(isPremium = false) { 7 })
+    }
+
+    /** Five schedules: closed under a served 5, still open under a served 7. */
+    @Test
+    fun recurring_sameCount_followsTheServedValue() = runTest {
+        assertFalse(recurringGate(served = 5).canCreate(isPremium = false) { 5 })
+        assertTrue(recurringGate(served = 7).canCreate(isPremium = false) { 5 })
+        assertEquals(5, recurringGate(served = 5).freeLimit())
+        assertEquals(7, recurringGate(served = 7).freeLimit())
+    }
+
+    @Test
+    fun recurring_premium_canAlwaysCreate_andReadsNeitherCountNorCeiling() = runTest {
+        val rc = ServedRemoteConfig(emptyMap())
+        var counted = 0
+        assertTrue(RecurringReminderLimitGate(rc).canCreate(isPremium = true) { counted++; 500 })
+        assertEquals(0, counted, "premium short-circuits before the count is read")
+        assertTrue(rc.reads.isEmpty(), "premium short-circuits before Remote Config is read")
+    }
+
     // ── OneShotReminderLimitGate ─────────────────────────────────────────────
 
     @Test
