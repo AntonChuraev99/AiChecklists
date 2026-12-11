@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.di
 import com.antonchuraev.homesearchchecklist.AppViewModel
 import com.antonchuraev.homesearchchecklist.csat.CsatManager
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
+import com.antonchuraev.homesearchchecklist.csat.MilestoneReviewTrigger
 import com.antonchuraev.homesearchchecklist.core.common.impl.di.commonCoreModule
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
@@ -74,6 +75,8 @@ val appModule = module {
     // stays free of any DataStore dependency (same boundary as FirestoreSyncDataSource).
     single<InitialUploadGate> { InitialUploadGateImpl(get<AppDatastore>()) }
     single { CsatManager(get()) }
+    // Milestone review prompts (first item / AI answer / voice call) — observed by CsatViewModel.
+    single { MilestoneReviewTrigger(get()) }
     // Real-time listener on users/{userId} so AI credits / premium stay live and
     // shared across web/Android (server deducts credits per AI call; without this
     // each device only saw its own cached balance). Started from App.kt.
@@ -90,7 +93,7 @@ val appModule = module {
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }
     // CsatViewModel as singleton — accessed from App.kt and DebugScreen
-    single { CsatViewModel(get(), get()) }
+    single { CsatViewModel(get(), get(), get()) }
 }
 
 expect fun platformModule(): Module

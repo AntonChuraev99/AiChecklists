@@ -714,6 +714,14 @@ class ChatViewModel(
                 // keeps the last good value and is logged inside the provider.
                 creditsConfigProvider?.let { provider -> viewModelScope.launch { provider.refresh() } }
             }
+
+            is ChatScreenIntent.OnChatClosed -> {
+                analytics.event(
+                    name = AnalyticsEvents.Chat.CLOSED,
+                    params = mapOf(AnalyticsParams.SOURCE to intent.source),
+                )
+                logger.debug(TAG, "chat closed: source=${intent.source}")
+            }
         }
     }
 
