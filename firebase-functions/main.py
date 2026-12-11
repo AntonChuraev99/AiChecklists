@@ -4510,8 +4510,10 @@ def chat_agent(request: Request):
 # moves with the model. Source: Vertex AI model-versions table + the 3.8 Live model page.
 VOICE_LIVE_DEFAULT_MODEL = "gemini-3.8-live"
 VOICE_LIVE_DEFAULT_LOCATION = "us-central1"
+# Allowlist, not a pattern (mirrors MODEL_OVERRIDE_ALLOWLIST): a typo or a retired model in
+# Firestore must not silently send every Live call into the cascade fallback. New model = a deploy.
+VOICE_LIVE_MODEL_ALLOWLIST = frozenset({VOICE_LIVE_DEFAULT_MODEL})
 # Config strings the client feeds straight into the Live SDK: an id-shaped value or the default.
-_VOICE_LIVE_MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 _VOICE_LIVE_LOCATION_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 _VOICE_LIVE_VOICE_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
@@ -4520,8 +4522,10 @@ def _voice_live_config(raw: dict) -> dict:
     """Live flag + model / location / voice from the remote_config/current dict.
 
     The flag defaults OFF and only an explicit truthy value turns it on (the inverse of the
-    kill switch, which defaults on). A malformed model / location falls back to the default and
-    a malformed voice to none — each with a warning, never an error.
+    kill switch, which defaults on). The model must be in VOICE_LIVE_MODEL_ALLOWLIST — anything
+    else (unknown, malformed, non-string) falls back to VOICE_LIVE_DEFAULT_MODEL. A malformed
+    location falls back to the default and a malformed voice to none — each with a warning,
+    never an error.
     """
     flag = raw.get("voice_live_enabled", False)
     if not isinstance(flag, bool):
@@ -4537,9 +4541,21 @@ def _voice_live_config(raw: dict) -> dict:
         logger.warning("voice: remote_config %s is malformed — using the default", key)
         return default
 
+    def pick_model():
+        value = raw.get("voice_live_model")
+        if value is None:
+            return VOICE_LIVE_DEFAULT_MODEL
+        value = value.strip() if isinstance(value, str) else ""
+        # Module global read at call time, so a test can monkeypatch the allowlist.
+        if value in VOICE_LIVE_MODEL_ALLOWLIST:
+            return value
+        logger.warning("voice: remote_config voice_live_model %r is not in the allowlist — "
+                       "using the default", value[:80])
+        return VOICE_LIVE_DEFAULT_MODEL
+
     return {
         "live_enabled": flag,
-        "live_model": pick("voice_live_model", _VOICE_LIVE_MODEL_RE, VOICE_LIVE_DEFAULT_MODEL),
+        "live_model": pick_model(),
         "live_location": pick("voice_live_location", _VOICE_LIVE_LOCATION_RE,
                               VOICE_LIVE_DEFAULT_LOCATION),
         "live_voice": pick("voice_live_voice", _VOICE_LIVE_VOICE_RE, None),

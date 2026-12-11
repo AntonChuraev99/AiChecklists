@@ -726,7 +726,10 @@ def test_live_tools_are_derived_from_the_chat_agent_declarations(main):
     json.dumps(main.VOICE_LIVE_TOOLS)  # plain JSON, no SDK objects left
 
 
-def test_live_config_comes_from_remote_config(main):
+def test_live_config_comes_from_remote_config(main, monkeypatch):
+    # The override must differ from VOICE_LIVE_DEFAULT_MODEL, so list it for this test only.
+    monkeypatch.setattr(main, "VOICE_LIVE_MODEL_ALLOWLIST",
+                        main.VOICE_LIVE_MODEL_ALLOWLIST | {"gemini-live-x"})
     _user(main)
     _rc(main, voice_live_enabled="true", voice_live_model="gemini-live-x",
         voice_live_location="asia-south1", voice_live_voice="Aoede")
@@ -735,6 +738,14 @@ def test_live_config_comes_from_remote_config(main):
     # The override must differ from VOICE_LIVE_DEFAULT_LOCATION, or a lost override passes.
     assert (live["model"], live["location"], live["voice"]) == (
         "gemini-live-x", "asia-south1", "Aoede")
+
+
+def test_live_model_outside_allowlist_falls_back(main):
+    # Id-shaped but unlisted (the retired model): must not reach the client.
+    _user(main)
+    _rc(main, voice_live_enabled=True, voice_live_model="gemini-live-2.5-flash-native-audio")
+    _, body = _voice(main, "start", live_capable=True)
+    assert body["live"]["model"] == "gemini-3.8-live"
 
 
 def test_live_config_falls_back_on_malformed_values(main):
