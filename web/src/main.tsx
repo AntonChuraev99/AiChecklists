@@ -7,9 +7,10 @@ import { createAppRouter } from './app/router';
 import { LocaleProvider } from './app/providers/LocaleProvider';
 import { StoreProvider } from './app/providers/StoreProvider';
 import { ThemeProvider } from './app/providers/ThemeProvider';
+import { ToastProvider } from './app/ui/Toast';
 
 // The store is created once, before the router owns the URL (the mock reads `?mock=` here).
-const store = createStore();
+const store = await createStore();
 const router = createAppRouter();
 
 const rootElement = document.getElementById('root');
@@ -20,7 +21,9 @@ createRoot(rootElement).render(
     <ThemeProvider>
       <LocaleProvider>
         <StoreProvider store={store}>
-          <RouterProvider router={router} />
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
         </StoreProvider>
       </LocaleProvider>
     </ThemeProvider>

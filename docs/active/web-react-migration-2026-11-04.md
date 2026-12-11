@@ -73,7 +73,7 @@ Design decisions (owner, 2026-11-18):
 |---|---|---|
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
-| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; web scaffold (3.3) WIP; next 3.2 |
+| 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; `master` merged and web scaffold (3.3, React side on the mock store) done 2026-12-11; next 3.2 |
 | 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | pending |
 
 ## Phase 2 — answers
@@ -178,15 +178,17 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Branch state (paused by the owner, 2026-11-18).** Commits: spike 3.0 (`66d81ae9`), 3.1a (`e753b327`), 3.1b (`0e131bf6`, full task gate READY: both review axes clean, smoke on Pixel 9 + emulator). Nothing is pushed. `master` had not moved on 2026-11-18; at the start of the next session run `git fetch origin master` and merge it in if it moved.
+**Branch state (paused by the owner, 2026-12-11 15:43 local).** Last commit: merge of `master` `8df9268f` (local, not pushed). Everything after it is **uncommitted** in the worktree (~100 paths):
+- Verified green (3822 host tests, Android / wasm / `:shared` js builds): 3.2a limit gates, 3.2b `ReminderCoordinator`, 3.2c `BootUseCase` + `SessionCoordinator` (Iterations below).
+- Verified green (typecheck, 80 Vitest, build, 94 Playwright): 3.4 W1 web screens + `strings_web.xml`.
+- Doc-only: DESIGN_SPEC §6.6 Upgrade (design-expert).
+- **Stopped mid-work, unverified:** 3.2d (feature-expert, shared chat controller + typed previews) — touched `feature/aichat/api/.../ChatChoice.kt`, `feature/aichat/impl/.../{AiChoiceResponse,ChatScreenContract,ChatViewModel,ToolCallPreviewRenderer}.kt`, new `PendingChoice.kt`, `ResChatCopy.kt` and new files under `feature/aichat/data`; it stopped before compiling `feature/aichat/impl`. 3.4 W2 (react-ui-expert) — new `telegramLink.ts` + test, `UpgradeDialog.tsx` deleted, probably `contract.ts` / mock edits; it stopped while starting the ⌘K palette.
 
-**Owner decisions for the rest of the run (2026-11-18):** do all remaining steps in one go; Claude drives the device smoke itself (on the emulator `Pixel_9` — the owner asked to move off the phone); the branch may be pushed for a preview deploy (3.3 exit check); cutover (phase 4, merge into `master` = production web deploy) is approved after a green 3.4.
+**Owner decisions (2026-12-11):** finish everything in this session so the site is ready to publish; the wasm web app has no users and may be switched off and dropped; Cloudflare builds and deploys the new app (rewrite `.cloudflare/build.sh` + `wrangler.jsonc` `assets.directory` in the branch — both Workers Builds triggers already run that script, no dashboard change). Still valid from 2026-11-18: Claude drives the smoke on the emulator `Pixel_9`; the branch may be pushed for a preview; merge into `master` = production web deploy, done after the gate.
 
-**Work in progress at the pause (committed as a WIP checkpoint right after `0e131bf6`, unverified):**
-- `web/**` (51 source files) and 11 EN `web_*` strings in `core/designsystem` `strings.xml` — the 3.3 web scaffold by react-ui-expert, stopped before its exit checks (it was about to run `typecheck`). Brief: TanStack Router 1.170.46, Base UI 1.9.0 + cmdk 1.1.1, Tailwind 4.3.4, `GistiStore` contract (`web/src/data/contract.ts`) + deterministic mock store, token and i18n generators, Vitest 5.1.0 + Playwright 1.64.1. Resume: finish it, run `npm --prefix web run build`, `typecheck`, the tests and the screenshot smoke, review the added strings.
-- No Kotlin changes: the 3.2 run (core-expert, sub-steps 3.2a limit gates + 3.2b reminder scheduling) was stopped while still reading code.
+**Resume order:** (1) re-run 3.2d with a fresh feature-expert, starting from the WIP diff (finish, compile, tests) — or revert the aichat WIP and redo; (2) re-run W2 the same way (scope: chat in `ChatSlot`, ⌘K, Today, Calendar, Projects, Templates, Updates, Settings, sign-in, Upgrade per §6.6, contract additions: Telegram link API, `?tg_link=`, `refreshPlan`, `premiumDailyCreditsCap`, Upgrade `source`, wider `SignInFailure`); W2 and the Kotlin track run in parallel (disjoint files), Kotlin steps one at a time (one Gradle); (3) 3.3a `js` targets + actuals + stubs (`feature:paywall:data`, `feature:user`, `core:datastore:api`, `core:remoteconfig:api`; no-op `ChecklistReminderScheduler`, `js` `PaywallRepository` stub, `getPlatformName()`); (4) 3.3b Firebase ports (TS from `init.js.template`) + `@JsExport` facade implementing `GistiStore` + `KotlinGistiStore` adapter; (5) 3.3c cutover: `build.sh` (JDK 17 in CI — check it builds Kotlin 2.5), `wrangler.jsonc` → `web/dist`, move `_headers` (COOP) to `web/public`, `FIREBASE_WEB_*` → Vite env, drop the `wasmJs` target and the Compose web code; (6) push → Cloudflare preview signs in and lists real data; emulator smoke of 3.2 (scenarios in the 3.2a–c reports); `/task-gate` full. Move the 11 `web_*` keys from `strings.xml` to `strings_web.xml` once 3.2d no longer edits `strings.xml`.
 
-**Next steps:** finish the web scaffold → 3.2a/b (core-expert) → 3.2c session coordinator + 3.2d chat typed previews (feature-expert) → 3.2 gate + emulator smoke → 3.3 Kotlin side (`js` targets on the data modules, the six `js` actuals, ports, facade) → 3.4 screens → cutover. When committing while `web/` is dirty, commit with a pathspec (`git commit -- . ':(exclude)web' …`) — the scaffold agent stages its own files.
+**Open owner questions:** (a) the recurring-reminder sheet of a new item is gated by the one-shot count (3.2a, kept); (b) Upgrade Q1–Q4 taken at the designer's recommendation; the official Play badge needs the owner to accept the partner-hub terms; (c) `login_*` funnel only from the home path (3.2c, kept).
 
 Open inputs from 3.1b:
 - On `js`, `getDatabaseBuilder` (`DatabaseBuilder.js.kt`) sets no driver: the caller adds `WebWorkerSQLiteDriver` with the Worker from TypeScript. `createChecklistDatabase` builds the database from `getDatabaseBuilder` alone, so the `:shared` Koin graph has to pass the Worker in as a port (ADR §4).
@@ -267,6 +269,150 @@ Open inputs from 3.1b:
   data. No Koin or Room error in logcat; one Koin start per process; the bundled SQLite loaded with
   no fallback; the app keeps a single `ChecklistDatabase.db`. The home-screen widget and a firing
   reminder were not exercised.
+- 2026-12-11 — `master` merged (20 commits incl. Kotlin 2.5 / CMP 1.13 / AGP 9.5, credits-only
+  gate, background Analyze, Gemini Live voice, Telegram), merge commit `8df9268f`.
+  android-platform-expert resolved 20 conflicts: master files added inside moved directories
+  stay in the data modules (none uses Compose or `Res`); new data bindings
+  (`StoreEntitlementSource`, `AiActionCostProvider`, `LiveVoiceToolExecutor`,
+  `AgentRequestContextProvider`) went to the data modules, ViewModels stay in the UI modules;
+  the 8 branch-created modules moved to the `compileSdk { minorApiLevel }` DSL;
+  `kotlin-js-store/yarn.lock` refreshed; `AnalysisJob.kt` moved to `:feature:analyze:data`.
+  Android debug, wasmJs compile, `:shared` js library green; 3747 host tests, 0 failed (the two
+  `CaptureDockShoulderTest` cases now pass). Left in UI / composeApp for later steps: the
+  background-analysis job (its notifications use `Res`), `telegramModule` (mixes data and
+  `TelegramViewModel`), `MilestoneReviewTrigger`. Emulator smoke (Pixel_9 AVD, debug): cold
+  start, Inbox, Analyze by link ran to a 6-item checklist through the background job, the voice
+  call screen and the chat sheet opened; no Koin error in logcat. The Live call itself failed on
+  App Check 403 (emulator attestation), not on DI.
+- 2026-12-11 — react-ui-expert finished the 3.3 web scaffold exit checks: `typecheck`, `build`,
+  44 Vitest tests and 21 Playwright cases (shell + Inbox at 1440 / 390, light / dark, `hi`, 200%
+  zoom, four routing scenarios) green; `npm audit` 0. One fix: `web/tsconfig.node.json` needs the
+  DOM lib for Playwright types. Screenshot baselines stay local (root `.gitignore` drops `*.png`,
+  baselines are win32-only). The scaffold still differs from DESIGN_SPEC §3/§6 (one temporary
+  frame instead of three shells, Inbox and Create are stubs); step 3.4 replaces them.
+- 2026-12-11 — 3.2a, core-expert: limit gates moved to `:feature:paywall:data`
+  (`domain/gate/`: `ChecklistLimitGate`, `OneShotReminderLimitGate`, `AttachmentLimitGate`, one
+  RC reader per key shared with `GetUserLimitsUseCase`). `MainScreenViewModel`,
+  `CreateChecklistViewModel`, `ChecklistDetailViewModel`, `InboxViewModel`, `DraftDueController`,
+  `ChecklistDetailScreen` and `ToolCallDispatcherImpl` call them; five local limit literals
+  removed. Behaviour change: the chat's attachment limit and the item sheet's add buttons now read
+  `max_attachments_per_item_free` instead of a hard-coded 3 (same result while RC = 3). 25 new
+  tests with two config values per gate; 3772 host tests, 0 failed; Android, wasm and `:shared`
+  js green. For `js` in 3.3: `core:remoteconfig:api`, `feature:user`, `core:datastore:api` and
+  then `feature:paywall:data` need a `js` target. Open product question:
+  `openItemCreateRepeatSheet` gates the *recurring* sheet of a new item by the *one-shot* count
+  (kept as is).
+- 2026-12-11 — 3.2b, core-expert: `ReminderCoordinator` (`:feature:checklist:data`,
+  `domain/reminder/`) owns every write-then-arm / disarm sequence; `firstRepeatTriggerAt` replaces
+  four copies of the first-trigger rule. Detail, Inbox, Today, Create and
+  `ActivationReminderApplier` call it; the ViewModels keep the scheduler only for permission and
+  settings queries. 20 new tests (call order asserted through a shared log); 3792 host tests, 0
+  failed; Android, wasm, `:shared` js green. Kept as is, suspicious: quick-add in Today and Inbox
+  can arm a repeat alarm the row does not carry; deleting a checklist cancels only its own alarms,
+  not its tasks'. For `js` in 3.3: a no-op `ChecklistReminderScheduler` (web reminders are
+  delivered server-side from the synced fields).
+- 2026-12-11 — owner: the wasm web app has no users, so it can be switched off and dropped at
+  cutover; Cloudflare builds and deploys the new app itself. Both Workers Builds triggers already
+  run `bash .cloudflare/build.sh` from the repo, so rewriting that script and `assets.directory`
+  in the branch switches previews now and production at merge, with no dashboard change.
+- 2026-12-11 — design-expert: DESIGN_SPEC §6.6 rewritten for D5 plus the Telegram Stars channel
+  (ADR 2026-11-19): plan comparison from config, two equal pay cards (Google Play badge link,
+  Telegram Stars via the bot link token), "Already paid?" → `refreshPlan()`, premium seen on the
+  web through the realtime credits document. Contract gaps for 3.3/3.4: Telegram link API,
+  `?tg_link=` handling, `refreshPlan()`, `premium_daily_credits_cap` instead of the removed daily
+  request limit, an Upgrade `source`. Owner questions Q1–Q4 taken at the designer's
+  recommendation (Q1 needs a bot change, out of scope). The official Play badge needs the owner
+  to accept the partner-hub terms.
+- 2026-12-11 — 3.2c, feature-expert: `BootUseCase` + `SessionCoordinator`
+  (`:feature:paywall:data`, `domain/session/`; coordinator is a `single` in `:shared`) own boot
+  (registration, background sync, RevenueCat link, RC fetch), session restore, the push-on-edit
+  trigger, the credits listener (`UserCreditsSync` deleted, logic moved unchanged), Google
+  sign-in → link and sign-out. `SplashViewModel`, `MainScreenViewModel` and `App.kt` call them.
+  Fixed on the way: a throw from `linkGoogleAccount` in `App.kt` crashed; sign-out exceptions
+  crashed; `start()` is now latched (activity recreation attached a second listener). Kept:
+  only the home path tracks `login_*` (`trackFunnel` flag).
+  30 new tests; 3822 host
+  tests, 0 failed. For 3.3: `js` on `feature:paywall:data` / `feature:user` /
+  `core:datastore:api`, a `js` `PaywallRepository` stub, ports for Google auth, Firestore user
+  doc, Remote Config and analytics; the contract's `SignInFailure` needs the other reasons.
+- 2026-12-11 — 3.4 W1, react-ui-expert (mock store): `AppShell` with the three shells (sidebar ≥
+  1024, rail 640–1023, top bar + bottom plate < 640), Inbox (sections, `TaskRow`,
+  `InlineAddTask`, display menu, undo), Project with the full Android task-details set (note,
+  links, reminder + repeat with limits, importance, attachments with limit, folder / project
+  move, delete with undo), Create with AI (six sources, progress, 402 banner, sign-in prompt),
+  keyboard map and reduced motion. Web strings move to `values/strings_web.xml` (59 keys; the
+  i18n generator merges both files and fails on a duplicate). Contract: `InboxViewDto.tasks`,
+  `setTaskFolder`. Checks: typecheck, 80 Vitest, build, 94 Playwright green. Chat opens as a
+  drawer for now; ⌘K is a stub.
+- 2026-12-11 — owner paused 15:43, resumed 17:31 (both stopped agents resumed with their context).
+- 2026-12-11 — 3.4 W2, react-ui-expert (mock store): chat (docked ≥ 1024, then the task panel
+  becomes a drawer; choice cards, credits banner for guest / Free / Premium, errors, "Ask Gisti
+  about this task" context), ⌘K palette, Today, Calendar (month / week, Free upsell), Projects,
+  Templates (`?use=1` creates once and lands on `/p/<id>`), Updates, Settings, Sign in, `tg_link`
+  return, Upgrade per §6.6. Contract: `LimitsDto` drops `aiDailyLimitPremium`, adds
+  `freeStartCredits` / `premiumDailyCreditsCap` / `telegramPremiumPriceStars`; wider
+  `SignInFailure` and `ChatFailure`; `UpgradeSource`; `refreshPlan`, `subscribeTelegramLink`,
+  `createTelegramLinkToken`, `claimTelegramLink`, `searchTasks`, `sendChatMessage(…, context?)`.
+  `strings_web.xml` 171 keys. Checks: typecheck, 129 Vitest, build, Playwright 234 passed, 1
+  failed — `scaffold.spec.ts:18` expects the scaffold behaviour (stay on the template page); the
+  spec now creates the list, so the test is obsolete and its new expectation is the owner's call.
+- 2026-12-11 — 3.2d, feature-expert: `ChatSessionController` (`:feature:aichat:data`,
+  `impl/session/`, a `factory` in `:shared` taking the scope) owns the chat turn (L2 → L3, L1
+  still off), plan approve / decline / abandon, the which-list picker, the 402 latch and banner,
+  network errors, clear, ratings and analytics, moved from `ChatViewModel` by substitution; the
+  VM keeps composer, voice and sheets. Tool previews are typed (`ToolCall.toPreview()` →
+  `ToolCallPreview` rows with `Text` / `Files` / `DateTime` / `DayRange` values, 1:1 to
+  `ChoiceObjectRowDto`); text comes through the `ChatCopy` port (`ResChatCopy` on Android). Fixed
+  on the way: relaying the session's effects with `merge` dropped early side effects (broke
+  existing VM tests); now
+  one `SharedFlow` fed by an `UNDISPATCHED` collector. `ChatMessageKeyResolutionTest` got the
+  controller added to its producer sources (assertions unchanged). 24 new tests; 3846 host tests,
+  0 failed. `cancel()` abandons a waiting plan only, not an in-flight turn. For 3.3: `js` on
+  `:feature:aichat:data` + ktor-client-js, `js` `ChatCopy` / `ChatDateFormatter` /
+  `ToolCallPreviewRenderer`; contract additions (`isProcessing`, `outOfCredits`, choice edit /
+  remember / batch items, send result).
+- 2026-12-11 — react-ui-expert: web chat contract aligned 1:1 with `ChatSessionController` —
+  `ChatThreadDto.isProcessing` / `executingOptionId` / `outOfCredits` (Guest / Free{cap,
+  lowBalance} / Premium{lowBalance}), choice `executingLabel` / `editText` /
+  `showMemoryToggle` / `rememberChoice` / `batchItems`, `editChatChoice`,
+  `confirmChatChoiceEdit` (blank → hint), `setRememberChoice`, `cancelChat(): Promise<boolean>`,
+  `sendChatMessage` → `sent | sent_attachments_only` or `blank | refused`. UI: batch plan, inline
+  edit, remember toggle, executing chip, Stop with both outcomes, banner from the thread. 142
+  Vitest, 251 Playwright green (except `scaffold.spec.ts:18`). **For the 3.3b facade:** Kotlin
+  reports HTTP 402 as `OutOfCreditsRefused` following the `Sent` result; the facade must
+  resolve the send as
+  `refused` so the composer keeps the text; `refused` also covers "a turn is already running".
+- 2026-12-11 — 3.3a, android-platform-expert: `js` on `core:remoteconfig:api`,
+  `core:datastore:{api,impl}`, `core:common:impl`, `core:voice:api`, `feature:aichat:api`,
+  `feature:user`, `feature:paywall:data` (wasm stubs moved to a shared `webMain`),
+  `feature:create:data`, `feature:analyze:data`, `feature:aichat:data`; `ktor-client-js`. New
+  `js` actuals: `localStorage` DataStore with the wasm app's `gisti_<name>` keys and format,
+  device id, `getPlatformName() = "web"`, staged file / audio bytes, console logger. Ports
+  (`shared/src/jsMain/.../ports/WebPorts.kt`): `@JsExport` interfaces implemented in TypeScript
+  (`-Xenable-implementing-interfaces-from-typescript`) — `AuthPort`, `FirestorePort` (JSON in the
+  `init.js` `_firestoreDocToJson` shape), `RemoteConfigPort`, `AnalyticsPort`, `StringsPort`,
+  `TemplatesPort`, plus the Worker. `:shared` `appMain` moved to `commonMain`;
+  `sharedJsDataModule(ports)` binds the port adapters, a no-op reminder scheduler and the chat text
+  ports. `jsTest`: a resolution test over 28 bindings + 13 adapter tests. 3846 host tests green.
+  Library bundle with the whole graph reachable: 1,652 KB raw / 432 KB gzip (spike 124 KB gzip;
+  the wasm app is ~5.3 MB brotli) — accepted, trimming Room / Ktor later. Risk: the web
+  tool-preview renderer duplicates the Android one.
+- 2026-12-11 — 3.3b, wasmjs-expert: `@JsExport` facade `GistiWebStore` (`shared/src/jsMain`,
+  JSON DTOs, `promise {}`, callback + unsubscribe streams) over the js Koin graph; TypeScript
+  ports on npm `firebase` 13.5.0 + Amplitude 2.48.1 (behaviour ported from `init.js`);
+  `KotlinGistiStore implements GistiStore` with pure projections (`workspace.ts`) is the default
+  store, the mock stays for tests / dev `?mock=`; the spike facade is deleted. Env: `npm run
+  env:local` writes the gitignored `web/.env.local` from `local.properties` (Amplitude uses the
+  debug key locally). Live run on :9090 against Firebase and the Cloud Functions: anonymous boot
+  registers, Inbox / project / task edits (reminder + repeat, note, star) persist after reload,
+  templates `use` creates a 20-item list, Create with AI and chat reach their functions (guest →
+  402 path), Updates / Settings / Today / Calendar render, the sign-in popup opens on the
+  firebaseapp auth domain. Fixed on the way: overlapping read-modify-write commands lost updates
+  (now serialized). 20 `jsTest`, 154 Vitest, Playwright 251 / 1 known. Gaps: attachments are
+  `unsupported_file` on the web, only the first photo is sent, link `focus` not passed, calendar
+  does not expand repeats. Console: anonymous `observeUserDoc` permission denied, the
+  `AMPLITUDE_DEBUG_KEY` is rejected by Amplitude. Not verified: a real Google sign-in, a
+  successful AI turn, Telegram link, the production auth proxy.
 - 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
   smoke itself; the branch may be pushed for a preview deploy.
 - 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,

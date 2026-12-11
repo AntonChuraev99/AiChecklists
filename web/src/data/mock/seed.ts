@@ -22,8 +22,12 @@ export const DEFAULT_LIMITS: LimitsDto = {
   maxAttachmentsPerItemFree: 3,
   maxItemsPerChecklist: 100,
   aiDailyLimitFree: 10,
-  aiDailyLimitPremium: 300,
   creditCost: { createFromSource: 20, chatClassify: 1, chatAgentTurn: 3 },
+  // Credits config defaults (remote_config/current, ADR telegram-stars): 100 start credits,
+  // Premium refills to 300, 100 Stars for 30 days.
+  freeStartCredits: 100,
+  premiumDailyCreditsCap: 300,
+  telegramPremiumPriceStars: 100,
 };
 
 export const DEFAULT_SETTINGS: SettingsDto = {
@@ -204,6 +208,7 @@ export function seedState(now: number): MockState {
       isOnboardingPassed: true,
     },
     limits: DEFAULT_LIMITS,
+    telegram: { linked: false, username: null },
     online: true,
     pendingWrites: 0,
     checklists: seedChecklists(now),
@@ -288,13 +293,15 @@ export function seedState(now: number): MockState {
           ],
           options: [
             { id: 'create', label: 'Create checklist', meta: null, role: 'Primary', seedId: null },
-            { id: 'inbox', label: 'Add to Inbox instead', meta: null, role: 'Default', seedId: 1 },
-            { id: 'trip', label: 'Add to Business Trip', meta: '9', role: 'Default', seedId: 2 },
+            { id: 'inbox', label: 'Add to Inbox instead', meta: null, role: 'Default', seedId: 101 },
+            { id: 'trip', label: 'Add to Business Trip', meta: '9', role: 'Default', seedId: 201 },
             { id: 'edit', label: 'Edit list', meta: null, role: 'Default', seedId: null },
             { id: 'shorter', label: 'Make it shorter', meta: null, role: 'Add', seedId: null },
             { id: 'weekly', label: 'Plan it across the week', meta: null, role: 'Add', seedId: null },
           ],
           escape: { id: 'cancel', label: 'Cancel', meta: null, role: 'Escape', seedId: null },
+          showMemoryToggle: false,
+          rememberChoice: false,
         },
         retryText: null,
         paywallCtaCredits: null,

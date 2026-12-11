@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Web-only UI copy for the React web app (web/). Read by web/scripts/gen-i18n.mjs together with
+  strings.xml; a key defined in both files fails the generator. Reuse an app key from strings.xml
+  before adding one here. EN only for now: other locales fall back to EN until translated.
+  Apostrophes and quotes are written literally (Compose Resources, not AAPT).
+-->
+<resources>
+    <!-- Shell -->
+    <string name="web_search_or_ask">Search or ask…</string>
+    <string name="web_offline_banner">You're offline. Changes are saved on this device and sync when you're back.</string>
+    <string name="web_plan_free">Free plan</string>
+    <string name="web_plan_premium">Premium</string>
+    <string name="web_upgrade_unlimited">Upgrade for unlimited</string>
+    <string name="web_account_guest">Not signed in</string>
+    <string name="web_updates_unread">New updates</string>
+    <string name="web_updates_new">New</string>
+
+    <!-- Lists and rows -->
+    <string name="web_add">Add</string>
+    <string name="web_task_text_required">Type the task first.</string>
+    <string name="web_task_completed">Task completed</string>
+    <string name="web_loading">Loading…</string>
+    <string name="web_retry_body">Check your connection and try again.</string>
+    <string name="web_shortcuts_hint">Press ? for keyboard shortcuts</string>
+
+    <!-- Task details -->
+    <string name="web_task_not_found">This task no longer exists. It may have been deleted on another device.</string>
+    <string name="web_note_placeholder">Add details, links, anything</string>
+    <string name="web_attachments_counter">%1$d of %2$d · Free</string>
+    <string name="web_attachments_drop">Drop files here to attach</string>
+    <string name="web_attachments_limit">The free plan allows %1$d attachments per task.</string>
+    <string name="web_attachment_open">Open %1$s</string>
+    <string name="web_limit_recurring">The free plan includes %1$d repeating reminders.</string>
+    <string name="web_repeat_needs_reminder">Set a reminder first, then choose how it repeats.</string>
+    <string name="web_item_limit">This list is full: %1$d tasks at most.</string>
+    <string name="web_ask_about_task">Ask Gisti about this task</string>
+    <string name="web_task_moved_to">Moved to %1$s</string>
+
+    <!-- Project -->
+    <string name="web_fill_switch">Switch fill</string>
+    <string name="web_fill_name_required">Give the fill a name</string>
+    <string name="web_copied">Copied to the clipboard</string>
+
+    <!-- Projects -->
+    <string name="web_projects_view">Layout</string>
+    <string name="web_projects_grid">Grid</string>
+    <string name="web_projects_list">List</string>
+
+    <!-- Create with AI -->
+    <string name="web_create_subtitle">Turn a photo, a file, a link or a few words into a checklist.</string>
+    <string name="web_create_hint_photo">Notes, receipts, whiteboards</string>
+    <string name="web_create_hint_pdf">Plans, guides, forms</string>
+    <string name="web_create_hint_file">Text, Markdown, CSV</string>
+    <string name="web_create_hint_link">Articles, recipes, any page</string>
+    <string name="web_create_hint_text">Paste or type anything</string>
+    <string name="web_create_hint_voice">Say what needs doing</string>
+    <string name="web_create_link_help">Gisti reads the page and pulls out the steps.</string>
+    <string name="web_create_focus_label">What to focus on</string>
+    <string name="web_optional">(optional)</string>
+    <string name="web_create_focus_placeholder">e.g. only the ingredients</string>
+    <string name="web_create_drop">Drop a file here or choose one</string>
+    <string name="web_create_selected">%1$d selected</string>
+    <string name="web_create_save_to">Save to</string>
+    <string name="web_create_dest_inbox">Add to Inbox</string>
+    <string name="web_create_cost">Uses %1$d AI credits · %2$d left</string>
+    <string name="web_create_template_instead">Start from a template instead</string>
+    <string name="web_create_progress_uploading">Uploading…</string>
+    <string name="web_create_progress_reading">Reading your content…</string>
+    <string name="web_create_progress_building">Building your checklist…</string>
+    <string name="web_create_signin_cta">Sign in with Google</string>
+
+    <!-- Keyboard -->
+    <string name="web_shortcuts_title">Keyboard shortcuts</string>
+    <string name="web_shortcut_go">Go to Inbox, Today, Calendar or Projects</string>
+    <string name="web_shortcut_move">Move between tasks</string>
+    <string name="web_shortcut_open">Open task details</string>
+    <string name="web_shortcut_complete">Complete the task</string>
+    <string name="web_shortcut_close">Close the panel or dialog</string>
+    <string name="web_shortcut_help">Show this list</string>
+    <string name="web_shortcuts_off">Single-key shortcuts are off. Turn them on in Settings.</string>
+    <string name="web_shortcut_then">then</string>
+
+    <!-- Command palette -->
+    <string name="web_palette_label">Search and commands</string>
+    <string name="web_palette_placeholder">Search lists and tasks, or ask Gisti</string>
+    <string name="web_palette_group_actions">Actions</string>
+    <string name="web_palette_group_go">Go to</string>
+    <string name="web_palette_group_tasks">Tasks</string>
+    <string name="web_palette_ask">Ask Gisti: %1$s</string>
+    <string name="web_palette_empty">Nothing matches. Try other words.</string>
+
+    <!-- Chat -->
+    <string name="web_chat_new">New chat</string>
+    <string name="web_chat_stop">Stop</string>
+    <string name="web_chat_answer_coming">This answer is already on its way, so it will still arrive.</string>
+    <string name="web_chat_offline">You're offline. The assistant needs a connection.</string>
+    <string name="web_chat_context_task">About: %1$s</string>
+    <string name="web_chat_context_remove">Remove the task from the message</string>
+
+    <!-- Calendar -->
+    <string name="web_calendar_view">Calendar view</string>
+    <string name="web_calendar_week">Week</string>
+    <string name="web_calendar_month">Month</string>
+    <string name="web_calendar_prev_month">Previous month</string>
+    <string name="web_calendar_next_month">Next month</string>
+    <string name="web_calendar_more">+%1$d more</string>
+    <string name="web_calendar_day_empty">Nothing scheduled</string>
+    <string name="web_calendar_premium_title">Calendar comes with Premium</string>
+    <string name="web_calendar_premium_body">See every reminder from all your lists by week or by month.</string>
+
+    <!-- Templates -->
+    <string name="web_templates_all">All</string>
+    <string name="web_templates_categories">Categories</string>
+    <string name="web_template_not_found">This template is no longer available.</string>
+
+    <!-- Settings -->
+    <string name="web_settings_plan">Plan</string>
+    <string name="web_settings_see_plans">See plans</string>
+    <string name="web_settings_manage_plan">Manage plan</string>
+    <string name="web_settings_signed_in_as">Signed in as %1$s</string>
+    <string name="web_settings_guest_body">Sign in with Google to keep your lists on every device and use AI.</string>
+    <string name="web_settings_appearance">Appearance</string>
+    <string name="web_settings_keyboard">Single-key shortcuts</string>
+    <string name="web_settings_keyboard_body">J, K, X, G and ? work without a modifier key. Turn them off if they get in the way of a screen reader or voice control.</string>
+    <string name="web_settings_show_shortcuts">Show all shortcuts</string>
+    <string name="web_settings_telegram_linked">Connected as %1$s</string>
+    <string name="web_settings_telegram_not_linked">Not connected</string>
+    <string name="web_settings_legal">Legal</string>
+
+    <!-- Sign in -->
+    <string name="web_signin_title">Sign in to Gisti</string>
+    <string name="web_signin_body">Use your Google account to keep your lists in sync with the Android app and Telegram.</string>
+    <string name="web_signin_keeps_local">What you've already added in this browser stays and moves into your account.</string>
+    <string name="web_signin_signed_in">You're signed in</string>
+    <string name="web_signin_continue">Go to Inbox</string>
+    <string name="web_signin_link_failed">Couldn't connect your Google account. Try again.</string>
+    <string name="web_signin_back">Back to Gisti</string>
+
+    <!-- Upgrade (DESIGN_SPEC §6.6.5) -->
+    <string name="web_upgrade_context_checklists">You've used %1$d of %2$d checklists on the Free plan.</string>
+    <string name="web_upgrade_context_fills">This checklist has %1$d of %2$d fills on the Free plan.</string>
+    <string name="web_upgrade_context_reminders">You've set %1$d of %2$d recurring reminders on the Free plan.</string>
+    <string name="web_upgrade_context_weekly">You have %1$d of %2$d weekly checklists on the Free plan.</string>
+    <string name="web_upgrade_context_attachments">This task has %1$d of %2$d attachments on the Free plan.</string>
+    <string name="web_upgrade_context_credits">You've used your free AI credits.</string>
+    <string name="web_upgrade_table_caption">Free and Premium compared</string>
+    <string name="web_upgrade_col_feature">Feature</string>
+    <string name="web_upgrade_col_free">Free</string>
+    <string name="web_upgrade_col_premium">Premium</string>
+    <string name="web_upgrade_your_plan">Your plan</string>
+    <string name="web_upgrade_row_checklists">Checklists</string>
+    <string name="web_upgrade_row_fills">Fills per checklist</string>
+    <string name="web_upgrade_row_reminders">Recurring reminders</string>
+    <string name="web_upgrade_row_weekly">Weekly checklists</string>
+    <string name="web_upgrade_row_attachments">Attachments per task</string>
+    <string name="web_upgrade_row_calendar">Calendar</string>
+    <string name="web_upgrade_row_credits">AI credits</string>
+    <string name="web_upgrade_value_unlimited">Unlimited</string>
+    <string name="web_upgrade_value_included">Included</string>
+    <string name="web_upgrade_value_not_included">Not included</string>
+    <string name="web_upgrade_credits_free">%1$d to start</string>
+    <string name="web_upgrade_credits_free_unknown">Limited</string>
+    <string name="web_upgrade_credits_premium">Refills to %1$d every day</string>
+    <string name="web_upgrade_credits_premium_unknown">Refilled daily</string>
+    <string name="web_upgrade_pay_title">Choose how to pay</string>
+    <string name="web_upgrade_pay_sub">One Premium for the web, Android and Telegram, on %1$s.</string>
+    <string name="web_upgrade_play_title">Google Play</string>
+    <string name="web_upgrade_play_price">$1.99 a month in the US. Google Play shows your local price before you pay.</string>
+    <string name="web_upgrade_play_terms">New subscribers get 3 days free. Sign in to Gisti on Android with the same Google account.</string>
+    <string name="web_upgrade_play_badge_alt">Get it on Google Play</string>
+    <string name="web_upgrade_play_waiting">Finish on your Android phone. Premium turns on here once Gisti on Android is signed in with this Google account.</string>
+    <string name="web_upgrade_tg_title">Telegram Stars</string>
+    <string name="web_upgrade_tg_lead">Pay in the Gisti bot from any phone or computer.</string>
+    <string name="web_upgrade_tg_terms">A 30-day subscription that renews until you cancel it in Telegram. No free trial.</string>
+    <string name="web_upgrade_tg_price">%1$d Stars for 30 days</string>
+    <string name="web_upgrade_tg_cta">Pay with Telegram Stars</string>
+    <string name="web_upgrade_tg_cta_a11y">Pay with Telegram Stars (opens Telegram)</string>
+    <string name="web_upgrade_tg_hint_not_linked">Opens the Gisti bot. Tap Start, then send /premium.</string>
+    <string name="web_upgrade_tg_hint_linked">Opens the Gisti bot. Send /premium there.</string>
+    <string name="web_upgrade_tg_waiting">Finish paying in Telegram. Premium turns on here by itself.</string>
+    <string name="web_upgrade_tg_open_again">Open Telegram again</string>
+    <string name="web_upgrade_new_tab">(opens in a new tab)</string>
+    <string name="web_upgrade_signin_title">Sign in to get Premium</string>
+    <string name="web_upgrade_signin_body">Premium belongs to your Google account, so it works here, on Android and in Telegram.</string>
+    <string name="web_upgrade_signin_then">Then pay on Google Play or with Telegram Stars.</string>
+    <string name="web_upgrade_signin_popup_blocked">Allow pop-ups for app.gisti-ai.com, then try again.</string>
+    <string name="web_upgrade_paid_toggle">Already paid?</string>
+    <string name="web_upgrade_paid_lead">Premium shows up here within a minute of paying. If it hasn't:</string>
+    <string name="web_upgrade_paid_play">Paid on Google Play: open Gisti on Android and sign in with this Google account.</string>
+    <string name="web_upgrade_paid_tg">Paid in Telegram: send /start to the Gisti bot and connect this Google account.</string>
+    <string name="web_upgrade_check_again">Check again</string>
+    <string name="web_upgrade_checking">Checking…</string>
+    <string name="web_upgrade_still_free">Still on Free. Check that you paid with this Google account.</string>
+    <string name="web_upgrade_offline">You're offline.</string>
+    <string name="web_upgrade_premium_title">Gisti Premium</string>
+    <string name="web_upgrade_premium_have">You have Premium</string>
+    <string name="web_upgrade_premium_where">On %1$s — here, on Android and in Telegram.</string>
+    <string name="web_upgrade_manage_title">Manage your subscription</string>
+    <string name="web_upgrade_manage_sub">Change or cancel it where you paid.</string>
+    <string name="web_upgrade_manage_play">Google Play subscriptions</string>
+    <string name="web_upgrade_manage_play_sub">If you subscribed on Android</string>
+    <string name="web_upgrade_manage_tg">Gisti bot in Telegram</string>
+    <string name="web_upgrade_manage_tg_sub">If you paid with Stars: send /premium</string>
+    <string name="web_upgrade_paid_title">Welcome to Premium</string>
+    <string name="web_upgrade_paid_on">Premium is on</string>
+    <string name="web_upgrade_done">Done</string>
+</resources>

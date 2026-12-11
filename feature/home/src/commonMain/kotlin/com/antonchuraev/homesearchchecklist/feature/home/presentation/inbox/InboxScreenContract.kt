@@ -18,6 +18,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
 
 /**
  * One task row of the v2 Inbox pager.
@@ -190,7 +192,7 @@ sealed interface InboxScreenState : State {
          * stale local mirrors of RC limits.
          */
         val isPremium: Boolean = false,
-        val maxAttachmentsPerItem: Int = FREE_ATTACHMENTS_FALLBACK,
+        val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
 
         /** Overflow menu of the CURRENT page's checklist. Never opened on the system Inbox page. */
         val listMenuOpen: Boolean = false,
@@ -257,16 +259,7 @@ sealed interface InboxScreenState : State {
 
         /** Whether one more attachment fits on an item that already has [currentCount] of them. */
         fun canAddAttachment(currentCount: Int): Boolean =
-            isPremium || currentCount < maxAttachmentsPerItem
-    }
-
-    companion object {
-        /**
-         * Used only until the first `UserLimits` emission arrives — the same static free-tier default
-         * `ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM` falls back to, so the two sheets
-         * cannot disagree during that first frame.
-         */
-        const val FREE_ATTACHMENTS_FALLBACK = 3
+            isWithinFreeLimit(isPremium, currentCount, maxAttachmentsPerItem)
     }
 }
 

@@ -39,6 +39,7 @@ test.describe('routing contracts', () => {
 
   test('the error scenario reaches the UI through onError', async ({ page }) => {
     await page.goto('/p/2?mock=error');
-    await expect(page.getByText('Checklist not found')).toBeVisible();
+    // 3.4: a storage failure is no longer shown as "not found" — it gets the load-error notice + Retry.
+    await expect(page.getByRole('main').getByRole('alert')).toContainText("Couldn't load your checklists");
   });
 });

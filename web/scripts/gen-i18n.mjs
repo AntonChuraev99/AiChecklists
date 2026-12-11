@@ -1,6 +1,10 @@
 // Generates typed web i18n from the Compose Resources string tables (ADR 2026-11-18 §8):
 //   core/designsystem/src/commonMain/composeResources/values{,-ru,-hi}/strings.xml
+//   + strings_web.xml (web-only copy, same folders; optional per locale)
 //   → src/generated/i18n/{en,ru,hi,index}.ts
+//
+// The files of one locale are merged into one table; a key defined in two files is an error (the
+// Compose Resources build would reject the same duplicate).
 //
 // Every message becomes a typed function: `%1$s` → a `string` parameter, `%1$d` → a `number`.
 // `<plurals>` select their form with Intl.PluralRules; a plural whose only placeholder is `%1$d`
@@ -13,7 +17,7 @@
 //
 // EN is the source of truth for keys and signatures. A RU/HI entry whose placeholders do not fit
 // the EN signature is dropped (EN is shown instead) and reported; missing keys fall back to EN.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -27,7 +31,35 @@ export const LOCALES = [
   { code: 'hi', dir: 'values-hi' },
 ];
 
+/** String tables read per locale folder, in order. Only `strings.xml` is required. */
+export const SOURCE_FILES = ['strings.xml', 'strings_web.xml'];
+
 export class I18nSourceError extends Error {}
+
+/**
+ * Merges the parsed tables of one locale (`[{ file, table }]`) into one. Throws on a key that two
+ * files define — strings and plurals share one namespace, as in Compose Resources.
+ */
+export function mergeTables(parts, where = '') {
+  const strings = new Map();
+  const plurals = new Map();
+  const origin = new Map();
+  for (const { file, table } of parts) {
+    for (const [source, target] of [
+      [table.strings, strings],
+      [table.plurals, plurals],
+    ]) {
+      for (const [key, value] of source) {
+        if (origin.has(key)) {
+          throw new I18nSourceError(`${where}: "${key}" is defined in both ${origin.get(key)} and ${file}`);
+        }
+        origin.set(key, file);
+        target.set(key, value);
+      }
+    }
+  }
+  return { strings, plurals };
+}
 
 /** XML character data → text (the XML layer, before Compose escapes). */
 export function decodeXmlEntities(text) {
@@ -267,7 +299,11 @@ export function buildI18n(tables) {
 function main() {
   const tables = {};
   for (const { code, dir } of LOCALES) {
-    tables[code] = parseStringsXml(readFileSync(resolve(RES_DIR, dir, 'strings.xml'), 'utf8'));
+    const parts = SOURCE_FILES.filter((file, i) => i === 0 || existsSync(resolve(RES_DIR, dir, file))).map((file) => ({
+      file,
+      table: parseStringsXml(readFileSync(resolve(RES_DIR, dir, file), 'utf8')),
+    }));
+    tables[code] = mergeTables(parts, dir);
   }
   const { files, report } = buildI18n(tables);
   mkdirSync(OUT_DIR, { recursive: true });

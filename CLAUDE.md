@@ -76,7 +76,7 @@ This **overrides** the global "do it yourself via tools" autonomy rule for the p
 
 ```
 composeApp/  commonMain (UI side of activation/csat/deeplink, appupdate, mcp, App.kt, appModule)
-shared/      sharedDataModule = the one data Koin graph (appMain: ToolCallDispatcherImpl, activation applier, CsatManager, deeplink handler, UserCreditsSync); jsMain = JS facade for the React web app
+shared/      sharedDataModule = the one data Koin graph (appMain: ToolCallDispatcherImpl, activation applier, CsatManager, deeplink handler, SessionCoordinator binding); jsMain = JS facade for the React web app
              androidMain (widget, retention/push, notifications, AlarmManager, calendar, attribution, ProcessText, review)
              iosMain (built, not released) · wasmJsMain (Firebase JS, OPFS driver, pickers; init.js.template)
 core/        common(api|impl|mvi) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)

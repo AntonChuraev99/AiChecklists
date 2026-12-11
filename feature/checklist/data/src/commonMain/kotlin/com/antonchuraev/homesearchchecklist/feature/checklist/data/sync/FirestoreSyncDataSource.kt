@@ -33,7 +33,7 @@ interface FirestoreSyncDataSource {
      * the `users` doc whose `google_uid` field equals [googleUid] (the Firebase Auth uid).
      * Returns null when no such doc exists.
      *
-     * Used by self-healing convergence (`UserCreditsSync`) to re-point a device that linked
+     * Used by self-healing convergence (`SessionCoordinatorImpl.start()`) to re-point a device that linked
      * Google before the USER_ID_KEY switch shipped — it still references its own device-id
      * credit doc (no `google_uid`), so credits never became shared. Resolving the canonical
      * doc lets the device converge onto the shared balance.

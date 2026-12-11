@@ -2,9 +2,13 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.di
 
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.billing.BillingPlatformPreCheck
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProviderImpl
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetOfferingsUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetPaywallConfigUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetSubscriptionStatusUseCase
@@ -61,4 +65,23 @@ val paywallDataModule = module {
     factory { PurchaseProductUseCase(get(), get()) }
     factory { RestorePurchasesUseCase(get(), get()) }
     factory { GetUserLimitsUseCase(get(), get(), get(), get()) }
+
+    // App boot (registration, background refresh, onboarding RC fetch). The coordinator of the rest
+    // of the session is a `single` in `:shared`'s sharedDataModule.
+    factory {
+        BootUseCase(
+            userDataRepository = get(),
+            paywallRepository = get(),
+            restorePurchasesUseCase = get(),
+            remoteConfigProvider = get(),
+            analyticsTracker = get(),
+            appScope = get(),
+            logger = get(),
+        )
+    }
+
+    // One-shot free-tier gates (stateless; the premium flag is a call parameter).
+    factory { ChecklistLimitGate(get(), get()) }
+    factory { AttachmentLimitGate(get()) }
+    factory { OneShotReminderLimitGate(get()) }
 }

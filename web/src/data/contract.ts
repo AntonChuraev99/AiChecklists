@@ -70,9 +70,17 @@ export interface LimitsDto {
   maxAttachmentsPerItemFree: number;
   maxItemsPerChecklist: number;
   aiDailyLimitFree: number;
-  aiDailyLimitPremium: number;
   /** Credits charged per action (Create with AI, chat classify, chat agent turn). */
   creditCost: { createFromSource: number; chatClassify: number; chatAgentTurn: number };
+  // The three below come from the credits config (`get_credits_info` / Firestore
+  // `remote_config/current`, backed by UserCreditsSync), null until it has loaded — the UI then
+  // shows "Limited" / "Refilled daily" and never a made-up number.
+  /** Lifetime credits a new Free account starts with (`initial_credits`). */
+  freeStartCredits: number | null;
+  /** Premium daily refill target (`premium_daily_credits_cap`). */
+  premiumDailyCreditsCap: number | null;
+  /** Telegram Stars price of 30 days of Premium (`telegram_premium_price_stars`). */
+  telegramPremiumPriceStars: number | null;
 }
 
 /** What the plan card and limit notices count against LimitsDto. */
@@ -82,7 +90,63 @@ export interface UsageDto {
   weeklyChecklistCount: number;
 }
 
-export type SignInFailure = { ok: false; reason: 'cancelled' } | { ok: false; reason: 'popup_blocked' };
+/**
+ * backed by: SignInFailureReason (feature/paywall SessionCoordinator) + the browser popup outcome.
+ * `link_failed`: Google sign-in worked but the anonymous data could not be moved to the account
+ * (SessionCoordinatorImpl maps that to UNAVAILABLE; the web names it so the copy can say so).
+ */
+export type SignInFailure =
+  | { ok: false; reason: 'cancelled' }
+  | { ok: false; reason: 'popup_blocked' }
+  | { ok: false; reason: 'network' }
+  | { ok: false; reason: 'unavailable' }
+  | { ok: false; reason: 'link_failed' };
+
+/**
+ * Where the Upgrade dialog was opened from (`?upgrade=<source>`, DESIGN_SPEC §6.6.1). Drives the
+ * context line and analytics. `direct` = a typed `/upgrade` URL; `calendar` = the Calendar upsell
+ * (Calendar is a Premium feature; not in the §6.6.1 table, no context line).
+ */
+export const UPGRADE_SOURCES = [
+  'plan_card',
+  'limit_checklists',
+  'limit_fills',
+  'limit_reminders',
+  'limit_weekly',
+  'limit_attachments',
+  'insufficient_credits',
+  'settings',
+  'calendar',
+  'direct',
+] as const;
+export type UpgradeSource = (typeof UPGRADE_SOURCES)[number];
+
+// ─── Telegram link (Upgrade → Telegram Stars route) ──────────────────────────────────────────
+
+/** backed by: TelegramLinkStatus (feature/user TelegramAccountApiService `status`) */
+export interface TelegramLinkDto {
+  linked: boolean;
+  /** Telegram @username without the `@`; null when not linked or the user has none. */
+  username: string | null;
+}
+
+/** Why a token is asked for. `premium` lets the bot open the /premium offer after the link (§6.6.6 Q1). */
+export type TelegramLinkPurpose = 'link' | 'premium';
+
+/** backed by: TelegramLinkToken (`create_token`). `deepLink` = `https://t.me/<bot>?start=<token>`. */
+export interface TelegramLinkTokenDto {
+  token: string;
+  deepLink: string;
+  expiresInSec: number;
+}
+
+/** backed by: TelegramAccountError (typed, never text) */
+export type TelegramFailure =
+  | { ok: false; reason: 'sign_in_required' }
+  /** 409 `no_account`: the Google link of this session failed server-side. */
+  | { ok: false; reason: 'no_account' }
+  | { ok: false; reason: 'token_expired' }
+  | { ok: false; reason: 'token_unknown' };
 
 // ─── Reminders ────────────────────────────────────────────────────────────────────────────────
 
@@ -212,6 +276,13 @@ export interface InboxViewDto {
   /** Always the four kinds in render order; empty sections included so counts can show 0. */
   sections: InboxSectionDto[];
   openCount: number;
+  /**
+   * Every task of the Inbox's default fill, checked ones included, in the stored (manual) order.
+   * The Display options (sort, group by date, show completed) are a client-side projection over
+   * this list — InboxViewModel.applyDisplayOptions + sectionInboxTasks — so `sections` alone cannot
+   * serve them: it drops checked tasks and the manual order.
+   */
+  tasks: TaskDto[];
 }
 
 /** backed by: TodayReminderInfo / today use case — tasks due today across all lists, overdue first */
@@ -341,13 +412,36 @@ export interface ChoiceOptionDto {
   seedId: ChecklistId | null;
 }
 
-/** backed by: ChatChoice */
+/**
+ * backed by: AgentPlanItem — one numbered step of an agent batch plan. `text` is the localized
+ * description; `preview` the same action as typed rows (empty when the call could not be mapped).
+ */
+export interface ChatBatchItemDto {
+  text: string;
+  isDestructive: boolean;
+  preview: ChoiceObjectRowDto[];
+}
+
+/**
+ * backed by: PendingChoice (ChatChoice + the interaction state the session controller owns). Only
+ * the pending choice of the latest assistant turn carries the interaction fields.
+ */
 export interface ChatChoiceDto {
   prompt: string;
   kind: ChoiceKind | null;
   objectRows: ChoiceObjectRowDto[];
   options: ChoiceOptionDto[];
   escape: ChoiceOptionDto | null;
+  /** Localized label of the executing chip ("Creating…"); absent → the generic "Working…". */
+  executingLabel?: string;
+  /** Present while the inline edit field is open (it replaces the chips); absent = chips. */
+  editText?: string;
+  /** True only on the which-list picker for an ADD — the one pick that becomes a routing default. */
+  showMemoryToggle: boolean;
+  /** The "Remember my choice" checkbox. Starts false, never pre-checked. */
+  rememberChoice: boolean;
+  /** Agent batch plan: the numbered steps shown inside the prompt bubble. */
+  batchItems?: ChatBatchItemDto[];
 }
 
 /** backed by: ChatAttachment */
@@ -374,19 +468,53 @@ export interface ChatMessageDto {
   feedback: 'up' | 'down' | null;
 }
 
+/**
+ * backed by: OutOfCreditsBannerState — the banner pinned above the composer, derived by the session
+ * controller (empty wallet or the refusal latch of the last 402). It never blocks Send: the server
+ * is the gate. `cap` = what Pro refills to a day (`premium_daily_credits_cap`), null = config not
+ * loaded. `lowBalance` = refused while some credits remain ("Not enough AI credits").
+ */
+export type OutOfCreditsDto =
+  | { kind: 'Guest' }
+  | { kind: 'Free'; cap: number | null; lowBalance: boolean }
+  | { kind: 'Premium'; lowBalance: boolean };
+
+/** backed by: ChatSessionState */
 export interface ChatThreadDto {
   messages: ChatMessageDto[];
-  /** A request is in flight — the typing bubble; `cancelChat` stops it. */
-  pending: boolean;
+  /** A turn is classifying / dispatching — the typing bubble; a new turn is refused meanwhile. */
+  isProcessing: boolean;
   /** Option currently executing (the chip that spins, siblings dim to 38%). */
   executingOptionId: string | null;
+  outOfCredits: OutOfCreditsDto | null;
 }
+
+/** backed by: ChatSessionController.SendResult (Sent / SentAttachmentsOnly). */
+export type ChatSendOutcome = 'sent' | 'sent_attachments_only';
+
+/**
+ * backed by: SendResult.Blank / Refused. `blank`: nothing to send — the UI shows a hint, never a
+ * silent no-op. `refused`: the turn was not taken (a turn is already running, or the
+ * out-of-credits latch) — the composer keeps the text and says "Not sent.".
+ */
+export type ChatSendRefusal = { ok: false; reason: 'blank' } | { ok: false; reason: 'refused' };
 
 /** backed by: ChatViewModel send pipeline (emitInsufficientCredits) — to extract into :shared */
 export type ChatFailure =
-  | { ok: false; reason: 'insufficient_credits'; premiumDailyCredits: number }
+  /** Not sent (the turn is not added to the thread). `premiumDailyCredits` null = config not loaded. */
+  | { ok: false; reason: 'insufficient_credits'; premiumDailyCredits: number | null }
   | { ok: false; reason: 'sign_in_required' }
-  | { ok: false; reason: 'cancelled' };
+  | { ok: false; reason: 'cancelled' }
+  /** The AI service answered with an error / did not answer (chat_error_service). */
+  | { ok: false; reason: 'ai_unavailable' }
+  | { ok: false; reason: 'timeout' }
+  | { ok: false; reason: 'message_too_long' };
+
+/**
+ * What a turn is about, when the user started from a task ("Ask Gisti about this task", §6.8). The
+ * facade hands it to the agent as context; the visible message stays the user's own words.
+ */
+export type ChatContext = { kind: 'task'; ref: TaskRef; text: string };
 
 // ─── Updates, settings ────────────────────────────────────────────────────────────────────────
 
@@ -442,6 +570,17 @@ export interface GistiStore {
   signInWithGoogle(): Promise<Result<undefined, SignInFailure>>;
   /** backed by: AuthProvider.signOut + session reset */
   signOut(): Promise<Result>;
+  /**
+   * Re-reads the plan now ("Already paid? → Check again", and on return to the tab). The answer
+   * arrives through `subscribeSession` (`isPremium`). backed by: UserDataRepository.syncWithServer
+   */
+  refreshPlan(): Promise<Result>;
+  /** Link state with the Telegram bot; `not linked` for an anonymous session. backed by: TelegramAccountApiService.status */
+  subscribeTelegramLink(onValue: (link: TelegramLinkDto) => void, onError: OnError): Unsubscribe;
+  /** One-time app→bot token (600 s). backed by: TelegramAccountApiService.createToken */
+  createTelegramLinkToken(purpose: TelegramLinkPurpose): Promise<Result<TelegramLinkTokenDto, TelegramFailure>>;
+  /** Claims a bot→web token (`?tg_link=<token>` after the bot's sign-in link). backed by: TelegramAccountApiService.claim */
+  claimTelegramLink(token: string): Promise<Result<TelegramLinkDto, TelegramFailure>>;
   /** Online / offline + queued writes for the banner. backed by: SyncRepository */
   subscribeConnectivity(onValue: (state: ConnectivityDto) => void, onError: OnError): Unsubscribe;
 
@@ -477,6 +616,11 @@ export interface GistiStore {
     onValue: (entries: CalendarEntryDto[]) => void,
     onError: OnError,
   ): Unsubscribe;
+  /**
+   * ⌘K task search: open and checked tasks whose text contains `query` (case-insensitive), across
+   * every list's default fill, best first, at most `limit`. backed by: ToolCallDispatcher find (extract)
+   */
+  searchTasks(query: string, limit: number): Promise<Result<TaskDto[]>>;
   /** One task for the details panel; `not_found` when deleted elsewhere. backed by: ChecklistFill item lookup */
   subscribeTask(ref: TaskRef, onValue: (task: TaskDto) => void, onError: OnError): Unsubscribe;
 
@@ -489,6 +633,11 @@ export interface GistiStore {
   updateTask(ref: TaskRef, patch: TaskPatch): Promise<Result<undefined, LimitReason>>;
   /** "Move to project". backed by: MoveItemUseCase (add-then-remove) */
   moveTask(ref: TaskRef, toChecklistId: ChecklistId): Promise<Result<TaskRef>>;
+  /**
+   * "Move to…" between the folders of the SAME list (v1 ItemDetailsSheet, folder mode); null = top
+   * level. backed by: the detail screen's move-to-folder action (template + fill, checklist-domain rule)
+   */
+  setTaskFolder(ref: TaskRef, folderId: ItemId | null): Promise<Result>;
   /** "Delete task" with Undo toast. backed by: DeleteItemUseCase */
   deleteTask(ref: TaskRef): Promise<Result<UndoToken>>;
   /** backed by: AttachmentRepository (free_attachment_limit gate; OPFS cache + Storage upload) */
@@ -512,14 +661,31 @@ export interface GistiStore {
   ): Promise<Result<ChecklistId, CreateFailure>>;
 
   // AI chat
-  /** The conversation + pending state. backed by: ChatHistoryRepository + ChatViewModel state (extract to :shared) */
+  /** The conversation + session state. backed by: ChatSessionController.state */
   subscribeChat(onValue: (thread: ChatThreadDto) => void, onError: OnError): Unsubscribe;
-  /** Send a turn (Enter). backed by: AiChatRepository L2 → L3 pipeline */
-  sendChatMessage(text: string, attachments: File[]): Promise<Result<undefined, ChatFailure>>;
-  /** Tap on an in-bubble action chip (incl. the ghost Cancel). backed by: ChoiceAction dispatch / ToolCallDispatcher */
+  /**
+   * Send a turn (Enter). Resolves once the turn is TAKEN, not answered: the reply (or an AI-side
+   * error with `retryText`) arrives in the thread, already localized. backed by: ChatSessionController.send
+   */
+  sendChatMessage(
+    text: string,
+    attachments: File[],
+    context?: ChatContext | null,
+  ): Promise<Result<ChatSendOutcome, ChatFailure | ChatSendRefusal>>;
+  /** Tap on an in-bubble action chip (incl. the ghost Cancel). backed by: ChatSessionController.selectChoice */
   chooseChatOption(messageId: string, optionId: string): Promise<Result<undefined, ChatFailure>>;
-  /** Stop the in-flight turn. backed by: ChatViewModel job cancel */
-  cancelChat(): void;
+  /** Type into the open inline edit field. backed by: ChatSessionController.editChoiceText */
+  editChatChoice(text: string): Promise<Result>;
+  /** "Save" in the inline edit: executes the edited action; blank → hint. backed by: confirmChoiceEdit */
+  confirmChatChoiceEdit(): Promise<Result<undefined, { ok: false; reason: 'blank' }>>;
+  /** "Remember my choice" on the which-list picker. backed by: ChatSessionController.setRememberChoice */
+  setRememberChoice(value: boolean): Promise<Result>;
+  /**
+   * Cancel what the user waits on. true = a plan waiting for consent was dropped; false = a turn is
+   * already on the network (credits reserved) and its answer will still arrive.
+   * backed by: ChatSessionController.cancel
+   */
+  cancelChat(): Promise<boolean>;
   /** Thumbs on the latest answer. backed by: ai_chat_feedback analytics */
   rateChatMessage(messageId: string, rating: 'up' | 'down'): Promise<Result>;
   /** "New chat". backed by: ChatHistoryRepository.clear */

@@ -34,6 +34,8 @@ val homeFeatureModule = module {
             telegramLink = get(),
             hintsRepository = get(),
             telegramPromoPrefs = get(),
+            oneShotReminderLimitGate = get(),
+            reminderCoordinator = get(),
         )
     }
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
@@ -47,6 +49,8 @@ val homeFeatureModule = module {
             checklistId, currentFolderId, get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             notificationsBannerSession = get(),
             activationCoordinator = get(),
+            oneShotReminderLimitGate = get(),
+            reminderCoordinator = get(),
         )
     }
     // One per process: session flags of the notifications-off banner. App.kt drives its

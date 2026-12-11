@@ -1,0 +1,385 @@
+package com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder
+
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+
+/**
+ * Pins the reminder sequence every screen used to run by hand: which row is written, which alarm is
+ * armed or cancelled, with which arguments, and in which order (one shared [log] for repository AND
+ * scheduler, so "write before arm" / "disarm before write" is asserted, not assumed).
+ */
+class ReminderCoordinatorTest {
+
+    private val log = mutableListOf<String>()
+    private val repository = RecordingRepository(log)
+    private val scheduler = RecordingScheduler(log)
+
+    // 2026-12-11 08:00 UTC — a fixed clock so first-occurrence math is deterministic.
+    private val now = Instant.parse("2026-12-11T08:00:00Z")
+    private val coordinator = ReminderCoordinator(repository, scheduler, now = { now }, timeZone = { TimeZone.UTC })
+
+    private val today0900 = Instant.parse("2026-12-11T09:00:00Z").toEpochMilliseconds()
+    private val tomorrow0700 = Instant.parse("2026-12-12T07:00:00Z").toEpochMilliseconds()
+    private val daily = ReminderRepeatRule(type = RepeatType.DAILY)
+
+    // ── firstRepeatTriggerAt ───────────────────────────────────────────────
+
+    @Test
+    fun firstRepeatTrigger_timeStillAhead_isToday() {
+        assertEquals(today0900, firstRepeatTriggerAt(9 * 60, now, TimeZone.UTC))
+    }
+
+    @Test
+    fun firstRepeatTrigger_timeAlreadyPast_isTomorrow() {
+        assertEquals(tomorrow0700, firstRepeatTriggerAt(7 * 60, now, TimeZone.UTC))
+    }
+
+    @Test
+    fun firstRepeatTrigger_exactlyNow_isTomorrow_neverAPastAlarm() {
+        val tomorrow0800 = Instant.parse("2026-12-12T08:00:00Z").toEpochMilliseconds()
+        assertEquals(tomorrow0800, firstRepeatTriggerAt(8 * 60, now, TimeZone.UTC))
+    }
+
+    // ── Checklist level ────────────────────────────────────────────────────
+
+    @Test
+    fun setChecklistReminder_writesRowThenArms() = runTest {
+        coordinator.setChecklistReminder(checklistId = 7L, triggerAtMillis = 1_000L)
+
+        assertEquals(listOf("repo.setReminder(7,1000)", "alarm.scheduleReminder(7,1000)"), log)
+    }
+
+    @Test
+    fun removeChecklistReminder_clearsRowThenCancels_andLeavesRepeatAlone() = runTest {
+        coordinator.removeChecklistReminder(7L)
+
+        assertEquals(listOf("repo.setReminder(7,null)", "alarm.cancelReminder(7)"), log)
+    }
+
+    @Test
+    fun setChecklistRepeat_writesFirstOccurrenceThenArmsTheSameOne() = runTest {
+        val first = coordinator.setChecklistRepeat(7L, daily, timeOfDayMinutes = 9 * 60)
+
+        assertEquals(today0900, first)
+        assertEquals(
+            listOf("repo.setRepeatSchedule(7,DAILY,540,$today0900)", "alarm.scheduleRepeat(7,$today0900)"),
+            log,
+        )
+    }
+
+    @Test
+    fun setChecklistRepeat_pastTimeOfDay_startsTomorrow() = runTest {
+        val first = coordinator.setChecklistRepeat(7L, daily, timeOfDayMinutes = 7 * 60)
+
+        assertEquals(tomorrow0700, first)
+        assertEquals("alarm.scheduleRepeat(7,$tomorrow0700)", log.last())
+    }
+
+    @Test
+    fun removeChecklistRepeat_clearsRowThenCancels() = runTest {
+        coordinator.removeChecklistRepeat(7L)
+
+        assertEquals(listOf("repo.clearRepeatSchedule(7)", "alarm.cancelRepeat(7)"), log)
+    }
+
+    @Test
+    fun disarmChecklist_cancelsBothKinds_withoutWriting() {
+        coordinator.disarmChecklist(7L)
+
+        assertEquals(listOf("alarm.cancelReminder(7)", "alarm.cancelRepeat(7)"), log)
+    }
+
+    @Test
+    fun rearmAllActive_reschedulesRemindersThenRepeats() = runTest {
+        coordinator.rearmAllActive()
+
+        assertEquals(listOf("alarm.rescheduleAllReminders", "alarm.rescheduleAllRepeats"), log)
+    }
+
+    // ── Item: set from the sheet ───────────────────────────────────────────
+
+    @Test
+    fun setItemReminder_oneShotOnNewTask_writesFillThenArmsOnlyTheOneShot() = runTest {
+        val task = ChecklistFillItem(text = "Call mom", checked = false)
+        val fill = fillOf(task)
+
+        val written = coordinator.setItemReminder(
+            checklistId = 7L, fill = fill, item = task,
+            reminderAt = 5_000L, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = true,
+        )
+
+        assertEquals(5_000L, written.reminderAt)
+        assertNull(written.repeatRule)
+        assertEquals(true, written.reminderFullScreen)
+        assertEquals(
+            listOf("repo.updateFill(70)", "alarm.scheduleItemReminder(7,70,${task.id},5000)"),
+            log,
+            "No cancel for a task that had no reminder; write before arm",
+        )
+        assertEquals(written, repository.lastFill!!.items.single())
+    }
+
+    @Test
+    fun setItemReminder_repeat_armsFirstOccurrenceAsNextAt() = runTest {
+        val task = ChecklistFillItem(text = "Water plants", checked = false)
+
+        val written = coordinator.setItemReminder(
+            7L, fillOf(task), task,
+            reminderAt = null, repeatRule = daily, repeatTimeOfDayMinutes = 7 * 60, fullScreen = false,
+        )
+
+        assertEquals(daily, written.repeatRule)
+        assertEquals(7 * 60, written.repeatTimeOfDayMinutes)
+        assertEquals(tomorrow0700, written.repeatNextAt, "07:00 is past at 08:00 → first fire tomorrow")
+        assertNull(written.reminderAt)
+        assertEquals(
+            listOf("repo.updateFill(70)", "alarm.scheduleItemRepeat(7,70,${task.id},$tomorrow0700)"),
+            log,
+        )
+    }
+
+    @Test
+    fun setItemReminder_changingAnExistingReminder_disarmsOldBeforeWritingAndArming() = runTest {
+        val task = ChecklistFillItem(text = "Pay rent", checked = false).withReminderAt(1_000L)
+
+        coordinator.setItemReminder(
+            7L, fillOf(task), task,
+            reminderAt = 9_000L, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false,
+        )
+
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${task.id})",
+                "alarm.cancelItemRepeat(7,70,${task.id})",
+                "repo.updateFill(70)",
+                "alarm.scheduleItemReminder(7,70,${task.id},9000)",
+            ),
+            log,
+        )
+    }
+
+    @Test
+    fun setItemReminder_switchingRepeatToOneShot_clearsTheRepeatFields() = runTest {
+        val task = ChecklistFillItem(text = "Gym", checked = false).withRepeatRule(daily, 540, today0900)
+
+        val written = coordinator.setItemReminder(
+            7L, fillOf(task), task,
+            reminderAt = 9_000L, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false,
+        )
+
+        assertNull(written.repeatRule)
+        assertNull(written.repeatNextAt)
+        assertEquals(9_000L, written.reminderAt)
+        assertFalse(log.any { it.startsWith("alarm.scheduleItemRepeat") }, "No repeat alarm may be re-armed")
+    }
+
+    @Test
+    fun setItemReminder_writesOnlyTheFillRow_andOnlyTheTargetTask() = runTest {
+        val other = ChecklistFillItem(text = "Other", checked = true).withReminderAt(3_000L)
+        val task = ChecklistFillItem(text = "Target", checked = false)
+
+        coordinator.setItemReminder(
+            7L, fillOf(other, task), task,
+            reminderAt = 5_000L, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false,
+        )
+
+        assertFalse(log.any { it.startsWith("repo.updateChecklist") }, "Reminder fields live on the fill only")
+        assertEquals(other, repository.lastFill!!.items.first(), "A sibling task must be written back untouched")
+    }
+
+    // ── Item: remove / complete / delete ───────────────────────────────────
+
+    @Test
+    fun removeItemReminder_cancelsBothKindsUnconditionallyThenWritesClearedFields() = runTest {
+        // Stored fields already say "no reminder", yet a stale alarm may still be registered.
+        val task = ChecklistFillItem(text = "Stale", checked = false)
+
+        coordinator.removeItemReminder(7L, fillOf(task), task.id)
+
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${task.id})",
+                "alarm.cancelItemRepeat(7,70,${task.id})",
+                "repo.updateFill(70)",
+            ),
+            log,
+        )
+    }
+
+    @Test
+    fun removeItemReminder_clearsOneShotAndRepeat() = runTest {
+        val task = ChecklistFillItem(text = "Both", checked = false)
+            .withRepeatRule(daily, 540, today0900)
+            .withReminderAt(1_000L)
+
+        coordinator.removeItemReminder(7L, fillOf(task), task.id)
+
+        val written = repository.lastFill!!.items.single()
+        assertNull(written.reminderAt)
+        assertNull(written.repeatRule)
+        assertNull(written.repeatNextAt)
+    }
+
+    @Test
+    fun disarmItemIfActive_skipsTaskWithoutReminder() {
+        coordinator.disarmItemIfActive(7L, 70L, ChecklistFillItem(text = "Plain", checked = false))
+
+        assertEquals(emptyList(), log)
+    }
+
+    @Test
+    fun disarmItemIfActive_cancelsBothKindsForTaskWithReminder() {
+        val task = ChecklistFillItem(text = "Due", checked = false).withReminderAt(1_000L)
+
+        coordinator.disarmItemIfActive(7L, 70L, task)
+
+        assertEquals(
+            listOf("alarm.cancelItemReminder(7,70,${task.id})", "alarm.cancelItemRepeat(7,70,${task.id})"),
+            log,
+        )
+    }
+
+    // ── Item: arm an already-written task ──────────────────────────────────
+
+    @Test
+    fun armItem_armsEachNonNullTimeIndependently() {
+        coordinator.armItem(7L, 70L, "t1", reminderAt = 1_000L, repeatAt = 2_000L)
+        coordinator.armItem(7L, 70L, "t2", reminderAt = null, repeatAt = 3_000L)
+        coordinator.armItem(7L, 70L, "t3", reminderAt = null, repeatAt = null)
+
+        assertEquals(
+            listOf(
+                "alarm.scheduleItemReminder(7,70,t1,1000)",
+                "alarm.scheduleItemRepeat(7,70,t1,2000)",
+                "alarm.scheduleItemRepeat(7,70,t2,3000)",
+            ),
+            log,
+        )
+    }
+
+    private fun fillOf(vararg items: ChecklistFillItem) =
+        ChecklistFill(id = 70L, checklistId = 7L, name = "Default", items = items.toList(), isDefault = true)
+
+    // ── Fakes ──────────────────────────────────────────────────────────────
+
+    private class RecordingScheduler(private val log: MutableList<String>) : ChecklistReminderScheduler {
+        override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) {
+            log += "alarm.scheduleReminder($checklistId,$triggerAtMillis)"
+        }
+        override fun cancelReminder(checklistId: Long) {
+            log += "alarm.cancelReminder($checklistId)"
+        }
+        override suspend fun rescheduleAllActiveReminders() {
+            log += "alarm.rescheduleAllReminders"
+        }
+        override fun scheduleRepeat(checklistId: Long, triggerAtMillis: Long) {
+            log += "alarm.scheduleRepeat($checklistId,$triggerAtMillis)"
+        }
+        override fun cancelRepeat(checklistId: Long) {
+            log += "alarm.cancelRepeat($checklistId)"
+        }
+        override suspend fun rescheduleAllActiveRepeats() {
+            log += "alarm.rescheduleAllRepeats"
+        }
+        override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
+            log += "alarm.scheduleItemReminder($checklistId,$fillId,$itemId,$triggerAtMillis)"
+        }
+        override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
+            log += "alarm.cancelItemReminder($checklistId,$fillId,$itemId)"
+        }
+        override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
+            log += "alarm.scheduleItemRepeat($checklistId,$fillId,$itemId,$triggerAtMillis)"
+        }
+        override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {
+            log += "alarm.cancelItemRepeat($checklistId,$fillId,$itemId)"
+        }
+    }
+
+    private class RecordingRepository(private val log: MutableList<String>) : ChecklistRepository {
+        var lastFill: ChecklistFill? = null
+
+        override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {
+            log += "repo.setReminder($checklistId,$reminderAt)"
+        }
+        override suspend fun setRepeatSchedule(
+            checklistId: Long,
+            rule: ReminderRepeatRule,
+            timeOfDayMinutes: Int,
+            firstTriggerAt: Long,
+        ) {
+            log += "repo.setRepeatSchedule($checklistId,${rule.type},$timeOfDayMinutes,$firstTriggerAt)"
+        }
+        override suspend fun clearRepeatSchedule(checklistId: Long) {
+            log += "repo.clearRepeatSchedule($checklistId)"
+        }
+        override suspend fun updateFill(fill: ChecklistFill) {
+            lastFill = fill
+            log += "repo.updateFill(${fill.id})"
+        }
+        override suspend fun updateChecklist(checklist: Checklist) {
+            log += "repo.updateChecklist(${checklist.id})"
+        }
+        override suspend fun updateChecklistTemplate(checklist: Checklist) {
+            log += "repo.updateChecklistTemplate(${checklist.id})"
+        }
+
+        // Unused stubs
+        override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
+        override suspend fun addChecklist(checklist: Checklist): Long = 0L
+        override suspend fun deleteChecklist(checklist: Checklist) {}
+        override suspend fun getChecklistById(id: Long): Checklist? = null
+        override fun observeChecklistById(id: Long): Flow<Checklist?> = flowOf(null)
+        override suspend fun reorderChecklists(orderedIds: List<Long>) {}
+        override suspend fun setSeparateCompleted(checklistId: Long, value: Boolean) {}
+        override suspend fun setAutoDeleteCompleted(checklistId: Long, value: Boolean) {}
+        override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) {}
+        override suspend fun countActiveReminders(): Int = 0
+        override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
+        override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = null
+        override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) {}
+        override suspend fun getPastDueRepeatSchedules(nowMillis: Long): List<ChecklistRepeatInfo> = emptyList()
+        override suspend fun resetDefaultFillChecks(checklistId: Long) {}
+        override suspend fun countActiveRepeatSchedules(): Int = 0
+        override suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo> = emptyList()
+        override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
+        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = flowOf(null)
+        override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
+        override suspend fun getFillById(id: Long): ChecklistFill? = null
+        override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 0
+        override suspend fun addFill(fill: ChecklistFill): Long = 0L
+        override suspend fun deleteFill(fill: ChecklistFill) {}
+        override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
+        override suspend fun getTotalAdditionalFillCount(): Int = 0
+        override suspend fun getWeeklyChecklistCount(): Int = 0
+        override val weeklyChecklistCount: Flow<Int> = flowOf(0)
+        override suspend fun getAllItemRemindersForRescheduling(): List<ItemReminderInfo> = emptyList()
+        override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = flowOf(emptyList())
+        override suspend fun getRemindersInRange(fromMs: Long, toMs: Long): List<TodayReminderInfo> = emptyList()
+        override suspend fun togglePriority(fillId: Long, itemId: String): Result<Unit> = Result.success(Unit)
+        override suspend fun addAttachment(
+            fillId: Long,
+            itemId: String,
+            attachment: com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment,
+        ) = Unit
+        override suspend fun removeAttachment(fillId: Long, itemId: String, attachmentId: String) = Unit
+    }
+}

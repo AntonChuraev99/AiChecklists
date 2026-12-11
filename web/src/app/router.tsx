@@ -5,35 +5,41 @@
 // A cold load of `/create?source=link` redirects to Inbox with the dialog open, masked the same way.
 
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
-import { CREATE_SOURCES, type CreateSource } from '../data/contract';
+import { CREATE_SOURCES, UPGRADE_SOURCES, type CreateSource, type UpgradeSource } from '../data/contract';
+import { parseTgLink } from './routing/telegramLink';
 import { parseLegacyDeepLink, pickUtm, type UtmParams } from './routing/legacyDeepLink';
 import { flag, isoDate, oneOf, parsePlainSearch, stringifyPlainSearch } from './routing/searchParams';
 import { RootLayout } from './layout/RootLayout';
-import { AppFrame } from './layout/AppFrame';
+import { AppShell } from './layout/AppShell';
+import { InboxPage } from './features/inbox/InboxPage';
+import { ProjectPage } from './features/project/ProjectPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import {
-  CalendarPage,
-  ChatPage,
-  InboxPage,
-  ProjectPage,
-  ProjectsPage,
-  SettingsPage,
-  SignInPage,
-  TemplatePage,
-  TemplatesPage,
-  TodayPage,
-  UpdatesPage,
-} from './pages/placeholders';
+import { CalendarPage } from './features/calendar/CalendarPage';
+import { ChatPage } from './features/chat/ChatPage';
+import { ProjectsPage } from './features/projects/ProjectsPage';
+import { SettingsPage } from './features/settings/SettingsPage';
+import { SignInPage } from './features/signin/SignInPage';
+import { TemplatePage, TemplatesPage } from './features/templates/TemplatesPage';
+import { TodayPage } from './features/today/TodayPage';
+import { UpdatesPage } from './features/updates/UpdatesPage';
 
 export interface OverlaySearch {
   create?: CreateSource;
-  upgrade?: true;
+  upgrade?: UpgradeSource;
+  /** Bot -> web link token (DESIGN_SPEC 6.6.3), claimed by TelegramLinkClaimer, then dropped. */
+  tg_link?: string;
+}
+
+/** `?upgrade=<source>`; the legacy `?upgrade=1` (no source) reads as a typed URL. */
+export function upgradeSearch(value: unknown): UpgradeSource | undefined {
+  return oneOf(UPGRADE_SOURCES, value) ?? (flag(value) ? 'direct' : undefined);
 }
 
 const rootRoute = createRootRoute({
   validateSearch: (search: Record<string, unknown>): OverlaySearch => ({
     create: oneOf(CREATE_SOURCES, search.create),
-    upgrade: flag(search.upgrade),
+    upgrade: upgradeSearch(search.upgrade),
+    tg_link: parseTgLink(search.tg_link),
   }),
   component: RootLayout,
   notFoundComponent: NotFoundPage,
@@ -52,7 +58,8 @@ const indexRoute = createRoute({
         replace: true,
       });
     }
-    throw redirect({ to: '/inbox', replace: true });
+    const tgLink = parseTgLink((search as Record<string, unknown>).tg_link);
+    throw redirect({ to: '/inbox', search: tgLink ? { tg_link: tgLink } : {}, replace: true });
   },
 });
 
@@ -77,15 +84,16 @@ const createDialogRoute = createRoute({
 const upgradeDialogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/upgrade',
-  beforeLoad: () => {
-    throw redirect({ to: '/inbox', search: { upgrade: true }, mask: { to: '/upgrade' }, replace: true });
+  beforeLoad: ({ search }) => {
+    const source = (search as OverlaySearch).upgrade ?? 'direct';
+    throw redirect({ to: '/inbox', search: { upgrade: source }, mask: { to: '/upgrade' }, replace: true });
   },
 });
 
 const signInRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signin', component: SignInPage });
 
 /** Pathless layout: everything inside the app shell. */
-const appRoute = createRoute({ getParentRoute: () => rootRoute, id: 'app', component: AppFrame });
+const appRoute = createRoute({ getParentRoute: () => rootRoute, id: 'app', component: AppShell });
 
 const inboxRoute = createRoute({ getParentRoute: () => appRoute, path: '/inbox', component: InboxPage });
 const inboxTaskRoute = createRoute({ getParentRoute: () => appRoute, path: '/inbox/t/$taskId', component: InboxPage });
@@ -99,6 +107,15 @@ export interface CalendarSearch {
 const calendarRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/calendar',
+  validateSearch: (search: Record<string, unknown>): CalendarSearch => ({
+    view: oneOf(['week', 'month'] as const, search.view),
+    date: isoDate(search.date),
+  }),
+  component: CalendarPage,
+});
+const calendarTaskRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/calendar/t/$taskId',
   validateSearch: (search: Record<string, unknown>): CalendarSearch => ({
     view: oneOf(['week', 'month'] as const, search.view),
     date: isoDate(search.date),
@@ -152,6 +169,7 @@ export const routeTree = rootRoute.addChildren([
     todayRoute,
     todayTaskRoute,
     calendarRoute,
+    calendarTaskRoute,
     projectsRoute,
     projectRoute,
     projectTaskRoute,

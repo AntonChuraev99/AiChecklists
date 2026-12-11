@@ -7,11 +7,12 @@
 // ESM package (`gisti-shared`).
 //
 // Source sets:
-// - commonMain — what every target, `js` included, compiles: only `js`-ready dependencies.
-// - appMain    — android + iOS + wasmJs (the Compose apps): the data graph and the moved composeApp
-//                code. The feature data modules join `js` in step 3.3, together with the `js` actuals
-//                of the six wasm-only interop files they still lack.
-// - jsMain     — the TypeScript facade and the `js` Koin module with the SQLite Worker port.
+// - commonMain — what every target, `js` included, compiles: the data graph
+//                (`sharedCommonDataModule`) and the moved composeApp code (step 3.3a).
+// - appMain    — android + iOS + wasmJs (the Compose apps): `sharedDataModule` = the common graph
+//                plus the Remote Config and Google auth SDK providers (core:*:impl).
+// - jsMain     — the React web app: TypeScript ports (`ports/`), the port-backed Remote Config,
+//                auth, Firestore and analytics implementations, and `sharedJsDataModule`.
 // No Compose, Navigation 3, lifecycle-compose or Compose Resources anywhere in this module.
 
 plugins {
@@ -47,41 +48,48 @@ kotlin {
         binaries.library()
         useEsModules()
         generateTypeScriptDefinitions()
+        compilerOptions {
+            // The browser services are TypeScript classes implementing the `@JsExport` port
+            // interfaces of jsMain `ports/` (ADR §4). Kotlin 2.3.20+ allows that only with this
+            // flag; the generated `.d.mts` then types each port, and TypeScript marks an
+            // implementation with `readonly [Port.Symbol] = true`.
+            freeCompilerArgs.add("-Xenable-implementing-interfaces-from-typescript")
+        }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(projects.feature.checklist.data)
             implementation(projects.core.common.api)
+            implementation(projects.core.common.impl)
             implementation(projects.core.auth.api)
+            implementation(projects.core.datastore.api)
+            implementation(projects.core.datastore.impl)
+            implementation(projects.core.remoteconfig.api)
+            implementation(projects.feature.user)
+            implementation(projects.feature.paywall.data)
+            implementation(projects.feature.create.data)
+            implementation(projects.feature.analyze.data)
+            implementation(projects.feature.updatefeed.data)
+            implementation(projects.feature.aichat.data)
             implementation(libs.bundles.koin.library)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.room3.runtime)
+            implementation(libs.datastore.preferences.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        // android + iOS + wasmJs: the data Koin graph and the code moved out of composeApp.
+        // android + iOS + wasmJs: the SDK-backed Remote Config and Google auth providers.
         val appMain by creating {
             dependsOn(commonMain.get())
             dependencies {
-                implementation(projects.core.common.impl)
-                implementation(projects.core.datastore.api)
-                implementation(projects.core.datastore.impl)
-                implementation(projects.core.remoteconfig.api)
                 implementation(projects.core.remoteconfig.impl)
                 implementation(projects.core.auth.impl)
-                implementation(projects.feature.user)
-                implementation(projects.feature.paywall.data)
-                implementation(projects.feature.create.data)
-                implementation(projects.feature.analyze.data)
-                implementation(projects.feature.updatefeed.data)
-                implementation(projects.feature.aichat.data)
-                implementation(libs.datastore.preferences.core)
             }
         }
         val appTest by creating {
@@ -124,8 +132,6 @@ kotlin {
         jsMain.dependencies {
             // WebWorkerSQLiteDriver — the TS side creates the sqlite-wasm Worker and passes it in.
             implementation(libs.sqlite3.web)
-            // ADR pass criterion 5: DataStore preferences-core must resolve and compile for js.
-            implementation(libs.datastore.preferences.core)
         }
     }
 }

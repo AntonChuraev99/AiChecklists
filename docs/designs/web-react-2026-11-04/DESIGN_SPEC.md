@@ -52,7 +52,7 @@ Legal stays on `gisti-app.web.app/privacy-policy` and `/terms` (do not create `/
 | `/templates` · `/templates/{slug}` | In-app templates, preview | `?use=1` creates the list right away |
 | `/chat` · `/chat/{threadId}` | Full-screen chat (compact); on ≥ 1024 it redirects to the last view with the chat panel open | Chat panel |
 | `/create?source=photo\|pdf\|file\|link\|text\|voice` | Create with AI dialog over the current view | Modal dialog |
-| `/upgrade` | Paywall dialog (pricing component) | Modal dialog |
+| `/upgrade` (`?upgrade=<source>`) | Upgrade dialog: plan comparison + two ways to pay outside the browser (Google Play, Telegram Stars), §6.6 | Modal dialog; full screen on compact |
 | `/settings` · `/settings/account` · `/settings/mcp` · `/settings/notifications` | Settings | — |
 | `/updates` | Updates feed | — |
 | `/signin` | Google sign-in | — |
@@ -183,12 +183,308 @@ Related checklists (4 TemplateCards, full width)
 ### 6.5 Template page, phone (board `TemplateMobile`, 390)
 Compact header (logo, `हिन्दी`, Open) → back link "‹ Travel & Packing" (the full trail stays in JSON-LD and a visually hidden `<ol>`) → H1 → intro → byline → toolbar (Copy, Share) → list → Tailor-with-AI card → Play badge → How to use → FAQ → Related as a link list → footer. A **sticky bottom bar** (`surface-docked` + `docked-seam`, not the app's sand chrome, because this is a web page, not app chrome) holds "Use this template" full width and pads the safe area.
 
-### 6.6 Pricing `/pricing/` + in-app `/upgrade` (board `Pricing`)
-H1 "One small price. Unlimited checklists." → a 2-card plan row: **Free** (5 lists, 5 fills each, 10 recurring reminders, 1 weekly list, 3 attachments per task, limited AI credits) | **Premium** $1.99/month (unlimited lists, fills, reminders and attachments, Calendar, Weekly) with a primary border, not a gradient → CTA "Start 3-day free trial" → compliance block → comparison table → "How Gisti compares" (Gisti Premium $1.99 · Todoist Pro $5 · TickTick Premium $3 per month, as published by each vendor; **re-check and date-stamp before launch**) → billing FAQ.
-- **Required on the paywall** (`~/.claude/references/store-economics-and-paywall-compliance.md`): product title "Gisti Premium"; duration "1 month, renews automatically"; price and price per period; trial terms "3 days free, then $1.99/month — cancel before the trial ends and you won't be charged"; working Privacy Policy and Terms links; **Restore purchases**; account deletion reachable in Settings → Account. The trial is a store-side offer, never an in-app timer.
-- The price shown is the US list price, followed by "Local prices may differ — you'll see yours at checkout." Geo-tiered pricing must not be contradicted by a hard-coded $1.99.
-- In-app host (`/upgrade`): same PlanCard and table in a 720 dialog, no header or footer, close ✕, Restore purchases, and the current-limit context line ("You've used 5 of 5 lists"). <!-- docs-leak-scan: reviewed — dialog width in px and the published Free limit, not sales data -->
-- Web checkout path: **D5** — owner, 2026-11-18: **Android-only**. The in-app `/upgrade` compares the plans and sends the user to Google Play; there is no checkout in the browser, so the price, trial and Restore-purchases block above applies to the Play listing, not to a web form. Rework this dialog with `@design-expert` before step 3.4.
+### 6.6 In-app Upgrade dialog `/upgrade` (reworked 2026-12-11 for D5 + Telegram Stars)
+
+> **Out of scope:** the public `/pricing/` page (board `Pricing`, round 1). The public zone is not redesigned
+> (scope change at the top). The board's checkout copy ("Start 3-day free trial", "Restore purchases", <!-- docs-leak-scan: reviewed — quoted button copy, not a metric -->
+> "you'll see yours at checkout") assumed a browser checkout and must not be lifted into the app.
+
+
+**Decision this section implements.** D5 (owner, 2026-11-18): no payment in the browser. Since ADR
+`docs/decisions/2026-11-19-telegram-stars-second-billing-channel.md` there are two ways to pay, both outside
+the browser, both landing on the same Google account: **Google Play** (Android app, RevenueCat, 3-day trial)
+and **Telegram Stars** (bot `@gisti_app_bot`, 30-day subscription, no trial). The dialog compares the plans <!-- docs-leak-scan: reviewed — published product terms -->
+and hands the user to one of them. It never takes a payment, never shows a price it cannot back, and never
+says "Restore purchases" (there is nothing to restore in a browser).
+
+- **Surface mode:** Operate. It is a utility dialog inside working UI, not a sales page: one table, two
+  routes, no hero, no gradient, no testimonials. The view's AI-gradient element is not used here.
+- **Reuses:** `AppDialog` (`web/src/app/overlays/AppDialog.tsx`), `PlayBadge` and `GoogleSignInButton` (§5),
+  the Telegram logo paths from `core/designsystem/.../components/TelegramLogo.kt` (official `#2AABEE` circle,
+  never tinted), the Telegram link API the Compose app already uses (`telegram_account`:
+  `create_token`, `status`, `claim`), and the v1 web route `WebInstallAppScreen` (Play URL constant).
+  **Dropped from v1:** the "iOS — Coming soon" card. It had no action, and the Telegram route now serves
+  iPhone and desktop users, which was the only reason that card existed.
+
+#### 6.6.1 Entry points and `source`
+
+`/upgrade` takes a `source` (search param `?upgrade=<source>`, masked URL stays `/upgrade`). It drives the
+context line and analytics. Today `?upgrade=1` carries no source; this is a contract change.
+
+| Entry point | `source` | Context line (Free state) |
+|---|---|---|
+| Sidebar / rail plan card "Upgrade" | `plan_card` | none (the card already shows usage) |
+| Inline notice at the checklist limit | `limit_checklists` | `web_upgrade_context_checklists` |
+| Inline notice at the fill limit | `limit_fills` | `web_upgrade_context_fills` |
+| Inline notice at the recurring-reminder limit | `limit_reminders` | `web_upgrade_context_reminders` |
+| Inline notice at the weekly limit | `limit_weekly` | `web_upgrade_context_weekly` |
+| Item details "Upgrade for unlimited" (attachments) | `limit_attachments` | `web_upgrade_context_attachments` |
+| Chat out-of-credits banner, **Free** variant only | `insufficient_credits` | `web_upgrade_context_credits` |
+| Settings → Account → "Plan" row | `settings` | none |
+
+- `item_limit` (items per checklist) is the same on both plans. It never opens Upgrade.
+- The chat banner's **Premium** variant shows the refill time and no upsell; the **Guest** variant runs
+  Google sign-in, not Upgrade (`.claude/rules/ai-chat.md`). A signed-in Premium user never sees a limit
+  notice or the plan card, so for them the only way in is Settings → Plan, or a typed `/upgrade`.
+- Every number in a context line comes from `UsageDto` + `LimitsDto`, never a constant.
+
+#### 6.6.2 Anatomy — Free, signed in (the main state)
+
+```
+AppDialog  max-w 720 · surface-modal · radius-xl 28 · p-6 (24) · gap-4 (16) · own vertical scroll
+├ Header row (flex, justify-between, items-start, gap-4)
+│  ├ Dialog.Title "Upgrade to Premium" (text-title-large)
+│  └ Close ✕ (existing AppDialog close, 40 hit area)
+├ Context line (text-body-large, on-surface-variant; numbers in on-surface 600) — only for limit/credits sources
+├ Compare table  <table> · surface-card · 1px outline-variant · radius-group 24 · overflow hidden
+│  ├ <caption> visually hidden "Free and Premium compared"
+│  ├ thead (surface-recessed, label-large, on-surface-variant): "Feature" | "Free" + chip "Your plan" | "Premium" (primary)
+│  └ 7 rows, th scope=row (body-medium) | value (right-aligned, tabular) | Premium value (600, on-surface)
+│      Checklists · Fills per checklist · Recurring reminders · Weekly checklists · Attachments per task · Calendar · AI credits
+│      The Premium column cells (and its header) sit on primary-container mixed 45% into surface-card.
+├ Section "Choose how to pay"
+│  ├ h3 (text-title-medium)  + sub (body-medium, on-surface-variant) "One Premium for the web, Android and Telegram, on ‹email›."
+│  │    ‹email› in on-surface, overflow-wrap:anywhere
+│  └ Route grid  grid-cols-2 gap-3 (12) on ≥ 640, one column below; order: Google Play, then Telegram
+│     ├ RouteCard "Google Play"  surface-card · 1px outline-variant · radius-lg 20 · p-4 · flex-col gap-2
+│     │  ├ h4 "Google Play" (title-medium)
+│     │  ├ p strong (body-medium, on-surface): price line
+│     │  ├ p (body-medium, on-surface-variant): trial + same-account line
+│     │  └ CTA slot (mt-auto, pt-2): PlayBadge link, height 48, left-aligned
+│     └ RouteCard "Telegram Stars"
+│        ├ h4: TelegramLogo 24 + "Telegram Stars"
+│        ├ p strong: "Pay in the Gisti bot from any phone or computer."
+│        ├ p: terms line (renewal, no trial) [+ Stars price line when config is loaded, §6.6.6 Q2]
+│        └ CTA slot: secondary Button (outline, primary text) with TelegramLogo 24 + "Pay with Telegram Stars",
+│           hug width (self-start), min-height 48 · below it a hint (body-small, on-surface-variant)
+├ Disclosure "Already paid?" (border-top outline-variant; text button + chevron, aria-expanded) → panel §6.6.4
+└ Legal row (label-medium links, primary): Terms of Use · Privacy Policy
+```
+
+- The two route cards are equal on purpose: this is a real two-way choice, not a primary and a fallback.
+  The CTAs are similar in size (badge 48 tall, button 48 tall, both hugging, both left-aligned) so neither
+  wins by size. The Telegram button is **not** full width. A full-width button next to a 162-px badge made
+  Telegram read as the main path in the first render (fixed).
+- **Compact (< 640):** `AppDialog` gets a `fullOnCompact` variant: `inset 0`, no radius, height `100dvh`,
+  padding `0 16px 24px`, and the header row is sticky (`surface-modal` background, 12 top / 8 bottom).
+  Table cells go to `px 12`, values may wrap (`white-space: normal`), the Premium column keeps `min-width 88`,
+  and the "Your plan" chip is hidden (the context line or the Free column already says it).
+  The route cards stack, Google Play first. The safe-area inset pads the bottom.
+- **Medium / expanded / wide:** the same 720 dialog. At 1440×900 the whole Free state fits without
+  scrolling. At 1024×768 the Play badge is the last thing above the fold, and the rest scrolls inside the dialog.
+
+#### 6.6.3 Route behaviour (each CTA is a real link)
+
+**Google Play** — `<a href target="_blank" rel="noopener noreferrer">` wrapping the official badge `<img alt="Get it on Google Play">`.
+- URL: `https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists` (the constant behind
+  `GISTI_GOOGLE_PLAY_URL` in `WebInstallAppScreen.kt`), plus the install referrer in the same shape as the gallery
+  and bot links: `&referrer=utm_source%3Dweb_app%26utm_medium%3Dupgrade%26utm_campaign%3D<source>`.
+- On an Android browser the URL opens the Play app. On a desktop it opens the Play web listing.
+- After the click, the card's hint becomes a status line (`role="status"`): "Finish on your Android phone. Premium
+  turns on here once Gisti on Android is signed in with this Google account." The badge stays.
+- Badge rules (Google partner marketing hub, checked 2026-12-11): the official artwork, **stored in the repo**
+  (no hotlink), one dimension set (height 48, width by ratio; above the 28-px digital minimum), clear space of a
+  quarter of the badge height on every side (the card's 16 padding + 8 top gap cover it), no recolour, crop or
+  restyle, and the **localized badge for `hi` and `ru`**. The trademark line "Google Play and the Google Play logo
+  are trademarks of Google LLC." goes once in the app (Settings → About), not in the dialog. If the downloaded
+  file has its clear space baked into the canvas, keep it and size by the visible mark, as §5 `PlayBadge` already says.
+
+**Telegram Stars** — also an `<a target="_blank" rel="noopener noreferrer">` styled as the secondary button,
+never `window.open` after an `await` (popup blockers; same trap as the Compose Telegram screen spec, pitfall 1).
+- **Not linked** (`telegram_account status` → `linked: false`): when the dialog opens, prefetch a token with
+  `create_token`, and refresh it when under 60 s of its 600 s remain. The `href` is the returned `deep_link`
+  (`https://t.me/gisti_app_bot?start=<token>`). The bot links the account on Start. Hint: "Opens the Gisti bot.
+  Tap Start, then send /premium."
+- **Linked:** `href = https://t.me/gisti_app_bot` (`TelegramConfig.BOT_URL`). Hint: "Opens the Gisti bot.
+  Send /premium there."
+- **Token not ready or failed / status unknown:** `href` falls back to the plain bot URL. The bot answers an
+  unlinked user with its login prompt, which sends a `https://app.gisti-ai.com/?tg_link=<token>` link back to the
+  web, and the web claims it after Google sign-in. Nothing blocks the click.
+- After the click, the hint becomes a status line: "Finish paying in Telegram. Premium turns on here by itself."
+  plus a text button "Open Telegram again" (same `href`).
+- A payment made **before** the link exists is parked server-side (`unassigned`) and applied on the next link
+  (`claim` returns `premium_applied`). Nothing is lost if the user pays first and links later.
+
+**How Premium reaches the web (both routes).** The web never reads RevenueCat. It sees one flag: `is_premium` on
+the credit doc `users/{credit_user_id}`, which both routes write (RevenueCat webhook / `restore_credits_after_purchase`
+for Play; `apply_payment` for Telegram). The web already listens to that doc live (`UserCreditsSync.observeCreditsDoc`
+→ `SessionDto.isPremium`). So while the dialog is open, `isPremium` flipping to `true` switches it to the
+**Paid** state (§6.6.4) with no user action. Two conditions:
+1. The web is **signed in with Google**. An anonymous web session has no readable credit doc, so neither route can
+   reach it (hence the Signed-out state below).
+2. **Play only:** Gisti on Android must be signed in with the same Google account. A purchase made on an anonymous
+   Android install stays on that device's doc until the user signs in there (`convergeUserIdToCanonical`).
+   The "Already paid?" panel says this in plain words.
+
+On `visibilitychange` → visible while the dialog is open, call `refreshPlan()` once (the user is back from Play or
+Telegram, and the listener may have been cut by a sleeping tab).
+
+#### 6.6.4 States
+
+| State | When | What the user sees |
+|---|---|---|
+| **Loading** | session not resolved yet | Title, context line, table with 7 skeleton rows (plate shape). The route section is hidden. No price skeleton is needed: the only price shown is a static, labelled US list price |
+| **Signed out** | `session.kind === 'anonymous'`, or signed in but the Google link failed (`telegram_account` → 409 `no_account`) | Table (Free column without "Your plan" — an anonymous user also has the Free limits) → section "Sign in to get Premium" + body + official `GoogleSignInButton` → hint "Then pay on Google Play or with Telegram Stars." No route cards: both routes need the account first. After sign-in the dialog stays open and re-renders as Free or Premium. Cancelled sign-in: nothing changes. Popup blocked: inline `error` text under the button, "Allow pop-ups for app.gisti-ai.com, then try again." |
+| **Free** | signed in, `isPremium === false` | §6.6.2 |
+| **Free — waiting** | after either CTA was clicked in this dialog session | That card's hint is replaced by its status line (`role="status"`). Both CTAs stay usable |
+| **Paid** | `isPremium` turned `true` while the dialog was open | Content cross-fades to: title "Welcome to Premium" · confirmation block (success-container circle with a check + "Premium is on" + "On ‹email› — here, on Android and in Telegram.") · primary **Done** (closes the dialog; the action the user was blocked on is NOT replayed automatically). Announced through the same `role="status"` |
+| **Premium** | dialog opened by a Premium user (Settings → Plan, or a typed URL) | Title "Gisti Premium" · confirmation block "You have Premium" + email line · section "Manage your subscription" / "Change or cancel it where you paid." · grouped plate with two link rows (56 tall, external icon): "Google Play subscriptions" / "If you subscribed on Android" → `https://play.google.com/store/account/subscriptions` (the all-subscriptions page; the per-subscription link needs `sku=<productId>&package=…`, which the web does not know — developer.android.com "About subscriptions", checked 2026-12-11); "Gisti bot in Telegram" / "If you paid with Stars: send /premium" → `https://t.me/gisti_app_bot` · **Done**. No table, no upsell. When the contract learns the premium source (§6.6.6 Q3), show only the matching row |
+| **Already paid?** (panel, any signed-in Free state) | user expands the disclosure | "Premium shows up here within a minute of paying. If it hasn't:" · bullet "Paid on Google Play: open Gisti on Android and sign in with this Google account." · bullet "Paid in Telegram: send /start to the Gisti bot and connect this Google account." · text button **Check again** → `refreshPlan()`; while running it shows a spinner and the label "Checking…"; result in `role="status"`: Premium → Paid state; still Free → "Still on Free. Check that you paid with this Google account." |
+| **Offline** | `navigator.onLine === false` / store `offline` | Route links stay live (they leave the app). Sign in and Check again are disabled with the reason "You're offline." under them |
+| **Config partial** | credits config not loaded | AI credits row reads "Limited" / "Refilled daily" with no number; other rows from `LimitsDto`. Limits not loaded → skeleton rows, never constants |
+
+#### 6.6.5 Copy (EN; keys go in `core/designsystem/.../composeResources/values/strings.xml`, the web i18n is generated from it)
+
+Reused keys: `limit_upgrade` "Upgrade to Premium" (title) · `paywall_terms` "Terms of Use" · `paywall_privacy` "Privacy Policy" ·
+`web_dialog_close` (close label) · `telegram_open_failed` is not needed (a link cannot fail to open).
+
+| Key | EN |
+|---|---|
+| `web_upgrade_context_checklists` | You've used %1$d of %2$d checklists on the Free plan. |
+| `web_upgrade_context_fills` | This checklist has %1$d of %2$d fills on the Free plan. |
+| `web_upgrade_context_reminders` | You've set %1$d of %2$d recurring reminders on the Free plan. |
+| `web_upgrade_context_weekly` | You have %1$d of %2$d weekly checklists on the Free plan. |
+| `web_upgrade_context_attachments` | This task has %1$d of %2$d attachments on the Free plan. |
+| `web_upgrade_context_credits` | You've used your free AI credits. |
+| `web_upgrade_table_caption` | Free and Premium compared |
+| `web_upgrade_col_feature` | Feature |
+| `web_upgrade_col_free` | Free |
+| `web_upgrade_col_premium` | Premium |
+| `web_upgrade_your_plan` | Your plan |
+| `web_upgrade_row_checklists` | Checklists |
+| `web_upgrade_row_fills` | Fills per checklist |
+| `web_upgrade_row_reminders` | Recurring reminders |
+| `web_upgrade_row_weekly` | Weekly checklists |
+| `web_upgrade_row_attachments` | Attachments per task |
+| `web_upgrade_row_calendar` | Calendar |
+| `web_upgrade_row_credits` | AI credits |
+| `web_upgrade_value_unlimited` | Unlimited |
+| `web_upgrade_value_included` | Included |
+| `web_upgrade_value_not_included` | Not included *(screen-reader text of the "—" cell)* |
+| `web_upgrade_credits_free` | %1$d to start |
+| `web_upgrade_credits_free_unknown` | Limited |
+| `web_upgrade_credits_premium` | Refills to %1$d every day |
+| `web_upgrade_credits_premium_unknown` | Refilled daily |
+| `web_upgrade_pay_title` | Choose how to pay |
+| `web_upgrade_pay_sub` | One Premium for the web, Android and Telegram, on %1$s. |
+| `web_upgrade_play_title` | Google Play |
+| `web_upgrade_play_price` | $1.99 a month in the US. Google Play shows your local price before you pay. |
+| `web_upgrade_play_terms` | New subscribers get 3 days free. Sign in to Gisti on Android with the same Google account. | <!-- docs-leak-scan: reviewed — UI copy, not a metric -->
+| `web_upgrade_play_badge_alt` | Get it on Google Play |
+| `web_upgrade_play_waiting` | Finish on your Android phone. Premium turns on here once Gisti on Android is signed in with this Google account. |
+| `web_upgrade_tg_title` | Telegram Stars |
+| `web_upgrade_tg_lead` | Pay in the Gisti bot from any phone or computer. |
+| `web_upgrade_tg_terms` | A 30-day subscription that renews until you cancel it in Telegram. No free trial. |
+| `web_upgrade_tg_price` | %1$d Stars for 30 days *(only when the price is loaded, Q2)* |
+| `web_upgrade_tg_cta` | Pay with Telegram Stars |
+| `web_upgrade_tg_cta_a11y` | Pay with Telegram Stars (opens Telegram) |
+| `web_upgrade_tg_hint_not_linked` | Opens the Gisti bot. Tap Start, then send /premium. |
+| `web_upgrade_tg_hint_linked` | Opens the Gisti bot. Send /premium there. |
+| `web_upgrade_tg_waiting` | Finish paying in Telegram. Premium turns on here by itself. |
+| `web_upgrade_tg_open_again` | Open Telegram again |
+| `web_upgrade_new_tab` | (opens in a new tab) *(visually hidden suffix of the Play link)* |
+| `web_upgrade_signin_title` | Sign in to get Premium |
+| `web_upgrade_signin_body` | Premium belongs to your Google account, so it works here, on Android and in Telegram. |
+| `web_upgrade_signin_then` | Then pay on Google Play or with Telegram Stars. |
+| `web_upgrade_signin_popup_blocked` | Allow pop-ups for app.gisti-ai.com, then try again. |
+| `web_upgrade_paid_toggle` | Already paid? |
+| `web_upgrade_paid_lead` | Premium shows up here within a minute of paying. If it hasn't: |
+| `web_upgrade_paid_play` | Paid on Google Play: open Gisti on Android and sign in with this Google account. |
+| `web_upgrade_paid_tg` | Paid in Telegram: send /start to the Gisti bot and connect this Google account. |
+| `web_upgrade_check_again` | Check again |
+| `web_upgrade_checking` | Checking… |
+| `web_upgrade_still_free` | Still on Free. Check that you paid with this Google account. |
+| `web_upgrade_offline` | You're offline. |
+| `web_upgrade_premium_title` | Gisti Premium |
+| `web_upgrade_premium_have` | You have Premium |
+| `web_upgrade_premium_where` | On %1$s — here, on Android and in Telegram. |
+| `web_upgrade_manage_title` | Manage your subscription |
+| `web_upgrade_manage_sub` | Change or cancel it where you paid. |
+| `web_upgrade_manage_play` | Google Play subscriptions |
+| `web_upgrade_manage_play_sub` | If you subscribed on Android |
+| `web_upgrade_manage_tg` | Gisti bot in Telegram |
+| `web_upgrade_manage_tg_sub` | If you paid with Stars: send /premium |
+| `web_upgrade_paid_title` | Welcome to Premium |
+| `web_upgrade_paid_on` | Premium is on |
+| `web_upgrade_done` | Done |
+
+- Apostrophes literal (`You've`), never `\'` (project rule). RU/HI translations are a separate localization pass.
+- `$1.99` and "3 days" are static, product-owned copy (the published US list price and the Play trial). They are
+  labelled as US price and Play-only. The web cannot read the Play price for the user's country, so it says where
+  the real one appears instead of guessing. Change them only together with the Play listing.
+- `/premium` and `/start` stay literal (bot commands; not translated).
+
+#### 6.6.6 Open questions for the owner (with recommendations)
+
+- **Q1 — the bot does not open the offer after a link.** `/start <token>` links and then prints the help text
+  (`telegram-bot/src/chat.ts` `cmdStart`). The user must type `/premium` themselves, so the dialog hint says so.
+  → **Recommend** a token purpose: `create_token {purpose: "premium"}`, and the bot follows a successful link
+  from such a token with the `/premium` view. Small bot + CF change; the hint then shortens to "Tap Start".
+- **Q2 — show the Stars price on the web?** It lives in Firestore `remote_config/current.telegram_premium_price_stars`.
+  → **Recommend yes, when loaded** ("100 Stars for 30 days" — the number comes from config; hidden if not loaded).
+  Stars have no fixed local-currency price, so the web never converts them to dollars. <!-- docs-leak-scan: reviewed — the published default Stars price from the ADR, not sales data -->
+- **Q3 — the web cannot tell where Premium came from.** `SessionDto` has only `isPremium`; `premium_status`
+  (which knows `source: store | telegram` and the until-date) is bot-internal. → **Recommend** adding
+  `premium_source` and `telegram_premium_until_ms` to the app-facing `telegram_account status` (or the credit-doc
+  snapshot). Until then the Premium state shows both "manage" rows.
+- **Q4 — route order.** Fixed (Play first: trial, store trust) or by device (Telegram first on iPhone and
+  desktops without Android)? → **Recommend fixed** for this round, then decide on `upgrade_*_click` data.
+
+#### 6.6.7 Data contract gaps (blockers for the code expert, not design questions)
+
+The React contract (`web/src/data/contract.ts`) cannot drive this dialog yet:
+1. No Telegram link API: needs `subscribeTelegramLink()` (`linked`, `username`) and `createTelegramLinkToken()`
+   (`deepLink`, `expiresInSec`), backed by `TelegramAccountApiService` in `feature/user` (already used by wasmJs).
+2. No `?tg_link=<token>` handling in the React app (`legacyDeepLink.ts` covers only `?g=create`). Without it the
+   bot's "sign in" link — the Telegram fallback path above — lands on the web and does nothing.
+3. No `refreshPlan()` for Check again (backed by `UserDataRepository.syncWithServer()`).
+4. Credits numbers: `LimitsDto.aiDailyLimitPremium` is the removed daily-request limit. The table needs the
+   credits config (`premium_daily_credits_cap`, start credits from `get_credits_info`) instead.
+5. `/upgrade` needs a `source` (§6.6.1).
+
+#### 6.6.8 Accessibility
+
+- `role="dialog"` + `aria-modal` + `aria-labelledby` = the title (Base UI). On open, focus goes to the title (§8);
+  on close, back to the control that opened it. Esc and the scrim close it; on compact the ✕ in the sticky header does.
+- The table is a real `<table>` with a visually hidden `<caption>`, `th scope="col"` / `scope="row"`. The Premium
+  column is marked by its header text and weight, not by tint alone. The "—" cell carries visually hidden "Not included".
+- Both CTAs are links (`<a>`), because they navigate away. The Play link's accessible name is the badge `alt` plus a
+  hidden "(opens in a new tab)"; the Telegram link uses `web_upgrade_tg_cta_a11y`. The Telegram logo is `aria-hidden`.
+- Waiting lines, the Check again result and the Paid switch go through one `role="status"` region per dialog.
+- "Already paid?" is a `<button aria-expanded aria-controls>`.
+- Targets: Telegram button and badge 48 tall; text buttons 40 on pointer devices and 48 on compact; the manage rows 56.
+- Contrast: body text `on-surface-variant` on `surface-card` / `surface-modal` passes 4.5:1 in both themes;
+  `primary` on the 45% `primary-container` tint passes for the "Premium" header (checked on the render, light).
+- Reflow: at 320 CSS px and at 200% zoom (1440 → 720) nothing scrolls sideways; the long-email case wraps
+  (`overflow-wrap: anywhere`).
+
+#### 6.6.9 Motion
+
+Dialog open and close per §10. Free → Paid: content cross-fade 220 ms, no scale, no confetti. Waiting line: no
+spinner (the outcome arrives by itself); Check again: an inline spinner on the button only. Reduced motion: instant swap.
+
+#### 6.6.10 Verification and handoff
+
+- **Prototype frames** (throwaway HTML on the canvas tokens `gisti-tokens.css`, rendered with Playwright Chromium,
+  reviewed by eye), kept next to this spec (git-ignored PNGs) in `docs/designs/web-react-2026-11-04/upgrade-dialog/`:
+  `free-1440-light`, `free-1440-dark`, `free-1024-tgwaiting`, `free-720-zoom200`, `free-390-light-full`,
+  `free-390-dark-full`, `free-320-open-long`, `signedout-1440`, `signedout-390`, `premium-1440`,
+  `premium-390-dark`, `paid-1024`. The Play badge there is a dashed placeholder of the right size, not the artwork.
+- **Fixed after the first render:** the compare table ran off the right edge at 390 and 320 (Premium column cut);
+  a long email and the repeated email in "Already paid?" broke the width at 320; the full-width Telegram button
+  out-weighed the Play badge; the Free state scrolled at 1440×900 (row padding 10 → 8).
+- **Playwright matrix for `@react-ui-expert`** (`screenshot-driven-ui`, store fakes per state): states Loading,
+  Signed out, Free (each `source`), Free-waiting (Play, Telegram), Already-paid open, Check-again still-free,
+  Paid, Premium, Offline · widths 320, 390, 768, 1024×768, 1440×900 · light + dark · zoom 200% · `lang=hi` and `ru`
+  (localized badge, longer strings) · data: a 60-character email, a 4-digit credits cap, limits served as unusual
+  values (e.g. 7 / 9) so a hard-coded 5 shows up.
+- **Handoff → `@react-ui-expert`:** `web/src/app/overlays/UpgradeDialog.tsx` (replace the placeholder);
+  `AppDialog` gains the `fullOnCompact` variant; new `PlayBadge` (official PNGs per locale under `web/public/`),
+  `TelegramLogo` (paths from `TelegramLogo.kt`), `GoogleSignInButton` if not built yet. Data and routing first
+  (§6.6.7), by whoever owns the shared JS facade. Pitfalls: (1) open Telegram through an `<a href>` whose href is
+  already set, never `window.open` after an `await`; (2) every number from `LimitsDto` / credits config;
+  (3) do not link `/upgrade` from the Android app: Google Play anti-steering forbids pointing Play users at the
+  Telegram payment route (ADR 2026-11-19).
 
 ### 6.7 App — Inbox (board `AppInbox`)
 Shell §3.2, no right panel. Content ≤ 760:
@@ -221,7 +517,7 @@ Top bar (Inbox, search, avatar) → capture row → sections with counts → bot
 | Item details | panel skeleton | — | "Couldn't save" toast + Retry; the field keeps its value | edits queue |
 | Chat | typing bubble | greeting + 4 starter rows | in-bubble Retry · out of credits → in-bubble "Become Pro" (primary) | composer disabled with the reason shown |
 | Create with AI | button spinner + "Reading your link…" status (`aria-live`) | — | inline field error (bad URL, unsupported file, too large) | button disabled + reason |
-| Upgrade | price skeleton (never a fake price) | — | "Couldn't load prices" + Retry | disabled with the reason |
+| Upgrade | limits table: skeleton rows; credits cells without a number until the credits config loads (never a made-up number) | — | Telegram token or status failed → the Telegram button falls back to the plain bot link, no error block | payment links stay live (they leave the app); Sign in and Check again disabled with "You're offline" |
 | Free limits | — | — | at a limit: inline notice at the point of action + Upgrade link (never a silent no-op) | — |
 
 ## 8. Keyboard and a11y

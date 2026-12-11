@@ -27,6 +27,7 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginRe
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.RestoreResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.RestorePurchasesUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.RegistrationData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
@@ -129,9 +130,17 @@ class SplashViewModelTest {
         val restoreUseCase = RestorePurchasesUseCase(fakePaywall, fakeUserData)
 
         return SplashViewModel(
-            userDataRepository = fakeUserData,
-            paywallRepository = fakePaywall,
-            restorePurchasesUseCase = restoreUseCase,
+            // The production boot over this test's fakes, so every registration / paywall-link /
+            // RC-gating assertion below still exercises the real rules (moved there in step 3.2c).
+            bootUseCase = BootUseCase(
+                userDataRepository = fakeUserData,
+                paywallRepository = fakePaywall,
+                restorePurchasesUseCase = restoreUseCase,
+                remoteConfigProvider = remoteConfig,
+                analyticsTracker = fakeAnalytics,
+                appScope = testScope,
+                logger = NoOpLogger(),
+            ),
             appNavigator = navigator,
             appScope = testScope,
             logger = NoOpLogger(),

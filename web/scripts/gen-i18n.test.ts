@@ -4,6 +4,7 @@ import {
   compileText,
   decodeComposeEscapes,
   decodeXmlEntities,
+  mergeTables,
   parseStringsXml,
   placeholdersOf,
 } from './gen-i18n.mjs';
@@ -154,5 +155,42 @@ describe('buildI18n', () => {
 
   it('rejects a key that is not a valid identifier', () => {
     expect(() => buildI18n({ en: parseStringsXml(xml('<string name="bad-key">x</string>')) })).toThrow(/identifier/);
+  });
+});
+
+describe('mergeTables (strings.xml + strings_web.xml)', () => {
+  const app = parseStringsXml(xml(`<string name="inbox_title">Inbox</string><plurals name="n"><item quantity="other">%1$d</item></plurals>`));
+  const web = parseStringsXml(xml(`<string name="web_search">Search</string>`));
+
+  it('merges the files of one locale into one table', () => {
+    const merged = mergeTables([
+      { file: 'strings.xml', table: app },
+      { file: 'strings_web.xml', table: web },
+    ]);
+    expect([...merged.strings.keys()]).toEqual(['inbox_title', 'web_search']);
+    expect([...merged.plurals.keys()]).toEqual(['n']);
+  });
+
+  it('fails on a key defined in two files, naming both', () => {
+    const dup = parseStringsXml(xml(`<string name="inbox_title">Inbox again</string>`));
+    expect(() =>
+      mergeTables(
+        [
+          { file: 'strings.xml', table: app },
+          { file: 'strings_web.xml', table: dup },
+        ],
+        'values',
+      ),
+    ).toThrow(/"inbox_title" is defined in both strings.xml and strings_web.xml/);
+  });
+
+  it('fails when a string in one file shares its key with a plural in the other', () => {
+    const clash = parseStringsXml(xml(`<string name="n">n</string>`));
+    expect(() =>
+      mergeTables([
+        { file: 'strings.xml', table: app },
+        { file: 'strings_web.xml', table: clash },
+      ]),
+    ).toThrow(/"n" is defined in both/);
   });
 });

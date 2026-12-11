@@ -486,7 +486,8 @@ class ChecklistDetailAttachmentsTest {
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
 
         // Stage the free-tier limit (3) worth of files, then attempt one more.
-        repeat(ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM) { i ->
+        // (The const moved out of the VM into the shared gate; the fake RC serves the key default.)
+        repeat(com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults.MAX_ATTACHMENTS_PER_ITEM_FREE.toInt()) { i ->
             vm.onIntent(
                 ChecklistDetailIntent.OnItemCreateAttachmentPicked(
                     sourcePath = "/tmp/f$i.jpg", fileName = "f$i.jpg", mimeType = "image/jpeg",

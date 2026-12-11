@@ -5,9 +5,6 @@
 // :feature:create, which implements the TemplatesJsonSource port. :feature:create re-exports this
 // module with `api`; the app's data Koin graph in :shared aggregates it
 // (ADR docs/decisions/2026-11-18-web-react-shared-kotlin-js-library.md, phase 3 step 3.1b).
-//
-// No `js` target yet: it depends on :feature:paywall:data, whose closure has no `js` actuals before
-// step 3.3.
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -32,6 +29,11 @@ kotlin {
 
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
+        browser()
+    }
+
+    // Kotlin/JS (IR) — consumed by :shared, the React web app's data library (ADR 2026-11-18, step 3.3a).
+    js {
         browser()
     }
 

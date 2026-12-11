@@ -5,10 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.RestorePurchasesUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
-import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
@@ -27,16 +25,11 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetOnboa
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetOnboardingVariantUseCase.OnboardingVariant
 import org.jetbrains.compose.resources.getString
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.measureTimedValue
 
 class SplashViewModel(
-    private val userDataRepository: UserDataRepository,
-    private val paywallRepository: PaywallRepository,
-    private val restorePurchasesUseCase: RestorePurchasesUseCase,
+    private val bootUseCase: BootUseCase,
     private val appNavigator: AppNavigator,
     private val appScope: CoroutineScope,
     private val logger: AppLogger,
@@ -52,71 +45,14 @@ class SplashViewModel(
 ) : ViewModel() {
 
     init {
-        // Background sync — completely independent, on appScope
         log("start init")
-        startBackgroundSync()
-        log("started startBackgroundSync")
         viewModelScope.launch {
-
-            log("start getUserData()")
-            val (cached, duration) = measureTimedValue {
-                userDataRepository.getUserData()
-            }
-            log("getUserData() took ${duration.inWholeMilliseconds}ms, userId=${cached.userId.take(8)}, isBlank:${cached.userId.isBlank()}")
-
-            // Step 1: ensure we have a userId BEFORE fetching Remote Config so
-            // Firebase A/B Testing can attribute the user to an experiment cohort.
-            var isNewUser = false
-            val userData = if (cached.userId.isNotBlank()) {
-                analyticsTracker.setUserId(cached.userId)
-                cached
-            } else {
-                val result = userDataRepository.ensureUserRegistered()
-                val newUserData = result.getOrNull()?.userData ?: cached
-
-                result.onSuccess { data ->
-                    isNewUser = data.isNewUser
-                    analyticsTracker.setUserId(data.userData.userId)
-                    appScope.launch { linkWithPaywall(data.userData.userId, isNewUser = data.isNewUser) }
-                }
-                newUserData
-            }
-
-            var rcActivated: Boolean? = null
-            var rcFetchMs: Long? = null
-            var rcError: String? = null
-            var rcAttempts: Int? = null
-            var rcRecoveredOnAttempt: Int? = null
-            if (!userData.isOnboardingPassed) {
-                // Reactively await the real fetch — NO fixed timeout cap. fetchAndActivate()
-                // suspends exactly until the fetch completes: fast network ~1s, slow cold-start
-                // network longer. The "dead network" ceiling lives in Firebase RC's own
-                // fetchTimeout (FirebaseRemoteConfigProvider.setFetchTimeoutInSeconds), not in a
-                // guessed constant here. The previous hard 3s cap aborted slow first-launch
-                // fetches on real devices, so the A/B experiment assignment never arrived and the
-                // onboarding variant silently fell back to the empty client default (the fallback
-                // arm — slides then, ai_welcome since 2026-07-28) — collapsing the live split to
-                // 0% "none" in production while emulators (instant fetch) looked fine.
-                val rc = fetchAndActivateWithFastRetry()
-                rcActivated = rc.activated
-                rcFetchMs = rc.totalMs
-                rcAttempts = rc.attempts
-                rcRecoveredOnAttempt = rc.recoveredOnAttempt
-                val fetchError = remoteConfigProvider.lastFetchError()
-                rcError = fetchError?.let { "${it::class.simpleName}: ${it.message}" }
-                if (!rc.activated) {
-                    // Not swallowed anymore: record the real exception so a prod-only signing /
-                    // App Check fetch rejection lands in Crashlytics AND in the
-                    // onboarding_rc_resolved.rc_error analytics param. Reproducible on the Play
-                    // internal-test track, which is signed with the Google Play App Signing key.
-                    logger.error(
-                        TAG,
-                        "RC fetchAndActivate failed before onboarding (variant falls back to client default) — rcError=$rcError",
-                        fetchError,
-                    )
-                }
-                log("fetchAndActivate (onboarding pending) activated=${rc.activated} took ${rc.totalMs}ms, attempts=${rc.attempts}, recoveredOnAttempt=${rc.recoveredOnAttempt}, hasUserId=${userData.userId.isNotBlank()}")
-            }
+            // Registration, background refresh (server sync, RevenueCat link, RC refresh) and the
+            // awaited onboarding Remote Config fetch — the shared session rules (BootUseCase).
+            val boot = bootUseCase()
+            val userData = boot.userData
+            val isNewUser = boot.isNewUser
+            val rc = boot.remoteConfig
 
             // First-checklist A/B experiment: cohort attribution (all users) + auto-create
             // the starter checklist (new users only). Runs AFTER fetchAndActivate so the
@@ -145,127 +81,15 @@ class SplashViewModel(
             // holding tasks shows up as an ordinary row while KEEPING its flag — which is what makes
             // the switch reversible.
 
-            navigateTo(userData.isOnboardingPassed, rcActivated, rcFetchMs, rcError, rcAttempts, rcRecoveredOnAttempt)
+            navigateTo(
+                isOnboardingPassed = userData.isOnboardingPassed,
+                rcActivated = rc?.activated,
+                rcFetchMs = rc?.totalMs,
+                rcError = rc?.error,
+                rcAttempts = rc?.attempts,
+                rcRecoveredOnAttempt = rc?.recoveredOnAttempt,
+            )
         }
-    }
-
-
-
-    private fun startBackgroundSync() {
-        appScope.launch {
-            val cached = userDataRepository.getUserData()
-            if (cached.userId.isBlank()) return@launch
-
-            analyticsTracker.setUserId(cached.userId)
-            launch { runCatching { userDataRepository.syncWithServer() } }
-            launch { runCatching { linkWithPaywall(cached.userId, isNewUser = false) } }
-            // Refresh Remote Config so A/B variants & feature flags apply on next launch.
-            launch { runCatching { remoteConfigProvider.fetchAndActivate() } }
-        }
-    }
-
-    /**
-     * Fetches + activates Remote Config for the onboarding gate, with up to
-     * [RC_MAX_FAST_ATTEMPTS] fast-only attempts.
-     *
-     * ~25% of first launches still fail fetchAndActivate() (prod analytics, 2026-07-07); the single
-     * biggest *transient* cause is "Firebase Installations failed to get installation auth token" —
-     * FIS registration races the very first fetch on a cold start. It can need MORE than one retry
-     * to settle, so a single retry (the previous behavior) still gave up too early and forced the
-     * user onto the empty client default (the fallback arm), contaminating every RC-driven A/B —
-     * which is why A/B analysis must filter on rc_activated=true regardless of which arm that is.
-     * We now retry
-     * up to [RC_MAX_FAST_ATTEMPTS] times, with a small [RC_RETRY_BACKOFF_MS] backoff to let the FIS
-     * token propagate — but ONLY while each attempt fails FAST. A slow failure means the SDK fetch
-     * timeout elapsed (offline / dead network), where more attempts would just multiply the splash
-     * wait, so we stop at the first slow failure. This is NOT a UI timer — each attempt is bounded
-     * by the SDK's own setFetchTimeoutInSeconds; we merely re-issue cheap, fast-failing calls.
-     * (The remaining bulk of failures are API-key / App Check authorization — a Cloud config fix,
-     * not something any client retry can resolve.)
-     *
-     * @return an [RcFetchResult] carrying activation success, total fetch millis, how many attempts
-     *   were issued, and which attempt recovered (1-based; 0 = never) — the last two feed the
-     *   onboarding_rc_resolved telemetry so the next release can measure warm-up + retry recovery.
-     */
-    private suspend fun fetchAndActivateWithFastRetry(): RcFetchResult {
-        var totalMs = 0L
-        repeat(RC_MAX_FAST_ATTEMPTS) { attempt ->
-            val (ok, d) = measureTimedValue {
-                try {
-                    remoteConfigProvider.fetchAndActivate()
-                } catch (e: CancellationException) {
-                    // Never swallow cancellation — re-throwing keeps structured concurrency intact.
-                    // Prod logs showed JobCancellationException among RC failures: a runCatching that
-                    // ate it would keep retrying inside an already-cancelled scope.
-                    throw e
-                } catch (e: Throwable) {
-                    false
-                }
-            }
-            val ms = d.inWholeMilliseconds
-            totalMs += ms
-            val attemptsSoFar = attempt + 1
-            if (ok) {
-                return RcFetchResult(
-                    activated = true,
-                    totalMs = totalMs,
-                    attempts = attemptsSoFar,
-                    recoveredOnAttempt = attemptsSoFar,
-                )
-            }
-            // Only re-issue FAST, genuinely-transient failures (the FIS installation-token race).
-            // Stop otherwise: a slow failure = SDK fetch-timeout (offline); a throttled fetch would
-            // just re-throttle; an authorization failure ("not authorized" / API-key / App Check) is
-            // a Cloud-config problem, never client-recoverable — prod data shows it is the single
-            // largest failure bucket, so retrying it only wastes splash time.
-            if (ms > RC_FAST_FAIL_CEILING_MS || !isTransientFetchError(remoteConfigProvider.lastFetchError())) {
-                return RcFetchResult(
-                    activated = false,
-                    totalMs = totalMs,
-                    attempts = attemptsSoFar,
-                    recoveredOnAttempt = 0,
-                )
-            }
-            if (attempt < RC_MAX_FAST_ATTEMPTS - 1) {
-                log("fetchAndActivate failed fast (${ms}ms) — transient retry ${attempt + 1}/${RC_MAX_FAST_ATTEMPTS - 1} (likely FIS token race)")
-                delay(RC_RETRY_BACKOFF_MS)
-                totalMs += RC_RETRY_BACKOFF_MS
-            }
-        }
-        return RcFetchResult(
-            activated = false,
-            totalMs = totalMs,
-            attempts = RC_MAX_FAST_ATTEMPTS,
-            recoveredOnAttempt = 0,
-        )
-    }
-
-    /**
-     * Outcome of [fetchAndActivateWithFastRetry].
-     *
-     * @property activated did fetchAndActivate() ultimately succeed
-     * @property totalMs total time spent across all attempts + backoffs
-     * @property attempts how many fetch attempts were issued (1-based)
-     * @property recoveredOnAttempt 1-based index of the attempt that succeeded, or 0 if it never did
-     */
-    private data class RcFetchResult(
-        val activated: Boolean,
-        val totalMs: Long,
-        val attempts: Int,
-        val recoveredOnAttempt: Int,
-    )
-
-    /**
-     * A fast RC fetch failure is worth retrying ONLY if it is a genuine transient (FIS token race).
-     * Authorization rejections (API-key restriction / App Check) and throttling are not
-     * client-recoverable and must not be re-issued. A null error with a false result (e.g. an empty
-     * activation) is treated as transient since a retry is cheap.
-     */
-    private fun isTransientFetchError(error: Throwable?): Boolean {
-        val message = error?.message?.lowercase() ?: return true
-        if ("not authorized" in message || "api key" in message) return false
-        if ("throttl" in message) return false
-        return true
     }
 
     private fun navigateTo(
@@ -325,43 +149,6 @@ class SplashViewModel(
     }
 
     /**
-     * Links the user with RevenueCat after successful registration.
-     *
-     * Always calls [PaywallRepository.logIn] regardless of the local linked flag —
-     * RevenueCat's logIn is idempotent (no-op when appUserId already matches), so
-     * this guarantees drift between the anonymous RC customer and our server UUID
-     * is corrected on every launch.
-     *
-     * Auto-restore runs exactly once: the first time logIn succeeds for a returning
-     * user whose account was not yet linked locally ([wasLinked] == false).
-     */
-    private suspend fun linkWithPaywall(userId: String, isNewUser: Boolean) {
-        if (!paywallRepository.isConfigured()) return
-
-        // Read before logIn — used to gate one-time auto-restore
-        val wasLinked = userDataRepository.isPaywallLinked()
-
-        paywallRepository.logIn(userId)
-            .onSuccess { loginResult ->
-                if (!wasLinked) {
-                    userDataRepository.setPaywallLinked(true)
-                }
-                // Defensive refresh: logIn may return cached status; server call ensures fresh data
-                paywallRepository.refreshSubscriptionStatus()
-
-                // Auto-restore only on first successful link for returning users
-                if (!wasLinked && !isNewUser && !loginResult.isNewCustomer) {
-                    restorePurchasesUseCase()
-                }
-
-                log("linkWithPaywall: logIn success, isNewCustomer=${loginResult.isNewCustomer}, wasLinked=$wasLinked")
-            }
-            .onFailure { err ->
-                logger.error(TAG, "linkWithPaywall failed: ${err.message}")
-            }
-    }
-
-    /**
      * New-user activation setup (the `activation_bundle_v1` flag and its OFF arm were deleted on
      * 2026-10-14 — the bundle is the only path now).
      *
@@ -395,18 +182,5 @@ class SplashViewModel(
 
     companion object {
         private const val TAG = "SplashViewModel"
-
-        // A fetchAndActivate() failure faster than this is treated as transient (Firebase
-        // Installations token race / fast backend error), NOT the SDK fetch-timeout (offline) —
-        // only fast failures are retried, so an offline first launch is never multi-waited.
-        private const val RC_FAST_FAIL_CEILING_MS = 3000L
-
-        // Total fast-only fetch attempts before proceeding on client defaults. The FIS token race
-        // can need more than one retry to settle on a cold start; 3 attempts recover it without a
-        // meaningful splash cost (each fast fail is sub-second and gated by RC_FAST_FAIL_CEILING_MS).
-        private const val RC_MAX_FAST_ATTEMPTS = 3
-
-        // Small backoff between fast retries to let the Firebase Installations token propagate.
-        private const val RC_RETRY_BACKOFF_MS = 200L
     }
 }

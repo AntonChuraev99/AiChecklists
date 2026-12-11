@@ -142,6 +142,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
@@ -2054,7 +2055,6 @@ private fun ChecklistDetailContent(
     }
     if (detailsItem != null) {
         val isEditingThisItem = state.editingItemTextFor == detailsItem.id
-        val isPremium = state.userLimits?.isPremium == true
         ItemDetailsSheet(
             item = detailsItem,
             isEditingText = isEditingThisItem,
@@ -2071,7 +2071,8 @@ private fun ChecklistDetailContent(
             onAttachmentClick = { id -> onIntent(ChecklistDetailIntent.OnAttachmentClick(id)) },
             onAddImageClick = { onIntent(ChecklistDetailIntent.OnAddImageAttachment(detailsItem.id)) },
             onAddFileClick = { onIntent(ChecklistDetailIntent.OnAddFileAttachment(detailsItem.id)) },
-            canAddAttachment = isPremium || detailsItem.attachments.size < ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM,
+            // Same rule the ViewModel enforces on tap (RC quota; fallback until limits load).
+            canAddAttachment = AttachmentLimitGate.allows(state.userLimits, detailsItem.attachments.size),
             // Move to… targets the leaf's TEMPLATE node (folders live on the template). Hidden for
             // legacy fill rows without a template link (nothing to re-parent).
             showMoveAction = state.foldersEnabled && detailsItem.templateItemId != null,

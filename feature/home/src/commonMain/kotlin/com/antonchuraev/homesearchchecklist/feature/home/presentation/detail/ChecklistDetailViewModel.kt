@@ -23,6 +23,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.tree.ChecklistTree
@@ -34,6 +36,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.com
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import aichecklists.core.designsystem.generated.resources.Res
@@ -87,6 +91,13 @@ class ChecklistDetailViewModel(
     // While the one-time reminder opt-in sheet is pending the banner stays hidden (and unreported):
     // it would sit under the modal sheet asking the same question.
     private val activationCoordinator: ActivationCoordinator = ActivationCoordinator.NoOp,
+    // Shared free-tier rule for the reminder sheet (feature:paywall:data). Koin injects it; defaulted
+    // from [repository] — its only dependency — so hand-built VMs in tests need no wiring.
+    private val oneShotReminderLimitGate: OneShotReminderLimitGate = OneShotReminderLimitGate(repository),
+    // Shared write/arm sequence (feature:checklist:data): every alarm this screen sets or cancels goes
+    // through it; [reminderScheduler] keeps only the permission / settings queries. Defaulted from its
+    // two collaborators so hand-built test VMs keep asserting on their fake scheduler.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
 ) : AppViewModel<ChecklistDetailState, ChecklistDetailIntent, Nothing>() {
 
     /** First content emission evaluates the banner once; later emissions only re-check the nudge. */
@@ -1020,10 +1031,7 @@ class ChecklistDetailViewModel(
             updateContentState { it.copy(checklist = updatedChecklist) }
 
             viewModelScope.launch {
-                if (itemToDelete.hasActiveReminder) {
-                    reminderScheduler.cancelItemReminder(checklistId, state.defaultFill.id, itemId)
-                    reminderScheduler.cancelItemRepeat(checklistId, state.defaultFill.id, itemId)
-                }
+                reminderCoordinator.disarmItemIfActive(checklistId, state.defaultFill.id, itemToDelete)
                 repository.updateFill(updatedFill)
                 repository.updateChecklistTemplate(updatedChecklist)
                 analyticsTracker.event(AnalyticsEvents.Item.AUTO_DELETED, mapOf(
@@ -1051,8 +1059,7 @@ class ChecklistDetailViewModel(
         if (checked && targetItem != null && targetItem.hasActiveReminder) {
             val fillId = state.defaultFill.id
             viewModelScope.launch {
-                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
+                reminderCoordinator.disarmItem(checklistId, fillId, itemId)
             }
         }
 
@@ -1248,8 +1255,7 @@ class ChecklistDetailViewModel(
             // Cancel alarms for folders that carried a reminder (keyed by the folder's FILL id).
             if (fill != null) {
                 for (folderRow in fillItemsToCancel) {
-                    reminderScheduler.cancelItemReminder(checklistId, fill.id, folderRow.id)
-                    reminderScheduler.cancelItemRepeat(checklistId, fill.id, folderRow.id)
+                    reminderCoordinator.disarmItem(checklistId, fill.id, folderRow.id)
                 }
             }
             if (updatedFill != null) repository.updateFill(updatedFill)
@@ -1418,8 +1424,12 @@ class ChecklistDetailViewModel(
         viewModelScope.launch {
             val isPremium = awaitUserLimits()?.isPremium ?: false
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            val atLimit = !isPremium && state.itemCreateRepeat == null &&
-                repository.countActiveReminders() >= 1
+            // Same one-shot gate as the reminder sheet (behaviour preserved as-is: this repeat sheet
+            // has always been gated by the active-reminder count, not by max_recurring_reminders_free).
+            val atLimit = oneShotReminderLimitGate.isAtLimit(
+                isPremium = isPremium,
+                targetAlreadyHasReminder = state.itemCreateRepeat != null,
+            )
             val seed = state.itemCreateRepeat ?: PendingRepeatConfig()
             updateContentState {
                 it.copy(
@@ -1546,20 +1556,12 @@ class ChecklistDetailViewModel(
             templateItemId = newChecklistItem.id,
         )
         val withRepeat = if (finalRepeatRule != null && finalRepeatTimeOfDayMinutes != null) {
-            // Compute first trigger time (same logic as saveItemReminder)
-            val tz = TimeZone.currentSystemDefault()
-            val now = Clock.System.now()
-            val today = now.toLocalDateTime(tz).date
-            val timeHour = finalRepeatTimeOfDayMinutes / 60
-            val timeMinute = finalRepeatTimeOfDayMinutes % 60
-            val triggerTime = LocalTime(timeHour, timeMinute)
-            val todayTrigger = LocalDateTime(today, triggerTime).toInstant(tz).toEpochMilliseconds()
-            val firstTriggerAt = if (todayTrigger > now.toEpochMilliseconds()) {
-                todayTrigger
-            } else {
-                val tomorrow = today.plus(1, DateTimeUnit.DAY)
-                LocalDateTime(tomorrow, triggerTime).toInstant(tz).toEpochMilliseconds()
-            }
+            // First trigger: the shared rule (today if still ahead, else tomorrow).
+            val firstTriggerAt = firstRepeatTriggerAt(
+                timeOfDayMinutes = finalRepeatTimeOfDayMinutes,
+                now = Clock.System.now(),
+                timeZone = TimeZone.currentSystemDefault(),
+            )
             baseFillItem.withRepeatRule(finalRepeatRule, finalRepeatTimeOfDayMinutes, firstTriggerAt)
         } else {
             baseFillItem
@@ -1593,13 +1595,13 @@ class ChecklistDetailViewModel(
             repository.updateChecklistTemplate(updatedChecklist)
 
             // Schedule alarms for the new item if a reminder was parsed OR set via a chip.
-            if (finalReminderAt != null) {
-                reminderScheduler.scheduleItemReminder(checklistId, fill.id, newFillItem.id, finalReminderAt)
-            }
-            val nextAt = newFillItem.repeatNextAt
-            if (finalRepeatRule != null && nextAt != null) {
-                reminderScheduler.scheduleItemRepeat(checklistId, fill.id, newFillItem.id, nextAt)
-            }
+            reminderCoordinator.armItem(
+                checklistId = checklistId,
+                fillId = fill.id,
+                itemId = newFillItem.id,
+                reminderAt = finalReminderAt,
+                repeatAt = newFillItem.repeatNextAt.takeIf { finalRepeatRule != null },
+            )
 
             val hasReminder = finalReminderAt != null || finalRepeatRule != null
             analyticsTracker.event(AnalyticsEvents.Item.ADDED_QUICK, mapOf(
@@ -2034,8 +2036,7 @@ class ChecklistDetailViewModel(
                 // Cancel alarms for every deleted leaf with an active reminder (same calls as the
                 // single-item sheet delete), keyed by the leaf's FILL id.
                 for (leaf in fillItemsToCancel) {
-                    reminderScheduler.cancelItemReminder(checklistId, fill.id, leaf.id)
-                    reminderScheduler.cancelItemRepeat(checklistId, fill.id, leaf.id)
+                    reminderCoordinator.disarmItem(checklistId, fill.id, leaf.id)
                 }
                 repository.updateFill(updatedFill)
                 repository.updateChecklistTemplate(updatedChecklist)
@@ -2273,8 +2274,7 @@ class ChecklistDetailViewModel(
         loadDataJob?.cancel()
 
         viewModelScope.launch {
-            reminderScheduler.cancelReminder(state.checklist.id)
-            reminderScheduler.cancelRepeat(state.checklist.id)
+            reminderCoordinator.disarmChecklist(state.checklist.id)
             repository.deleteChecklist(state.checklist)
             analyticsTracker.event(AnalyticsEvents.Checklist.DELETED, mapOf(
                 AnalyticsParams.CHECKLIST_ID to state.checklist.id.toString(),
@@ -2303,8 +2303,7 @@ class ChecklistDetailViewModel(
         loadDataJob?.cancel()
         viewModelScope.launch {
             // Best-effort: a broken row may still have alarms scheduled against its id.
-            reminderScheduler.cancelReminder(checklistId)
-            reminderScheduler.cancelRepeat(checklistId)
+            reminderCoordinator.disarmChecklist(checklistId)
 
             val checklist = repository.getChecklistById(checklistId)
             if (checklist != null) {
@@ -2348,8 +2347,10 @@ class ChecklistDetailViewModel(
                 ReminderTab.ONCE
             }
 
-            val isAtLimit = !isPremium && !currentChecklistHasReminder &&
-                    repository.countActiveReminders() >= 1
+            val isAtLimit = oneShotReminderLimitGate.isAtLimit(
+                isPremium = isPremium,
+                targetAlreadyHasReminder = currentChecklistHasReminder,
+            )
 
             if (isAtLimit) {
                 // Show locked banner inside the sheet — skip notification permission check
@@ -2497,8 +2498,7 @@ class ChecklistDetailViewModel(
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
 
-            repository.setReminder(state.checklist.id, triggerAtMillis)
-            reminderScheduler.scheduleReminder(state.checklist.id, triggerAtMillis)
+            reminderCoordinator.setChecklistReminder(state.checklist.id, triggerAtMillis)
 
             updateContentState {
                 it.copy(checklist = it.checklist.copy(reminderAt = triggerAtMillis))
@@ -2515,8 +2515,7 @@ class ChecklistDetailViewModel(
     private fun removeReminder() {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            repository.setReminder(state.checklist.id, null)
-            reminderScheduler.cancelReminder(state.checklist.id)
+            reminderCoordinator.removeChecklistReminder(state.checklist.id)
             updateContentState {
                 it.copy(checklist = it.checklist.copy(reminderAt = null))
             }
@@ -2541,21 +2540,9 @@ class ChecklistDetailViewModel(
         val timeMinutes = config.timeHour * 60 + config.timeMinute
 
         viewModelScope.launch {
-            val tz = TimeZone.currentSystemDefault()
-            val now = Clock.System.now()
-            val today = now.toLocalDateTime(tz).date
-            val triggerTime = LocalTime(config.timeHour, config.timeMinute)
-            val todayTrigger = LocalDateTime(today, triggerTime).toInstant(tz).toEpochMilliseconds()
-
-            val firstTriggerAt = if (todayTrigger > now.toEpochMilliseconds()) {
-                todayTrigger
-            } else {
-                val tomorrow = today.plus(1, DateTimeUnit.DAY)
-                LocalDateTime(tomorrow, triggerTime).toInstant(tz).toEpochMilliseconds()
-            }
-
-            repository.setRepeatSchedule(state.checklist.id, rule, timeMinutes, firstTriggerAt)
-            reminderScheduler.scheduleRepeat(state.checklist.id, firstTriggerAt)
+            // Writes the schedule with its first occurrence (today if still ahead, else tomorrow),
+            // then arms exactly that occurrence.
+            val firstTriggerAt = reminderCoordinator.setChecklistRepeat(state.checklist.id, rule, timeMinutes)
 
             updateContentState {
                 it.copy(
@@ -2591,8 +2578,7 @@ class ChecklistDetailViewModel(
     private fun removeRepeatSchedule() {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            repository.clearRepeatSchedule(state.checklist.id)
-            reminderScheduler.cancelRepeat(state.checklist.id)
+            reminderCoordinator.removeChecklistRepeat(state.checklist.id)
             updateContentState {
                 it.copy(
                     checklist = it.checklist.copy(
@@ -2795,8 +2781,7 @@ class ChecklistDetailViewModel(
 
         viewModelScope.launch {
             if (reminderScheduler.canScheduleExactAlarms()) {
-                reminderScheduler.rescheduleAllActiveReminders()
-                reminderScheduler.rescheduleAllActiveRepeats()
+                reminderCoordinator.rearmAllActive()
                 updateContentState { it.copy(snackbarMessage = SNACKBAR_EXACT_GRANTED) }
             } else {
                 updateContentState { it.copy(snackbarMessage = SNACKBAR_EXACT_DENIED) }
@@ -2968,10 +2953,7 @@ class ChecklistDetailViewModel(
 
         viewModelScope.launch {
             // Cancel any per-item alarms before persisting deletion
-            if (item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fill.id, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fill.id, itemId)
-            }
+            reminderCoordinator.disarmItemIfActive(checklistId, fill.id, item)
             repository.updateFill(updatedFill)
             repository.updateChecklistTemplate(updatedChecklist)
             analyticsTracker.event(AnalyticsEvents.Item.DELETED, mapOf(
@@ -3079,10 +3061,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            if (item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fill.id, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fill.id, itemId)
-            }
+            reminderCoordinator.disarmItemIfActive(checklistId, fill.id, item)
             repository.updateFill(updatedFill)
             repository.updateChecklistTemplate(updatedChecklist)
             analyticsTracker.event(AnalyticsEvents.Item.DELETED, mapOf(
@@ -3105,8 +3084,10 @@ class ChecklistDetailViewModel(
             updateContentState { it.copy(itemDetailsSheetFor = null) }
 
             // Free-tier gate: only for new reminders (item doesn't already have one)
-            val isAtLimit = !isPremium && !item.hasActiveReminder &&
-                    repository.countActiveReminders() >= 1
+            val isAtLimit = oneShotReminderLimitGate.isAtLimit(
+                isPremium = isPremium,
+                targetAlreadyHasReminder = item.hasActiveReminder,
+            )
 
             if (isAtLimit) {
                 // Show locked banner inside the sheet — skip notification permission check
@@ -3191,49 +3172,17 @@ class ChecklistDetailViewModel(
             val fill = state.defaultFill ?: return@launch
             val item = fill.items.firstOrNull { it.id == itemId } ?: return@launch
 
-            // Cancel prior schedule(s) before applying new ones (switching between types)
-            if (item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fill.id, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fill.id, itemId)
-            }
-
-            val updatedItem: ChecklistFillItem = (if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-                // Compute first trigger time the same way saveRepeatSchedule does
-                val tz = TimeZone.currentSystemDefault()
-                val now = Clock.System.now()
-                val today = now.toLocalDateTime(tz).date
-                val timeHour = repeatTimeOfDayMinutes / 60
-                val timeMinute = repeatTimeOfDayMinutes % 60
-                val triggerTime = LocalTime(timeHour, timeMinute)
-                val todayTrigger = LocalDateTime(today, triggerTime).toInstant(tz).toEpochMilliseconds()
-                val firstTriggerAt = if (todayTrigger > now.toEpochMilliseconds()) {
-                    todayTrigger
-                } else {
-                    val tomorrow = today.plus(1, DateTimeUnit.DAY)
-                    LocalDateTime(tomorrow, triggerTime).toInstant(tz).toEpochMilliseconds()
-                }
-                // Apply repeat rule first, then set one-shot reminderAt (null clears it)
-                item.withRepeatRule(repeatRule, repeatTimeOfDayMinutes, firstTriggerAt)
-                    .withReminderAt(reminderAt)
-            } else {
-                // One-shot only: clear any prior repeat, set reminderAt
-                item.withReminderCleared().withReminderAt(reminderAt)
-            }).withReminderFullScreen(fullScreen)
-
-            val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
-            val updatedFill = fill.copy(items = updatedItems)
-
-            // Persist — reminder fields live only on ChecklistFillItem, not template
-            repository.updateFill(updatedFill)
-
-            // Schedule alarms
-            if (reminderAt != null) {
-                reminderScheduler.scheduleItemReminder(checklistId, fill.id, itemId, reminderAt)
-            }
-            val nextAt = updatedItem.repeatNextAt
-            if (repeatRule != null && nextAt != null) {
-                reminderScheduler.scheduleItemRepeat(checklistId, fill.id, itemId, nextAt)
-            }
+            // Disarm prior schedule(s) (switching between types) → persist the fill row (reminder
+            // fields live only on ChecklistFillItem, not the template) → arm the new alarms.
+            reminderCoordinator.setItemReminder(
+                checklistId = checklistId,
+                fill = fill,
+                item = item,
+                reminderAt = reminderAt,
+                repeatRule = repeatRule,
+                repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+                fullScreen = fullScreen,
+            )
 
             updateContentState {
                 it.copy(
@@ -3257,15 +3206,8 @@ class ChecklistDetailViewModel(
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             val fill = state.defaultFill ?: return@launch
 
-            // Defensive: cancel both regardless of which was active
-            reminderScheduler.cancelItemReminder(checklistId, fill.id, itemId)
-            reminderScheduler.cancelItemRepeat(checklistId, fill.id, itemId)
-
-            val updatedItems = fill.items.map { item ->
-                if (item.id == itemId) item.withReminderCleared() else item
-            }
-            val updatedFill = fill.copy(items = updatedItems)
-            repository.updateFill(updatedFill)
+            // Defensive: cancels both regardless of which was active, then writes cleared fields
+            reminderCoordinator.removeItemReminder(checklistId, fill, itemId)
 
             updateContentState {
                 it.copy(
@@ -3400,12 +3342,8 @@ class ChecklistDetailViewModel(
             return
         }
         val limits = content.userLimits
-        val blocked = if (limits != null) {
-            !limits.canAddAttachment(item.attachments.size)
-        } else {
-            // userLimits not loaded yet — fall back to the static free-tier default.
-            item.attachments.size >= FREE_ATTACHMENT_LIMIT_PER_ITEM
-        }
+        // null limits (not loaded yet) → the gate's free-tier fallback.
+        val blocked = !AttachmentLimitGate.allows(limits, item.attachments.size)
         if (blocked) {
             logger.warning(
                 TAG,
@@ -3515,13 +3453,8 @@ class ChecklistDetailViewModel(
      */
     private fun handleItemCreateAttachClick() {
         val content = _screenState.value as? ChecklistDetailState.Content ?: return
-        val limits = content.userLimits
         val current = content.itemCreatePendingAttachments.size
-        val blocked = if (limits != null) {
-            !limits.canAddAttachment(current)
-        } else {
-            current >= FREE_ATTACHMENT_LIMIT_PER_ITEM
-        }
+        val blocked = !AttachmentLimitGate.allows(content.userLimits, current)
         if (blocked) {
             logger.warning(TAG, "itemCreate attach: blocked by limit (staged=$current)")
             updateContentState { it.copy(snackbarMessage = SNACKBAR_ATTACHMENT_PREMIUM_LIMIT) }
@@ -3693,11 +3626,8 @@ class ChecklistDetailViewModel(
         val STRANDED_TIME_PREPOSITIONS = setOf("в", "во", "at")
 
         // ── Attachment limits and snackbar keys ──────────────────────────────
-        /**
-         * Fallback max attachments per item for free-tier users, used only when userLimits is
-         * not yet loaded. Source of truth = RC max_attachments_per_item_free via UserLimits.
-         */
-        const val FREE_ATTACHMENT_LIMIT_PER_ITEM = 3
+        // The per-item quota (and its pre-load fallback) lives in AttachmentLimitGate
+        // (feature:paywall:data) — shared with the Inbox sheet and the AI chat.
 
         /** Max file size accepted during store (10 MB). Oversized files are deleted immediately. */
         const val MAX_ATTACHMENT_SIZE_BYTES = 10L * 1024L * 1024L

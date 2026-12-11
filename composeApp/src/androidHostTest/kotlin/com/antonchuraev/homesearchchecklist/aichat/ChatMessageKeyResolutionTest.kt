@@ -37,10 +37,15 @@ class ChatMessageKeyResolutionTest {
     private val viewModelSource = source(
         "feature/aichat/impl/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/" +
             "feature/aichat/impl/presentation/ChatViewModel.kt",
+    ) + source(
+        // The turn pipeline moved out of the ViewModel in step 3.2d; it emits the same keys as
+        // ChatSessionEvent.ShowSnackbar / ShowAssistantMessage, which the VM relays verbatim.
+        "feature/aichat/data/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/" +
+            "feature/aichat/impl/session/ChatSessionController.kt",
     )
     private val dispatcherSource = source(
-        // Moved to :shared in step 3.1b (package unchanged).
-        "shared/src/appMain/kotlin/com/antonchuraev/homesearchchecklist/aichat/ToolCallDispatcherImpl.kt",
+        // Moved to :shared in step 3.1b, to its commonMain in step 3.3a (package unchanged).
+        "shared/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/aichat/ToolCallDispatcherImpl.kt",
     )
     private val appSource = source("composeApp/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/App.kt")
     private val chatRouteSource = source(

@@ -14,6 +14,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialU
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.SyncRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -45,6 +46,11 @@ val checklistFeatureModule = module {
         )
     }
     single { RecoverRecurringRemindersUseCase(get(), get(), getOrNull()) }
+    // Write-then-arm / disarm-then-write sequence of every reminder action. Explicit lambda, not
+    // singleOf: the clock and time-zone parameters are defaulted and must stay defaulted.
+    // Needs a ChecklistReminderScheduler binding — resolved lazily, so a platform without one
+    // (web until 3.3) only fails if it actually asks for the coordinator.
+    factory { ReminderCoordinator(repository = get(), scheduler = get()) }
     // Stateless — a factory, not a single: the Inbox screen's ViewModel is the only caller and the
     // use case itself is idempotent, so there is nothing worth keeping alive between screens.
     factory { EnsureInboxUseCase(repository = get(), analytics = get(), logger = get()) }

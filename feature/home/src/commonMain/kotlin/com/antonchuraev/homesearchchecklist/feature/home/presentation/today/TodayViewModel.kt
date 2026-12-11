@@ -23,6 +23,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -120,8 +121,9 @@ class TodayViewModel(
     private val ensureInbox: EnsureInboxUseCase,
     private val appNavigator: AppNavigator,
     // Captures made here now carry a reminder by default (see [_draft]); persisting reminderAt
-    // without arming the alarm would render a bell that never rings.
-    private val reminderScheduler: ChecklistReminderScheduler,
+    // without arming the alarm would render a bell that never rings. Only feeds the default
+    // [reminderCoordinator] below — the ViewModel itself never talks to the platform scheduler.
+    reminderScheduler: ChecklistReminderScheduler,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
     /**
@@ -143,6 +145,9 @@ class TodayViewModel(
     // First capture of a new user opens the once-per-install reminder sheet for that task. Defaulted
     // for hand-built test VMs; viewModelOf passes the app singleton.
     private val activationCoordinator: ActivationCoordinator = ActivationCoordinator.NoOp,
+    // Shared write/arm sequence (feature:checklist:data). Defaulted from the two collaborators it is
+    // built from so hand-built test VMs keep asserting on their fake scheduler.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
 
     /** Stable snapshot of "now" at VM creation (epoch millis). */
@@ -409,12 +414,13 @@ class TodayViewModel(
                 repository.updateChecklistTemplate(checklist.copy(items = checklist.items + templateItem))
                 // Both kinds, because the dock's planner can now stage either. Persisting without
                 // arming the alarm is a bell that never rings.
-                dueOutcome.reminderAt?.let { at ->
-                    reminderScheduler.scheduleItemReminder(inboxId, fill.id, fillItem.id, at)
-                }
-                dueOutcome.repeatFirstTriggerAt?.let { at ->
-                    reminderScheduler.scheduleItemRepeat(inboxId, fill.id, fillItem.id, at)
-                }
+                reminderCoordinator.armItem(
+                    checklistId = inboxId,
+                    fillId = fill.id,
+                    itemId = fillItem.id,
+                    reminderAt = dueOutcome.reminderAt,
+                    repeatAt = dueOutcome.repeatFirstTriggerAt,
+                )
                 // Same rule as the Inbox quick-add: no time staged -> the task may open the sheet.
                 if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
                     activationCoordinator.onUserTaskCreated(ReminderTarget.Item(inboxId, fill.id, fillItem.id, text))

@@ -10,6 +10,7 @@ import type {
   ReminderRepeatRuleDto,
   SessionDto,
   SettingsDto,
+  TelegramLinkDto,
   TemplateCategoryDto,
   TemplateDto,
   UpdateGroupDto,
@@ -58,6 +59,7 @@ export interface MockChecklist {
 export interface MockState {
   session: SessionDto;
   limits: LimitsDto;
+  telegram: TelegramLinkDto;
   online: boolean;
   pendingWrites: number;
   checklists: MockChecklist[];

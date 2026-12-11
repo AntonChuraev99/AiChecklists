@@ -1,8 +1,14 @@
 package com.antonchuraev.homesearchchecklist.feature.paywall.domain.model
 
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
+
 /**
  * Represents the limits for free users.
  * Premium users have no limits.
+ *
+ * Every `can*` predicate compares through [isWithinFreeLimit] — the one place the free-tier rule is
+ * written. Screens observe these through `GetUserLimitsUseCase`; one-shot callers use the
+ * `*LimitGate` classes in `domain.gate`, which compare the same way.
  */
 data class UserLimits(
     val maxChecklists: Int,
@@ -18,25 +24,25 @@ data class UserLimits(
     val maxAttachmentsPerItem: Int = if (isPremium) Int.MAX_VALUE else 3
 ) {
     val canCreateChecklist: Boolean
-        get() = isPremium || currentChecklistCount < maxChecklists
+        get() = isWithinFreeLimit(isPremium, currentChecklistCount, maxChecklists)
 
     val remainingChecklists: Int
         get() = if (isPremium) Int.MAX_VALUE else maxOf(0, maxChecklists - currentChecklistCount)
 
-    /** Whether the user can create a new weekly checklist. Free users: max 1, Premium: unlimited. */
+    /** Whether the user can create a new weekly checklist. Free users: RC limit, Premium: unlimited. */
     val canCreateWeeklyChecklist: Boolean
-        get() = isPremium || currentWeeklyChecklistCount < maxWeeklyChecklists
+        get() = isWithinFreeLimit(isPremium, currentWeeklyChecklistCount, maxWeeklyChecklists)
 
     /** Whether the user can create another recurring reminder. Free users: RC limit, Premium: unlimited. */
     fun canCreateRecurringReminder(currentReminderCount: Int): Boolean =
-        isPremium || currentReminderCount < maxRecurringReminders
+        isWithinFreeLimit(isPremium, currentReminderCount, maxRecurringReminders)
 
     /** Whether the user can add another attachment to an item. Free: RC limit, Premium: unlimited. */
     fun canAddAttachment(currentAttachmentCount: Int): Boolean =
-        isPremium || currentAttachmentCount < maxAttachmentsPerItem
+        isWithinFreeLimit(isPremium, currentAttachmentCount, maxAttachmentsPerItem)
 
     fun canCreateFill(currentFillCount: Int): Boolean =
-        isPremium || currentFillCount < maxFillsPerChecklist
+        isWithinFreeLimit(isPremium, currentFillCount, maxFillsPerChecklist)
 
     fun remainingFills(currentFillCount: Int): Int =
         if (isPremium) Int.MAX_VALUE else maxOf(0, maxFillsPerChecklist - currentFillCount)

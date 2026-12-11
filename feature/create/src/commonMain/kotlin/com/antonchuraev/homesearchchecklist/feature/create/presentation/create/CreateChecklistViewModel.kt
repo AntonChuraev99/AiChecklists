@@ -15,11 +15,13 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateWeeklyChecklistUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import aichecklists.core.designsystem.generated.resources.Res
@@ -32,11 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -46,17 +46,6 @@ private const val LOG_TAG = "CreateProject"
 private const val PAYWALL_SOURCE_CHECKLIST_LIMIT = "checklist_limit"
 private const val PAYWALL_SOURCE_WEEKLY_LIMIT = "weekly_limit"
 private const val PAYWALL_SOURCE_RECURRING_LIMIT = "create_recurring_limit"
-
-/**
- * Free-tier ceiling for checklist-level ONE-SHOT reminders.
- *
- * Not from [UserLimits]: no Remote Config key describes this ceiling anywhere in the app — the
- * checklist-detail flow enforces the same "one free one-shot reminder" rule with the same literal.
- * Duplicating it here keeps both entry points gating identically, which is the property that
- * matters; unifying them belongs in `UserLimits` and is tracked in the round report, not solved by
- * inventing a second, different policy on this screen.
- */
-private const val FREE_ONE_SHOT_REMINDER_LIMIT = 1
 
 /** Fallback time of day for a staged repeat whose config never reached the time picker. */
 private const val DEFAULT_REPEAT_MINUTES = 9 * 60
@@ -68,7 +57,8 @@ class CreateChecklistViewModel(
     private val appNavigator: AppNavigator,
     private val analyticsTracker: AnalyticsTracker,
     private val getUserLimitsUseCase: GetUserLimitsUseCase,
-    private val reminderScheduler: ChecklistReminderScheduler,
+    // Only feeds the default [reminderCoordinator] below — never called directly.
+    reminderScheduler: ChecklistReminderScheduler,
     private val logger: AppLogger,
     // Feeds the one-time reminder opt-in sheet after a new user's first checklist. Defaulted so
     // tests / previews that build the VM by hand need no coordinator; Koin passes the singleton.
@@ -97,6 +87,18 @@ class CreateChecklistViewModel(
      */
     private val createWeeklyChecklistUseCase: CreateWeeklyChecklistUseCase =
         CreateWeeklyChecklistUseCase(checklistRepository, getUserLimitsUseCase),
+    /**
+     * The free one-shot reminder ceiling — the same gate the checklist-detail and Inbox sheets use.
+     * Defaulted from [checklistRepository] (its only dependency) for hand-built test VMs.
+     */
+    private val oneShotReminderLimitGate: OneShotReminderLimitGate =
+        OneShotReminderLimitGate(checklistRepository),
+    /**
+     * Shared write-then-arm sequence (feature:checklist:data) for the staged reminder. Defaulted
+     * from its two collaborators so hand-built test VMs keep asserting on their fake scheduler.
+     */
+    private val reminderCoordinator: ReminderCoordinator =
+        ReminderCoordinator(checklistRepository, reminderScheduler),
 ) : AppViewModel<CreateChecklistState, CreateChecklistIntent, Nothing>() {
 
     private val _screenState = MutableStateFlow(CreateChecklistState(
@@ -358,7 +360,8 @@ class CreateChecklistViewModel(
         viewModelScope.launch {
             val isPremium = latestLimits?.isPremium ?: false
             val locked = try {
-                !isPremium && checklistRepository.countActiveReminders() >= FREE_ONE_SHOT_REMINDER_LIMIT
+                // A checklist being created has no reminder of its own yet.
+                oneShotReminderLimitGate.isAtLimit(isPremium = isPremium, targetAlreadyHasReminder = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -532,14 +535,12 @@ class CreateChecklistViewModel(
         if (once == null && repeat == null) return
         try {
             if (once != null) {
-                checklistRepository.setReminder(checklistId, once)
-                reminderScheduler.scheduleReminder(checklistId, once)
+                reminderCoordinator.setChecklistReminder(checklistId, once)
             }
             if (repeat != null) {
                 val minutes = state.repeatTimeOfDayMinutes ?: DEFAULT_REPEAT_MINUTES
-                val firstTriggerAt = firstRepeatTriggerAt(minutes)
-                checklistRepository.setRepeatSchedule(checklistId, repeat, minutes, firstTriggerAt)
-                reminderScheduler.scheduleRepeat(checklistId, firstTriggerAt)
+                // Today at [minutes] if still ahead, otherwise tomorrow — written, then armed.
+                reminderCoordinator.setChecklistRepeat(checklistId, repeat, minutes)
                 analyticsTracker.event(AnalyticsEvents.Reminder.REPEAT_SCHEDULE_SET, mapOf(
                     "type" to repeat.type.name,
                     "interval" to repeat.interval.toString(),
@@ -552,17 +553,6 @@ class CreateChecklistViewModel(
         } catch (e: Exception) {
             logger.error(LOG_TAG, "staged reminder not applied to checklist $checklistId: ${e.message}", e)
         }
-    }
-
-    /** Today at [timeOfDayMinutes] if that is still ahead, otherwise the same time tomorrow. */
-    private fun firstRepeatTriggerAt(timeOfDayMinutes: Int): Long {
-        val tz = TimeZone.currentSystemDefault()
-        val nowMillis = currentTimeMillis()
-        val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(tz).date
-        val time = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)
-        val todayTrigger = LocalDateTime(today, time).toInstant(tz).toEpochMilliseconds()
-        if (todayTrigger > nowMillis) return todayTrigger
-        return LocalDateTime(today.plus(1, DateTimeUnit.DAY), time).toInstant(tz).toEpochMilliseconds()
     }
 
     private fun startEdit(itemId: String) {

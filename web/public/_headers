@@ -1,0 +1,29 @@
+# Cloudflare Workers Static Assets headers for the React web app (copied to web/dist by Vite).
+# Docs: https://developers.cloudflare.com/workers/static-assets/headers/
+#
+# Strategy:
+#   - COOP = same-origin-allow-popups, NO COEP. The SQLite worker uses the opfs-sahpool VFS, which
+#     needs no SharedArrayBuffer, so cross-origin isolation stays off (COEP would also gate
+#     third-party scripts). COOP is required for the Firebase Auth popup: with an unset opener
+#     policy Chromium blocks the popup's window.close() and signInWithPopup never resolves
+#     (firebase-js-sdk#8541). The rule below covers real asset files; the SPA fallback that
+#     synthesises index.html for `/` and deep links is NOT reached by `_headers`, so the WORKER
+#     (src/redirect.js) sets COOP + `Cache-Control: no-cache` on every HTML response. Keep both.
+#   - Vite output under /assets/ is content-hashed (new URL per build) → 1 year, immutable.
+#   - index.html → always revalidate (also enforced by the worker for the SPA fallback).
+#   - Do NOT give one path two Cache-Control rules: Cloudflare ACCUMULATES headers across matching
+#     rules and joins duplicate names with a comma, producing a self-contradictory value.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.wasm
+  Content-Type: application/wasm
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

@@ -4,11 +4,16 @@
 
 import type {
   CalendarEntryDto,
+  ChatChoiceDto,
+  ChatContext,
   ChatFailure,
+  ChatSendOutcome,
+  ChatSendRefusal,
   ChatMessageDto,
   ChatThreadDto,
   ChecklistId,
   ChecklistSummaryDto,
+  OutOfCreditsDto,
   ConnectivityDto,
   CreateDestination,
   CreateFailure,
@@ -33,6 +38,10 @@ import type {
   TaskDto,
   TaskPatch,
   TaskRef,
+  TelegramFailure,
+  TelegramLinkDto,
+  TelegramLinkPurpose,
+  TelegramLinkTokenDto,
   TodayViewDto,
   UndoToken,
   Unsubscribe,
@@ -45,6 +54,7 @@ import type {
 import { INBOX_SECTION_ORDER, dueAt, endOfLocalDay, inboxSectionOf, paletteIndex, startOfLocalDay } from '../derive';
 import type { MockChecklist, MockFill, MockFillItem, MockState } from './model';
 import { DEFAULT_MOCK_NOW, seedState } from './seed';
+import { chatSeed, type MockChatState } from './chatSeeds';
 
 export const MOCK_SCENARIOS = [
   'default',
@@ -55,6 +65,10 @@ export const MOCK_SCENARIOS = [
   'free_limit',
   'premium',
   'anonymous',
+  /** The credits config has not loaded (Upgrade: "Limited" / "Refilled daily"). */
+  'config_partial',
+  /** Unusual limits (7 / 9), a 4-digit credits cap and a 60-character email: hard-coded numbers show up. */
+  'odd_limits',
 ] as const;
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
@@ -68,7 +82,17 @@ export interface MockStoreOptions {
   scenario?: MockScenario;
   /** Delay before command results resolve, to see spinners. 0 = next microtask. */
   latencyMs?: number;
+  /** Makes `signInWithGoogle` fail with this reason (sign-in error states). */
+  signInFailure?: SignInFailure['reason'];
+  /** Makes every chat turn answer with an AI-side error (a bubble with Retry). */
+  chatFailure?: 'ai_unavailable' | 'timeout' | 'message_too_long';
+  /** Opens the chat on a session state (batch plan, which-list, edit, executing, in flight). */
+  chatState?: MockChatState;
 }
+
+export const MOCK_SIGNIN_FAILURES = ['cancelled', 'popup_blocked', 'network', 'unavailable', 'link_failed'] as const;
+export const MOCK_CHAT_FAILURES = ['ai_unavailable', 'timeout', 'message_too_long'] as const;
+export const MOCK_BOT_URL = 'https://t.me/gisti_app_bot';
 
 type Listener = () => void;
 
@@ -104,7 +128,32 @@ function applyScenario(state: MockState, scenario: MockScenario, now: EpochMs): 
         ],
       };
     case 'premium':
-      return { ...state, session: { ...state.session, isPremium: true, aiCredits: 1250 } };
+      return {
+        ...state,
+        session: { ...state.session, isPremium: true, aiCredits: 1250 },
+        telegram: { linked: true, username: 'alex_morgan' },
+      };
+    case 'config_partial':
+      return {
+        ...state,
+        limits: { ...state.limits, freeStartCredits: null, premiumDailyCreditsCap: null, telegramPremiumPriceStars: null },
+      };
+    case 'odd_limits':
+      return {
+        ...state,
+        session: { ...state.session, googleEmail: 'alexandra.morgan-whitfield.longaddress@example-company.com' },
+        limits: {
+          ...state.limits,
+          maxChecklistsFree: 7,
+          maxFillsPerChecklistFree: 9,
+          maxRecurringRemindersFree: 9,
+          maxWeeklyChecklistsFree: 7,
+          maxAttachmentsPerItemFree: 9,
+          freeStartCredits: 1500,
+          premiumDailyCreditsCap: 2500,
+          telegramPremiumPriceStars: 1250,
+        },
+      };
     case 'anonymous':
       return {
         ...state,
@@ -129,14 +178,32 @@ export class MockGistiStore implements GistiStore {
   private readonly latencyMs: number;
   private nextId = 1000;
   private readonly undoStack = new Map<string, MockState>();
-  private chatPending = false;
+  private chatProcessing = false;
   private executingOptionId: string | null = null;
+  /** Balance at the last refused turn (the out-of-credits latch), null = released. */
+  private refusalLatch: number | null = null;
+  /** A batch plan waits for consent — what `cancelChat` can drop. */
+  private planWaiting = false;
+  private turn: Promise<void> | null = null;
+  private readonly signInFailure: SignInFailure['reason'] | undefined;
+  private readonly chatFailure: MockStoreOptions['chatFailure'];
+  /** Count of `refreshPlan` calls — tests assert the dialog's visibility refresh. */
+  refreshPlanCalls = 0;
 
   constructor(options: MockStoreOptions = {}) {
     this.now = options.now ?? (() => DEFAULT_MOCK_NOW);
     this.scenario = options.scenario ?? 'default';
     this.latencyMs = options.latencyMs ?? 0;
+    this.signInFailure = options.signInFailure;
+    this.chatFailure = options.chatFailure;
     this.state = applyScenario(seedState(this.now()), this.scenario, this.now());
+    if (options.chatState) {
+      const seed = chatSeed(options.chatState, this.state.chat, this.now());
+      this.state = { ...this.state, chat: seed.messages };
+      this.planWaiting = seed.planWaiting;
+      this.chatProcessing = seed.processing;
+      this.executingOptionId = seed.executingOptionId;
+    }
   }
 
   // ── plumbing ──────────────────────────────────────────────────────────────────────────────
@@ -336,6 +403,7 @@ export class MockGistiStore implements GistiStore {
   }
 
   signInWithGoogle(): Promise<Result<undefined, SignInFailure>> {
+    if (this.signInFailure) return this.settle({ ok: false as const, reason: this.signInFailure });
     this.commit({
       ...this.state,
       session: {
@@ -351,9 +419,47 @@ export class MockGistiStore implements GistiStore {
   signOut(): Promise<Result> {
     this.commit({
       ...this.state,
-      session: { ...this.state.session, kind: 'anonymous', googleEmail: null, googleDisplayName: null, googlePhotoUrl: null },
+      session: {
+        ...this.state.session,
+        kind: 'anonymous',
+        googleEmail: null,
+        googleDisplayName: null,
+        googlePhotoUrl: null,
+        isPremium: false,
+      },
+      telegram: { linked: false, username: null },
     });
     return this.settle(ok);
+  }
+
+  refreshPlan(): Promise<Result> {
+    this.refreshPlanCalls += 1;
+    if (!this.state.online) return this.settle(fail({ kind: 'offline' }));
+    return this.settle(ok);
+  }
+
+  /** Mock-only: the server flipped the plan (a payment landed). Drives the Upgrade "Paid" state. */
+  setPremium(isPremium: boolean): void {
+    this.commit({ ...this.state, session: { ...this.state.session, isPremium } });
+  }
+
+  subscribeTelegramLink(onValue: (link: TelegramLinkDto) => void, onError: OnError): Unsubscribe {
+    return this.stream((s) => (s.session.kind === 'google' ? s.telegram : { linked: false, username: null }), onValue, onError);
+  }
+
+  createTelegramLinkToken(_purpose: TelegramLinkPurpose): Promise<Result<TelegramLinkTokenDto, TelegramFailure>> {
+    if (this.state.session.kind !== 'google') return this.settle({ ok: false as const, reason: 'sign_in_required' as const });
+    const token = this.id('tg');
+    return this.settle(okValue({ token, deepLink: `${MOCK_BOT_URL}?start=${token}`, expiresInSec: 600 }));
+  }
+
+  claimTelegramLink(token: string): Promise<Result<TelegramLinkDto, TelegramFailure>> {
+    if (this.state.session.kind !== 'google') return this.settle({ ok: false as const, reason: 'sign_in_required' as const });
+    if (token.startsWith('expired')) return this.settle({ ok: false as const, reason: 'token_expired' as const });
+    if (token.startsWith('unknown')) return this.settle({ ok: false as const, reason: 'token_unknown' as const });
+    const telegram = { linked: true, username: 'alex_morgan' };
+    this.commit({ ...this.state, telegram });
+    return this.settle(okValue(telegram));
   }
 
   // ── projects and fills ────────────────────────────────────────────────────────────────────
@@ -492,7 +598,12 @@ export class MockGistiStore implements GistiStore {
             .filter((t) => inboxSectionOf(t, now) === kind)
             .sort((a, b) => (dueAt(a) ?? 0) - (dueAt(b) ?? 0)),
         }));
-        return { inboxChecklistId: inbox.id, sections, openCount: open.length };
+        return {
+          inboxChecklistId: inbox.id,
+          sections,
+          openCount: open.length,
+          tasks: fill.items.map((i) => this.toTask(inbox, fill, i)),
+        };
       },
       onValue,
       onError,
@@ -533,6 +644,21 @@ export class MockGistiStore implements GistiStore {
       onValue,
       onError,
     );
+  }
+
+  searchTasks(query: string, limit: number): Promise<Result<TaskDto[]>> {
+    if (this.scenario === 'error') return this.settle(fail({ kind: 'storage_unavailable' }));
+    const needle = query.trim().toLocaleLowerCase();
+    if (!needle) return this.settle(okValue([]));
+    const found = this.state.checklists.flatMap((c) => {
+      const f = this.fillOf(c, null);
+      return f.items
+        .filter((i) => i.text.toLocaleLowerCase().includes(needle))
+        .map((i) => ({ task: this.toTask(c, f, i), starts: i.text.toLocaleLowerCase().startsWith(needle) }));
+    });
+    // Prefix matches first, then open before checked; stable otherwise.
+    found.sort((a, b) => Number(b.starts) - Number(a.starts) || Number(a.task.checked) - Number(b.task.checked));
+    return this.settle(okValue(found.slice(0, limit).map((x) => x.task)));
   }
 
   subscribeTask(ref: TaskRef, onValue: (task: TaskDto) => void, onError: OnError): Unsubscribe {
@@ -604,7 +730,25 @@ export class MockGistiStore implements GistiStore {
       ) {
         return { ok: false as const, reason: 'free_recurring_reminder_limit' as const, limit: limits.maxRecurringRemindersFree };
       }
-      this.commit(this.withItem(ref, (i) => ({ ...i, ...patch })));
+      this.commit(
+        this.withItem(ref, (i) => {
+          const next = { ...i, ...patch };
+          // The Kotlin scheduler derives the next occurrence; the mock anchors it on the reminder.
+          if ('repeatRule' in patch || 'reminderAt' in patch) {
+            next.repeatNextAt = next.repeatRule ? next.reminderAt : null;
+          }
+          return next;
+        }),
+      );
+      return ok;
+    });
+  }
+
+  setTaskFolder(ref: TaskRef, folderId: ItemId | null): Promise<Result> {
+    return this.guard(() => {
+      this.findItem(ref);
+      if (folderId !== null && !this.checklist(ref.checklistId).folders.some((f) => f.id === folderId)) throw notFound();
+      this.commit(this.withItem(ref, (i) => ({ ...i, folderId })));
       return ok;
     });
   }
@@ -734,13 +878,39 @@ export class MockGistiStore implements GistiStore {
   }
 
   // ── AI chat ───────────────────────────────────────────────────────────────────────────────
+  // Mirrors ChatSessionController: `send` takes the turn and returns; the reply (or an AI-side
+  // error carrying `retryText`) lands in the thread later. Copy is English — the real facade hands
+  // over text the shared copy already localized.
 
   subscribeChat(onValue: (thread: ChatThreadDto) => void, onError: OnError): Unsubscribe {
     return this.stream(
-      (s) => ({ messages: s.chat, pending: this.chatPending, executingOptionId: this.executingOptionId }),
+      (s) => ({
+        messages: s.chat,
+        isProcessing: this.chatProcessing,
+        executingOptionId: this.executingOptionId,
+        outOfCredits: this.outOfCredits(s),
+      }),
       onValue,
       onError,
     );
+  }
+
+  /**
+   * OutOfCreditsBannerState: Guest before Google sign-in; otherwise shown when the wallet is empty
+   * or the refusal latch (balance at the last refusal) still holds.
+   */
+  private outOfCredits(s: MockState): OutOfCreditsDto | null {
+    const session = s.session;
+    if (session.kind === 'anonymous') return { kind: 'Guest' };
+    const latched = this.refusalLatch !== null && session.aiCredits <= this.refusalLatch;
+    if (session.aiCredits > 0 && !latched) return null;
+    const lowBalance = session.aiCredits > 0;
+    return session.isPremium ? { kind: 'Premium', lowBalance } : { kind: 'Free', cap: s.limits.premiumDailyCreditsCap, lowBalance };
+  }
+
+  /** Test hook: resolves when the running turn has answered. */
+  whenChatIdle(): Promise<void> {
+    return this.turn ?? Promise.resolve();
   }
 
   private message(role: ChatMessageDto['role'], content: string, extra: Partial<ChatMessageDto> = {}): ChatMessageDto {
@@ -760,52 +930,162 @@ export class MockGistiStore implements GistiStore {
     };
   }
 
-  async sendChatMessage(text: string, _attachments: File[]): Promise<Result<undefined, ChatFailure>> {
-    const session = this.state.session;
+  private patchChoice(update: (choice: ChatChoiceDto) => ChatChoiceDto): boolean {
+    const index = this.state.chat.findLastIndex((m) => m.choice !== null);
+    if (index === -1) return false;
+    const chat = [...this.state.chat];
+    chat[index] = { ...chat[index]!, choice: update(chat[index]!.choice!) };
+    this.commit({ ...this.state, chat });
+    return true;
+  }
+
+  async sendChatMessage(
+    text: string,
+    attachments: File[],
+    context?: ChatContext | null,
+  ): Promise<Result<ChatSendOutcome, ChatFailure | ChatSendRefusal>> {
+    const value = text.trim();
+    if (!value && attachments.length === 0) return this.settle({ ok: false as const, reason: 'blank' as const });
+    // admitNewTurn: one turn at a time.
+    if (this.chatProcessing) return this.settle({ ok: false as const, reason: 'refused' as const });
     const cost = this.state.limits.creditCost.chatClassify;
-    this.chatPending = true;
-    this.commit({ ...this.state, chat: [...this.state.chat, this.message('USER', text)] });
-    await this.settle(undefined);
-    if (!this.chatPending) return { ok: false as const, reason: 'cancelled' as const };
-    this.chatPending = false;
-    if (session.aiCredits < cost) {
-      const premiumDailyCredits = this.state.limits.aiDailyLimitPremium;
+    // The server refusal (402) as the mock sees it: the latch is set, nothing enters the thread.
+    if (this.state.session.kind === 'anonymous' || this.state.session.aiCredits < cost) {
+      this.refusalLatch = this.state.session.aiCredits;
+      this.commit({ ...this.state });
+      return this.settle({ ok: false as const, reason: 'refused' as const });
+    }
+    const userAttachments = attachments.map((file) => ({
+      id: this.id('ca'),
+      fileName: file.name,
+      mimeType: file.type || null,
+      previewUrl: null,
+    }));
+    const userTurn = this.message('USER', value, { attachments: userAttachments });
+    // Typing past a plan waiting for consent abandons it (abandonPendingPlan).
+    const chat = this.state.chat.map((m) => (m.choice?.kind === 'Batch' ? { ...m, choice: null } : m));
+    this.planWaiting = false;
+    if (!value) {
+      // Files only → the "create from this file" question, no classifier round.
       this.commit({
         ...this.state,
-        chat: [...this.state.chat, this.message('ASSISTANT', 'You are out of AI credits.', { paywallCtaCredits: premiumDailyCredits })],
+        chat: [
+          ...chat,
+          userTurn,
+          this.message('ASSISTANT', '', {
+            choice: {
+              prompt: 'Create a checklist from this file?',
+              kind: 'CreateChecklist',
+              objectRows: userAttachments.map((a) => ({ kind: 'File' as const, emphasis: 'Primary' as const, value: a.fileName })),
+              options: [{ id: 'create', label: 'Create', meta: null, role: 'Primary', seedId: null }],
+              escape: { id: 'cancel', label: 'Cancel', meta: null, role: 'Escape', seedId: null },
+              showMemoryToggle: false,
+              rememberChoice: false,
+            },
+          }),
+        ],
       });
-      return { ok: false as const, reason: 'insufficient_credits' as const, premiumDailyCredits };
+      return this.settle(okValue('sent_attachments_only' as const));
     }
+    this.chatProcessing = true;
+    this.commit({ ...this.state, chat: [...chat, userTurn] });
+    this.turn = this.answer(value, context ?? null, cost);
+    return this.settle(okValue('sent' as const));
+  }
+
+  private async answer(text: string, context: ChatContext | null, cost: number): Promise<void> {
+    // The network round: a macrotask at least, so the taken turn shows its typing bubble first.
+    await new Promise((resolve) => setTimeout(resolve, this.latencyMs));
+    this.chatProcessing = false;
+    this.turn = null;
+    if (this.chatFailure) {
+      const copy = { ai_unavailable: "The AI service didn't respond. Try again.", timeout: 'The request timed out. Please try again.', message_too_long: 'That message is too long. Shorten it and try again.' };
+      this.commit({ ...this.state, chat: [...this.state.chat, this.message('ASSISTANT', copy[this.chatFailure], { retryText: text })] });
+      return;
+    }
+    this.refusalLatch = null; // an answered turn releases the latch
+    const about = context ? ` (${context.text})` : '';
     this.commit({
       ...this.state,
-      session: { ...session, aiCredits: session.aiCredits - cost },
-      chat: [...this.state.chat, this.message('ASSISTANT', `Noted: ${text}`, { costCredits: cost })],
+      session: { ...this.state.session, aiCredits: this.state.session.aiCredits - cost },
+      chat: [...this.state.chat, this.message('ASSISTANT', `Noted: ${text}${about}`, { costCredits: cost })],
     });
-    return ok;
   }
 
   async chooseChatOption(messageId: string, optionId: string): Promise<Result<undefined, ChatFailure>> {
     const target = this.state.chat.find((m) => m.id === messageId);
     if (!target?.choice) return fail({ kind: 'not_found' });
+    if (this.executingOptionId !== null) return ok; // one tap only while a chip executes
+    const choice = target.choice;
+    const chosen = [...choice.options, ...(choice.escape ? [choice.escape] : [])].find((o) => o.id === optionId);
+    if (!chosen) return fail({ kind: 'not_found' });
+    const closeWith = (reply: string) =>
+      this.commit({
+        ...this.state,
+        chat: [...this.state.chat.map((m) => (m.id === messageId ? { ...m, choice: null } : m)), this.message('ASSISTANT', reply)],
+      });
+    if (chosen.role === 'Escape') {
+      this.planWaiting = false;
+      closeWith('Okay, cancelled.');
+      return this.settle(ok);
+    }
+    if (chosen.id === 'edit') {
+      // ChoiceAction.Edit: open the inline field seeded with the editable text.
+      const seed = choice.objectRows.find((r) => r.kind === 'Name' || r.kind === 'Item')?.value ?? '';
+      this.patchChoice((c) => ({ ...c, editText: seed }));
+      return this.settle(ok);
+    }
+    await this.execute(messageId, chosen.id, chosen.label, choice);
+    return ok;
+  }
+
+  private async execute(messageId: string, optionId: string, label: string, choice: ChatChoiceDto): Promise<void> {
     this.executingOptionId = optionId;
-    this.commit({ ...this.state });
+    const executingLabel = choice.kind === 'Batch' ? 'Working…' : choice.kind === 'CreateChecklist' ? 'Creating…' : 'Adding…';
+    this.patchChoice((c) => ({ ...c, executingLabel }));
     await this.settle(undefined);
     this.executingOptionId = null;
-    const chosen = [...target.choice.options, ...(target.choice.escape ? [target.choice.escape] : [])].find((o) => o.id === optionId);
+    this.planWaiting = false;
+    const remembered = choice.showMemoryToggle && choice.rememberChoice ? ` I'll add there by default from now on.` : '';
     this.commit({
       ...this.state,
       chat: [
         ...this.state.chat.map((m) => (m.id === messageId ? { ...m, choice: null } : m)),
-        this.message('ASSISTANT', chosen?.role === 'Escape' ? 'Cancelled.' : `Done — ${chosen?.label ?? ''}.`),
+        this.message('ASSISTANT', `Done — ${label}.${remembered}`),
       ],
     });
+  }
+
+  editChatChoice(text: string): Promise<Result> {
+    const done = this.patchChoice((c) => (c.editText === undefined ? c : { ...c, editText: text }));
+    return this.settle(done ? ok : fail({ kind: 'not_found' }));
+  }
+
+  async confirmChatChoiceEdit(): Promise<Result<undefined, { ok: false; reason: 'blank' }>> {
+    const target = this.state.chat.findLast((m) => m.choice?.editText !== undefined);
+    if (!target?.choice) return fail({ kind: 'not_found' });
+    const edited = target.choice.editText!.trim();
+    if (!edited) return this.settle({ ok: false as const, reason: 'blank' as const });
+    const primary = target.choice.options.find((o) => o.role === 'Primary') ?? target.choice.options[0];
+    if (!primary) return fail({ kind: 'not_found' });
+    const { editText: _closed, ...rest } = target.choice;
+    const closedChoice: ChatChoiceDto = rest;
+    this.patchChoice(() => closedChoice);
+    await this.execute(target.id, primary.id, `${primary.label}: ${edited}`, closedChoice);
     return ok;
   }
 
-  cancelChat(): void {
-    if (!this.chatPending) return;
-    this.chatPending = false;
-    this.commit({ ...this.state });
+  setRememberChoice(value: boolean): Promise<Result> {
+    const done = this.patchChoice((c) => (c.showMemoryToggle ? { ...c, rememberChoice: value } : c));
+    return this.settle(done ? ok : fail({ kind: 'not_found' }));
+  }
+
+  cancelChat(): Promise<boolean> {
+    // A plan waiting for consent is dropped (no reply); a turn on the network is not aborted.
+    if (!this.planWaiting) return this.settle(false);
+    this.planWaiting = false;
+    this.commit({ ...this.state, chat: this.state.chat.map((m) => (m.choice?.kind === 'Batch' ? { ...m, choice: null } : m)) });
+    return this.settle(true);
   }
 
   rateChatMessage(messageId: string, rating: 'up' | 'down'): Promise<Result> {
@@ -814,6 +1094,7 @@ export class MockGistiStore implements GistiStore {
   }
 
   clearChat(): Promise<Result> {
+    this.planWaiting = false;
     this.commit({ ...this.state, chat: [] });
     return this.settle(ok);
   }

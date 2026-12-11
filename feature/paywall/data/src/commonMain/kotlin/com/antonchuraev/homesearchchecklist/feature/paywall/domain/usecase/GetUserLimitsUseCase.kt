@@ -1,9 +1,12 @@
 package com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase
 
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
-import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeAttachmentLimitPerItem
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeChecklistLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeFillLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeRecurringReminderLimit
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeWeeklyChecklistLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
@@ -19,30 +22,13 @@ class GetUserLimitsUseCase(
     private val userDataRepository: UserDataRepository
 ) {
     operator fun invoke(): Flow<UserLimits> {
-        val maxChecklists = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_CHECKLISTS_FREE,
-            RemoteConfigDefaults.MAX_CHECKLISTS_FREE
-        ).toInt()
-
-        val maxFillsPerChecklist = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_FILLS_FREE,
-            RemoteConfigDefaults.MAX_FILLS_FREE
-        ).toInt()
-
-        val maxWeeklyChecklistsFree = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_WEEKLY_CHECKLISTS_FREE,
-            RemoteConfigDefaults.MAX_WEEKLY_CHECKLISTS_FREE
-        ).toInt()
-
-        val maxRecurringRemindersFree = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE,
-            RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE
-        ).toInt()
-
-        val maxAttachmentsPerItemFree = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE,
-            RemoteConfigDefaults.MAX_ATTACHMENTS_PER_ITEM_FREE
-        ).toInt()
+        // Same key/default readers as the one-shot `*LimitGate` classes, so a screen and the chat
+        // can never read two different ceilings.
+        val maxChecklists = remoteConfigProvider.freeChecklistLimit()
+        val maxFillsPerChecklist = remoteConfigProvider.freeFillLimit()
+        val maxWeeklyChecklistsFree = remoteConfigProvider.freeWeeklyChecklistLimit()
+        val maxRecurringRemindersFree = remoteConfigProvider.freeRecurringReminderLimit()
+        val maxAttachmentsPerItemFree = remoteConfigProvider.freeAttachmentLimitPerItem()
 
         return combine(
             // `projects`, NOT `checklists`: the auto-created system Inbox (v2 nav arm) must never

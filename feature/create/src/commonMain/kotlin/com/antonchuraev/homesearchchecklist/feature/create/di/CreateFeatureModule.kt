@@ -36,7 +36,9 @@ val createFeatureModule = module {
             // The nav arm, forwarded by CreateChecklistScreen. Absent (older call sites / previews)
             // means the CONTROL arm, whose form must stay exactly what it was before the redesign.
             useProjectForm = params.getOrNull<Boolean>() ?: false,
-            createWeeklyChecklistUseCase = get()
+            createWeeklyChecklistUseCase = get(),
+            oneShotReminderLimitGate = get(),
+            reminderCoordinator = get(),
         )
     }
     viewModelOf(::TemplatesViewModel)

@@ -1284,6 +1284,75 @@ class ToolCallDispatcherImplTest {
         assertEquals(0, loweredAnalyzer.callCount, "the free-tier gate must run BEFORE the paid analyze call")
         assertTrue(atLoweredValue.calls.isEmpty(), "a refused create must write nothing; calls = ${atLoweredValue.calls}")
     }
+
+    // ─── Attachment quota follows Remote Config (was a hardcoded 3 until 2026-12-11) ───
+
+    private fun attachRepo(existingAttachments: Int) = shoppingRepo(
+        fillItems = listOf(
+            fillItem("f_doc", "Паспорт").withAttachments(
+                (1..existingAttachments).map { i ->
+                    com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment(
+                        id = "att_$i", path = "/p/$i", fileName = "f$i.jpg", mimeType = "image/jpeg",
+                        sizeBytes = 1L, createdAt = 0L,
+                    )
+                },
+            ),
+        ),
+    )
+
+    private val attachPassport = ToolCall.AttachToItem(
+        checklistHint = "Покупки",
+        itemText = "Паспорт",
+        attachments = listOf(ChatAttachment(sourcePath = "/src/a.jpg", mimeType = "image/jpeg", fileName = "a.jpg")),
+    )
+
+    /**
+     * Three attachments under a served quota of 5: the gate lets the 4th through. Storage is the
+     * throwing fake, so getting as far as `chat_attach_store_failed` proves the quota check PASSED —
+     * the old compiled-in 3 answered `RequiresPremium` here.
+     */
+    @Test
+    fun attachToItem_freeUserUnderTheServedQuota_isNotRefused() = runTest {
+        val outcome = buildDispatcher(
+            attachRepo(existingAttachments = 3),
+            premium = false,
+            remoteConfig = AttachQuotaRemoteConfig(maxAttachmentsFree = 5L),
+        ).dispatch(attachPassport)
+        val notFound = assertIs<DispatchOutcome.NotFound>(outcome, "expected to pass the quota, got $outcome")
+        assertEquals("chat_attach_store_failed", notFound.messageKey)
+    }
+
+    /** A LOWERED console value bites too: 2 attachments against a served 2 is the premium case. */
+    @Test
+    fun attachToItem_freeUserAtTheServedQuota_requiresPremium() = runTest {
+        assertEquals(
+            DispatchOutcome.RequiresPremium,
+            buildDispatcher(
+                attachRepo(existingAttachments = 2),
+                premium = false,
+                remoteConfig = AttachQuotaRemoteConfig(maxAttachmentsFree = 2L),
+            ).dispatch(attachPassport),
+        )
+        assertEquals(
+            DispatchOutcome.RequiresPremium,
+            buildDispatcher(
+                attachRepo(existingAttachments = 7),
+                premium = false,
+                remoteConfig = AttachQuotaRemoteConfig(maxAttachmentsFree = 7L),
+            ).dispatch(attachPassport),
+        )
+    }
+}
+
+/** Serves only `max_attachments_per_item_free`; every other key answers the caller's default. */
+private class AttachQuotaRemoteConfig(private val maxAttachmentsFree: Long) : RemoteConfigProvider {
+    override suspend fun fetchAndActivate(): Boolean = true
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
+    override fun getString(key: String, defaultValue: String): String = defaultValue
+    override fun getLong(key: String, defaultValue: Long): Long = when (key) {
+        RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE -> maxAttachmentsFree
+        else -> defaultValue
+    }
 }
 
 /**

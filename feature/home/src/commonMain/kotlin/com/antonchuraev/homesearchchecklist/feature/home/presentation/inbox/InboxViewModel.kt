@@ -47,6 +47,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
@@ -66,6 +67,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
@@ -171,6 +174,13 @@ class InboxViewModel(
     private val telegramLink: TelegramReminderLink? = null,
     private val hintsRepository: HintsRepository? = null,
     private val telegramPromoPrefs: TelegramPromoPrefsRepository? = null,
+    // Shared free-tier reminder rule (feature:paywall:data) — the same gate the detail screen uses,
+    // since both show the same reminder sheet. Defaulted from [repository] for hand-built test VMs.
+    private val oneShotReminderLimitGate: OneShotReminderLimitGate = OneShotReminderLimitGate(repository),
+    // Shared write/arm sequence (feature:checklist:data) — every alarm this screen sets or cancels
+    // goes through it; [reminderScheduler] is left with the permission queries only. Defaulted from
+    // its two collaborators so hand-built test VMs keep asserting on their fake scheduler.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -578,7 +588,7 @@ class InboxViewModel(
                 pendingAttachmentTaskId = itemSheet.pendingAttachmentTaskId,
                 isPremium = userLimits?.isPremium == true,
                 maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
-                    ?: InboxScreenState.FREE_ATTACHMENTS_FALLBACK,
+                    ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT,
                 // Forced shut on the Inbox page. The system Inbox cannot be renamed or deleted, so
                 // every entry of this menu would be inert there — and the page can change under an
                 // OPEN menu (a swipe, or a project deleted on another device shifting the pager),
@@ -1159,12 +1169,13 @@ class InboxViewModel(
                 // Persisting the due fields is only half a reminder — without the alarm the row shows
                 // a bell that never rings, which is worse than no chip at all. BOTH kinds, because
                 // the dock can now stage either one.
-                dueOutcome.reminderAt?.let { at ->
-                    reminderScheduler.scheduleItemReminder(page.checklistId, fill.id, fillItem.id, at)
-                }
-                dueOutcome.repeatFirstTriggerAt?.let { at ->
-                    reminderScheduler.scheduleItemRepeat(page.checklistId, fill.id, fillItem.id, at)
-                }
+                reminderCoordinator.armItem(
+                    checklistId = page.checklistId,
+                    fillId = fill.id,
+                    itemId = fillItem.id,
+                    reminderAt = dueOutcome.reminderAt,
+                    repeatAt = dueOutcome.repeatFirstTriggerAt,
+                )
                 // A new user's first capture opens the once-per-install "remind me" sheet for THIS
                 // task — unless the dock already gave it a time (the user answered that question).
                 if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
@@ -1236,10 +1247,7 @@ class InboxViewModel(
 
                 // Cancel before the write, like the detail screen: the alarm was registered against
                 // (checklistId, fillId, itemId) and all three are known here.
-                if (checked && target.hasActiveReminder) {
-                    reminderScheduler.cancelItemReminder(page.checklistId, fill.id, taskId)
-                    reminderScheduler.cancelItemRepeat(page.checklistId, fill.id, taskId)
-                }
+                if (checked) reminderCoordinator.disarmItemIfActive(page.checklistId, fill.id, target)
 
                 if (checked && checklist.autoDeleteCompleted) {
                     deleteCheckedItem(checklist, fill, target)
@@ -1551,8 +1559,7 @@ class InboxViewModel(
             runCatching {
                 val checklist = repository.getChecklistById(page.checklistId)
                     ?: error("Checklist ${page.checklistId} not found")
-                reminderScheduler.cancelReminder(checklist.id)
-                reminderScheduler.cancelRepeat(checklist.id)
+                reminderCoordinator.disarmChecklist(checklist.id)
                 repository.deleteChecklist(checklist)
                 checklist
             }.onSuccess { checklist ->
@@ -1774,7 +1781,10 @@ class InboxViewModel(
             val item = task.item
             val isPremium = _userLimits.value?.isPremium == true
             val atLimit = runCatching {
-                !isPremium && !item.hasActiveReminder && repository.countActiveReminders() >= FREE_ACTIVE_REMINDERS
+                oneShotReminderLimitGate.isAtLimit(
+                    isPremium = isPremium,
+                    targetAlreadyHasReminder = item.hasActiveReminder,
+                )
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 // Counting failed — open the sheet UNLOCKED rather than locking a paying behaviour
@@ -1876,43 +1886,18 @@ class InboxViewModel(
         val fullScreen = _itemSheet.value.reminder?.fullScreen == true
         withOpenTask("save reminder") { target ->
             val checklistId = target.page.checklistId
-            val fillId = target.fill.id
-            val itemId = target.item.id
 
-            // Cancel first, both kinds: the row may be switching from a one-shot to a repeat, and a
-            // stale alarm of the other kind would keep firing against the same item.
-            if (target.item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
-            }
-
-            val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-                target.item
-                    .withRepeatRule(
-                        repeatRule,
-                        repeatTimeOfDayMinutes,
-                        firstRepeatTriggerAt(
-                            timeOfDayMinutes = repeatTimeOfDayMinutes,
-                            now = Clock.System.now(),
-                            timeZone = TimeZone.currentSystemDefault(),
-                        ),
-                    )
-                    .withReminderAt(reminderAt)
-            } else {
-                target.item.withReminderCleared().withReminderAt(reminderAt)
-            }.withReminderFullScreen(fullScreen)
-
-            repository.updateFill(
-                target.fill.copy(items = target.fill.items.map { if (it.id == itemId) updatedItem else it })
+            // Disarm the old alarms (both kinds — the row may be switching from a one-shot to a
+            // repeat), write the fill row, arm the new ones: the shared sequence.
+            reminderCoordinator.setItemReminder(
+                checklistId = checklistId,
+                fill = target.fill,
+                item = target.item,
+                reminderAt = reminderAt,
+                repeatRule = repeatRule,
+                repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+                fullScreen = fullScreen,
             )
-
-            if (reminderAt != null) {
-                reminderScheduler.scheduleItemReminder(checklistId, fillId, itemId, reminderAt)
-            }
-            val nextAt = updatedItem.repeatNextAt
-            if (repeatRule != null && nextAt != null) {
-                reminderScheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextAt)
-            }
 
             _itemSheet.update { it.copy(reminder = null, customPicker = null) }
             analytics.event(
@@ -1928,17 +1913,9 @@ class InboxViewModel(
 
     private fun removeItemReminder() {
         withOpenTask("remove reminder") { target ->
-            // Cancel both regardless of which was active — the same defensive pair the detail screen
-            // uses, because a row can hold a one-shot and a repeat at once.
-            reminderScheduler.cancelItemReminder(target.page.checklistId, target.fill.id, target.item.id)
-            reminderScheduler.cancelItemRepeat(target.page.checklistId, target.fill.id, target.item.id)
-            repository.updateFill(
-                target.fill.copy(
-                    items = target.fill.items.map { item ->
-                        if (item.id == target.item.id) item.withReminderCleared() else item
-                    },
-                )
-            )
+            // Cancels both kinds regardless of which was active — a row can hold a one-shot and a
+            // repeat at once — then writes the cleared fields.
+            reminderCoordinator.removeItemReminder(target.page.checklistId, target.fill, target.item.id)
             _itemSheet.update { it.copy(reminder = null, customPicker = null) }
             analytics.event(
                 AnalyticsEvents.Reminder.ITEM_REMOVED,
@@ -2074,13 +2051,9 @@ class InboxViewModel(
             return
         }
         val limits = _userLimits.value
-        val blocked = if (limits != null) {
-            !limits.canAddAttachment(task.item.attachments.size)
-        } else {
-            // Limits have not arrived yet — fall back to the same static free-tier default the detail
-            // screen falls back to, so the two sheets cannot disagree on that first frame.
-            task.item.attachments.size >= ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM
-        }
+        // Same gate (and same pre-load fallback) as the detail screen, so the two sheets cannot
+        // disagree — not even on the first frame.
+        val blocked = !AttachmentLimitGate.allows(limits, task.item.attachments.size)
         if (blocked) {
             logger.warning(
                 TAG,
@@ -2290,17 +2263,6 @@ class InboxViewModel(
 
         /** How long a swipe hides the plan-your-day invitation. 24 hours. */
         const val PLAN_NUDGE_SNOOZE_MILLIS = 24L * 60L * 60L * 1000L
-
-        /**
-         * Free-tier ceiling on rows carrying an active reminder.
-         *
-         * Deliberately the same hardcoded 1 as `ChecklistDetailViewModel.handleItemReminderClick`.
-         * The Inbox and the detail screen now show the SAME sheet, so a different ceiling here would
-         * let a free user arm from one surface what the other refuses. It is a mirror, and mirrors
-         * drift — but a divergent gate on the same composable is the worse failure, and the fix
-         * belongs in one shared gate for both call sites.
-         */
-        const val FREE_ACTIVE_REMINDERS = 1
 
         /** [NotificationsBannerSession.claimShownEvent] key: `telegram_promo_shown` once per session. */
         const val TELEGRAM_PROMO_SESSION_KEY = "telegram_promo_inbox"

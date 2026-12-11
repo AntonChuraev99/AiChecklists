@@ -1,22 +1,39 @@
 #!/usr/bin/env bash
-# Cloudflare Workers Builds — build script for Gisti wasmJs target.
+# Cloudflare Workers Builds — build script for the Gisti web app (React SPA in web/ over the
+# shared Kotlin/JS data library, ADR 2026-11-18).
 #
 # Called from the Dashboard "Build command" field as: bash .cloudflare/build.sh
-# Default deploy command stays `npx wrangler deploy`, which reads `wrangler.jsonc`
-# and uploads `composeApp/build/dist/wasmJs/productionExecutable` as static assets.
+# Default deploy command stays `npx wrangler deploy` (master) / `npx wrangler versions upload`
+# (other branches); both read `wrangler.jsonc` and upload `web/dist` as static assets.
+#
+# Pipeline:
+#   1. JDK 17 (Temurin) — downloaded, not preinstalled.
+#   2. ./gradlew :shared:jsBrowserProductionLibraryDistribution — the Kotlin/JS library the web
+#      app imports (shared/build/dist/js/productionLibrary). No wasm, no Android build.
+#   3. npm --prefix web ci && npm --prefix web run build — Vite build into web/dist
+#      (prebuild generates design tokens + i18n from core/designsystem).
+#   4. Verify web/dist/index.html + the 25 MiB per-file Static Assets limit.
 #
 # Environment: Ubuntu, Node 22 preinstalled, JDK NOT preinstalled.
 # Limits: 20 min build timeout, 8 GB RAM, 20 GB disk.
 #   See: https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/
 #
+# Build variables (Cloudflare Builds → Settings → Variables and Secrets), mapped to Vite env:
+#   FIREBASE_WEB_API_KEY        → VITE_FIREBASE_API_KEY
+#   FIREBASE_WEB_APP_ID         → VITE_FIREBASE_APP_ID
+#   FIREBASE_WEB_MEASUREMENT_ID → VITE_FIREBASE_MEASUREMENT_ID
+#   AMPLITUDE_KEY               → VITE_AMPLITUDE_KEY (production ingestion key)
+# Only "set / NOT SET" is logged, never a value. A missing Firebase key fails the build: the app
+# cannot start without it (web/src/data/kotlin/firebaseApp.ts).
+#
 # Caching note:
 #   Workers Builds cache only preserves built-in paths (.npm, .cache/yarn, etc).
 #   Custom paths NOT supported as of 2026-05.
 #   See: https://developers.cloudflare.com/workers/ci-cd/builds/build-caching/
-#   That means JDK + Gradle user home are re-downloaded on every CI run.
+#   That means JDK + Gradle user home are re-downloaded on every CI run; `npm ci` reuses ~/.npm.
 #
-# JVM memory: Gradle launcher 6 GiB, Kotlin daemon 4 GiB.
-# wasmJs link step is OOM-prone — keep these tuned.
+# JVM memory: Gradle launcher 6 GiB, Kotlin daemon 4 GiB (kept from the wasm build; the JS IR
+# link of the library is lighter than the wasm link).
 
 set -euo pipefail
 
@@ -55,53 +72,66 @@ else
 fi
 echo "Branch: $BRANCH"
 echo "Deploy env: $DEPLOY_ENV"
+node --version
+npm --version
 echo "::endgroup::"
 
-echo "::group::Materialize local.properties from CI secrets"
-# Cloudflare Builds → Settings → Variables and Secrets supplies these as env.
-# generateWasmInitJs Gradle task reads `local.properties`.
-# Project-level non-secret values (project ID, sender ID) hardcoded below —
-# they're already public (visible in every Firebase URL and APK).
-cat > local.properties <<EOF
-sdk.dir=/dev/null
-FIREBASE_WEB_API_KEY=${FIREBASE_WEB_API_KEY:-}
-FIREBASE_WEB_APP_ID=${FIREBASE_WEB_APP_ID:-}
-AMPLITUDE_KEY=${AMPLITUDE_KEY:-}
-FIREBASE_WEB_PROJECT_ID=aichecklists-40230
-FIREBASE_WEB_AUTH_DOMAIN=aichecklists-40230.firebaseapp.com
-FIREBASE_WEB_STORAGE_BUCKET=aichecklists-40230.firebasestorage.app
-FIREBASE_WEB_MESSAGING_SENDER_ID=27698629989
-EOF
+echo "::group::Build variables"
 log_secret() {
 	local name="$1"
 	local value="${!name:-}"
 	if [ -n "$value" ]; then
 		echo "  $name: set"
 	else
-		echo "  $name: NOT SET — init.js will use stub for this key"
+		echo "  $name: NOT SET"
 	fi
 }
 log_secret FIREBASE_WEB_API_KEY
 log_secret FIREBASE_WEB_APP_ID
+log_secret FIREBASE_WEB_MEASUREMENT_ID
 log_secret AMPLITUDE_KEY
+if [ -z "${FIREBASE_WEB_API_KEY:-}" ] || [ -z "${FIREBASE_WEB_APP_ID:-}" ]; then
+	echo "ERROR: FIREBASE_WEB_API_KEY and FIREBASE_WEB_APP_ID are required — the web app cannot start without them." >&2
+	exit 1
+fi
+# Gradle's settings read local.properties when it exists; the Android SDK is not needed for the
+# JS library, so only a placeholder is written (no secrets go to disk).
+if [ ! -f local.properties ]; then
+	echo "sdk.dir=/dev/null" > local.properties
+fi
 echo "::endgroup::"
 
-echo "::group::Gradle :composeApp:wasmJsBrowserDistribution"
+echo "::group::Gradle :shared:jsBrowserProductionLibraryDistribution"
 export GRADLE_USER_HOME="$CACHE_DIR/gradle"
 export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC"
 KOTLIN_DAEMON_ARGS="-Xmx4g,-XX:MaxMetaspaceSize=512m,-XX:+UseParallelGC"
 chmod +x ./gradlew
 ./gradlew --version
-./gradlew composeApp:wasmJsBrowserDistribution \
+./gradlew :shared:jsBrowserProductionLibraryDistribution \
 	--no-daemon --stacktrace --build-cache \
 	"-Dkotlin.daemon.jvm.options=$KOTLIN_DAEMON_ARGS"
+test -f shared/build/dist/js/productionLibrary/gisti-shared.mjs || {
+	echo "ERROR: shared/build/dist/js/productionLibrary/gisti-shared.mjs missing after the Gradle build" >&2
+	exit 1
+}
+echo "::endgroup::"
+
+echo "::group::npm ci (web)"
+npm --prefix web ci --no-audit --no-fund
+echo "::endgroup::"
+
+echo "::group::Vite build (web)"
+VITE_FIREBASE_API_KEY="$FIREBASE_WEB_API_KEY" \
+VITE_FIREBASE_APP_ID="$FIREBASE_WEB_APP_ID" \
+VITE_FIREBASE_MEASUREMENT_ID="${FIREBASE_WEB_MEASUREMENT_ID:-}" \
+VITE_AMPLITUDE_KEY="${AMPLITUDE_KEY:-}" \
+	npm --prefix web run build
 echo "::endgroup::"
 
 echo "::group::Verify dist + 25 MiB per-file limit"
-DIST_DIR="composeApp/build/dist/wasmJs/productionExecutable"
-test -f "$DIST_DIR/index.html" || { echo "ERROR: index.html missing in $DIST_DIR" >&2; ls -la "$DIST_DIR"; exit 1; }
-test -f "$DIST_DIR/_headers" || { echo "ERROR: _headers missing in $DIST_DIR (expected from wasmJsMain/resources)" >&2; exit 1; }
-test -f "$DIST_DIR/init.js" || { echo "ERROR: init.js missing — generateWasmInitJs Gradle task did not run" >&2; exit 1; }
+DIST_DIR="web/dist"
+test -f "$DIST_DIR/index.html" || { echo "ERROR: index.html missing in $DIST_DIR" >&2; ls -la "$DIST_DIR" || true; exit 1; }
+test -f "$DIST_DIR/_headers" || { echo "ERROR: _headers missing in $DIST_DIR (expected from web/public)" >&2; exit 1; }
 
 # Cloudflare Workers Static Assets: 25 MiB max per file.
 # https://developers.cloudflare.com/workers/static-assets/limits-and-pricing/

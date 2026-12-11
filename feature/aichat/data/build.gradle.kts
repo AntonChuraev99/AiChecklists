@@ -6,9 +6,6 @@
 // (`feature.aichat.impl.*`, `feature.voicecall.data`). :feature:aichat:impl re-exports it with `api`;
 // the app's data Koin graph in :shared aggregates it
 // (ADR docs/decisions/2026-11-18-web-react-shared-kotlin-js-library.md, phase 3 step 3.1b).
-//
-// No `js` target yet: AudioFileBytes, core:datastore:api and feature:user have no `js` actuals, and
-// the ktor-client-js engine is wired in step 3.3.
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -33,6 +30,11 @@ kotlin {
 
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
+        browser()
+    }
+
+    // Kotlin/JS (IR) — consumed by :shared, the React web app's data library (ADR 2026-11-18, step 3.3a).
+    js {
         browser()
     }
 
@@ -78,6 +80,9 @@ kotlin {
             dependsOn(iosMain)
         }
         wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
+        }
+        jsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
     }

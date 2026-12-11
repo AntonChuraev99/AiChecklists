@@ -3,9 +3,11 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.di
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.format.ChatDateFormatter
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatViewModel
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ResChatCopy
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ChatDateFormatterImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRendererImpl
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCopy
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -16,7 +18,9 @@ import org.koin.dsl.module
  * (`:feature:aichat:data`); it is included here so this module stays self-contained, and Koin loads
  * a module included from several places once.
  *
- * [ChatDateFormatter] and [ToolCallPreviewRenderer] stay here: both resolve `Res` strings. The
+ * [ChatDateFormatter], [ToolCallPreviewRenderer] and [ChatCopy] stay here: all three resolve `Res`
+ * strings. They are the presentation ports of the Compose-free `ChatSessionController` (`:shared`
+ * binds its factory); the React web app binds its own implementations. The
  * data-side `ToolCallDispatcherImpl` (`:shared`) depends only on the [ChatDateFormatter] interface
  * from `:feature:aichat:api`, which this module binds.
  */
@@ -32,6 +36,9 @@ val aiChatFeatureModule = module {
         ToolCallPreviewRendererImpl(
             dateFormatter = get(),
         )
+    }
+    single<ChatCopy> {
+        ResChatCopy(logger = get())
     }
     viewModel {
         ChatViewModel(
@@ -53,6 +60,7 @@ val aiChatFeatureModule = module {
             // paywallDataModule: RevenueCat half of `premium = revenueCat || firestore`.
             // getOrNull — a graph without the paywall module degrades to Firestore-only premium.
             storeEntitlementSource = getOrNull<StoreEntitlementSource>(),
+            copy = get(),
         )
     }
 }

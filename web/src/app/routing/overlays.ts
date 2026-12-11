@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import type { CreateSource } from '../../data/contract';
+import type { CreateSource, UpgradeSource } from '../../data/contract';
 
 /**
  * Opens / closes the dialog overlays over the CURRENT view. The real location keeps the view's path
- * plus `?create=` / `?upgrade=`; the address bar shows the masked `/create?source=…` / `/upgrade`.
+ * plus `?create=` / `?upgrade=<source>`; the address bar shows the masked `/create?source=…` /
+ * `/upgrade` (DESIGN_SPEC §6.6.1: the masked URL stays `/upgrade`, the source is not shown).
  */
 export function useOverlays() {
   const navigate = useNavigate();
@@ -20,10 +21,10 @@ export function useOverlays() {
   );
 
   const openUpgrade = useCallback(
-    () =>
+    (source: UpgradeSource) =>
       navigate({
         to: '.',
-        search: (prev) => ({ ...prev, upgrade: true, create: undefined }),
+        search: (prev) => ({ ...prev, upgrade: source, create: undefined }),
         mask: { to: '/upgrade' },
       }),
     [navigate],

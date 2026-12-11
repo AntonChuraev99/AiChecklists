@@ -93,6 +93,15 @@ data class ChoiceObjectRow(
     val kind: RowKind,
     val emphasis: RowEmphasis,
     val contentDescription: String,
+    /**
+     * Typed twins of [value] for surfaces that format it themselves (the React web app,
+     * `ChoiceObjectRowDto.at` / `until` / `count`). [value] stays the Android-rendered text.
+     * [atEpochMs]: a [RowKind.Time] moment or the start of a [RowKind.DateRange];
+     * [untilEpochMs]: the end of a DateRange; [count]: a [RowKind.File] row with several files.
+     */
+    val atEpochMs: Long? = null,
+    val untilEpochMs: Long? = null,
+    val count: Int? = null,
 )
 
 /**

@@ -80,6 +80,8 @@
   /* Web layout (DESIGN_SPEC §2–§4) — used as w-(--sidebar-w), max-w-(--content-max), … */
   --container-max: 1200px;
   --content-max: 760px;
+  /* Grids: month calendar, Projects and Templates galleries. */
+  --content-max-wide: 1120px;
   --measure: 68ch;
   --header-h: 64px;
   --topbar-h: 56px;
@@ -112,6 +114,42 @@
   :focus-visible {
     outline: 2px solid var(--focus-ring-color);
     outline-offset: 2px;
+  }
+}
+
+/* Content cross-fade (Upgrade Free → Paid, §6.6.9); used as motion-safe:animate-[fade-in_…]. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* A completed task leaving the list (DESIGN_SPEC §10): height collapses over --dur-spatial. */
+.task-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--dur-spatial) var(--ease-spatial),
+    opacity var(--dur-spatial) var(--ease-spatial);
+}
+.task-collapse[data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.task-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-collapse {
+    transition: none;
   }
 }
 

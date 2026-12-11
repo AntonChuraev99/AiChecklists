@@ -7,6 +7,9 @@
 export const STORAGE_KEYS = {
   theme: 'gisti_web_theme',
   locale: 'gisti_web_locale',
+  /** The docked chat panel reopens where the user left it (DESIGN_SPEC §3.2). */
+  chatOpen: 'gisti_web_chat_open',
+  projectsLayout: 'gisti_web_projects_layout',
 } as const;
 
 export function readPref(key: string): string | null {

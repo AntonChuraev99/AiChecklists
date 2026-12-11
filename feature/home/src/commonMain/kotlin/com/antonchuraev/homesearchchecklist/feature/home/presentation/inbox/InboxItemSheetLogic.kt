@@ -2,13 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
@@ -92,18 +86,11 @@ internal fun firstRepeatTriggerAt(
     timeOfDayMinutes: Int,
     now: Instant,
     timeZone: TimeZone,
-): Long {
-    val today = now.toLocalDateTime(timeZone).date
-    val triggerTime = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)
-    val todayTrigger = LocalDateTime(today, triggerTime).toInstant(timeZone).toEpochMilliseconds()
-    return if (todayTrigger > now.toEpochMilliseconds()) {
-        todayTrigger
-    } else {
-        LocalDateTime(today.plus(1, DateTimeUnit.DAY), triggerTime)
-            .toInstant(timeZone)
-            .toEpochMilliseconds()
-    }
-}
+): Long = com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt(
+    timeOfDayMinutes = timeOfDayMinutes,
+    now = now,
+    timeZone = timeZone,
+)
 
 /** 09:00 — the repeat editor's default time when the stored rule carries none. */
 internal const val DEFAULT_REPEAT_TIME_MINUTES = 9 * 60
