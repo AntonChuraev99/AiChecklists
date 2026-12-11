@@ -178,7 +178,9 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Branch state (2026-12-11 evening).** Everything is committed and pushed (`ed77fab9` feat + merge of `master` `85affb9d`); the Cloudflare preview build of the branch runs the new `.cloudflare/build.sh`. Steps 3.2a–d, 3.3a, 3.3b, 3.4 W1/W2 and the hosting switch (3.3c without the wasm removal) are done — see Iterations. The React app runs on the Kotlin store by default and was checked live on :9090 against Firebase and the Cloud Functions.
+**Next action: merge into `master` when the owner says so** (owner, 2026-12-11: «пока не выкатывать»; the Google sign-in check on production is skipped by the owner). `/task-gate` full passed READY WITH WARNINGS at `664718d1`; before the merge, run Step 6.0 of the gate (fetch `master`, merge it in if it moved, re-run the builds and tests).
+
+**Branch state (2026-12-11 evening).** Everything is committed and pushed (`ed77fab9` feat, merge of `master` `85affb9d`, review fixes `664718d1`); the Cloudflare preview build of the branch runs the new `.cloudflare/build.sh`. Steps 3.2a–d, 3.3a, 3.3b, 3.4 W1/W2 and the hosting switch (3.3c without the wasm removal) are done — see Iterations. The React app runs on the Kotlin store by default and was checked live on :9090 against Firebase and the Cloud Functions.
 
 **Owner decisions (2026-12-11):** finish in this session so the site is ready to publish; the wasm web app has no users and may be switched off and dropped; Cloudflare builds and deploys the new app (both Workers Builds triggers run `.cloudflare/build.sh` — no dashboard change). Claude drives the smoke on the emulator `Pixel_9`; merge into `master` = production web deploy, done after `/task-gate` and the owner's confirmation.
 
@@ -423,6 +425,10 @@ Open inputs from 3.1b:
   the chat credit costs mirrored in the facade. Fixed by wasmjs-expert: `FillLimitGate` and
   `RecurringReminderLimitGate` over public `FreeTierLimit` readers (8 tests pinning two config
   values), tags `Session` / `Boot`, one `ChatCreditCost`. 3912 host tests green.
+- 2026-12-11 — owner: the check-mark `LogoMark` above the account button is not the app icon,
+  remove it. react-ui-expert removed it from `AppSidebar` and `AppRail` (the compact top bar and
+  the sign-in page keep it until the owner decides); Playwright baselines re-shot. Open: the
+  `inbox-hi-390-dark` frame differs only in Hindi time labels — not re-shot, not caused by this.
 - 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
   smoke itself; the branch may be pushed for a preview deploy.
 - 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,

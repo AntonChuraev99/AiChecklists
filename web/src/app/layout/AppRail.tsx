@@ -2,7 +2,6 @@
 import { Link } from '@tanstack/react-router';
 import { useChecklists, valueOf } from '../data/hooks';
 import { useT } from '../providers/LocaleProvider';
-import { LogoMark } from '../ui/LogoMark';
 import { FOOTER_NAV, PRIMARY_NAV, PROJECTS_NAV, type NavEntry } from './nav';
 
 function RailItem({ entry, badge }: { entry: NavEntry; badge?: number }) {
@@ -34,9 +33,6 @@ export function AppRail() {
       aria-label={t.web_nav_main_label()}
       className="sticky top-0 flex h-dvh w-(--rail-w) shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-docked-seam bg-nav-chrome py-3"
     >
-      <div className="mb-2 grid h-10 place-items-center">
-        <LogoMark label={t.drawer_logo_content_description()} />
-      </div>
       {PRIMARY_NAV.slice(0, 3).map((entry) => (
         <RailItem key={entry.to} entry={entry} badge={entry.to === '/inbox' ? inbox?.openCount : undefined} />
       ))}

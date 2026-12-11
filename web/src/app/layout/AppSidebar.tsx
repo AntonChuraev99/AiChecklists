@@ -10,7 +10,6 @@ import { useOverlays } from '../routing/overlays';
 import { PlusIcon } from '../ui/icons';
 import { errorMessage } from '../ui/notices';
 import { InlineNotice, ListAvatar, Progress } from '../ui/primitives';
-import { LogoMark } from '../ui/LogoMark';
 import { AccountButton } from './AccountButton';
 import { FOOTER_NAV, PRIMARY_NAV, type NavEntry } from './nav';
 
@@ -137,12 +136,8 @@ export function SidebarContent({ onNavigate, showAccount = true }: { onNavigate?
 }
 
 export function AppSidebar() {
-  const t = useT();
   return (
     <aside className="sticky top-0 flex h-dvh w-(--sidebar-w) shrink-0 flex-col overflow-y-auto border-r border-docked-seam bg-nav-chrome px-3 pt-3 pb-4">
-      <div className="mb-2 flex h-10 items-center px-2">
-        <LogoMark label={t.drawer_logo_content_description()} />
-      </div>
       <SidebarContent />
     </aside>
   );
