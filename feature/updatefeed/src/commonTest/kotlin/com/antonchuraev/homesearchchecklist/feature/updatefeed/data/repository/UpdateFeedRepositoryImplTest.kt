@@ -24,13 +24,13 @@ class UpdateFeedRepositoryImplTest {
     // ---- getReleases() — default JSON ----
 
     @Test
-    fun `getReleases_withDefaultJson_returnsTwentyReleaseGroups`() = runTest {
+    fun `getReleases_withDefaultJson_returnsTwentyOneReleaseGroups`() = runTest {
         val repository = buildRepository(UpdateFeedContent.JSON)
 
         val releases = repository.getReleases()
 
-        // 48 posts across 20 main-versions (v1.6-v1.21, v1.23-v1.26; v1.22 had no feed entry)
-        assertEquals(20, releases.size)
+        // 48 posts + notes-only v1.27 across 21 main-versions (v1.6-v1.21, v1.23-v1.27; v1.22 had no feed entry)
+        assertEquals(21, releases.size)
     }
 
     @Test
@@ -39,8 +39,8 @@ class UpdateFeedRepositoryImplTest {
 
         val releases = repository.getReleases()
 
-        // Newest release first (v1.26 has the highest post timestamp)
-        assertEquals("1.26", releases.first().version)
+        // Newest release first (v1.27 has the highest timestamp — notes only, no posts)
+        assertEquals("1.27", releases.first().version)
         // Oldest release last (v1.6)
         assertEquals("1.6", releases.last().version)
     }
@@ -52,7 +52,7 @@ class UpdateFeedRepositoryImplTest {
         val releases = repository.getReleases()
 
         assertEquals(
-            listOf("1.26", "1.25", "1.24", "1.23", "1.21", "1.20", "1.19", "1.18", "1.17", "1.16", "1.15", "1.14", "1.13", "1.12", "1.11", "1.10", "1.9", "1.8", "1.7", "1.6"),
+            listOf("1.27", "1.26", "1.25", "1.24", "1.23", "1.21", "1.20", "1.19", "1.18", "1.17", "1.16", "1.15", "1.14", "1.13", "1.12", "1.11", "1.10", "1.9", "1.8", "1.7", "1.6"),
             releases.map { it.version }
         )
     }
