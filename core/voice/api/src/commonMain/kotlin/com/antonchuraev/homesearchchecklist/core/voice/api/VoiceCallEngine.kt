@@ -179,7 +179,18 @@ data class CallEngineState(
     val interruptions: Int = 0,
     val errors: Int = 0,
     val lastMinute: Boolean = false,
+    val engine: CallEngineKind = CallEngineKind.Cascade,
 )
+
+/**
+ * Which engine holds the call: the [Cascade] (platform STT -> agent turn -> platform TTS) or Gemini [Live]. A call
+ * starts as Live only when the server offers it; a Live call that cannot go on falls back to the cascade for the rest
+ * of the call (never the other way).
+ */
+enum class CallEngineKind(val wireValue: String) {
+    Cascade("cascade"),
+    Live("live"),
+}
 
 /** User and lifecycle commands of the call. */
 sealed interface CallCommand {
@@ -220,7 +231,13 @@ sealed interface CallCommand {
 
 /** Analytics facts of the call; never carry the text of an utterance. */
 sealed interface CallEngineEvent {
-    data class Started(val stt: SpeechAvailability, val quota: VoiceQuota, val stream: Boolean) : CallEngineEvent
+    /** @property engine the engine the call talks over from the start (a Live call that fell back reports Cascade). */
+    data class Started(
+        val stt: SpeechAvailability,
+        val quota: VoiceQuota,
+        val stream: Boolean,
+        val engine: CallEngineKind = CallEngineKind.Cascade,
+    ) : CallEngineEvent
 
     /** @property outcome `ok` / `empty` / `no_match` / `timeout`. */
     data class TurnCaptured(val speechMs: Long, val chars: Int, val outcome: String) : CallEngineEvent
@@ -242,7 +259,11 @@ sealed interface CallEngineEvent {
 
     data class LimitReached(val plan: VoicePlan, val duringCall: Boolean) : CallEngineEvent
 
-    /** @property stage `stt` / `llm` / `tts` / `network` / `session`; [code] is [VoiceCallError.code] or a platform code. */
+    /**
+     * @property stage `stt` / `llm` / `tts` / `network` / `session` / `live` (a Live drop or the fall back to the
+     *   cascade, [code] of [LiveErrorCode]) / `live_tool` (a Live function call failed, [code] = the tool name);
+     *   [code] is [VoiceCallError.code] or a platform code.
+     */
     data class Error(val stage: String, val code: String) : CallEngineEvent
 
     data class Ended(val reason: CallEndReason, val durationSec: Int, val turns: Int, val interruptions: Int, val errors: Int) :

@@ -23,6 +23,11 @@ import org.koin.dsl.module
  *
  * Not bound here: `VoiceTurnGateway`, `VoiceSessionGateway` — the transport over chat_agent, implemented by the feature
  * layer and passed as the factory's parameters.
+ *
+ * Gemini Live: the engine factory passes `LiveAudioChannelFactory` (Android: the firebase-ai one; elsewhere
+ * [com.antonchuraev.homesearchchecklist.core.voice.impl.UnsupportedLiveAudioChannelFactory], also the default of
+ * `VoiceCallDependencies`), the feature layer's `VoiceToolExecutor` and a `VoiceEngineLog` over `AppLogger`. Without a
+ * supported factory AND an executor the call never asks the server for Live (cascade only).
  */
 val voiceModule: Module = module {
     includes(platformVoiceModule())

@@ -376,19 +376,34 @@ enum class CallEndReason(val wireValue: String) {
     }
 }
 
-/** Opens the server session of a call; [sessionId] is made by the client. */
+/**
+ * Opens the server session of a call; [sessionId] is made by the client.
+ *
+ * @property liveCapable this build can hold the call over Gemini Live (wire `live_capable`); the server answers with
+ *   [VoiceSessionStart.Started.live] only when it is `true`.
+ */
 data class VoiceSessionStartRequest(
     val sessionId: VoiceSessionId,
     val entry: VoiceCallEntry,
     val listenLocale: SpeechLocale,
     val sttOnDevice: Boolean,
+    val liveCapable: Boolean = false,
 )
 
 /** Answer of [VoiceSessionGateway.start]. */
 sealed interface VoiceSessionStart {
-    /** @property stream the server streams `say` chunks for this session; [heartbeatSec] the beat interval. */
-    data class Started(val sessionId: VoiceSessionId, val quota: VoiceQuota, val heartbeatSec: Int, val stream: Boolean) :
-        VoiceSessionStart
+    /**
+     * @property stream the server streams `say` chunks for this session; [heartbeatSec] the beat interval.
+     * @property live the `live` block: the server offers Gemini Live for this session. `null` (absent, or the request
+     *   was not [VoiceSessionStartRequest.liveCapable]) = the cascade.
+     */
+    data class Started(
+        val sessionId: VoiceSessionId,
+        val quota: VoiceQuota,
+        val heartbeatSec: Int,
+        val stream: Boolean,
+        val live: LiveConfig? = null,
+    ) : VoiceSessionStart
 
     /** No minutes left: the call does not start. */
     data class LimitReached(val quota: VoiceQuota) : VoiceSessionStart

@@ -5,12 +5,14 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.AudioFocusController
 import com.antonchuraev.homesearchchecklist.core.voice.api.AudioRouteMonitor
 import com.antonchuraev.homesearchchecklist.core.voice.api.BargeInDetector
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveAudioChannelFactory
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechInput
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechOutput
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEngine
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCapabilities
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceNetworkMonitor
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceToolExecutor
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
 import com.antonchuraev.homesearchchecklist.core.voice.impl.AndroidAudioFocus
 import com.antonchuraev.homesearchchecklist.core.voice.impl.AndroidAudioRouteMonitor
@@ -21,6 +23,8 @@ import com.antonchuraev.homesearchchecklist.core.voice.impl.DefaultVoiceCallEngi
 import com.antonchuraev.homesearchchecklist.core.voice.impl.PlatformSpeechInput
 import com.antonchuraev.homesearchchecklist.core.voice.impl.PlatformSpeechOutput
 import com.antonchuraev.homesearchchecklist.core.voice.impl.VoiceCallDependencies
+import com.antonchuraev.homesearchchecklist.core.voice.impl.VoiceEngineLog
+import com.antonchuraev.homesearchchecklist.core.voice.impl.live.AndroidLiveAudioChannelFactory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.koin.core.module.Module
@@ -38,6 +42,10 @@ internal actual fun platformVoiceModule(): Module = module {
     single<BargeInDetector> { AndroidBargeInDetector(get<Context>(), get<AppLogger>()) }
     single<VoiceCapabilities> { AndroidVoiceCapabilities(get<Context>()) }
     single<VoiceNetworkMonitor> { AndroidVoiceNetworkMonitor(get<Context>(), get<AppLogger>()) }
+    // Stateless: each create() is a new FirebaseLiveAudioChannel (one Gemini Live connection per channel).
+    single<LiveAudioChannelFactory> {
+        AndroidLiveAudioChannelFactory(get<Context>(), get<AudioRouteMonitor>(), get<AppLogger>())
+    }
 
     // Parameters (matched by type): VoiceTurnGateway and VoiceSessionGateway, required; a Flow<Boolean> "the device is
     // online", optional (without it the call never goes offline by itself: a failed turn still retries while
@@ -64,8 +72,20 @@ internal actual fun platformVoiceModule(): Module = module {
                     turns = turns,
                     sessions = sessions,
                     isOnline = isOnline,
+                    liveChannels = get<LiveAudioChannelFactory>(),
+                    // A factory parameter, else the feature layer's binding (feature/aichat); without one the call
+                    // stays on the cascade.
+                    toolExecutor = params.getOrNull<VoiceToolExecutor>() ?: getOrNull<VoiceToolExecutor>(),
+                    log = AppLoggerVoiceEngineLog(get()),
                 ),
             )
         }
     }
+}
+
+/** The engine's log port over the app's [AppLogger] (Crashlytics for errors with a throwable). */
+private class AppLoggerVoiceEngineLog(private val logger: AppLogger) : VoiceEngineLog {
+    override fun warning(tag: String, message: String) = logger.warning(tag, message)
+
+    override fun error(tag: String, message: String, throwable: Throwable?) = logger.error(tag, message, throwable)
 }

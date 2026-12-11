@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.BargeInMethod
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallCommand
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallConfig
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallEndReason
+import com.antonchuraev.homesearchchecklist.core.voice.api.CallEngineKind
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallEngineEvent
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallEngineState
 import com.antonchuraev.homesearchchecklist.core.voice.api.CallPhase
@@ -18,6 +19,8 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.DropCause
 import com.antonchuraev.homesearchchecklist.core.voice.api.FocusChange
 import com.antonchuraev.homesearchchecklist.core.voice.api.InterruptedTurn
 import com.antonchuraev.homesearchchecklist.core.voice.api.ListenOptions
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveAudioChannelFactory
+import com.antonchuraev.homesearchchecklist.core.voice.api.LiveConfig
 import com.antonchuraev.homesearchchecklist.core.voice.api.PauseReason
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechAvailability
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechErrorKind
@@ -41,6 +44,7 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionId
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionStart
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionStartRequest
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceToolExecutor
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnEvent
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnRequest
@@ -79,6 +83,10 @@ import kotlin.uuid.Uuid
  *   working without one: a failed turn still retries every [DefaultVoiceCallEngine] reconnect spacing.
  * @property nowMs a monotonic clock in milliseconds (latency facts and the background timeout, never wall time).
  * @property newId uuid v4 of client turn ids and voice sessions.
+ * @property liveChannels Gemini Live connections; the call asks the server for Live only when it
+ *   [LiveAudioChannelFactory.isSupported] and [toolExecutor] is bound (Live without tools could not act on the data).
+ * @property toolExecutor runs the Live model's function calls (feature layer over the chat's tool dispatcher).
+ * @property log warnings and errors of the engine (the app binds it over AppLogger).
  */
 internal class VoiceCallDependencies(
     val speechInput: SpeechInput,
@@ -92,6 +100,9 @@ internal class VoiceCallDependencies(
     val isOnline: Flow<Boolean> = flowOf(true),
     val nowMs: () -> Long = monotonicMillis(),
     val newId: () -> String = ::randomUuid,
+    val liveChannels: LiveAudioChannelFactory = UnsupportedLiveAudioChannelFactory,
+    val toolExecutor: VoiceToolExecutor? = null,
+    val log: VoiceEngineLog = VoiceEngineLog.None,
 )
 
 private fun monotonicMillis(): () -> Long {
@@ -169,8 +180,18 @@ internal class DefaultVoiceCallEngine(
     private var afterInterruptJob: Job? = null
     private val collectorJobs = mutableListOf<Job>()
 
+    /** This build can hold the call over Gemini Live; the server decides per session (`start.live`). */
+    private val liveCapable = deps.liveChannels.isSupported && deps.toolExecutor != null
+
+    /** The call talks over Live; `null` = the cascade (never offered, or fell back — then for the rest of the call). */
+    private var live: LiveCallMode? = null
+
+    /** `Started` went out for Live; a fall back before it reports the start as the cascade's. */
+    private var liveStarted = false
+
     init {
         scope.coroutineContext[Job]?.invokeOnCompletion {
+            live?.close()
             // The screen is gone: nothing may keep talking or holding the microphone (the server closes the session
             // after 45 s without a heartbeat).
             deps.speechOutput.stop()
@@ -181,6 +202,7 @@ internal class DefaultVoiceCallEngine(
 
     override fun dispatch(command: CallCommand) {
         if (ended) return
+        live?.let { mode -> if (dispatchLive(mode, command)) return }
         when (command) {
             CallCommand.Start -> start()
             CallCommand.PermissionGranted -> if (awaitingPermission) start()
@@ -232,6 +254,7 @@ internal class DefaultVoiceCallEngine(
                 entry = config.entry,
                 listenLocale = listenLocale,
                 sttOnDevice = stt.await() == SpeechAvailability.OnDevice,
+                liveCapable = liveCapable,
             )
             deps.sessions.start(request).also { result ->
                 if (result is VoiceResult.Success && result.value is VoiceSessionStart.Started) startedSessionId = sessionId
@@ -299,7 +322,13 @@ internal class DefaultVoiceCallEngine(
                 lastMinute = start.quota.secondsLeft <= LAST_MINUTE_SEC,
             )
         }
-        emit(CallEngineEvent.Started(stt, start.quota, stream))
+        val liveConfig = start.live?.takeIf { liveCapable }
+        if (liveConfig == null) {
+            emit(CallEngineEvent.Started(stt, start.quota, stream))
+        } else {
+            // `Started` waits for the Live connection (or for the fall back to the cascade).
+            live = newLiveMode(liveConfig)
+        }
         startCollectors()
         if (pauseOnConnect) {
             pausedAtMs = deps.nowMs()
@@ -309,6 +338,10 @@ internal class DefaultVoiceCallEngine(
         }
         deps.audioFocus.acquire()
         startClock()
+        live?.let { mode ->
+            mode.start()
+            return
+        }
         startListening(afterInterrupt = false)
     }
 
@@ -911,6 +944,8 @@ internal class DefaultVoiceCallEngine(
     // ---------------------------------------------------------------------------------------------
 
     private fun onOffline() {
+        // The Live connection reports its own drop (LiveEvent.Failed) and reconnects or falls back.
+        if (live != null) return
         val phase = _state.value.phase
         val turnInFlight = currentTurn?.let { !it.discarded && it.done == null } == true
         if (turnInFlight || reconnectJob != null) return
@@ -967,6 +1002,7 @@ internal class DefaultVoiceCallEngine(
     // ---------------------------------------------------------------------------------------------
 
     private fun pause(reason: PauseReason) {
+        live?.pause()
         cutPlayback(method = null)
         cancelListening()
         stopBargeIn()
@@ -1032,6 +1068,10 @@ internal class DefaultVoiceCallEngine(
         pausedAtMs = null
         deps.audioFocus.acquire()
         startClock()
+        live?.let { mode ->
+            mode.resume()
+            return
+        }
         startListening(afterInterrupt = false)
     }
 
@@ -1041,10 +1081,17 @@ internal class DefaultVoiceCallEngine(
             entry = config.entry,
             listenLocale = listenLocale,
             sttOnDevice = _state.value.stt == SpeechAvailability.OnDevice,
+            // A Live call asks for Live again; a cascade call (also one that fell back) stays the cascade.
+            liveCapable = live != null,
         )
         return when (val result = deps.sessions.start(request)) {
             is VoiceResult.Success -> when (val start = result.value) {
                 is VoiceSessionStart.Started -> {
+                    live?.let { mode ->
+                        val next = start.live
+                        // The new session went without Live (flag turned off meanwhile): the cascade goes on.
+                        if (next == null) fallBackToCascade("session_without_live", resumeCascade = false) else mode.updateConfig(next)
+                    }
                     heartbeatSec = start.heartbeatSec.coerceAtLeast(MIN_HEARTBEAT_SEC)
                     stream = config.streamEnabled && start.stream
                     _state.update {
@@ -1084,6 +1131,99 @@ internal class DefaultVoiceCallEngine(
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Gemini Live
+    // ---------------------------------------------------------------------------------------------
+
+    private fun newLiveMode(config: LiveConfig): LiveCallMode = LiveCallMode(
+        scope = scope,
+        config = config,
+        newChannel = deps.liveChannels::create,
+        tools = checkNotNull(deps.toolExecutor) { "Live offered without a tool executor" },
+        host = liveHost,
+        nowMs = deps.nowMs,
+        newId = deps.newId,
+        log = deps.log,
+    )
+
+    private val liveHost = object : LiveCallMode.Host {
+        override val state: CallEngineState get() = _state.value
+        override val ended: Boolean get() = this@DefaultVoiceCallEngine.ended
+
+        override fun update(transform: (CallEngineState) -> CallEngineState) = _state.update(transform)
+
+        override fun setLevel(level: Float) {
+            _levels.value = level
+        }
+
+        override fun emit(event: CallEngineEvent) = this@DefaultVoiceCallEngine.emit(event)
+
+        override fun onLiveStarted() {
+            liveStarted = true
+            _state.update { it.copy(engine = CallEngineKind.Live) }
+            val current = _state.value
+            val quota = current.quota ?: return
+            emit(CallEngineEvent.Started(current.stt, quota, stream, CallEngineKind.Live))
+        }
+
+        override fun onLiveLost(code: String) = fallBackToCascade(code, resumeCascade = true)
+
+        override fun onTurnBoundary() {
+            if (limitPending != null) finishLimit()
+        }
+    }
+
+    /**
+     * The commands of a Live call. `true` = handled here; the rest (start, hang-up, pauses, the rate) is shared with the
+     * cascade. Finish utterance, cancel thinking and repeat have no step in Live (the server hears the end of speech,
+     * a function call cannot be taken back, there is no TTS queue to replay): dropped.
+     */
+    private fun dispatchLive(mode: LiveCallMode, command: CallCommand): Boolean = when (command) {
+        is CallCommand.Interrupt -> {
+            mode.interrupt(command.method)
+            true
+        }
+        is CallCommand.SetMuted -> {
+            _state.update { it.copy(muted = command.muted) }
+            mode.setMuted(command.muted)
+            true
+        }
+        CallCommand.FinishUtterance, CallCommand.CancelThinking, CallCommand.Repeat -> true
+        CallCommand.Start, CallCommand.PermissionGranted, is CallCommand.SetRate, CallCommand.ScreenStopped,
+        CallCommand.ScreenStarted, CallCommand.Resume, CallCommand.HangUp,
+        -> false
+    }
+
+    /**
+     * Live is given up for this call ([code] of `LiveErrorCode` or a session reason): the cascade goes on in the same
+     * server session — the minutes and the clock are the same call. [resumeCascade] `false`: the caller starts listening
+     * itself (a resume after a session restart).
+     */
+    private fun fallBackToCascade(code: String, resumeCascade: Boolean) {
+        val mode = live ?: return
+        live = null
+        mode.close()
+        deps.log.warning(TAG, "Live given up ($code): the call goes on as the cascade")
+        emit(CallEngineEvent.Error(stage = LiveCallMode.STAGE, code = code))
+        _levels.value = 0f
+        _state.update {
+            it.copy(
+                engine = CallEngineKind.Cascade,
+                errors = it.errors + 1,
+                phase = if (it.phase.isLiveOnly()) CallPhase.Connecting else it.phase,
+            )
+        }
+        val current = _state.value
+        val quota = current.quota
+        if (!liveStarted && quota != null) emit(CallEngineEvent.Started(current.stt, quota, stream, CallEngineKind.Cascade))
+        if (ended || !resumeCascade || current.phase is CallPhase.Paused) return
+        startListening(afterInterrupt = false)
+    }
+
+    /** Phases only Live shows (a Live turn, a function call or a reconnect): they mean nothing to the cascade. */
+    private fun CallPhase.isLiveOnly(): Boolean =
+        this == CallPhase.Speaking || this is CallPhase.Reconnecting || this is CallPhase.Thinking
+
+    // ---------------------------------------------------------------------------------------------
     // End
     // ---------------------------------------------------------------------------------------------
 
@@ -1094,6 +1234,7 @@ internal class DefaultVoiceCallEngine(
             return
         }
         ended = true
+        live?.close()
         cutPlayback(method = null)
         listOf(connectJob, listenJob, bargeJob, levelJob, clockJob, thinkingJob, reconnectJob, afterInterruptJob)
             .forEach { it?.cancel() }
@@ -1211,6 +1352,8 @@ internal class DefaultVoiceCallEngine(
         const val MAX_TURN_CHARS = 1000
 
         const val MILLIS_PER_SECOND = 1000L
+
+        const val TAG = "VoiceCall"
     }
 }
 

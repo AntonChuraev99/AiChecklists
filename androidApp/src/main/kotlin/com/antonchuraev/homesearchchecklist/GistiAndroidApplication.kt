@@ -2,8 +2,11 @@ package com.antonchuraev.homesearchchecklist
 
 import androidx.work.Configuration
 import com.antonchuraev.aichecklists.app.BuildConfig
+import com.antonchuraev.homesearchchecklist.appcheck.appCheckProviderFactory
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.di.androidAppModule
 import com.antonchuraev.homesearchchecklist.di.appModule
+import com.google.firebase.appcheck.FirebaseAppCheck
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
@@ -57,6 +60,26 @@ open class GistiAndroidApplication : GistiApplication(), Configuration.Provider 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
+    override fun onCreate() {
+        // App Check before any app code touches Firebase (Koin graph, consent, Firestore, Functions, AI Logic). The
+        // FirebaseApp itself is already up: FirebaseInitProvider (a ContentProvider) runs before Application.onCreate.
+        // Never fatal: a failure only means requests go without an App Check token, which nothing but Gemini Live
+        // (AI Logic) enforces; that call then falls back to the cascade with `app_check`.
+        val appCheckFailure = runCatching {
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(appCheckProviderFactory())
+        }.exceptionOrNull()
+        super.onCreate()
+        // AppLogger lives in Koin, started by super.onCreate(): report the failure now.
+        if (appCheckFailure != null) {
+            val logger = GlobalContext.getOrNull()?.getOrNull<AppLogger>()
+            if (logger != null) {
+                logger.error(TAG_APP_CHECK, "App Check install failed: ${appCheckFailure.message}", appCheckFailure)
+            } else {
+                android.util.Log.e(TAG_APP_CHECK, "App Check install failed (no AppLogger)", appCheckFailure)
+            }
+        }
+    }
+
     override fun startKoinIfNeeded() {
         // Initialize Amplitude with the build-type API key from BuildConfig.
         // Analytics.initialize() is a no-op if already initialized or key is blank.
@@ -79,5 +102,9 @@ open class GistiAndroidApplication : GistiApplication(), Configuration.Provider 
         } else {
             android.util.Log.d("Koin", "startKoin skipped — already started (probably by widget)")
         }
+    }
+
+    private companion object {
+        const val TAG_APP_CHECK = "AppCheck"
     }
 }

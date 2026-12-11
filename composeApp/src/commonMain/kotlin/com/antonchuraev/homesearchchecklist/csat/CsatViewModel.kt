@@ -63,6 +63,13 @@ sealed interface CsatSideEffect : SideEffect
 class CsatViewModel(
     private val csatManager: CsatManager,
     private val analyticsTracker: AnalyticsTracker,
+    /**
+     * Milestone review prompts (first item / first AI answer / first voice call). Nullable so a test
+     * that only exercises the survey needs no second collaborator; prod always passes it (AppModule).
+     * Routed through THIS ViewModel so the app keeps one review channel and one launcher — two
+     * concurrent Play launches would race for one Activity.
+     */
+    private val milestoneReviewTrigger: MilestoneReviewTrigger? = null,
 ) : AppViewModel<CsatState, CsatIntent, CsatSideEffect>() {
 
     companion object {
@@ -131,12 +138,38 @@ class CsatViewModel(
     // SOURCE_REPEAT_CALLBACK must now flatline at zero in prod.
     private var reviewLaunchPending = false
 
+    // The milestone whose review request is outstanding, if any — the request shares the CSAT channel,
+    // so the completion has to know which flow it closes. Separate from [reviewLaunchPending] so the
+    // CSAT funnel (review_launch / not_shown / repeat_callback) keeps its exact semantics.
+    private var pendingMilestone: ReviewMilestone? = null
+
     init {
         csatManager.startObserving(
             scope = viewModelScope,
             analyticsTracker = analyticsTracker,
             onShouldShow = { trigger, score -> showWithDelay(trigger, score) },
         )
+        milestoneReviewTrigger?.startObserving(
+            scope = viewModelScope,
+            analyticsTracker = analyticsTracker,
+            onRequest = ::requestMilestoneReview,
+        )
+    }
+
+    /**
+     * Sends a milestone review request through the shared channel. Refused (returns false, the
+     * milestone stays available) while the CSAT sheet is up — the card would land on the survey — or
+     * while any review request is still outstanding.
+     */
+    internal fun requestMilestoneReview(milestone: ReviewMilestone): Boolean {
+        if (_screenState.value.showBottomSheet || reviewLaunchPending || pendingMilestone != null) return false
+        pendingMilestone = milestone
+        analyticsTracker.event(
+            AnalyticsEvents.ReviewPrompt.REQUESTED,
+            mapOf(AnalyticsEvents.ReviewPrompt.PARAM_TRIGGER to milestone.wire),
+        )
+        _reviewRequests.trySend(Unit)
+        return true
     }
 
     private suspend fun showWithDelay(triggerEvent: String, score: Int) {
@@ -206,7 +239,10 @@ class CsatViewModel(
         if (rating == CsatRating.LoveIt) {
             analyticsTracker.event(AnalyticsEvents.Csat.REVIEW_TAPPED)
             reviewLaunchPending = true
-            _reviewRequests.trySend(Unit)
+            // A milestone launch still outstanding is the same Play card: its completion closes this
+            // tap too (handleReviewComplete). Sending again would call Play a second time once the
+            // launcher has already taken the milestone element and is waiting on requestReview().
+            if (pendingMilestone == null) _reviewRequests.trySend(Unit)
             viewModelScope.launch {
                 csatManager.recordOutcome(CsatManager.OUTCOME_SUBMITTED)
             }
@@ -294,6 +330,36 @@ class CsatViewModel(
     }
 
     private fun handleReviewComplete(outcome: ReviewLaunchOutcome) {
+        val milestone = pendingMilestone
+        pendingMilestone = null
+        if (milestone != null) logMilestoneCompleted(milestone, outcome)
+        // A milestone request alone ends here: no csat_review_completed (that funnel starts at a
+        // survey tap) and no thanks snackbar — the user gave no feedback, and on a quota-suppressed
+        // launch nothing appeared at all. A completion with neither flow outstanding still falls
+        // through, so the CSAT repeat_callback measurement keeps working.
+        if (milestone != null && !reviewLaunchPending) return
+        handleCsatReviewComplete(outcome)
+    }
+
+    private fun logMilestoneCompleted(milestone: ReviewMilestone, outcome: ReviewLaunchOutcome) {
+        analyticsTracker.event(
+            AnalyticsEvents.ReviewPrompt.COMPLETED,
+            buildMap {
+                put(AnalyticsEvents.ReviewPrompt.PARAM_TRIGGER, milestone.wire)
+                put(
+                    AnalyticsParams.OUTCOME,
+                    if (outcome == ReviewLaunchOutcome.Launched) {
+                        AnalyticsEvents.ReviewPrompt.OUTCOME_LAUNCHED
+                    } else {
+                        AnalyticsEvents.ReviewPrompt.OUTCOME_NOT_SHOWN
+                    },
+                )
+                outcome.analyticsReason?.let { put(AnalyticsParams.REASON, it) }
+            },
+        )
+    }
+
+    private fun handleCsatReviewComplete(outcome: ReviewLaunchOutcome) {
         // The review request finished → thank the user. Log it so the funnel isn't blind after
         // csat_review_tapped: the store APIs never report whether the user actually rated, so a
         // returned request is the only signal there is.
