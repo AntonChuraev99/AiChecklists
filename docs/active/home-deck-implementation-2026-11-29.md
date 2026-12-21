@@ -27,10 +27,12 @@ Sources of truth:
 ## Где остановились — 2026-12-21 (start the next session here)
 
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
-- **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → APK for the owner, built and waiting for the OK to install. Nothing is pushed.
-- **To check on the phone:** drag and resize in Edit Home, the tick and arc animations, a tap on a folder, List mode, the real launcher widgets: Quick capture with the app closed and during onboarding, a rotation while the file picker is open, a return from Recents, ticks (overdue included), TalkBack. Install only after the owner's OK.
+- **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
+- **The owner's Pixel 9 may still hold an older R6 build with the crash from iteration 39.** Install the current APK only after the owner's OK.
+- **Not checked on any device:** TalkBack, and the launcher widgets next to the owner's own launcher grid (5 columns).
+- **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
-- The 2026-12-11 state below still holds: the R5 APK is built but not installed.
+- The open owner questions in the 2026-12-10 and 2026-12-11 blocks below still stand; their notes about the R5 APK do not.
 
 ## Где остановились — 2026-12-11
 
@@ -655,7 +657,7 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
 - **Triaged out:** Week ahead Large shows one agenda row. The approved canvas draws one.
 - **Not fixed, older than this task:** `docs/backlog/2026-12-21-cold-start-taps-open-before-app-shell.md`.
 
-### Итерация 39 — 2026-12-21 — emulator QA of R6, two passes → 9 defects fixed; committed `420066e0`, `74aed3c2`, `d1fe5dc5`, `e3180d98`
+### Итерация 39 — 2026-12-21 — emulator QA of R6, three passes → defects fixed; committed `420066e0`, `74aed3c2`, `d1fe5dc5`, `e3180d98`
 
 Every defect that a test can reach got a red test first. The first pass found five:
 - **The desk crashed** after a tick on the launcher Today widget. The item moves from pending to done, the total stays the same, and a stale compact slot read a row that was gone. The row count is now checked against the live list.
@@ -668,9 +670,15 @@ The second pass confirmed those five and found four more:
 - "Add a task" lost its draft on a rotation: the dock effect also runs on entry and closed the plate.
 - Edit Home drew a Square full width past 1.15 font scale: the brief's Squares were left out of the pairing.
 - The big preview in the gallery and in the export sheet blocked scrolling.
-- The resize handle of a full-width tile sits in the system Back zone. It is excluded now; no test covers a system gesture, so only a device can confirm it.
+- The resize handle of a full-width tile sits in the system Back zone. It is excluded now. No test covers a system gesture; the third pass confirmed it on the emulator, from the handle's centre and from the very edge.
+
+The third pass confirmed those four and found no crash. It left two small finds:
+- The big sample in the gallery and in the export sheet kept live semantics, so a screen reader could tick a real task from the picture. Cleared in `0b61b07d`, red tests first.
+- The picture in the system's "Add to home screen" dialog showed one line of words for every kind: with no `previewSize` in the request, Glance composes it at the provider's minimum. Fixed in `3b7af5cc`: it is composed at the size the launcher will place.
 
 **Left as is, for the owner to know:**
+- **The size picked in the export sheet does not reach the launcher.** The launcher places a widget in the provider's `targetCellWidth/Height`, and the pin request has no field for a size. Projects picked as Square lands as 2×1 and has to be stretched by hand. Options: drop the size choice from the sheet, or raise the provider defaults.
+- **A pinned widget may not land, and Gisti cannot tell.** Twice the emulator launcher queued the widget and never placed it, and dropped it on its restart. After the restart every pin landed. The success callback comes when the launcher accepts the request, so "On your home screen" can be wrong. The cause inside the old launcher process was not found, and there was no control pin from another app.
 - The classic Checklist widget lets a folder be ticked like a task.
 - Edit Home can order Squares differently from the desk, because the brief is packed apart.
 - The iOS target does not compile (`AppLocale.ios.kt`). The file is the same on `master`.
