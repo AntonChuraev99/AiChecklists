@@ -8,14 +8,15 @@ import android.graphics.Typeface
 import android.icu.text.SimpleDateFormat
 import android.text.format.DateFormat
 import android.util.TypedValue
+import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -25,6 +26,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
@@ -44,13 +46,9 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
+import androidx.glance.layout.wrapContentSize
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
-import androidx.glance.text.TextDecoration
-import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
@@ -185,12 +183,9 @@ private const val MEASURE_SCALE = 4f
 @Composable
 internal fun rememberFrame(): DeskWidgetFrame {
     val size = LocalSize.current
-    val resources = LocalContext.current.resources
-    val fontScale = resources.configuration.fontScale
-    return remember(size, fontScale) {
-        val metrics = resources.displayMetrics
-        DeskWidgetFrame(size.width.value, size.height.value, fontScale) { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it, metrics) / metrics.density }
-    }
+    val context = LocalContext.current
+    val fontScale = context.resources.configuration.fontScale
+    return remember(size, fontScale) { DeskWidgetFrame(size.width.value, size.height.value, fontScale) { spToDp(context, it) } }
 }
 
 internal fun Color.glance(): ColorProvider = ColorProvider(this)
@@ -222,6 +217,13 @@ internal fun Field(
     )
 }
 
+/**
+ * One text, [sp] large at the font setting the widget is composed with. The launcher gets that size in dp, unlike
+ * from Glance's `Text`: when the user changes the font size, it draws the placed widget anew at once, while the app
+ * composes it again only with its next update, and letters that grew in a layout measured for smaller ones were cut.
+ *
+ * @param spoken what TalkBack says instead of [text].
+ */
 @Composable
 internal fun Label(
     text: String,
@@ -232,17 +234,32 @@ internal fun Label(
     maxLines: Int = 1,
     align: TextAlign = TextAlign.Start,
     struck: Boolean = false,
+    spoken: String? = null,
 ) {
-    Text(
-        text = text,
-        modifier = modifier,
-        maxLines = maxLines,
-        style = TextStyle(
-            color = color.glance(), fontSize = sp.sp, fontWeight = weight, textAlign = align,
-            textDecoration = if (struck) TextDecoration.LineThrough else null,
-        ),
-    )
+    val context = LocalContext.current
+    val views = remember(context, text, sp, color, weight, maxLines, align, struck, spoken) {
+        val centered = align == TextAlign.Center
+        val layout = when (weight) {
+            FontWeight.Bold -> if (centered) R.layout.desk_widget_label_bold_center else R.layout.desk_widget_label_bold
+            FontWeight.Medium -> if (centered) R.layout.desk_widget_label_medium_center else R.layout.desk_widget_label_medium
+            else -> if (centered) R.layout.desk_widget_label_normal_center else R.layout.desk_widget_label_normal
+        }
+        val id = R.id.desk_widget_label
+        RemoteViews(context.packageName, layout).apply {
+            setTextViewText(id, text)
+            setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, spToDp(context, sp))
+            setTextColor(id, color.toArgb())
+            setInt(id, "setMaxLines", maxLines)
+            if (struck) setInt(id, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG)
+            if (spoken != null) setContentDescription(id, spoken)
+        }
+    }
+    // Without a size of its own an embedded view fills what it stands in.
+    AndroidRemoteViews(views, GlanceModifier.wrapContentSize().then(modifier))
 }
+
+private fun spToDp(context: Context, sp: Float): Float =
+    context.resources.displayMetrics.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, it) / it.density }
 
 /**
  * The big phrase, as large as [widthDp] lets it be. Too long to be read in one line, it takes two, which are
@@ -264,8 +281,7 @@ internal fun AlertChip(text: String, sp: Float = 12f, maxLines: Int = 1, spoken:
     Box(
         modifier = GlanceModifier.shape(R.drawable.desk_round_shape, AppTilePalette.AlertGround).padding(horizontal = CHIP_SIDE_DP.dp, vertical = 1.dp),
     ) {
-        val said = if (spoken == null) GlanceModifier else GlanceModifier.semantics { contentDescription = spoken }
-        Label(text, sp, AppTilePalette.Alert, said, FontWeight.Bold, maxLines)
+        Label(text, sp, AppTilePalette.Alert, weight = FontWeight.Bold, maxLines = maxLines, spoken = spoken)
     }
 }
 

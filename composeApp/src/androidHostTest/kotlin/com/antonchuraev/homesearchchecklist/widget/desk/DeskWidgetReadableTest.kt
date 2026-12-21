@@ -7,6 +7,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -124,6 +125,86 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         assertEquals("", problems.joinToString("\n"))
     }
 
+    /** A word too wide for its line ends in dots; Android 11 left to itself cuts it in two. */
+    @Test
+    @Config(sdk = [30, 34])
+    fun aLongWordIsNotCutInTwo() = runBlocking {
+        val context = context()
+        val problems = samples.filter { it.kind == DeskTileKind.Today }.flatMap { sample ->
+            listOf(126 to 180, 128 to 189).flatMap { (w, h) ->
+                inflate(context, sample, w, h).labels().filter { it.breaksAWord() }.map { "${sample.name} ${w}x$h: '${it.text}'" }
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    /** Every count a week can have, on the cells of a real phone (460 dpi). */
+    @Test
+    fun theWeeksCountIsNeverCut() = runBlocking {
+        val context = context("460dpi")
+        val one = (DeskWidgetRenderTest.Case.Week.data as DeskWidgetData.Tasks).tasks.first()
+        val problems = mutableListOf<String>()
+        (1..99).forEach { n ->
+            val week = Sample("Week$n", DeskTileKind.WeekAhead, DeskWidgetTarget.Global, DeskWidgetData.Tasks(List(n) { one }))
+            PHONE_CELLS.groupBy { (w, h) -> step(w, h) }.forEach { (step, cells) ->
+                val views = compose(context, week, step)
+                cells.forEach { (w, h) -> problems += views.inflate(context, w, h).cutWords(week).map { "$n ${w}x$h: $it" } }
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    /**
+     * The user changes the font size in the phone's settings: the launcher draws the placed widget anew at once,
+     * from the views composed for the old size; the app composes it again only with its next update.
+     */
+    @Test
+    fun aPlacedWidgetStandsAChangeOfTheFontSize() = runBlocking {
+        val problems = mutableListOf<String>()
+        val other = if (fontScale == 1f) 1.3f else 1f
+        samples.forEach { sample ->
+            PHONE_CELLS.forEach { (w, h) ->
+                val views = compose(context("460dpi"), sample, step(w, h))
+                RuntimeEnvironment.setFontScale(other)
+                val view = views.inflate(ApplicationProvider.getApplicationContext(), w, h)
+                System.getenv("DESK_WIDGET_SHOTS")?.let { view.save(File(it, "c_${sample.name}_${lang}_${fontScale}_${w}x$h.png")) }
+                problems += view.cutWords(sample).map { "${sample.name} ${w}x$h: $it" }
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    /** A name stands inside its snapshot, sheet or link with a blank at both ends. */
+    @Test
+    fun theThingsNamesKeepOffTheirEdges() = runBlocking {
+        val problems = mutableListOf<String>()
+        val capture = samples.first { it.name == "Capture" }
+        listOf(1f, 1.3f).forEach { shownAt ->
+            (PHONE_CELLS + CELLS).forEach { (w, h) ->
+                val views = compose(context("460dpi"), capture, step(w, h))
+                RuntimeEnvironment.setFontScale(shownAt)
+                val view = views.inflate(ApplicationProvider.getApplicationContext(), w, h)
+                val density = view.resources.displayMetrics.density
+                view.labels().filter { it.text.toString() in THINGS }.forEach { label ->
+                    val thing = generateSequence(label as View) { it.parent as? View }.first { it.hasOnClickListeners() }
+                    val blank = (thing.width - label.layout.getLineWidth(0)) / 2 / density
+                    if (blank < 1.5f) problems += "${w}x$h shown at $shownAt: '${label.text}' has ${blank}dp beside it"
+                }
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
+    }
+
+    /** The app's own words that end in dots or lose a line. */
+    private fun View.cutWords(sample: Sample): List<String> {
+        val own = sample.userWords()
+        return labels().filter { label ->
+            val l = label.layout
+            val cut = (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.getLineEnd(l.lineCount - 1) < label.text.length
+            cut && own.none { it in label.text }
+        }.map { "'${it.text}' is cut" }
+    }
+
     private fun View.all(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).all() } else emptyList()
 
     private fun projects(name: String, count: Int, open: Int) = Sample(
@@ -138,19 +219,24 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         else -> emptyList()
     }
 
-    private fun context(): Context {
+    private fun context(density: String = "xhdpi"): Context {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.forLanguageTag(lang))
-        RuntimeEnvironment.setQualifiers("$lang-w411dp-h891dp-xhdpi")
+        RuntimeEnvironment.setQualifiers("$lang-w411dp-h891dp-$density")
         RuntimeEnvironment.setFontScale(fontScale)
         return ApplicationProvider.getApplicationContext()
     }
 
-    private suspend fun inflate(context: Context, sample: Sample, w: Int, h: Int): View {
-        val step: DpSize = DESK_WIDGET_SIZES.filter { it.width.value <= w && it.height.value <= h }.maxBy { it.width.value * it.height.value }
-        val views = GlanceRemoteViews().compose(context, step) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW) }.remoteViews
+    private suspend fun inflate(context: Context, sample: Sample, w: Int, h: Int): View = compose(context, sample, step(w, h)).inflate(context, w, h)
+
+    private fun step(w: Int, h: Int): DpSize = DESK_WIDGET_SIZES.filter { it.width.value <= w && it.height.value <= h }.maxBy { it.width.value * it.height.value }
+
+    private suspend fun compose(context: Context, sample: Sample, step: DpSize): RemoteViews =
+        GlanceRemoteViews().compose(context, step) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW) }.remoteViews
+
+    private fun RemoteViews.inflate(context: Context, w: Int, h: Int): View {
         val parent = FrameLayout(context)
-        parent.addView(views.apply(context, parent), ViewGroup.LayoutParams(-1, -1))
+        parent.addView(apply(context, parent), ViewGroup.LayoutParams(-1, -1))
         val density = context.resources.displayMetrics.density
         val exact = { dp: Int -> View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY) }
         parent.measure(exact(w), exact(h))
@@ -184,7 +270,12 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         /** A number to be seen first, whatever the font setting. */
         private const val NUMBER_MIN_DP = 26f
 
-        private val CELLS = listOf(
+        /** Pixel Launcher with five columns, and with four (the widest). */
+        private val PHONE_CELLS = listOf(128 to 89, 270 to 89, 350 to 89, 128 to 189, 270 to 189)
+
+        private val THINGS = setOf("Photo", "PDF", "Link", "Фото", "Ссылка", "फ़ोटो", "लिंक")
+
+        private val CELLS = PHONE_CELLS + listOf(
             126 to 81, 126 to 180, 270 to 81, 270 to 180,
             126 to 279, 198 to 81, 198 to 180, 270 to 279, 110 to 40, 110 to 110, 250 to 40, 250 to 110, 157 to 84, 330 to 84,
         )
