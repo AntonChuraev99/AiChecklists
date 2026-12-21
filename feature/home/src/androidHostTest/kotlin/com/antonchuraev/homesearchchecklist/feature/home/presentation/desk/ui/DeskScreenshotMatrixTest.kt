@@ -445,6 +445,8 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 Frame(++n, "deviceEditWeek", 375, 843, 1.3f, lang = "ru", dpi = "460dpi", insets = true),
                 f("deviceEditWeek", 360, 800, 1.3f),
                 f("liveEdit", 412, 2200, 1.3f, lang = "ru"),
+                f("exportProjects", 375, 843, 1.3f, lang = "ru"),
+                f("exportProjects", 360, 800, 1.3f, lang = "hi"),
             )
         }
     }

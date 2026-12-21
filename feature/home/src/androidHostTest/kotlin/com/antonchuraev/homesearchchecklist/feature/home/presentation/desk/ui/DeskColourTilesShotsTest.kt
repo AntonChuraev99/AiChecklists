@@ -288,6 +288,16 @@ class DeskColourTilesShotsTest(private val frame: Frame) {
                 listOf(Entry(rem, sm, DeskTileData.NextReminder(null)), Entry(rem, sm, reminder("Call the dentist", at(0, 13, 40), missed = true))),
                 listOf(Entry(proj, sm, DeskTileData.Projects(0, emptyList())), Entry(prog, sm, progress(6L, "Groceries", 9, 9, null))),
             )
+            // The main phrase of a narrow tile, at two and three digits: whole, the folders give way.
+            "phrase" -> {
+                fun open(n: Int, count: Int) = projects.copy(projectCount = count, openTotal = n)
+                listOf(
+                    listOf(Entry(proj, sm, open(30, 5)), Entry(proj, sm, open(120, 12))),
+                    listOf(Entry(proj, sm, open(2, 3)), Entry(prog, sm, progress(7L, "Apartment check", 126, 130, null))),
+                    listOf(Entry(proj, sq, open(120, 12)), Entry(proj, sq, DeskTileData.Projects(0, emptyList()))),
+                    listOf(Entry(today, sq, overdue), Entry(today, sq, overdue.copy(overdueCount = 128))),
+                )
+            }
             // Neither tile has an overdue state: a passed hour and yesterday's date look like any other row.
             "neverLate" -> listOf(
                 listOf(Entry(week, lg, week(nineCounts).let { w -> w.copy(agenda = listOf(DeskWeekAgendaRow(task("Morning run", "Health", at(0, 9)), Today, at(0, 9))) + w.agenda.drop(1)) })),
@@ -326,6 +336,9 @@ class DeskColourTilesShotsTest(private val frame: Frame) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun frames(): List<Frame> =
             Boards.flatMap { b -> listOf(Frame(b, 412, 1.0f), Frame(b, 360, 1.3f), Frame(b, 360, 2.0f), Frame(b, 360, 1.0f, lang = "ru")) } +
-                listOf(Frame("long", 360, 1.3f, "ru"), Frame("long", 412, 2.0f, "ru"), Frame("today", 412, 1.0f, dark = true), Frame("tiles", 412, 1.0f, dark = true), Frame("long", 360, 1.0f), Frame("tiles2", 360, 1.0f, "hi"), Frame("neverLate", 412, 1.0f))
+                listOf(Frame("long", 360, 1.3f, "ru"), Frame("long", 412, 2.0f, "ru"), Frame("today", 412, 1.0f, dark = true), Frame("tiles", 412, 1.0f, dark = true), Frame("long", 360, 1.0f), Frame("tiles2", 360, 1.0f, "hi"), Frame("neverLate", 412, 1.0f)) +
+                listOf("ru", "hi").flatMap { lang ->
+                    listOf(1.0f, 1.15f, 1.3f).map { Frame("phrase", 360, it, lang) } + listOf("tiles", "states", "states3").map { Frame(it, 360, 1.3f, lang) }
+                } + Frame("phrase", 360, 1.0f)
     }
 }

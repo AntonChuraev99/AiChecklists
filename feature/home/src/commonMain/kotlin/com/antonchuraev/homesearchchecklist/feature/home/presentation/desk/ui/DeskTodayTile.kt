@@ -110,7 +110,7 @@ private fun TodaySquare(ui: TodayUi, env: DeskTileEnv) {
     Column(Modifier.fillMaxSize().padding(bottom = 9.dp)) {
         FitColumn(Modifier.weight(1f).openDay(ui, env).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
             TodayHead(ui, Modifier.fitPriority(FitPriority.Header))
-            DeskPhrase(ui.phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp))
+            DeskPhrase(ui.phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp), min = SquarePhraseMin, maxLines = 2)
             if (ui.data.showFirstRunHint) {
                 DeskCaption(stringResource(Res.string.desk_today_first_hint), Colors, Modifier.fitPriority(FitPriority.Hint), size = 13f, maxLines = 2)
             }

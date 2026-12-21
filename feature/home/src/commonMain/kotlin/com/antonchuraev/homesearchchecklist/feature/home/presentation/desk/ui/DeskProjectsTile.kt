@@ -13,18 +13,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.ceil
 
 private val Colors = AppTilePalette.Amber
 
@@ -59,30 +61,22 @@ internal fun DeskProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, e
     DeskTileField(Colors, modifier) {
         CappedFontScale(if (size.rows == 1) DeskLowScale else DeskTallScale) {
             when {
-                size.rows == 1 -> Row(Modifier.fillMaxSize().then(openAll).padding(start = 15.dp, end = if (editing) 44.dp else 13.dp)) {
+                size.rows == 1 && none -> Row(Modifier.fillMaxSize().then(openAll).padding(start = 15.dp, end = if (editing) 44.dp else 13.dp)) {
                     Column(Modifier.weight(1f).align(Alignment.CenterVertically).padding(end = 2.dp)) {
-                        DeskCaption(stringResource(Res.string.desk_tile_projects), Colors, size = 14f)
-                        if (note != null) {
-                            DeskPhrase(phrase, 25f)
-                            DeskShrinkText(note, 13.5.sp, Colors.soft)
-                        } else {
-                            DeskWordPhrase(phrase, 22f, maxLines = 2)
-                        }
+                        DeskCaption(stringResource(Res.string.desk_tile_projects), Colors, size = ProjectsCaption)
+                        DeskWordPhrase(phrase, 22f, maxLines = 2)
                     }
                     if (!editing) {
-                        Spacer(Modifier.width(if (none) 8.dp else 4.dp))
-                        if (none) {
-                            DeskRoundButton(DeskTileIcons.Plus, stringResource(Res.string.desk_projects_new), Colors, onNew, Modifier.align(Alignment.CenterVertically).testTag("desk_projects_new"))
-                        } else {
-                            DeskFolderStack(Colors, data.top.map { it.share() }, Modifier.weight(if (size.cols == 4) 0.4f else 0.58f, fill = false).widthIn(max = if (size.cols == 4) 96.dp else 58.dp).fillMaxWidth().fillMaxHeight().padding(top = 19.dp))
-                        }
+                        Spacer(Modifier.width(8.dp))
+                        DeskRoundButton(DeskTileIcons.Plus, stringResource(Res.string.desk_projects_new), Colors, onNew, Modifier.align(Alignment.CenterVertically).testTag("desk_projects_new"))
                     }
                 }
+                size.rows == 1 -> ProjectsLow(data, phrase, note.orEmpty(), wide = size.cols == 4, Modifier.fillMaxSize().then(openAll))
                 size.cols == 4 -> ProjectsLarge(data, phrase, note, env, openAll, onNew, none)
                 else -> Column(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxWidth().then(openAll).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                         DeskQuietHeader(DeskTileIcons.Folder, stringResource(Res.string.desk_tile_projects), colors = Colors)
-                        DeskPhrase(phrase, 28f, Modifier.padding(top = 1.dp))
+                        DeskPhrase(phrase, 28f, Modifier.padding(top = 1.dp), min = SquarePhraseMin, maxLines = 2)
                         if (allDone && note != null) DeskShrinkText(note, 13.5.sp, Colors.soft, Modifier.padding(top = 2.dp))
                     }
                     if (none) {
@@ -96,6 +90,72 @@ internal fun DeskProjectsTile(data: DeskTileData.Projects, size: DeskTileSize, e
         }
     }
 }
+
+/**
+ * One row: the phrase beside the folders. The phrase is served first: past a comfortable size it takes
+ * width from the folders, which get narrower, then run off the tile's end, then leave.
+ */
+@Composable
+private fun ProjectsLow(data: DeskTileData.Projects, phrase: String, note: String, wide: Boolean, modifier: Modifier) {
+    val editing = LocalDeskTileEditing.current
+    Layout(
+        content = {
+            DeskCaption(stringResource(Res.string.desk_tile_projects), Colors, size = ProjectsCaption)
+            DeskPhrase(phrase, 25f, min = ProjectsCaption)
+            DeskShrinkText(note, 13.5.sp, Colors.soft)
+            DeskFolderStack(Colors, data.top.map { it.share() }, Modifier.padding(top = 19.dp))
+        },
+        modifier = modifier,
+    ) { (captionM, phraseM, noteM, stackM), constraints ->
+        val start = 15.dp.roundToPx()
+        val end = (if (editing) 44.dp else 13.dp).roundToPx()
+        val gap = 6.dp.roundToPx()
+        val inner = (constraints.maxWidth - start - end).coerceAtLeast(0)
+        val narrowest = StackNarrowest.roundToPx()
+        val sliver = StackSliver.roundToPx()
+
+        val whole = phraseM.maxIntrinsicWidth(constraints.maxHeight)
+        val comfortable = ceil(whole * PhraseComfort).toInt()
+        val share = ((inner - gap) * if (wide) 0.286f else 0.367f).toInt()
+        val roomy = minOf(share, (if (wide) 96.dp else 58.dp).roundToPx())
+        // What the phrase leaves up to the tile's very edge: the folders may run into the end padding.
+        val left = (constraints.maxWidth - start - gap - comfortable).coerceAtLeast(sliver)
+        val stackW = minOf(roomy, left - end).coerceAtLeast(narrowest)
+        val beside = minOf(constraints.maxWidth - start - gap - left, inner)
+        val least = ceil(whole * (ProjectsCaption / 25f) * PhraseMargin).toInt()
+        val showStack = !editing && beside >= least
+        val textW = when {
+            !showStack -> inner
+            stackW + end <= left -> inner - gap - stackW
+            else -> beside
+        }
+
+        val loose = Constraints(maxWidth = textW, maxHeight = constraints.maxHeight)
+        val texts = listOf(captionM, phraseM, noteM).map { it.measure(loose) }
+        // Measured on every pass, shown or not: under a lookahead an unmeasured child is asked for again and again.
+        val stackP = stackM.measure(Constraints.fixed(stackW, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = (constraints.maxHeight - texts.sumOf { it.height }) / 2
+            texts.forEach {
+                it.placeRelative(start, y)
+                y += it.height
+            }
+            if (showStack) stackP.placeRelative(start + textW + gap, 0)
+        }
+    }
+}
+
+private const val ProjectsCaption = 14f
+
+/** The share of the phrase's full size it keeps before the folders have to give way. */
+private const val PhraseComfort = 0.76f
+
+/** Autosize steps by 0.5sp and rounds up: a little over the exact width at the smallest size. */
+private const val PhraseMargin = 1.06f
+
+/** The narrowest folder that still reads as one, and the least of it worth showing at the tile's edge. */
+private val StackNarrowest = 44.dp
+private val StackSliver = 20.dp
 
 private fun DeskProjectSummary.share(): Float = if (total > 0) done.toFloat() / total else 0f
 

@@ -135,20 +135,35 @@ private const val PhraseMaxScale = 1.15f
 internal const val DeskTallScale = 1.5f
 internal const val DeskLowScale = 1.3f
 
+/** The smallest a Square's phrase gets: the size its 14sp header has at [DeskLowScale], to a fraction of an sp. */
+internal const val SquarePhraseMin = 15.7f
+
 /**
  * The one big phrase of a tile ("4 left", "All clear"): Bold, one line, as large as [size] and as small
- * as its width demands — a long translation shrinks before it is cut.
+ * as its width demands — a long translation shrinks before it is cut. [min] is the smallest it gets;
+ * with [maxLines] over one it then wraps between words instead of losing its end.
  */
 @Composable
-internal fun DeskPhrase(text: String, size: Float, modifier: Modifier = Modifier, color: Color = AppTilePalette.Ink) {
+internal fun DeskPhrase(
+    text: String,
+    size: Float,
+    modifier: Modifier = Modifier,
+    color: Color = AppTilePalette.Ink,
+    min: Float = size * 0.55f,
+    maxLines: Int = 1,
+) {
     val max = deskCappedSp(size)
-    val min = deskCappedSp(size * 0.55f)
+    val floor = deskCappedSp(min)
     BasicText(
         text = text,
         style = deskText(max, FontWeight.Bold, lineHeight = 1.18f).copy(color = color, letterSpacing = (-0.3).sp, lineHeight = 1.18.em),
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
+        autoSize = if (maxLines == 1) {
+            TextAutoSize.StepBased(minFontSize = floor, maxFontSize = max, stepSize = 0.5.sp)
+        } else {
+            remember(max, floor) { OneLineThenWords(max, floor.value / max.value) }
+        },
         modifier = modifier,
     )
 }
@@ -181,6 +196,21 @@ internal fun DeskWordPhrase(text: String, size: Float, maxLines: Int, modifier: 
         autoSize = remember(max) { WholeWords(max) },
         modifier = modifier,
     )
+}
+
+/** One line at the largest size down to [floor] of [max]; past it, whole words over the lines allowed. */
+private data class OneLineThenWords(val max: TextUnit, val floor: Float) : TextAutoSize {
+    private val words = WholeWords(max)
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var share = 1f
+        while (share >= floor) {
+            val layout = performLayout(constraints, text, max * share)
+            if (layout.lineCount == 1 && !layout.hasVisualOverflow) return max * share
+            share -= 0.02f
+        }
+        return with(words) { getFontSize(constraints, text) }
+    }
 }
 
 /** The largest size, down to [floor] of [max], at which no word is broken and, unless [mayCut], no line is cut. */
