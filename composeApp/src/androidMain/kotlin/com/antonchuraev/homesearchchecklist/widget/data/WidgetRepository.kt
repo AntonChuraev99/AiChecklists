@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.leafItems
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetBindingLookup
 import kotlinx.coroutines.flow.Flow
@@ -34,8 +35,8 @@ data class WidgetToggleResult(val fillId: Long, val checked: Boolean)
 data class WidgetProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val totalCount: Int)
 
 /**
- * One list as the desk widgets count it: its leaf items, as on the Home tile, never its folders. [fill] `null` = the list has no fill yet, so its template stands in
- * for one, all unchecked.
+ * One list as the desk widgets count it: its leaf items, as on the Home tile, never its folders. [fill] `null` =
+ * the list has no fill yet, so its template stands in for one, all unchecked.
  */
 internal fun deskListData(checklist: Checklist, fill: ChecklistFill?): ChecklistWidgetData {
     val source = fill ?: ChecklistFill(
@@ -51,6 +52,10 @@ internal fun deskListData(checklist: Checklist, fill: ChecklistFill?): Checklist
         fillName = fill?.takeUnless { it.isDefault }?.name,
     )
 }
+
+/** How many items the list picker promises for a widget of [kind]; `null` = the classic one, which lists folders too. */
+internal fun pickerItemCount(checklist: Checklist, kind: DeskTileKind?): Int =
+    if (kind == null) checklist.items.size else deskListData(checklist, fill = null).totalCount
 
 /**
  * Repository for widget data access — the classic checklist widget and the desk launcher widgets.

@@ -348,6 +348,29 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
             }
         }
 
+        // Two columns: the name over the time, and beside the time the button, or the dial on another day.
+        frame.height == DeskWidgetHeight.Low && narrow && frame.widthDp >= DESK_PAIR_MIN_DP -> Field(colors, open, horizontal = 13.dp, top = 2.dp, centered = true) {
+            val beside = frame.widthDp - 26f - 54f
+            val titleSp = listOf(13f, 12f).firstOrNull { frame.line(it) <= frame.heightDp - 52f } ?: 11f
+            Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth())
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = GlanceModifier.defaultWeight().padding(end = 6.dp)) {
+                    val broken = breakable(time)
+                    when {
+                        // No room for the word: the time stands in its colour, as an overdue date does.
+                        next.missed -> AlertChip(broken, frame.wrapSp(broken, beside - 16f, 13f, lines = 2), maxLines = 2, spoken = "$missed, $time")
+                        dueToday -> Label(broken, frame.wrapSp(broken, beside, if (' ' in broken) 15f else 20f, lines = 2), AppTilePalette.Ink, weight = FontWeight.Bold, maxLines = 2)
+                        else -> {
+                            val date = if (dueDay == today + 1) day else shortDateLabel(context, next.dueAtMillis)
+                            Phrase(frame, time, beside, 17f)
+                            Label(date, frame.phraseSp(date, beside, 12f, minSp = 8f), colors.soft)
+                        }
+                    }
+                }
+                if (dueToday) DoneButton(colors, title, done, 48.dp) else clock(46f)
+            }
+        }
+
         frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 14.dp, top = 3.dp, centered = true) {
             val inner = frame.widthDp - 28f - if (!narrow && dueToday) 56f else 0f
             // Beside the time: "Missed", or the day when it is not today. A time without its day would lie.
@@ -394,8 +417,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val beside = inner - 52f
                 if (next.missed) {
-                    // "9:00 AM" breaks before "AM"; newer locale data puts a narrow no-break space there.
-                    val broken = time.replace('\u202F', ' ').replace('\u00A0', ' ')
+                    val broken = breakable(time)
                     Label(broken, frame.wordsSp(broken, beside, 16f), AppTilePalette.Ink, GlanceModifier.width(beside.dp), FontWeight.Bold, maxLines = 2)
                 } else if (frame.fits(day, 9f / frame.fontScale, beside)) {
                     Label(day, frame.phraseSp(day, beside, 12f, minSp = 9f), colors.soft)

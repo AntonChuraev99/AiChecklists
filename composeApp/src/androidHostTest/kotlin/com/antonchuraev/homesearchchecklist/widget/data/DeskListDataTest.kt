@@ -5,6 +5,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskOpenItems
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -32,6 +33,12 @@ class DeskListDataTest {
         val data = deskListData(checklist, fill(done = 6))
         assertEquals("6/9", data.progressText)
         assertEquals("Thing 6", data.next())
+    }
+
+    @Test
+    fun theListPickerPromisesWhatTheWidgetShows() {
+        assertEquals(9, pickerItemCount(checklist, DeskTileKind.Checklist))
+        assertEquals(10, pickerItemCount(checklist, null), "the classic widget lists the folder too")
     }
 
     @Test

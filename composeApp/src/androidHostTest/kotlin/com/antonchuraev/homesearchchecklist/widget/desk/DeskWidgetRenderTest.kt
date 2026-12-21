@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
@@ -97,6 +98,12 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             if (case == Case.ProjectsDone && h == 81 && context.resources.getQuantityString(R.plurals.desk_widget_projects_finished, 3, 3) !in whole) {
                 problems += "${w}x$h (step $step): the finished projects are cut"
             }
+            if (case in WITH_A_THING && h in 81..84 && view.drawings() == 0) {
+                problems += "${w}x$h (step $step): words alone, nothing drawn"
+            }
+            if (case == Case.Capture && w == 330 && context.getString(R.string.desk_widget_new_checklist_from) !in whole) {
+                problems += "${w}x$h (step $step): the title is missing or cut"
+            }
             if (case == Case.Week && h >= 180 && spoken.none { it.count { c -> c == ':' } == 7 }) {
                 problems += "${w}x$h (step $step): the week's days are not spoken"
             }
@@ -156,6 +163,12 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
     private fun View.descriptions(): List<String> =
         listOfNotNull(contentDescription?.toString()) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).descriptions() } }.orEmpty())
 
+    private fun View.drawings(): Int = when (this) {
+        is ViewGroup -> (0 until childCount).sumOf { getChildAt(it).drawings() }
+        is ImageView -> if (drawable != null && width > 0 && height > 0) 1 else 0
+        else -> 0
+    }
+
     private fun save(view: View, file: File) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
@@ -174,8 +187,13 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         private val CELLS = listOf(
             126 to 81, 126 to 180, 126 to 279, 126 to 378, 198 to 81, 198 to 180, 198 to 279, 270 to 81, 270 to 180, 270 to 279, 270 to 378,
             110 to 40, 110 to 110, 250 to 40, 250 to 110, 340 to 230,
+            // Pixel Launcher's own four columns by one line.
+            157 to 84, 330 to 84,
         )
 
+        private val WITH_A_THING by lazy {
+            setOf(Case.Reminder, Case.ReminderMissed, Case.ReminderLater, Case.Projects, Case.ProjectsDone, Case.Progress, Case.ProgressLong, Case.ProgressDone, Case.Capture)
+        }
         private val DUE_TODAY by lazy { setOf(Case.Reminder, Case.ReminderMissed) }
 
         /** What a cell must show whole, in both languages and at both font settings. */

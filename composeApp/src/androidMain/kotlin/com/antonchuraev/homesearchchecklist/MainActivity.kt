@@ -55,6 +55,7 @@ import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
+import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
@@ -384,7 +385,7 @@ class MainActivity : ComponentActivity() {
     private fun startDeskWidgetSync() {
         val koin = GlobalContext.getOrNull() ?: return
         val repository: WidgetRepository = koin.getOrNull() ?: return
-        DeskWidgetSync.start(applicationContext, repository, logger)
+        DeskWidgetSync.start(applicationContext, repository, koin.get<LanguageRepository>().language, logger)
     }
 
     private fun flushPendingWidgetTicks() {

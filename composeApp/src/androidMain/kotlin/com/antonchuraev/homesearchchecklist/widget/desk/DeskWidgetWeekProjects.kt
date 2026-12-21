@@ -233,6 +233,19 @@ internal fun ProjectsTile(projects: List<WidgetProjectSummary>) {
     when {
         frame.height == DeskWidgetHeight.Line -> OneLine(colors, openApp(), frame, phrase, count, null)
 
+        // Two columns: the number and its word on two lines, the folders beside them; the second phrase gives way.
+        low && narrow && frame.widthDp >= DESK_PAIR_MIN_DP && projects.isNotEmpty() -> Field(colors, openApp(), horizontal = 12.dp, top = 5.dp, centered = true) {
+            val folders = fractions.take(3)
+            val stackDp = 46f
+            val wordsDp = frame.widthDp - 24f - stackDp - 4f
+            val text = if (allDone) count else phrase
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Label(text, frame.wrapSp(text, wordsDp, 19f, lines = 2), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(end = 4.dp), FontWeight.Bold, maxLines = 2)
+                // The usual stack, scaled: drawn this small it would lose its third folder.
+                Drawn(58f, 60f, folders, GlanceModifier.width(stackDp.dp).height((stackDp * 60f / 58f).dp)) { drawDeskFolderStack(colors, folders) }
+            }
+        }
+
         low || projects.isEmpty() -> Field(colors, openApp(), horizontal = 12.dp, top = if (low) 5.dp else 12.dp, centered = beside) {
             // With no project yet the folders are empty ones: the shape says what will be here.
             val folders = fractions.take(3).ifEmpty { listOf(0f, 0f, 0f) }

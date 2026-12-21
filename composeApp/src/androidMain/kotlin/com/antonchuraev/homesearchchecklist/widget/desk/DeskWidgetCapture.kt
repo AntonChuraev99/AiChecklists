@@ -113,17 +113,42 @@ internal fun QuickCaptureTile() {
             }
         }
 
-        else -> Field(colors, openApp(), horizontal = 9.dp, top = 8.dp, centered = true) {
-            val besideDp = 62f
-            val beside = low && frame.width == DeskWidgetWidth.Wide && title.split(" ", "-").all { frame.fits(it, 12.5f, besideDp - 9f) }
-            if (!low) Label(title, 14f, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
+        low -> Field(colors, openApp(), horizontal = 9.dp, top = 8.dp, centered = true) {
+            // The things keep their size and stand 8dp apart; what a wider cell adds goes to the title, or,
+            // where there is none, evenly between them and to both ends.
+            val titled = frame.width == DeskWidgetWidth.Wide
+            val room = frame.widthDp - 34f - if (titled) CAPTURE_TITLE_DP + 8f else 0f
+            val high = frame.heightDp - 16f
+            val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
+            val sheet = (room - round) * 0.46f
+            val h = minOf(high, sheet * THING_MAX_RATIO)
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val room = frame.widthDp - 30f - if (beside) besideDp else 0f
-                val high = if (low) frame.heightDp - 16f else frame.heightDp - 22f - frame.line(14f)
+                if (titled) {
+                    val words = title.replace('-', ' ')
+                    Label(title, frame.wrapSp(words, CAPTURE_TITLE_DP - 5f, 12.5f, lines = 3), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
+                    Spacer(GlanceModifier.width(8.dp))
+                } else {
+                    Spacer(GlanceModifier.defaultWeight())
+                }
+                Snapshot(photo, frame, room - round - sheet, h)
+                if (!titled) Spacer(GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.width(8.dp))
+                Sheet(pdf, frame, sheet, h)
+                if (!titled) Spacer(GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.width(8.dp))
+                ChainLink(link, frame, round)
+                if (!titled) Spacer(GlanceModifier.defaultWeight())
+            }
+        }
+
+        else -> Field(colors, openApp(), horizontal = 9.dp, top = 8.dp, centered = true) {
+            Label(title, 14f, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val room = frame.widthDp - 30f
+                val high = frame.heightDp - 22f - frame.line(14f)
                 val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
                 val sheet = (room - round) * 0.46f
                 val h = minOf(high, sheet * THING_MAX_RATIO)
-                if (beside) Label(title, 12.5f, AppTilePalette.Ink, GlanceModifier.width(besideDp.dp).padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
                 Snapshot(photo, frame, room - round - sheet, h)
                 Spacer(GlanceModifier.defaultWeight())
                 Sheet(pdf, frame, sheet, h)
@@ -136,6 +161,9 @@ internal fun QuickCaptureTile() {
 
 /** A sheet or a snapshot is never a sliver: at most this much taller than wide. */
 private const val THING_MAX_RATIO = 1.3f
+
+/** "New checklist from" beside the things, on four columns. */
+private const val CAPTURE_TITLE_DP = 72f
 
 /** The smallest thing to tap. */
 private const val LINK_MIN_DP = 48f

@@ -373,10 +373,14 @@
         <!-- Keeps the platform LIGHT theme on purpose — do NOT switch this to @style/Theme.Gisti.
              This screen renders AppTheme { } with the default darkTheme = false, i.e. it is
              always light regardless of the system night setting. A night-aware window background
-             would put a dark backdrop behind permanently light content. -->
+             would put a dark backdrop behind permanently light content.
+             Empty taskAffinity: opened from a placed widget ("choose another list", NEW_TASK) it
+             returns to the home screen, not to the app. -->
         <activity
             android:name="com.antonchuraev.homesearchchecklist.widget.config.WidgetConfigActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
@@ -386,10 +390,13 @@
         <!-- Invisible activity that toggles a checklist item from the widget. Used via
              actionStartActivity to avoid the Glance LazyColumn list-adapter trampoline
              crash (Crashlytics babbf348). Transparent + no history/recents so the user
-             only ever sees the widget update. -->
+             only ever sees the widget update. The empty taskAffinity keeps it out of the app's
+             own task: launched from a widget (NEW_TASK) it would otherwise bring that task, with
+             the whole app, over the home screen. -->
         <activity
             android:name="com.antonchuraev.homesearchchecklist.widget.ToggleItemActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

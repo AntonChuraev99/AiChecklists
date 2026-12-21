@@ -249,10 +249,14 @@ internal fun ProgressTile(list: ChecklistWidgetData, now: Long) {
 
         frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 13.dp, top = 5.dp, centered = true) {
             if (frame.width == DeskWidgetWidth.Narrow) {
-                val beadsDp = frame.heightDp - 12f - frame.line(12.5f) - frame.line(19f)
-                Label(name, 12.5f, colors.soft)
-                Phrase(frame, phrase, frame.widthDp - 26f, 19f)
-                if (beadsDp >= 12f) Beads(colors, done, total, frame.widthDp - 26f, beadsDp, DeskAbacusMax, GlanceModifier.fillMaxWidth())
+                // The beads always stand here; the words get smaller for them, then the name goes.
+                val room = frame.heightDp - 12f - BEAD_MIN_DP
+                val (nameSp, countSp) = listOf(12.5f to 19f, 11.5f to 17f, 11f to 15f).firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: (0f to 19f)
+                if (nameSp > 0f) Label(name, nameSp, colors.soft)
+                Phrase(frame, phrase, frame.widthDp - 26f, countSp)
+                Spacer(GlanceModifier.height(2.dp))
+                val beadsDp = room + BEAD_MIN_DP - frame.line(nameSp) - frame.phraseLine(countSp)
+                Beads(colors, done, total, frame.widthDp - 26f, beadsDp.coerceAtMost(26f), DeskAbacusMax, GlanceModifier.fillMaxWidth())
             } else {
                 val w = (frame.widthDp - 34f) / 2
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

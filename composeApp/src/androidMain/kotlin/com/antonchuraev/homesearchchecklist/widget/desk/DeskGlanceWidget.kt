@@ -25,6 +25,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
+import com.antonchuraev.homesearchchecklist.widget.provideContentInAppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -78,7 +79,7 @@ class DeskGlanceWidget : GlanceAppWidget() {
         }
         val fallbackSpec = initialSpec
 
-        provideContent {
+        provideContentInAppLanguage(koin) {
             val stored = DeskWidgetSpecCodec.decode(currentState(SPEC_KEY)) ?: fallbackSpec
             val spec = effectiveDeskSpec(stored, providerKind)
             val kind = spec?.kind ?: providerKind ?: DeskTileKind.Checklist
@@ -204,6 +205,10 @@ class DeskGlancePreviewWidget(private val spec: DeskExportSpec) : GlanceAppWidge
                 .logDeskFailure(logger, "pin preview: data load failed")
                 .getOrNull()
         }
-        provideContent { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
+        if (koin == null) {
+            provideContent { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
+        } else {
+            provideContentInAppLanguage(koin) { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
+        }
     }
 }

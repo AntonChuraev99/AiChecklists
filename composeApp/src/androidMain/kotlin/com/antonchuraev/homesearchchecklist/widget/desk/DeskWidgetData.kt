@@ -2,11 +2,13 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodaySummary
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskDayBuckets
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskTodaySummary
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.nextReminderCandidates
 import com.antonchuraev.homesearchchecklist.widget.data.ChecklistWidgetData
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetProjectSummary
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
@@ -137,27 +139,14 @@ fun deskTodayWidgetModel(
     )
 }
 
-/** The reminder the Next reminder widget shows, and whether it is already missed. */
-data class DeskNextReminder(val task: DeskTask, val dueAtMillis: Long, val missed: Boolean)
-
 /**
- * The launcher's Next reminder: the earliest pending task due from now on; failing that, the latest
- * pending task that was due earlier TODAY ("Missed", in `error`). Older misses are the Inbox's
- * Overdue, not a "next" anything. Ties keep input order.
+ * The launcher's Next reminder, by the Home tile's own rule ([nextReminderCandidates]): one missed today leads.
  *
  * Unlike the desk tile there is no Today de-dup here (FEATURE_SPEC §4.2): on the launcher the two are
  * separate widgets the user placed side by side on purpose.
  */
-fun deskNextReminder(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): DeskNextReminder? {
-    val dated = tasks.filterNot { it.item.checked }.mapNotNull { task -> task.dueAtMillis?.let { task to it } }
-    dated.filter { it.second >= nowMillis }.minByOrNull { it.second }?.let { (task, due) ->
-        return DeskNextReminder(task, due, missed = false)
-    }
-    val today = dayOf(nowMillis, timeZone)
-    return dated.filter { it.second < nowMillis && dayOf(it.second, timeZone) == today }
-        .maxByOrNull { it.second }
-        ?.let { (task, due) -> DeskNextReminder(task, due, missed = true) }
-}
+fun deskNextReminder(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): DeskReminder? =
+    nextReminderCandidates(tasks.filterNot { it.item.checked }, nowMillis, timeZone).firstOrNull()
 
 /** 48dp list rows that fit under a 36dp header and 12dp vertical padding at [heightDp]; 0 = one-line widget. */
 fun deskRowCapacity(heightDp: Float): Int =

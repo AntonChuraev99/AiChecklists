@@ -43,6 +43,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -112,6 +114,13 @@ internal class DeskWidgetFrame(val widthDp: Float, val heightDp: Float, val font
     fun lateDateSp(date: String, large: Boolean): Float? {
         val room = widthDp - LATE_DATE_ASIDE_DP
         return if (fits(date, if (large) ROW_META_LARGE_SP else ROW_META_SP, room)) null else phraseSp(date, room, ROW_META_SP, minSp = 8f)
+    }
+
+    /** The size at which [text] stands whole in [lines] lines of [widthDp], its words in one piece. */
+    fun wrapSp(text: String, widthDp: Float, maxSp: Float, lines: Int): Float {
+        val max = maxSp / (fontScale / PHRASE_FONT_SCALE_MAX).coerceAtLeast(1f)
+        val min = 8f / fontScale
+        return generateSequence(max) { it - 0.5f }.takeWhile { it >= min }.firstOrNull { wraps(text, it, widthDp, lines) } ?: min
     }
 
     /** [large] is the mockup's size at the default font setting; from a larger setting [base] grows to about the same. */
@@ -198,12 +207,15 @@ internal fun Phrase(frame: DeskWidgetFrame, text: String, widthDp: Float, maxSp:
     Label(text, frame.phraseSp(text, widthDp, maxSp), AppTilePalette.Ink, modifier, FontWeight.Bold)
 }
 
-/** "Missed", "2 overdue": the one alarm colour, always with a word in it. */
+/** "Missed", "2 overdue": the one alarm colour. A chip that is not such a word itself has it [spoken]. */
 @Composable
-internal fun AlertChip(text: String, sp: Float = 12f) {
+internal fun AlertChip(text: String, sp: Float = 12f, maxLines: Int = 1, spoken: String? = null) {
     Box(
         modifier = GlanceModifier.shape(R.drawable.desk_round_shape, AppTilePalette.AlertGround).padding(horizontal = 8.dp, vertical = 1.dp),
-    ) { Label(text, sp, AppTilePalette.Alert, weight = FontWeight.Bold) }
+    ) {
+        val said = if (spoken == null) GlanceModifier else GlanceModifier.semantics { contentDescription = spoken }
+        Label(text, sp, AppTilePalette.Alert, said, FontWeight.Bold, maxLines)
+    }
 }
 
 /** The phrase with an [AlertChip] beside it where there is room for one. */
@@ -461,6 +473,9 @@ internal fun toggleAction(context: Context, task: DeskTask, surface: DeskTileKin
             putExtra(ToggleItemActivity.EXTRA_SURFACE_KIND, surface.name)
         },
     )
+
+/** "9:00 AM" with a plain space, so that it may break before "AM"; locale data puts a no-break one there. */
+internal fun breakable(time: String): String = time.replace('\u202F', ' ').replace('\u00A0', ' ')
 
 internal fun timeLabel(context: Context, millis: Long): String = DateFormat.getTimeFormat(context).format(Date(millis))
 

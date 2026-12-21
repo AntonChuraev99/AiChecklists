@@ -2,12 +2,16 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.updateAll
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
+import com.antonchuraev.homesearchchecklist.widget.ChecklistWidget
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -20,7 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Pushes changes made INSIDE the app to the placed desk widgets — the export sheet promises "updates
- * when your lists change" (DESIGN_SPEC §5.4). Their colours are constant (R6), so no setting re-colours them.
+ * when your lists change" (DESIGN_SPEC §5.4). Their colours are constant (R6), so no setting re-colours them;
+ * a change of the app's language redraws them and the classic widget.
  *
  * Started once per process from the first foreground (`MainActivity`), never from a background wake:
  * a widget refresh builds WorkManager (see `GistiAndroidApplication.workManagerConfiguration`), which
@@ -36,11 +41,15 @@ object DeskWidgetSync {
     private const val SETTLE_MILLIS = 1_500L
 
     @OptIn(FlowPreview::class)
-    fun start(context: Context, repository: WidgetRepository, logger: AppLogger?) {
+    fun start(context: Context, repository: WidgetRepository, languages: Flow<AppLanguage>, logger: AppLogger?) {
         if (!started.compareAndSet(false, true)) return
         val appContext = context.applicationContext
 
+        val language = languages.distinctUntilChanged().drop(1).onEach {
+            runCatching { ChecklistWidget().updateAll(appContext) }.logDeskFailure(logger, "classic widget language refresh failed")
+        }
         merge(
+            language.map { it.hashCode() },
             repository.observeDeskTasks().map { it.hashCode() }.distinctUntilChanged().drop(1),
             repository.observeProjectSummaries().map { it.hashCode() }.distinctUntilChanged().drop(1),
         )

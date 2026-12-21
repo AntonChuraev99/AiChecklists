@@ -50,6 +50,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.widget.ChecklistWidget
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
+import com.antonchuraev.homesearchchecklist.widget.data.pickerItemCount
 import com.antonchuraev.homesearchchecklist.widget.postWidgetToast
 import com.antonchuraev.homesearchchecklist.widget.runWidgetUpdateGuarded
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
@@ -209,7 +210,7 @@ class WidgetConfigActivity : ComponentActivity() {
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = stringResource(Res.string.widget_config_items_count, checklist.items.size),
+                    text = stringResource(Res.string.widget_config_items_count, pickerItemCount(checklist, deskKind)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
