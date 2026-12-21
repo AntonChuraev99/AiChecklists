@@ -2,8 +2,8 @@
 <!-- Desk launcher widget: Projects (Small · Square · Large; default Small 2×1). Global kind. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/desk_widget_desc_projects"
-    android:initialLayout="@layout/widget_loading"
-    android:previewLayout="@layout/desk_widget_preview"
+    android:initialLayout="@layout/desk_widget_loading_projects"
+    android:previewLayout="@layout/desk_widget_preview_projects"
     android:minWidth="110dp"
     android:minHeight="40dp"
     android:minResizeWidth="110dp"

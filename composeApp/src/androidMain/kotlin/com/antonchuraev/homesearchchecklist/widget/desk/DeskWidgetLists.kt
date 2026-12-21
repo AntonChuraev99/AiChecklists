@@ -1,0 +1,258 @@
+package com.antonchuraev.homesearchchecklist.widget.desk
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import com.antonchuraev.aichecklists.R
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.isDeskOverdue
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskAbacusMax
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskAbacus
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskBar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskPad
+import com.antonchuraev.homesearchchecklist.widget.data.ChecklistWidgetData
+import kotlinx.datetime.TimeZone
+import kotlin.math.ceil
+
+// The two kinds that show one list, in that list's own colour: Checklist and Progress.
+
+/**
+ * What is open in [list]: the overdue items first, then the list's own order, as on the Home tile.
+ *
+ * @property overdue how many of the leading [tasks] are overdue.
+ */
+internal class DeskOpenItems(list: ChecklistWidgetData, nowMillis: Long, timeZone: TimeZone) {
+    val tasks: List<DeskTask>
+    val overdue: Int
+
+    init {
+        val today = dayOf(nowMillis, timeZone)
+        val (late, rest) = list.items.filterNot { it.checked }.partition { it.isDeskOverdue(today, timeZone) }
+        overdue = late.size
+        tasks = (late + rest).map { DeskTask(item = it, checklistId = list.checklistId, listTitle = list.name) }
+    }
+}
+
+// ─── Checklist ───────────────────────────────────────────────────────────────
+
+@Composable
+internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
+    val context = LocalContext.current
+    val frame = rememberFrame()
+    val colors = AppTilePalette.ofList(list.checklistId)
+    val open = openChecklist(list.checklistId)
+    val items = DeskOpenItems(list, now, TimeZone.currentSystemDefault())
+    val name = list.fillName ?: list.name
+    val phrase = when {
+        list.items.isEmpty() -> context.getString(R.string.widget_no_items)
+        items.tasks.isEmpty() -> context.getString(R.string.desk_widget_all_done, list.totalCount)
+        else -> context.getString(R.string.desk_widget_phrase_left, items.tasks.size)
+    }
+    val doneOf = context.getString(R.string.desk_widget_done_of, list.checkedCount, list.totalCount).takeIf { items.tasks.isNotEmpty() }
+    val chip = context.getString(R.string.desk_widget_overdue, items.overdue).takeIf { items.overdue > 0 }
+    val large = frame.fontScale <= 1.05f && frame.height >= DeskWidgetHeight.Tall
+    val rows = items.tasks.map { DeskWidgetRow(it.item.text, null, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large) }
+
+    when {
+        frame.height == DeskWidgetHeight.Line -> OneLine(colors, open, frame, phrase, name, null)
+
+        frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 13.dp, top = 5.dp, centered = true) {
+            Label(name, 13f, colors.soft)
+            PhraseAndChip(frame, phrase, chip, frame.widthDp - 26f, 23f)
+        }
+
+        frame.height == DeskWidgetHeight.Short -> Field(colors, open, horizontal = 6.dp, top = 6.dp) {
+            val head = GlanceModifier.padding(horizontal = 7.dp)
+            // The name goes first when the letters are large: the phrase and the row are what the widget is for.
+            if (frame.line(13f) + frame.line(21f) + DESK_ROW_HEIGHT_DP + 12f <= frame.heightDp + 2f) Label(name, 13f, colors.soft, head)
+            PhraseAndChip(frame, phrase, chip, frame.widthDp - 26f, 21f, head)
+            Spacer(GlanceModifier.defaultWeight())
+            if (rows.isNotEmpty()) BoxRow(colors, rows.first(), DESK_ROW_HEIGHT_DP, titleLines = 2)
+        }
+
+        frame.width == DeskWidgetWidth.Wide -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
+            val asideDp = 92f
+            Row(modifier = GlanceModifier.fillMaxSize()) {
+                Column(modifier = GlanceModifier.width(asideDp.dp).fillMaxHeight().padding(start = 7.dp, top = 3.dp, end = 6.dp)) {
+                    ChecklistWords(frame, colors, name, phrase, doneOf, chip, asideDp - 13f)
+                }
+                Pad(frame, colors, rows, list.items.isNotEmpty(), frame.widthDp - 16f - asideDp, frame.heightDp - 16f, GlanceModifier.defaultWeight().fillMaxHeight(), startDp = 11f)
+            }
+        }
+
+        else -> Field(colors, open, horizontal = 6.dp, top = 9.dp, bottom = 6.dp) {
+            val taller = frame.height > DeskWidgetHeight.Tall
+            val note = doneOf.takeIf { taller }
+            val late = chip.takeIf { taller }
+            Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
+                ChecklistWords(frame, colors, name, phrase, note, late, frame.widthDp - 26f, beside = chip.takeIf { !taller })
+            }
+            val head = frame.line(frame.nameSp()) + frame.line(frame.countSp()) + if (note != null || late != null) frame.line(frame.noteSp()) else 0f
+            Pad(
+                frame, colors, rows, list.items.isNotEmpty(), frame.widthDp - 12f, frame.heightDp - 17f - head,
+                GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp), startDp = 7f, titleLines = 2,
+            )
+        }
+    }
+}
+
+// Two launcher rows hold the name, the count and two items; from three on there is room for the mockup's letters.
+private fun DeskWidgetFrame.roomy() = height > DeskWidgetHeight.Tall
+private fun DeskWidgetFrame.nameSp() = if (roomy()) sp(13.5f, 17f) else 13.5f
+private fun DeskWidgetFrame.countSp() = if (roomy()) sp(26f, 30f) else 26f
+private fun DeskWidgetFrame.noteSp() = if (roomy()) sp(12.5f, 15f) else 12.5f
+
+@Composable
+private fun ChecklistWords(frame: DeskWidgetFrame, colors: AppTileColors, name: String, phrase: String, note: String?, chip: String?, widthDp: Float, beside: String? = null) {
+    Label(name, frame.nameSp(), colors.soft)
+    PhraseAndChip(frame, phrase, beside, widthDp, frame.countSp())
+    when {
+        chip != null -> AlertChip(chip, frame.phraseSp(chip, widthDp - 16f, 11.5f, minSp = 8f))
+        note != null -> Label(note, if (frame.width == DeskWidgetWidth.Wide) 12.5f else frame.phraseSp(note, widthDp, frame.noteSp()), colors.soft, maxLines = 2)
+    }
+}
+
+/** A ring-bound pad with whole rows on it; with none left a tick when the list is [done], a clean sheet when it is empty. Its rings are drawn; the paper and the rows are native. */
+@Composable
+private fun Pad(
+    frame: DeskWidgetFrame,
+    colors: AppTileColors,
+    rows: List<DeskWidgetRow>,
+    done: Boolean,
+    widthDp: Float,
+    heightDp: Float,
+    modifier: GlanceModifier,
+    startDp: Float,
+    titleLines: Int = 1,
+) {
+    val context = LocalContext.current
+    Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        Column(modifier = GlanceModifier.fillMaxSize().padding(top = 6.dp)) {
+            Column(modifier = GlanceModifier.fillMaxSize().shape(R.drawable.desk_panel_shape, AppTilePalette.Paper).padding(top = 12.dp)) {
+                if (rows.isEmpty() && !done) {
+                    Spacer(GlanceModifier.fillMaxSize())
+                } else if (rows.isEmpty()) {
+                    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Image(ImageProvider(R.drawable.ic_desk_check), contentDescription = null, modifier = GlanceModifier.size(34.dp), colorFilter = ColorFilter.tint(colors.tick.glance()))
+                    }
+                } else {
+                    val plan = deskRowPlan(heightDp - PAD_TOP_DP, rows.size, deskOneLineRowDp(frame.fontScale), frame.line(12.5f) + 7f)
+                    PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, rows.size - plan.rows), startDp, titleLines)
+                }
+            }
+        }
+        Drawn(widthDp, RINGS_DP, colors, GlanceModifier.fillMaxWidth().height(RINGS_DP.dp)) { drawDeskPad(colors) }
+    }
+}
+
+private const val PAD_TOP_DP = 18f
+
+/** A rod lower than this has dashes on it, not beads. */
+private const val BEAD_MIN_DP = 14f
+
+/** The rings end 14dp down and their holes at 16.5dp. */
+private const val RINGS_DP = 17f
+
+// ─── Progress ────────────────────────────────────────────────────────────────
+
+@Composable
+internal fun ProgressTile(list: ChecklistWidgetData, now: Long) {
+    val context = LocalContext.current
+    val frame = rememberFrame()
+    val colors = AppTilePalette.ofList(list.checklistId)
+    val open = openChecklist(list.checklistId)
+    val total = list.totalCount
+    val done = list.checkedCount
+    val name = list.fillName ?: list.name
+    val phrase = when {
+        total == 0 -> context.getString(R.string.widget_no_items)
+        done == total -> context.getString(R.string.desk_widget_all_done, total)
+        else -> context.getString(R.string.desk_widget_of, done, total)
+    }
+    val next = DeskOpenItems(list, now, TimeZone.currentSystemDefault()).tasks.firstOrNull()
+
+    when {
+        frame.height == DeskWidgetHeight.Line -> OneLine(colors, open, frame, phrase, name, null)
+
+        frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 13.dp, top = 5.dp, centered = true) {
+            if (frame.width == DeskWidgetWidth.Narrow) {
+                val beadsDp = frame.heightDp - 12f - frame.line(12.5f) - frame.line(19f)
+                Label(name, 12.5f, colors.soft)
+                Phrase(frame, phrase, frame.widthDp - 26f, 19f)
+                if (beadsDp >= 12f) Beads(colors, done, total, frame.widthDp - 26f, beadsDp, DeskAbacusMax, GlanceModifier.fillMaxWidth())
+            } else {
+                val w = (frame.widthDp - 34f) / 2
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Label(name, 13f, colors.soft)
+                        Phrase(frame, phrase, w, 23f)
+                    }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Beads(colors, done, total, w, 48f, perRow = 6, modifier = GlanceModifier.width(w.dp))
+                }
+            }
+        }
+
+        else -> Field(colors, open, horizontal = 6.dp, top = 10.dp, bottom = 6.dp) {
+            val short = frame.height == DeskWidgetHeight.Short
+            val narrow = frame.width == DeskWidgetWidth.Narrow
+            val inner = frame.widthDp - 28f
+            val head = GlanceModifier.padding(horizontal = 8.dp)
+            val nameSp = if (short) 14f else frame.sp(14f, 16.5f)
+            val countSp = if (short) 22f else frame.sp(26f, 30f)
+            Label(name, nameSp, colors.soft, head)
+            Phrase(frame, phrase, inner, countSp, head)
+            // A 2×2 widget is the count and its beads; a larger one has room for what comes next.
+            val nextTask = next.takeIf { frame.height > DeskWidgetHeight.Tall || (frame.height == DeskWidgetHeight.Tall && !narrow) }
+            val nextDp = if (nextTask != null) deskTwoLineRowDp(frame.fontScale) else 0f
+            val room = frame.heightDp - 30f - frame.line(nameSp) - frame.line(countSp) - nextDp
+            val perRow = if (narrow) 5 else 6
+            val rods = ceil(total / perRow.toFloat()).toInt().coerceAtLeast(1)
+            Spacer(GlanceModifier.defaultWeight())
+            Beads(colors, done, total, inner, room.coerceAtMost(rods * 52f + 6f).coerceAtLeast(18f), perRow, head.fillMaxWidth())
+            if (nextTask != null) {
+                Spacer(GlanceModifier.defaultWeight())
+                BoxRow(
+                    colors,
+                    DeskWidgetRow(nextTask.item.text, context.getString(R.string.desk_widget_next), toggleAction(context, nextTask, DeskTileKind.Progress, list.fillId), open),
+                    nextDp,
+                )
+            } else {
+                Spacer(GlanceModifier.height(if (short) 4.dp else 8.dp))
+            }
+        }
+    }
+}
+
+/** A bead per item, or a bar when there are too many of them or too little height for beads. */
+@Composable
+private fun Beads(colors: AppTileColors, done: Int, total: Int, widthDp: Float, heightDp: Float, perRow: Int, modifier: GlanceModifier) {
+    if (total == 0) return
+    if (total > DeskAbacusMax || heightDp < ceil(total / perRow.toFloat()) * BEAD_MIN_DP) {
+        Drawn(widthDp, 14f, listOf(done, total), modifier.height(14.dp), ContentScale.FillBounds) { drawDeskBar(colors, done.toFloat() / total) }
+    } else {
+        Drawn(widthDp, heightDp, listOf(done, total, perRow), modifier.height(heightDp.dp), ContentScale.FillBounds) {
+            drawDeskAbacus(colors, done.toFloat(), total, perRow)
+        }
+    }
+}

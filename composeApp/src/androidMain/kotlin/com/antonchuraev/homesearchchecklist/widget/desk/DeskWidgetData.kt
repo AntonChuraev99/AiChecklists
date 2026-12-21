@@ -1,8 +1,10 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodaySummary
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskDayBuckets
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskTodaySummary
 import com.antonchuraev.homesearchchecklist.widget.data.ChecklistWidgetData
@@ -67,6 +69,9 @@ enum class DeskTodayEmpty {
  * @property overflowCount pending items not in [rows].
  * @property showOverflowRow whether a "%d more …" row fits under [rows].
  * @property empty non-null only when [pendingCount] is 0 — "All clear" is never shown while items are open.
+ * @property overdueCount undone items of earlier days ([DeskTodaySummary.overdueCount]). They are named, not
+ *   listed: [rows] are the hero day's own items. Above 0 the widget never says "All clear" or "Free day".
+ * @property dayMarks the day arc's dots, the Home tile's own ([DeskTodaySummary.dayMarks]).
  */
 data class DeskTodayWidgetModel(
     val heroDay: DeskHeroDay,
@@ -78,6 +83,8 @@ data class DeskTodayWidgetModel(
     val overflowCount: Int,
     val showOverflowRow: Boolean,
     val empty: DeskTodayEmpty?,
+    val overdueCount: Int = 0,
+    val dayMarks: List<DeskDayMark> = emptyList(),
 )
 
 /**
@@ -93,6 +100,12 @@ fun deskTodayWidgetModel(
 ): DeskTodayWidgetModel {
     val buckets = deskDayBuckets(tasks, nowMillis, timeZone)
     val all = deskTodaySummary(buckets.today, buckets.tomorrow, nowMillis, timeZone, visibleRows = Int.MAX_VALUE)
+    // The arc and the overdue count come from the full summary, as on Home. It never turns to Tomorrow
+    // while something is overdue; the rows above still may, and then the arc is tomorrow's too.
+    val whole = deskTodaySummary(
+        buckets.today, buckets.tomorrow, nowMillis, timeZone,
+        visibleRows = 0, overdue = buckets.overdue, completedToday = buckets.completedToday,
+    )
     val pending = all.rows
     val capacity = rowCapacity.coerceAtLeast(0)
     val shown = when {
@@ -115,6 +128,8 @@ fun deskTodayWidgetModel(
             all.total > 0 -> DeskTodayEmpty.AllClear
             else -> DeskTodayEmpty.FreeDay
         },
+        overdueCount = whole.overdueCount,
+        dayMarks = if (all.heroDay == whole.heroDay) whole.dayMarks else all.dayMarks,
     )
 }
 
@@ -140,26 +155,10 @@ fun deskNextReminder(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone)
         ?.let { (task, due) -> DeskNextReminder(task, due, missed = true) }
 }
 
-/** Pending tasks per day for the next 7 days starting today (index 0 = today). */
-fun deskWeekCounts(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<Int> {
-    val today = dayOf(nowMillis, timeZone)
-    val counts = IntArray(DAYS_IN_WEEK)
-    tasks.filterNot { it.item.checked }.forEach { task ->
-        val due = task.dueAtMillis ?: return@forEach
-        val offset = (dayOf(due, timeZone) - today).toInt()
-        if (offset in 0 until DAYS_IN_WEEK) counts[offset]++
-    }
-    return counts.toList()
-}
-
-const val DAYS_IN_WEEK = 7
-
 /** 48dp list rows that fit under a 36dp header and 12dp vertical padding at [heightDp]; 0 = one-line widget. */
 fun deskRowCapacity(heightDp: Float): Int =
     ((heightDp - DESK_HEADER_HEIGHT_DP - 2 * DESK_PAD_V_DP) / DESK_ROW_HEIGHT_DP).toInt().coerceIn(0, DESK_MAX_ROWS)
 
-/** Below this height a widget is ONE line: header-sized, no list rows (the 40dp-tall buckets). */
-const val DESK_COMPACT_BELOW_DP = 100f
 const val DESK_ROW_HEIGHT_DP = 48f
 const val DESK_HEADER_HEIGHT_DP = 36f
 const val DESK_PAD_V_DP = 12f

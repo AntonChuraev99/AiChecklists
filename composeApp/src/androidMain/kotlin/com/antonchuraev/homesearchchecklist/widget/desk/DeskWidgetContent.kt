@@ -1,32 +1,16 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
-import android.content.Context
-import android.content.Intent
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
-import androidx.glance.LocalSize
 import androidx.glance.action.Action
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.components.OutlineButton
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -37,39 +21,39 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.MainActivity
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
-import com.antonchuraev.homesearchchecklist.widget.ToggleItemActivity
-import com.antonchuraev.homesearchchecklist.widget.actions.OpenChecklistAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskDial
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskSun
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskNearestOpenMark
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskDayArc
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskDial
 import com.antonchuraev.homesearchchecklist.widget.actions.ReconfigureAction
-import com.antonchuraev.homesearchchecklist.widget.data.ChecklistWidgetData
-import com.antonchuraev.homesearchchecklist.widget.data.WidgetProjectSummary
 import kotlinx.datetime.TimeZone
-import java.util.Calendar
-import java.util.Date
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
-// Glance layouts of the desk launcher widgets (DESIGN_SPEC §3 anatomy, §5.4 launcher rules): quiet
-// header (title + one status), body, rows 48dp, no hairlines, system radius, rings → bars. Lists are
-// plain Columns capped by LocalSize — never a LazyColumn, whose click trampoline crashes on some OEMs
-// (see ToggleItemActivity).
+// The desk launcher widgets in R6 "colour tiles" (docs/designs/home-desk-2026-11-27). The field, the paper,
+// the texts, the rings and the buttons are native views: TalkBack reads them and they take taps. Only the
+// drawn things (the arc, the dial, the pad's rings, the abacus, the bricks, the folders, the snapshot and
+// the sheet) are bitmaps, drawn by the Home tiles' own functions.
 //
-// Every tile is clickable as a whole (its main destination); rows, checkboxes and the Done pill sit on
-// top with their own actions. Below DESK_COMPACT_BELOW_DP tall a tile is ONE line, never 48dp rows.
-
-private val ROW_HEIGHT = DESK_ROW_HEIGHT_DP.dp
-private val HEADER_HEIGHT = DESK_HEADER_HEIGHT_DP.dp
-private val PAD_H = 16.dp
-private val PAD_V = DESK_PAD_V_DP.dp
-private val PAD_V_COMPACT = 4.dp
+// Rows are plain Columns capped by the size, never a LazyColumn, whose click trampoline crashes on some
+// OEMs (see ToggleItemActivity). Every tile is clickable as a whole; rows, rings and buttons sit on top.
+//
+// Times are absolute. The system refreshes a widget every 30 minutes, so "in 25 min" and a hand that says
+// "now" would lie; the sun on the day's arc may lag by those 30 minutes, 3% of its path, and that is all.
+//
+// Here: the kinds fed by every list's tasks except the week, and the messages. The week and the projects are
+// in DeskWidgetWeekProjects.kt, one list's kinds in DeskWidgetLists.kt, Quick capture in DeskWidgetCapture.kt.
 
 /** The message-only states. */
 enum class DeskMessage { Loading, Removed, ChooseList }
@@ -79,541 +63,385 @@ fun DeskWidgetContent(
     kind: DeskTileKind,
     target: DeskWidgetTarget?,
     data: DeskWidgetData?,
-    trackColor: ColorProvider,
+    nowMillis: Long = System.currentTimeMillis(),
 ) {
     when {
-        target is DeskWidgetTarget.Removed -> DeskMessageContent(DeskMessage.Removed)
-        target == DeskWidgetTarget.NeedsChoice -> DeskMessageContent(DeskMessage.ChooseList)
-        target == null || data == null -> DeskMessageContent(DeskMessage.Loading)
-        data is DeskWidgetData.OneList && data.list.notFound -> DeskMessageContent(DeskMessage.Removed)
-        else -> when (kind) {
-            DeskTileKind.Today -> TodayTile((data as? DeskWidgetData.Tasks)?.tasks.orEmpty(), trackColor)
-            DeskTileKind.NextReminder -> NextReminderTile((data as? DeskWidgetData.Tasks)?.tasks.orEmpty())
-            DeskTileKind.WeekAhead -> WeekAheadTile((data as? DeskWidgetData.Tasks)?.tasks.orEmpty())
-            DeskTileKind.Projects -> ProjectsTile((data as? DeskWidgetData.Projects)?.projects.orEmpty())
-            DeskTileKind.QuickCapture -> QuickCaptureTile()
-            DeskTileKind.Checklist -> (data as? DeskWidgetData.OneList)?.let { ChecklistTile(it.list) }
-                ?: DeskMessageContent(DeskMessage.Loading)
-            DeskTileKind.Progress -> (data as? DeskWidgetData.OneList)?.let { ProgressTile(it.list, trackColor) }
-                ?: DeskMessageContent(DeskMessage.Loading)
-        }
-    }
-}
-
-@Composable
-private fun isCompact(): Boolean = LocalSize.current.height < DESK_COMPACT_BELOW_DP.dp
-
-@Composable
-private fun TileFrame(onClick: Action, content: @Composable ColumnScope.() -> Unit) {
-    val compact = isCompact()
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(16.dp)
-            .background(GlanceTheme.colors.widgetBackground)
-            .padding(horizontal = PAD_H, vertical = if (compact) PAD_V_COMPACT else PAD_V)
-            .clickable(onClick),
-        verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
-    ) { content() }
-}
-
-// ─── Kinds ───────────────────────────────────────────────────────────────────
-
-@Composable
-private fun TodayTile(tasks: List<DeskTask>, trackColor: ColorProvider) {
-    val context = LocalContext.current
-    val model = deskTodayWidgetModel(
-        tasks = tasks,
-        nowMillis = System.currentTimeMillis(),
-        timeZone = TimeZone.currentSystemDefault(),
-        rowCapacity = deskRowCapacity(LocalSize.current.height.value),
-    )
-    val tomorrow = model.heroDay == DeskHeroDay.Tomorrow
-    val title = context.getString(if (tomorrow) R.string.desk_widget_tomorrow else R.string.desk_widget_title_today)
-    val emptyText = model.empty?.let {
-        context.getString(if (it == DeskTodayEmpty.AllClear) R.string.desk_widget_all_clear else R.string.desk_widget_free_day)
-    }
-    val leftText = context.getString(R.string.desk_widget_left, model.pendingCount)
-    TileFrame(onClick = openDestination(context, DeskWidgetIntents.Destination.Today)) {
-        if (isCompact()) {
-            // One line: title · next item (or the empty state) · "N left". Never "All clear" while
-            // anything is open — empty is set only when nothing is pending.
-            CompactLine(
-                title = title,
-                middle = model.next?.item?.text ?: emptyText,
-                end = if (model.pendingCount > 0) leftText else null,
-            )
-            return@TileFrame
-        }
-        Header(
-            title = title,
-            status = if (tomorrow) {
-                context.getString(R.string.desk_widget_today_clear)
-            } else {
-                context.getString(R.string.desk_widget_done_of, model.done, model.total)
-            },
-        )
-        if (LocalSize.current.width >= 250.dp && model.total > 0) {
-            Bar(progress = model.done.toFloat() / model.total, trackColor = trackColor)
-        }
-        when {
-            emptyText != null -> QuietLine(emptyText)
-            model.rows.isEmpty() -> {
-                // Taller than one line but too short for a 48dp row: name the next item and the count.
-                model.next?.let { QuietLine(it.item.text, color = GlanceTheme.colors.onSurface) }
-                QuietLine(leftText)
-            }
-            else -> {
-                model.rows.forEach { task ->
-                    TaskRow(task = task, surfaceKind = DeskTileKind.Today.name, meta = task.dueAtMillis?.let { timeLabel(context, it) })
-                }
-                if (model.showOverflowRow) {
-                    val overflow = if (tomorrow) R.string.desk_widget_more_tomorrow else R.string.desk_widget_more_today
-                    QuietLine(context.getString(overflow, model.overflowCount))
-                }
+        target is DeskWidgetTarget.Removed -> DeskMessageContent(DeskMessage.Removed, kind)
+        target == DeskWidgetTarget.NeedsChoice -> DeskMessageContent(DeskMessage.ChooseList, kind)
+        target == null || data == null -> DeskMessageContent(DeskMessage.Loading, kind)
+        data is DeskWidgetData.OneList && data.list.notFound -> DeskMessageContent(DeskMessage.Removed, kind)
+        else -> {
+            val tasks = (data as? DeskWidgetData.Tasks)?.tasks.orEmpty()
+            val list = (data as? DeskWidgetData.OneList)?.list
+            when (kind) {
+                DeskTileKind.Today -> TodayTile(tasks, nowMillis)
+                DeskTileKind.NextReminder -> NextReminderTile(tasks, nowMillis)
+                DeskTileKind.WeekAhead -> WeekAheadTile(tasks, nowMillis)
+                DeskTileKind.Projects -> ProjectsTile((data as? DeskWidgetData.Projects)?.projects.orEmpty())
+                DeskTileKind.QuickCapture -> QuickCaptureTile()
+                DeskTileKind.Checklist ->
+                    if (list != null) ChecklistTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
+                DeskTileKind.Progress ->
+                    if (list != null) ProgressTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
             }
         }
     }
 }
 
-/**
- * DESIGN_SPEC §5.4: "10:30 AM" big → "↻ Monthly" → title → note → outlined "✓ Done" pill (due today
- * only), as far as the size allows. One line when compact: time · title (· Done when wide).
- */
+/** The field of a kind; a list's own tiles take the list's colour instead. */
+private fun colorsOf(kind: DeskTileKind): AppTileColors = when (kind) {
+    DeskTileKind.Today -> AppTilePalette.Blue
+    DeskTileKind.NextReminder -> AppTilePalette.Peach
+    DeskTileKind.WeekAhead -> AppTilePalette.Lilac
+    DeskTileKind.Projects -> AppTilePalette.Amber
+    DeskTileKind.QuickCapture, DeskTileKind.Checklist, DeskTileKind.Progress -> AppTilePalette.Graphite
+}
+
+internal fun openApp(): Action = actionStartActivity<MainActivity>()
+
+// ─── Today ───────────────────────────────────────────────────────────────────
+
 @Composable
-private fun NextReminderTile(tasks: List<DeskTask>) {
+private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val context = LocalContext.current
-    val now = System.currentTimeMillis()
+    val frame = rememberFrame()
     val zone = TimeZone.currentSystemDefault()
-    val next = deskNextReminder(tasks, now, zone)
-    if (next == null) {
-        TileFrame(onClick = actionStartActivity<MainActivity>()) {
-            if (isCompact()) {
-                CompactLine(context.getString(R.string.desk_widget_title_next_reminder), context.getString(R.string.desk_widget_nothing_coming), null)
-            } else {
-                Header(title = context.getString(R.string.desk_widget_title_next_reminder), status = null)
-                QuietLine(context.getString(R.string.desk_widget_nothing_coming))
+    val colors = AppTilePalette.Blue
+    // Every row the day has; how many of them stand here is the size's business (deskRowPlan).
+    val model = deskTodayWidgetModel(tasks, now, zone, rowCapacity = Int.MAX_VALUE)
+    val tomorrow = model.heroDay == DeskHeroDay.Tomorrow
+    val overdueText = context.getString(R.string.desk_widget_overdue, model.overdueCount)
+    val phrase = when {
+        tomorrow -> context.resources.getQuantityString(R.plurals.desk_widget_things, model.pendingCount, model.pendingCount)
+        model.pendingCount > 0 -> context.getString(R.string.desk_widget_phrase_left, model.pendingCount)
+        model.overdueCount > 0 -> overdueText
+        model.empty == DeskTodayEmpty.AllClear -> context.getString(R.string.desk_widget_all_clear)
+        else -> context.getString(R.string.desk_widget_free_day)
+    }
+    val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today)
+    val onlyOverdue = model.pendingCount == 0 && model.overdueCount > 0
+    // The phrase already says it when nothing else is open.
+    val chip = overdueText.takeIf { model.overdueCount > 0 && model.pendingCount > 0 }
+    val dayStart = dayStartMillis(if (tomorrow) now + DAY_MILLIS else now, zone)
+    val restAt = when {
+        tomorrow -> DeskSun.Rising
+        model.pendingCount > 0 || model.overdueCount > 0 -> null
+        model.empty == DeskTodayEmpty.AllClear -> DeskSun.Setting
+        else -> DeskSun.Rising
+    }
+    val nearest = deskNearestOpenMark(model.dayMarks, now)?.atMillis
+    val narrow = frame.width == DeskWidgetWidth.Narrow
+    val large = !narrow && frame.fontScale <= 1.05f
+    val rows = model.rows.map { task ->
+        val time = task.dueAtMillis?.let { timeLabel(context, it) }
+        val meta = if (narrow) time ?: task.listTitle else listOfNotNull(time, task.listTitle).joinToString(" · ")
+        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large)
+    }
+    val open = openDestination(context, DeskWidgetIntents.Destination.Today)
+    val arc: @Composable (Float, Float, GlanceModifier) -> Unit = { w, h, modifier ->
+        Drawn(w, h, listOf(model.dayMarks, dayStart, restAt, now), modifier) {
+            // An overdue ring sits on the horizon and reaches under it.
+            inset(0f, 0f, 0f, 5.dp.toPx()) { drawDeskDayArc(colors, model.dayMarks, dayStart, now, restAt, small = h < 56f) }
+        }
+    }
+
+    when {
+        frame.height == DeskWidgetHeight.Line ->
+            OneLine(colors, open, frame, phrase, model.next?.item?.text ?: day.takeIf { !onlyOverdue }, chip ?: model.next?.dueAtMillis?.let { timeLabel(context, it) })
+
+        frame.height == DeskWidgetHeight.Low || (rows.isEmpty() && frame.height == DeskWidgetHeight.Short && !narrow) -> Field(colors, open, horizontal = 14.dp, top = 6.dp, centered = true) {
+            val wide = frame.width == DeskWidgetWidth.Wide
+            val textWidth = frame.widthDp - 28f - if (wide) 112f else 0f
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Phrase(frame, phrase, textWidth, 23f)
+                    when {
+                        chip != null -> AlertChip(chip, frame.phraseSp(chip, textWidth - 16f, 12f, minSp = 8f))
+                        onlyOverdue -> Unit
+                        else -> {
+                            val nextTime = model.next?.dueAtMillis?.takeIf { !narrow }?.let { timeLabel(context, it) }
+                            val title = model.next?.item?.text ?: day
+                            val timed = nextTime?.let { "$it · $title" }?.takeIf { frame.fits(it, 13.5f, textWidth) }
+                            Label(timed ?: title, 13.5f, colors.soft)
+                        }
+                    }
+                }
+                if (wide) arc(104f, 46f, GlanceModifier.padding(start = 8.dp).width(112.dp).height(46.dp))
             }
         }
+
+        rows.isEmpty() -> Field(colors, open, horizontal = 14.dp, top = 12.dp, bottom = 14.dp) {
+            // Nothing to tick: the phrase, the day and the arc in full.
+            val inner = frame.widthDp - 28f
+            Phrase(frame, phrase, inner, 28f)
+            if (!onlyOverdue) Label(day, 13f, colors.soft)
+            val room = (frame.heightDp - 32f - frame.line(28f) - frame.line(13f)).coerceIn(28f, 150f)
+            // The horizon stands at the tile's foot however far the tile is stretched.
+            Spacer(GlanceModifier.defaultWeight())
+            arc(inner, room, GlanceModifier.fillMaxWidth().height(room.dp))
+        }
+
+        narrow && frame.height <= DeskWidgetHeight.Tall -> Field(colors, open, horizontal = 6.dp, top = 9.dp, bottom = 6.dp) {
+            // Two columns: the nearest thing stands on the field, its ring the sun's colour as on the arc.
+            val inner = frame.widthDp - 12f
+            val tall = frame.height == DeskWidgetHeight.Tall
+            // The title takes a second line where there is one: half a name is no name.
+            val rowHeight = deskTwoLineRowDp(frame.fontScale) + if (tall) frame.line(ROW_TITLE_SP) * 0.75f else 0f
+            val head = GlanceModifier.padding(horizontal = 7.dp)
+            Phrase(frame, phrase, inner - 14f, if (tall) 26f else 22f, head)
+            val chipDp = if (chip != null) frame.line(12f) + 2f else 0f
+            val left = frame.heightDp - 15f - rowHeight - frame.line(24f) - chipDp
+            val withArc = tall && !tomorrow && left >= 34f
+            when {
+                chip != null -> if (left >= -3f) Box(modifier = head) { AlertChip(chip, frame.phraseSp(chip, inner - 30f, 12f, minSp = 8f)) }
+                !withArc && left >= frame.line(12.5f) -> Label(day, 12.5f, colors.soft, head)
+            }
+            if (withArc) {
+                Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp, bottom = 5.dp), contentAlignment = Alignment.BottomCenter) {
+                    arc(inner - 10f, (left - 7f).coerceIn(27f, 60f), GlanceModifier.fillMaxSize())
+                }
+            } else {
+                Spacer(GlanceModifier.defaultWeight())
+            }
+            BoxRow(
+                colors, rows.first(), rowHeight,
+                sun = nearest != null && model.rows.first().dueAtMillis == nearest,
+                titleLines = if (tall) 2 else 1,
+            )
+        }
+
+        else -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
+            val arcDp = if (chip != null) frame.line(12f) + 10f else 48f
+            val headDp = if (narrow) frame.line(26f) + arcDp else 44f
+            if (narrow) {
+                val head = GlanceModifier.padding(horizontal = 6.dp)
+                Phrase(frame, phrase, frame.widthDp - 28f, 26f, head)
+                if (chip != null) {
+                    Box(modifier = head.height(arcDp.dp)) { AlertChip(chip, frame.phraseSp(chip, frame.widthDp - 44f, 12f, minSp = 8f)) }
+                } else {
+                    arc(frame.widthDp - 24f, 42f, GlanceModifier.fillMaxWidth().height(48.dp).padding(bottom = 6.dp))
+                }
+            } else {
+                TodayHeader(frame, colors, phrase, day, chip, arc)
+            }
+            // On two columns a title needs its second line.
+            val rowDp = (if (large) deskTwoLineRowDp(frame.fontScale, ROW_TITLE_LARGE_SP, ROW_META_LARGE_SP) else deskTwoLineRowDp(frame.fontScale)) + if (narrow) frame.line(ROW_TITLE_SP) * 0.75f else 0f
+            val plan = deskRowPlan(frame.heightDp - 16f - headDp, rows.size, rowDp, frame.line(12.5f) + 7f)
+                // With large letters the row is a hair over the panel's height, and still whole.
+                .let { if (it.rows == 0) DeskRowPlan(1, more = false, spare = 0) else it }
+            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().shape(R.drawable.desk_panel_shape, AppTilePalette.Paper)) {
+                PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, rows.size - plan.rows), startDp = if (narrow) 7f else 12f, titleLines = if (narrow) 2 else 1)
+            }
+        }
+    }
+}
+
+/** "4 left today" and the day's arc in one line, 44dp tall. */
+@Composable
+private fun TodayHeader(
+    frame: DeskWidgetFrame,
+    colors: AppTileColors,
+    phrase: String,
+    day: String,
+    chip: String?,
+    arc: @Composable (Float, Float, GlanceModifier) -> Unit,
+) {
+    val inner = frame.widthDp - 28f
+    fun besidePhrase(room: Float, maxSp: Float) = room - boldTextWidth(phrase, frame.phraseSp(phrase, room, maxSp)) * frame.fontScale - 22f
+    // The phrase gives up its large letters before "2 overdue" goes missing.
+    val phraseMax = listOf(frame.sp(26f, 30f), 26f, 22f).let { sizes ->
+        sizes.firstOrNull { chip == null || frame.fits(chip, 9.5f, besidePhrase(inner - 8f, it)) } ?: sizes.last()
+    }
+    // "2 overdue" must be read, not guessed from a red ring: the arc gives way to it, down to nothing.
+    val arcWidth = listOf(112f, 72f, 0f).first { arcWidth ->
+        val room = inner - arcWidth - 8f
+        when {
+            arcWidth == 112f && frame.width != DeskWidgetWidth.Wide -> false
+            chip == null || arcWidth == 0f -> true
+            else -> frame.fits(chip, 11.5f, besidePhrase(room, phraseMax))
+        }
+    }
+    val textWidth = inner - arcWidth - 8f
+    val sp = frame.phraseSp(phrase, textWidth, phraseMax)
+    val rest = textWidth - boldTextWidth(phrase, sp) * frame.fontScale - 6f
+    Row(modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
+            // A word that does not fit whole is dropped, not cut.
+            val chipSp = chip?.let { frame.phraseSp(it, rest - 16f, 11.5f, minSp = 7f) }
+            when {
+                chip != null && chipSp != null && frame.fits(chip, chipSp, rest - 15f) -> {
+                    Spacer(GlanceModifier.width(6.dp))
+                    AlertChip(chip, chipSp)
+                }
+                chip == null && frame.fits(day, frame.sp(12.5f, 15.5f), rest) -> Label(day, frame.sp(12.5f, 15.5f), colors.soft, GlanceModifier.padding(start = 5.dp, top = 5.dp))
+            }
+        }
+        if (arcWidth > 0f) arc(arcWidth, 42f, GlanceModifier.width(arcWidth.dp).height(42.dp))
+    }
+}
+
+// ─── Next reminder ───────────────────────────────────────────────────────────
+
+@Composable
+private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
+    val context = LocalContext.current
+    val frame = rememberFrame()
+    val zone = TimeZone.currentSystemDefault()
+    val colors = AppTilePalette.Peach
+    val next = deskNextReminder(tasks, now, zone)
+    // The hands stand at the reminder's own time: the launcher redraws every half hour, too rarely for a hand
+    // that says "now" or a sector that says how long is left.
+    val dial = next?.let {
+        val at = Instant.fromEpochMilliseconds(it.dueAtMillis).toLocalDateTime(zone)
+        DeskDial.At(at.hour, at.minute)
+    } ?: DeskDial.Empty
+    val clock: @Composable (Float) -> Unit = { size -> Drawn(size, size, dial, GlanceModifier.size(size.dp)) { drawDeskDial(colors, dial, now) } }
+
+    if (next == null) {
+        NoReminder(frame, colors, clock)
         return
     }
+
+    val label = context.getString(R.string.desk_widget_reminder_short)
     val today = dayOf(now, zone)
     val dueDay = dayOf(next.dueAtMillis, zone)
     val dueToday = dueDay == today
     val time = timeLabel(context, next.dueAtMillis)
-    val dayLabel = when {
-        next.missed -> context.getString(R.string.desk_widget_missed)
-        dueToday -> null
-        dueDay == today + 1 -> context.getString(R.string.desk_widget_tomorrow)
-        else -> DateFormat.getMediumDateFormat(context).format(Date(next.dueAtMillis))
+    val title = next.task.item.text
+    val day = when (dueDay) {
+        today -> context.getString(R.string.desk_widget_word_today)
+        today + 1 -> context.getString(R.string.desk_widget_word_tomorrow)
+        else -> dayLabel(context, next.dueAtMillis)
     }
-    val dayColor = if (next.missed) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant
-    val done = toggleAction(context, next.task, DeskTileKind.NextReminder.name)
-    TileFrame(onClick = openChecklist(next.task.checklistId)) {
-        if (isCompact()) {
-            Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = time,
-                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (next.missed) GlanceTheme.colors.error else GlanceTheme.colors.onSurface),
-                )
-                Spacer(GlanceModifier.width(8.dp))
-                Text(
-                    text = next.task.item.text,
-                    maxLines = 1,
-                    style = TextStyle(fontSize = 14.sp, color = GlanceTheme.colors.onSurface),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                if (dueToday && LocalSize.current.width >= 250.dp) {
-                    Text(
-                        text = context.getString(R.string.desk_widget_done),
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.primary),
-                        modifier = GlanceModifier.padding(start = 8.dp).clickable(done),
-                    )
-                }
-            }
-            return@TileFrame
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
-            Text(
-                text = time,
-                style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurface),
-            )
-            if (dayLabel != null) {
-                Spacer(GlanceModifier.width(8.dp))
-                Text(text = dayLabel, maxLines = 1, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = dayColor))
-            }
-        }
-        next.task.item.repeatRule?.let { rule ->
-            Text(
-                text = context.getString(repeatLabel(rule)),
-                maxLines = 1,
-                style = TextStyle(fontSize = 13.sp, color = GlanceTheme.colors.onSurfaceVariant),
-            )
-        }
-        Text(
-            text = next.task.item.text,
-            maxLines = 2,
-            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurface),
-        )
-        next.task.item.note?.takeIf { it.isNotBlank() }?.let { note ->
-            Text(text = note, maxLines = 1, style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant))
-        }
-        if (dueToday) {
-            Spacer(GlanceModifier.defaultWeight())
-            OutlineButton(
-                text = context.getString(R.string.desk_widget_done),
-                contentColor = GlanceTheme.colors.primary,
-                onClick = done,
-                maxLines = 1,
-            )
-        }
+    val missed = context.getString(R.string.desk_widget_missed)
+    val open = openChecklist(next.task.checklistId)
+    val done = toggleAction(context, next.task, DeskTileKind.NextReminder)
+    val whenLine: @Composable (Float, Float) -> Unit = { sp, width ->
+        if (next.missed) AlertChip(missed, frame.phraseSp(missed, width - 16f, sp - 1f)) else Label(day, frame.phraseSp(day, width, sp), colors.soft)
     }
-}
+    // Low sizes have no line for it, and a time without its day would lie.
+    val notToday = if (next.missed) missed else day.takeIf { !dueToday }
+    val narrow = frame.width == DeskWidgetWidth.Narrow
 
-/** The whole tile opens Calendar (DESIGN_SPEC §3.5 — per-day targets need ≥ 48dp a day). */
-@Composable
-private fun WeekAheadTile(tasks: List<DeskTask>) {
-    val context = LocalContext.current
-    val counts = deskWeekCounts(tasks, System.currentTimeMillis(), TimeZone.currentSystemDefault())
-    val compact = isCompact()
-    TileFrame(onClick = openDestination(context, DeskWidgetIntents.Destination.Calendar)) {
-        if (!compact) Header(title = context.getString(R.string.desk_widget_title_week_ahead), status = null)
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().let { if (compact) it.fillMaxHeight() else it.defaultWeight() },
-            verticalAlignment = Alignment.CenterVertically,
+    when {
+        frame.height == DeskWidgetHeight.Line -> OneLine(
+            colors, open, frame,
+            phrase = if (narrow) listOfNotNull(if (next.missed) missed else day.takeIf { !dueToday }, time).joinToString(" ") else time,
+            middle = listOfNotNull(notToday, title).joinToString(" · "),
+            end = null,
         ) {
-            counts.forEachIndexed { offset, count ->
-                val day = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
-                Column(modifier = GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!compact) {
-                        Text(
-                            text = DateFormat.format("EEEEE", day).toString(),
-                            style = TextStyle(fontSize = 11.sp, color = GlanceTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
-                        )
-                    }
-                    val disc = if (compact) 22.dp else 28.dp
-                    Box(
-                        modifier = GlanceModifier
-                            .size(disc)
-                            .cornerRadius(disc / 2)
-                            .background(if (offset == 0) GlanceTheme.colors.primary else GlanceTheme.colors.widgetBackground),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = day.get(Calendar.DAY_OF_MONTH).toString(),
-                            style = TextStyle(
-                                fontSize = if (compact) 12.sp else 13.sp,
-                                color = if (offset == 0) GlanceTheme.colors.onPrimary else GlanceTheme.colors.onSurface,
-                                textAlign = TextAlign.Center,
-                            ),
-                        )
-                    }
-                    Text(
-                        text = "•".repeat(count.coerceAtMost(3)),
-                        style = TextStyle(fontSize = if (compact) 8.sp else 11.sp, color = GlanceTheme.colors.primary, textAlign = TextAlign.Center),
-                    )
-                }
+            if (dueToday) {
+                Spacer(GlanceModifier.width(8.dp))
+                DoneButton(colors, title, done, 34.dp)
             }
         }
-    }
-}
 
-@Composable
-private fun ProjectsTile(projects: List<WidgetProjectSummary>) {
-    val context = LocalContext.current
-    val title = context.getString(R.string.desk_widget_title_projects)
-    TileFrame(onClick = actionStartActivity<MainActivity>()) {
-        if (isCompact()) {
-            val top = projects.firstOrNull()
-            CompactLine(
-                title = title,
-                middle = top?.name ?: context.getString(R.string.desk_widget_no_projects),
-                end = top?.let { context.getString(R.string.desk_widget_open_count, it.openCount) },
-            )
-            return@TileFrame
-        }
-        Header(title = title, status = projects.size.takeIf { it > 0 }?.toString())
-        if (projects.isEmpty()) {
-            QuietLine(context.getString(R.string.desk_widget_no_projects))
-            return@TileFrame
-        }
-        val capacity = deskRowCapacity(LocalSize.current.height.value)
-        if (capacity == 0) {
-            QuietLine(projects.first().name, color = GlanceTheme.colors.onSurface)
-            return@TileFrame
-        }
-        projects.take(capacity).forEach { project ->
-            Row(
-                modifier = GlanceModifier.fillMaxWidth().height(ROW_HEIGHT).clickable(openChecklist(project.checklistId)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = project.name,
-                    maxLines = 1,
-                    style = TextStyle(fontSize = 14.sp, color = GlanceTheme.colors.onSurface),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                Text(
-                    text = context.getString(R.string.desk_widget_open_count, project.openCount),
-                    style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant),
-                )
-            }
-        }
-    }
-}
-
-/** Quick capture shows as an "Open in Gisti" tile for now (DESIGN_SPEC §5.4 projection note). */
-@Composable
-private fun QuickCaptureTile() {
-    val context = LocalContext.current
-    TileFrame(onClick = actionStartActivity<MainActivity>()) {
-        if (isCompact()) {
-            CompactLine(
-                title = context.getString(R.string.desk_widget_new_checklist_from),
-                middle = null,
-                end = context.getString(R.string.desk_widget_open_in_gisti),
-                endColor = GlanceTheme.colors.primary,
-            )
-            return@TileFrame
-        }
-        Header(title = context.getString(R.string.desk_widget_new_checklist_from), status = null)
-        Box(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .defaultWeight()
-                .cornerRadius(12.dp)
-                .background(GlanceTheme.colors.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = context.getString(R.string.desk_widget_open_in_gisti),
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSecondaryContainer),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChecklistTile(list: ChecklistWidgetData) {
-    val context = LocalContext.current
-    val pending = list.items.filterNot { it.checked }
-    val doneText = if (list.items.isEmpty()) {
-        context.getString(R.string.widget_no_items)
-    } else {
-        context.getString(R.string.desk_widget_all_done, list.items.size)
-    }
-    TileFrame(onClick = openChecklist(list.checklistId)) {
-        val capacity = deskRowCapacity(LocalSize.current.height.value)
-        if (isCompact()) {
-            CompactLine(title = list.name, middle = pending.firstOrNull()?.text ?: doneText, end = list.progressText)
-            return@TileFrame
-        }
-        Header(title = list.name, status = list.progressText)
-        when {
-            pending.isEmpty() -> QuietLine(doneText)
-            capacity == 0 -> QuietLine(pending.first().text, color = GlanceTheme.colors.onSurface)
-            else -> pending.take(capacity).forEach { item ->
-                TaskRow(
-                    task = DeskTask(item = item, checklistId = list.checklistId, listTitle = list.name),
-                    surfaceKind = DeskTileKind.Checklist.name,
-                    meta = null,
-                    fillId = list.fillId,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProgressTile(list: ChecklistWidgetData, trackColor: ColorProvider) {
-    val progress = if (list.totalCount == 0) 0f else list.checkedCount.toFloat() / list.totalCount
-    TileFrame(onClick = openChecklist(list.checklistId)) {
-        if (isCompact()) {
+        frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 14.dp, top = 5.dp, centered = true) {
+            val wide = frame.width == DeskWidgetWidth.Wide
+            val things = listOfNotNull("dial".takeIf { wide || (!narrow && !dueToday) }, "done".takeIf { !narrow && dueToday })
+            val textWidth = frame.widthDp - 28f - things.size * 56f
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = list.name,
-                    maxLines = 1,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurfaceVariant),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-                Text(text = list.progressText, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurface))
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    // Three lines where the letters allow it, else the day and the title share one.
+                    val three = notToday != null && frame.fontScale <= 1.05f
+                    Label(if (three) title else listOfNotNull(notToday, title).joinToString(" · "), 13f, colors.soft)
+                    Phrase(frame, time, textWidth, if (three) 19f else 23f)
+                    if (three) whenLine(12f, textWidth)
+                }
+                if ("dial" in things) clock(48f)
+                if ("done" in things) {
+                    Spacer(GlanceModifier.width(8.dp))
+                    DoneButton(colors, title, done, 48.dp)
+                }
             }
-            Spacer(GlanceModifier.height(4.dp))
-            Bar(progress = progress, trackColor = trackColor)
-            return@TileFrame
         }
-        Header(title = list.name, status = list.progressText)
-        list.fillName?.let { QuietLine(it) }
-        Spacer(GlanceModifier.defaultWeight())
-        Bar(progress = progress, trackColor = trackColor)
+
+        frame.height == DeskWidgetHeight.Short -> Field(colors, open, horizontal = 14.dp, top = 8.dp, centered = true) {
+            Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    val textWidth = frame.widthDp - 28f - if (narrow) 0f else 116f
+                    Phrase(frame, time, textWidth, 27f)
+                    whenLine(13f, textWidth)
+                    Label(title, 14f, AppTilePalette.Ink, maxLines = if (frame.fontScale > 1.1f) 1 else 2)
+                }
+                if (!narrow) {
+                    clock(52f)
+                    if (dueToday) {
+                        Spacer(GlanceModifier.width(10.dp))
+                        DoneButton(colors, title, done, 48.dp)
+                    }
+                }
+            }
+        }
+
+        narrow -> Field(colors, open, horizontal = 14.dp, top = 10.dp, bottom = 12.dp) {
+            // Counted with every line's font padding, which the last line can lose without losing a letter.
+            val used = 11f + frame.line(frame.phraseSp(time, frame.widthDp - 28f, 29f)) + frame.line(13f) + frame.line(14f) * 2 + 44f
+            val tall = frame.height > DeskWidgetHeight.Tall
+            if (used + frame.line(13f) <= frame.heightDp) Label(label, 13f, colors.soft)
+            Phrase(frame, time, frame.widthDp - 28f, 29f)
+            whenLine(13f, frame.widthDp - 28f)
+            Label(title, 14f, AppTilePalette.Ink, GlanceModifier.padding(top = 3.dp), maxLines = if (tall) 4 else if (used <= frame.heightDp) 2 else 1)
+            Spacer(GlanceModifier.defaultWeight())
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                clock(42f)
+                Spacer(GlanceModifier.defaultWeight())
+                if (dueToday) DoneButton(colors, title, done, 44.dp)
+            }
+        }
+
+        else -> Field(colors, open, horizontal = 15.dp, top = 12.dp, bottom = 14.dp) {
+            val tall = frame.height > DeskWidgetHeight.Tall
+            val dialSize = if (tall) 72f else 56f
+            Row(modifier = GlanceModifier.fillMaxSize()) {
+                Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+                    val textWidth = frame.widthDp - 38f - dialSize
+                    Label(label, frame.phraseSp(label, textWidth, frame.sp(14f, 16f)), colors.soft)
+                    Phrase(frame, time, textWidth, if (tall) 38f else frame.sp(31f, 35f))
+                    whenLine(frame.sp(13.5f, 15.5f), textWidth)
+                    val rule = next.task.item.repeatRule
+                    if (rule != null && tall) Label(context.getString(repeatLabel(rule)), 13f, colors.soft)
+                    Spacer(GlanceModifier.defaultWeight())
+                    Label(title, if (tall) frame.sp(17f, 19f) else frame.sp(14f, 17f), AppTilePalette.Ink, maxLines = if (tall) 3 else 2, weight = FontWeight.Bold)
+                    val note = next.task.item.note?.takeIf { it.isNotBlank() }
+                    if (note != null && tall) Label(note, 13f, colors.soft, maxLines = 2)
+                }
+                Column(modifier = GlanceModifier.fillMaxHeight().padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                    clock(dialSize)
+                    Spacer(GlanceModifier.defaultWeight())
+                    if (dueToday) DoneButton(colors, title, done, 48.dp)
+                }
+            }
+        }
     }
 }
 
-// ─── Messages ────────────────────────────────────────────────────────────────
-
-/** Loading opens the app; Removed / Choose a list open the list picker (ReconfigureAction). */
 @Composable
-fun DeskMessageContent(message: DeskMessage) {
+private fun NoReminder(frame: DeskWidgetFrame, colors: AppTileColors, clock: @Composable (Float) -> Unit) {
     val context = LocalContext.current
-    val action = if (message == DeskMessage.Loading) actionStartActivity<MainActivity>() else actionRunCallback<ReconfigureAction>()
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(16.dp)
-            .background(GlanceTheme.colors.widgetBackground)
-            .padding(horizontal = PAD_H, vertical = PAD_V_COMPACT)
-            .clickable(action),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val (title, cta) = when (message) {
-            DeskMessage.Loading -> context.getString(R.string.widget_loading) to null
-            DeskMessage.Removed ->
-                context.getString(R.string.desk_widget_removed) to context.getString(R.string.desk_widget_choose_another)
-            DeskMessage.ChooseList -> context.getString(R.string.desk_widget_choose_list) to null
+    val label = context.getString(R.string.desk_widget_reminder_short)
+    val nothing = context.getString(R.string.desk_widget_nothing_coming)
+    when (frame.height) {
+        DeskWidgetHeight.Line -> OneLine(colors, openApp(), frame, nothing, null, null)
+        DeskWidgetHeight.Low, DeskWidgetHeight.Short -> Field(colors, openApp(), horizontal = 14.dp, top = 6.dp, centered = true) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val textWidth = frame.widthDp - 28f - if (frame.width != DeskWidgetWidth.Narrow) 56f else 0f
+                Column(modifier = GlanceModifier.defaultWeight().padding(end = if (frame.width != DeskWidgetWidth.Narrow) 8.dp else 0.dp)) {
+                    Label(label, frame.phraseSp(label, textWidth, 13f), colors.soft)
+                    Label(nothing, frame.wordsSp(nothing, textWidth - 2f, 14f), AppTilePalette.Ink, maxLines = if (frame.height == DeskWidgetHeight.Low) 2 else 3, weight = FontWeight.Bold)
+                }
+                if (frame.width != DeskWidgetWidth.Narrow) clock(48f)
+            }
         }
-        Text(
-            text = title,
-            maxLines = 2,
-            style = TextStyle(fontSize = 14.sp, color = GlanceTheme.colors.onSurface, textAlign = TextAlign.Center),
-        )
-        if (cta != null) {
-            Text(
-                text = cta,
-                maxLines = 1,
-                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.primary),
-            )
+        else -> Field(colors, openApp(), horizontal = 14.dp, top = 12.dp, bottom = 14.dp) {
+            Label(label, frame.phraseSp(label, frame.widthDp - 28f, 14f), colors.soft)
+            Label(nothing, frame.wordsSp(nothing, frame.widthDp - 30f, 17f), AppTilePalette.Ink, maxLines = 3, weight = FontWeight.Bold)
+            Spacer(GlanceModifier.defaultWeight())
+            clock(52f)
         }
     }
 }
-
-// ─── Pieces ──────────────────────────────────────────────────────────────────
-
-@Composable
-private fun Header(title: String, status: String?, statusColor: ColorProvider? = null) {
-    Row(modifier = GlanceModifier.fillMaxWidth().height(HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            maxLines = 1,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurfaceVariant),
-            modifier = GlanceModifier.defaultWeight(),
-        )
-        if (status != null) {
-            Text(
-                text = status,
-                maxLines = 1,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = statusColor ?: GlanceTheme.colors.onSurface),
-            )
-        }
-    }
-}
-
-/** A one-line tile: quiet title · body text · status. */
-@Composable
-private fun CompactLine(title: String, middle: String?, end: String?, endColor: ColorProvider? = null) {
-    Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            maxLines = 1,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = GlanceTheme.colors.onSurfaceVariant),
-        )
-        Spacer(GlanceModifier.width(8.dp))
-        Text(
-            text = middle.orEmpty(),
-            maxLines = 1,
-            style = TextStyle(fontSize = 14.sp, color = GlanceTheme.colors.onSurface),
-            modifier = GlanceModifier.defaultWeight(),
-        )
-        if (end != null) {
-            Spacer(GlanceModifier.width(8.dp))
-            Text(
-                text = end,
-                maxLines = 1,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = endColor ?: GlanceTheme.colors.onSurface),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TaskRow(task: DeskTask, surfaceKind: String, meta: String?, fillId: Long? = null) {
-    val context = LocalContext.current
-    Row(
-        modifier = GlanceModifier.fillMaxWidth().height(ROW_HEIGHT).clickable(openChecklist(task.checklistId)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Left: the checkbox is the only tick target; the rest of the row opens the list.
-        Box(
-            modifier = GlanceModifier
-                .fillMaxHeight()
-                .width(40.dp)
-                .clickable(toggleAction(context, task, surfaceKind, fillId)),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Image(
-                provider = ImageProvider(if (task.item.checked) R.drawable.ic_checkbox_checked else R.drawable.ic_checkbox_unchecked),
-                contentDescription = context.getString(if (task.item.checked) R.string.widget_checked else R.string.widget_unchecked),
-                modifier = GlanceModifier.size(24.dp),
-                colorFilter = ColorFilter.tint(if (task.item.checked) GlanceTheme.colors.primary else GlanceTheme.colors.outline),
-            )
-        }
-        Text(
-            text = task.item.text,
-            maxLines = 1,
-            style = TextStyle(fontSize = 14.sp, color = GlanceTheme.colors.onSurface),
-            modifier = GlanceModifier.defaultWeight(),
-        )
-        if (meta != null) {
-            Text(text = meta, style = TextStyle(fontSize = 12.sp, color = GlanceTheme.colors.onSurfaceVariant))
-        }
-    }
-}
-
-@Composable
-private fun QuietLine(text: String, color: ColorProvider? = null) {
-    Text(
-        text = text,
-        maxLines = 2,
-        style = TextStyle(fontSize = 13.sp, color = color ?: GlanceTheme.colors.onSurfaceVariant),
-        modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
-    )
-}
-
-@Composable
-private fun Bar(progress: Float, trackColor: ColorProvider) {
-    LinearProgressIndicator(
-        progress = progress.coerceIn(0f, 1f),
-        modifier = GlanceModifier.fillMaxWidth().height(4.dp),
-        color = GlanceTheme.colors.primary,
-        backgroundColor = trackColor,
-    )
-}
-
-// ─── Actions & formatting ────────────────────────────────────────────────────
-
-private fun openChecklist(checklistId: Long): Action =
-    actionRunCallback<OpenChecklistAction>(actionParametersOf(OpenChecklistAction.CHECKLIST_ID_KEY to checklistId))
-
-private fun openDestination(context: Context, destination: DeskWidgetIntents.Destination): Action =
-    actionStartActivity(DeskWidgetIntents.open(context, destination))
-
-/**
- * A tick through [ToggleItemActivity] (the launcher's only safe tick path), addressed by the item's id
- * only — a stale row must hit nothing rather than the item that now sits at its index.
- * [fillId] `null` = the list's default fill.
- */
-private fun toggleAction(context: Context, task: DeskTask, surfaceKind: String, fillId: Long? = null): Action =
-    actionStartActivity(
-        Intent(context, ToggleItemActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            putExtra(ToggleItemActivity.EXTRA_CHECKLIST_ID, task.checklistId)
-            putExtra(ToggleItemActivity.EXTRA_FILL_ID, fillId ?: -1L)
-            putExtra(ToggleItemActivity.EXTRA_ITEM_ID, task.item.id)
-            putExtra(ToggleItemActivity.EXTRA_SURFACE_KIND, surfaceKind)
-        },
-    )
-
-private fun timeLabel(context: Context, millis: Long): String = DateFormat.getTimeFormat(context).format(Date(millis))
 
 /** "↻ Daily" … — the rule's cadence (an interval > 1 or a weekday set shows as its base cadence). */
 private fun repeatLabel(rule: ReminderRepeatRule): Int = when (rule.type) {
@@ -621,4 +449,39 @@ private fun repeatLabel(rule: ReminderRepeatRule): Int = when (rule.type) {
     RepeatType.WEEKLY -> R.string.desk_widget_repeat_weekly
     RepeatType.MONTHLY -> R.string.desk_widget_repeat_monthly
     RepeatType.YEARLY -> R.string.desk_widget_repeat_yearly
+}
+
+// ─── Messages ────────────────────────────────────────────────────────────────
+
+/** Loading opens the app; Removed / Choose a list open the list picker (ReconfigureAction). */
+@Composable
+fun DeskMessageContent(message: DeskMessage, kind: DeskTileKind) {
+    val context = LocalContext.current
+    val frame = rememberFrame()
+    val colors = if (message == DeskMessage.Loading) colorsOf(kind) else AppTilePalette.Graphite
+    val action = if (message == DeskMessage.Loading) openApp() else actionRunCallback<ReconfigureAction>()
+    val (title, button) = when (message) {
+        DeskMessage.Loading -> context.getString(R.string.widget_loading) to null
+        DeskMessage.Removed -> context.getString(R.string.desk_widget_removed) to context.getString(R.string.desk_widget_choose_another)
+        DeskMessage.ChooseList -> null to context.getString(R.string.desk_widget_choose_list)
+    }
+    val line = frame.height == DeskWidgetHeight.Line
+    Field(colors, action, horizontal = 10.dp, top = if (line) 2.dp else 6.dp, centered = true) {
+        // One line has room for one thing: what to do about it.
+        if (title != null && !(line && button != null)) {
+            Label(
+                text = title,
+                sp = if (frame.height <= DeskWidgetHeight.Low) frame.phraseSp(title, frame.widthDp - 22f, 13f) else frame.wordsSp(title, frame.widthDp - 24f, 15f),
+                color = if (button == null) colors.soft else AppTilePalette.Ink,
+                modifier = GlanceModifier.fillMaxWidth(),
+                weight = FontWeight.Bold,
+                maxLines = if (frame.height <= DeskWidgetHeight.Low) 1 else 2,
+                align = TextAlign.Center,
+            )
+        }
+        if (button != null) {
+            val gap = if (title == null || line) 0.dp else if (frame.height == DeskWidgetHeight.Low) 4.dp else 8.dp
+            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = gap), contentAlignment = Alignment.Center) { Pill(frame, colors, button) }
+        }
+    }
 }

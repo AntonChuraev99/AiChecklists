@@ -31,7 +31,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.isAppLocaleOverri
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.reapplyAppLocaleNow
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.reassertAppLocale
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsUtm
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
@@ -53,7 +55,6 @@ import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
-import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
@@ -177,7 +178,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        // Desk launcher widgets follow in-app edits and the "Match wallpaper" setting. Started from the
+        // Desk launcher widgets follow in-app edits. Started from the
         // first foreground only (idempotent per process), never from a background wake.
         startDeskWidgetSync()
 
@@ -365,18 +366,22 @@ class MainActivity : ComponentActivity() {
         when (destination) {
             DeskWidgetIntents.Destination.Today -> appNavigator.navigateToToday()
             DeskWidgetIntents.Destination.Calendar -> appNavigator.navigateToCalendar()
+            DeskWidgetIntents.Destination.CapturePhoto -> openCapture(AnalyzeInputKind.PHOTO)
+            DeskWidgetIntents.Destination.CapturePdf -> openCapture(AnalyzeInputKind.PDF)
+            DeskWidgetIntents.Destination.CaptureLink -> openCapture(AnalyzeInputKind.WEB_LINK)
         }
         runCatching {
             analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
         }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
     }
 
+    private fun openCapture(kind: AnalyzeInputKind) = appNavigator.navigateToAnalyzeWithInput(kind, AiEntrySource.DESK_CAPTURE)
+
     /** getOrNull: the widget bindings live in androidAppModule; a test Application may not load it. */
     private fun startDeskWidgetSync() {
         val koin = GlobalContext.getOrNull() ?: return
         val repository: WidgetRepository = koin.getOrNull() ?: return
-        val prefs: DeskPrefsRepository = koin.getOrNull() ?: return
-        DeskWidgetSync.start(applicationContext, repository, prefs, logger)
+        DeskWidgetSync.start(applicationContext, repository, logger)
     }
 
     private fun flushPendingWidgetTicks() {

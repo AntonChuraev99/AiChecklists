@@ -5,12 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
-import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
@@ -24,12 +21,10 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
-import com.antonchuraev.homesearchchecklist.widget.ui.GistiGlanceColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -41,28 +36,25 @@ import org.koin.core.context.GlobalContext
  * provider and its recipe ([DeskExportSpec]) from its own Glance state under [SPEC_KEY] — a copy of
  * the desk tile, not a link to it, so removing the tile never breaks a placed widget.
  *
- * Colour: "Match wallpaper" on and API 31+ → dynamic palette, else the warm [GistiGlanceColors]; every
- * bar's track goes through [GistiGlanceColors.trackRole]. A change of the setting reaches widgets
- * through [refreshAllDeskWidgets] (called by [DeskWidgetSync]) and, while a session is live, through
- * the flow collected below.
+ * Colour: the Home tiles' own constants (`AppTilePalette`, R6), the same in light and dark and with any
+ * wallpaper (owner decision 2026-12-21). The "Match wallpaper" setting stays stored but colours nothing here.
  */
 class DeskGlanceWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(RESPONSIVE_SIZES)
+    override val sizeMode: SizeMode = SizeMode.Responsive(DESK_WIDGET_SIZES)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val koin = GlobalContext.getOrNull()
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val providerKind = DeskWidgetKinds.kindOf(context, appWidgetId)
         if (koin == null) {
-            provideContent { GlanceTheme(colors = GistiGlanceColors.warm) { DeskMessageContent(DeskMessage.Loading) } }
+            provideContent { DeskMessageContent(DeskMessage.Loading, providerKind ?: DeskTileKind.Checklist) }
             return
         }
         val repository: WidgetRepository = koin.get()
         val stateManager: WidgetStateManager = koin.get()
-        val prefs: DeskPrefsRepository = koin.get()
         val logger: AppLogger? = koin.getOrNull()
 
         val storedRaw = getAppWidgetState<Preferences>(context, id)[SPEC_KEY]
@@ -90,7 +82,6 @@ class DeskGlanceWidget : GlanceAppWidget() {
             val stored = DeskWidgetSpecCodec.decode(currentState(SPEC_KEY)) ?: fallbackSpec
             val spec = effectiveDeskSpec(stored, providerKind)
             val kind = spec?.kind ?: providerKind ?: DeskTileKind.Checklist
-            val matchWallpaper by remember { prefs.glanceMatchWallpaper }.collectAsState(initial = true)
             val target by remember(spec) {
                 flow { emit(resolveDeskWidgetTarget(spec, repository)) }
             }.collectAsState(initial = null)
@@ -103,14 +94,7 @@ class DeskGlanceWidget : GlanceAppWidget() {
                 if (removedReason != null) logger?.warning(TAG, "desk widget $appWidgetId shows Removed: $removedReason")
             }
 
-            GlanceTheme(colors = GistiGlanceColors.select(matchWallpaper)) {
-                DeskWidgetContent(
-                    kind = kind,
-                    target = target,
-                    data = data,
-                    trackColor = GistiGlanceColors.trackColor(GistiGlanceColors.trackRole(matchWallpaper)),
-                )
-            }
+            DeskWidgetContent(kind = kind, target = target, data = data)
         }
     }
 
@@ -145,20 +129,6 @@ class DeskGlanceWidget : GlanceAppWidget() {
          * [AndroidDeskWidgetPinner.MAX_WAIT_MILLIS]); it is dropped, never adopted.
          */
         const val PENDING_PIN_MAX_AGE_MILLIS: Long = AndroidDeskWidgetPinner.MAX_WAIT_MILLIS + 60_000L
-
-        /**
-         * DESIGN_SPEC §5.4 breakpoints — Small ≥ 110×40 · Square ≥ 110×110 · Wide ≥ 250×40 ·
-         * Large ≥ 250×110 — plus two taller Large buckets so list widgets get more rows when the
-         * user stretches them.
-         */
-        val RESPONSIVE_SIZES: Set<DpSize> = setOf(
-            DpSize(110.dp, 40.dp),
-            DpSize(110.dp, 110.dp),
-            DpSize(250.dp, 40.dp),
-            DpSize(250.dp, 110.dp),
-            DpSize(250.dp, 180.dp),
-            DpSize(250.dp, 250.dp),
-        )
     }
 }
 
@@ -227,26 +197,13 @@ class DeskGlancePreviewWidget(private val spec: DeskExportSpec) : GlanceAppWidge
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val koin = GlobalContext.getOrNull()
         val repository: WidgetRepository? = koin?.getOrNull()
-        val prefs: DeskPrefsRepository? = koin?.getOrNull()
         val logger: AppLogger? = koin?.getOrNull()
-        val matchWallpaper = runCatching { prefs?.glanceMatchWallpaper?.first() }
-            .logDeskFailure(logger, "pin preview: Match wallpaper read failed, using dynamic", asError = false)
-            .getOrNull() ?: true
         val target = repository?.let { resolveDeskWidgetTarget(spec, it) }
         val data = repository?.let { repo ->
             runCatching { repo.observeDeskWidgetData(spec.kind, target).first() }
                 .logDeskFailure(logger, "pin preview: data load failed")
                 .getOrNull()
         }
-        provideContent {
-            GlanceTheme(colors = GistiGlanceColors.select(matchWallpaper)) {
-                DeskWidgetContent(
-                    kind = spec.kind,
-                    target = target,
-                    data = data,
-                    trackColor = GistiGlanceColors.trackColor(GistiGlanceColors.trackRole(matchWallpaper)),
-                )
-            }
-        }
+        provideContent { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
     }
 }

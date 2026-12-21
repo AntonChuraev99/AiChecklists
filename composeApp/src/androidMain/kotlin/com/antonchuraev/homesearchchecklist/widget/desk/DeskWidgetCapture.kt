@@ -1,0 +1,175 @@
+package com.antonchuraev.homesearchchecklist.widget.desk
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.action.Action
+import androidx.glance.action.clickable
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import com.antonchuraev.aichecklists.R
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskSnapshot
+
+/** One way into a new checklist: its name, its icon where the thing itself is too small, and its own screen. */
+private class CaptureThing(val name: String, val icon: Int, val color: Color, val text: Color, val open: Action)
+
+/** A snapshot, a sheet and a link: three ways into a new checklist, each opens its own. */
+@Composable
+internal fun QuickCaptureTile() {
+    val context = LocalContext.current
+    val frame = rememberFrame()
+    val colors = AppTilePalette.Graphite
+    val title = context.getString(R.string.desk_widget_new_checklist_from)
+    val photo = CaptureThing(
+        context.getString(R.string.desk_widget_photo), R.drawable.ic_desk_camera, AppTilePalette.Paper, colors.onPaper,
+        openDestination(context, DeskWidgetIntents.Destination.CapturePhoto),
+    )
+    val pdf = CaptureThing(
+        context.getString(R.string.desk_widget_pdf), R.drawable.ic_desk_sheet, AppTilePalette.Pink.mark, AppTilePalette.Pink.onPaper,
+        openDestination(context, DeskWidgetIntents.Destination.CapturePdf),
+    )
+    val link = CaptureThing(
+        context.getString(R.string.desk_widget_link), R.drawable.ic_desk_link, AppTilePalette.Green.mark, AppTilePalette.Green.onPaper,
+        openDestination(context, DeskWidgetIntents.Destination.CaptureLink),
+    )
+    val narrow = frame.width == DeskWidgetWidth.Narrow
+    val low = frame.height == DeskWidgetHeight.Low
+
+    when {
+        // Too low for the things themselves: three round buttons with their icons.
+        frame.height == DeskWidgetHeight.Line || (narrow && low) ->
+            Field(colors, openApp(), horizontal = if (narrow) 8.dp else 12.dp, top = 2.dp, centered = true) {
+                if (low) Label(title, frame.phraseSp(title, frame.widthDp - 26f, 12.5f, minSp = 9f), colors.soft, GlanceModifier.padding(start = 5.dp, bottom = 3.dp))
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!narrow) Label(title, frame.phraseSp(title, frame.widthDp - 150f, 14f, minSp = 8f), AppTilePalette.Ink, GlanceModifier.defaultWeight(), FontWeight.Bold)
+                    listOf(photo, pdf, link).forEachIndexed { i, thing ->
+                        if (i > 0) Spacer(GlanceModifier.width(4.dp))
+                        Box(
+                            modifier = (if (narrow) GlanceModifier.defaultWeight() else GlanceModifier.width(if (low) 44.dp else 38.dp))
+                                .height(if (low) 36.dp else 34.dp)
+                                .shape(R.drawable.desk_round_shape, thing.color)
+                                .clickable(thing.open),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(ImageProvider(thing.icon), thing.name, GlanceModifier.size(20.dp), colorFilter = ColorFilter.tint(thing.text.glance()))
+                        }
+                    }
+                }
+            }
+
+        narrow -> Field(colors, openApp(), horizontal = 8.dp, top = 9.dp, centered = true) {
+            val titleSp = frame.phraseSp(title, frame.widthDp - 26f, 12.5f, minSp = 8f)
+            Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp))
+            val h = (frame.heightDp - 23f - frame.line(titleSp)).coerceAtMost(220f)
+            val w = frame.widthDp - 16f
+            val side = w * 0.48f - 3f
+            if (frame.height >= DeskWidgetHeight.Tall) {
+                // The snapshot across, the sheet and the link under it: side by side they would be slivers.
+                val top = (h - 6f) * 0.5f
+                val foot = h - 6f - top
+                val round = minOf(foot, side)
+                Snapshot(photo, frame, w, top)
+                Spacer(GlanceModifier.height(6.dp))
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Sheet(pdf, frame, w - round - 6f, foot)
+                    Spacer(GlanceModifier.defaultWeight())
+                    ChainLink(link, frame, round)
+                }
+            } else Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Snapshot(photo, frame, w * 0.52f - 3f, h)
+                Spacer(GlanceModifier.defaultWeight())
+                Column {
+                        // Two things in 70dp: a pill each, drawn they would be stamps.
+                        listOf(pdf, link).forEachIndexed { i, thing ->
+                            if (i > 0) Spacer(GlanceModifier.height(5.dp))
+                            Box(
+                                modifier = GlanceModifier.width(side.dp).height(((h - 5f) / 2).dp).shape(R.drawable.desk_round_shape, thing.color).clickable(thing.open),
+                                contentAlignment = Alignment.Center,
+                            ) { ThingLabel(frame, thing, side - 10f) }
+                        }
+                }
+            }
+        }
+
+        else -> Field(colors, openApp(), horizontal = 9.dp, top = 8.dp, centered = true) {
+            val besideDp = 62f
+            val beside = low && frame.width == DeskWidgetWidth.Wide && title.split(" ", "-").all { frame.fits(it, 12.5f, besideDp - 9f) }
+            val h = if (low) frame.heightDp - 16f else (frame.heightDp - 22f - frame.line(14f)).coerceAtMost(if (frame.width == DeskWidgetWidth.Wide) 160f else 130f)
+            if (!low) Label(title, 14f, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val room = frame.widthDp - 30f - if (beside) besideDp else 0f
+                val round = minOf(h, room * 0.32f)
+                val sheet = (room - round) * 0.42f
+                if (beside) Label(title, 12.5f, AppTilePalette.Ink, GlanceModifier.width(besideDp.dp).padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
+                Snapshot(photo, frame, room - round - sheet, h)
+                Spacer(GlanceModifier.defaultWeight())
+                Sheet(pdf, frame, sheet, h)
+                Spacer(GlanceModifier.defaultWeight())
+                ChainLink(link, frame, round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThingLabel(frame: DeskWidgetFrame, thing: CaptureThing, widthDp: Float) =
+    Label(thing.name, frame.phraseSp(thing.name, widthDp, 13.5f, minSp = 8f), thing.text, weight = FontWeight.Bold)
+
+/** What a thing leaves at its foot for its name. */
+private fun DeskWidgetFrame.stripDp(): Float = line(13.5f) + 2f
+
+@Composable
+private fun Snapshot(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float) {
+    val strip = frame.stripDp()
+    Thing(thing, frame, widthDp, heightDp, strip) { drawDeskSnapshot(labelHeight = strip.dp) }
+}
+
+@Composable
+private fun Sheet(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float) =
+    Thing(thing, frame, widthDp, heightDp, frame.stripDp() + 2f) { drawDeskSheet() }
+
+@Composable
+private fun Thing(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float, stripDp: Float, draw: DrawScope.() -> Unit) {
+    Box(modifier = GlanceModifier.width(widthDp.dp).height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
+        Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, draw)
+        Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), contentAlignment = Alignment.Center) {
+            ThingLabel(frame, thing, widthDp - 8f)
+        }
+    }
+}
+
+@Composable
+private fun ChainLink(thing: CaptureThing, frame: DeskWidgetFrame, sizeDp: Float) {
+    Column(
+        modifier = GlanceModifier.size(sizeDp.dp).shape(R.drawable.desk_round_shape, thing.color).clickable(thing.open),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(thing.icon),
+            contentDescription = null,
+            modifier = GlanceModifier.size(if (sizeDp >= 50f) 20.dp else 15.dp),
+            colorFilter = ColorFilter.tint(thing.text.glance()),
+        )
+        ThingLabel(frame, thing, sizeDp - 10f)
+    }
+}

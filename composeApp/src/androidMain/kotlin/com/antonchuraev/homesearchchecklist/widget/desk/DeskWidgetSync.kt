@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Pushes changes made INSIDE the app to the placed desk widgets — the export sheet promises "updates
- * when your lists change" (DESIGN_SPEC §5.4) — and re-colours them when "Match wallpaper" flips
- * (FEATURE_SPEC §10: a change of the setting triggers `updateAll`).
+ * when your lists change" (DESIGN_SPEC §5.4). Their colours are constant (R6), so no setting re-colours them.
  *
  * Started once per process from the first foreground (`MainActivity`), never from a background wake:
  * a widget refresh builds WorkManager (see `GistiAndroidApplication.workManagerConfiguration`), which
@@ -38,17 +36,15 @@ object DeskWidgetSync {
     private const val SETTLE_MILLIS = 1_500L
 
     @OptIn(FlowPreview::class)
-    fun start(context: Context, repository: WidgetRepository, prefs: DeskPrefsRepository, logger: AppLogger?) {
+    fun start(context: Context, repository: WidgetRepository, logger: AppLogger?) {
         if (!started.compareAndSet(false, true)) return
         val appContext = context.applicationContext
 
-        val dataChanges = merge(
+        merge(
             repository.observeDeskTasks().map { it.hashCode() }.distinctUntilChanged().drop(1),
             repository.observeProjectSummaries().map { it.hashCode() }.distinctUntilChanged().drop(1),
-        ).debounce(SETTLE_MILLIS)
-        val colourChanges = prefs.glanceMatchWallpaper.distinctUntilChanged().drop(1).map { it.hashCode() }
-
-        merge(dataChanges, colourChanges)
+        )
+            .debounce(SETTLE_MILLIS)
             .onEach {
                 val placed = runCatching {
                     GlanceAppWidgetManager(appContext).getGlanceIds(DeskGlanceWidget::class.java)
