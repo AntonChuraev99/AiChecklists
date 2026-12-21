@@ -111,7 +111,8 @@ private fun TodaySquare(ui: TodayUi, env: DeskTileEnv) {
         FitColumn(Modifier.weight(1f).openDay(ui, env).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
             TodayHead(ui, Modifier.fitPriority(FitPriority.Header))
             DeskPhrase(ui.phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp), min = SquarePhraseMin, maxLines = 2)
-            if (ui.data.showFirstRunHint) {
+            // One task is all this size draws; with more of them the hint is not what the room is for.
+            if (ui.data.showFirstRunHint && ui.pending.size + ui.beyond == 1) {
                 DeskCaption(stringResource(Res.string.desk_today_first_hint), Colors, Modifier.fitPriority(FitPriority.Hint), size = 13f, maxLines = 2)
             }
             TodayArc(ui, env, Modifier.fitFill(minHeight = 44.dp, priority = FitPriority.Row), height = 62.dp)
@@ -157,6 +158,8 @@ private fun TodayPanel(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) {
             count = pending.size + extras,
             hiddenBeyond = ui.beyond,
             optionalTail = extras,
+            // The hint stands under the open rows, but goes before a struck one does.
+            yieldsFirst = if (hint > 0) pending.size else -1,
             modifier = modifier.clip(AppDeskShapes.Inset).background(AppTilePalette.Paper),
             overflow = {},
             rule = PanelRow,

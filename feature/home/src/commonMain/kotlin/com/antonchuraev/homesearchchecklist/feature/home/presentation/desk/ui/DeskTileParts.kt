@@ -753,6 +753,9 @@ internal data class DeskRowFit(val drawn: List<Int>, val overflowLine: Boolean, 
  * line: "4 more projects" over zero projects (a one-row-tall tile at 1.3×, owner's device) says less
  * than one project row, and the tile header already carries the count ("Projects 4", "1/3"). So when
  * the line leaves no row, the rows that fit alone are shown and the line goes.
+ *
+ * [yieldsFirst] is the optional row that goes before any other: it is drawn, at its own place, only when
+ * every other row is.
  */
 internal fun deskFitRows(
     rowHeights: List<Int>,
@@ -761,6 +764,7 @@ internal fun deskFitRows(
     overflowHeight: Int,
     optionalTail: Int = 0,
     compactHeights: List<Int>? = null,
+    yieldsFirst: Int = -1,
 ): DeskRowFit {
     val required = (rowHeights.size - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
     val requiredHeight = rowHeights.take(required).sum()
@@ -768,10 +772,13 @@ internal fun deskFitRows(
         var used = requiredHeight
         val drawn = (0 until required).toMutableList()
         for (k in required until rowHeights.size) {
-            if (used + rowHeights[k] <= available) {
+            if (k != yieldsFirst && used + rowHeights[k] <= available) {
                 used += rowHeights[k]
                 drawn += k
             }
+        }
+        if (yieldsFirst in required until rowHeights.size && drawn.size == rowHeights.size - 1 && used + rowHeights[yieldsFirst] <= available) {
+            drawn.add(yieldsFirst, yieldsFirst)
         }
         return DeskRowFit(drawn, overflowLine = false)
     }
@@ -822,6 +829,7 @@ internal fun deskFitRows(
  * @param hiddenBeyond items the source already left out (a capped list) — always counted as hidden.
  * @param optionalTail the last rows are extras (Today's struck-through "recently done"): shown only
  *   when every other row fits, never counted as hidden.
+ * @param yieldsFirst the optional row that is dropped before any other one (Today's first-run hint).
  * @param centerLeftover the height the grown rows still leave is split above and below them instead of
  *   left as one band under the last row (a short list in a tall tile).
  */
@@ -831,6 +839,7 @@ internal fun DeskFitRows(
     modifier: Modifier = Modifier,
     hiddenBeyond: Int = 0,
     optionalTail: Int = 0,
+    yieldsFirst: Int = -1,
     centerLeftover: Boolean = false,
     overflow: @Composable (hidden: Int) -> Unit,
     /**
@@ -911,7 +920,7 @@ internal fun DeskFitRows(
             } else {
                 0
             }
-            deskFitRows(heights, available + slack, hiddenBeyond, probeHeight, optionalTail, compactHeights)
+            deskFitRows(heights, available + slack, hiddenBeyond, probeHeight, optionalTail, compactHeights, yieldsFirst)
         }
         if (isLookingAhead) {
             lookahead.fit = fit
