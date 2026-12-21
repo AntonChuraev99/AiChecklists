@@ -24,7 +24,14 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
-## Где остановились — 2026-12-11 (start the next session here)
+## Где остановились — 2026-12-21 (start the next session here)
+
+- **New visual direction proposed: R6 colour tiles**, after the widgets in the Claude mobile app. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`. No code changed.
+- **Waiting on the owner:** the verdict on the canvas and the four questions at the end of the R6 file. If accepted, R6 replaces the white R4/R5 tiles, so do not polish R5 visuals before that.
+- After acceptance: tokens and tile anatomy → `@compose-expert`; launcher export at 270×180dp → `@android-platform-expert`.
+- The 2026-12-11 state below still holds: the R5 APK is built but not installed.
+
+## Где остановились — 2026-12-11
 
 - **R5 tiles are committed** as `afabef95`, on top of the `origin/master` merge `97f7bd9f`. Nothing is pushed.
   - Gate full: READY WITH WARNINGS. The detail is in iterations 28–33.
