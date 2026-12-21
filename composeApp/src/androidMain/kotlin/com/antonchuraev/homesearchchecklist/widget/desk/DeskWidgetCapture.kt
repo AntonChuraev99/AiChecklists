@@ -53,6 +53,8 @@ internal fun QuickCaptureTile() {
     )
     val narrow = frame.width == DeskWidgetWidth.Narrow
     val low = frame.height == DeskWidgetHeight.Low
+    // Side by side the things would be slivers here; only four columns by two rows are wide enough for three.
+    val stacked = frame.height >= DeskWidgetHeight.Tall && (frame.width != DeskWidgetWidth.Wide || frame.height >= DeskWidgetHeight.Taller)
 
     when {
         // Too low for the things themselves: three round buttons with their icons.
@@ -76,21 +78,22 @@ internal fun QuickCaptureTile() {
                 }
             }
 
-        narrow -> Field(colors, openApp(), horizontal = 8.dp, top = 9.dp, centered = true) {
-            val titleSp = frame.phraseSp(title, frame.widthDp - 26f, 12.5f, minSp = 8f)
+        narrow || stacked -> Field(colors, openApp(), horizontal = 8.dp, top = 9.dp, centered = true) {
+            val titleSp = frame.phraseSp(title, frame.widthDp - 26f, if (narrow) 12.5f else 14f, minSp = 8f)
             Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp))
             val h = (frame.heightDp - 23f - frame.line(titleSp)).coerceAtMost(220f)
             val w = frame.widthDp - 16f
             val side = w * 0.48f - 3f
-            if (frame.height >= DeskWidgetHeight.Tall) {
-                // The snapshot across, the sheet and the link under it: side by side they would be slivers.
+            if (stacked) {
+                // The snapshot across, the sheet and the link under it.
                 val top = (h - 6f) * 0.5f
                 val foot = h - 6f - top
-                val round = minOf(foot, side)
-                Snapshot(photo, frame, w, top)
+                val round = minOf(foot, maxOf(side, LINK_MIN_DP))
+                val sheet = w - round - 6f
+                Snapshot(photo, frame, w, top, GlanceModifier.fillMaxWidth())
                 Spacer(GlanceModifier.height(6.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Sheet(pdf, frame, w - round - 6f, foot)
+                    Sheet(pdf, frame, sheet, minOf(foot, sheet * THING_MAX_RATIO))
                     Spacer(GlanceModifier.defaultWeight())
                     ChainLink(link, frame, round)
                 }
@@ -113,12 +116,13 @@ internal fun QuickCaptureTile() {
         else -> Field(colors, openApp(), horizontal = 9.dp, top = 8.dp, centered = true) {
             val besideDp = 62f
             val beside = low && frame.width == DeskWidgetWidth.Wide && title.split(" ", "-").all { frame.fits(it, 12.5f, besideDp - 9f) }
-            val h = if (low) frame.heightDp - 16f else (frame.heightDp - 22f - frame.line(14f)).coerceAtMost(if (frame.width == DeskWidgetWidth.Wide) 160f else 130f)
             if (!low) Label(title, 14f, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val room = frame.widthDp - 30f - if (beside) besideDp else 0f
-                val round = minOf(h, room * 0.32f)
-                val sheet = (room - round) * 0.42f
+                val high = if (low) frame.heightDp - 16f else frame.heightDp - 22f - frame.line(14f)
+                val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
+                val sheet = (room - round) * 0.46f
+                val h = minOf(high, sheet * THING_MAX_RATIO)
                 if (beside) Label(title, 12.5f, AppTilePalette.Ink, GlanceModifier.width(besideDp.dp).padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
                 Snapshot(photo, frame, room - round - sheet, h)
                 Spacer(GlanceModifier.defaultWeight())
@@ -130,6 +134,12 @@ internal fun QuickCaptureTile() {
     }
 }
 
+/** A sheet or a snapshot is never a sliver: at most this much taller than wide. */
+private const val THING_MAX_RATIO = 1.3f
+
+/** The smallest thing to tap. */
+private const val LINK_MIN_DP = 48f
+
 @Composable
 private fun ThingLabel(frame: DeskWidgetFrame, thing: CaptureThing, widthDp: Float) =
     Label(thing.name, frame.phraseSp(thing.name, widthDp, 13.5f, minSp = 8f), thing.text, weight = FontWeight.Bold)
@@ -138,18 +148,32 @@ private fun ThingLabel(frame: DeskWidgetFrame, thing: CaptureThing, widthDp: Flo
 private fun DeskWidgetFrame.stripDp(): Float = line(13.5f) + 2f
 
 @Composable
-private fun Snapshot(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float) {
+private fun Snapshot(
+    thing: CaptureThing,
+    frame: DeskWidgetFrame,
+    widthDp: Float,
+    heightDp: Float,
+    width: GlanceModifier = GlanceModifier.width(widthDp.dp),
+) {
     val strip = frame.stripDp()
-    Thing(thing, frame, widthDp, heightDp, strip) { drawDeskSnapshot(labelHeight = strip.dp) }
+    Thing(thing, frame, widthDp, heightDp, strip, width) { drawDeskSnapshot(labelHeight = strip.dp) }
 }
 
 @Composable
 private fun Sheet(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float) =
-    Thing(thing, frame, widthDp, heightDp, frame.stripDp() + 2f) { drawDeskSheet() }
+    Thing(thing, frame, widthDp, heightDp, frame.stripDp() + 2f, GlanceModifier.width(widthDp.dp)) { drawDeskSheet() }
 
 @Composable
-private fun Thing(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float, stripDp: Float, draw: DrawScope.() -> Unit) {
-    Box(modifier = GlanceModifier.width(widthDp.dp).height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
+private fun Thing(
+    thing: CaptureThing,
+    frame: DeskWidgetFrame,
+    widthDp: Float,
+    heightDp: Float,
+    stripDp: Float,
+    width: GlanceModifier,
+    draw: DrawScope.() -> Unit,
+) {
+    Box(modifier = width.height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
         Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, draw)
         Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), contentAlignment = Alignment.Center) {
             ThingLabel(frame, thing, widthDp - 8f)

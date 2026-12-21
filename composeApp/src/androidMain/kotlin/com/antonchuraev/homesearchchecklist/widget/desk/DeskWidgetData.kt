@@ -63,14 +63,15 @@ enum class DeskTodayEmpty {
  * @property heroDay Today, or Tomorrow once the evening rule fired — then the title is "Tomorrow", the
  *   status "Today is clear" and the overflow "%d more tomorrow".
  * @property done / [total] TODAY's counts, also while the hero shows tomorrow.
- * @property pendingCount every pending item of [heroDay], shown or not.
- * @property next the first pending item of [heroDay] — what a widget too short for a 48dp row names.
+ * @property pendingCount everything still open: overdue items and [heroDay]'s own, shown or not.
+ * @property next the first of them — what a widget too short for a 48dp row names.
  * @property rows the 48dp rows that fit; empty when the widget is one line tall.
  * @property overflowCount pending items not in [rows].
  * @property showOverflowRow whether a "%d more …" row fits under [rows].
  * @property empty non-null only when [pendingCount] is 0 — "All clear" is never shown while items are open.
- * @property overdueCount undone items of earlier days ([DeskTodaySummary.overdueCount]). They are named, not
- *   listed: [rows] are the hero day's own items. Above 0 the widget never says "All clear" or "Free day".
+ * @property overdueCount undone items of earlier days ([DeskTodaySummary.overdueCount]). They lead [rows],
+ *   oldest first, as on Home, and while there are any the hero day is Today.
+ * @property overdueRowCount how many of the leading [rows] are overdue.
  * @property dayMarks the day arc's dots, the Home tile's own ([DeskTodaySummary.dayMarks]).
  */
 data class DeskTodayWidgetModel(
@@ -84,6 +85,7 @@ data class DeskTodayWidgetModel(
     val showOverflowRow: Boolean,
     val empty: DeskTodayEmpty?,
     val overdueCount: Int = 0,
+    val overdueRowCount: Int = 0,
     val dayMarks: List<DeskDayMark> = emptyList(),
 )
 
@@ -99,14 +101,13 @@ fun deskTodayWidgetModel(
     rowCapacity: Int,
 ): DeskTodayWidgetModel {
     val buckets = deskDayBuckets(tasks, nowMillis, timeZone)
-    val all = deskTodaySummary(buckets.today, buckets.tomorrow, nowMillis, timeZone, visibleRows = Int.MAX_VALUE)
-    // The arc and the overdue count come from the full summary, as on Home. It never turns to Tomorrow
-    // while something is overdue; the rows above still may, and then the arc is tomorrow's too.
+    // The widget's own done / total: the items due today, ticked or not.
+    val due = deskTodaySummary(buckets.today, buckets.tomorrow, nowMillis, timeZone, visibleRows = 0)
     val whole = deskTodaySummary(
         buckets.today, buckets.tomorrow, nowMillis, timeZone,
-        visibleRows = 0, overdue = buckets.overdue, completedToday = buckets.completedToday,
+        visibleRows = Int.MAX_VALUE, overdue = buckets.overdue, completedToday = buckets.completedToday,
     )
-    val pending = all.rows
+    val pending = whole.rows
     val capacity = rowCapacity.coerceAtLeast(0)
     val shown = when {
         pending.size <= capacity -> pending
@@ -115,9 +116,9 @@ fun deskTodayWidgetModel(
     }
     val overflow = pending.size - shown.size
     return DeskTodayWidgetModel(
-        heroDay = all.heroDay,
-        done = all.done,
-        total = all.total,
+        heroDay = whole.heroDay,
+        done = due.done,
+        total = due.total,
         pendingCount = pending.size,
         next = pending.firstOrNull(),
         rows = shown,
@@ -125,11 +126,12 @@ fun deskTodayWidgetModel(
         showOverflowRow = overflow > 0 && capacity >= 2,
         empty = when {
             pending.isNotEmpty() -> null
-            all.total > 0 -> DeskTodayEmpty.AllClear
+            due.total > 0 -> DeskTodayEmpty.AllClear
             else -> DeskTodayEmpty.FreeDay
         },
         overdueCount = whole.overdueCount,
-        dayMarks = if (all.heroDay == whole.heroDay) whole.dayMarks else all.dayMarks,
+        overdueRowCount = minOf(whole.overdueRowCount, shown.size),
+        dayMarks = whole.dayMarks,
     )
 }
 

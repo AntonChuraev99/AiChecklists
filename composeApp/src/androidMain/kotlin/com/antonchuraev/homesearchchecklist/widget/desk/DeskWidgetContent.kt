@@ -111,32 +111,41 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val model = deskTodayWidgetModel(tasks, now, zone, rowCapacity = Int.MAX_VALUE)
     val tomorrow = model.heroDay == DeskHeroDay.Tomorrow
     val overdueText = context.getString(R.string.desk_widget_overdue, model.overdueCount)
+    // Everything open is overdue: the phrase itself says so.
+    val onlyOverdue = model.overdueCount > 0 && model.pendingCount == model.overdueCount
     val phrase = when {
         tomorrow -> context.resources.getQuantityString(R.plurals.desk_widget_things, model.pendingCount, model.pendingCount)
+        onlyOverdue -> overdueText
         model.pendingCount > 0 -> context.getString(R.string.desk_widget_phrase_left, model.pendingCount)
-        model.overdueCount > 0 -> overdueText
         model.empty == DeskTodayEmpty.AllClear -> context.getString(R.string.desk_widget_all_clear)
         else -> context.getString(R.string.desk_widget_free_day)
     }
-    val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today)
-    val onlyOverdue = model.pendingCount == 0 && model.overdueCount > 0
-    // The phrase already says it when nothing else is open.
-    val chip = overdueText.takeIf { model.overdueCount > 0 && model.pendingCount > 0 }
+    val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today).takeIf { !onlyOverdue }
+    val chip = overdueText.takeIf { model.overdueCount > 0 && !onlyOverdue }
     val dayStart = dayStartMillis(if (tomorrow) now + DAY_MILLIS else now, zone)
     val restAt = when {
         tomorrow -> DeskSun.Rising
-        model.pendingCount > 0 || model.overdueCount > 0 -> null
+        model.pendingCount > 0 -> null
         model.empty == DeskTodayEmpty.AllClear -> DeskSun.Setting
         else -> DeskSun.Rising
     }
     val nearest = deskNearestOpenMark(model.dayMarks, now)?.atMillis
     val narrow = frame.width == DeskWidgetWidth.Narrow
     val large = !narrow && frame.fontScale <= 1.05f
-    val rows = model.rows.map { task ->
-        val time = task.dueAtMillis?.let { timeLabel(context, it) }
+    val yesterday = dayOf(now, zone) - 1
+    val rows = model.rows.mapIndexed { i, task ->
+        val late = i < model.overdueRowCount
+        val time = task.dueAtMillis?.let {
+            when {
+                !late -> timeLabel(context, it)
+                dayOf(it, zone) == yesterday -> context.getString(R.string.desk_widget_yesterday)
+                else -> shortDateLabel(context, it)
+            }
+        }
         val meta = if (narrow) time ?: task.listTitle else listOfNotNull(time, task.listTitle).joinToString(" · ")
-        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large)
+        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late)
     }
+    val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
     val open = openDestination(context, DeskWidgetIntents.Destination.Today)
     val arc: @Composable (Float, Float, GlanceModifier) -> Unit = { w, h, modifier ->
         Drawn(w, h, listOf(model.dayMarks, dayStart, restAt, now), modifier) {
@@ -147,7 +156,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
 
     when {
         frame.height == DeskWidgetHeight.Line ->
-            OneLine(colors, open, frame, phrase, model.next?.item?.text ?: day.takeIf { !onlyOverdue }, chip ?: model.next?.dueAtMillis?.let { timeLabel(context, it) })
+            OneLine(colors, open, frame, phrase, model.next?.item?.text ?: day, chip ?: nextTime)
 
         frame.height == DeskWidgetHeight.Low || (rows.isEmpty() && frame.height == DeskWidgetHeight.Short && !narrow) -> Field(colors, open, horizontal = 14.dp, top = 6.dp, centered = true) {
             val wide = frame.width == DeskWidgetWidth.Wide
@@ -157,11 +166,9 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
                     Phrase(frame, phrase, textWidth, 23f)
                     when {
                         chip != null -> AlertChip(chip, frame.phraseSp(chip, textWidth - 16f, 12f, minSp = 8f))
-                        onlyOverdue -> Unit
                         else -> {
-                            val nextTime = model.next?.dueAtMillis?.takeIf { !narrow }?.let { timeLabel(context, it) }
-                            val title = model.next?.item?.text ?: day
-                            val timed = nextTime?.let { "$it · $title" }?.takeIf { frame.fits(it, 13.5f, textWidth) }
+                            val title = model.next?.item?.text ?: day.orEmpty()
+                            val timed = nextTime?.takeIf { !narrow }?.let { "$it · $title" }?.takeIf { frame.fits(it, 13.5f, textWidth) }
                             Label(timed ?: title, 13.5f, colors.soft)
                         }
                     }
@@ -174,7 +181,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             // Nothing to tick: the phrase, the day and the arc in full.
             val inner = frame.widthDp - 28f
             Phrase(frame, phrase, inner, 28f)
-            if (!onlyOverdue) Label(day, 13f, colors.soft)
+            Label(day.orEmpty(), 13f, colors.soft)
             val room = (frame.heightDp - 32f - frame.line(28f) - frame.line(13f)).coerceIn(28f, 150f)
             // The horizon stands at the tile's foot however far the tile is stretched.
             Spacer(GlanceModifier.defaultWeight())
@@ -194,7 +201,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             val withArc = tall && !tomorrow && left >= 34f
             when {
                 chip != null -> if (left >= -3f) Box(modifier = head) { AlertChip(chip, frame.phraseSp(chip, inner - 30f, 12f, minSp = 8f)) }
-                !withArc && left >= frame.line(12.5f) -> Label(day, 12.5f, colors.soft, head)
+                day != null && !withArc && left >= frame.line(12.5f) -> Label(day, 12.5f, colors.soft, head)
             }
             if (withArc) {
                 Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp, bottom = 5.dp), contentAlignment = Alignment.BottomCenter) {
@@ -242,7 +249,7 @@ private fun TodayHeader(
     frame: DeskWidgetFrame,
     colors: AppTileColors,
     phrase: String,
-    day: String,
+    day: String?,
     chip: String?,
     arc: @Composable (Float, Float, GlanceModifier) -> Unit,
 ) {
@@ -252,12 +259,18 @@ private fun TodayHeader(
     val phraseMax = listOf(frame.sp(26f, 30f), 26f, 22f).let { sizes ->
         sizes.firstOrNull { chip == null || frame.fits(chip, 9.5f, besidePhrase(inner - 8f, it)) } ?: sizes.last()
     }
-    // "2 overdue" must be read, not guessed from a red ring: the arc gives way to it, down to nothing.
+    // No room for both in letters one can read: what is overdue is said, as on Home, and the rows show the rest.
+    if (chip != null && !frame.fits(chip, 9.5f, besidePhrase(inner - 8f, phraseMax))) {
+        TodayHeader(frame, colors, chip, day = null, chip = null, arc)
+        return
+    }
+    // The words must be read, not guessed from a red ring: the arc gives way to them, down to nothing.
     val arcWidth = listOf(112f, 72f, 0f).first { arcWidth ->
         val room = inner - arcWidth - 8f
         when {
             arcWidth == 112f && frame.width != DeskWidgetWidth.Wide -> false
-            chip == null || arcWidth == 0f -> true
+            arcWidth == 0f -> true
+            chip == null -> frame.phraseSp(phrase, room, phraseMax) >= 0.8f * frame.phraseSp(phrase, inner - 8f, phraseMax)
             else -> frame.fits(chip, 11.5f, besidePhrase(room, phraseMax))
         }
     }
@@ -274,7 +287,7 @@ private fun TodayHeader(
                     Spacer(GlanceModifier.width(6.dp))
                     AlertChip(chip, chipSp)
                 }
-                chip == null && frame.fits(day, frame.sp(12.5f, 15.5f), rest) -> Label(day, frame.sp(12.5f, 15.5f), colors.soft, GlanceModifier.padding(start = 5.dp, top = 5.dp))
+                day != null && chip == null && frame.fits(day, frame.sp(12.5f, 15.5f), rest) -> Label(day, frame.sp(12.5f, 15.5f), colors.soft, GlanceModifier.padding(start = 5.dp, top = 5.dp))
             }
         }
         if (arcWidth > 0f) arc(arcWidth, 42f, GlanceModifier.width(arcWidth.dp).height(42.dp))
@@ -327,30 +340,48 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
     when {
         frame.height == DeskWidgetHeight.Line -> OneLine(
             colors, open, frame,
-            phrase = if (narrow) listOfNotNull(if (next.missed) missed else day.takeIf { !dueToday }, time).joinToString(" ") else time,
-            middle = listOfNotNull(notToday, title).joinToString(" · "),
+            phrase = if (narrow) listOfNotNull(notToday, time).joinToString(" ") else time,
+            middle = listOfNotNull(day.takeIf { !dueToday }, title).joinToString(" · "),
             end = null,
         ) {
+            // The name first: "Missed" stands here only beside a whole one.
+            val room = frame.widthDp - 86f - frame.phraseWidth(time, 18f) - frame.phraseWidth(title, 13.5f)
+            if (next.missed && frame.fits(missed, 10f, room - 16f)) AlertChip(missed, 10f)
             if (dueToday) {
                 Spacer(GlanceModifier.width(8.dp))
                 DoneButton(colors, title, done, 34.dp)
             }
         }
 
-        frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 14.dp, top = 5.dp, centered = true) {
-            val wide = frame.width == DeskWidgetWidth.Wide
-            val things = listOfNotNull("dial".takeIf { wide || (!narrow && !dueToday) }, "done".takeIf { !narrow && dueToday })
-            val textWidth = frame.widthDp - 28f - things.size * 56f
+        frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 14.dp, top = 3.dp, centered = true) {
+            val inner = frame.widthDp - 28f - if (!narrow && dueToday) 56f else 0f
+            // Beside the time: "Missed", or the day when it is not today. A time without its day would lie.
+            fun besideSp(width: Float): Float? {
+                val word = notToday ?: return null
+                val room = width - frame.phraseWidth(time, 23f) - if (next.missed) 23f else 7f
+                return frame.phraseSp(word, room, 12f, minSp = 8f).takeIf { frame.fits(word, it, room + 0.5f) }
+            }
+            // The name and the word are worth more than the dial.
+            val withDial = !narrow && frame.fits(title, 13f, inner - 56f) && (notToday == null || (besideSp(inner - 56f) ?: 0f) >= 9.5f)
+            val textWidth = inner - if (withDial) 56f else 0f
+            val beside = besideSp(textWidth)
+            // Two columns have no room beside the time: the word goes under it, in smaller lines.
+            val under = notToday != null && beside == null && frame.line(11.5f) + frame.phraseLine(17f) + frame.line(9.5f) + 2f <= frame.heightDp - 6f
+            val word: @Composable (String, Float) -> Unit = { text, sp -> if (next.missed) AlertChip(text, sp) else Label(text, sp, colors.soft) }
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
-                    // Three lines where the letters allow it, else the day and the title share one.
-                    val three = notToday != null && frame.fontScale <= 1.05f
-                    Label(if (three) title else listOfNotNull(notToday, title).joinToString(" · "), 13f, colors.soft)
-                    Phrase(frame, time, textWidth, if (three) 19f else 23f)
-                    if (three) whenLine(12f, textWidth)
+                    Label(title, if (under) 11.5f else 13f, colors.soft)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Phrase(frame, time, textWidth, if (under) 17f else 23f)
+                        if (notToday != null && beside != null) {
+                            Spacer(GlanceModifier.width(6.dp))
+                            word(notToday, beside)
+                        }
+                    }
+                    if (notToday != null && under) word(notToday, frame.phraseSp(notToday, textWidth - 16f, 9.5f, minSp = 8f))
                 }
-                if ("dial" in things) clock(48f)
-                if ("done" in things) {
+                if (withDial) clock(48f)
+                if (!narrow && dueToday) {
                     Spacer(GlanceModifier.width(8.dp))
                     DoneButton(colors, title, done, 48.dp)
                 }

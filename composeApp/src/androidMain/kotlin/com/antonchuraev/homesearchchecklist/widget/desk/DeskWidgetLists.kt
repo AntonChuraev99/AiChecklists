@@ -2,10 +2,7 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -18,13 +15,13 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.size
 import androidx.glance.layout.width
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.doneLeafRows
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.isDeskOverdue
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskAbacusMax
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskAbacus
@@ -71,14 +68,29 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val doneOf = context.getString(R.string.desk_widget_done_of, list.checkedCount, list.totalCount).takeIf { items.tasks.isNotEmpty() }
     val chip = context.getString(R.string.desk_widget_overdue, items.overdue).takeIf { items.overdue > 0 }
     val large = frame.fontScale <= 1.05f && frame.height >= DeskWidgetHeight.Tall
+    // A finished list shows what is done, struck, latest first. From here it is not un-ticked.
     val rows = items.tasks.map { DeskWidgetRow(it.item.text, null, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large) }
+        .ifEmpty { doneLeafRows(list.items).map { DeskWidgetRow(it.text, null, check = null, open = open, large = large) } }
+    val count = if (items.tasks.isEmpty()) list.checkedCount else rows.size
 
     when {
         frame.height == DeskWidgetHeight.Line -> OneLine(colors, open, frame, phrase, name, null)
 
         frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 13.dp, top = 5.dp, centered = true) {
-            Label(name, 13f, colors.soft)
-            PhraseAndChip(frame, phrase, chip, frame.widthDp - 26f, 23f)
+            val inner = frame.widthDp - 26f
+            val wordsDp = maxOf(frame.phraseWidth(phrase, 23f), boldTextWidth(name, 13f) * frame.fontScale)
+            // The next item beside the words, when it stands there whole.
+            val next = rows.firstOrNull()?.takeIf { chip == null && frame.wraps(it.title, ROW_TITLE_SP, inner - wordsDp - 57f, lines = 2) }
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = if (next == null) GlanceModifier.defaultWeight() else GlanceModifier.width(wordsDp.dp)) {
+                    Label(name, 13f, colors.soft)
+                    PhraseAndChip(frame, phrase, chip, if (next == null) inner else wordsDp + 1f, 23f)
+                }
+                if (next != null) {
+                    Spacer(GlanceModifier.width(10.dp))
+                    Box(modifier = GlanceModifier.defaultWeight()) { BoxRow(colors, next, 52f, titleLines = 2) }
+                }
+            }
         }
 
         frame.height == DeskWidgetHeight.Short -> Field(colors, open, horizontal = 6.dp, top = 6.dp) {
@@ -96,7 +108,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
                 Column(modifier = GlanceModifier.width(asideDp.dp).fillMaxHeight().padding(start = 7.dp, top = 3.dp, end = 6.dp)) {
                     ChecklistWords(frame, colors, name, phrase, doneOf, chip, asideDp - 13f)
                 }
-                Pad(frame, colors, rows, list.items.isNotEmpty(), frame.widthDp - 16f - asideDp, frame.heightDp - 16f, GlanceModifier.defaultWeight().fillMaxHeight(), startDp = 11f)
+                Pad(frame, colors, rows, count, frame.widthDp - 16f - asideDp, frame.heightDp - 16f, GlanceModifier.defaultWeight().fillMaxHeight(), startDp = 11f)
             }
         }
 
@@ -104,12 +116,17 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
             val taller = frame.height > DeskWidgetHeight.Tall
             val note = doneOf.takeIf { taller }
             val late = chip.takeIf { taller }
-            Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
-                ChecklistWords(frame, colors, name, phrase, note, late, frame.widthDp - 26f, beside = chip.takeIf { !taller })
+            // With large letters the words get smaller until two items stand under them whole.
+            val room = frame.heightDp - 17f - PAD_TOP_DP - 2 * deskOneLineRowDp(frame.fontScale)
+            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, 0f to 22f).let { sizes ->
+                sizes.firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: sizes.last()
             }
-            val head = frame.line(frame.nameSp()) + frame.line(frame.countSp()) + if (note != null || late != null) frame.line(frame.noteSp()) else 0f
+            Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
+                ChecklistWords(frame, colors, name, phrase, note, late, frame.widthDp - 26f, beside = chip.takeIf { !taller }, nameSp, countSp)
+            }
+            val head = frame.line(nameSp) + frame.phraseLine(countSp) + if (note != null || late != null) frame.line(frame.noteSp()) else 0f
             Pad(
-                frame, colors, rows, list.items.isNotEmpty(), frame.widthDp - 12f, frame.heightDp - 17f - head,
+                frame, colors, rows, count, frame.widthDp - 12f, frame.heightDp - 17f - head,
                 GlanceModifier.fillMaxWidth().defaultWeight().padding(top = 2.dp), startDp = 7f, titleLines = 2,
             )
         }
@@ -123,22 +140,33 @@ private fun DeskWidgetFrame.countSp() = if (roomy()) sp(26f, 30f) else 26f
 private fun DeskWidgetFrame.noteSp() = if (roomy()) sp(12.5f, 15f) else 12.5f
 
 @Composable
-private fun ChecklistWords(frame: DeskWidgetFrame, colors: AppTileColors, name: String, phrase: String, note: String?, chip: String?, widthDp: Float, beside: String? = null) {
-    Label(name, frame.nameSp(), colors.soft)
-    PhraseAndChip(frame, phrase, beside, widthDp, frame.countSp())
+private fun ChecklistWords(
+    frame: DeskWidgetFrame,
+    colors: AppTileColors,
+    name: String,
+    phrase: String,
+    note: String?,
+    chip: String?,
+    widthDp: Float,
+    beside: String? = null,
+    nameSp: Float = frame.nameSp(),
+    countSp: Float = frame.countSp(),
+) {
+    if (nameSp > 0f) Label(name, nameSp, colors.soft)
+    PhraseAndChip(frame, phrase, beside, widthDp, countSp)
     when {
         chip != null -> AlertChip(chip, frame.phraseSp(chip, widthDp - 16f, 11.5f, minSp = 8f))
         note != null -> Label(note, if (frame.width == DeskWidgetWidth.Wide) 12.5f else frame.phraseSp(note, widthDp, frame.noteSp()), colors.soft, maxLines = 2)
     }
 }
 
-/** A ring-bound pad with whole rows on it; with none left a tick when the list is [done], a clean sheet when it is empty. Its rings are drawn; the paper and the rows are native. */
+/** A ring-bound pad with whole rows on it, [count] of them in the list; ruled lines when there are none. Its rings are drawn; the paper and the rows are native. */
 @Composable
 private fun Pad(
     frame: DeskWidgetFrame,
     colors: AppTileColors,
     rows: List<DeskWidgetRow>,
-    done: Boolean,
+    count: Int,
     widthDp: Float,
     heightDp: Float,
     modifier: GlanceModifier,
@@ -149,15 +177,16 @@ private fun Pad(
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         Column(modifier = GlanceModifier.fillMaxSize().padding(top = 6.dp)) {
             Column(modifier = GlanceModifier.fillMaxSize().shape(R.drawable.desk_panel_shape, AppTilePalette.Paper).padding(top = 12.dp)) {
-                if (rows.isEmpty() && !done) {
-                    Spacer(GlanceModifier.fillMaxSize())
-                } else if (rows.isEmpty()) {
-                    Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Image(ImageProvider(R.drawable.ic_desk_check), contentDescription = null, modifier = GlanceModifier.size(34.dp), colorFilter = ColorFilter.tint(colors.tick.glance()))
-                    }
+                val rowDp = deskOneLineRowDp(frame.fontScale)
+                val space = heightDp - PAD_TOP_DP
+                if (rows.isEmpty()) {
+                    BlankLines((space / rowDp).toInt())
                 } else {
-                    val plan = deskRowPlan(heightDp - PAD_TOP_DP, rows.size, deskOneLineRowDp(frame.fontScale), frame.line(12.5f) + 7f)
-                    PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, rows.size - plan.rows), startDp, titleLines)
+                    val moreDp = frame.line(12.5f) + 7f
+                    val plan = deskRowPlan(space, count, rowDp, moreDp)
+                    val each = (space - if (plan.more) moreDp else 0f) / (plan.rows + plan.spare).coerceAtLeast(1)
+                    val lines = if (each >= rows.first().titleSp * frame.fontScale * TWO_LINES) titleLines else 1
+                    PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, count - plan.rows), startDp, lines)
                 }
             }
         }
@@ -166,6 +195,9 @@ private fun Pad(
 }
 
 private const val PAD_TOP_DP = 18f
+
+/** Letters of two lines, without the blank above and below them, in ems. */
+private const val TWO_LINES = 2.2f
 
 /** A rod lower than this has dashes on it, not beads. */
 private const val BEAD_MIN_DP = 14f

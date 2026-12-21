@@ -46,6 +46,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.antonchuraev.aichecklists.R
@@ -86,6 +87,24 @@ internal class DeskWidgetFrame(val widthDp: Float, val heightDp: Float, val font
     fun fits(text: String, sp: Float, widthDp: Float): Boolean = boldTextWidth(text, sp) * fontScale <= widthDp
 
     fun line(sp: Float): Float = deskLineDp(sp, fontScale)
+
+    /** The line a [Phrase] of at most [maxSp] takes: it does not grow with the font setting all the way. */
+    fun phraseLine(maxSp: Float): Float = line(maxSp / (fontScale / PHRASE_FONT_SCALE_MAX).coerceAtLeast(1f))
+
+    /** How wide a [Phrase] of at most [maxSp] stands when nothing presses it. */
+    fun phraseWidth(text: String, maxSp: Float): Float = boldTextWidth(text, phraseSp(text, Float.MAX_VALUE, maxSp)) * fontScale
+
+    /** Whether [text] stands whole in [lines] lines of [widthDp]. */
+    fun wraps(text: String, sp: Float, widthDp: Float, lines: Int): Boolean {
+        var used = 1
+        var line = ""
+        text.split(' ').forEach { word ->
+            if (!fits(word, sp, widthDp)) return false
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (fits(longer, sp, widthDp)) line = longer else { used++; line = word }
+        }
+        return used <= lines
+    }
 
     /** [large] is the mockup's size at the default font setting; from a larger setting [base] grows to about the same. */
     fun sp(base: Float, large: Float): Float = if (fontScale <= 1.05f) large else base
@@ -149,12 +168,16 @@ internal fun Label(
     weight: FontWeight = FontWeight.Medium,
     maxLines: Int = 1,
     align: TextAlign = TextAlign.Start,
+    struck: Boolean = false,
 ) {
     Text(
         text = text,
         modifier = modifier,
         maxLines = maxLines,
-        style = TextStyle(color = color.glance(), fontSize = sp.sp, fontWeight = weight, textAlign = align),
+        style = TextStyle(
+            color = color.glance(), fontSize = sp.sp, fontWeight = weight, textAlign = align,
+            textDecoration = if (struck) TextDecoration.LineThrough else null,
+        ),
     )
 }
 
@@ -202,8 +225,22 @@ internal fun Drawn(
     Image(ImageProvider(bitmap), contentDescription = null, modifier = modifier, contentScale = contentScale)
 }
 
-/** One line of a panel: what it says, what its ring ticks and where the rest of it leads. */
-internal class DeskWidgetRow(val title: String, val meta: String?, val check: Action, val open: Action, val large: Boolean = false)
+/**
+ * One line of a panel: what it says, what its ring ticks and where the rest of it leads.
+ *
+ * @property check null = the item is done: it stands struck with a tick, and the whole row is [open].
+ * @property late overdue: the ring and the date under the title are red.
+ */
+internal class DeskWidgetRow(
+    val title: String,
+    val meta: String?,
+    val check: Action?,
+    val open: Action,
+    val large: Boolean = false,
+    val late: Boolean = false,
+) {
+    val titleSp: Float get() = if (large) ROW_TITLE_LARGE_SP else ROW_TITLE_SP
+}
 
 /**
  * A row with a check ring. The ring's zone and the text are two targets; the ring names its own item.
@@ -215,12 +252,12 @@ internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color,
     val context = LocalContext.current
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = GlanceModifier.fillMaxHeight().width((startDp + 22f + 8f).dp).padding(start = startDp.dp).clickable(row.check),
+            modifier = GlanceModifier.fillMaxHeight().width((startDp + 22f + 8f).dp).padding(start = startDp.dp).clickable(row.check ?: row.open),
             contentAlignment = Alignment.CenterStart,
         ) {
             Image(
-                provider = ImageProvider(R.drawable.ic_desk_ring),
-                contentDescription = context.getString(R.string.desk_widget_mark_done, row.title),
+                provider = ImageProvider(if (row.check == null) R.drawable.ic_desk_check else R.drawable.ic_desk_ring),
+                contentDescription = if (row.check == null) null else context.getString(R.string.desk_widget_mark_done, row.title),
                 modifier = GlanceModifier.size(22.dp),
                 colorFilter = ColorFilter.tint(ring.glance()),
             )
@@ -229,7 +266,7 @@ internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color,
             modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(end = 8.dp).clickable(row.open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Label(row.title, if (row.large) ROW_TITLE_LARGE_SP else ROW_TITLE_SP, title, maxLines = titleLines)
+            Label(row.title, row.titleSp, title, maxLines = titleLines, struck = row.check == null)
             row.meta?.let { Label(it, if (row.large) ROW_META_LARGE_SP else ROW_META_SP, meta) }
         }
     }
@@ -241,7 +278,7 @@ internal fun ColumnScope.PaperRows(colors: AppTileColors, rows: List<DeskWidgetR
     rows.take(plan.rows).forEachIndexed { i, row ->
         Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
             if (i > 0) PaperLine()
-            TaskRow(row, colors.onPaperSoft, colors.onPaper, colors.onPaperSoft, startDp, GlanceModifier.defaultWeight(), titleLines)
+            PaperRow(colors, row, startDp, GlanceModifier.defaultWeight(), titleLines)
         }
     }
     if (plan.more) {
@@ -255,19 +292,47 @@ internal fun ColumnScope.PaperRows(colors: AppTileColors, rows: List<DeskWidgetR
     }
 }
 
+@Composable
+private fun PaperRow(colors: AppTileColors, row: DeskWidgetRow, startDp: Float, modifier: GlanceModifier, titleLines: Int) {
+    val done = row.check == null
+    TaskRow(
+        row = row,
+        ring = if (done) colors.tick else if (row.late) AppTilePalette.Alert else colors.onPaperSoft,
+        title = if (done) colors.onPaperSoft else colors.onPaper,
+        meta = if (row.late) AppTilePalette.Alert else colors.onPaperSoft,
+        startDp = startDp,
+        modifier = modifier,
+        titleLines = titleLines,
+    )
+}
+
+/** Paper with nothing written on it: [lines] ruled lines. */
+@Composable
+internal fun ColumnScope.BlankLines(lines: Int) = repeat(lines.coerceIn(1, 5)) { i ->
+    if (i > 0) PaperLine()
+    Spacer(GlanceModifier.fillMaxWidth().defaultWeight())
+}
+
 /** A Glance column holds ten children at most. */
 private const val MAX_BLANKS = 2
 
 @Composable
 private fun PaperLine() = Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(AppTilePalette.PaperLine))
 
-/** The row in the tile's recess, straight on the field. [sun] = this is the nearest thing, as on the arc. */
+/**
+ * The row in the tile's recess, straight on the field; an overdue one stands on paper, where red can be read.
+ * [sun] = this is the nearest thing, as on the arc.
+ */
 @Composable
 internal fun BoxRow(colors: AppTileColors, row: DeskWidgetRow, heightDp: Float, sun: Boolean = false, titleLines: Int = 1) {
+    if (row.late) {
+        PaperRow(colors, row, 9f, GlanceModifier.height(heightDp.dp).shape(R.drawable.desk_panel_shape, AppTilePalette.Paper), titleLines)
+        return
+    }
     TaskRow(
         row = row,
-        ring = if (sun) AppTilePalette.Sun else colors.soft,
-        title = AppTilePalette.Ink,
+        ring = if (sun) AppTilePalette.Sun else if (row.check == null) colors.mark else colors.soft,
+        title = if (row.check == null) colors.soft else AppTilePalette.Ink,
         meta = colors.soft,
         startDp = 9f,
         modifier = GlanceModifier.height(heightDp.dp).shape(R.drawable.desk_panel_shape, colors.box),
@@ -367,6 +432,9 @@ internal fun timeLabel(context: Context, millis: Long): String = DateFormat.getT
 
 /** "Fri, Dec 25" in the widget's language. */
 internal fun dayLabel(context: Context, millis: Long): String = formatDate(context, "EEEdMMM", millis)
+
+/** "Dec 25". */
+internal fun shortDateLabel(context: Context, millis: Long): String = formatDate(context, "dMMM", millis)
 
 /** "Fri". */
 internal fun weekdayLabel(context: Context, millis: Long): String = formatDate(context, "EEE", millis)

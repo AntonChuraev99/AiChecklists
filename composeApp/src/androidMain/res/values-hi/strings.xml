@@ -55,6 +55,7 @@
     <string name="desk_widget_phrase_open">%1$d खुले</string>
     <string name="desk_widget_word_today">आज</string>
     <string name="desk_widget_word_tomorrow">कल</string>
+    <string name="desk_widget_yesterday">कल (बीता)</string>
     <string name="desk_widget_reminder_short">रिमाइंडर</string>
     <string name="desk_widget_overdue">%1$d समय से पीछे</string>
     <string name="desk_widget_of">%2$d में से %1$d</string>

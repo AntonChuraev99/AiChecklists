@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.widget.data.ChecklistWidgetData
 import kotlinx.datetime.TimeZone
@@ -56,13 +57,27 @@ class DeskWidgetSizesTest {
         DeskTask(ChecklistFillItem(text = text, checked = false).withReminderAt(day + hour * 3_600_000L), checklistId = 1L, listTitle = "L")
 
     @Test
-    fun overdueIsCountedAndMarkedButTheRowsStayTheDaysOwn() {
+    fun overdueLeadsTheRowsOldestFirstAndTheSumsAgree() {
         val now = day + 10 * 3_600_000L
-        val model = deskTodayWidgetModel(listOf(task("late", -20), task("a", 11), task("b", 12)), now, zone, rowCapacity = Int.MAX_VALUE)
-        assertEquals(listOf("a", "b"), model.rows.map { it.item.text })
-        assertEquals(2, model.pendingCount)
-        assertEquals(1, model.overdueCount)
-        assertEquals(3, model.dayMarks.size, "the late one has its dot on the arc too")
+        val tasks = listOf(task("b", 12), task("late", -20), task("a", 11), task("later still", -44))
+        val model = deskTodayWidgetModel(tasks, now, zone, rowCapacity = Int.MAX_VALUE)
+        assertEquals(listOf("later still", "late", "a", "b"), model.rows.map { it.item.text })
+        assertEquals(4, model.pendingCount)
+        assertEquals(2, model.overdueCount)
+        assertEquals(2, model.overdueRowCount)
+        assertEquals(4, model.dayMarks.size, "the late ones have their dots on the arc too")
+
+        val short = deskTodayWidgetModel(tasks, now, zone, rowCapacity = 2)
+        assertEquals(1, short.overdueRowCount)
+        assertEquals(short.pendingCount, short.rows.size + short.overflowCount)
+    }
+
+    @Test
+    fun whileSomethingIsOverdueTheEveningStaysToday() {
+        val model = deskTodayWidgetModel(listOf(task("late", -20), task("tomorrow", 24 + 9)), day + 21 * 3_600_000L, zone, rowCapacity = Int.MAX_VALUE)
+        assertEquals(DeskHeroDay.Today, model.heroDay)
+        assertEquals(listOf("late"), model.rows.map { it.item.text })
+        assertEquals(null, model.empty, "never All clear with something overdue")
     }
 
     @Test

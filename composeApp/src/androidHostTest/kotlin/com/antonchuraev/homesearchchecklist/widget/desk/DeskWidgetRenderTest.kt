@@ -79,6 +79,10 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             val view = inflate(context, step, w, h)
             System.getenv("DESK_WIDGET_SHOTS")?.let { save(view, File(it, "${case.name}_${lang}_${fontScale}_${w}x$h.png")) }
             problems += view.problems(view).map { "${w}x$h (step $step): $it" }
+            val whole = view.texts()
+            MUST_SHOW[case]?.filterKeys { it == w to h }?.values?.forEach { texts ->
+                (texts - whole.toSet()).forEach { problems += "${w}x$h (step $step): '$it' is missing or cut" }
+            }
             // At the default font setting, three columns always say in words that something is overdue.
             if (case == Case.TodayOverdue && fontScale == 1f && w >= 198 && context.getString(R.string.desk_widget_overdue, 2) !in view.texts()) {
                 problems += "${w}x$h (step $step): the overdue count is missing"
@@ -125,8 +129,12 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         return out
     }
 
-    private fun View.texts(): List<String> =
-        if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).texts() } else listOfNotNull((this as? TextView)?.text?.toString())
+    /** The texts that stand whole, without an ellipsis. */
+    private fun View.texts(): List<String> = when (this) {
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).texts() }
+        is TextView -> listOfNotNull(text.toString().takeIf { layout?.let { l -> (0 until l.lineCount).all { l.getEllipsisCount(it) == 0 } } == true })
+        else -> emptyList()
+    }
 
     private fun save(view: View, file: File) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -147,6 +155,15 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             126 to 81, 126 to 180, 126 to 279, 126 to 378, 198 to 81, 198 to 180, 198 to 279, 270 to 81, 270 to 180, 270 to 279, 270 to 378,
             110 to 40, 110 to 110, 250 to 40, 250 to 110, 340 to 230,
         )
+
+        /** What a cell must show whole, in both languages and at both font settings. */
+        private val MUST_SHOW: Map<Case, Map<Pair<Int, Int>, List<String>>> by lazy { mapOf(
+            Case.Checklist to listOf(126 to 180, 198 to 180, 270 to 180).associateWith { listOf("Milk", "Eggs") } + ((270 to 81) to listOf("Milk")),
+            Case.ChecklistDone to listOf(126 to 180, 198 to 180, 270 to 180).associateWith { listOf("Done 0", "Done 1") },
+            Case.TodayOnlyOverdue to mapOf((270 to 180) to listOf("Renew passport", "Pay the electricity bill")),
+            Case.TodayOverdue to mapOf((270 to 180) to listOf("Renew passport", "Pay the electricity bill")),
+            Case.ReminderMissed to listOf(198 to 81, 270 to 81).associateWith { listOf("Call the dentist") },
+        ) }
 
         private fun task(text: String, hour: Int, list: String, minute: Int = 0) = DeskTask(
             item = ChecklistFillItem(text = text, checked = false).withReminderAt(DAY_START + hour * HOUR + minute * 60_000L),
