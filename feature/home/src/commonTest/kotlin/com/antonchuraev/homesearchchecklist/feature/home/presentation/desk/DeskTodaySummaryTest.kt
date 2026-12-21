@@ -463,6 +463,40 @@ class DeskTodaySummaryTest {
         assertEquals(DESK_DAY_MARKS_CAP + 5, s.leftCount, "the cap trims dots, never the number")
     }
 
+    /** 24 things ticked by 11:00 must not push the day's open and overdue rings off the arc. */
+    @Test
+    fun dayMarks_overTheCap_dropsTheEarliestDone_neverOpenOrOverdue() {
+        val doneAt = (0 until DESK_DAY_MARKS_CAP).map { at(10, 0) + it * MINUTE }
+        val s = summary(
+            today = listOf(task("later", at(18, 0)), task("next", at(14, 0))),
+            overdue = listOf(task("old", at(9, 0) - DAY)),
+            completed = doneAt.mapIndexed { i, millis -> doneTask("d$i", millis) },
+            now = at(11, 0),
+        )
+
+        assertEquals(
+            listOf(DeskDayMark(at(9, 0) - DAY, DeskMarkState.Overdue)) +
+                doneAt.drop(3).map { DeskDayMark(it, DeskMarkState.Done) } +
+                listOf(DeskDayMark(at(14, 0), DeskMarkState.Open), DeskDayMark(at(18, 0), DeskMarkState.Open)),
+            s.dayMarks,
+            "the latest done ones fill what the open ones leave, in time order",
+        )
+        assertEquals(DESK_DAY_MARKS_CAP, s.dayMarks.size)
+    }
+
+    /** An abandoned list: a pile of overdue items must not push today's own rings off the arc. */
+    @Test
+    fun dayMarks_overTheCap_overdueGivesWayToToday() {
+        val s = summary(
+            today = listOf(task("next", at(14, 0))),
+            overdue = (1..DESK_DAY_MARKS_CAP).map { task("old$it", at(9, 0) - it * DAY) },
+            now = at(11, 0),
+        )
+
+        assertEquals(DeskDayMark(at(14, 0), DeskMarkState.Open), s.dayMarks.last())
+        assertEquals(DESK_DAY_MARKS_CAP, s.dayMarks.size)
+    }
+
     @Test
     fun dayMarks_widgetCaller_withoutCompletedStream_usesCheckedTodayItems() {
         val s = summary(today = listOf(task("x", at(8, 0), checked = true), task("y", at(15, 0))), completed = null, now = at(12, 0))

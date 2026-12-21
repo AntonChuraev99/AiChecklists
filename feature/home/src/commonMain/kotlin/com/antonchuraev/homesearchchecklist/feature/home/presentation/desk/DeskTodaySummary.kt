@@ -92,7 +92,7 @@ enum class DeskMarkState { Open, Done, Overdue }
 @Immutable
 data class DeskDayMark(val atMillis: Long?, val state: DeskMarkState)
 
-/** Most marks the arc carries; the rest are dropped after sorting by time (`leftCount` stays exact). */
+/** Most marks the arc carries; past it the earliest Done ones are dropped first (`leftCount` stays exact). */
 const val DESK_DAY_MARKS_CAP: Int = 24
 
 /**
@@ -259,7 +259,12 @@ private fun dayMarks(
             today.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Open) } +
             overdue.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Overdue) }
     }
-    return marks.sortedWith(compareBy(nullsLast()) { it.atMillis }).take(DESK_DAY_MARKS_CAP)
+    val byTime = compareBy<DeskDayMark, Long?>(nullsLast()) { it.atMillis }
+    // Short of room, done marks go first, the earliest of them leading, then overdue ones: today keeps its rings.
+    val (doneMarks, left) = marks.partition { it.state == DeskMarkState.Done }
+    val keptLeft = left.sortedWith(compareBy<DeskDayMark> { it.state == DeskMarkState.Overdue }.then(byTime)).take(DESK_DAY_MARKS_CAP)
+    val keptDone = doneMarks.sortedWith(compareBy(nullsFirst()) { it.atMillis }).takeLast(DESK_DAY_MARKS_CAP - keptLeft.size)
+    return (keptDone + keptLeft).sortedWith(byTime)
 }
 
 /**

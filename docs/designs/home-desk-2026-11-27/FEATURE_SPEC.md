@@ -94,7 +94,7 @@ Inputs, recomputed on every data emission and every minute tick:
   4. otherwise → `NothingPlanned`.
 
   Overdue blocks the evening switch, because overdue counts as "left today".
-- **Rows:** overdue first (oldest first, `overdue = true`), then the hero day's pending by due time, untimed last; ties keep input order. `visibleRows` comes from a pure table `todayRowCapacity(renderSize, density)` (initial values Large 2 · Square 2 · Wide 1; the screenshot pass in step 2 confirms them).
+- **Rows:** overdue first (oldest first, `overdue = true`), then the hero day's pending by due time, untimed last; ties keep input order. `visibleRows` comes from a pure table `todayRowCapacity(renderSize)` (Large 2 · Square 1 · Wide 1: never more than the tile draws, or §4.2 hides an item from Home).
 - **Overflow:** every row candidate not shown as a row: `rows.size + overflowCount = overdue.size + heroDayPending.size`. `recentlyDone` is outside the formula.
   - An item the Next-reminder tile owns (§4.2) is skipped as a row and so counts in `overflowCount`.
   - On a Tomorrow hero, overdue = 0 by definition, because overdue blocks the evening switch; "%d more tomorrow" therefore counts tomorrow's items only. "%d more today" is used for the Today hero.

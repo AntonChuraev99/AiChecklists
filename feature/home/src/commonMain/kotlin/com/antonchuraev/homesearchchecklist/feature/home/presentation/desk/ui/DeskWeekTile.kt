@@ -123,11 +123,11 @@ internal fun DeskWeekTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
 private fun PlanADay(env: DeskTileEnv, modifier: Modifier, fill: Boolean) =
     DeskPill(stringResource(Res.string.desk_week_plan_day), DeskTileIcons.Plus, Colors, { env.onIntent(DeskIntent.AddItemFor(DeskHeroDay.Today)) }, modifier.testTag("desk_week_add"), fill = fill)
 
+/** The week's nearest task. Never drawn overdue, even when its hour has passed: that is Today's to say. */
 @Composable
 private fun WeekNearest(row: DeskWeekAgendaRow, env: DeskTileEnv) {
     val day = LocalDate.fromEpochDays(row.epochDay.toInt())
     val time = deskTimeOfDay(row.dueAtMillis, env.timeZone)
-    val late = env.derived { row.dueAtMillis < it }
     Box(Modifier.padding(horizontal = 9.dp).clip(AppDeskShapes.Inset).background(Colors.box)) {
         DeskTaskRow(
             title = row.task.item.text,
@@ -136,7 +136,6 @@ private fun WeekNearest(row: DeskWeekAgendaRow, env: DeskTileEnv) {
             onToggle = { env.actions.onWeekTaskToggle(row.task, !row.task.item.checked) },
             onOpen = { env.actions.onTaskOpen(row.task) },
             end = listOf(stringResource(Res.string.desk_row_meta, stringResource(weekdayAbbrRes(day.dayOfWeek.isoDayNumber)), time), time),
-            late = late,
             important = row.task.item.priority > 0,
             onField = true,
             horizontalPadding = 11.dp,

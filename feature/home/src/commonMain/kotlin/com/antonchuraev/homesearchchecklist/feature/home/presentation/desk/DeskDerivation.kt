@@ -73,13 +73,15 @@ fun pendingTasks(lists: List<DeskListData>, inboxTitle: String): List<DeskTask> 
     }
 }
 
-/** How many Today rows a tile of [renderSize] has room for, excluding the overflow row (§4.1). */
-fun todayRowCapacity(renderSize: DeskTileSize, density: DeskDensity): Int = when (renderSize) {
+/**
+ * How many Today rows a tile of [renderSize] is sure to draw, excluding the overflow row (§4.1). Never
+ * more than it draws: a row counted here is kept off the Next-reminder tile (§4.2). Large draws by its
+ * measured height, so it may show more than this; an item handed to the reminder tile is taken out of its rows.
+ */
+fun todayRowCapacity(renderSize: DeskTileSize): Int = when (renderSize) {
     DeskTileSize.Large -> 2
-    DeskTileSize.Square -> 2
-    DeskTileSize.Wide -> 1
-    DeskTileSize.Small -> 1
-}.let { if (density == DeskDensity.Huge && renderSize == DeskTileSize.Square) 1 else it }
+    DeskTileSize.Square, DeskTileSize.Wide, DeskTileSize.Small -> 1
+}
 
 // ─── Next reminder (§4.2) ────────────────────────────────────────────────────
 
@@ -315,7 +317,7 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
     val firstPack = packDesk(visible, input)
     val renderById = firstPack.tiles.associate { it.placement.id to it.renderSize }
     val firstToday = visible.firstOrNull { it.kind == DeskTileKind.Today }
-    val capacity = firstToday?.let { todayRowCapacity(renderById[it.id] ?: it.size, input.density) } ?: 0
+    val capacity = firstToday?.let { todayRowCapacity(renderById[it.id] ?: it.size) } ?: 0
     val probe = summary(capacity, owned = null)
 
     val heroCandidates: Set<DeskTaskKey> = if (probe.heroDay == DeskHeroDay.Today) {
@@ -395,7 +397,7 @@ private fun tileContent(
     ladder: TodayLadder,
 ): DeskTileContent = when (p.kind) {
     DeskTileKind.Today -> {
-        val s = summary(todayRowCapacity(renderSize, input.density))
+        val s = summary(todayRowCapacity(renderSize))
         // The same candidates without a capacity: the UI fills the measured height from these.
         val all = summary(Int.MAX_VALUE)
         DeskTileContent.Ready(

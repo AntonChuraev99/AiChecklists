@@ -370,14 +370,11 @@ internal fun DeskProgressTile(data: DeskTileData.Progress, size: DeskTileSize, e
     }
 }
 
-/** The next item, ticked in place: a recess in the field, or paper when it is overdue. Its circle is the only target. */
+/** The next item, ticked in place: a recess in the field, no date (progress has no deadline). Its circle is the only target. */
 @Composable
 private fun NextRow(c: AppTileColors, data: DeskTileData.Progress, item: ChecklistFillItem, env: DeskTileEnv) {
-    val due = item.dueAtMillis()
-    val today = env.rememberToday()
-    val late = due != null && epochDayOfMillis(due, env.timeZone) < today
     val lead = stringResource(if (data.done == 0) Res.string.desk_progress_start else Res.string.desk_progress_next)
-    Box(Modifier.padding(horizontal = 8.dp).clip(AppDeskShapes.Inset).background(if (late) AppTilePalette.Paper else c.box)) {
+    Box(Modifier.padding(horizontal = 8.dp).clip(AppDeskShapes.Inset).background(c.box)) {
         DeskTaskRow(
             title = item.text,
             colors = c,
@@ -386,14 +383,13 @@ private fun NextRow(c: AppTileColors, data: DeskTileData.Progress, item: Checkli
                 { env.onIntent(DeskIntent.ToggleItem(data.checklistId, fillId, item.id, checked = true, surface = DeskItemSurface.Checklist)) }
             },
             onOpen = null,
-            late = late,
             important = item.priority > 0,
-            onField = !late,
+            onField = true,
             minHeight = 52.dp,
             titleMaxLines = 2,
             toggleTag = "desk_progress_next_${item.id}_check",
             horizontalPadding = 10.dp,
-            over = if (late && due != null) listOf(stringResource(Res.string.desk_row_meta, lead, deskOverdueMeta(due, today, env.timeZone)), deskOverdueMeta(due, today, env.timeZone)) else listOf(lead),
+            over = listOf(lead),
         )
     }
 }

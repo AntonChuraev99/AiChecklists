@@ -288,6 +288,11 @@ class DeskColourTilesShotsTest(private val frame: Frame) {
                 listOf(Entry(rem, sm, DeskTileData.NextReminder(null)), Entry(rem, sm, reminder("Call the dentist", at(0, 13, 40), missed = true))),
                 listOf(Entry(proj, sm, DeskTileData.Projects(0, emptyList())), Entry(prog, sm, progress(6L, "Groceries", 9, 9, null))),
             )
+            // Neither tile has an overdue state: a passed hour and yesterday's date look like any other row.
+            "neverLate" -> listOf(
+                listOf(Entry(week, lg, week(nineCounts).let { w -> w.copy(agenda = listOf(DeskWeekAgendaRow(task("Morning run", "Health", at(0, 9)), Today, at(0, 9))) + w.agenda.drop(1)) })),
+                listOf(Entry(prog, sq, DeskTileData.Progress(6L, "Groceries", null, 6, 9, item("Olive oil", at(-1, 9)), fillId = 5L)), Entry(prog, sq, progress(6L, "Groceries", 6, 9, "Olive oil"))),
+            )
             "long" -> {
                 val t = if (ru) {
                     listOf("Забрать вещи из химчистки до закрытия магазина", "Сдать лабораторную работу по биологии", "Позвонить стоматологу насчёт страховки")
@@ -321,6 +326,6 @@ class DeskColourTilesShotsTest(private val frame: Frame) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun frames(): List<Frame> =
             Boards.flatMap { b -> listOf(Frame(b, 412, 1.0f), Frame(b, 360, 1.3f), Frame(b, 360, 2.0f), Frame(b, 360, 1.0f, lang = "ru")) } +
-                listOf(Frame("long", 360, 1.3f, "ru"), Frame("long", 412, 2.0f, "ru"), Frame("today", 412, 1.0f, dark = true), Frame("tiles", 412, 1.0f, dark = true), Frame("long", 360, 1.0f), Frame("tiles2", 360, 1.0f, "hi"))
+                listOf(Frame("long", 360, 1.3f, "ru"), Frame("long", 412, 2.0f, "ru"), Frame("today", 412, 1.0f, dark = true), Frame("tiles", 412, 1.0f, dark = true), Frame("long", 360, 1.0f), Frame("tiles2", 360, 1.0f, "hi"), Frame("neverLate", 412, 1.0f))
     }
 }

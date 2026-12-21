@@ -270,6 +270,20 @@ class DeskDerivationTest {
         assertEquals("t3", view.reminder()?.task?.item?.text)
     }
 
+    /** Today Square draws ONE row: the second task is not on it, so the reminder tile must show it. */
+    @Test
+    fun todaySquare_secondTomorrowTask_isOnTheReminderTile_notLost() {
+        val view = build(
+            items = listOf(item("a", tomorrowAt(9, 0)), item("b", tomorrowAt(11, 0))),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Square), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(20, 30),
+        )
+
+        assertEquals(listOf(1L, 2L), view.pack.tiles.map { it.placement.id }, "the reminder tile stays")
+        assertEquals("b", view.reminder()?.task?.item?.text)
+        assertEquals(listOf("a"), view.today().candidateRows.map { it.task.item.text }, "b is on Home once")
+    }
+
     /** desk-new: the only reminder is the hero's own row → the tile collapses (no cells). */
     @Test
     fun reminderTomorrow_onlyOne_andAHeroRow_tileCollapses() {
