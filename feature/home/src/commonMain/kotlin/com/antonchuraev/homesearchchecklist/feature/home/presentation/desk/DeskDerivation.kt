@@ -503,7 +503,7 @@ private fun listTileContent(
             val unchecked = overdueFirst(leaves.filterNot { it.checked }, today, input.timeZone)
             if (p.kind == DeskTileKind.Progress) {
                 DeskTileContent.Ready(
-                    DeskTileData.Progress(data.checklist.id, title, fillName, done, leaves.size, nextItemTitle = unchecked.firstOrNull()?.text),
+                    DeskTileData.Progress(data.checklist.id, title, fillName, done, leaves.size, nextItem = unchecked.firstOrNull(), fillId = fill.id),
                 )
             } else {
                 DeskTileContent.Ready(

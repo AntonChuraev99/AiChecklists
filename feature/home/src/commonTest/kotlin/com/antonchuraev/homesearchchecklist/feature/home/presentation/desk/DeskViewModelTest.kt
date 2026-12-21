@@ -477,6 +477,42 @@ class DeskViewModelTest {
         assertEquals(listOf<DeskSideEffect>(DeskSideEffect.OpenAddItem(day = null)), effects)
     }
 
+    /**
+     * Progress Square ticks its next item in place with the Checklist tile's own intent: no tile-kind
+     * binding in the VM, the last tap completes the list, a repeat tap neither unticks nor re-logs.
+     */
+    @Test
+    fun progressTile_tickNextItemInPlace_lastTapCompletes_repeatTapIsIdempotent() = runTest(dispatcher) {
+        val progress = DeskTileEntity(
+            id = 1, tileKey = "t1", kind = "Progress", size = "Square", position = 0,
+            bindingType = "checklist", checklistId = PACKING_ID, createdAt = 1,
+        )
+        val h = harness(this, tiles = listOf(progress))
+        val a = ChecklistFillItem(text = "Passport", checked = false).withChecked(true, NOW - 1_000)
+        val b = ChecklistFillItem(text = "Charger", checked = false)
+        h.repo.seed(
+            Checklist(id = PACKING_ID, name = "Packing", items = emptyList()) to
+                ChecklistFill(id = PACKING_FILL_ID, checklistId = PACKING_ID, name = "default", isDefault = true, items = listOf(a, b)),
+        )
+        advanceUntilIdle()
+        fun data() = ((h.vm.screenState.value as DeskScreenState.Content).tiles.getValue(1) as DeskTileContent.Ready).data as DeskTileData.Progress
+
+        assertEquals(b.id, data().nextItem?.id)
+        assertEquals(PACKING_FILL_ID, data().fillId)
+        val tap = DeskIntent.ToggleItem(PACKING_ID, PACKING_FILL_ID, b.id, checked = true, surface = DeskItemSurface.Checklist)
+        h.vm.sendIntent(tap)
+        h.vm.sendIntent(tap)
+        advanceUntilIdle()
+        h.vm.sendIntent(tap)
+        advanceUntilIdle()
+
+        assertEquals(2, data().done)
+        assertEquals(2, data().total)
+        assertNull(data().nextItem)
+        assertEquals(true, h.repo.fills.getValue(PACKING_FILL_ID).items.first { it.id == b.id }.checked, "still ticked")
+        assertEquals(1, h.analytics.events.count { it.first == AnalyticsEvents.Item.CHECKED }, "one tick, one event")
+    }
+
     /** "Packing": template [Passport], default fill + an extra fill "Trip May", both linked to it. */
     private fun packingWithTripFill(h: Harness): ChecklistFillItem {
         val template = ChecklistItem(text = "Passport")

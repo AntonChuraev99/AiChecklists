@@ -209,7 +209,7 @@ class DeskColourTilesShotsTest(private val frame: Frame) {
             isExample = false, fillId = 5L, overdueCount = late, doneRows = doneRows.map(::done),
         )
 
-    private fun progress(id: Long, name: String, done: Int, total: Int, next: String?) = DeskTileData.Progress(id, name, null, done, total, next)
+    private fun progress(id: Long, name: String, done: Int, total: Int, next: String?) = DeskTileData.Progress(id, name, null, done, total, next?.let { item(it, null) }, fillId = 5L)
 
     private fun week(counts: List<Int>, beyond: Long? = null): DeskTileData.WeekAhead {
         val agenda = counts.flatMapIndexed { d, n -> List(n) { i -> DeskWeekAgendaRow(task(if (d == 1) "Send the invoice" else "Task ${d + 1}.${i + 1}", "Work", at(d, 15 + i % 6)), Today + d, at(d, 15 + i % 6)) } }

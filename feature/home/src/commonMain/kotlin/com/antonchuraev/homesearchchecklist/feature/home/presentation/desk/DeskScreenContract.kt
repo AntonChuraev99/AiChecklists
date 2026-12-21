@@ -255,9 +255,12 @@ sealed interface DeskTileData {
     ) : DeskTileData
 
     /**
-     * @property nextItemTitle text of the first unchecked item, in the Checklist tile's row order
-     *   (overdue first): "Next: Olive oil" / "Start with: Milk" (the UI picks by `done == 0`). `null`
-     *   when nothing is left.
+     * @property nextItem the first unchecked item, in the Checklist tile's row order (overdue first);
+     *   `null` when nothing is left. Ticking it in place = `DeskIntent.ToggleItem(checklistId, fillId,
+     *   nextItem.id, checked = true, DeskItemSurface.Checklist)`.
+     * @property fillId the fill [nextItem] lives in (the tile's bound fill); `null` only hand-built.
+     * @property nextItemTitle derived from [nextItem]: "Next: Olive oil" / "Start with: Milk" (the UI
+     *   picks by `done == 0`).
      */
     @Immutable
     data class Progress(
@@ -266,8 +269,11 @@ sealed interface DeskTileData {
         val fillName: String?,
         val done: Int,
         val total: Int,
-        val nextItemTitle: String? = null,
-    ) : DeskTileData
+        val nextItem: ChecklistFillItem? = null,
+        val fillId: Long? = null,
+    ) : DeskTileData {
+        val nextItemTitle: String? get() = nextItem?.text
+    }
 
     /**
      * Seven days from today; [DeskWeekDay.dots] is capped at 3 at the source.

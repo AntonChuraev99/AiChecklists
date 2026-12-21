@@ -95,7 +95,7 @@ internal fun rememberDeskSamples(timeZone: TimeZone, today: Long): DeskSamples {
                     isExample = false,
                     fillId = 1L,
                 ),
-                DeskTileKind.Progress to DeskTileData.Progress(PACKING, packing, fillName = null, done = 12, total = 20, nextItemTitle = charger),
+                DeskTileKind.Progress to DeskTileData.Progress(PACKING, packing, fillName = null, done = 12, total = 20, nextItem = ChecklistFillItem(text = charger, checked = false)),
                 DeskTileKind.WeekAhead to DeskTileData.WeekAhead(
                     days = counts.mapIndexed { i, n -> DeskWeekDay(today + i, isToday = i == 0, dots = n, count = n) },
                     agenda = listOf(reportTask, cleaningTask).map { DeskWeekAgendaRow(it, today, it.dueAtMillis ?: at(0, 14)) },

@@ -546,6 +546,18 @@ class DeskDerivationTest {
     }
 
     @Test
+    fun progressTile_nextItemCarriesTheRowAndItsFill() {
+        val milk = item("milk", null)
+        val oil = item("oil", at(9, 0) - DAY)
+        val data = assertIs<DeskTileData.Progress>(listTile(listOf(milk, oil), DeskTileKind.Progress))
+
+        assertEquals(oil.id, data.nextItem?.id, "overdue first, same as uncheckedRows")
+        assertEquals("oil", data.nextItemTitle)
+        assertEquals(50L, data.fillId, "list 5's default fill")
+        assertNull(assertIs<DeskTileData.Progress>(listTile(emptyList(), DeskTileKind.Progress)).nextItem)
+    }
+
+    @Test
     fun weekAhead_fullCountPerDay_dotsStayCapped_nextBeyondWeekIsTheEarliestLaterDay() {
         val sevenDays = at(9, 0) + 7 * DAY
         val tile = weekAheadTile(
