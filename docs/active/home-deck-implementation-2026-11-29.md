@@ -28,7 +28,7 @@ Sources of truth:
 
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
-- **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks `7a78d654` (no size choice in the export sheet) and the readable text of iteration 40. Install a newer APK only after a new OK.
+- **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks everything from `7a78d654` on: no size choice in the export sheet, and the text fixes of iteration 40. Install a newer APK only after a new OK.
 - **Not checked on any device:** TalkBack, and the text sizes of iteration 40.
 - **Waiting on the owner:** two older defects, `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md` and `docs/backlog/2026-12-21-russian-strings-missing.md`.
 - **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
@@ -691,6 +691,9 @@ Checked: a tick in Today and on the widget, the resize handle from the very edge
 
 - **Widget text was too small to read.** The number and its word shared one size, so the long Russian word shrank both. The floors were also divided by the font scale, so "8sp" became 6 at 1.3. There is one floor now, `MIN_READABLE_SP` (11sp before the font scale); drawings give way to words. `DeskWidgetReadableTest` holds it for ru, en and hi at 1.0 and 1.3.
 - **The Projects tile cut its phrase** ("30 отк…"): the folder stack kept its own width whatever the phrase needed. The phrase is measured first now. `DeskMainPhraseTest` covers the Small and Square tiles.
+- **A font change cut the words of a placed widget** ("3 thin…", a clipped "Photo"), found on the emulator. The launcher redraws `sp` text at once, and the app composes the widget again only with its next update. `Label` now sends its size in dp through its own small layout (`6903fb8c`).
+- **The first version of that fix broke widgets before Android 12:** `TextView.setGravity` is not a remotable method there, so the whole widget fails to load. Every widget test ran on sdk 34 and stayed green. The centering moved to XML, and `DeskWidgetApplyTest` applies every kind on sdk 30 and 34. Rule: before calling `RemoteViews.setInt` and its kin, check `@RemotableViewMethod` in the sources of the oldest supported version.
+- **The "tick the circle" hint took the place of done rows** in Today Large; it yields first now (`4d9880ab`). A task shown on the reminder tile is left out of Today on purpose (FEATURE_SPEC §4.2), so Today can look one task short.
 - **For the next change of a widget:** look at it in Russian at 1.3 in a 5-column cell (2x1 is about 126x81 dp).
 
 ## Выводы
