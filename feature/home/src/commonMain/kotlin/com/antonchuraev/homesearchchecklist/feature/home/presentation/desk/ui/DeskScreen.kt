@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
@@ -80,6 +81,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveShee
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
@@ -110,7 +112,8 @@ import kotlin.math.abs
 data class DeskLocalUi(
     val menuTileId: Long? = null,
     val galleryOpen: Boolean = false,
-    val galleryKind: DeskTileKind = DeskTileKind.Today,
+    /** The widget opened in the gallery (its sizes and "Add"); null = the plain grid of samples. */
+    val galleryKind: DeskTileKind? = null,
     val gallerySize: DeskTileSize = DeskTileKind.Today.defaultSize,
     val exportTileId: Long? = null,
     val exportSize: DeskTileSize? = null,
@@ -202,17 +205,15 @@ fun DeskContent(
     val content = state as? DeskScreenState.Content
     val editMode = content?.editMode
     val editing = editMode != null
-    val env = DeskTileEnv(
-        // The tiles were derived at the state's clock; countdowns read the same one (contract).
-        nowMillis = content?.nowMillis?.takeIf { it > 0L } ?: nowMillis,
-        timeZone = timeZone,
-        density = density,
-        onIntent = onIntent,
-        actions = actions,
-        skeletonDelayMillis = skeletonDelayMillis,
-        highlightItemId = content?.highlightItemId ?: highlightItemId,
-    )
-    val openGallery = { onLocalChange(local.copy(galleryOpen = true, menuTileId = null)) }
+    // The tiles were derived at the state's clock; countdowns read the same one (contract). It is a State
+    // and the env outlives its ticks, so a new minute reaches only what reads it.
+    val clock = rememberUpdatedState(content?.nowMillis?.takeIf { it > 0L } ?: nowMillis)
+    val latestOnIntent by rememberUpdatedState(onIntent)
+    val highlighted = content?.highlightItemId ?: highlightItemId
+    val env = remember(timeZone, density, actions, skeletonDelayMillis, highlighted) {
+        DeskTileEnv(clock, timeZone, density, { latestOnIntent(it) }, actions, skeletonDelayMillis, highlighted)
+    }
+    val openGallery = { onLocalChange(local.copy(galleryOpen = true, galleryKind = null, menuTileId = null)) }
 
     // Tile bounds in the root box's coordinates, for the anchored menu and drag targets.
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -485,10 +486,13 @@ fun DeskContent(
                         previewContent = { kind -> content.previewContentFor(kind) },
                         env = env,
                         visible = content.pack.tiles.map { it.placement },
-                        onSelectKind = { onLocalChange(local.copy(galleryKind = it, gallerySize = it.defaultSize)) },
+                        onSelectKind = { kind ->
+                            // A second tap folds the widget back into the grid.
+                            onLocalChange(local.copy(galleryKind = kind.takeIf { it != local.galleryKind }, gallerySize = kind.defaultSize))
+                        },
                         onSelectSize = { onLocalChange(local.copy(gallerySize = it)) },
-                        onAdd = {
-                            val kind = local.galleryKind
+                        onAdd = add@{
+                            val kind = local.galleryKind ?: return@add
                             onLocalChange(local.copy(galleryOpen = false))
                             if (kind == DeskTileKind.Checklist || kind == DeskTileKind.Progress) {
                                 actions.onAddListTile(kind, local.gallerySize)
@@ -685,7 +689,7 @@ private fun DeskBody(
                     ),
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalDeskTileEditing provides editing) {
-                    DeskTile(packed, state.tiles[id], env, Modifier.fillMaxSize())
+                    DeskTile(packed, rememberSettled(state.tiles[id]), env, Modifier.fillMaxSize())
                 }
                 if (editing) {
                     // Names the tile ("Grocery List widget options"): a column of identical "Widget
@@ -701,7 +705,15 @@ private fun DeskBody(
                             .testTag(deskTileOptionsTag(placement.kind, id))
                             .semantics { contentDescription = optionsLabel },
                     ) {
-                        Icon(Icons.Outlined.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Its own disc of the tile's recess colour: the ⋮ may lie over paper or a folder.
+                        val field = if (state.tiles[id] is DeskTileContent.SourceGone) {
+                            AppTilePalette.Graphite
+                        } else {
+                            placement.kind.colors((placement.binding as? DeskTileBinding.Checklist)?.checklistId ?: id)
+                        }
+                        Box(Modifier.size(32.dp).background(field.box, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.MoreVert, null, tint = AppTilePalette.Ink, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
@@ -741,6 +753,17 @@ private fun Modifier.longPressSwallowsInnerClick(): Modifier = pointerInput(Unit
             }
         }
     }
+}
+
+/**
+ * [content] as the same instance while it stays equal: the ViewModel's minute tick rebuilds every tile's
+ * data, and a tile whose data did not change must skip.
+ */
+@Composable
+private fun rememberSettled(content: DeskTileContent?): DeskTileContent? {
+    val held = remember { arrayOf(content) }
+    if (held[0] != content) held[0] = content
+    return held[0]
 }
 
 /**
@@ -787,7 +810,7 @@ private fun ResizeHandleTarget(packed: DeskPackedTile, unitPx: Float, gutterPx: 
                         total += amount
                     },
                     onDragEnd = {
-                        // A column is ~76–89dp, a row unit 88–120dp: one row unit is the snap step both ways.
+                        // A column is ~76–89dp, a row unit 100–132dp: one row unit is the snap step both ways.
                         val colStep = unitPx
                         val cols = when {
                             placement.size.cols == 2 && total.x > colStep -> 4

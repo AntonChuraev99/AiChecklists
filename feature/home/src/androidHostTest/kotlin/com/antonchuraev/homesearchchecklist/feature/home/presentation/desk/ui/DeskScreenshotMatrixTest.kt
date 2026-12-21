@@ -411,6 +411,9 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 f("device", 360, 800, 2.0f, plate = true),
                 f("catalog", 360, 800, 1.0f, lang = "ru", end = false),
                 f("catalog", 360, 800, 2.0f, end = false),
+                // The whole catalogue, presets included.
+                f("gallery", 412, 2500, 1.0f),
+                f("gallery", 360, 2700, 1.0f, lang = "ru"),
                 // "Small" Next reminder in the gallery at 1.3×: previewed at the size it lands at.
                 Frame(++n, "galleryReminderSmall", 375, 843, 1.3f, dpi = "460dpi"),
             )

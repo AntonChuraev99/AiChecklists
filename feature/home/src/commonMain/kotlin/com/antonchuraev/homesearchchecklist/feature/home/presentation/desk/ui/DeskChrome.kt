@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
@@ -67,7 +69,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +81,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
@@ -96,8 +101,8 @@ import org.jetbrains.compose.resources.stringResource
 // ─── Header ─────────────────────────────────────────────────────────────────
 
 /**
- * Date · view toggle · overflow ⋮, then the state headline (DESIGN_SPEC §1.4). The headline is one
- * line, two at fontScale > 1.3.
+ * The date as the page's title · view toggle · overflow ⋮. How many things are left is on the Today tile;
+ * a screen reader still hears it with the title.
  */
 @Composable
 internal fun DeskHeader(
@@ -109,32 +114,28 @@ internal fun DeskHeader(
     onHomeSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fontScale = LocalDensity.current.fontScale
-    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
+    val spoken = headline?.let { "$dateText. ${it.text()}" } ?: dateText
+    Row(
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // One line beside the controls: a long date or a large font shrinks it before it is cut.
+        CappedFontScale(1.3f) {
+            val style = MaterialTheme.typography.headlineMedium
+            BasicText(
                 dateText,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = style.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            DeskViewToggle(onShowList = onShowList)
-            DeskOverflowMenu(onEditHome, onAddWidget, onHomeSettings)
-        }
-        if (headline != null) {
-            Text(
-                headline.text(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = if (fontScale > 1.3f) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 12.dp),
+                autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.6f, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                modifier = Modifier.weight(1f).clearAndSetSemantics {
+                    contentDescription = spoken
+                    heading()
+                },
             )
         }
+        DeskViewToggle(onShowList = onShowList)
+        DeskOverflowMenu(onEditHome, onAddWidget, onHomeSettings)
     }
 }
 

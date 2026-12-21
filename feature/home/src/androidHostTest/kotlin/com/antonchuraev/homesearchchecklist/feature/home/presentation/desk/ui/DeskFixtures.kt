@@ -5,12 +5,14 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeadline
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHole
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskMarkState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackResult
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
@@ -134,7 +136,15 @@ internal object DeskFixtures {
         overflowCount = 2,
         recentlyDone = null,
         showFirstRunHint = false,
+        dayMarks = marks(done = listOf(7 to 40, 8 to 30, 9 to 20), open = listOf(10 to 30, 14 to 0, 18 to 0, 20 to 0)),
+        leftCount = 4,
     )
+
+    /** The day arc's dots, as the ViewModel derives them from the same day's tasks. */
+    private fun marks(done: List<Pair<Int, Int>> = emptyList(), open: List<Pair<Int, Int>> = emptyList(), late: List<Pair<Int, Int>> = emptyList(), day: Int = 27) =
+        done.map { DeskDayMark(at(day, it.first, it.second), DeskMarkState.Done) } +
+            late.map { DeskDayMark(at(day, it.first, it.second), DeskMarkState.Overdue) } +
+            open.map { DeskDayMark(at(day, it.first, it.second), DeskMarkState.Open) }
 
     val dentist = DeskReminder(
         task = task("Call the dentist", "Health", at(27, 10, 30), note = "Ask about the crown"),
@@ -173,8 +183,9 @@ internal object DeskFixtures {
         }
         // Each dot's list, as weekAheadTile derives it (the same items, due order, at most 3 a day).
         val days = (0..6).map { i ->
-            val listIds = rows.filter { it.epochDay == TodayEpochDay + i }.map { it.task.checklistId }.take(3)
-            DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = listIds.size, dotListIds = listIds)
+            val all = rows.filter { it.epochDay == TodayEpochDay + i }.map { it.task.checklistId }
+            val listIds = all.take(3)
+            DeskWeekDay(TodayEpochDay + i, isToday = i == 0, dots = listIds.size, dotListIds = listIds, count = all.size)
         }
         val agenda = rows.take(6)
         return DeskTileData.WeekAhead(days, agenda, agendaOverflowCount = rows.size - agenda.size)
@@ -232,7 +243,7 @@ internal object DeskFixtures {
         ),
         tiles = mapOf(
             TodayId to DeskTileContent.Ready(
-                DeskTileData.Today(DeskHeroDay.Tomorrow, 0, 0, listOf(DeskTodayRow(OwnItem, false)), 0, null, showFirstRunHint = true),
+                DeskTileData.Today(DeskHeroDay.Tomorrow, 0, 0, listOf(DeskTodayRow(OwnItem, false)), 0, null, showFirstRunHint = true, dayMarks = marks(open = listOf(9 to 0), day = 28), leftCount = 1),
             ),
             GroceriesExampleId to DeskTileContent.Ready(
                 DeskTileData.Checklist(null, "Groceries", null, 0, 8, listOf("Oat milk", "Eggs", "Bread").map { item(it) }, isExample = true),
@@ -278,7 +289,7 @@ internal object DeskFixtures {
         s.copy(
             headline = DeskHeadline.AllDone,
             tiles = s.tiles + mapOf(
-                TodayId to DeskTileContent.Ready(DeskTileData.Today(DeskHeroDay.Today, 7, 7, emptyList(), 0, null, false)),
+                TodayId to DeskTileContent.Ready(DeskTileData.Today(DeskHeroDay.Today, 7, 7, emptyList(), 0, null, false, dayMarks = marks(done = listOf(7 to 40, 8 to 30, 9 to 20, 11 to 0, 14 to 0, 16 to 30, 18 to 0)))),
                 ReminderId to DeskTileContent.Ready(DeskTileData.NextReminder(null)),
                 GroceriesId to DeskTileContent.Ready(DeskTileData.Progress(30L, "Groceries", "Shopping Saturday", 9, 9)),
                 ProjectsId to DeskTileContent.Ready(DeskTileData.Projects(0, emptyList())),
@@ -308,6 +319,9 @@ internal object DeskFixtures {
                         overflowCount = 2,
                         recentlyDone = null,
                         showFirstRunHint = false,
+                        dayMarks = marks(done = listOf(8 to 0), late = listOf(9 to 0, 9 to 30), open = listOf(14 to 0, 18 to 0)),
+                        leftCount = 4,
+                        overdueCount = 2,
                     ),
                 ),
                 ReminderId to DeskTileContent.Ready(
@@ -331,6 +345,8 @@ internal object DeskFixtures {
                         overflowCount = 1,
                         recentlyDone = task("Water the plants", "Home", null),
                         showFirstRunHint = false,
+                        dayMarks = marks(open = listOf(7 to 0, 11 to 0), day = 28),
+                        leftCount = 2,
                     ),
                 ),
                 ReminderId to DeskTileContent.Ready(

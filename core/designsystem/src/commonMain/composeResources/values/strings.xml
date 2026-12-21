@@ -2241,50 +2241,38 @@
         <item quantity="one">%1$d overdue</item>
         <item quantity="other">%1$d overdue</item>
     </plurals>
-    <string name="desk_today_clear">Today is clear</string>
-    <string name="desk_today_more">%1$d more today</string>
-    <string name="desk_tomorrow_more">%1$d more tomorrow</string>
     <string name="desk_today_first_hint">Tick the circle when it's done.</string>
     <string name="desk_today_add">Add for today</string>
     <string name="desk_tomorrow_add">Add for tomorrow</string>
     <string name="desk_state_all_clear">All clear</string>
-    <string name="desk_today_free_day">Free day</string>
     <string name="desk_today_yesterday">Yesterday</string>
     <string name="desk_row_meta">%1$s · %2$s</string>
     <string name="desk_tile_next_reminder">Next reminder</string>
     <plurals name="desk_reminder_in_min">
-        <item quantity="one">In %1$d min</item>
-        <item quantity="other">In %1$d min</item>
+        <item quantity="one">in %1$d min</item>
+        <item quantity="other">in %1$d min</item>
     </plurals>
     <plurals name="desk_reminder_in_hours">
-        <item quantity="one">In %1$d hour</item>
-        <item quantity="other">In %1$d hours</item>
+        <item quantity="one">in %1$d hour</item>
+        <item quantity="other">in %1$d hours</item>
     </plurals>
-    <string name="desk_reminder_now">Now</string>
+    <string name="desk_reminder_now">now</string>
     <string name="desk_reminder_today">Today</string>
-    <string name="desk_reminder_tomorrow">Tomorrow</string>
+    <string name="desk_reminder_tomorrow">tomorrow</string>
     <string name="desk_reminder_missed">Missed</string>
     <string name="desk_reminder_done">Done</string>
     <string name="desk_reminder_done_a11y">Mark %1$s done</string>
-    <string name="desk_reminder_change_time">Change time</string>
-    <string name="desk_reminder_empty_title">Nothing coming up</string>
-    <string name="desk_reminder_empty_body">Set one and it shows here.</string>
     <string name="desk_reminder_add">Add reminder</string>
-    <string name="desk_count">%1$d/%2$d</string>
     <!-- %1$d = share done, 0..100, under the number in a desk progress ring. A single % on purpose: Compose Resources does not unescape %% (it renders both). -->
-    <string name="desk_percent">%1$d%</string>
     <string name="desk_checklist_example">Example</string>
     <string name="desk_checklist_remove">Remove</string>
     <string name="desk_checklist_all_done">All %1$d done</string>
     <string name="desk_checklist_new_round">Start a new round</string>
     <string name="desk_checklist_add_item">Add an item</string>
     <string name="desk_checklist_creating">Creating the list…</string>
-    <string name="desk_checklist_empty">No items yet</string>
     <string name="desk_checklist_more">%1$d more</string>
     <string name="desk_today_more_compact">%1$d more</string>
     <string name="desk_tile_week">Week ahead</string>
-    <string name="desk_week_more">%1$d more this week</string>
-    <string name="desk_week_empty">Nothing planned this week</string>
     <string name="desk_week_add">Add a task</string>
     <!-- R5 tile action slots and ladder rows -->
     <string name="desk_action_add">Add</string>
@@ -2309,14 +2297,12 @@
         <item quantity="other">%1$d more projects</item>
     </plurals>
     <string name="desk_projects_empty_title">No projects yet</string>
-    <string name="desk_projects_empty_body">Group lists that belong together.</string>
     <string name="desk_projects_new">New project</string>
     <string name="desk_tile_error_title">Couldn't load</string>
     <string name="desk_tile_error_body">Your items are safe.</string>
     <string name="desk_tile_retry">Try again</string>
     <string name="desk_tile_gone_title">The %1$s list is gone</string>
     <string name="desk_tile_gone_unknown">This list is gone</string>
-    <string name="desk_tile_gone_body">There is nothing to show.</string>
     <string name="desk_tile_choose_list">Choose list</string>
     <string name="desk_empty_title">Nothing on Home yet</string>
     <string name="desk_empty_body">Add a widget or start from a preset.</string>
@@ -2368,7 +2354,6 @@
     <string name="desk_gallery_desc_projects">Your projects and what is still open.</string>
     <string name="desk_gallery_add">Add</string>
     <string name="desk_gallery_presets">Presets</string>
-    <string name="desk_gallery_presets_free">free</string>
     <string name="desk_gallery_presets_all">See all</string>
     <string name="desk_gallery_choose_list">Choose a list</string>
     <string name="desk_export_title">Add to home screen</string>
@@ -2376,7 +2361,6 @@
     <string name="desk_export_size">Size</string>
     <string name="desk_export_add">Add to home screen</string>
     <string name="desk_export_free">Free · updates when your lists change</string>
-    <string name="desk_export_colours">Colours follow your wallpaper, as on your home screen.</string>
     <string name="desk_export_manual_title">Add it from your home screen</string>
     <string name="desk_export_manual_body">This phone's launcher can't add widgets from an app.</string>
     <string name="desk_export_manual_step1">Touch and hold an empty spot on your home screen.</string>
@@ -2449,4 +2433,69 @@
     <string name="desk_repeat_weekly">Weekly</string>
     <string name="desk_repeat_monthly">Monthly</string>
     <string name="desk_repeat_yearly">Yearly</string>
+    <!-- R6 colour tiles -->
+    <string name="desk_today_word">today</string>
+    <string name="desk_tomorrow_word">tomorrow</string>
+    <string name="desk_today_plan">Plan today</string>
+    <string name="desk_week_this">this week</string>
+    <string name="desk_week_free">Free week</string>
+    <string name="desk_week_plan_day">Plan a day</string>
+    <string name="desk_week_quiet">Quiet week</string>
+    <string name="desk_week_brick_more">+%1$d</string>
+    <string name="desk_next_value">Next: %1$s</string>
+    <string name="desk_start_with">Start with: %1$s</string>
+    <string name="desk_range_same_month">%1$s %2$d – %3$d</string>
+    <string name="desk_range_two_months">%1$s – %2$s</string>
+    <string name="desk_reminder_short">Reminder</string>
+    <string name="desk_reminder_set_time">Set a time</string>
+    <string name="desk_reminder_change">Change</string>
+    <string name="desk_checklist_start">Start here</string>
+    <string name="desk_checklist_first_item">First item</string>
+    <string name="desk_progress_of">%1$d of %2$d</string>
+    <string name="desk_projects_first">First project</string>
+    <string name="desk_projects_ghost">Home, Work, Trip</string>
+    <string name="desk_projects_all_done">All done</string>
+    <string name="desk_tile_gone_pick">Pick another one.</string>
+    <string name="desk_gallery_sub">Samples below. Your own lists fill them in.</string>
+    <plurals name="desk_things">
+        <item quantity="one">%1$d thing</item>
+        <item quantity="other">%1$d things</item>
+    </plurals>
+    <plurals name="desk_week_count">
+        <item quantity="one">%1$d this week</item>
+        <item quantity="other">%1$d this week</item>
+    </plurals>
+    <plurals name="desk_progress_to_go">
+        <item quantity="one">%1$d to go</item>
+        <item quantity="other">%1$d to go</item>
+    </plurals>
+    <plurals name="desk_projects_count">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
+    <plurals name="desk_projects_finished">
+        <item quantity="one">%1$d project finished</item>
+        <item quantity="other">%1$d projects finished</item>
+    </plurals>
+    <plurals name="desk_gallery_sizes">
+        <item quantity="one">%1$d size</item>
+        <item quantity="other">%1$d sizes</item>
+    </plurals>
+    <plurals name="desk_gallery_preset_add">
+        <item quantity="one">Add %1$d</item>
+        <item quantity="other">Add %1$d</item>
+    </plurals>
+    <!-- Home Deck gallery: made-up content of the sample tiles -->
+    <string name="desk_sample_call">Call the dentist</string>
+    <string name="desk_sample_report">Send the report</string>
+    <string name="desk_sample_cleaning">Pick up dry cleaning</string>
+    <string name="desk_sample_groceries">Groceries</string>
+    <string name="desk_sample_oil">Olive oil</string>
+    <string name="desk_sample_eggs">Eggs</string>
+    <string name="desk_sample_bread">Bread</string>
+    <string name="desk_sample_packing">Packing</string>
+    <string name="desk_sample_charger">Charger</string>
+    <string name="desk_sample_garden">Garden</string>
+    <string name="desk_sample_move">Moving</string>
+    <string name="desk_sample_wedding">Wedding</string>
 </resources>

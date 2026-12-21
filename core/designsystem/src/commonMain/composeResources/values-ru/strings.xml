@@ -2007,54 +2007,42 @@
         <item quantity="many">%1$d просрочено</item>
         <item quantity="other">%1$d просрочено</item>
     </plurals>
-    <string name="desk_today_clear">На сегодня всё</string>
-    <string name="desk_today_more">Ещё %1$d на сегодня</string>
-    <string name="desk_tomorrow_more">Ещё %1$d на завтра</string>
     <string name="desk_today_first_hint">Отметьте кружок, когда сделаете.</string>
     <string name="desk_today_add">Добавить на сегодня</string>
     <string name="desk_tomorrow_add">Добавить на завтра</string>
     <string name="desk_state_all_clear">Всё сделано</string>
-    <string name="desk_today_free_day">Свободный день</string>
     <string name="desk_today_yesterday">Вчера</string>
     <string name="desk_row_meta">%1$s · %2$s</string>
     <string name="desk_tile_next_reminder">Ближайшее напоминание</string>
     <plurals name="desk_reminder_in_min">
-        <item quantity="one">Через %1$d мин</item>
-        <item quantity="few">Через %1$d мин</item>
-        <item quantity="many">Через %1$d мин</item>
-        <item quantity="other">Через %1$d мин</item>
+        <item quantity="one">через %1$d мин</item>
+        <item quantity="few">через %1$d мин</item>
+        <item quantity="many">через %1$d мин</item>
+        <item quantity="other">через %1$d мин</item>
     </plurals>
     <plurals name="desk_reminder_in_hours">
-        <item quantity="one">Через %1$d час</item>
-        <item quantity="few">Через %1$d часа</item>
-        <item quantity="many">Через %1$d часов</item>
-        <item quantity="other">Через %1$d часа</item>
+        <item quantity="one">через %1$d час</item>
+        <item quantity="few">через %1$d часа</item>
+        <item quantity="many">через %1$d часов</item>
+        <item quantity="other">через %1$d часа</item>
     </plurals>
-    <string name="desk_reminder_now">Сейчас</string>
+    <string name="desk_reminder_now">сейчас</string>
     <string name="desk_reminder_today">Сегодня</string>
-    <string name="desk_reminder_tomorrow">Завтра</string>
+    <string name="desk_reminder_tomorrow">завтра</string>
     <string name="desk_reminder_missed">Пропущено</string>
     <string name="desk_reminder_done">Готово</string>
     <string name="desk_reminder_done_a11y">Отметить «%1$s» выполненным</string>
-    <string name="desk_reminder_change_time">Изменить время</string>
-    <string name="desk_reminder_empty_title">Ничего не запланировано</string>
-    <string name="desk_reminder_empty_body">Поставьте напоминание, и оно появится здесь.</string>
     <string name="desk_reminder_add">Добавить напоминание</string>
-    <string name="desk_count">%1$d/%2$d</string>
     <!-- %1$d = share done, 0..100, under the number in a desk progress ring. A single % on purpose: Compose Resources does not unescape %% (it renders both). -->
-    <string name="desk_percent">%1$d%</string>
     <string name="desk_checklist_example">Пример</string>
     <string name="desk_checklist_remove">Убрать</string>
     <string name="desk_checklist_all_done">Готово: все %1$d</string>
     <string name="desk_checklist_new_round">Начать заново</string>
     <string name="desk_checklist_add_item">Добавить пункт</string>
     <string name="desk_checklist_creating">Создаём список…</string>
-    <string name="desk_checklist_empty">Пунктов пока нет</string>
     <string name="desk_checklist_more">ещё %1$d</string>
     <string name="desk_today_more_compact">ещё %1$d</string>
     <string name="desk_tile_week">Неделя</string>
-    <string name="desk_week_more">Ещё %1$d на этой неделе</string>
-    <string name="desk_week_empty">На этой неделе ничего не запланировано</string>
     <string name="desk_week_add">Добавить задачу</string>
     <!-- R5 tile action slots and ladder rows -->
     <string name="desk_action_add">Добавить</string>
@@ -2062,7 +2050,7 @@
     <string name="desk_action_new_round">Новый круг</string>
     <string name="desk_checklist_new_round_a11y">Начать новый круг: %1$s</string>
     <string name="desk_row_tomorrow">Завтра</string>
-    <string name="desk_left">осталось %1$d</string>
+    <string name="desk_left">Ещё %1$d</string>
     <string name="desk_week_open_day_a11y">Открыть %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
         <item quantity="one">%1$d дело</item>
@@ -2083,14 +2071,12 @@
         <item quantity="other">ещё %1$d проекта</item>
     </plurals>
     <string name="desk_projects_empty_title">Проектов пока нет</string>
-    <string name="desk_projects_empty_body">Соберите списки, которые связаны между собой.</string>
     <string name="desk_projects_new">Новый проект</string>
     <string name="desk_tile_error_title">Не удалось загрузить</string>
     <string name="desk_tile_error_body">Ваши пункты в сохранности.</string>
     <string name="desk_tile_retry">Повторить</string>
     <string name="desk_tile_gone_title">Списка «%1$s» больше нет</string>
     <string name="desk_tile_gone_unknown">Этого списка больше нет</string>
-    <string name="desk_tile_gone_body">Показать нечего.</string>
     <string name="desk_tile_choose_list">Выбрать список</string>
     <string name="desk_empty_title">На главной пока пусто</string>
     <string name="desk_empty_body">Добавьте виджет или начните с набора.</string>
@@ -2142,7 +2128,6 @@
     <string name="desk_gallery_desc_projects">Ваши проекты и что в них открыто.</string>
     <string name="desk_gallery_add">Добавить</string>
     <string name="desk_gallery_presets">Наборы</string>
-    <string name="desk_gallery_presets_free">бесплатно</string>
     <string name="desk_gallery_presets_all">Все</string>
     <string name="desk_gallery_choose_list">Выберите список</string>
     <string name="desk_export_title">На главный экран телефона</string>
@@ -2150,7 +2135,6 @@
     <string name="desk_export_size">Размер</string>
     <string name="desk_export_add">Добавить на экран</string>
     <string name="desk_export_free">Бесплатно · обновляется вместе со списками</string>
-    <string name="desk_export_colours">Цвета подстраиваются под обои, как на главном экране.</string>
     <string name="desk_export_manual_title">Добавьте с главного экрана</string>
     <string name="desk_export_manual_body">Лаунчер этого телефона не умеет добавлять виджеты из приложения.</string>
     <string name="desk_export_manual_step1">Нажмите и удерживайте пустое место на главном экране.</string>
@@ -2223,4 +2207,83 @@
     <string name="desk_repeat_weekly">Еженедельно</string>
     <string name="desk_repeat_monthly">Ежемесячно</string>
     <string name="desk_repeat_yearly">Ежегодно</string>
+    <!-- R6 colour tiles -->
+    <string name="desk_today_word">сегодня</string>
+    <string name="desk_tomorrow_word">завтра</string>
+    <string name="desk_today_plan">План на день</string>
+    <string name="desk_week_this">на этой неделе</string>
+    <string name="desk_week_free">Свободная неделя</string>
+    <string name="desk_week_plan_day">Запланировать</string>
+    <string name="desk_week_quiet">Тихая неделя</string>
+    <string name="desk_week_brick_more">+%1$d</string>
+    <string name="desk_next_value">Дальше: %1$s</string>
+    <string name="desk_start_with">Начните с: %1$s</string>
+    <string name="desk_range_same_month">%2$d – %3$d %1$s</string>
+    <string name="desk_range_two_months">%1$s – %2$s</string>
+    <string name="desk_reminder_short">Напоминание</string>
+    <string name="desk_reminder_set_time">Задайте время</string>
+    <string name="desk_reminder_change">Изменить</string>
+    <string name="desk_checklist_start">Начните тут</string>
+    <string name="desk_checklist_first_item">Первый пункт</string>
+    <string name="desk_progress_of">%1$d из %2$d</string>
+    <string name="desk_projects_first">Первый проект</string>
+    <string name="desk_projects_ghost">Дом, работа, поездка</string>
+    <string name="desk_projects_all_done">Всё готово</string>
+    <string name="desk_tile_gone_pick">Выберите другой.</string>
+    <string name="desk_gallery_sub">Это примеры. В них появятся ваши списки.</string>
+    <plurals name="desk_things">
+        <item quantity="one">%1$d дело</item>
+        <item quantity="few">%1$d дела</item>
+        <item quantity="many">%1$d дел</item>
+        <item quantity="other">%1$d дела</item>
+    </plurals>
+    <plurals name="desk_week_count">
+        <item quantity="one">%1$d дело на неделе</item>
+        <item quantity="few">%1$d дела на неделе</item>
+        <item quantity="many">%1$d дел на неделе</item>
+        <item quantity="other">%1$d дела на неделе</item>
+    </plurals>
+    <plurals name="desk_progress_to_go">
+        <item quantity="one">Впереди %1$d</item>
+        <item quantity="few">Впереди %1$d</item>
+        <item quantity="many">Впереди %1$d</item>
+        <item quantity="other">Впереди %1$d</item>
+    </plurals>
+    <plurals name="desk_projects_count">
+        <item quantity="one">%1$d проект</item>
+        <item quantity="few">%1$d проекта</item>
+        <item quantity="many">%1$d проектов</item>
+        <item quantity="other">%1$d проекта</item>
+    </plurals>
+    <plurals name="desk_projects_finished">
+        <item quantity="one">%1$d проект завершён</item>
+        <item quantity="few">%1$d проекта завершено</item>
+        <item quantity="many">%1$d проектов завершено</item>
+        <item quantity="other">%1$d проекта завершено</item>
+    </plurals>
+    <plurals name="desk_gallery_sizes">
+        <item quantity="one">%1$d размер</item>
+        <item quantity="few">%1$d размера</item>
+        <item quantity="many">%1$d размеров</item>
+        <item quantity="other">%1$d размера</item>
+    </plurals>
+    <plurals name="desk_gallery_preset_add">
+        <item quantity="one">Добавить %1$d</item>
+        <item quantity="few">Добавить %1$d</item>
+        <item quantity="many">Добавить %1$d</item>
+        <item quantity="other">Добавить %1$d</item>
+    </plurals>
+    <!-- Home Deck gallery: made-up content of the sample tiles -->
+    <string name="desk_sample_call">Позвонить врачу</string>
+    <string name="desk_sample_report">Отправить отчёт</string>
+    <string name="desk_sample_cleaning">Забрать вещи из чистки</string>
+    <string name="desk_sample_groceries">Продукты</string>
+    <string name="desk_sample_oil">Оливковое масло</string>
+    <string name="desk_sample_eggs">Яйца</string>
+    <string name="desk_sample_bread">Хлеб</string>
+    <string name="desk_sample_packing">Чемодан</string>
+    <string name="desk_sample_charger">Зарядка</string>
+    <string name="desk_sample_garden">Сад</string>
+    <string name="desk_sample_move">Переезд</string>
+    <string name="desk_sample_wedding">Свадьба</string>
 </resources>

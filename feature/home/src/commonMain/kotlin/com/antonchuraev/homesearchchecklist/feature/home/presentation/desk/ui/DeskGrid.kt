@@ -152,7 +152,7 @@ private class GridSlot(val rect: DeskCellRect, val role: SlotRole) : ParentDataM
 private fun DeskHintSlot(wide: Boolean, modifier: Modifier) {
     val color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
     Box(
-        modifier.dashedBorder(color, 16.dp),
+        modifier.dashedBorder(color, TileCorner),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -168,7 +168,7 @@ private fun DeskHintSlot(wide: Boolean, modifier: Modifier) {
 /** The freed space a resize holds for 2 s — dashed `aiStart` (§5.5 / §6). */
 @Composable
 private fun DeskGhostSlot(modifier: Modifier) {
-    Box(modifier.dashedBorder(GistiColors.aiStart, 16.dp))
+    Box(modifier.dashedBorder(GistiColors.aiStart, TileCorner))
 }
 
 private fun Modifier.dashedBorder(color: Color, radius: Dp): Modifier = drawBehind {
@@ -225,3 +225,6 @@ private fun ResizeHandleDisc(modifier: Modifier) {
         Icon(Icons.Outlined.OpenInFull, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
     }
 }
+
+/** The corner of `AppDeskShapes.Tile`: a drop hint is the outline of the tile it waits for. */
+private val TileCorner = 24.dp

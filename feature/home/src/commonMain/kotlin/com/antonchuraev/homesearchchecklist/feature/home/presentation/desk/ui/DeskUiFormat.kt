@@ -29,9 +29,9 @@ import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
 
 /** Row unit R of DESIGN_SPEC §1.2 — the only place the three heights live. */
 internal fun deskRowUnit(density: DeskDensity): Dp = when (density) {
-    DeskDensity.Regular -> 88.dp
-    DeskDensity.Large -> 104.dp
-    DeskDensity.Huge -> 120.dp
+    DeskDensity.Regular -> 100.dp
+    DeskDensity.Large -> 116.dp
+    DeskDensity.Huge -> 132.dp
 }
 
 /** Gutter between tiles (`SpacingSm`, §1.1). */
@@ -103,6 +103,14 @@ internal fun deskShortDate(date: LocalDate): String = stringResource(
     date.day.toString(),
 )
 
+/** "Dec 21 – 27", or "Dec 28 – Jan 3" over the end of a month. */
+@Composable
+internal fun deskDateRange(from: LocalDate, to: LocalDate): String = if (from.month == to.month) {
+    stringResource(Res.string.desk_range_same_month, stringResource(monthAbbrRes(from.month.number)), from.day, to.day)
+} else {
+    stringResource(Res.string.desk_range_two_months, deskShortDate(from), deskShortDate(to))
+}
+
 internal fun epochDayOfMillis(millis: Long, timeZone: TimeZone): Long =
     Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).date.toEpochDays().toLong()
 
@@ -137,7 +145,7 @@ internal fun ReminderRepeatRule.shortLabel(): String {
 }
 
 /**
- * When a reminder is, relative to now: "In 25 min", "In 3 hours", "Now", "Tomorrow", "Fri", "Dec 3".
+ * When a reminder is, relative to now: "in 25 min", "in 3 hours", "now", "tomorrow", "Fri", "Dec 3".
  * Missed is not decided here — [com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskReminder.missed]
  * is the ViewModel's call.
  */
@@ -163,10 +171,9 @@ internal fun deskReminderWhen(dueAtMillis: Long, nowMillis: Long, timeZone: Time
     }
 }
 
-/** Meta of an overdue Today row: "Yesterday", or the original date ("Nov 25"). */
+/** Meta of an overdue row on [today]: "Yesterday", or the original date ("Nov 25"). */
 @Composable
-internal fun deskOverdueMeta(dueAtMillis: Long, nowMillis: Long, timeZone: TimeZone): String {
-    val today = epochDayOfMillis(nowMillis, timeZone)
+internal fun deskOverdueMeta(dueAtMillis: Long, today: Long, timeZone: TimeZone): String {
     val dueDay = epochDayOfMillis(dueAtMillis, timeZone)
     return if (dueDay == today - 1) {
         stringResource(Res.string.desk_today_yesterday)

@@ -1,13 +1,19 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,19 +22,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -37,467 +60,401 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.ParentDataModifier
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppAccentColors
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 
-/** True while the tile is drawn inside Edit Home: rows go inert and the header status gives way to ⋮. */
+/** True while the tile is drawn inside Edit Home: it goes inert and leaves its top end to the ⋮. */
 internal val LocalDeskTileEditing = compositionLocalOf { false }
 
-/**
- * A task row's minimum height on this desk (R5 rule 3): `max(48dp, R × 6/11)` — 48, 57 and 65dp for the
- * row units 88, 104 and 120. Provided by the tile from its grid row, read by [DeskTaskRow].
- */
-internal val LocalDeskRowMin = compositionLocalOf { 48.dp }
+// ─── Field and text ─────────────────────────────────────────────────────────
 
-/** [LocalDeskRowMin] for a grid row unit [rowUnit]. */
-internal fun deskRowMinFor(rowUnit: Dp): Dp = maxOf(48.dp, rowUnit * 6 / 11)
-
-/** The tile container: white tile, 1dp warm border, no shadow (DESIGN_SPEC R4.1). */
+/** A tile: one saturated field, no border, no shadow. */
 @Composable
-internal fun DeskTileSurface(
-    modifier: Modifier = Modifier,
-    shape: Shape = AppDeskShapes.Tile,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(AppDeskColors.tile())
-            .border(1.dp, AppDeskColors.tileBorder(), shape),
-    ) {
-        // Not a Surface: provide the content colour, or un-coloured text is black in dark theme.
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
-            content = content,
-        )
+internal fun DeskTileField(colors: AppTileColors, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.clip(AppDeskShapes.Tile).background(colors.ground)) {
+        // Not a Surface: provide the content colour, or un-coloured text and ripples are black on the field.
+        CompositionLocalProvider(LocalContentColor provides AppTilePalette.Ink) { content() }
     }
 }
 
-// ─── R4 type scale of a tile (DESIGN_SPEC R4.3) ─────────────────────────────────
-
-/** Tile title: 15sp SemiBold `onSurface`. */
+/** A tile's text: [size], tabular digits, lines 1.25 apart with nothing trimmed — the canvas's metrics. */
 @Composable
-internal fun deskTitleStyle(): TextStyle = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+internal fun deskText(size: TextUnit, weight: FontWeight = FontWeight.Medium, lineHeight: Float = 1.25f): TextStyle =
+    MaterialTheme.typography.bodyMedium.copy(
+        fontSize = size,
+        lineHeight = size * lineHeight,
+        fontWeight = weight,
+        letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum",
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
 
-/** Row title: 16sp Medium. */
+/** [size] sp that stops growing at [max]× — text whose box the grid fixes. */
 @Composable
-internal fun deskRowTitleStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
-
-/** A row title that leads its tile (reminder title, empty-state title, "All 9 done"): 16sp SemiBold. */
-@Composable
-internal fun deskRowTitleStrongStyle(): TextStyle = deskRowTitleStyle().copy(fontWeight = FontWeight.SemiBold)
-
-/** The coloured relative time beside a reminder's time ("In 25 min"): 12sp Bold. */
-@Composable
-internal fun deskWhenStyle(): TextStyle = deskMetaStyle().copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
-
-/** Meta line: 13sp. */
-@Composable
-internal fun deskMetaStyle(): TextStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp)
-
-/** Row time and status numbers: 14sp SemiBold, tabular. */
-@Composable
-internal fun deskNumberStyle(): TextStyle =
-    MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-
-/** A hero value: Bold, tabular, [size]. */
-@Composable
-internal fun deskHeroStyle(size: TextUnit): TextStyle =
-    MaterialTheme.typography.displaySmall.copy(fontSize = size, lineHeight = size * 1.12f, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-
-/** The accent plate behind a header icon: tint ground, accent icon (R4.3). */
-@Composable
-internal fun DeskIconPlate(icon: ImageVector, accent: AppAccentColors, size: Dp = 32.dp, iconSize: Dp = 18.dp) {
-    Box(
-        Modifier.size(size).background(accent.tint, AppDeskShapes.IconPlate),
-        contentAlignment = Alignment.Center,
-    ) {
-        // The icon takes the accent's TEXT tone, as on the approved canvas: the ink alone is under
-        // 3:1 on its own tint for peach and amber.
-        Icon(icon, contentDescription = null, tint = accent.text, modifier = Modifier.size(iconSize))
-    }
+internal fun deskCappedSp(size: Float, max: Float = PhraseMaxScale): TextUnit {
+    val scale = LocalDensity.current.fontScale
+    return (size * minOf(scale, max) / scale).sp
 }
 
+private const val PhraseMaxScale = 1.15f
+
+/** How far the text of a two-row and of a one-row tile grows; past it the box, fixed by the grid, is the limit. */
+internal const val DeskTallScale = 1.5f
+internal const val DeskLowScale = 1.3f
+
 /**
- * A 12sp SemiBold pill: tint ground + accent text, or [solid] (accent ground + its on-colour).
- * [maxLines] > 1 is for a status chip that must never ellipsize: it wraps instead (the pill becomes a
- * rounded block — [AppDeskShapes.Control] radius, so two lines do not turn into a stadium).
+ * The one big phrase of a tile ("4 left", "All clear"): Bold, one line, as large as [size] and as small
+ * as its width demands — a long translation shrinks before it is cut.
  */
 @Composable
-internal fun DeskChip(text: String, accent: AppAccentColors, modifier: Modifier = Modifier, solid: Boolean = false, maxLines: Int = 1) {
-    Text(
+internal fun DeskPhrase(text: String, size: Float, modifier: Modifier = Modifier, color: Color = AppTilePalette.Ink) {
+    val max = deskCappedSp(size)
+    val min = deskCappedSp(size * 0.55f)
+    BasicText(
         text = text,
-        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (solid) FontWeight.Bold else FontWeight.SemiBold),
-        color = if (solid) accent.onText else accent.text,
-        maxLines = maxLines,
+        style = deskText(max, FontWeight.Bold, lineHeight = 1.18f).copy(color = color, letterSpacing = (-0.3).sp, lineHeight = 1.18.em),
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .background(if (solid) accent.text else accent.tint, if (maxLines > 1) AppDeskShapes.Control else AppShapeTokens.Pill)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = max, stepSize = 0.5.sp),
+        modifier = modifier,
+    )
+}
+
+/** One line that gets smaller before it loses its end: a fixed label in a box the grid fixes. */
+@Composable
+internal fun DeskShrinkText(text: String, size: TextUnit, color: Color, modifier: Modifier = Modifier, weight: FontWeight = FontWeight.Medium) {
+    BasicText(
+        text = text,
+        style = deskText(size, weight).copy(color = color),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.68f, maxFontSize = size, stepSize = 0.5.sp),
+        modifier = modifier,
     )
 }
 
 /**
- * The plate + status chip of a header (the Square reminder): the chip is the fact, the plate is
- * decoration. Both when they fit; otherwise the plate goes and the chip takes the whole width; a chip
- * wider than even that wraps (never an ellipsis on a status). Measured, so it holds in every locale
- * and font scale without a per-language width guess.
+ * A phrase over up to [maxLines] lines that gets smaller until every word stands whole and nothing is cut:
+ * an invitation or a message beside an object, in a box the grid fixes.
  */
 @Composable
-internal fun DeskPlateAndStatus(plate: @Composable () -> Unit, status: (@Composable () -> Unit)?, modifier: Modifier = Modifier, gap: Dp = 8.dp) {
-    Layout(
-        content = {
-            Box(Modifier.layoutId("plate")) { plate() }
-            if (status != null) Box(Modifier.layoutId("status")) { status() }
-        },
+internal fun DeskWordPhrase(text: String, size: Float, maxLines: Int, modifier: Modifier = Modifier, lineHeight: Float = 1.18f) {
+    val max = deskCappedSp(size)
+    BasicText(
+        text = text,
+        style = deskText(max, FontWeight.Bold).copy(color = AppTilePalette.Ink, letterSpacing = (-0.3).sp, lineHeight = lineHeight.em),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = remember(max) { WholeWords(max) },
         modifier = modifier,
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val plate = measurables.first { it.layoutId == "plate" }.measure(loose)
-        val status = measurables.firstOrNull { it.layoutId == "status" }?.measure(loose)
-        val gapPx = gap.roundToPx()
-        val showPlate = status == null || plate.width + gapPx + status.width <= width
-        val height = maxOf(if (showPlate) plate.height else 0, status?.height ?: 0)
-        layout(width, height) {
-            if (showPlate) plate.placeRelative(0, (height - plate.height) / 2)
-            // Alone, the chip takes the plate's place at the start rather than floating at the end.
-            status?.placeRelative(if (showPlate) width - status.width else 0, (height - status.height) / 2)
-        }
-    }
+    )
 }
 
-/**
- * Plate · title · status of a narrow header, measured: all three when they fit whole; otherwise the
- * plate (decoration) yields first, then the status — which is never left as a lone "…". The title
- * ellipsizes only when it does not fit even alone. The status is measured on every pass, shown or not.
- */
-@Composable
-internal fun DeskHeaderFit(
-    plate: @Composable () -> Unit,
-    title: @Composable () -> Unit,
-    status: (@Composable () -> Unit)?,
-    modifier: Modifier = Modifier,
-    plateGap: Dp = 10.dp,
-    statusGap: Dp = 12.dp,
-) {
-    Layout(
-        content = {
-            Box(Modifier.layoutId(HeaderPlate)) { plate() }
-            Box(Modifier.layoutId(HeaderTitle)) { title() }
-            if (status != null) Box(Modifier.layoutId(HeaderStatus)) { status() }
-        },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val plateP = measurables.first { it.layoutId == HeaderPlate }.measure(loose)
-        val titleM = measurables.first { it.layoutId == HeaderTitle }
-        val statusM = measurables.firstOrNull { it.layoutId == HeaderStatus }
-        val titleNeed = titleM.maxIntrinsicWidth(constraints.maxHeight)
-        val statusNeed = statusM?.maxIntrinsicWidth(constraints.maxHeight) ?: 0
-        val plateW = plateP.width + plateGap.roundToPx()
-        val statusW = if (statusNeed > 0) statusNeed + statusGap.roundToPx() else 0
-        val (showPlate, showStatus) = when {
-            plateW + titleNeed + statusW <= width -> true to true
-            titleNeed + statusW <= width -> false to true
-            plateW + titleNeed <= width -> true to false
-            else -> false to false
-        }
-        val statusP = statusM?.measure(loose.copy(maxWidth = statusNeed.coerceAtMost(width)))
-        val titleMax = (width - (if (showPlate) plateW else 0) - (if (showStatus) statusW else 0)).coerceAtLeast(0)
-        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
-        val height = maxOf(titleP.height, if (showPlate) plateP.height else 0, if (showStatus) statusP?.height ?: 0 else 0)
-            .coerceIn(constraints.minHeight, constraints.maxHeight)
-        layout(width, height) {
-            var x = 0
-            if (showPlate) {
-                plateP.placeRelative(0, (height - plateP.height) / 2)
-                x = plateW
+/** The largest size, down to [floor] of [max], at which no word is broken and, unless [mayCut], no line is cut. */
+private data class WholeWords(val max: TextUnit, val floor: Float = 0.5f, val mayCut: Boolean = false) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var share = 1f
+        while (share > floor) {
+            val layout = performLayout(constraints, text, max * share)
+            val broken = (0 until layout.lineCount - 1).any { line ->
+                val end = layout.getLineEnd(line)
+                end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace() && text[end - 1] != '-'
             }
-            titleP.placeRelative(x, (height - titleP.height) / 2)
-            if (showStatus && statusP != null) statusP.placeRelative(width - statusP.width, (height - statusP.height) / 2)
+            if (!broken && (mayCut || !layout.hasVisualOverflow && !layout.isLineEllipsized(layout.lineCount - 1))) break
+            share -= 0.04f
         }
+        return max * share
     }
 }
 
-/**
- * A row title with its trailing flag and list chip (Today rows). The chip is the expendable part: it
- * shows only when the title fits WHOLE beside the flag and the chip; otherwise it drops and the title
- * gets the room — a row never truncates the title and the chip at once ("Submit lab rep… · Biol…").
- */
+/** A quiet line on the field: "3 of 7 done", "this week". */
 @Composable
-private fun DeskTitleWithChip(title: @Composable () -> Unit, flag: (@Composable () -> Unit)?, chip: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
-    Layout(
-        content = {
-            Box(Modifier.layoutId("title")) { title() }
-            if (flag != null) Box(Modifier.layoutId("flag")) { flag() }
-            if (chip != null) Box(Modifier.layoutId("chip")) { chip() }
-        },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val width = constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val titleM = measurables.first { it.layoutId == "title" }
-        val flag = measurables.firstOrNull { it.layoutId == "flag" }?.measure(loose)
-        val chipFull = measurables.firstOrNull { it.layoutId == "chip" }?.measure(loose)
-        val flagW = flag?.width ?: 0
-        val titleNeeds = titleM.maxIntrinsicWidth(constraints.maxHeight)
-        val chip = chipFull?.takeIf { titleNeeds + flagW + it.width <= width }
-        val titleMax = (width - flagW - (chip?.width ?: 0)).coerceAtLeast(0)
-        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
-        val height = maxOf(titleP.height, flag?.height ?: 0, chip?.height ?: 0)
-        layout(width, height) {
-            titleP.placeRelative(0, (height - titleP.height) / 2)
-            // Flag and chip sit together at the end of the title block, beside the time column.
-            val chipW = chip?.width ?: 0
-            flag?.placeRelative(width - chipW - flagW, (height - flag.height) / 2)
-            chip?.placeRelative(width - chipW, (height - chip.height) / 2)
-        }
-    }
+internal fun DeskCaption(text: String, colors: AppTileColors, modifier: Modifier = Modifier, size: Float = 13.5f, maxLines: Int = 1) {
+    DeskWordSafeText(text, deskText(size.sp), maxLines, modifier, colors.soft)
 }
 
 /**
- * The tile header (R4.3): [icon] on a 32dp accent plate when the tile has an [accent] · title 15sp
- * SemiBold `onSurface` · spacer · ONE status element. In edit mode the status slot is left free for the
- * tile's ⋮ (drawn by the grid wrapper).
+ * The quiet label over a tile's phrase: an 18dp line icon and the tile's name in the soft tone. The icon
+ * yields first when the name does not fit beside it. In Edit Home the end is left free for the ⋮.
  */
 @Composable
 internal fun DeskQuietHeader(
     icon: ImageVector?,
     title: String,
     modifier: Modifier = Modifier,
-    accent: AppAccentColors? = null,
+    colors: AppTileColors = AppTilePalette.Graphite,
     titleMaxLines: Int = 1,
-    status: (@Composable RowScope.() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val editing = LocalDeskTileEditing.current
-    val showStatus = status != null && !editing
-    // The title is the fact, the plate decoration: on a narrow tile at a large font scale ("Next re…" on
-    // a 2-column tile at 1.3×) the plate yields its 42dp when that is what lets the title fit whole.
-    // Measured, so it holds in every locale and font scale without a per-language width guess.
     Layout(
         content = {
-            if (icon != null && accent != null) Box(Modifier.layoutId(HeaderPlate)) { DeskIconPlate(icon, accent) }
-            DeskWordSafeText(
-                text = title,
-                style = deskTitleStyle(),
-                color = MaterialTheme.colorScheme.onSurface,
-                // A 2-column tile names itself in two lines rather than "New checklis…" (QA 2026-12-10).
-                maxLines = titleMaxLines,
-                modifier = Modifier.layoutId(HeaderTitle),
-            )
-            if (showStatus) Row(Modifier.layoutId(HeaderStatus), verticalAlignment = Alignment.CenterVertically) { status!!.invoke(this) }
+            if (icon != null) Icon(icon, contentDescription = null, tint = colors.soft, modifier = Modifier.layoutId(HeaderIcon).size(18.dp))
+            DeskWordSafeText(title, deskText(14.sp), titleMaxLines, Modifier.layoutId(HeaderTitle), colors.soft)
+            if (trailing != null && !editing) Box(Modifier.layoutId(HeaderTrailing)) { trailing() }
         },
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 24.dp)
-            .padding(end = if (editing) 32.dp else 0.dp),
+        modifier = modifier.fillMaxWidth().padding(end = if (editing) 32.dp else 0.dp),
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val titleM = measurables.first { it.layoutId == HeaderTitle }
-        val statusP = measurables.firstOrNull { it.layoutId == HeaderStatus }?.measure(loose)
-        val statusW = statusP?.let { it.width + 8.dp.roundToPx() } ?: 0
-        val plateM = measurables.firstOrNull { it.layoutId == HeaderPlate }
-        val plateP = plateM?.measure(loose)
-        val plateW = plateP?.let { it.width + 10.dp.roundToPx() } ?: 0
-        val titleNeed = titleM.maxIntrinsicWidth(constraints.maxHeight)
-        // The plate also yields when it is what makes the title's widest word not fit (R5: a 2-line title
-        // breaks at words, not "Pa…" beside a plate).
-        val wordNeed = titleM.minIntrinsicWidth(constraints.maxHeight)
-        // A word that is cut with or without the plate ("С…" at 2.0×) still gets the plate's room.
-        val plateCostsTitle = (titleNeed + plateW + statusW > width && titleNeed + statusW <= width) ||
-            wordNeed + plateW + statusW > width
-        val showPlate = plateP != null && !plateCostsTitle
-        val titleMax = (width - statusW - (if (showPlate) plateW else 0)).coerceAtLeast(0)
-        val titleP = titleM.measure(loose.copy(maxWidth = titleMax))
-        val height = maxOf(titleP.height, statusP?.height ?: 0, if (showPlate) plateP!!.height else 0)
+        val iconP = measurables.firstOrNull { it.layoutId == HeaderIcon }?.measure(loose)
+        val trailingP = measurables.firstOrNull { it.layoutId == HeaderTrailing }?.measure(loose)
+        val iconW = iconP?.let { it.width + 7.dp.roundToPx() } ?: 0
+        val trailingW = trailingP?.let { it.width + 8.dp.roundToPx() } ?: 0
+        val need = titleM.maxIntrinsicWidth(constraints.maxHeight)
+        val word = titleM.minIntrinsicWidth(constraints.maxHeight)
+        val showTrailing = trailingP != null && iconW + minOf(need, word * 2) + trailingW <= width
+        val room = width - if (showTrailing) trailingW else 0
+        val showIcon = iconP != null && need + iconW <= room || iconP != null && need > room && word + iconW <= room
+        val titleP = titleM.measure(loose.copy(maxWidth = (room - if (showIcon) iconW else 0).coerceAtLeast(0)))
+        val height = maxOf(titleP.height, if (showIcon) iconP!!.height else 0, if (showTrailing) trailingP!!.height else 0)
             .coerceIn(constraints.minHeight, constraints.maxHeight)
         layout(width, height) {
-            var x = 0
-            if (showPlate) {
-                plateP!!.placeRelative(0, (height - plateP.height) / 2)
-                x = plateW
-            }
-            titleP.placeRelative(x, (height - titleP.height) / 2)
-            statusP?.placeRelative(width - statusP.width, (height - statusP.height) / 2)
+            if (showIcon) iconP!!.placeRelative(0, (height - iconP.height) / 2)
+            titleP.placeRelative(if (showIcon) iconW else 0, (height - titleP.height) / 2)
+            if (showTrailing) trailingP!!.placeRelative(width - trailingP.width, (height - trailingP.height) / 2)
         }
     }
 }
 
-private const val HeaderPlate = "plate"
+private const val HeaderIcon = "icon"
 private const val HeaderTitle = "title"
-private const val HeaderStatus = "status"
+private const val HeaderTrailing = "trailing"
 
-/** A tabular status number such as "6/9": meta by default, the widget's accent when it is the status. */
-@Composable
-internal fun DeskStatusText(text: String, color: Color = AppDeskColors.tileMeta(), bold: Boolean = false) {
-    Text(
-        text = text,
-        style = deskNumberStyle().copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold),
-        color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
+// ─── Buttons ────────────────────────────────────────────────────────────────
 
-/** The 48dp footer action row with its divider inset 16dp (§3 anatomy); [color] = the widget accent. */
+/**
+ * The tile's one action: a 40dp cream pill in a 48dp target. The icon yields before the label is cut.
+ * [description] names the object ("Mark Call the dentist done"); null = the label says it all.
+ */
 @Composable
-internal fun DeskFooterAction(
-    icon: ImageVector?,
+internal fun DeskPill(
     label: String,
+    icon: ImageVector,
+    colors: AppTileColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.onSurface,
+    description: String? = null,
+    fill: Boolean = true,
+    /** Drawn when [label] does not fit whole; a screen reader always gets [label]. */
+    shortLabel: String? = null,
 ) {
-    Box(modifier.fillMaxWidth()) {
-        HorizontalDivider(
-            color = AppDeskColors.tileDivider(),
-            modifier = Modifier.padding(horizontal = 16.dp).align(Alignment.TopStart),
-        )
-        val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        // The label is the action, the icon decoration: when the label fits on one line only without the
-        // icon ("Add reminder" on a 2-column tile at 1.3×), the icon yields its 34dp. A label that wraps
-        // anyway keeps the icon, centred on its FIRST line — not floating between the two.
-        Layout(
-            content = {
-                if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.layoutId(HeaderPlate).size(22.dp))
-                Text(text = label, style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.layoutId(HeaderTitle))
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(enabled = enabled && !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp),
-        ) { measurables, constraints ->
-            val width = constraints.maxWidth
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val labelM = measurables.first { it.layoutId == HeaderTitle }
-            val iconP = measurables.firstOrNull { it.layoutId == HeaderPlate }?.measure(loose)
-            val iconW = iconP?.let { it.width + 12.dp.roundToPx() } ?: 0
-            val need = labelM.maxIntrinsicWidth(constraints.maxHeight)
-            val showIcon = iconP != null && !(need + iconW > width && need <= width)
-            val x = if (showIcon) iconW else 0
-            val labelP = labelM.measure(loose.copy(maxWidth = (width - x).coerceAtLeast(0)))
-            val height = maxOf(labelP.height, iconP?.height ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
-            val labelY = (height - labelP.height) / 2
-            layout(width, height) {
-                if (showIcon) {
-                    val line = if (style.lineHeight.isSp) style.lineHeight.roundToPx().coerceAtMost(labelP.height) else labelP.height
-                    iconP!!.placeRelative(0, labelY + (line - iconP.height) / 2)
+    val spoken = description ?: label.takeIf { shortLabel != null }
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+            .heightIn(min = 48.dp)
+            .clickable(interactionSource = source, indication = null, enabled = !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
+            .then(
+                if (spoken != null) {
+                    Modifier.clearAndSetSemantics {
+                        contentDescription = spoken
+                        role = Role.Button
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.onPaper) {
+            Layout(
+                content = {
+                    Icon(icon, null, tint = colors.onPaper, modifier = Modifier.size(18.dp))
+                    listOfNotNull(label, shortLabel).forEach {
+                        Text(it, style = deskText(15.sp, FontWeight.SemiBold), color = colors.onPaper, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                modifier = Modifier
+                    .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+                    .heightIn(min = 40.dp)
+                    .clip(CircleShape)
+                    .background(AppTilePalette.Paper)
+                    .indication(source, ripple())
+                    .padding(horizontal = if (fill) 10.dp else 16.dp),
+            ) { measurables, constraints ->
+                val gap = 7.dp.roundToPx()
+                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                val iconP = measurables[0].measure(loose)
+                val texts = measurables.drop(1)
+                val pick = texts.indexOfFirst { it.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth }.let { if (it < 0) texts.lastIndex else it }
+                val withIcon = iconP.width + gap + texts[pick].maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
+                val lead = if (withIcon) iconP.width + gap else 0
+                // Both forms are measured: another pass of an Edit Home resize may pick the other one.
+                val labelP = texts.map { it.measure(loose.copy(maxWidth = (constraints.maxWidth - lead).coerceAtLeast(0))) }[pick]
+                val w = maxOf(constraints.minWidth, lead + labelP.width)
+                val h = maxOf(constraints.minHeight, labelP.height)
+                layout(w, h) {
+                    val x = (w - lead - labelP.width) / 2
+                    if (withIcon) iconP.placeRelative(x, (h - iconP.height) / 2)
+                    labelP.placeRelative(x + lead, (h - labelP.height) / 2)
                 }
-                labelP.placeRelative(x, labelY)
             }
         }
     }
 }
 
 /**
- * One task line inside a tile with the project-wide 30/70 split (rule `ui-card-patterns`): the left 30%
- * toggles (`Role.Checkbox` + state on that zone), the right 70% opens the item. No long-press on rows —
- * the long-press belongs to the tile (DESIGN_SPEC §13 trap 2). In edit mode the row is inert.
+ * A round cream button of [disc], 48dp to the finger whatever its slot: the target hangs over the disc,
+ * so the button takes no more room than it draws.
+ */
+@Composable
+internal fun DeskRoundButton(
+    icon: ImageVector,
+    description: String,
+    colors: AppTileColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    disc: Dp = 44.dp,
+    ground: Color = AppTilePalette.Paper,
+    tint: Color = colors.onPaper,
+) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .layout { m, _ ->
+                val target = maxOf(48.dp, disc).roundToPx()
+                val slot = disc.roundToPx()
+                val p = m.measure(Constraints.fixed(target, target))
+                layout(slot, slot) { p.placeRelative((slot - target) / 2, (slot - target) / 2) }
+            }
+            .clickable(interactionSource = source, indication = null, enabled = !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides tint) {
+            Box(
+                Modifier.size(disc).clip(CircleShape).background(ground).indication(source, ripple()),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = tint, modifier = Modifier.size(disc / 2)) }
+        }
+    }
+}
+
+// ─── Rows ───────────────────────────────────────────────────────────────────
+
+/** The round check of a row: on the field or on paper, coral when overdue; the tick grows in. */
+@Composable
+internal fun DeskCheck(colors: AppTileColors, checked: Boolean, late: Boolean, onField: Boolean, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val on = animateFloatAsState(if (checked) 1f else 0f, if (reduced) snap() else AppMotion.spatialFast)
+    val ring = if (late) AppTilePalette.Alert else if (onField) colors.soft else colors.onPaperSoft
+    val fill = if (onField) colors.mark else colors.tick
+    val tick = if (onField) colors.box else AppTilePalette.Paper
+    Canvas(modifier.size(22.dp)) {
+        val u = density
+        val p = on.value
+        if (p < 1f) drawCircle(ring, 9.8f * u, style = Stroke(2f * u))
+        if (p > 0f) {
+            drawCircle(fill, 11f * u * p.coerceAtMost(1.1f))
+            val path = Path().apply {
+                moveTo(6.3f * u, 11.4f * u)
+                lineTo(9.5f * u, 14.5f * u)
+                lineTo(15.5f * u, 8.3f * u)
+            }
+            drawPath(path, tick, p.coerceIn(0f, 1f), Stroke(2.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/**
+ * One task inside a tile with the project-wide 30/70 split (rule `ui-card-patterns`): the start 30%
+ * (never under 48dp) toggles, the rest opens the item. No long press on rows — it belongs to the tile.
+ * In Edit Home the row is inert.
  *
- * Not `TaskRow`: that row is a 2-line card with a due chip under the title; the desk row is the
- * spec's one-line 48dp anatomy with a fixed 64dp time column (§3.1). The hit-zone split and the
- * round checkbox are the same.
- *
- * @param trailing the meta block drawn at the end of a single-line row (flag, list name, time).
- * @param meta the second line of a two-line row (narrow tiles, fontScale > 1.3).
+ * @param sub second line; its first variant that fits is drawn, an empty one draws nothing.
+ * @param end the same choice at the row's end ("Health · 14:30", then "14:30").
+ * @param onField on the tile's own colour rather than on paper.
  */
 @Composable
 internal fun DeskTaskRow(
     title: String,
+    colors: AppTileColors,
     checked: Boolean,
-    important: Boolean,
     onToggle: (() -> Unit)?,
     onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    struck: Boolean = false,
-    tint: Color = Color.Transparent,
-    /** Fill of the ticked box — the widget's or the list's accent ink (R4.4). */
-    checkedColor: Color = MaterialTheme.colorScheme.primary,
-    /** Ring of the unticked box — `overdueRing` on an overdue row. */
-    ringColor: Color = AppDeskColors.uncheckedRing(),
-    meta: (@Composable () -> Unit)? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-    toggleTag: String? = null,
-    /** Drawn right after the title, never dropped (the priority flag). */
-    titleFlag: (@Composable () -> Unit)? = null,
-    /** Drawn after [titleFlag]; dropped whenever the title would not fit whole beside it. */
-    titleChip: (@Composable () -> Unit)? = null,
-    /** 2 on a narrow tile: "Call mom about the party" in two lines, not "Call mo…". */
+    sub: List<String> = emptyList(),
+    end: List<String> = emptyList(),
+    late: Boolean = false,
+    important: Boolean = false,
+    onField: Boolean = false,
+    minHeight: Dp = DeskRowMin,
     titleMaxLines: Int = 1,
+    toggleTag: String? = null,
+    highlighted: Boolean = false,
+    horizontalPadding: Dp = 12.dp,
 ) {
     val editing = LocalDeskTileEditing.current
-    val rowMin = LocalDeskRowMin.current
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = rowMin)
-            .background(tint),
-    ) {
+    val ink = if (onField) AppTilePalette.Ink else colors.onPaper
+    val soft = if (onField) colors.soft else colors.onPaperSoft
+    val glow = rememberHighlight(highlighted)
+    Box(modifier.fillMaxWidth().heightIn(min = minHeight).drawBehind { if (glow.value > 0f) drawRect(colors.mark, alpha = glow.value * 0.45f) }) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = rowMin)
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .align(Alignment.Center),
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = horizontalPadding, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppRoundCheckbox(checked = checked, important = important, checkedColor = checkedColor, uncheckedRingColor = ringColor)
-            Spacer(Modifier.width(12.dp))
-            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                val titleText: @Composable () -> Unit = {
+            DeskCheck(colors, checked, late, onField)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     DeskWordSafeText(
                         text = title,
-                        style = if (struck) MaterialTheme.typography.bodyLarge else deskRowTitleStyle(),
-                        color = if (struck) AppDeskColors.doneText() else MaterialTheme.colorScheme.onSurface,
-                        textDecoration = if (struck) TextDecoration.LineThrough else null,
+                        style = deskText(14.5.sp),
                         maxLines = titleMaxLines,
+                        color = if (checked) soft else ink,
+                        textDecoration = if (checked) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (important && !checked) {
+                        Icon(Icons.Outlined.Flag, null, tint = soft, modifier = Modifier.padding(start = 5.dp).size(15.dp))
+                    }
                 }
-                if (titleFlag != null || titleChip != null) {
-                    DeskTitleWithChip(titleText, titleFlag, titleChip, Modifier.fillMaxWidth())
-                } else {
-                    titleText()
-                }
-                meta?.invoke()
+                if (sub.isNotEmpty()) DeskFirstFitText(sub, deskText(12.5.sp), if (late) AppTilePalette.Alert else soft)
             }
-            trailing?.invoke(this)
+            if (end.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                DeskFirstFitText(end, deskText(13.5.sp), if (late && !onField) AppTilePalette.Alert else soft, Modifier.widthIn(max = 132.dp))
+            }
         }
         if (!editing && (onToggle != null || onOpen != null)) {
             val a = remember { MutableInteractionSource() }
             val b = remember { MutableInteractionSource() }
             Row(Modifier.matchParentSize()) {
-                // The tick zone is 30% of the row but never under 48dp: on a 2-column tile 30% is ~40dp
-                // (R5 accessibility). widthIn first, so the fraction is coerced up to the 48dp floor.
+                // widthIn first, so the 30% is coerced up to the 48dp floor.
                 Box(
                     Modifier
                         .widthIn(min = 48.dp)
@@ -521,14 +478,75 @@ internal fun DeskTaskRow(
     }
 }
 
-/** Inset divider between rows (16dp each side). */
+/** A row's height on a pad or a panel at 1×. */
+internal val DeskRowMin: Dp = 46.dp
+
+/** The row of an item just added from onboarding glows for 2 s, once. */
 @Composable
-internal fun DeskRowDivider() {
-    HorizontalDivider(
-        color = AppDeskColors.tileDivider(),
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+private fun rememberHighlight(active: Boolean): State<Float> {
+    val alpha = remember { Animatable(if (active) 1f else 0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            alpha.snapTo(1f)
+            alpha.animateTo(0f, tween(durationMillis = 2000, easing = AppMotion.EffectsEasing))
+        } else {
+            alpha.snapTo(0f)
+        }
+    }
+    return alpha.asState()
 }
+
+/** An action written on paper: "+ First item", "New round". */
+@Composable
+internal fun DeskPaperAction(
+    icon: ImageVector,
+    label: String,
+    colors: AppTileColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    shortLabel: String? = null,
+    enabled: Boolean = true,
+) {
+    CompositionLocalProvider(LocalContentColor provides colors.tick) {
+        Row(
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = DeskRowMin)
+                .clickable(enabled = enabled && !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
+                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, null, tint = colors.tick, modifier = Modifier.size(22.dp))
+            DeskFirstFitText(listOfNotNull(label, shortLabel), deskText(14.5.sp, FontWeight.SemiBold), colors.tick, Modifier.weight(1f))
+        }
+    }
+}
+
+/** "3 more" under a pad's rows, in line with their titles; opens the list. */
+@Composable
+internal fun DeskPaperMore(text: String, colors: AppTileColors, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CompositionLocalProvider(LocalContentColor provides colors.onPaperSoft) {
+        Text(
+            text,
+            style = deskText(13.sp),
+            color = colors.onPaperSoft,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
+                .wrapContentHeight()
+                .padding(start = 44.dp, end = 12.dp, top = 4.dp, bottom = 5.dp),
+        )
+    }
+}
+
+/** A ruled line of paper across the top of a row. */
+internal fun Modifier.paperRule(show: Boolean = true): Modifier =
+    if (!show) this else drawBehind { drawRect(AppTilePalette.PaperLine, size = Size(size.width, 1.dp.toPx())) }
 
 /**
  * Caps the font scale of [content] at [max] — "the big number is capped at 1.3×" (§2) and the in-tile
@@ -540,7 +558,7 @@ internal fun CappedFontScale(max: Float, content: @Composable () -> Unit) {
     if (d.fontScale <= max) {
         content()
     } else {
-        androidx.compose.runtime.CompositionLocalProvider(
+        CompositionLocalProvider(
             LocalDensity provides Density(d.density, max),
             content = content,
         )
@@ -554,7 +572,7 @@ internal fun CappedFontScale(max: Float, content: @Composable () -> Unit) {
  * decision has to be taken in measure, because the tile's height comes from the grid and the rows'
  * height from the font scale. Children are dropped lowest [fitPriority] first, the LAST of equal
  * priority first; the order of what stays is the order of declaration. A child with
- * [fitFill] takes the space left (at most one). [wrapHeight] (no fill child) sizes the column to what
+ * [fitFill] takes the space left; several share it equally. [wrapHeight] (no fill child) sizes the column to what
  * it keeps instead of the whole bound, so a parent can centre it.
  */
 @Composable
@@ -573,12 +591,13 @@ internal fun FitColumn(modifier: Modifier = Modifier, wrapHeight: Boolean = fals
         val slack = if (maxH == Int.MAX_VALUE) 0 else FitSlack.roundToPx()
         // A fill that holds rows (DeskFitRows) claims its wanted height at its priority: children
         // ranked below it go before it is squeezed — "Add an item" never pushes a list row out.
-        val fill = data.firstOrNull { it.fill }
-        val fillWant = fill?.minHeight?.roundToPx() ?: 0
-        if (fill != null && fillWant > 0 && maxH != Int.MAX_VALUE) {
+        val fills = data.indices.filter { data[it].fill }
+        val fillWant = fills.sumOf { data[it].minHeight.roundToPx() }
+        if (fillWant > 0 && maxH != Int.MAX_VALUE) {
+            val fillPriority = fills.maxOf { data[it].priority }
             while (used() + fillWant > maxH + slack) {
                 val victim = placeables.indices
-                    .filter { keep[it] && placeables[it] != null && data[it].priority < fill.priority }
+                    .filter { keep[it] && placeables[it] != null && data[it].priority < fillPriority }
                     .minWithOrNull(compareBy<Int> { data[it].priority }.thenByDescending { it })
                     ?: break
                 keep[victim] = false
@@ -591,23 +610,21 @@ internal fun FitColumn(modifier: Modifier = Modifier, wrapHeight: Boolean = fals
                 ?: break
             keep[victim] = false
         }
-        val fillIndex = data.indexOfFirst { it.fill }
-        val fillPlaceable = if (fillIndex >= 0) {
-            val left = (maxH - used()).coerceAtLeast(0)
-            val h = if (maxH == Int.MAX_VALUE) 0 else left
-            measurables[fillIndex].measure(loose.copy(minHeight = h, maxHeight = h))
-        } else {
-            null
+        val left = if (maxH == Int.MAX_VALUE) 0 else (maxH - used()).coerceAtLeast(0)
+        val fillPlaceables = arrayOfNulls<Placeable>(measurables.size)
+        fills.forEachIndexed { k, i ->
+            val h = left * (k + 1) / fills.size - left * k / fills.size
+            fillPlaceables[i] = measurables[i].measure(loose.copy(minHeight = h, maxHeight = h))
         }
         val height = when {
-            wrapHeight && fillPlaceable == null -> used().coerceIn(constraints.minHeight, constraints.maxHeight)
+            wrapHeight && fills.isEmpty() -> used().coerceIn(constraints.minHeight, constraints.maxHeight)
             constraints.hasBoundedHeight -> constraints.maxHeight
-            else -> used() + (fillPlaceable?.height ?: 0)
+            else -> used()
         }
         layout(constraints.maxWidth, height) {
             var y = 0
             measurables.indices.forEach { i ->
-                val p = if (i == fillIndex) fillPlaceable else placeables[i].takeIf { keep[i] }
+                val p = fillPlaceables[i] ?: placeables[i].takeIf { keep[i] }
                 if (p != null) {
                     p.placeRelative(0, y)
                     y += p.height
@@ -627,7 +644,7 @@ private class FitDataModifier(val data: FitData) : ParentDataModifier {
 internal fun Modifier.fitPriority(priority: Int): Modifier = this.then(FitDataModifier(FitData(priority = priority)))
 
 /**
- * The one flexible child of a [FitColumn]. [minHeight] > 0 is the height it wants at [priority]:
+ * A flexible child of a [FitColumn]. [minHeight] > 0 is the height it wants at [priority]:
  * lower-priority siblings are dropped before the fill is squeezed below it.
  */
 internal fun Modifier.fitFill(minHeight: Dp = 0.dp, priority: Int = FitPriority.Row): Modifier =
@@ -644,6 +661,9 @@ internal object FitPriority {
 
 /** How far a fit may overshoot its box: per-child dp→px rounding, never a real row. */
 internal val FitSlack: Dp = 2.dp
+
+/** A ruled line closer than this to the foot would double its edge. */
+private val RuleClearance: Dp = 4.dp
 
 /** How much taller than its measured height a row may grow to take up the tile's leftover space. */
 private val RowMaxGrow: Dp = 16.dp
@@ -764,11 +784,16 @@ internal fun DeskFitRows(
     /**
      * The one-line form of a required row (title on one line with an ellipsis, no meta) — R5 yield order's
      * last resort: drawn instead of the full row when only it fits, so the tile shows one more row rather
-     * than leave a band above "N more". Laid out at the 48dp row floor.
+     * than leave a band above "N more".
      */
     compactRow: (@Composable (index: Int) -> Unit)? = null,
-    /** Told the fit on every measure (lookahead and approach alike) — see [DeskHeadedRows]. */
-    onFit: ((DeskRowFit) -> Unit)? = null,
+    /**
+     * Paper: rows keep their height, what is left under them stays ruled — a line every [rule] — instead
+     * of the rows growing into it.
+     */
+    rule: Dp = Dp.Unspecified,
+    /** Always on the foot, told the hidden count of this layout; replaces the overflow line. */
+    footer: (@Composable (hidden: Int) -> Unit)? = null,
     row: @Composable (index: Int) -> Unit,
 ) {
     // A row slot outlives its row by one frame: when the list shrinks (a row ticked off), the new [row]
@@ -786,14 +811,21 @@ internal fun DeskFitRows(
     SubcomposeLayout(modifier) { constraints ->
         val width = constraints.maxWidth
         val bounded = constraints.hasBoundedHeight
-        val available = if (bounded) constraints.maxHeight else Int.MAX_VALUE
+        // The footer keeps its height out of the rows' budget. Its probe carries the widest number.
+        val footerHeight = if (footer == null) {
+            0
+        } else {
+            subcompose(FitFooterProbe) { Box(Modifier.clearAndSetSemantics {}) { footer(count + hiddenBeyond) } }
+                .maxOfOrNull { it.measure(Constraints(minWidth = width, maxWidth = width)).height } ?: 0
+        }
+        val available = if (bounded) (constraints.maxHeight - footerHeight).coerceAtLeast(0) else Int.MAX_VALUE
         val slack = if (bounded) FitSlack.roundToPx() else 0
         // Heights come from PROBES — the same rows with their semantics cleared, measured, never placed —
         // and only the rows the fit draws are composed for real (FitRowSlot), in their chosen form. Two live
         // copies of a row (its full and its one-line form) would put its test tag and its a11y node in the
         // tree twice; an unplaced node still sits in the semantics tree.
         val compactContent: (@Composable (Int) -> Unit)? = compactRow?.let { compose ->
-            { i -> androidx.compose.runtime.CompositionLocalProvider(LocalDeskRowMin provides 48.dp) { compose(i) } }
+            { i -> compose(i) }
         }
         val required = (count - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
         val probes = (0 until count).map { i ->
@@ -811,11 +843,11 @@ internal fun DeskFitRows(
         val target = lookahead.fit?.takeIf { !isLookingAhead && lookahead.count == count }
         val fit = target ?: run {
             val needOverflow = hiddenBeyond > 0 || heights.take(required).sum() > available + slack
-            val probeHeight = if (needOverflow) {
+            val probeHeight = if (needOverflow && footer == null) {
                 // Measured at the largest count it can show: the widest number, the tallest line.
                 // Measured as well as asked (never placed), like the hidden rows below: a child whose
                 // intrinsics this layout reads must not be left with a remeasure pending.
-                subcompose(FitOverflowProbe) { overflow(required + hiddenBeyond) }
+                subcompose(FitOverflowProbe) { Box(Modifier.clearAndSetSemantics {}) { overflow(required + hiddenBeyond) } }
                     .maxOfOrNull { probe ->
                         val h = probe.minIntrinsicHeight(width)
                         probe.measure(Constraints(minWidth = width, maxWidth = width))
@@ -830,23 +862,28 @@ internal fun DeskFitRows(
             lookahead.fit = fit
             lookahead.count = count
         }
-        onFit?.invoke(fit)
         val drawn = fit.drawn.filter { it < count }
         val hidden = (required - drawn.count { it < required }).coerceAtLeast(0) + hiddenBeyond
-        val overflowPlaceables = if (fit.overflowLine && hidden > 0) {
-            subcompose(FitOverflowSlot) { overflow(hidden) }.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
-        } else {
-            emptyList()
-        }
-        val overflowHeight = overflowPlaceables.maxOfOrNull { it.height } ?: 0
+        val overflowSlot = if (footer == null && fit.overflowLine && hidden > 0) subcompose(FitOverflowSlot) { overflow(hidden) } else emptyList()
+        val overflowNeed = overflowSlot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
         val shown = drawn.size
+        val ruled = rule != Dp.Unspecified
         val isCompact = { i: Int -> compactContent != null && i in fit.compact && i < required }
         val heightOf = { i: Int -> if (isCompact(i)) compactHeights!![i] else heights[i] }
-        val used = drawn.sumOf { heightOf(it) } + overflowHeight
+        val rowsHeight = drawn.sumOf { heightOf(it) }
+        // On paper with more to come the leftover is under a row's height: the lines share it, "N more" too.
+        val share = if (ruled && bounded && hidden > 0 && shown > 0) ((available - rowsHeight - overflowNeed) / (shown + 1)).coerceAtLeast(0) else 0
+        val overflowHeight = when {
+            overflowSlot.isEmpty() -> 0
+            share > 0 -> available - rowsHeight - share * shown
+            else -> overflowNeed
+        }
+        val overflowPlaceables = overflowSlot.map { it.measure(Constraints.fixed(width, overflowHeight)) }
+        val used = rowsHeight + overflowHeight
         // Under a pinned "N more" the leftover is less than the next row (it did not fit even compact):
         // the shown rows take all of it, centred, rather than leave a band above the line (R5 fill rule).
         val maxGrow = if (overflowPlaceables.isNotEmpty()) Int.MAX_VALUE else RowMaxGrow.roundToPx()
-        val grow = if (shown > 0 && bounded) ((available - used) / shown).coerceIn(0, maxGrow) else 0
+        val grow = if (ruled) share else if (shown > 0 && bounded) ((available - used) / shown).coerceIn(0, maxGrow) else 0
         val placed = drawn.map { i ->
             val compact = isCompact(i)
             subcompose(FitRowSlot(i)) {
@@ -863,7 +900,26 @@ internal fun DeskFitRows(
         // re-ran at the same 481×499 tens of thousands of times; measuring the rest stops it).
         probes.forEachIndexed { i, slot -> slot.forEach { it.measure(Constraints.fixed(width, heights[i])) } }
         compactProbes?.forEachIndexed { i, slot -> slot.forEach { it.measure(Constraints.fixed(width, compactHeights!![i])) } }
-        val height = if (bounded) available else used + grow * shown
+        val height = if (bounded) available + footerHeight else used + grow * shown + footerHeight
+        val footerPlaceables = if (footer == null) {
+            emptyList()
+        } else {
+            // A sliver under the last row joins the footer; a whole row's worth stays ruled paper.
+            val spare = (height - footerHeight - used - grow * shown).coerceAtLeast(0)
+            val h = footerHeight + if (ruled && (hidden > 0 || spare < rule.roundToPx())) spare else 0
+            subcompose(FitFooterSlot) { footer(hidden) }.map { it.measure(Constraints.fixed(width, h)) }
+        }
+        val foot = footerPlaceables.maxOfOrNull { it.height } ?: overflowHeight
+        val lines = if (ruled && bounded) {
+            val step = rule.roundToPx()
+            val from = rowsHeight + grow * shown
+            val open = height - foot - from - RuleClearance.roundToPx()
+            val n = if (step > 0 && open > 0 && hidden == 0) open / step + 1 else 0
+            subcompose(FitRules(n)) { repeat(n) { Box(Modifier.background(AppTilePalette.PaperLine)) } }
+                .mapIndexed { k, m -> (from + step * k) to m.measure(Constraints.fixed(width, 1.dp.roundToPx())) }
+        } else {
+            emptyList()
+        }
         // Height the capped rows cannot take: split above and below them, not one band under the last row.
         val top = if (centerLeftover && bounded) ((height - used - grow * shown) / 2).coerceAtLeast(0) else 0
         layout(width, height) {
@@ -874,91 +930,13 @@ internal fun DeskFitRows(
             }
             // "N more" closes the tile: it sits on the tile's foot, the rows stay at the top (R5 rule 2).
             val overflowY = if (bounded) maxOf(y, height - overflowHeight) else y
-            overflowPlaceables.forEach { it.placeRelative(0, overflowY) }
+            // On paper "N more" is the next line, not the foot of the tile.
+            overflowPlaceables.forEach { it.placeRelative(0, if (ruled) y else overflowY) }
+            lines.forEach { (lineY, line) -> if (lineY > 0) line.placeRelative(0, lineY) }
+            footerPlaceables.forEach { it.placeRelative(0, height - it.height) }
         }
     }
 }
-
-/**
- * A tile header over its [DeskFitRows], in one layout, so the header can follow the rows' measured fit:
- * when [headerAddWhenRowHidden] and the row at [rowIndex] (Today's "Add for today") is NOT drawn, the
- * header is composed with its own add ([header] gets `true`) — the tile always has exactly one way to
- * add. The rows are measured first in the height the header leaves (the header's height does not depend
- * on the add: its disc keeps the plate's 32dp), then the real header is composed for that decision.
- *
- * The decision is a plain field written from the rows' measure (no state, nothing invalidated): the rows
- * report their fit on every measure, and a pass that skips their measure keeps the last one.
- */
-@Composable
-internal fun DeskHeadedRows(
-    modifier: Modifier,
-    headerAddWhenRowHidden: Boolean,
-    rowIndex: Int,
-    header: @Composable (headerAdd: Boolean) -> Unit,
-    rows: @Composable (onFit: (DeskRowFit) -> Unit) -> Unit,
-) {
-    val decision = remember { HeadedRowsDecision() }
-    val onFit = remember(decision) { { fit: DeskRowFit -> decision.fit = fit } }
-    val latestRowIndex = rememberUpdatedState(rowIndex)
-    SubcomposeLayout(modifier) { constraints ->
-        val width = constraints.maxWidth
-        val loose = Constraints(minWidth = width, maxWidth = width)
-        // The header's height from a probe with its semantics cleared — measured, never placed.
-        val probe = subcompose(HeadedRowsHeaderProbe) { Box(Modifier.clearAndSetSemantics {}) { header(false) } }
-            .map { it.measure(loose) }
-        val headerH = probe.maxOfOrNull { it.height } ?: 0
-        val rowsH = if (constraints.hasBoundedHeight) (constraints.maxHeight - headerH).coerceAtLeast(0) else Constraints.Infinity
-        val rowsP = subcompose(HeadedRowsBody) { rows(onFit) }
-            .map { it.measure(Constraints(minWidth = width, maxWidth = width, minHeight = if (rowsH == Constraints.Infinity) 0 else rowsH, maxHeight = rowsH)) }
-        val rowDrawn = decision.fit?.drawn?.contains(latestRowIndex.value) ?: true
-        val headerAdd = headerAddWhenRowHidden && !rowDrawn
-        val headerP = subcompose(HeadedRowsHeader(headerAdd)) { header(headerAdd) }.map { it.measure(loose) }
-        val realHeaderH = headerP.maxOfOrNull { it.height } ?: headerH
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else realHeaderH + (rowsP.maxOfOrNull { it.height } ?: 0)
-        layout(width, height) {
-            headerP.forEach { it.placeRelative(0, 0) }
-            rowsP.forEach { it.placeRelative(0, realHeaderH) }
-        }
-    }
-}
-
-/**
- * The first of [count] forms of one content that fits whole in the height it is given (bounded: a
- * [FitColumn] fill), top-aligned; none fits → nothing is drawn. Heights come from probes with their
- * semantics cleared (measured, never placed); only the chosen form is composed for real, so its text and
- * tags are in the tree once.
- */
-@Composable
-internal fun DeskFirstFitHeight(count: Int, modifier: Modifier = Modifier, content: @Composable (form: Int) -> Unit) {
-    SubcomposeLayout(modifier) { constraints ->
-        val width = constraints.maxWidth
-        val probeConstraints = Constraints(minWidth = width, maxWidth = width)
-        val heights = (0 until count).map { i ->
-            subcompose(FirstFitProbe(i)) { Box(Modifier.clearAndSetSemantics {}) { content(i) } }
-                .maxOfOrNull { it.measure(probeConstraints).height } ?: 0
-        }
-        val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight + FitSlack.roundToPx() else Int.MAX_VALUE
-        val chosen = heights.indexOfFirst { it <= maxH }
-        val placeables = if (chosen >= 0) {
-            subcompose(FirstFitForm(chosen)) { content(chosen) }.map { it.measure(probeConstraints) }
-        } else {
-            emptyList()
-        }
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else placeables.maxOfOrNull { it.height } ?: 0
-        layout(width, height.coerceAtLeast(constraints.minHeight)) { placeables.forEach { it.placeRelative(0, 0) } }
-    }
-}
-
-private data class FirstFitProbe(val form: Int)
-private data class FirstFitForm(val form: Int)
-
-private class HeadedRowsDecision {
-    var fit: DeskRowFit? = null
-}
-
-private data object HeadedRowsHeaderProbe
-private data object HeadedRowsBody
-private data class HeadedRowsHeader(val add: Boolean)
 
 /** The lookahead pass's row decision, reused by the approach pass of the same layout (see [DeskFitRows]). */
 private class FitRowsLookahead {
@@ -971,23 +949,9 @@ private data class FitProbeSlot(val index: Int)
 private data class FitCompactProbeSlot(val index: Int)
 private object FitOverflowProbe
 private object FitOverflowSlot
-
-/**
- * "+3 more" under the rows of a list tile: `bodyMedium` onSurfaceVariant, aligned with the row titles
- * ([start]). Not a target of its own — the tile header opens the full list.
- */
-@Composable
-internal fun DeskOverflowLine(text: String, modifier: Modifier = Modifier, start: Dp = 16.dp) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = AppDeskColors.tileMeta(),
-        // Two lines on a narrow tile ("2 more projects" at 1.3×), not "2 more proje…": the fit measures it.
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 4.dp, bottom = 8.dp),
-    )
-}
+private object FitFooterProbe
+private object FitFooterSlot
+private data class FitRules(val lines: Int)
 
 /**
  * The first of [variants] that fits on one line at the given width; the last one ellipsizes when none
@@ -998,9 +962,25 @@ internal fun DeskOverflowLine(text: String, modifier: Modifier = Modifier, start
 internal fun DeskFirstFitText(variants: List<String>, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     Layout(
         content = {
-            variants.forEach { Text(it, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            variants.forEachIndexed { i, variant ->
+                val silent = Modifier.clearAndSetSemantics {}
+                if (i == variants.lastIndex && variant.isNotEmpty()) {
+                    // The shortest form gets smaller before it is cut.
+                    BasicText(
+                        variant,
+                        style = style.copy(color = color),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.75f, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+                        modifier = silent,
+                    )
+                } else {
+                    Text(variant, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = silent)
+                }
+            }
         },
-        modifier = modifier,
+        // The full form is what a screen reader gets, once, whichever form is drawn.
+        modifier = modifier.semantics { text = AnnotatedString(variants.first()) },
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val pick = measurables.indexOfFirst { it.maxIntrinsicWidth(Constraints.Infinity) <= width }
@@ -1011,7 +991,7 @@ internal fun DeskFirstFitText(variants: List<String>, style: TextStyle, color: C
         val chosen = placeables[pick]
         // An empty last variant means "nothing": the line takes no height at all.
         // Sized to at least the incoming minimum: a layout narrower than minWidth is centred by its parent
-        // (the "7 open" line sat in the middle of the Projects tile, not under the project name).
+        //.
         if (variants[pick].isEmpty()) {
             layout(constraints.minWidth, constraints.minHeight) {}
         } else {
@@ -1023,7 +1003,8 @@ internal fun DeskFirstFitText(variants: List<String>, style: TextStyle, color: C
 /**
  * A title that wraps to [maxLines] only at word boundaries (R5 rule 4): when its widest word is wider than
  * the room ("Загранпаспорт" in a 2-column row at 1.3×), wrapping would break mid-word ("Загранпас / порт"),
- * so it takes one ellipsized line instead. `maxLines == 1` is a plain [Text].
+ * so the letters shrink a little to keep the word whole, and past [WordShrinkFloor] it takes one ellipsized
+ * line instead. `maxLines == 1` is a plain [Text].
  */
 @Composable
 internal fun DeskWordSafeText(
@@ -1041,128 +1022,63 @@ internal fun DeskWordSafeText(
     Layout(
         content = {
             Text(text, style = style, color = color, textDecoration = textDecoration, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
-            Text(text, style = style, color = color, textDecoration = textDecoration, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = style, color = color, textDecoration = textDecoration, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+            BasicText(
+                text,
+                style = style.copy(color = color.takeOrElse { LocalContentColor.current }, textDecoration = textDecoration),
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = remember(style.fontSize) { WholeWords(style.fontSize, floor = WordShrinkFloor, mayCut = true) },
+                modifier = Modifier.clearAndSetSemantics {},
+            )
         },
         modifier = modifier,
         measurePolicy = WordSafeTextPolicy,
     )
 }
 
-/** Measures the wrapping child or, when its widest word does not fit, the one-line child; intrinsics are the wrapping text's. */
+/** How much a title may shrink to keep its widest word whole. */
+private const val WordShrinkFloor = 0.78f
+
+/** The wrapping child; the shrunk one when the widest word is a little too wide; the one-line child past that. */
 private object WordSafeTextPolicy : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
-        val (wrapM, oneM) = measurables
-        // minIntrinsicWidth of a text = its widest word.
-        val wrap = !constraints.hasBoundedWidth || wrapM.minIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
-        // Both children are measured, the chosen one placed: a child measured on an earlier pass and only
+        val chosen = choose(measurables, if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity)
+        // All children are measured, the chosen one placed: a child measured on an earlier pass and only
         // asked for intrinsics now stays "remeasure pending" under lookahead — the Edit Home resize ANR
         // class (see DeskFitRows). Same as DeskFirstFitText.
-        val wrapP = wrapM.measure(constraints)
-        val oneP = oneM.measure(constraints)
-        val p = if (wrap) wrapP else oneP
+        val p = measurables.map { it.measure(constraints) }[chosen]
         return layout(p.width, p.height) { p.placeRelative(0, 0) }
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = measurables[0].minIntrinsicWidth(height)
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = measurables[0].maxIntrinsicWidth(height)
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = pick(measurables, width).minIntrinsicHeight(width)
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = pick(measurables, width).maxIntrinsicHeight(width)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = heightAt(measurables, width)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = heightAt(measurables, width)
 
-    private fun pick(measurables: List<IntrinsicMeasurable>, width: Int) =
-        if (width == Constraints.Infinity || measurables[0].minIntrinsicWidth(Constraints.Infinity) <= width) measurables[0] else measurables[1]
-}
-
-/**
- * A text that takes the height it is given (a [fitFill] child): as many whole lines as fit, the last one
- * ellipsized — never a line cut through the middle; nothing at all when not even one line fits. The
- * reminder's note "takes the spare height and yields first" (R5).
- */
-@Composable
-internal fun DeskFillText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-        val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-        val lines = if (constraints.hasBoundedHeight) (maxHeight / lineHeight).toInt() else Int.MAX_VALUE
-        if (lines >= 1) {
-            Text(text, style = style, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
-        }
+    private fun choose(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        if (width == Constraints.Infinity) return Wrap
+        // minIntrinsicWidth of a text = its widest word.
+        val widest = measurables[Wrap].minIntrinsicWidth(Constraints.Infinity)
+        return if (widest <= width) Wrap else if (widest * WordShrinkFloor <= width - 1) Shrunk else OneLine
     }
-}
 
-/**
- * The action slot of an empty or all-done tile (R5): a tonal [AppDeskShapes.Control] button in the
- * tile's accent — tint ground, accent text — modelled on the Reminder Done. Never on a task row (the
- * 30/70 rule). [description] names the object ("Add reminder", "Start a new round of Groceries").
- * 48dp target, 40dp drawn.
- */
-@Composable
-internal fun DeskActionSlot(
-    icon: ImageVector?,
-    label: String,
-    description: String,
-    accent: AppAccentColors,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    fill: Boolean = true,
-) {
-    Box(
-        modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 48.dp)
-            .clip(AppDeskShapes.Control)
-            .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-            }
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        // Icon + label on one line; when they do not fit side by side the icon yields first, so the label
-        // stays one line and the slot 48dp ("New round" at 1.3× in a 2-column tile wrapped to two lines
-        // and pushed the all-done line out). Only a label too long even alone wraps to two.
-        Layout(
-            content = {
-                if (icon != null) Icon(icon, null, tint = accent.text, modifier = Modifier.size(18.dp))
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                    color = accent.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            modifier = Modifier
-                .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-                .heightIn(min = 40.dp)
-                .clip(AppDeskShapes.Control)
-                .background(accent.tint)
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-        ) { measurables, constraints ->
-            val iconM = if (icon != null) measurables[0] else null
-            val labelM = measurables.last()
-            val gap = 6.dp.roundToPx()
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val iconP = iconM?.measure(loose)
-            val labelW = labelM.maxIntrinsicWidth(Constraints.Infinity)
-            val withIcon = iconP != null && iconP.width + gap + labelW <= constraints.maxWidth
-            val labelP = labelM.measure(loose.copy(maxWidth = (constraints.maxWidth - if (withIcon) iconP!!.width + gap else 0).coerceAtLeast(0)))
-            val contentW = labelP.width + if (withIcon) iconP!!.width + gap else 0
-            val w = maxOf(constraints.minWidth, contentW)
-            val h = maxOf(constraints.minHeight, labelP.height, if (withIcon) iconP!!.height else 0)
-            layout(w, h) {
-                var x = (w - contentW) / 2
-                if (withIcon) {
-                    iconP!!.placeRelative(x, (h - iconP.height) / 2)
-                    x += iconP.width + gap
-                }
-                labelP.placeRelative(x, (h - labelP.height) / 2)
-            }
-        }
+    private fun heightAt(measurables: List<IntrinsicMeasurable>, width: Int): Int = when (val chosen = choose(measurables, width)) {
+        // Shrunk by s, the text wraps as the full-size one does in a room 1/s as wide.
+        Shrunk -> measurables[Wrap].minIntrinsicHeight(measurables[Wrap].minIntrinsicWidth(Constraints.Infinity))
+        else -> measurables[chosen].minIntrinsicHeight(width)
     }
+
+    private const val Wrap = 0
+    private const val OneLine = 1
+    private const val Shrunk = 2
 }
 
-/** A fixed vertical gap that is the first thing to go. */
-@Composable
-internal fun FitGap(height: Dp, priority: Int = FitPriority.Hint) {
-    Spacer(Modifier.fitPriority(priority).fillMaxWidth().heightIn(min = height, max = height))
+/** Wider than its slot by [by] on both sides: a pill or a recess that stands proud of the text's margin. */
+internal fun Modifier.wideBy(by: Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val wide = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * extra else constraints.maxWidth
+    val min = if (constraints.minWidth == constraints.maxWidth) wide else constraints.minWidth
+    val p = measurable.measure(constraints.copy(minWidth = min, maxWidth = wide))
+    layout((p.width - 2 * extra).coerceAtLeast(0), p.height) { p.place(-extra, 0) }
 }
