@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -91,10 +92,11 @@ internal fun DeskTilePreviewWell(
                     ),
                     content = content,
                     env = env,
-                    modifier = Modifier.requiredSize(tileW, tileH),
+                    modifier = Modifier.requiredSize(tileW, tileH).clearAndSetSemantics {},
                 )
                 }
-                // A picture of the tile, not a second live tile: no touch reaches it.
+                // A picture of the tile, not a second live tile: no touch reaches it, and its
+                // semantics are cleared above, so a screen reader cannot tick a task from it either.
                 InertCover()
             }
         }

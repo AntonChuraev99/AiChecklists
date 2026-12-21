@@ -10,9 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -59,20 +63,43 @@ class DeskPreviewScrollTest {
     @Test
     fun aTapOnThePreviewDoesNotReachTheTile() {
         show { Gallery() }
-        composeRule.onNodeWithTag(TileButton).performScrollTo().performTouchInput { click(center) }
+        tileButton().performScrollTo().performTouchInput { click(center) }
         composeRule.waitForIdle()
         assertEquals(emptyList<DeskIntent>(), intents)
     }
 
+    /** A screen reader acts through semantics, past the touch cover: it could tick a real task from the picture. */
+    @Test
+    fun theGalleryPreviewOffersNoTaskToTick() = assertNoTaskToTick { Gallery() }
+
+    @Test
+    fun theExportPreviewOffersNoTaskToTick() = assertNoTaskToTick { Export() }
+
+    private fun assertNoTaskToTick(sheet: @Composable () -> Unit) {
+        show(sheet)
+        val circles = composeRule.onAllNodes(isToggleable()).fetchSemanticsNodes()
+            .map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() }
+        assertEquals("circles a screen reader can tick in the sheet", emptyList<String?>(), circles)
+    }
+
+    /**
+     * The picture has no semantics of its own; the unmerged tree still knows where its button is drawn.
+     * That tree also holds the tile's measuring copy of the footer, which is never placed.
+     */
+    private fun tileButton() = composeRule.onNode(
+        hasTestTag(TileButton) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced },
+        useUnmergedTree = true,
+    )
+
     private fun assertDragScrolls(sheet: @Composable () -> Unit) {
         show(sheet)
         // The tile's own "+ Add for today" marks where the preview is.
-        composeRule.onNodeWithTag(TileButton).performScrollTo()
+        tileButton().performScrollTo()
         composeRule.waitForIdle()
         val before = scroll.value
         assertTrue("nothing left to scroll: $before of ${scroll.maxValue}", scroll.maxValue - before > 50)
 
-        composeRule.onNodeWithTag(TileButton).performTouchInput { swipe(center, center - Offset(0f, 300f), 400) }
+        tileButton().performTouchInput { swipe(center, center - Offset(0f, 300f), 400) }
         composeRule.waitForIdle()
 
         assertTrue("a drag on the preview did not scroll the sheet (still at $before px)", scroll.value > before)

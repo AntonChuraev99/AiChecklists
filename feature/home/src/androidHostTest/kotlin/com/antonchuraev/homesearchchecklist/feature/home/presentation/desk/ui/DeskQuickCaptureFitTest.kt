@@ -75,11 +75,14 @@ class DeskQuickCaptureFitTest {
         skeletonDelayMillis = 0L,
     )
 
-    /** The three capture buttons inside [tag]: whole height, inside the tile's bounds. */
-    private fun assertThreeWholeButtons(tag: String, scale: Float = 1f) {
+    /**
+     * The three capture buttons inside [tag]: whole height, inside the tile's bounds. [picture] = the gallery
+     * preview, whose semantics are cleared: its buttons are only in the unmerged tree.
+     */
+    private fun assertThreeWholeButtons(tag: String, scale: Float = 1f, picture: Boolean = false) {
         val tile = composeRule.onNodeWithTag(tag).getBoundsInRoot()
         val inTile: SemanticsMatcher = hasAnyAncestor(hasTestTag(tag))
-        val buttons = composeRule.onAllNodes(hasClickAction() and inTile).fetchSemanticsNodes()
+        val buttons = composeRule.onAllNodes(hasClickAction() and inTile, useUnmergedTree = picture).fetchSemanticsNodes()
         assertEquals("three capture actions", 3, buttons.size)
         buttons.forEach { node ->
             val b = with(composeRule.density) {
@@ -102,7 +105,7 @@ class DeskQuickCaptureFitTest {
         }
         // The well scales a tile wider than its room (311 − 24dp) down, exactly as DeskTilePreviewWell does.
         val tileW = 76f * size.cols + 8f * (size.cols - 1)
-        assertThreeWholeButtons(TILE, scale = minOf(1f, (311f - 24f) / tileW))
+        assertThreeWholeButtons(TILE, scale = minOf(1f, (311f - 24f) / tileW), picture = true)
     }
 
     private fun deskTile(size: DeskTileSize, fontScale: Float, w: Dp, h: Dp) {
