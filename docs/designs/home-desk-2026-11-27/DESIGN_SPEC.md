@@ -51,6 +51,14 @@ Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, p
 - Past 1.15 font scale a lone Square takes the whole row.
 - The widget gallery stays a sheet, and its board samples are hidden until a catalogue exists.
 
+**Launcher widgets, where they differ from the tiles in the app:**
+- Times are absolute. "In 25 min" would go stale between updates.
+- Overdue rows lead Today, with a red ring and a date.
+- There is no "+" that adds an item: a widget has no text field. A tap on the ground opens the screen.
+- A done item cannot be un-ticked from the launcher.
+- Colours are fixed and ignore the wallpaper.
+- A one-row strip has no room for the word "Missed" or for a long title.
+
 ## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
 
 Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles only; the palette and white tiles of R4 stay.

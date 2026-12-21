@@ -27,8 +27,8 @@ Sources of truth:
 ## Где остановились — 2026-12-21 (start the next session here)
 
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
-- **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (`@android-platform-expert`, in progress) → `/task-gate` → APK for the owner. Nothing is pushed.
-- **To check on the phone:** drag and resize in Edit Home, the tick and arc animations, a tap on a folder, List mode, the real launcher widgets. Install only after the owner's OK.
+- **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → APK for the owner, built and waiting for the OK to install. Nothing is pushed.
+- **To check on the phone:** drag and resize in Edit Home, the tick and arc animations, a tap on a folder, List mode, the real launcher widgets: Quick capture with the app closed and during onboarding, a rotation while the file picker is open, a return from Recents, ticks (overdue included), TalkBack. Install only after the owner's OK.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The 2026-12-11 state below still holds: the R5 APK is built but not installed.
 
@@ -636,5 +636,23 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
 - **Fixed by main:** every row circle names its item for a screen reader. Before, only Progress did.
 - **Test contract, changed with the owner's R6 decision:** `checklistRowChecksAreTagged`, `largeTodayAddIsAlwaysReachableOnce`, `largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd`.
 - Known and accepted: an empty Next reminder at 1.3 takes the full width and looks sparse.
+
+### Итерация 37 — 2026-12-21 — android-platform-expert: R6 on the launcher widgets, then a second pass after the frame review → committed `c06fdb0b`, `301d44ec`
+
+- All 7 kinds draw the R6 tile: native ground, text, rows and buttons. Only the objects (arc, clock, abacus, bricks, folders) are bitmaps, drawn by the functions of `DeskObjectDrawing.kt`.
+- `DeskWidgetWeightTest` keeps the bitmaps of the worst case under half of the RemoteViews limit.
+- Quick capture opens Analyze with Photo, PDF or Link already chosen. It uses an explicit intent to `MainActivity`, not a new deep link.
+- **Second pass, found on frames at 1.3 scale:** overdue rows lead Today and can be ticked; the 3x2 Checklist fits two rows; a finished list shows its struck items; a missed reminder keeps its title; capture objects keep their proportions.
+
+### Итерация 38 — 2026-12-21 — gate full 2.3b on the task diff `06afdded..301d44ec` (two reviewers, split by area): 11 spec findings, 1 triaged out → android-platform-expert (widgets), feature-expert and main (tiles) fixed the rest, red tests first; tiles committed `17b0936f`
+
+- **Quick capture lost its screen on a cold start.** Splash ends in `replaceStack`, which wiped Analyze pushed before it. All widget taps now wait for the app shell, through the same `AppNavigator.awaitAppShell()` as the Telegram link.
+- **The same tap ran again** after a rotation and after a return from Recents, and opened the file picker over a chosen photo. `DeskWidgetTap` opens each tap once and keeps an unopened one through a rotation.
+- **Folders counted as tasks** on the launcher only: "6 of 10" against "6 of 9" in the app, and "Next" could offer a folder. The widgets now count with `leafItems`, as the tiles do.
+- **The day arc lost today's open rings** past 24 marks. Done marks give way first, then overdue ones.
+- **The reminder tile could hide the next item from Home:** Today Square draws one row, but its capacity still said two.
+- Week ahead and Progress no longer look overdue; the Checklist widget shows an overdue row; "Done" is back on the narrow low reminder.
+- **Triaged out:** Week ahead Large shows one agenda row. The approved canvas draws one.
+- **Not fixed, older than this task:** `docs/backlog/2026-12-21-cold-start-taps-open-before-app-shell.md`.
 
 ## Выводы
