@@ -62,6 +62,7 @@ import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTap
 import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickFlusher
+import com.antonchuraev.homesearchchecklist.widget.postWidgetToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
 
     private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
 
-    /** A desk launcher widget tap that opens a screen: cold and warm starts both go through it. */
+    /** A launcher widget tap that opens a screen or a list: cold and warm starts both go through it. */
     private val widgetTap = DeskWidgetTap()
 
     /**
@@ -184,12 +185,13 @@ class MainActivity : ComponentActivity() {
         // first foreground only (idempotent per process), never from a background wake.
         startDeskWidgetSync()
 
-        // Launch from a desk launcher widget that opens a screen (Today / Calendar / Quick capture).
+        // Launch from a launcher widget: a screen (Today / Calendar / Quick capture) or a list.
         widgetTap.onCreate(
             tapped = DeskWidgetIntents.destinationOf(intent),
             restored = savedInstanceState != null,
             saved = savedInstanceState?.getString(STATE_WIDGET_TAP),
             fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+            checklistId = DeskWidgetIntents.checklistIdOf(intent),
         )
 
         // Check for deep link in launch intent (cold start from notification)
@@ -311,7 +313,16 @@ class MainActivity : ComponentActivity() {
             }
 
             // On its own: it may wait for the end of onboarding, and nothing else should wait with it.
-            LaunchedEffect(Unit) { widgetTap.openEach(appNavigator::awaitAppShell, ::openWidgetDestination) }
+            LaunchedEffect(Unit) {
+                widgetTap.openEach(
+                    awaitAppShell = appNavigator::awaitAppShell,
+                    open = ::openWidgetDestination,
+                    checklistExists = ::widgetChecklistExists,
+                    // `widget_opened` for a list is already reported by OpenChecklistAction.
+                    openChecklist = { appNavigator.navigateToChecklistDetail(it) },
+                    onChecklistGone = ::onWidgetChecklistGone,
+                )
+            }
 
             // Consume pending deep link after NavController is ready (cold start from notification)
             LaunchedEffect(Unit) {
@@ -377,6 +388,21 @@ class MainActivity : ComponentActivity() {
         runCatching {
             analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
         }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
+    }
+
+    /** When this cannot be found out, the list's own screen tells what is wrong. */
+    private suspend fun widgetChecklistExists(checklistId: Long): Boolean {
+        val lists: WidgetRepository = GlobalContext.getOrNull()?.getOrNull() ?: return true
+        return runCatching { lists.checklistExists(checklistId) }.getOrElse {
+            if (it is CancellationException) throw it
+            logger.error(WIDGET_TAG, "looking up list $checklistId of a widget failed: ${it.message}", it)
+            true
+        }
+    }
+
+    private fun onWidgetChecklistGone(checklistId: Long) {
+        logger.warning(WIDGET_TAG, "a widget still showed list $checklistId, which is deleted")
+        postWidgetToast(this, R.string.desk_widget_list_gone)
     }
 
     private fun openCapture(kind: AnalyzeInputKind) = appNavigator.navigateToAnalyzeWithInput(kind, AiEntrySource.DESK_CAPTURE)
@@ -493,8 +519,8 @@ class MainActivity : ComponentActivity() {
         AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
             lifecycleScope.launch { openAnalysisResult(jobId) }
         }
-        // Warm start from a desk launcher widget that opens a screen.
-        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent))
+        // Warm start from a launcher widget: a screen or a list.
+        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent))
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)

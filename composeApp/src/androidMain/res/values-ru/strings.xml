@@ -51,6 +51,7 @@
     <string name="desk_widget_new_checklist_from">Новый чек-лист из</string>
     <string name="desk_widget_new_list">Новый список</string>
     <string name="desk_widget_removed">Удалено из Gisti</string>
+    <string name="desk_widget_list_gone">Этого списка больше нет в Gisti. Выберите здесь другой.</string>
     <string name="desk_widget_choose_another">Выбрать другой</string>
     <string name="desk_widget_choose_list">Выберите список</string>
     <string name="desk_widget_choose">Выбрать</string>

@@ -1,19 +1,18 @@
 package com.antonchuraev.homesearchchecklist.widget.actions
 
 import android.content.Context
-import android.content.Intent
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
-import com.antonchuraev.homesearchchecklist.MainActivity
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
 import org.koin.core.context.GlobalContext
 
 /**
  * ActionCallback to open the main app and navigate to a specific checklist.
- * Used when user taps on the widget header.
+ * Used when the user taps the name of a list or a task on a widget; `MainActivity` opens it through `DeskWidgetTap`.
  */
 class OpenChecklistAction : ActionCallback {
 
@@ -43,11 +42,6 @@ class OpenChecklistAction : ActionCallback {
             )
         }
 
-        val intent = Intent(context, MainActivity::class.java).apply {
-            putExtra("checklist_id", checklistId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-
-        context.startActivity(intent)
+        context.startActivity(DeskWidgetIntents.openChecklist(context, checklistId))
     }
 }

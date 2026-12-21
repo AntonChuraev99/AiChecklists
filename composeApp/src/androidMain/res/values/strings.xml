@@ -55,6 +55,7 @@
     <string name="desk_widget_new_checklist_from">New checklist from</string>
     <string name="desk_widget_new_list">New list</string>
     <string name="desk_widget_removed">Removed from Gisti</string>
+    <string name="desk_widget_list_gone">This list is no longer in Gisti. Pick another one here.</string>
     <string name="desk_widget_choose_another">Choose another</string>
     <string name="desk_widget_choose_list">Choose a list</string>
     <string name="desk_widget_choose">Choose</string>

@@ -64,7 +64,7 @@ fun DeskWidgetContent(
     target: DeskWidgetTarget?,
     data: DeskWidgetData?,
     nowMillis: Long = System.currentTimeMillis(),
-) {
+) = Anew {
     when {
         target is DeskWidgetTarget.Removed -> DeskMessageContent(DeskMessage.Removed, kind)
         target == DeskWidgetTarget.NeedsChoice -> DeskMessageContent(DeskMessage.ChooseList, kind)

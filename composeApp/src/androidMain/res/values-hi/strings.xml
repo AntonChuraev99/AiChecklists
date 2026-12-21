@@ -51,6 +51,7 @@
     <string name="desk_widget_new_checklist_from">नई चेकलिस्ट इससे</string>
     <string name="desk_widget_new_list">नई सूची</string>
     <string name="desk_widget_removed">Gisti से हटा दिया गया</string>
+    <string name="desk_widget_list_gone">यह सूची अब Gisti में नहीं है। यहाँ दूसरी चुनें।</string>
     <string name="desk_widget_choose_another">दूसरी चुनें</string>
     <string name="desk_widget_choose_list">सूची चुनें</string>
     <string name="desk_widget_choose">चुनें</string>

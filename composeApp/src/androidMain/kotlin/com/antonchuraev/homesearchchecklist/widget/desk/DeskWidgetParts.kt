@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.icu.text.SimpleDateFormat
+import android.os.Build
 import android.text.format.DateFormat
 import android.util.TypedValue
 import android.widget.RemoteViews
@@ -64,6 +65,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import java.util.Date
 import java.util.Locale
+import kotlin.random.Random
 import kotlin.time.Instant
 
 // The pieces every desk launcher widget is built of (R6 colour tiles): a coloured field, a big phrase, a
@@ -193,6 +195,30 @@ internal fun Color.glance(): ColorProvider = ColorProvider(this)
 /** A tinted shape behind the content: rounded on every API level, unlike `cornerRadius()`. */
 internal fun GlanceModifier.shape(@DrawableRes shape: Int, color: Color): GlanceModifier =
     background(ImageProvider(shape), ContentScale.FillBounds, ColorFilter.tint(color.glance()))
+
+/**
+ * [content] in views of its own: a launcher never puts it into the views of another size or of an earlier update.
+ *
+ * It would: on a resize or an update it applies the new `RemoteViews` to the views it has wherever the layouts match,
+ * and Glance gives all sizes of one update the same root layout. But Glance sets a padding, a width, a height or a
+ * background only where there is a modifier for it, so a reused view keeps the ones it had. Rows that got the padding
+ * of a panel had no height left, and Today lost them when it was made smaller. Views under an id the launcher
+ * has not seen are inflated anew. Before Android 12 there are no such ids, and embedded views are always new.
+ */
+@Composable
+internal fun Anew(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val views = RemoteViews(context.packageName, R.layout.desk_widget_root)
+    var container = R.id.desk_widget_root
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        // Below every resource id. Random, as the launcher may still show what an earlier process sent.
+        container = Random.nextInt(1, 0x00FFFFFF)
+        // One level down: Glance copies [views], and a copy of `RemoteViews` loses an id of its own.
+        views.removeAllViews(R.id.desk_widget_root)
+        views.addStableView(R.id.desk_widget_root, RemoteViews(context.packageName, R.layout.desk_widget_root, container), 0)
+    }
+    AndroidRemoteViews(views, container, GlanceModifier.fillMaxSize(), content)
+}
 
 /** The tile's field; a tap on it is [onClick]. */
 @Composable
