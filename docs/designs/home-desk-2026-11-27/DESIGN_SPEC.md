@@ -40,6 +40,17 @@ Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, p
 - The desk title is the date.
 - Launcher widgets use the same fixed colours.
 
+**As built (2026-12-21), where it differs from the canvas:**
+- Today Wide has a round "+" beside the arc: one row has no foot for the add.
+- The nearest open task wears the sun's colour on the arc. Its row circle takes the same colour on the blue field only; on paper the contrast is under 3:1.
+- Progress Square has a "Next" row with a circle that ticks the item in place.
+- "New round" is the last row of a finished Checklist, and stands above the abacus in Progress, so it never lands under the finger that ticked the last item.
+- A Week day with more than four tasks shows "+N" above its bricks.
+- Times keep the leading zero ("07:00").
+- "N left" counts every open task of the day; "N more" skips the one on the reminder tile (FEATURE_SPEC §4.2).
+- Past 1.15 font scale a lone Square takes the whole row.
+- The widget gallery stays a sheet, and its board samples are hidden until a catalogue exists.
+
 ## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
 
 Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles only; the palette and white tiles of R4 stay.

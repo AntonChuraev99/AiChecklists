@@ -27,7 +27,9 @@ Sources of truth:
 ## Где остановились — 2026-12-21 (start the next session here)
 
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
-- **Order of work:** merge `origin/master` (Kotlin 2.5, CMP 1.13) → data contract (`@feature-expert`) → tiles (`@compose-expert`) → launcher widgets (`@android-platform-expert`) → `/task-gate` → APK for the owner.
+- **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (`@android-platform-expert`, in progress) → `/task-gate` → APK for the owner. Nothing is pushed.
+- **To check on the phone:** drag and resize in Edit Home, the tick and arc animations, a tap on a folder, List mode, the real launcher widgets. Install only after the owner's OK.
+- **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The 2026-12-11 state below still holds: the R5 APK is built but not installed.
 
 ## Где остановились — 2026-12-11
@@ -617,5 +619,22 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
 - The review covered the task diff only.
 - The gate's review mark did not advance (field `reviewedSha` in the session state of `~/.claude/skills/task-gate/scripts/gate-log.py`, source: its output this session), because the diff changed after the review.
 - The APK was not installed: the owner did not answer the install question.
+
+### Итерация 34 — 2026-12-21 — feature-expert: data for R6 tiles (day marks, "N left", per-day counts, open totals, the next item of Progress) → committed `37917b4d`, `a56968ce`
+
+- The `origin/master` merge left two red `CaptureDockShoulderTest` cases. The probe hit the long header date, not a defect: the frame showed a correct dock. The fixture date is pinned (`e617ed5f`).
+
+### Итерация 35 — 2026-12-21 — compose-expert: R6 tiles, gallery, onboarding mini desk → frames match the canvas; three `DeskTestTagsTest` cases still described R5; committed `3a167d68`
+
+### Итерация 36 — 2026-12-21 — compose-expert polish after the frame review + two fixes by main → feature/home 1267/0, wasmJs and assembleDebug OK; committed `e2e024d6` (code) and `9f4e2a67` (tests)
+
+- Progress Square ticks its next item in place. The idea comes from the from-scratch check of the same widget in Claude.
+- "New round" never stands where the last tick was. A layout test covers 12 combinations.
+- A lone Square takes the whole row past 1.15 font scale. Before, that rule started past 1.30, and a half row stayed empty on the owner's setting.
+- Object drawing is in `DeskObjectDrawing.kt` as public `DrawScope` functions, shared with the launcher bitmaps.
+- **Fixed by main:** "N more" counted the task on the reminder tile, against FEATURE_SPEC §4.2. The wrong rule came from the brief. A new case pins it.
+- **Fixed by main:** every row circle names its item for a screen reader. Before, only Progress did.
+- **Test contract, changed with the owner's R6 decision:** `checklistRowChecksAreTagged`, `largeTodayAddIsAlwaysReachableOnce`, `largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd`.
+- Known and accepted: an empty Next reminder at 1.3 takes the full width and looks sparse.
 
 ## Выводы
