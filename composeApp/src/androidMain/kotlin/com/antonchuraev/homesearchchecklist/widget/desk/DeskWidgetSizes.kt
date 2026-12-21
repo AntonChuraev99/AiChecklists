@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 
 // The size ladder of the desk launcher widgets (R6): which composition a size gets and how much fits in it.
 // Pure functions of dp and the font scale, so the ladder is tested without a launcher.
@@ -51,6 +52,18 @@ val DESK_WIDGET_SIZES: Set<DpSize> = buildSet {
     add(DpSize(DESK_PAIR_MIN_DP.dp, 72.dp))
     listOf(72, 170, 250).forEach { add(DpSize(180.dp, it.dp)) }
     listOf(40, 72, 110, 170, 250, 360).forEach { add(DpSize(250.dp, it.dp)) }
+}
+
+/**
+ * The size the picture in the system's "Add to home screen" dialog is composed at: the step a phone's launcher
+ * will show once [kind] is placed. The dialog draws the picture in the provider's target cells and the launcher
+ * places the widget there, whatever size was chosen in the app, so the picture follows the cells, not the choice.
+ * Those cells are the kind's default size (`DeskPinPreviewTest` holds it to the provider XML).
+ */
+fun deskPinPreviewSize(kind: DeskTileKind): DpSize {
+    val width = if (kind.defaultSize.cols > 2) 270.dp else 126.dp
+    val height = if (kind.defaultSize.rows > 1) 180.dp else 81.dp
+    return DESK_WIDGET_SIZES.filter { it.width <= width && it.height <= height }.maxBy { it.width.value * it.height.value }
 }
 
 /**

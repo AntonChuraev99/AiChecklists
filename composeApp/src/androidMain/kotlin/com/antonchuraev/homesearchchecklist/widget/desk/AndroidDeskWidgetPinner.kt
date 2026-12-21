@@ -120,6 +120,8 @@ class AndroidDeskWidgetPinner(
             manager.requestPinGlanceAppWidget(
                 receiver = receiver,
                 preview = DeskGlancePreviewWidget(spec),
+                // Left out, Glance takes the provider's minimum: one line of words for a 110×40 widget.
+                previewSize = deskPinPreviewSize(spec.kind),
                 previewState = null,
                 successCallback = successCallback,
             )

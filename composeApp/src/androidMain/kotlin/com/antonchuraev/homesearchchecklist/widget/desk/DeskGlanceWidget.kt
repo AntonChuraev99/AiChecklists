@@ -193,6 +193,7 @@ suspend fun refreshAllDeskWidgets(context: Context, logger: AppLogger?): Boolean
  */
 class DeskGlancePreviewWidget(private val spec: DeskExportSpec) : GlanceAppWidget() {
 
+    /** Not what sizes the picture: the pin request's `previewSize` ([deskPinPreviewSize]) overrides it. */
     override val sizeMode: SizeMode = SizeMode.Single
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
