@@ -57,7 +57,10 @@ Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, p
 - There is no "+" that adds an item: a widget has no text field. A tap on the ground opens the screen.
 - A done item cannot be un-ticked from the launcher.
 - Colours are fixed and ignore the wallpaper.
-- A one-row strip has no room for the word "Missed" or for a long title.
+- A one-row strip has no room for the word "Missed" or for a long title. A missed time sits on the red plaque instead; TalkBack still says "Missed".
+- Text follows the language chosen in the app, not the phone's language. The launcher's own widget list and the loading frame stay in the phone's language.
+- Next reminder picks from the same candidates as the desk tile (a missed one leads). The desk skips a task its Today tile already shows; the widget does not, because it can stand on a launcher page without Today.
+- A tick is saved in place and does not open the app.
 
 ## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
 

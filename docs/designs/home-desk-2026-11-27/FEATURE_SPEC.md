@@ -51,7 +51,7 @@ Types: `DeskLayoutModel.kt`.
   | Density | fontScale | Render rule |
   |---|---|---|
   | Regular | ≤ 1.15 | as stored |
-  | Large | ≤ 1.30 | Small → Wide |
+  | Large | ≤ 1.30 | Small → Wide, then the orphan rule |
   | Huge | > 1.30 | Small → Wide, then the orphan rule; no hint slots |
 
 - **Cap:** `DESK_MAX_TILES = 24`, a rendering cap of the non-lazy column. `AddTile` / `AddPreset` past it → `ShowMessage(HomeFull)`, nothing added.
@@ -61,11 +61,11 @@ Types: `DeskLayoutModel.kt`.
 `DeskPacker.pack(DeskPackInput): DeskPackResult`. Hand edits, onboarding seeding and v1b voice ops all go through it; nothing else positions a tile.
 
 1. **Input order:** visible placements by `order`. Brief placements (`briefSlot` 0..2, only while the brief is on) come first, in slot order. A collapsed Next reminder (§4.2) is dropped before packing.
-2. **Render size:** apply the density rule. Orphan rule at `Huge`: after Small → Wide, the only 2-wide kind left is Square. Squares pair in list order (1st with 2nd, 3rd with 4th, …); an unpaired Square renders Large.
+2. **Render size:** apply the density rule. Orphan rule at `Large` and `Huge`: after Small → Wide, the only 2-wide kind left is Square. Squares pair in list order (1st with 2nd, 3rd with 4th, …); an unpaired Square renders Large.
 3. **First-fit, row-major:** for each tile in order, scan rows top-down and columns left-right, and place it at the first origin where its `cols × rows` cells are free. A later tile may fill an earlier hole; an earlier tile never moves.
 4. **Ghost:** cells in `DeskGhost.cells` count as occupied. The ViewModel sets the ghost to the freed cells on a resize that shrinks a tile, and clears it `DESK_GHOST_HOLD_MILLIS` (2 s) later, then repacks. A second resize within 2 s replaces the ghost. `Stopped` drops it. Growing a tile frees nothing, so there is no ghost.
    Origins are columns 0 and 2: every width is 2 or 4 and every tile starts on an even column, so this equals a scan of every cell and a Small never lands right of a free left cell.
-   In **edit mode** the brief collapses into one locked row, so the user's tiles are packed on their own under the brief's rows (otherwise a Small that fills the hole beside a brief tile shows in the right column with an empty cell on its left).
+   In **edit mode** the brief collapses into one locked row, so the user's tiles are packed on their own under the brief's rows (otherwise a Small that fills the hole beside a brief tile shows in the right column with an empty cell on its left). Only the positions are packed separately. Every tile keeps the render size the density rules give it over the whole visible list, brief included and a collapsed Next reminder excluded. A user's Square paired with a brief Square therefore stays a Square, and the free half of its row is a normal hole. Exception: the brief's own Today keeps its stored size in edit mode (no Large → Wide content fit).
 5. **Holes:** after placing, every free 2-wide, 1-tall run in a row above the last occupied row is a `DeskHole`. The UI shows a hint slot over it only while a drag is in progress in edit mode (R3.1 QA-5), never at `Huge`.
 6. **Determinism:** same input → same output, no clock, no randomness.
 
