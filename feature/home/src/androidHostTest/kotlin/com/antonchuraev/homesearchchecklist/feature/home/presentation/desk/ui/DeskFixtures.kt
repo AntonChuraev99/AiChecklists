@@ -70,7 +70,7 @@ internal object DeskFixtures {
         val rendered = placements.map { p ->
             p to if (density != DeskDensity.Regular && p.size == DeskTileSize.Small) DeskTileSize.Wide else p.size
         }.toMutableList()
-        if (density == DeskDensity.Huge) {
+        if (density != DeskDensity.Regular) {
             val squares = rendered.withIndex().filter { it.value.second == DeskTileSize.Square }
             if (squares.size % 2 == 1) {
                 val last = squares.last()
@@ -125,19 +125,32 @@ internal object DeskFixtures {
         DeskPlacement(WeekId, DeskTileKind.WeekAhead, DeskTileSize.Wide, 5),
     )
 
+    private val todayCandidates = listOf(
+        DeskTodayRow(task("Submit lab report", "Biology", at(27, 14), priority = 1), overdue = false),
+        DeskTodayRow(task("Pick up dry cleaning", "Errands", at(27, 18)), overdue = false),
+        DeskTodayRow(task("Read chapter 4", "Biology", at(27, 20)), overdue = false),
+    )
+
     val todayActive = DeskTileData.Today(
         heroDay = DeskHeroDay.Today,
         done = 3,
         total = 7,
-        rows = listOf(
-            DeskTodayRow(task("Submit lab report", "Biology", at(27, 14), priority = 1), overdue = false),
-            DeskTodayRow(task("Pick up dry cleaning", "Errands", at(27, 18)), overdue = false),
-        ),
-        overflowCount = 2,
+        rows = todayCandidates.take(2),
+        overflowCount = 1,
         recentlyDone = null,
         showFirstRunHint = false,
+        // The day's fourth task is on the reminder tile.
+        candidateRows = todayCandidates,
         dayMarks = marks(done = listOf(7 to 40, 8 to 30, 9 to 20), open = listOf(10 to 30, 14 to 0, 18 to 0, 20 to 0)),
         leftCount = 4,
+    )
+
+    /** [todayActive] with one row more than a Large holds at 1x: the panel's foot says "1 more". */
+    val todayFull = todayActive.copy(
+        total = 8,
+        overflowCount = 2,
+        candidateRows = todayCandidates + DeskTodayRow(task("Water the plants", "Home", at(27, 21)), overdue = false),
+        leftCount = 5,
     )
 
     /** The day arc's dots, as the ViewModel derives them from the same day's tasks. */
@@ -197,6 +210,13 @@ internal object DeskFixtures {
         2 -> weekAhead(listOf(3, 6))
         else -> weekAhead((0 until count).toList())
     }
+
+    /** An exam preset's own words: what its card shows on its tiles. */
+    val examSamples: Map<DeskTileKind, DeskTileData> = mapOf(
+        DeskTileKind.Checklist to DeskTileData.Checklist(6L, "Biology exam", null, 4, 9, listOf("Past papers", "Flashcards", "Cell diagrams").map { item(it) }, isExample = false, fillId = 1L),
+        DeskTileKind.Progress to DeskTileData.Progress(10L, "Chapters", null, 7, 12, item("Genetics"), fillId = 1L),
+        DeskTileKind.WeekAhead to weekAhead(listOf(2, 4, 6, 7)),
+    )
 
     fun activeTiles(): Map<Long, DeskTileContent> = mapOf(
         TodayId to DeskTileContent.Ready(todayActive),

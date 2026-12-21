@@ -6,8 +6,9 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
  * 1. Order: brief placements (`briefSlot` non-null) first in slot order, then the rest by `order`
  *    (ties by id). The caller passes only VISIBLE placements — brief rows only while the brief is on,
  *    a collapsed Next reminder dropped.
- * 2. Render size: [DeskDensity.Large]/[DeskDensity.Huge] turn Small into Wide; at Huge the Squares
- *    pair in list order and an unpaired last Square renders Large (the orphan rule).
+ * 2. Render size: [DeskDensity.Large]/[DeskDensity.Huge] turn Small into Wide; the Squares then pair in
+ *    list order and an unpaired last Square renders Large (the orphan rule) — with every Small full
+ *    width nothing is left to fill the half beside it.
  * 3. Each tile goes to the first origin, scanning rows top-down and columns left-right, where its
  *    cells are free. Origins are even columns only (0 or 2): every width is 2 or 4, and a tile
  *    straddling the middle line would break the two-column rhythm of the design.
@@ -19,7 +20,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
  */
 /**
  * The size a tile of [kind] added at [size] will RENDER at on this desk — what the widget gallery must
- * preview. The packer's density rules decide it, and one of them (the Huge orphan Square) depends on
+ * preview. The packer's density rules decide it, and one of them (the orphan Square) depends on
  * the Squares already placed, so the answer is read off a real pack with the new tile appended last,
  * where Add puts it. QA 2026-12-10 frames 15/16: a "Small" Next reminder previewed half-width and
  * landed full-width at fontScale 1.3.
@@ -82,7 +83,7 @@ object FirstFitDeskPacker : DeskPacker {
         val sizes = ordered.map { placement ->
             if (density != DeskDensity.Regular && placement.size == DeskTileSize.Small) DeskTileSize.Wide else placement.size
         }.toMutableList()
-        if (density == DeskDensity.Huge) {
+        if (density != DeskDensity.Regular) {
             val squares = sizes.indices.filter { sizes[it] == DeskTileSize.Square }
             if (squares.size % 2 == 1) sizes[squares.last()] = DeskTileSize.Large
         }

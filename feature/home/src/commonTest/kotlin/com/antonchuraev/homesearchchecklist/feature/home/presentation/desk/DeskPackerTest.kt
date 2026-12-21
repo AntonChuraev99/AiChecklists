@@ -149,6 +149,26 @@ class DeskPackerTest {
         assertTrue(r.holes.isEmpty())
     }
 
+    /** At 1.3× every Small is full width, so nothing can stand beside a lone Square: it takes the row. */
+    @Test
+    fun large_loneSquare_leavesNoEmptyHalf_aPairStays() {
+        val brief = listOf(
+            p(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+            p(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
+            p(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 2),
+            p(4, DeskTileKind.Projects, DeskTileSize.Small, order = 3),
+        )
+
+        val lone = packer.pack(DeskPackInput(brief, DeskDensity.Large))
+        val pair = packer.pack(DeskPackInput(brief + p(5, DeskTileKind.Checklist, DeskTileSize.Square, order = 4), DeskDensity.Large))
+
+        assertEquals(DeskCellRect(0, 2, 4, 2), lone.cellsOf(2))
+        assertEquals(emptyList(), lone.holes)
+        assertEquals(DeskCellRect(0, 2, 2, 2), pair.cellsOf(2))
+        assertEquals(DeskCellRect(2, 2, 2, 2), pair.cellsOf(5), "the later Square stands beside it")
+        assertEquals(emptyList(), pair.holes)
+    }
+
     @Test
     fun ghost_blocksCells_untilRemoved() {
         val tiles = listOf(

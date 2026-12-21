@@ -2216,6 +2216,8 @@
     <string name="desk_week_plan_day">Запланировать</string>
     <string name="desk_week_quiet">Тихая неделя</string>
     <string name="desk_week_brick_more">+%1$d</string>
+    <string name="desk_progress_next">Дальше</string>
+    <string name="desk_progress_start">Начните с</string>
     <string name="desk_next_value">Дальше: %1$s</string>
     <string name="desk_start_with">Начните с: %1$s</string>
     <string name="desk_range_same_month">%2$d – %3$d %1$s</string>

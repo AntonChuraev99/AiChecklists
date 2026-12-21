@@ -56,7 +56,7 @@ private class TodayUi(
     /** The arc's resting hour, null while the sun shows the time. */
     val restAt: Float?,
     val pending: List<DeskTodayRow>,
-    /** Rows the source left out of [pending]. */
+    /** Rows the source left out of [pending]; never the task the reminder tile already shows (FEATURE_SPEC §4.2). */
     val beyond: Int,
     val counting: Boolean,
 ) {
@@ -118,7 +118,7 @@ private fun TodaySquare(ui: TodayUi, env: DeskTileEnv) {
         }
         val first = ui.first
         if (first != null) {
-            TodayNearest(first, env, titleMaxLines = 2, minHeight = 52.dp)
+            TodayNearest(ui, first, env, titleMaxLines = 2, minHeight = 52.dp)
         } else {
             TodayAddPill(ui, env, Modifier.padding(horizontal = 11.dp))
         }
@@ -251,7 +251,7 @@ private fun TodayWide(ui: TodayUi, env: DeskTileEnv) {
             }
         }
         if (first != null) {
-            TodayNearest(first, env, titleMaxLines = 1, minHeight = 41.dp, oneLine = true)
+            TodayNearest(ui, first, env, titleMaxLines = 1, minHeight = 41.dp, oneLine = true)
         } else {
             TodayAddPill(ui, env, Modifier.padding(horizontal = 9.dp))
         }
@@ -260,7 +260,9 @@ private fun TodayWide(ui: TodayUi, env: DeskTileEnv) {
 
 /** The nearest task under the arc: a recess in the field, or paper when it is overdue. */
 @Composable
-private fun TodayNearest(row: DeskTodayRow, env: DeskTileEnv, titleMaxLines: Int, minHeight: Dp, oneLine: Boolean = false) {
+private fun TodayNearest(ui: TodayUi, row: DeskTodayRow, env: DeskTileEnv, titleMaxLines: Int, minHeight: Dp, oneLine: Boolean = false) {
+    // The same task the arc marks with the sun's colour: not a row whose hour has passed.
+    val nearestAt = env.derived { now -> deskNearestOpenMark(ui.data.dayMarks, now)?.atMillis }
     Box(
         Modifier
             .padding(horizontal = 8.dp)
@@ -272,6 +274,7 @@ private fun TodayNearest(row: DeskTodayRow, env: DeskTileEnv, titleMaxLines: Int
             env,
             overdue = row.overdue,
             onField = !row.overdue,
+            nearest = nearestAt != null && row.task.dueAtMillis == nearestAt,
             titleMaxLines = titleMaxLines,
             minHeight = minHeight,
             metaAtEnd = oneLine,
@@ -349,6 +352,7 @@ internal fun DeskTodayTaskRow(
     tagPrefix: String = "desk_today_row",
     onToggle: (DeskTask, Boolean) -> Unit = env.actions.onTaskToggle,
     horizontalPadding: Dp = 12.dp,
+    nearest: Boolean = false,
 ) {
     val item = task.item
     val due = task.dueAtMillis
@@ -382,5 +386,6 @@ internal fun DeskTodayTaskRow(
         toggleTag = "${tagPrefix}_${item.id}_check",
         highlighted = env.highlightItemId == item.id,
         horizontalPadding = horizontalPadding,
+        nearest = nearest,
     )
 }

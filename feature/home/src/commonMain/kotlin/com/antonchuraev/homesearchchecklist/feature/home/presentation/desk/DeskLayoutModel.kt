@@ -114,7 +114,7 @@ enum class DeskDensity {
     /** fontScale ≤ 1.15: row unit 88dp, sizes as stored. */
     Regular,
 
-    /** fontScale ≤ 1.30: row unit 104dp, Small renders as Wide. */
+    /** fontScale ≤ 1.30: row unit 104dp, Small → Wide, orphan Square → Large. */
     Large,
 
     /** fontScale > 1.30: row unit 120dp, Small → Wide, orphan Square → Large, no hint slots. */

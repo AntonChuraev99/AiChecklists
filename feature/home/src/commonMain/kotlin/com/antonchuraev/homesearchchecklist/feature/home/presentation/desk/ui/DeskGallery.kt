@@ -56,6 +56,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskD
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskPreviewRenderSize
@@ -65,9 +66,17 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * One preset card of the gallery (§3.9). The catalog itself is not in the contract yet — the host
  * passes it (CONTRACT_GAPS: preset catalog for `AddPreset`).
+ *
+ * @property samples what its tiles show on the card, in the preset's own words (an exam's topics, not
+ *   groceries); a kind without one shows the gallery's common sample.
  */
 @Immutable
-data class DeskPresetUi(val id: String, val title: String, val kinds: List<DeskTileKind>)
+data class DeskPresetUi(
+    val id: String,
+    val title: String,
+    val kinds: List<DeskTileKind>,
+    val samples: Map<DeskTileKind, DeskTileData> = emptyMap(),
+)
 
 /**
  * Gallery body — "Add a widget": every widget as the live tile itself, two abreast. A tap opens one under
@@ -278,7 +287,7 @@ private fun PresetCard(preset: DeskPresetUi, samples: DeskSamples, onPreset: (De
                 StillTile(
                     kind,
                     size,
-                    samples.content(kind),
+                    preset.samples[kind]?.let(DeskTileContent::Ready) ?: samples.content(kind),
                     samples.env,
                     Modifier
                         .wrapContentSize(Alignment.TopStart, unbounded = true)

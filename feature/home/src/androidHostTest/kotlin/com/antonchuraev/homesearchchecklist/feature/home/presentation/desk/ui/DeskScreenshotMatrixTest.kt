@@ -175,7 +175,7 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                     // The owner's desk: the preview shows the size the tile lands at on it.
                     visible = f.device(density).pack.tiles.map { it.placement },
                     presets = listOf(
-                        DeskPresetUi("exam", "Exam prep", listOf(DeskTileKind.Checklist, DeskTileKind.Progress, DeskTileKind.WeekAhead)),
+                        DeskPresetUi("exam", "Exam prep", listOf(DeskTileKind.Checklist, DeskTileKind.Progress, DeskTileKind.WeekAhead), f.examSamples),
                         DeskPresetUi("groceries", "Groceries board", listOf(DeskTileKind.Checklist, DeskTileKind.Progress)),
                     ),
                     previewContent = { k ->
@@ -416,6 +416,10 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 f("gallery", 360, 2700, 1.0f, lang = "ru"),
                 // "Small" Next reminder in the gallery at 1.3×: previewed at the size it lands at.
                 Frame(++n, "galleryReminderSmall", 375, 843, 1.3f, dpi = "460dpi"),
+                // Past 1.15 every Small is full width: no half of a row stays empty beside a Square.
+                f("active", 360, 800, 1.3f, plate = true),
+                f("active", 412, 915, 1.5f, plate = true),
+                f("active", 360, 800, 1.3f, lang = "ru", plate = true),
             )
         }
     }

@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,19 +22,23 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpSource
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
@@ -168,32 +173,24 @@ private fun ListSideBySide(ui: ListUi, tall: Boolean) {
 
 /**
  * The ring pad: open items first, then what is done, struck; the page runs off the tile's foot. A blank
- * list invites its first item, a finished one a new round.
+ * list invites its first item. A finished one offers a new round on its last line, never where the last
+ * open item stood: a second quick tap must not start the list over.
  */
 @Composable
 private fun ListPad(ui: ListUi, rowHeight: Dp, modifier: Modifier, hasPlus: Boolean = false) {
     val c = ui.colors
     val data = ui.data
     val rows = data.uncheckedRows
-    val lead = if (ui.blank || ui.allDone) 1 else 0
+    val lead = if (ui.blank) 1 else 0
     // "Add an item" comes on the pad only where the tile has no "+" and the rows leave room for it.
-    val add = if (hasPlus || ui.busy || lead == 1) 0 else 1
+    val add = if (hasPlus || ui.busy || ui.blank || ui.allDone) 0 else 1
     val done = data.doneRows
-    val struck = if (ui.allDone) 0 else done.size
-    val required = lead + rows.size + if (ui.allDone) done.size else 0
-    val hidden = if (ui.allDone) (data.done - done.size).coerceAtLeast(0) else (ui.left - rows.size).coerceAtLeast(0)
+    val required = lead + rows.size
+    val hidden = if (ui.allDone) 0 else (ui.left - rows.size).coerceAtLeast(0)
     val item: @Composable (Int) -> Unit = { i ->
         val line = Modifier.fillMaxHeight().paperRule(i > 0)
-        val doneAt = if (ui.allDone) i - lead else i - required - add
+        val doneAt = i - required - add
         when {
-            i == 0 && ui.allDone -> DeskPaperAction(
-                DeskTileIcons.Refresh,
-                stringResource(Res.string.desk_action_new_round),
-                c,
-                { ui.listId?.let { ui.env.onIntent(DeskIntent.StartNewRound(it)) } ?: ui.openList() },
-                line.heightIn(min = rowHeight).testTag("desk_checklist_${ui.listId}_new_round"),
-                description = stringResource(Res.string.desk_checklist_new_round_a11y, data.title),
-            )
             i == 0 && ui.blank -> DeskPaperAction(
                 DeskTileIcons.Plus,
                 stringResource(Res.string.desk_checklist_first_item),
@@ -216,14 +213,15 @@ private fun ListPad(ui: ListUi, rowHeight: Dp, modifier: Modifier, hasPlus: Bool
     CompositionLocalProvider(LocalContentColor provides c.onPaper) {
         Box(modifier.deskPad(c).padding(top = DeskPadRings)) {
             DeskFitRows(
-                count = required + add + struck,
+                count = required + add + done.size,
                 hiddenBeyond = hidden,
-                optionalTail = add + struck,
+                optionalTail = add + done.size,
                 modifier = Modifier.fillMaxSize(),
                 rule = rowHeight,
                 overflow = { n -> DeskPaperMore(stringResource(Res.string.desk_checklist_more, n), c, ui::openList, Modifier.paperRule()) },
                 footer = when {
                     ui.busy -> { _ -> CreatingLine(c) }
+                    ui.allDone -> { _ -> NewRoundLine(ui, rowHeight) }
                     data.isExample && !LocalDeskTileEditing.current -> { n -> ExampleLine(ui, n) }
                     else -> null
                 },
@@ -264,6 +262,17 @@ private fun ListRow(ui: ListUi, item: ChecklistFillItem, done: Boolean, height: 
         highlighted = env.highlightItemId == item.id,
     )
 }
+
+/** The last line of a finished list's pad. */
+@Composable
+private fun NewRoundLine(ui: ListUi, height: Dp) = DeskPaperAction(
+    DeskTileIcons.Refresh,
+    stringResource(Res.string.desk_action_new_round),
+    ui.colors,
+    { ui.listId?.let { ui.env.onIntent(DeskIntent.StartNewRound(it)) } ?: ui.openList() },
+    Modifier.fillMaxHeight().heightIn(min = maxOf(height, 48.dp)).paperRule().testTag("desk_checklist_${ui.listId}_new_round"),
+    description = stringResource(Res.string.desk_checklist_new_round_a11y, ui.data.title),
+)
 
 /** The first touch of an Example is creating its list. */
 @Composable
@@ -335,25 +344,57 @@ internal fun DeskProgressTile(data: DeskTileData.Progress, size: DeskTileSize, e
                 return@CappedFontScale
             }
             val perRow = if (size.cols == 4) 10 else 5
-            FitColumn(Modifier.fillMaxSize().then(open).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (allDone) 8.dp else 13.dp)) {
-                DeskQuietHeader(DeskTileIcons.Progress, data.title, Modifier.fitPriority(FitPriority.Header), c)
-                DeskPhrase(phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp))
-                if (fill != null) DeskCaption(fill, c, Modifier.fitPriority(FitPriority.Hint))
-                Beads(c, data, perRow, maxHeight = 78.dp, Modifier.fitFill(minHeight = 52.dp))
-                if (allDone) {
-                    DeskPill(
-                        stringResource(Res.string.desk_action_new_round),
-                        DeskTileIcons.Refresh,
-                        c,
-                        newRound,
-                        Modifier.fitPriority(FitPriority.Footer).wideBy(5.dp).testTag("desk_checklist_${data.checklistId}_new_round"),
-                        description = roundName,
-                    )
-                } else if (next != null) {
-                    DeskCaption(next, c, Modifier.fitPriority(FitPriority.Extra), size = 14f)
+            val item = data.nextItem?.takeIf { !allDone }
+            Column(Modifier.fillMaxSize().then(open).padding(bottom = if (item != null) 9.dp else 13.dp)) {
+                FitColumn(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                    DeskQuietHeader(DeskTileIcons.Progress, data.title, Modifier.fitPriority(FitPriority.Header), c)
+                    DeskPhrase(phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp))
+                    if (fill != null) DeskCaption(fill, c, Modifier.fitPriority(FitPriority.Hint))
+                    // Above the beads, clear of the circle the last item was ticked on: a second quick tap
+                    // there must not start the list over.
+                    if (allDone) {
+                        DeskPill(
+                            stringResource(Res.string.desk_action_new_round),
+                            DeskTileIcons.Refresh,
+                            c,
+                            newRound,
+                            Modifier.fitPriority(FitPriority.Footer).wideBy(5.dp).testTag("desk_checklist_${data.checklistId}_new_round"),
+                            description = roundName,
+                        )
+                    }
+                    Beads(c, data, perRow, maxHeight = 78.dp, Modifier.fitFill(minHeight = 52.dp).padding(top = 3.dp, bottom = if (item != null) 8.dp else 0.dp))
                 }
+                if (item != null) key(item.id) { NextRow(c, data, item, env) }
             }
         }
+    }
+}
+
+/** The next item, ticked in place: a recess in the field, or paper when it is overdue. Its circle is the only target. */
+@Composable
+private fun NextRow(c: AppTileColors, data: DeskTileData.Progress, item: ChecklistFillItem, env: DeskTileEnv) {
+    val due = item.dueAtMillis()
+    val today = env.rememberToday()
+    val late = due != null && epochDayOfMillis(due, env.timeZone) < today
+    val lead = stringResource(if (data.done == 0) Res.string.desk_progress_start else Res.string.desk_progress_next)
+    Box(Modifier.padding(horizontal = 8.dp).clip(AppDeskShapes.Inset).background(if (late) AppTilePalette.Paper else c.box)) {
+        DeskTaskRow(
+            title = item.text,
+            colors = c,
+            checked = false,
+            onToggle = data.fillId?.let { fillId ->
+                { env.onIntent(DeskIntent.ToggleItem(data.checklistId, fillId, item.id, checked = true, surface = DeskItemSurface.Checklist)) }
+            },
+            onOpen = null,
+            late = late,
+            important = item.priority > 0,
+            onField = !late,
+            minHeight = 52.dp,
+            titleMaxLines = 2,
+            toggleTag = "desk_progress_next_${item.id}_check",
+            horizontalPadding = 10.dp,
+            over = if (late && due != null) listOf(stringResource(Res.string.desk_row_meta, lead, deskOverdueMeta(due, today, env.timeZone)), deskOverdueMeta(due, today, env.timeZone)) else listOf(lead),
+        )
     }
 }
 

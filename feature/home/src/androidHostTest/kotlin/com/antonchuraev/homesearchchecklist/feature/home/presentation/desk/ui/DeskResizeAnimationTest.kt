@@ -43,8 +43,14 @@ class DeskResizeAnimationTest {
     val composeRule = createEmptyComposeRule()
 
     @Test(timeout = 60_000)
-    fun projectsTileSettlesWhenResizedLargeThenSquareWhileAnimating() {
-        val density = DeskDensity.of(1.3f)
+    fun projectsTileSettlesWhenResizedLargeThenSquareWhileAnimating() = settles(1.3f)
+
+    /** Past 1.15× a lone Square renders Large (the orphan rule): the bounds change only at this scale. */
+    @Test(timeout = 60_000)
+    fun projectsTileSettlesWhenItsBoundsReallyShrink() = settles(1f)
+
+    private fun settles(fontScale: Float) {
+        val density = DeskDensity.of(fontScale)
         val qaProjects = DeskTileData.Projects(
             3,
             listOf(DeskProjectSummary(91L, "QA Five", 3), DeskProjectSummary(92L, "Grocery List", 1), DeskProjectSummary(93L, "QA Empty", 0)),
@@ -52,7 +58,7 @@ class DeskResizeAnimationTest {
         val base = DeskFixtures.deviceEditing(density)
         val start = base.copy(tiles = base.tiles + (DeskFixtures.ProjectsId to DeskTileContent.Ready(qaProjects)))
         val state = mutableStateOf<DeskScreenState>(start)
-        render(state)
+        render(state, fontScale)
 
         state.value = resized(start, DeskTileSize.Large, density)
         composeRule.waitForIdle()
@@ -69,9 +75,9 @@ class DeskResizeAnimationTest {
         return content.copy(pack = FirstFitDeskPacker.pack(DeskPackInput(placements, density)))
     }
 
-    private fun render(state: MutableState<DeskScreenState>) {
+    private fun render(state: MutableState<DeskScreenState>, fontScale: Float) {
         RuntimeEnvironment.setQualifiers("w375dp-h843dp-port-460dpi")
-        RuntimeEnvironment.setFontScale(1.3f)
+        RuntimeEnvironment.setFontScale(fontScale)
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
             activity.setContent {
                 AppTheme {

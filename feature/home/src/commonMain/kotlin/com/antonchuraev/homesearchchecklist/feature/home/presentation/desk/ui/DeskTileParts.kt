@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
+import aichecklists.core.designsystem.generated.resources.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -93,6 +94,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import org.jetbrains.compose.resources.stringResource
 
 /** True while the tile is drawn inside Edit Home: it goes inert and leaves its top end to the ⋮. */
 internal val LocalDeskTileEditing = compositionLocalOf { false }
@@ -366,12 +368,20 @@ internal fun DeskRoundButton(
 
 // ─── Rows ───────────────────────────────────────────────────────────────────
 
-/** The round check of a row: on the field or on paper, coral when overdue; the tick grows in. */
+/**
+ * The round check of a row: on the field or on paper, coral when overdue; the tick grows in. The [nearest]
+ * task's ring is the sun's colour as on the arc, on the field only: on paper it is under 3:1.
+ */
 @Composable
-internal fun DeskCheck(colors: AppTileColors, checked: Boolean, late: Boolean, onField: Boolean, modifier: Modifier = Modifier) {
+internal fun DeskCheck(colors: AppTileColors, checked: Boolean, late: Boolean, onField: Boolean, modifier: Modifier = Modifier, nearest: Boolean = false) {
     val reduced = LocalReducedMotion.current
     val on = animateFloatAsState(if (checked) 1f else 0f, if (reduced) snap() else AppMotion.spatialFast)
-    val ring = if (late) AppTilePalette.Alert else if (onField) colors.soft else colors.onPaperSoft
+    val ring = when {
+        late -> AppTilePalette.Alert
+        nearest && onField -> AppTilePalette.Sun
+        onField -> colors.soft
+        else -> colors.onPaperSoft
+    }
     val fill = if (onField) colors.mark else colors.tick
     val tick = if (onField) colors.box else AppTilePalette.Paper
     Canvas(modifier.size(22.dp)) {
@@ -398,6 +408,7 @@ internal fun DeskCheck(colors: AppTileColors, checked: Boolean, late: Boolean, o
  * @param sub second line; its first variant that fits is drawn, an empty one draws nothing.
  * @param end the same choice at the row's end ("Health · 14:30", then "14:30").
  * @param onField on the tile's own colour rather than on paper.
+ * @param over a quiet line above the title; its first variant that fits is drawn.
  */
 @Composable
 internal fun DeskTaskRow(
@@ -417,8 +428,12 @@ internal fun DeskTaskRow(
     toggleTag: String? = null,
     highlighted: Boolean = false,
     horizontalPadding: Dp = 12.dp,
+    over: List<String> = emptyList(),
+    nearest: Boolean = false,
 ) {
     val editing = LocalDeskTileEditing.current
+    // What a screen reader says for the circle: "Mark Olive oil done", or the name of a ticked item.
+    val toggleDescription = if (checked) title else stringResource(Res.string.desk_reminder_done_a11y, title)
     val ink = if (onField) AppTilePalette.Ink else colors.onPaper
     val soft = if (onField) colors.soft else colors.onPaperSoft
     val glow = rememberHighlight(highlighted)
@@ -427,9 +442,10 @@ internal fun DeskTaskRow(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = horizontalPadding, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeskCheck(colors, checked, late, onField)
+            DeskCheck(colors, checked, late, onField, nearest = nearest)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
+                if (over.isNotEmpty()) DeskFirstFitText(over, deskText(12.5.sp), if (late) AppTilePalette.Alert else soft)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DeskWordSafeText(
                         text = title,
@@ -465,14 +481,18 @@ internal fun DeskTaskRow(
                         .semantics {
                             role = Role.Checkbox
                             toggleableState = ToggleableState(checked)
+                            contentDescription = toggleDescription
                         },
                 )
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(interactionSource = b, indication = null, enabled = onOpen != null) { onOpen?.invoke() },
-                )
+                // Without its own target the rest of the row belongs to whatever is under it.
+                if (onOpen != null) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(interactionSource = b, indication = null) { onOpen() },
+                    )
+                }
             }
         }
     }
