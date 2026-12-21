@@ -26,6 +26,10 @@ Sources of truth:
 
 ## Где остановились — 2026-12-21 (start the next session here)
 
+- **Unfinished, start here.** Two widget fixes are committed, not gate-checked and not seen on a device: Today went empty after a resize, and a tap on a task or a list opened the last screen instead of the list (details: end of iteration 40). Steps, and nothing beyond them:
+  1. Full `:composeApp:testAndroidHostTest`. `DeskWidgetReadableTest` failed on the first version of the resize fix and has not run on the final one. The resize, apply, render and language tests passed on the final one.
+  2. `:androidApp:assembleDebug`, then a short emulator check: shrink Today 4x2 → 2x2 at font scale 1.3, tap a task from a cold and a warm start.
+  3. Ask the owner about the install on the Pixel 9.
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
 - **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks everything from `7a78d654` on: no size choice in the export sheet, and the text fixes of iteration 40. Install a newer APK only after a new OK.
@@ -694,6 +698,9 @@ Checked: a tick in Today and on the widget, the resize handle from the very edge
 - **A font change cut the words of a placed widget** ("3 thin…", a clipped "Photo"), found on the emulator. The launcher redraws `sp` text at once, and the app composes the widget again only with its next update. `Label` now sends its size in dp through its own small layout (`6903fb8c`).
 - **The first version of that fix broke widgets before Android 12:** `TextView.setGravity` is not a remotable method there, so the whole widget fails to load. Every widget test ran on sdk 34 and stayed green. The centering moved to XML, and `DeskWidgetApplyTest` applies every kind on sdk 30 and 34. Rule: before calling `RemoteViews.setInt` and its kin, check `@RemotableViewMethod` in the sources of the oldest supported version.
 - **The "tick the circle" hint took the place of done rows** in Today Large; it yields first now (`4d9880ab`). A task shown on the reminder tile is left out of Today on purpose (FEATURE_SPEC §4.2), so Today can look one task short.
+- **Today lost its rows when it was made smaller** (4x2 → 2x2, found on the emulator). A launcher applies an update to the views it already has, and Glance sets a padding or a size only where a modifier asks for one, so a reused view kept the old ones. Projects, Week ahead and Next reminder had the same fault. `Anew` (`DeskWidgetParts.kt`) puts the content under an id the launcher has not seen, so it is inflated anew. `DeskWidgetResizeTest` compares a resized or updated widget with a new one on sdk 30 and 34.
+- **A tap on a task or a list opened the last screen**, not the list. The defect is older than this branch. `OpenChecklistAction` sent an intent without an action, and `MainActivity` dropped it. The tap goes through `DeskWidgetIntents` and `DeskWidgetTap` now; a deleted list gives a toast. `DeskWidgetChecklistTapTest` covers it.
+- **Left as is, small:** after a change of the display size "6:30 …" instead of "6:30 AM"; at 1.3 in narrow widgets a red "2" instead of "2 overdue"; two cut phrases in empty Square widgets in Russian; "Widget added" when the Next reminder tile is hidden. Android 7–8, 10 and 12–13 were not run.
 - **For the next change of a widget:** look at it in Russian at 1.3 in a 5-column cell (2x1 is about 126x81 dp).
 
 ## Выводы
