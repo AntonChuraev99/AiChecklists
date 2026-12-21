@@ -2132,7 +2132,7 @@
     <string name="desk_gallery_choose_list">Выберите список</string>
     <string name="desk_export_title">На главный экран телефона</string>
     <string name="desk_export_sub">%1$s · на главном экране телефона</string>
-    <string name="desk_export_size">Размер</string>
+    <string name="desk_export_resize">Удерживайте на экране, чтобы изменить размер</string>
     <string name="desk_export_add">Добавить на экран</string>
     <string name="desk_export_free">Бесплатно · обновляется вместе со списками</string>
     <string name="desk_export_manual_title">Добавьте с главного экрана</string>

@@ -109,7 +109,7 @@ import kotlin.math.abs
 
 /**
  * UI-local state of the desk — never in `DeskScreenState` (FEATURE_SPEC §4 header): which tile's menu
- * is open, the gallery and export sheets and their selection, and the tile being dragged.
+ * is open, the gallery and its selection, the tile in the export sheet, and the tile being dragged.
  */
 @Immutable
 data class DeskLocalUi(
@@ -119,7 +119,6 @@ data class DeskLocalUi(
     val galleryKind: DeskTileKind? = null,
     val gallerySize: DeskTileSize = DeskTileKind.Today.defaultSize,
     val exportTileId: Long? = null,
-    val exportSize: DeskTileSize? = null,
     val draggingTileId: Long? = null,
 )
 
@@ -454,7 +453,7 @@ fun DeskContent(
                         showEditHome = !editing,
                     ),
                     onDismiss = { onLocalChange(local.copy(menuTileId = null)) },
-                    onExport = { onLocalChange(local.copy(menuTileId = null, exportTileId = placement.id, exportSize = placement.size)) },
+                    onExport = { onLocalChange(local.copy(menuTileId = null, exportTileId = placement.id)) },
                     onResize = { size ->
                         onLocalChange(local.copy(menuTileId = null))
                         if (size != placement.size) onIntent(DeskIntent.ResizeTile(placement.id, size, DeskOpSource.TileMenu))
@@ -515,18 +514,15 @@ fun DeskContent(
 
             val exportTile = local.exportTileId?.let { id -> content.pack.tiles.firstOrNull { it.placement.id == id } }
             if (exportTile != null && content.exportSupported) {
-                val size = local.exportSize ?: exportTile.placement.size
-                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(exportTileId = null, exportSize = null)) }) {
+                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(exportTileId = null)) }) {
                     DeskExportContent(
                         tileTitle = content.tiles[exportTile.placement.id].titleOr(exportTile.placement.kind.label()),
                         kind = exportTile.placement.kind,
-                        selectedSize = size,
                         content = content.tiles[exportTile.placement.id],
                         env = env,
-                        onSelectSize = { onLocalChange(local.copy(exportSize = it)) },
                         onAdd = {
-                            onLocalChange(local.copy(exportTileId = null, exportSize = null))
-                            onIntent(DeskIntent.RequestExport(exportTile.placement.id, size))
+                            onLocalChange(local.copy(exportTileId = null))
+                            onIntent(DeskIntent.RequestExport(exportTile.placement.id))
                         },
                         modifier = Modifier.verticalScroll(rememberScrollState()),
                     )
@@ -609,7 +605,7 @@ private fun DeskBody(
             val canMove = placement.briefSlot == null
             val toggleSelected = { onIntent(DeskIntent.SelectTile(if (editMode?.selectedTileId == id) null else id)) }
             val a11yActions = tileCustomActions(packed, state, onIntent, env.actions, onExport = {
-                onLocalChange(local.copy(exportTileId = id, exportSize = placement.size))
+                onLocalChange(local.copy(exportTileId = id))
             })
             Box(
                 Modifier

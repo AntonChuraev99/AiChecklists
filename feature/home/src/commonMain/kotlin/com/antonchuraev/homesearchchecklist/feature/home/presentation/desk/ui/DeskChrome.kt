@@ -605,11 +605,11 @@ private fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit, trai
     }
 }
 
-// ─── Size silhouette (gallery, export, resize) ──────────────────────────────
+// ─── Size silhouette (gallery, resize) ──────────────────────────────────────
 
 /**
- * One size, drawn as its footprint plus its name — the single size vocabulary shared by the gallery,
- * export and the resize menu (§5.3 R3 #9). Selected = blue (2dp `primary` border, `primary` fill).
+ * One size, drawn as its footprint plus its name — the single size vocabulary shared by the gallery
+ * and the resize menu (§5.3 R3 #9). Selected = blue (2dp `primary` border, `primary` fill).
  */
 @Composable
 internal fun DeskSizeSilhouette(size: DeskTileSize, selected: Boolean, onClick: () -> Unit, compact: Boolean = false) {

@@ -418,7 +418,7 @@ class DeskViewModel(
             is DeskIntent.SetBriefEnabled -> setBriefEnabled(intent.enabled)
             DeskIntent.OpenHomeSettings -> emit(DeskSideEffect.OpenHomeSettings)
 
-            is DeskIntent.RequestExport -> requestExport(intent.tileId, intent.size)
+            is DeskIntent.RequestExport -> requestExport(intent.tileId)
             is DeskIntent.ExportResult -> exportResult(intent.tileId, intent.outcome)
             DeskIntent.PinOfferShown -> trackPinOffer(AnalyticsEvents.Widget.PROMO_SHOWN)
             DeskIntent.PinOfferAccepted -> {
@@ -426,7 +426,7 @@ class DeskViewModel(
                 _ui.update { it.copy(pinOffer = false) }
                 val today = latestView?.pack?.tiles?.firstOrNull { it.placement.kind == DeskTileKind.Today }?.placement
                 if (today != null) {
-                    requestExport(today.id, today.size)
+                    requestExport(today.id)
                 } else {
                     // The Today tile left the desk while the offer was up: nothing to pin, say how.
                     logger.warning(TAG, "pin offer accepted with no Today tile on the desk")
@@ -642,7 +642,7 @@ class DeskViewModel(
         data object AddItem : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_ADD_ITEM }
 
         /** "Add to home screen" on an Example: the launcher must get a real list, never "Choose a list". */
-        data class Export(val size: DeskTileSize) : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_EXPORT }
+        data object Export : ExampleTouch { override val trigger = AnalyticsEvents.Desk.TRIGGER_EXPORT }
     }
 
     /**
@@ -715,7 +715,7 @@ class DeskViewModel(
                     toggle(checklistId, fill.id, item.id, touch.checked, DeskItemSurface.Checklist)
                 }
             }
-            is ExampleTouch.Export -> pin(tileId, placement.copy(binding = DeskTileBinding.Checklist(checklistId)), touch.size)
+            ExampleTouch.Export -> pin(tileId, placement.copy(binding = DeskTileBinding.Checklist(checklistId)))
         }
     }
 
@@ -732,7 +732,7 @@ class DeskViewModel(
 
     // ─── Export to the launcher (§10) + the one widget offer (§10.1) ─────────
 
-    private fun requestExport(tileId: Long, size: DeskTileSize) {
+    private fun requestExport(tileId: Long) {
         val placement = latestLayout?.placements?.firstOrNull { it.id == tileId }
         if (placement == null) {
             logger.warning(TAG, "export of tile $tileId that is not on the desk")
@@ -741,22 +741,25 @@ class DeskViewModel(
         }
         analytics.event(
             AnalyticsEvents.Desk.EXPORT_REQUESTED,
-            mapOf(AnalyticsEvents.Desk.PARAM_KIND to placement.kind.name, AnalyticsEvents.Desk.PARAM_SIZE to size.name),
+            mapOf(AnalyticsEvents.Desk.PARAM_KIND to placement.kind.name, AnalyticsEvents.Desk.PARAM_SIZE to placement.kind.defaultSize.name),
         )
         if (!deps.widgetPinner.isPinSupported()) {
             exportResult(tileId, DeskExportOutcome.Unsupported)
             return
         }
         if (placement.binding is DeskTileBinding.Example) {
-            materialize(tileId, ExampleTouch.Export(size))
+            materialize(tileId, ExampleTouch.Export)
         } else {
-            pin(tileId, placement, size)
+            pin(tileId, placement)
         }
     }
 
-    /** Suspends in the pinner until the launcher answers (up to ~3 min), then reports the outcome. */
-    private fun pin(tileId: Long, placement: DeskPlacement, size: DeskTileSize) {
-        val spec = DeskExportSpec(kind = placement.kind, size = size, binding = placement.binding, sourceTileId = tileId)
+    /**
+     * Suspends in the pinner until the launcher answers (up to ~3 min), then reports the outcome. The size
+     * is the kind's own, not the tile's: a pin request carries none, the launcher uses the provider's.
+     */
+    private fun pin(tileId: Long, placement: DeskPlacement) {
+        val spec = DeskExportSpec(kind = placement.kind, size = placement.kind.defaultSize, binding = placement.binding, sourceTileId = tileId)
         viewModelScope.launch {
             val outcome = try {
                 deps.widgetPinner.requestPin(spec)
@@ -776,7 +779,7 @@ class DeskViewModel(
             AnalyticsEvents.Desk.EXPORT_RESULT,
             mapOf(
                 AnalyticsEvents.Desk.PARAM_KIND to (placement?.kind?.name ?: "unknown"),
-                AnalyticsEvents.Desk.PARAM_SIZE to (placement?.size?.name ?: "unknown"),
+                AnalyticsEvents.Desk.PARAM_SIZE to (placement?.kind?.defaultSize?.name ?: "unknown"),
                 AnalyticsEvents.Desk.PARAM_OUTCOME to outcome.name.lowercase(),
             ),
         )

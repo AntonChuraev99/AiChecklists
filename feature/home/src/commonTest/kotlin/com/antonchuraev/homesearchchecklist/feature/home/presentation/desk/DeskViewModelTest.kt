@@ -156,7 +156,7 @@ class DeskViewModelTest {
     fun export_unsupportedLauncher_showsTheManualSheet() = runTest(dispatcher) {
         val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), pinner = FakePinner(supported = false, outcome = DeskExportOutcome.Pinned))
 
-        h.vm.sendIntent(DeskIntent.RequestExport(1, DeskTileSize.Wide))
+        h.vm.sendIntent(DeskIntent.RequestExport(1))
         advanceUntilIdle()
 
         assertTrue(h.pinner.requests.isEmpty(), "no pin request on a launcher that cannot pin")
@@ -167,18 +167,33 @@ class DeskViewModelTest {
     fun export_pinned_requestsTheSpec_andConfirms() = runTest(dispatcher) {
         val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), pinner = FakePinner(supported = true, outcome = DeskExportOutcome.Pinned))
 
-        h.vm.sendIntent(DeskIntent.RequestExport(1, DeskTileSize.Wide))
+        h.vm.sendIntent(DeskIntent.RequestExport(1))
         advanceUntilIdle()
 
-        assertEquals(listOf(DeskExportSpec(DeskTileKind.Today, DeskTileSize.Wide, DeskTileBinding.None, 1L)), h.pinner.requests)
+        assertEquals(listOf(DeskExportSpec(DeskTileKind.Today, DeskTileSize.Large, DeskTileBinding.None, 1L)), h.pinner.requests)
         assertEquals("pinned", h.analytics.events.last { it.first == AnalyticsEvents.Desk.EXPORT_RESULT }.second[AnalyticsEvents.Desk.PARAM_OUTCOME])
+    }
+
+    /** Android places a pinned widget at its provider's own size, so that is the size to ask for (owner, 2026-12-21). */
+    @Test
+    fun export_asksForTheKindsDefaultSize_whateverTheTileIsOnTheDesk() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Projects", "Square", 0)), pinner = FakePinner(supported = true, outcome = DeskExportOutcome.Pinned))
+
+        h.vm.sendIntent(DeskIntent.RequestExport(1))
+        advanceUntilIdle()
+
+        assertEquals(listOf(DeskExportSpec(DeskTileKind.Projects, DeskTileSize.Small, DeskTileBinding.None, 1L)), h.pinner.requests)
+        val sizes = h.analytics.events
+            .filter { it.first == AnalyticsEvents.Desk.EXPORT_REQUESTED || it.first == AnalyticsEvents.Desk.EXPORT_RESULT }
+            .map { it.second[AnalyticsEvents.Desk.PARAM_SIZE] }
+        assertEquals(listOf<Any?>("Small", "Small"), sizes, "the events name the size that was asked for")
     }
 
     @Test
     fun export_ofAnExample_materialisesFirst_soTheLauncherGetsTheRealList() = runTest(dispatcher) {
         val h = harness(this, tiles = listOf(exampleTile(id = 5)), pinner = FakePinner(supported = true, outcome = DeskExportOutcome.Pinned))
 
-        h.vm.sendIntent(DeskIntent.RequestExport(5, DeskTileSize.Square))
+        h.vm.sendIntent(DeskIntent.RequestExport(5))
         advanceUntilIdle()
 
         assertEquals(DeskTileBinding.Checklist(NEW_LIST_ID), h.pinner.requests.single().binding)

@@ -2358,7 +2358,7 @@
     <string name="desk_gallery_choose_list">Choose a list</string>
     <string name="desk_export_title">Add to home screen</string>
     <string name="desk_export_sub">%1$s · on your phone's home screen</string>
-    <string name="desk_export_size">Size</string>
+    <string name="desk_export_resize">Hold it on your home screen to resize</string>
     <string name="desk_export_add">Add to home screen</string>
     <string name="desk_export_free">Free · updates when your lists change</string>
     <string name="desk_export_manual_title">Add it from your home screen</string>

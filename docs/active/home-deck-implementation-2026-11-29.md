@@ -677,7 +677,7 @@ The third pass confirmed those four and found no crash. It left two small finds:
 - The picture in the system's "Add to home screen" dialog showed one line of words for every kind: with no `previewSize` in the request, Glance composes it at the provider's minimum. Fixed in `3b7af5cc`: it is composed at the size the launcher will place.
 
 **Left as is, for the owner to know:**
-- **The size picked in the export sheet does not reach the launcher.** The launcher places a widget in the provider's `targetCellWidth/Height`, and the pin request has no field for a size. Projects picked as Square lands as 2×1 and has to be stretched by hand. Options: drop the size choice from the sheet, or raise the provider defaults.
+- **The export sheet has no size choice any more** (owner, 2026-12-21). The launcher places a widget in the provider's `targetCellWidth/Height`, and a pin request has no field for a size, so the choice did nothing. The sheet draws the size that will land and says how to resize it.
 - **A pinned widget may not land, and Gisti cannot tell.** Twice the emulator launcher queued the widget and never placed it, and dropped it on its restart. After the restart every pin landed. The success callback comes when the launcher accepts the request, so "On your home screen" can be wrong. The cause inside the old launcher process was not found, and there was no control pin from another app.
 - The classic Checklist widget lets a folder be ticked like a task.
 - Edit Home can order Squares differently from the desk, because the brief is packed apart.

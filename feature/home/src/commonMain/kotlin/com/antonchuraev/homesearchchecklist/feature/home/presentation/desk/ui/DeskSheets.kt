@@ -3,11 +3,9 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 import aichecklists.core.designsystem.generated.resources.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -105,15 +103,17 @@ internal fun DeskTilePreviewWell(
 
 private const val PREVIEW_TILE_ID = -1L
 
-/** "Add to home screen" sheet (§5.4): preview on a wallpaper well, size silhouettes, one filled CTA. */
+/**
+ * "Add to home screen" sheet (§5.4): preview on a wallpaper well, one filled CTA. No size choice: a pin
+ * request carries none, the launcher places the widget at its provider's size, which is the kind's
+ * default — so that is the size drawn here (owner, 2026-12-21).
+ */
 @Composable
 internal fun DeskExportContent(
     tileTitle: String,
     kind: DeskTileKind,
-    selectedSize: DeskTileSize,
     content: DeskTileContent?,
     env: DeskTileEnv,
-    onSelectSize: (DeskTileSize) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -125,13 +125,14 @@ internal fun DeskExportContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(16.dp))
-        DeskTilePreviewWell(kind, selectedSize, content, env, wellColor = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.72f))
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.desk_export_size), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            kind.sizes.forEach { size -> DeskSizeSilhouette(size, selected = size == selectedSize, onClick = { onSelectSize(size) }) }
-        }
+        DeskTilePreviewWell(kind, kind.defaultSize, content, env, wellColor = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.72f))
+        Text(
+            stringResource(Res.string.desk_export_resize),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         Spacer(Modifier.height(16.dp))
         AppButton(
             text = stringResource(Res.string.desk_export_add),

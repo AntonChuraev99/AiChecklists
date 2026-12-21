@@ -126,10 +126,8 @@ class DeskPreviewScrollTest {
     private fun Export() = DeskExportContent(
         tileTitle = "Today",
         kind = DeskTileKind.Today,
-        selectedSize = DeskTileSize.Large,
         content = Today,
         env = env(),
-        onSelectSize = {},
         onAdd = {},
         modifier = Modifier.verticalScroll(scroll),
     )

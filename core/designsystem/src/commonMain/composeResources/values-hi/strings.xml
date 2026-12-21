@@ -2190,7 +2190,7 @@
     <string name="desk_gallery_choose_list">सूची चुनें</string>
     <string name="desk_export_title">फ़ोन की होम स्क्रीन पर जोड़ें</string>
     <string name="desk_export_sub">%1$s · आपके फ़ोन की होम स्क्रीन पर</string>
-    <string name="desk_export_size">आकार</string>
+    <string name="desk_export_resize">आकार बदलने के लिए विजेट को होम स्क्रीन पर दबाकर रखें</string>
     <string name="desk_export_add">होम स्क्रीन पर जोड़ें</string>
     <string name="desk_export_free">मुफ़्त · आपकी सूचियाँ बदलने पर अपडेट होता है</string>
     <string name="desk_export_manual_title">होम स्क्रीन से जोड़ें</string>

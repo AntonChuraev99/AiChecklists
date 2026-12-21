@@ -165,7 +165,7 @@ Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles on
 | 6 | Reminder Done = a **40dp tonal button "✓ Done"** under the time block (it was a 48dp disc). On the launcher it is an outlined pill, never the heaviest element | desk-active, states, launcher |
 | 7 | Voice: caption "Changes apply after each phrase"; **hold-to-talk only** (Done removed; Type kept); credits chip "Uses 20 credits · 60 left after"; reminder op "Reminder · in Gym"; out of credits "Gym widget needs 20 credits" / "You have 0" + **"Premium"** | voice-live, no-credits |
 | 8 | Edit Home: also in the header overflow ⋮; the Morning brief collapses to **one locked row**; sections "Morning brief" / "Your widgets"; a 48dp ⋮ on every tile in edit mode (opens the anchored tile menu); the resize handle is **centred on the tile corner** (outer half in the page padding), its 48dp target clamped to the window | desk-edit, tile-menu (desk-edit-lower removed) |
-| 9 | Gallery: free widgets first; the AI entry is a compact row at the end; one size vocabulary (silhouette + Small / Square / Wide / Large) shared with export; the selection drives the real preview; presets fully visible (2 cards + "See all"); button **"Add"** | gallery |
+| 9 | Gallery: free widgets first; the AI entry is a compact row at the end; one size vocabulary (silhouette + Small / Square / Wide / Large) shared with the resize menu; the selection drives the real preview; presets fully visible (2 cards + "See all"); button **"Add"** | gallery |
 | 10 | AI build: one honest **Building** state (title + source chip in fixed positions, skeleton bars mirroring the final layout, "Reading Gym…") replaces the 3 staged steps; the draft CTA is **"Keep widget"** | ai-build |
 | 11 | Launcher: a normal launcher — system clock/weather, app icons, dock, search — with **two** Gisti widgets (Today Large, Next reminder Square). Reminder widget: time, then "Monthly" on one line under it, title, note, outlined Done (no empty band). Warm fallback = static `ColorProviders` built from the B palette (§5.4) | launcher |
 | 12 | font-150: scrolled to the end; the last card sits fully above the plate (bottom content padding = plate height + 16dp); nav labels may wrap; no clipping | font-150 |
@@ -476,7 +476,7 @@ Cards name the widgets they add ("Exam prep — Checklist · Progress · Week ah
 - **Sheet:**
   - "Add to home screen" / "<title> · on your phone's home screen";
   - a RemoteViews preview at launcher scale on a wallpaper well, in system colours;
-  - "Size" + silhouettes;
+  - no size choice (owner, 2026-12-21): a pin request carries no size, the launcher places the widget at its provider's size, which is the kind's default. The preview is drawn at that size, with "Hold it on your home screen to resize" under it;
   - filled "Add to home screen";
   - "Free · updates when your lists change".
 - **Projection note:** none if identical; one neutral `Info` line if simplified; "Tabs switch with a tap"; "Shows as an Open in Gisti tile for now".

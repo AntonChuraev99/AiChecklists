@@ -518,7 +518,7 @@ sealed interface DeskIntent : Intent {
     data object OpenHomeSettings : DeskIntent
 
     // Export (Glance) + pin offer
-    data class RequestExport(val tileId: Long, val size: DeskTileSize) : DeskIntent
+    data class RequestExport(val tileId: Long) : DeskIntent
     data class ExportResult(val tileId: Long, val outcome: DeskExportOutcome) : DeskIntent
     data object PinOfferShown : DeskIntent
     data object PinOfferAccepted : DeskIntent

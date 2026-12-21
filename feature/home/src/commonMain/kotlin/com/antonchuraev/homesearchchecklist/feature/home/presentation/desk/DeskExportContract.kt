@@ -11,7 +11,8 @@ import androidx.compose.runtime.Immutable
  * desk must NOT kill a widget already on the launcher — the export is a copy of the recipe, not a link
  * to the tile.
  *
- * @property kind / [size] what to draw; [size] is the requested size, the receiver still picks rows
+ * @property kind / [size] what to draw; [size] is the kind's default, the size its
+ *   provider declares and the launcher places it at; the receiver still picks rows
  *   from `LocalSize` (DESIGN_SPEC §5.4 breakpoints).
  * @property binding the list for per-list kinds; a deleted list renders "Removed from Gisti ·
  *   Choose another" and logs a warning.

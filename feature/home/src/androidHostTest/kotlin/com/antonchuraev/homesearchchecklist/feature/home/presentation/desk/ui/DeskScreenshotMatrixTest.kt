@@ -195,10 +195,18 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 DeskExportContent(
                     tileTitle = "Week ahead",
                     kind = DeskTileKind.WeekAhead,
-                    selectedSize = DeskTileSize.Wide,
                     content = f.activeTiles()[f.WeekId],
                     env = env(),
-                    onSelectSize = {},
+                    onAdd = {},
+                )
+            }
+            "exportProjects", "exportToday" -> SheetFrame {
+                val kind = if (frame.state == "exportToday") DeskTileKind.Today else DeskTileKind.Projects
+                DeskExportContent(
+                    tileTitle = kind.label(),
+                    kind = kind,
+                    content = f.activeTiles()[if (kind == DeskTileKind.Today) f.TodayId else f.ProjectsId],
+                    env = env(density),
                     onAdd = {},
                 )
             }
@@ -416,6 +424,16 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 // The whole catalogue, presets included.
                 f("gallery", 412, 2500, 1.0f),
                 f("gallery", 360, 2700, 1.0f, lang = "ru"),
+                // "Add to home screen": no size choice, the kind's own size (owner, 2026-12-21).
+                f("exportProjects", 360, 800, 1.0f),
+                f("exportProjects", 360, 800, 1.3f),
+                f("exportProjects", 411, 915, 1.0f),
+                f("exportProjects", 411, 915, 1.3f),
+                f("exportToday", 360, 800, 1.0f),
+                f("exportToday", 360, 800, 1.3f),
+                f("exportToday", 411, 915, 1.0f),
+                f("exportToday", 411, 915, 1.3f),
+                f("exportProjects", 360, 800, 1.3f, lang = "ru"),
                 // "Small" Next reminder in the gallery at 1.3×: previewed at the size it lands at.
                 Frame(++n, "galleryReminderSmall", 375, 843, 1.3f, dpi = "460dpi"),
                 // Past 1.15 every Small is full width: no half of a row stays empty beside a Square.

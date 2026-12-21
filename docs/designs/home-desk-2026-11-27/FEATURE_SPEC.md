@@ -359,6 +359,7 @@ A tick counts as a touch too: the owner's "open or add an item" is the rule, and
 ## 10. Export to the launcher — data contract (step 3 implements)
 
 - **`DeskExportSpec`** (kind, size, binding, sourceTileId) is stored per `appWidgetId` in the widget's own Glance state. It is a copy of the recipe, not a link to the tile: removing the tile does not break a pinned widget. A deleted bound list → "Removed from Gisti · Choose another" + warning log.
+- **Size:** always the kind's default size, not the tile's: it is the size the launcher will place.
 - **Flow:** `RequestExport` → `RequestPinWidget(spec)` → platform `requestPinAppWidget(..., EXTRA_APPWIDGET_PREVIEW)` → `ExportResult(outcome)`. The launcher picker path reaches the same spec through the configure activity.
 - **Colour:** "Match wallpaper" (`glance_match_wallpaper`) on and API 31+ → dynamic colour; otherwise static `GistiGlanceColors`. A change triggers `updateAll`.
 - **`track` rule (`DeskGlanceTrackRole`):** dynamic → `surfaceVariant`; static → `GistiGlanceColors.track`. Defined once, used by every bar on the launcher.
