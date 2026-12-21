@@ -77,6 +77,11 @@
         <item quantity="one">%1$d प्रोजेक्ट</item>
         <item quantity="other">%1$d प्रोजेक्ट</item>
     </plurals>
+    <string name="desk_widget_projects_all_done">सब पूरा</string>
+    <plurals name="desk_widget_projects_finished">
+        <item quantity="one">%1$d प्रोजेक्ट पूरा</item>
+        <item quantity="other">%1$d प्रोजेक्ट पूरे</item>
+    </plurals>
 
     <!-- Reminder Notifications -->
     <string name="reminder_all_completed">सभी आइटम पूरे हुए!</string>

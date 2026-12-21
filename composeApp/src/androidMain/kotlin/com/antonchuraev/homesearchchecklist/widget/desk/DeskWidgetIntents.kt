@@ -7,8 +7,8 @@ import com.antonchuraev.homesearchchecklist.MainActivity
 /**
  * Taps on a desk launcher widget that open a SCREEN rather than one list (Today → the Today view,
  * Week ahead → Calendar, Quick capture → Analyze). An explicit intent to our own activity: there is no
- * intent filter and no link behind it. `MainActivity` reads [destinationOf] on cold start
- * (after navigation is ready) and in `onNewIntent`.
+ * intent filter and no link behind it. `MainActivity` hands [destinationOf] to [DeskWidgetTap], which opens
+ * it once the app shell is up.
  */
 object DeskWidgetIntents {
 

@@ -7,6 +7,7 @@
     <color name="desk_tile_week_ahead">#543098</color>
     <color name="desk_tile_projects">#573B06</color>
     <color name="desk_tile_quick_capture">#33302A</color>
+    <color name="desk_tile_neutral">@color/desk_tile_quick_capture</color>
     <color name="desk_tile_checklist">#0F5B30</color>
     <color name="desk_tile_progress">#871C49</color>
     <color name="desk_tile_soft">#E6E2DC</color>

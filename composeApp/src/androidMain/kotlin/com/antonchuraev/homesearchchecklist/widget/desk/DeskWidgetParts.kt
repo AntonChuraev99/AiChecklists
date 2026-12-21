@@ -56,8 +56,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.ToggleItemActivity
 import com.antonchuraev.homesearchchecklist.widget.actions.OpenChecklistAction
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import java.util.Date
 import java.util.Locale
@@ -106,11 +108,20 @@ internal class DeskWidgetFrame(val widthDp: Float, val heightDp: Float, val font
         return used <= lines
     }
 
+    /** The size at which an overdue row's [date] stands whole on two columns; `null` = the usual one does. */
+    fun lateDateSp(date: String, large: Boolean): Float? {
+        val room = widthDp - LATE_DATE_ASIDE_DP
+        return if (fits(date, if (large) ROW_META_LARGE_SP else ROW_META_SP, room)) null else phraseSp(date, room, ROW_META_SP, minSp = 8f)
+    }
+
     /** [large] is the mockup's size at the default font setting; from a larger setting [base] grows to about the same. */
     fun sp(base: Float, large: Float): Float = if (fontScale <= 1.05f) large else base
 }
 
 private const val PHRASE_FONT_SCALE_MAX = 1.15f
+
+/** What stands beside a row's text on two columns: the panel's margins, the ring and the end padding. */
+private const val LATE_DATE_ASIDE_DP = 60f
 
 /** Width of [text] in bold at [sp] and font scale 1, in dp, with a hair of room for the launcher's own rounding. */
 internal fun boldTextWidth(text: String, sp: Float): Float {
@@ -230,6 +241,7 @@ internal fun Drawn(
  *
  * @property check null = the item is done: it stands struck with a tick, and the whole row is [open].
  * @property late overdue: the ring and the date under the title are red.
+ * @property metaSp smaller than usual when the date would not stand whole, see [DeskWidgetFrame.lateDateSp].
  */
 internal class DeskWidgetRow(
     val title: String,
@@ -238,8 +250,10 @@ internal class DeskWidgetRow(
     val open: Action,
     val large: Boolean = false,
     val late: Boolean = false,
+    metaSp: Float? = null,
 ) {
-    val titleSp: Float get() = if (large) ROW_TITLE_LARGE_SP else ROW_TITLE_SP
+    val titleSp: Float = if (large) ROW_TITLE_LARGE_SP else ROW_TITLE_SP
+    val metaSp: Float = metaSp ?: if (large) ROW_META_LARGE_SP else ROW_META_SP
 }
 
 /**
@@ -267,18 +281,34 @@ internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Label(row.title, row.titleSp, title, maxLines = titleLines, struck = row.check == null)
-            row.meta?.let { Label(it, if (row.large) ROW_META_LARGE_SP else ROW_META_SP, meta) }
+            row.meta?.let { Label(it, row.metaSp, meta) }
         }
     }
 }
 
-/** Rows on paper, a hairline between them. They share the height they get; [DeskRowPlan.spare] rows of it stay blank. */
+/**
+ * Rows on paper, a hairline between them. They share the height they get; [DeskRowPlan.spare] rows of it stay
+ * blank. Overdue rows are [lateDp] tall when it is given ([deskLateRowPlan]).
+ */
 @Composable
-internal fun ColumnScope.PaperRows(colors: AppTileColors, rows: List<DeskWidgetRow>, plan: DeskRowPlan, moreText: String, startDp: Float, titleLines: Int = 1) {
-    rows.take(plan.rows).forEachIndexed { i, row ->
-        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+internal fun ColumnScope.PaperRows(
+    colors: AppTileColors,
+    rows: List<DeskWidgetRow>,
+    plan: DeskRowPlan,
+    moreText: String,
+    startDp: Float,
+    titleLines: Int = 1,
+    lateDp: Float? = null,
+    lateTitleLines: Int = titleLines,
+) {
+    val shown = rows.take(plan.rows)
+    // Rows of one kind share the panel; where the kinds meet, the late ones keep their height.
+    val uneven = plan.spare > 0 || shown.any { !it.late }
+    shown.forEachIndexed { i, row ->
+        val height = lateDp?.takeIf { row.late && uneven }
+        Column(modifier = GlanceModifier.fillMaxWidth().let { if (height == null) it.defaultWeight() else it.height(height.dp) }) {
             if (i > 0) PaperLine()
-            PaperRow(colors, row, startDp, GlanceModifier.defaultWeight(), titleLines)
+            PaperRow(colors, row, startDp, GlanceModifier.defaultWeight(), if (row.late) lateTitleLines else titleLines)
         }
     }
     if (plan.more) {
@@ -401,6 +431,10 @@ internal const val DAY_MILLIS = 86_400_000L
 internal fun dayStartMillis(millis: Long, zone: TimeZone): Long =
     Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).date.atStartOfDayIn(zone).toEpochMilliseconds()
 
+/** Local midnight of the day after the one [millis] is in; that day may be 23 or 25 hours long. */
+internal fun nextDayStartMillis(millis: Long, zone: TimeZone): Long =
+    Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
+
 /** What to add to `epochDay * DAY_MILLIS` to be at about noon of that local day. */
 internal fun noonOffset(now: Long, zone: TimeZone): Long = dayStartMillis(now, zone) - dayOf(now, zone) * DAY_MILLIS + DAY_MILLIS / 2
 
@@ -435,6 +469,10 @@ internal fun dayLabel(context: Context, millis: Long): String = formatDate(conte
 
 /** "Dec 25". */
 internal fun shortDateLabel(context: Context, millis: Long): String = formatDate(context, "dMMM", millis)
+
+/** When an overdue item was due: "Yesterday", or "Nov 25". */
+internal fun overdueLabel(context: Context, dueAtMillis: Long, now: Long, zone: TimeZone): String =
+    if (dayOf(dueAtMillis, zone) == dayOf(now, zone) - 1) context.getString(R.string.desk_widget_yesterday) else shortDateLabel(context, dueAtMillis)
 
 /** "Fri". */
 internal fun weekdayLabel(context: Context, millis: Long): String = formatDate(context, "EEE", millis)

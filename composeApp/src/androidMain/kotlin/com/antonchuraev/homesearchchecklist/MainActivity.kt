@@ -59,6 +59,7 @@ import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTap
 import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickFlusher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,13 +102,13 @@ class MainActivity : ComponentActivity() {
 
     private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
 
+    /** A desk launcher widget tap that opens a screen: cold and warm starts both go through it. */
+    private val widgetTap = DeskWidgetTap()
+
     /**
      * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
      * can run (same as [pendingChecklistId]).
      */
-    /** A desk-widget screen tap from a cold start, consumed once navigation is ready. */
-    private var pendingWidgetDestination: DeskWidgetIntents.Destination? = null
-
     private var pendingAnalysisJobId: String? = null
 
     /**
@@ -182,8 +183,13 @@ class MainActivity : ComponentActivity() {
         // first foreground only (idempotent per process), never from a background wake.
         startDeskWidgetSync()
 
-        // Cold start from a desk launcher widget that opens a screen (Today / Calendar).
-        pendingWidgetDestination = DeskWidgetIntents.destinationOf(intent)
+        // Launch from a desk launcher widget that opens a screen (Today / Calendar / Quick capture).
+        widgetTap.onCreate(
+            tapped = DeskWidgetIntents.destinationOf(intent),
+            restored = savedInstanceState != null,
+            saved = savedInstanceState?.getString(STATE_WIDGET_TAP),
+            fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+        )
 
         // Check for deep link in launch intent (cold start from notification)
         extractDeepLinkChecklistId(intent)?.let { id ->
@@ -303,6 +309,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            // On its own: it may wait for the end of onboarding, and nothing else should wait with it.
+            LaunchedEffect(Unit) { widgetTap.openEach(appNavigator::awaitAppShell, ::openWidgetDestination) }
+
             // Consume pending deep link after NavController is ready (cold start from notification)
             LaunchedEffect(Unit) {
                 consumePendingChecklistId()?.let { id ->
@@ -310,12 +319,6 @@ class MainActivity : ComponentActivity() {
                     analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
                         "checklist_id" to id.toString()
                     ))
-                }
-
-                // Consume a pending desk-widget screen tap (cold start).
-                pendingWidgetDestination?.let { destination ->
-                    pendingWidgetDestination = null
-                    openWidgetDestination(destination)
                 }
 
                 // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar)
@@ -395,6 +398,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        widgetTap.toSave()?.let { outState.putString(STATE_WIDGET_TAP, it) }
+    }
+
     override fun onStop() {
         super.onStop()
         // "Last seen" = when the user LEFT, not when they arrived: a long first session must push
@@ -457,6 +465,7 @@ class MainActivity : ComponentActivity() {
         const val PUSH_TAG = "PushToken"
         const val ANALYSIS_TAG = "AnalysisJob"
         const val WIDGET_TAG = "Widget"
+        const val STATE_WIDGET_TAP = "desk_widget_tap"
         const val WIDGET_PARAM_DESTINATION = "destination"
         const val TELEGRAM_LINK_HOST = "app.gisti-ai.com"
 
@@ -484,7 +493,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch { openAnalysisResult(jobId) }
         }
         // Warm start from a desk launcher widget that opens a screen.
-        DeskWidgetIntents.destinationOf(intent)?.let { openWidgetDestination(it) }
+        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent))
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)

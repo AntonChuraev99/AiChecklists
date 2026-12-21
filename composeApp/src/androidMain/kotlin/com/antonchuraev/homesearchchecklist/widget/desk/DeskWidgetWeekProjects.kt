@@ -143,7 +143,7 @@ private fun WeekWords(
 private const val DAY_SP = 11.5f
 private const val EMPTY_DAYS_DP = 12f
 
-/** Seven days: a brick per thing, the day's name under it, today in cream. */
+/** Seven days: a brick per thing, the day's name under it, today in cream. TalkBack hears every day's count. */
 @Composable
 private fun WeekBricks(
     frame: DeskWidgetFrame,
@@ -162,7 +162,10 @@ private fun WeekBricks(
     val column = widthDp / week.days.size
     val letters = labels.any { !frame.fits(it, DAY_SP, column) }
     val bricksDp = (heightDp - if (names) frame.line(DAY_SP) else 0f).coerceAtLeast(24f)
-    Column(modifier = modifier) {
+    val spoken = week.days.mapIndexed { i, day ->
+        "${labels[i]}: ${context.resources.getQuantityString(R.plurals.desk_widget_things, day.count, day.count)}"
+    }.joinToString()
+    Column(modifier = modifier.semantics { contentDescription = spoken }) {
         val empty = week.days.all { it.count == 0 }
         Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = if (empty) Alignment.BottomStart else Alignment.TopStart) {
             if (empty) {
@@ -213,12 +216,15 @@ internal fun ProjectsTile(projects: List<WidgetProjectSummary>) {
     val frame = rememberFrame()
     val colors = AppTilePalette.Amber
     val open = projects.sumOf { it.openCount }
+    // As on Home: a project with nothing in it is not a finished one.
+    val allDone = projects.isNotEmpty() && projects.all { it.totalCount > 0 && it.openCount == 0 }
     val phrase = when {
         projects.isEmpty() -> context.getString(R.string.desk_widget_no_projects)
-        open == 0 -> context.getString(R.string.desk_widget_all_clear)
+        allDone -> context.getString(R.string.desk_widget_projects_all_done)
         else -> context.getString(R.string.desk_widget_phrase_open, open)
     }
-    val count = if (projects.isEmpty()) "" else context.resources.getQuantityString(R.plurals.desk_widget_projects_count, projects.size, projects.size)
+    val counted = if (allDone) R.plurals.desk_widget_projects_finished else R.plurals.desk_widget_projects_count
+    val count = if (projects.isEmpty()) "" else context.resources.getQuantityString(counted, projects.size, projects.size)
     val fractions = projects.map { if (it.totalCount == 0) 0f else 1f - it.openCount.toFloat() / it.totalCount }
     val low = frame.height == DeskWidgetHeight.Low
     val narrow = frame.width == DeskWidgetWidth.Narrow
@@ -238,7 +244,7 @@ internal fun ProjectsTile(projects: List<WidgetProjectSummary>) {
                     Label(phrase, frame.wordsSp(phrase, width, if (low) 15f else 19f), AppTilePalette.Ink, maxLines = if (low) 2 else 3, weight = FontWeight.Bold)
                 } else {
                     Phrase(frame, phrase, width, 24f)
-                    Label(count, 13f, colors.soft)
+                    Label(count, if (frame.fits(count, 13f, width)) 13f else frame.phraseSp(count, width, 13f, minSp = 8f), colors.soft)
                 }
             }
             if (beside && !narrow) {

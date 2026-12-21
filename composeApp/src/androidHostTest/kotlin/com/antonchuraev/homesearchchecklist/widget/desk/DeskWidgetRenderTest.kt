@@ -57,6 +57,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         WeekFree(DeskTileKind.WeekAhead, DeskWidgetTarget.Global, DeskWidgetData.Tasks(emptyList())),
         Projects(DeskTileKind.Projects, DeskWidgetTarget.Global, DeskWidgetData.Projects(projects)),
         ProjectsNone(DeskTileKind.Projects, DeskWidgetTarget.Global, DeskWidgetData.Projects(emptyList())),
+        ProjectsDone(DeskTileKind.Projects, DeskWidgetTarget.Global, DeskWidgetData.Projects(projects.map { it.copy(openCount = 0) })),
         Capture(DeskTileKind.QuickCapture, DeskWidgetTarget.Global, DeskWidgetData.Static),
         Checklist(DeskTileKind.Checklist, DeskWidgetTarget.List(6L, null), DeskWidgetData.OneList(list(5, 9))),
         ChecklistOverdue(DeskTileKind.Checklist, DeskWidgetTarget.List(6L, null), DeskWidgetData.OneList(list(5, 9).let { it.copy(items = it.items + late.first().item) })),
@@ -82,6 +83,22 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             val whole = view.texts()
             MUST_SHOW[case]?.filterKeys { it == w to h }?.values?.forEach { texts ->
                 (texts - whole.toSet()).forEach { problems += "${w}x$h (step $step): '$it' is missing or cut" }
+            }
+            val spoken = view.descriptions()
+            if (case == Case.ChecklistOverdue && h >= 110 && context.getString(R.string.desk_widget_yesterday) !in whole) {
+                problems += "${w}x$h (step $step): no row says what is overdue"
+            }
+            if (case.kind == DeskTileKind.NextReminder && case in DUE_TODAY && h >= 110 && spoken.none { "Call the dentist" in it }) {
+                problems += "${w}x$h (step $step): the reminder cannot be ticked"
+            }
+            if (case == Case.ReminderMissed && h >= 110 && context.getString(R.string.desk_widget_missed) !in whole) {
+                problems += "${w}x$h (step $step): nothing says it was missed"
+            }
+            if (case == Case.ProjectsDone && h == 81 && context.resources.getQuantityString(R.plurals.desk_widget_projects_finished, 3, 3) !in whole) {
+                problems += "${w}x$h (step $step): the finished projects are cut"
+            }
+            if (case == Case.Week && h >= 180 && spoken.none { it.count { c -> c == ':' } == 7 }) {
+                problems += "${w}x$h (step $step): the week's days are not spoken"
             }
             // At the default font setting, three columns always say in words that something is overdue.
             if (case == Case.TodayOverdue && fontScale == 1f && w >= 198 && context.getString(R.string.desk_widget_overdue, 2) !in view.texts()) {
@@ -136,6 +153,9 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         else -> emptyList()
     }
 
+    private fun View.descriptions(): List<String> =
+        listOfNotNull(contentDescription?.toString()) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).descriptions() } }.orEmpty())
+
     private fun save(view: View, file: File) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
@@ -155,6 +175,8 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             126 to 81, 126 to 180, 126 to 279, 126 to 378, 198 to 81, 198 to 180, 198 to 279, 270 to 81, 270 to 180, 270 to 279, 270 to 378,
             110 to 40, 110 to 110, 250 to 40, 250 to 110, 340 to 230,
         )
+
+        private val DUE_TODAY by lazy { setOf(Case.Reminder, Case.ReminderMissed) }
 
         /** What a cell must show whole, in both languages and at both font settings. */
         private val MUST_SHOW: Map<Case, Map<Pair<Int, Int>, List<String>>> by lazy { mapOf(

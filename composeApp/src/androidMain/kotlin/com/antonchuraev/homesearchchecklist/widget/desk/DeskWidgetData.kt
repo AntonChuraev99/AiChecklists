@@ -46,7 +46,7 @@ fun WidgetRepository.observeDeskWidgetData(kind: DeskTileKind, target: DeskWidge
         }
     }
 
-/** What the Today launcher widget draws when nothing is pending on its day. */
+/** What the Today launcher widget says when nothing is pending on its day. */
 enum class DeskTodayEmpty {
     /** Something was due today and all of it is done. */
     AllClear,
@@ -60,14 +60,16 @@ enum class DeskTodayEmpty {
  * own [deskDayBuckets] / [deskTodaySummary], so the launcher and the desk agree on what "today" and
  * "evening" mean.
  *
- * @property heroDay Today, or Tomorrow once the evening rule fired — then the title is "Tomorrow", the
- *   status "Today is clear" and the overflow "%d more tomorrow".
+ * @property heroDay Today, or Tomorrow once the evening rule fired — then the phrase is
+ *   "2 things" with "tomorrow" beside it.
  * @property done / [total] TODAY's counts, also while the hero shows tomorrow.
- * @property pendingCount everything still open: overdue items and [heroDay]'s own, shown or not.
- * @property next the first of them — what a widget too short for a 48dp row names.
- * @property rows the 48dp rows that fit; empty when the widget is one line tall.
+ * @property pendingCount everything still open: overdue items and [heroDay]'s own, shown or not. The phrase
+ *   "6 left"; when all of it is overdue the phrase is "2 overdue".
+ * @property next the first of them — what a widget too short for a row names.
+ * @property rows the first [pendingCount] items, as many as `rowCapacity` lets in. The widget asks for all of
+ *   them and fits them to its size itself ([deskRowPlan]).
  * @property overflowCount pending items not in [rows].
- * @property showOverflowRow whether a "%d more …" row fits under [rows].
+ * @property showOverflowRow whether an "N more" row fits under [rows].
  * @property empty non-null only when [pendingCount] is 0 — "All clear" is never shown while items are open.
  * @property overdueCount undone items of earlier days ([DeskTodaySummary.overdueCount]). They lead [rows],
  *   oldest first, as on Home, and while there are any the hero day is Today.

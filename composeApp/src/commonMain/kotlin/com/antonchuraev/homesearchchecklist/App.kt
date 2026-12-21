@@ -640,11 +640,7 @@ fun App() {
                         // replaceStack that would wipe a Telegram route pushed earlier. Wait for a
                         // shell root (Main / Inbox / any v2 tab) — the same set the navigator treats
                         // as the stack's root.
-                        awaitAppShell = {
-                            snapshotFlow {
-                                navigator.backStack.any { isV2TabRoute(it) }
-                            }.first { it }
-                        },
+                        awaitAppShell = navigator::awaitAppShell,
                         openTelegramScreen = {
                             openTelegramScreen(AnalyticsEvents.Telegram.SCREEN_SOURCE_DEEP_LINK)
                         },
@@ -3306,6 +3302,15 @@ private fun isV2TabRoute(key: Any?): Boolean =
     key is AppNavRoute.Inbox || key is AppNavRoute.Calendar ||
         key is AppNavRoute.Projects || key is AppNavRoute.Main ||
         key is AppNavRoute.Overview
+
+/**
+ * Suspends until a shell root is on the back stack. Whatever arrives from outside (a link, a launcher tap)
+ * waits for it before it navigates: splash and onboarding end in a `replaceStack` that wipes a route pushed
+ * earlier.
+ */
+internal suspend fun AppNavigator.awaitAppShell() {
+    snapshotFlow { backStack.any(::isV2TabRoute) }.first { it }
+}
 
 /**
  * The [V2Destination] of the tab currently under the stack.

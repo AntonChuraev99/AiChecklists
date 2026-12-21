@@ -58,7 +58,8 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val frame = rememberFrame()
     val colors = AppTilePalette.ofList(list.checklistId)
     val open = openChecklist(list.checklistId)
-    val items = DeskOpenItems(list, now, TimeZone.currentSystemDefault())
+    val zone = TimeZone.currentSystemDefault()
+    val items = DeskOpenItems(list, now, zone)
     val name = list.fillName ?: list.name
     val phrase = when {
         list.items.isEmpty() -> context.getString(R.string.widget_no_items)
@@ -69,7 +70,11 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val chip = context.getString(R.string.desk_widget_overdue, items.overdue).takeIf { items.overdue > 0 }
     val large = frame.fontScale <= 1.05f && frame.height >= DeskWidgetHeight.Tall
     // A finished list shows what is done, struck, latest first. From here it is not un-ticked.
-    val rows = items.tasks.map { DeskWidgetRow(it.item.text, null, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large) }
+    val rows = items.tasks.mapIndexed { i, it ->
+        val late = i < items.overdue
+        val date = it.dueAtMillis?.takeIf { late }?.let { due -> overdueLabel(context, due, now, zone) }
+        DeskWidgetRow(it.item.text, date, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large, late, date?.let { d -> frame.lateDateSp(d, large) })
+    }
         .ifEmpty { doneLeafRows(list.items).map { DeskWidgetRow(it.text, null, check = null, open = open, large = large) } }
     val count = if (items.tasks.isEmpty()) list.checkedCount else rows.size
 
@@ -99,7 +104,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
             if (frame.line(13f) + frame.line(21f) + DESK_ROW_HEIGHT_DP + 12f <= frame.heightDp + 2f) Label(name, 13f, colors.soft, head)
             PhraseAndChip(frame, phrase, chip, frame.widthDp - 26f, 21f, head)
             Spacer(GlanceModifier.defaultWeight())
-            if (rows.isNotEmpty()) BoxRow(colors, rows.first(), DESK_ROW_HEIGHT_DP, titleLines = 2)
+            if (rows.isNotEmpty()) BoxRow(colors, rows.first(), DESK_ROW_HEIGHT_DP, titleLines = if (rows.first().late) 1 else 2)
         }
 
         frame.width == DeskWidgetWidth.Wide -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
@@ -117,8 +122,13 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
             val note = doneOf.takeIf { taller }
             val late = chip.takeIf { taller }
             // With large letters the words get smaller until two items stand under them whole.
-            val room = frame.heightDp - 17f - PAD_TOP_DP - 2 * deskOneLineRowDp(frame.fontScale)
-            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, 0f to 22f).let { sizes ->
+            val twoRows = when (items.overdue) {
+                0 -> 2 * deskOneLineRowDp(frame.fontScale)
+                1 -> frame.lateRowDp(rows.first()) + if (rows.size > 1) PAD_TIGHT_ROW_DP else 0f
+                else -> 2 * frame.lateRowDp(rows.first())
+            }
+            val room = frame.heightDp - 17f - PAD_TOP_DP - twoRows
+            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, 11f to 19f, 0f to 22f).let { sizes ->
                 sizes.firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: sizes.last()
             }
             Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
@@ -160,6 +170,10 @@ private fun ChecklistWords(
     }
 }
 
+/** An overdue row of the pad: its title and its date. */
+private fun DeskWidgetFrame.lateRowDp(row: DeskWidgetRow, titleLines: Int = 1): Float =
+    line(row.titleSp) * titleLines + line(row.metaSp)
+
 /** A ring-bound pad with whole rows on it, [count] of them in the list; ruled lines when there are none. Its rings are drawn; the paper and the rows are native. */
 @Composable
 private fun Pad(
@@ -183,10 +197,17 @@ private fun Pad(
                     BlankLines((space / rowDp).toInt())
                 } else {
                     val moreDp = frame.line(12.5f) + 7f
-                    val plan = deskRowPlan(space, count, rowDp, moreDp)
-                    val each = (space - if (plan.more) moreDp else 0f) / (plan.rows + plan.spare).coerceAtLeast(1)
+                    val late = rows.count { it.late }
+                    val plain = if (late > 0) PAD_TIGHT_ROW_DP else rowDp
+                    // A late title takes its second line only where that costs no row.
+                    val (lateLines, plan) = (titleLines downTo 1)
+                        .map { it to deskLateRowPlan(space, count, late, plain, frame.lateRowDp(rows.first(), it), moreDp) }
+                        .let { plans -> plans.firstOrNull { it.second.rows >= plans.last().second.rows } ?: plans.last() }
+                    val lateDp = frame.lateRowDp(rows.first(), lateLines).takeIf { late > 0 }
+                    val lateShown = minOf(late, plan.rows)
+                    val each = (space - (if (plan.more) moreDp else 0f) - lateShown * (lateDp ?: 0f)) / (plan.rows - lateShown + plan.spare).coerceAtLeast(1)
                     val lines = if (each >= rows.first().titleSp * frame.fontScale * TWO_LINES) titleLines else 1
-                    PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, count - plan.rows), startDp, lines)
+                    PaperRows(colors, rows, plan, context.getString(R.string.desk_widget_more, count - plan.rows), startDp, lines, lateDp, lateLines)
                 }
             }
         }
@@ -281,9 +302,9 @@ internal fun ProgressTile(list: ChecklistWidgetData, now: Long) {
 private fun Beads(colors: AppTileColors, done: Int, total: Int, widthDp: Float, heightDp: Float, perRow: Int, modifier: GlanceModifier) {
     if (total == 0) return
     if (total > DeskAbacusMax || heightDp < ceil(total / perRow.toFloat()) * BEAD_MIN_DP) {
-        Drawn(widthDp, 14f, listOf(done, total), modifier.height(14.dp), ContentScale.FillBounds) { drawDeskBar(colors, done.toFloat() / total) }
+        Drawn(widthDp, 14f, listOf(colors, done, total), modifier.height(14.dp), ContentScale.FillBounds) { drawDeskBar(colors, done.toFloat() / total) }
     } else {
-        Drawn(widthDp, heightDp, listOf(done, total, perRow), modifier.height(heightDp.dp), ContentScale.FillBounds) {
+        Drawn(widthDp, heightDp, listOf(colors, done, total, perRow), modifier.height(heightDp.dp), ContentScale.FillBounds) {
             drawDeskAbacus(colors, done.toFloat(), total, perRow)
         }
     }

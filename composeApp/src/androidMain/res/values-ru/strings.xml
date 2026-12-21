@@ -81,6 +81,13 @@
         <item quantity="many">%1$d проектов</item>
         <item quantity="other">%1$d проекта</item>
     </plurals>
+    <string name="desk_widget_projects_all_done">Всё готово</string>
+    <plurals name="desk_widget_projects_finished">
+        <item quantity="one">%1$d проект завершён</item>
+        <item quantity="few">%1$d проекта завершено</item>
+        <item quantity="many">%1$d проектов завершено</item>
+        <item quantity="other">%1$d проекта завершено</item>
+    </plurals>
 
     <!-- Уведомления напоминаний -->
     <string name="reminder_all_completed">Все элементы выполнены!</string>

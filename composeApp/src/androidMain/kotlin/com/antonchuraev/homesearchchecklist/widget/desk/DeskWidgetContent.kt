@@ -122,7 +122,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     }
     val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today).takeIf { !onlyOverdue }
     val chip = overdueText.takeIf { model.overdueCount > 0 && !onlyOverdue }
-    val dayStart = dayStartMillis(if (tomorrow) now + DAY_MILLIS else now, zone)
+    val dayStart = if (tomorrow) nextDayStartMillis(now, zone) else dayStartMillis(now, zone)
     val restAt = when {
         tomorrow -> DeskSun.Rising
         model.pendingCount > 0 -> null
@@ -132,18 +132,13 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val nearest = deskNearestOpenMark(model.dayMarks, now)?.atMillis
     val narrow = frame.width == DeskWidgetWidth.Narrow
     val large = !narrow && frame.fontScale <= 1.05f
-    val yesterday = dayOf(now, zone) - 1
     val rows = model.rows.mapIndexed { i, task ->
         val late = i < model.overdueRowCount
         val time = task.dueAtMillis?.let {
-            when {
-                !late -> timeLabel(context, it)
-                dayOf(it, zone) == yesterday -> context.getString(R.string.desk_widget_yesterday)
-                else -> shortDateLabel(context, it)
-            }
+            if (late) overdueLabel(context, it, now, zone) else timeLabel(context, it)
         }
         val meta = if (narrow) time ?: task.listTitle else listOfNotNull(time, task.listTitle).joinToString(" · ")
-        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late)
+        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, meta.takeIf { late && narrow }?.let { frame.lateDateSp(it, large) })
     }
     val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
     val open = openDestination(context, DeskWidgetIntents.Destination.Today)
@@ -385,6 +380,28 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
                     Spacer(GlanceModifier.width(8.dp))
                     DoneButton(colors, title, done, 48.dp)
                 }
+            }
+        }
+
+        frame.height == DeskWidgetHeight.Short && narrow && dueToday -> Field(colors, open, horizontal = 12.dp, top = 6.dp) {
+            // The name, the time and the button; what stands beside the button has to fit there whole.
+            val inner = frame.widthDp - 24f
+            val (titleSp, timeSp) = listOf(13f to 22f, 12f to 19f).firstOrNull { (t, p) -> frame.line(t) + frame.phraseLine(p) <= frame.heightDp - 60f } ?: (11.5f to 17f)
+            Label(title, titleSp, AppTilePalette.Ink)
+            // "Missed" takes the line of the time, which then stands beside the button.
+            if (next.missed) AlertChip(missed, frame.phraseSp(missed, inner - 16f, 12f, minSp = 8f)) else Phrase(frame, time, inner, timeSp)
+            Spacer(GlanceModifier.defaultWeight())
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val beside = inner - 52f
+                if (next.missed) {
+                    // "9:00 AM" breaks before "AM"; newer locale data puts a narrow no-break space there.
+                    val broken = time.replace('\u202F', ' ').replace('\u00A0', ' ')
+                    Label(broken, frame.wordsSp(broken, beside, 16f), AppTilePalette.Ink, GlanceModifier.width(beside.dp), FontWeight.Bold, maxLines = 2)
+                } else if (frame.fits(day, 9f / frame.fontScale, beside)) {
+                    Label(day, frame.phraseSp(day, beside, 12f, minSp = 9f), colors.soft)
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                DoneButton(colors, title, done, 48.dp)
             }
         }
 

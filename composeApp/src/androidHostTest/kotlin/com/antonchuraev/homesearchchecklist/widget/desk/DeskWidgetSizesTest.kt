@@ -8,6 +8,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** The size ladder of the desk widgets and what each step may hold: whole rows, whole words, nothing lost. */
 class DeskWidgetSizesTest {
@@ -49,6 +50,24 @@ class DeskWidgetSizesTest {
         assertEquals(20f, deskFitSp("1234567890", 100f, 26f, 10f, 1f, measure))
         assertEquals(10f, deskFitSp("1234567890".repeat(4), 100f, 26f, 10f, 1f, measure))
         assertEquals(16f, deskFitSp("1234567890", 100f, 26f, 10f, 1.25f, measure), "the font setting widens the text")
+    }
+
+    @Test
+    fun overdueRowsAreTallerAndStillWhole() {
+        fun plan(space: Float, count: Int, late: Int) = deskLateRowPlan(space, count, late, rowDp = 36f, lateDp = 47f, moreDp = 25f)
+        assertEquals(DeskRowPlan(2, more = false, spare = 0), plan(83f, count = 5, late = 1), "47 + 36")
+        assertEquals(DeskRowPlan(1, more = true, spare = 0), plan(83f, count = 5, late = 2), "two late ones do not fit")
+        assertEquals(DeskRowPlan(2, more = false, spare = 0), plan(94f, count = 2, late = 2))
+        assertEquals(DeskRowPlan(3, more = true, spare = 0), plan(150f, count = 9, late = 1), "47 + 2 × 36 + 25")
+        assertEquals(deskRowPlan(149f, 9, 36f, 25f), plan(149f, count = 9, late = 0))
+    }
+
+    @Test
+    fun tomorrowStartsAtMidnightWhenTheClocksChange() {
+        val berlin = TimeZone.of("Europe/Berlin")
+        // 2026-10-25 has 25 hours: a day later than 00:30 is still the 25th.
+        val justPastMidnight = Instant.parse("2026-10-24T22:30:00Z").toEpochMilliseconds()
+        assertEquals(Instant.parse("2026-10-25T23:00:00Z").toEpochMilliseconds(), nextDayStartMillis(justPastMidnight, berlin))
     }
 
     private val zone = TimeZone.UTC

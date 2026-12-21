@@ -5,11 +5,14 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistF
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.leafItems
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetBindingLookup
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -29,6 +32,25 @@ data class WidgetToggleResult(val fillId: Long, val checked: Boolean)
 
 /** One project row on the Projects launcher widget. */
 data class WidgetProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val totalCount: Int)
+
+/**
+ * One list as the desk widgets count it: its leaf items, as on the Home tile, never its folders. [fill] `null` = the list has no fill yet, so its template stands in
+ * for one, all unchecked.
+ */
+internal fun deskListData(checklist: Checklist, fill: ChecklistFill?): ChecklistWidgetData {
+    val source = fill ?: ChecklistFill(
+        checklistId = checklist.id,
+        name = checklist.name,
+        items = checklist.items.map { ChecklistFillItem(text = it.text, checked = false, templateItemId = it.id) },
+    )
+    return ChecklistWidgetData(
+        checklistId = checklist.id,
+        name = checklist.name,
+        items = source.leafItems(checklist),
+        fillId = fill?.id,
+        fillName = fill?.takeUnless { it.isDefault }?.name,
+    )
+}
 
 /**
  * Repository for widget data access — the classic checklist widget and the desk launcher widgets.
@@ -113,21 +135,19 @@ class WidgetRepository(
     }
 
     /**
-     * One list for a desk launcher widget (Checklist / Progress kinds). [fillId] `null` = the default
-     * fill, exactly [observeChecklistWithDefaultFill]; a non-null fill is the "Shopping Saturday" case
-     * and carries its name in [ChecklistWidgetData.fillName]. A fill deleted meanwhile falls back to the
-     * default fill rather than showing nothing.
+     * One list for a desk launcher widget (Checklist / Progress kinds), see [deskListData]. [fillId] `null` =
+     * the default fill; a non-null fill is the "Shopping Saturday" case and carries its name in
+     * [ChecklistWidgetData.fillName]. A fill deleted meanwhile falls back to the default fill rather than
+     * showing nothing.
      */
-    fun observeChecklistWithFill(checklistId: Long, fillId: Long?): Flow<ChecklistWidgetData> {
-        if (fillId == null) return observeChecklistWithDefaultFill(checklistId)
-        return combine(
-            observeChecklistWithDefaultFill(checklistId),
-            fillDao.observeFillsByChecklistId(checklistId),
-        ) { base, fills ->
-            val fill = fills.firstOrNull { it.id == fillId && !it.isDeleted && !it.isDefault }
-            if (base.notFound || fill == null) base
-            else base.copy(items = fill.items, fillId = fill.id, fillName = fill.name)
-        }
+    fun observeChecklistWithFill(checklistId: Long, fillId: Long?): Flow<ChecklistWidgetData> = combine(
+        checklistDao.observeChecklistById(checklistId),
+        fillDao.observeDefaultFillByChecklistId(checklistId),
+        if (fillId == null) flowOf(emptyList()) else fillDao.observeFillsByChecklistId(checklistId),
+    ) { checklist, defaultFill, fills ->
+        if (checklist == null) return@combine ChecklistWidgetData.notFound(checklistId)
+        val fill = fills.firstOrNull { it.id == fillId && !it.isDeleted && !it.isDefault } ?: defaultFill
+        deskListData(checklist.toDomain(), fill?.toDomain())
     }
 
     /**
@@ -141,7 +161,7 @@ class WidgetRepository(
     ) { checklists, fills ->
         val fillByList = fills.filterNot { it.isDeleted }.associateBy { it.checklistId }
         checklists.flatMap { checklist ->
-            fillByList[checklist.id]?.items.orEmpty().map { item ->
+            fillByList[checklist.id]?.toDomain()?.leafItems(checklist.toDomain()).orEmpty().map { item ->
                 DeskTask(item = item, checklistId = checklist.id, listTitle = checklist.name)
             }
         }
@@ -154,12 +174,12 @@ class WidgetRepository(
     ) { projects, fills ->
         val fillByList = fills.filterNot { it.isDeleted }.associateBy { it.checklistId }
         projects.map { project ->
-            val items = fillByList[project.id]?.items
+            val list = deskListData(project.toDomain(), fillByList[project.id]?.toDomain())
             WidgetProjectSummary(
                 checklistId = project.id,
                 name = project.name,
-                openCount = items?.count { !it.checked } ?: project.items.size,
-                totalCount = items?.size ?: project.items.size,
+                openCount = list.totalCount - list.checkedCount,
+                totalCount = list.totalCount,
             )
         }
     }

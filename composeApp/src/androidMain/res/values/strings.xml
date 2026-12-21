@@ -82,6 +82,11 @@
         <item quantity="one">%1$d project</item>
         <item quantity="other">%1$d projects</item>
     </plurals>
+    <string name="desk_widget_projects_all_done">All done</string>
+    <plurals name="desk_widget_projects_finished">
+        <item quantity="one">%1$d project finished</item>
+        <item quantity="other">%1$d projects finished</item>
+    </plurals>
 
     <!-- Reminder Notifications -->
     <string name="reminder_all_completed">All items completed!</string>

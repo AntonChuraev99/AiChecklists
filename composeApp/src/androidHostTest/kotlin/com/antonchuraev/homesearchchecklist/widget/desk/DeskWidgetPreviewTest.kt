@@ -52,6 +52,7 @@ class DeskWidgetPreviewTest {
             Triple(R.layout.desk_widget_preview_quick_capture, 270, 81), Triple(R.layout.desk_widget_loading_today, 270, 180),
             Triple(R.layout.desk_widget_loading_next_reminder, 126, 180), Triple(R.layout.desk_widget_loading_week_ahead, 270, 81),
             Triple(R.layout.desk_widget_loading_projects, 126, 81), Triple(R.layout.desk_widget_loading_quick_capture, 270, 81),
+            Triple(R.layout.desk_widget_loading_list, 126, 180),
         ).forEach { (layout, w, h) ->
             val parent = FrameLayout(context)
             parent.addView(RemoteViews(context.packageName, layout).apply(context, parent), FrameLayout.LayoutParams(-1, -1))

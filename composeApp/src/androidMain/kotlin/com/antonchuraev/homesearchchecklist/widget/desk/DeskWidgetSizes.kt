@@ -69,6 +69,19 @@ fun deskRowPlan(spaceDp: Float, count: Int, rowDp: Float, moreDp: Float): DeskRo
     return if (beside > 0 && (beside == fit || fit >= 3)) DeskRowPlan(beside, more = true, spare = 0) else DeskRowPlan(fit, more = false, spare = 0)
 }
 
+/**
+ * [deskRowPlan] for a list that starts with [late] taller rows of [lateDp]: as many whole rows, late ones first,
+ * as fit [spaceDp].
+ */
+fun deskLateRowPlan(spaceDp: Float, count: Int, late: Int, rowDp: Float, lateDp: Float, moreDp: Float): DeskRowPlan {
+    for (k in minOf(late, DESK_MAX_ROWS) downTo 1) {
+        val plan = deskRowPlan(spaceDp - k * (lateDp - rowDp), count, rowDp, moreDp)
+        // With fewer than all late rows on it, the next row would be a late one, and it has not fitted.
+        if (plan.rows >= k) return if (k == late || plan.rows == k) plan else DeskRowPlan(k, more = spaceDp - k * lateDp >= moreDp, spare = 0)
+    }
+    return deskRowPlan(spaceDp, count, rowDp, moreDp)
+}
+
 /** Height of one line of text in a widget, font padding included. */
 fun deskLineDp(sp: Float, fontScale: Float): Float = sp * fontScale * LINE_RATIO
 
@@ -95,6 +108,9 @@ const val ROW_META_SP = 12.5f
 /** The mockup's own row, for the default font setting; a larger setting starts from the smaller pair and grows. */
 const val ROW_TITLE_LARGE_SP = 18f
 const val ROW_META_LARGE_SP = 15.5f
+
+/** A list's row when an overdue one with its date stands over it: a line of text and a ring, no blank. */
+const val PAD_TIGHT_ROW_DP = 36f
 
 /** A list pad's row: two of them stand under the name and the count on a 2×2 widget. */
 private const val PAD_ROW_DP = 41f
