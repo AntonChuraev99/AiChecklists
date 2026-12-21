@@ -655,4 +655,24 @@ In parallel, the owner asked to rethink the Inbox header, where credits, the vie
 - **Triaged out:** Week ahead Large shows one agenda row. The approved canvas draws one.
 - **Not fixed, older than this task:** `docs/backlog/2026-12-21-cold-start-taps-open-before-app-shell.md`.
 
+### Итерация 39 — 2026-12-21 — emulator QA of R6, two passes → 9 defects fixed; committed `420066e0`, `74aed3c2`, `d1fe5dc5`, `e3180d98`
+
+Every defect that a test can reach got a red test first. The first pass found five:
+- **The desk crashed** after a tick on the launcher Today widget. The item moves from pending to done, the total stays the same, and a stale compact slot read a row that was gone. The row count is now checked against the live list.
+- **A rotation reset every screen.** Each shell called `NavDisplay` from its own branch, so a change of the window class dropped all `rememberSaveable` state. The nav host is now one movable content (`ShellHostedNav.kt`). This touches every screen and the web.
+- **A tile could not be selected in Edit Home:** a disabled `clickable` still consumes the press.
+- **A tick on a widget opened Gisti:** the invisible activity shared the app's task. It now has an empty `taskAffinity`.
+- **Widgets ignored the language chosen in the app.** They now read it themselves.
+
+The second pass confirmed those five and found four more:
+- "Add a task" lost its draft on a rotation: the dock effect also runs on entry and closed the plate.
+- Edit Home drew a Square full width past 1.15 font scale: the brief's Squares were left out of the pairing.
+- The big preview in the gallery and in the export sheet blocked scrolling.
+- The resize handle of a full-width tile sits in the system Back zone. It is excluded now; no test covers a system gesture, so only a device can confirm it.
+
+**Left as is, for the owner to know:**
+- The classic Checklist widget lets a folder be ticked like a task.
+- Edit Home can order Squares differently from the desk, because the brief is packed apart.
+- The iOS target does not compile (`AppLocale.ios.kt`). The file is the same on `master`.
+
 ## Выводы
