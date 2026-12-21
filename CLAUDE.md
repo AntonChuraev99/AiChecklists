@@ -4,15 +4,15 @@ Guidance for Claude Code in this repo. Keep this file **≤200 lines** (Anthropi
 
 ## Project Overview
 
-**Gisti — AI Checklists** is a Kotlin Multiplatform app (Jetpack Compose Multiplatform). Turns anything into a checklist with AI; same features and data on Android and Web.
+**Gisti — AI Checklists** is a Kotlin Multiplatform app (Jetpack Compose Multiplatform). Turns anything into a checklist with AI. Android is the only supported platform for now.
 
 | Target | Status | Where |
 |--------|--------|-------|
 | Android | Production | Google Play |
-| Web (wasmJs) | Production | <https://gisti-ai.com/> (Cloudflare Workers Static Assets; legacy checklists.gisti.workers.dev 301-redirects) |
+| Web (wasmJs) | **Support paused since 2026-12-21** until the move to JS, still online | <https://gisti-ai.com/> (Cloudflare Workers Static Assets; legacy checklists.gisti.workers.dev 301-redirects) |
 | iOS | Code-only, not released | published after Android revenue covers the $99/yr Apple fee |
 
-**Web** is a full parallel platform (not a lite companion): Compose wasmJs renderer (Skiko canvas), Room 3.0 over SQLite OPFS Web Worker, Firebase JS SDK (ESM). AI flow goes through CORS-enabled Cloud Functions — direct Gemini calls from the browser are forbidden.
+**Web support is paused until the web app moves from wasmJs to JS (owner decision, 2026-12-21).** The move is the React rewrite in branch `worktree-web-react-redesign`; support returns when it ships. Until then do not build web features in the wasmJs app, fix web-only bugs, or run and check the web in a browser. Web parity is not a requirement for an Android change. The code and the live site stay as they are: do not delete the target or take the site down without the owner's word. While `wasmJs` is in the build, a new `expect` still needs a `wasmJs` actual (a no-op is enough). ⚠️ A push to `master` still deploys the web. Not covered by this decision: `landing/`, `mcp-server/`, Cloud Functions.
 
 **MCP server** (`mcp-server/`): a remote Cloudflare Worker exposing each signed-in user's checklists (read + AI-generate + CRUD) to any MCP client over Google OAuth — live at `https://gisti-mcp.gisti.workers.dev/mcp`. Full reference: `mcp-server/README.md`.
 
@@ -59,7 +59,7 @@ iOS: open `iosApp/iosApp.xcodeproj` in Xcode. Emulators: `Pixel_9`, `Medium_Phon
 
 **Pre-deploy: ALWAYS verify project ↔ account link FIRST (mandatory, 2026-07-01).** Before ANY `wrangler deploy`/`versions upload`, run `npx wrangler@4 whoami` and confirm the login owns the target zone/worker. The `gisti-ai.com` zone + `checklists` worker live in the owner's **personal** CF account (workers.dev subdomain `gisti`; the account id is the one in `wrangler.jsonc`) — the local wrangler is often still logged into a **different, work** account used for an unrelated project, which has neither the zone nor the worker. Wrong login → the script uploads into the wrong account and the route fails (`Could not find zone` / `register a workers.dev subdomain`). Confirm the config's `account_id` matches the intended account before deploying; if `whoami` shows the work account, STOP and have the user re-auth (`wrangler login`) or supply a `CLOUDFLARE_API_TOKEN` scoped to the personal account. Precedent: a probe deploy landed a throwaway `gisti-app-stage` worker in both work accounts before erroring on the zone (deleted after). Exact addresses and account ids: `~/.claude/config/project-credentials.local.md` (never in this repo). Details: project memory `cloudflare-deploy-accounts-and-workers-dev-default`.
 
-**Web (wasmJs): verify on :9090 BEFORE pushing — never debug via prod CI (recurring time-sink, 2026-06-24).** For any wasmJs feature/bugfix, run `/web-dev-run` (:9090) and exercise the **real** path (open screen, pick file, render, click) before `git push`. `compile*` + `commonTest` do **NOT** cover Compose-runtime / Coil / JS-interop — they stay green while the live path is broken. Each prod CI deploy is **~12–15 min**; never push to add a log or test a fix — diagnose locally. Precedent: attachment add shipped compiling + tests-green but the FilePicker callback AND the Coil `opfs://` fetcher were both broken, surfaced only on the first real run → ~5 wasted prod deploys. Coil/FilePicker traps: project memory `coil3-custom-scheme-fetcher-uri-not-string`, `filepicker-rememberupdatedstate-closure-trap`.
+**Web (wasmJs):** support is paused (see Project Overview), so there is no :9090 check before a push. If the owner asks for a web fix, `compile*` + `commonTest` do not cover it: Compose runtime, Coil and JS interop break while they stay green, so run the real path locally instead of debugging through CI. Traps: project memory `coil3-custom-scheme-fetcher-uri-not-string`, `filepicker-rememberupdatedstate-closure-trap`.
 
 ### `adb uninstall` — acceptable now that data is Google-synced
 

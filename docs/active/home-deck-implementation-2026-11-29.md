@@ -674,5 +674,6 @@ The second pass confirmed those five and found four more:
 - The classic Checklist widget lets a folder be ticked like a task.
 - Edit Home can order Squares differently from the desk, because the brief is packed apart.
 - The iOS target does not compile (`AppLocale.ios.kt`). The file is the same on `master`.
+- The web was compiled but not run in a browser, by the owner's word (2026-12-21): web support is paused until the move to JS. The rotation fix `74aed3c2` changes the web shell too, and a merge to `master` deploys it.
 
 ## Выводы
