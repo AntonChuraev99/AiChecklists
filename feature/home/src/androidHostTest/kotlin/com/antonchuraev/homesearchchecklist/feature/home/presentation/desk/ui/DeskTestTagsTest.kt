@@ -3,29 +3,37 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import androidx.test.core.app.ActivityScenario
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditMode
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,12 +92,26 @@ class DeskTestTagsTest {
         today.rows.forEach { assertOne("desk_today_row_${it.task.item.id}_check") }
     }
 
+    /** R6 (owner, 2026-12-21): the pad shows the rows that fit whole and counts the rest. */
     @Test
     fun checklistRowChecksAreTagged() {
         val state = DeskFixtures.live()
         render(state)
+        val tile = state.pack.tiles.first { it.placement.id == DeskFixtures.LiveGroceryId }
+        assertEquals(DeskTileSize.Large, tile.renderSize)
         val grocery = (state.tiles.getValue(DeskFixtures.LiveGroceryId) as DeskTileContent.Ready).data as DeskTileData.Checklist
-        grocery.uncheckedRows.forEach { assertOne("desk_checklist_row_${it.id}_check") }
+        val inTile = hasAnyAncestor(hasTestTag(deskTileTag(DeskTileKind.Checklist, DeskFixtures.LiveGroceryId)))
+        val (visible, hidden) = grocery.uncheckedRows.partition { row ->
+            composeRule.onAllNodes(inTile and hasText(row.text)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("the visible rows lead the list", grocery.uncheckedRows.take(visible.size), visible)
+        assertTrue("at least one row is visible", visible.isNotEmpty())
+        visible.forEach { assertOne("desk_checklist_row_${it.id}_check") }
+        hidden.forEach { composeRule.onAllNodesWithTag("desk_checklist_row_${it.id}_check").assertCountEquals(0) }
+        val more = composeRule.onAllNodes(inTile and hasText(" more", substring = true)).fetchSemanticsNodes()
+            .map { node -> node.config[SemanticsProperties.Text].joinToString("").substringBefore(" more").toInt() }
+        assertEquals("rows + \"N more\" = open items", grocery.uncheckedRows.size, visible.size + more.sum())
+        assertEquals("one \"N more\" line, only for hidden rows", if (hidden.isEmpty()) 0 else 1, more.size)
     }
 
     @Test
@@ -125,31 +147,47 @@ class DeskTestTagsTest {
 
     @Test
     fun largeTodayAddIsAlwaysReachableOnce() {
-        // (a) A full Large (rows + "N more today"): the "Add for today" row does not fit, so the round
-        // header "+" carries the add — the only one (owner decision 2026-12-11).
+        // (a) A full Large: the add stands on the panel's foot beside "N more" (R6, owner 2026-12-21).
+        val s = DeskFixtures.active()
+        render(s.copy(tiles = s.tiles + (DeskFixtures.TodayId to DeskTileContent.Ready(DeskFixtures.todayFull))))
+        composeRule.onAllNodesWithText("1 more").assertCountEquals(1)
+        assertOneReachableTodayAdd()
+    }
+
+    /** "4 left" counts the reminder tile's task, "N more" does not: it is already on Home (FEATURE_SPEC §4.2). */
+    @Test
+    fun largeTodayMoreSkipsTheTaskOnTheReminderTile() {
         render(DeskFixtures.active())
-        composeRule.onAllNodes(
-            hasTestTag("desk_today_add") and hasClickAction() and hasContentDescription("Add for today"),
-            useUnmergedTree = true,
-        ).assertCountEquals(1)
-        composeRule.onAllNodesWithText("Add for today").assertCountEquals(0)
+        assertEquals(DeskFixtures.todayActive.candidateRows.size + 1, DeskFixtures.todayActive.leftCount)
+        composeRule.onAllNodesWithText("4 left").assertCountEquals(1)
+        composeRule.onAllNodesWithText("1 more").assertCountEquals(0)
     }
 
     @Test
     fun largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd() {
-        // (b) One task in a Large: the add row fits, so there is no header "+".
+        // (b) One task in a Large: the same foot, and no second add anywhere.
         val s = DeskFixtures.active()
+        val one = DeskFixtures.todayActive.rows.take(1)
         render(
             s.copy(
                 tiles = s.tiles + (
                     DeskFixtures.TodayId to DeskTileContent.Ready(
-                        DeskFixtures.todayActive.copy(rows = DeskFixtures.todayActive.rows.take(1), overflowCount = 0),
+                        DeskFixtures.todayActive.copy(rows = one, candidateRows = one, overflowCount = 0, leftCount = 1),
                     )
                 ),
             ),
         )
-        composeRule.onAllNodesWithTag("desk_today_add", useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onAllNodesWithText("Add for today").assertCountEquals(1)
+        assertOneReachableTodayAdd()
+    }
+
+    /**
+     * Exactly one add in the accessibility tree, named and clickable. The merged tree is the one a screen
+     * reader gets: the footer's measuring probe is cleared from it and is never placed.
+     */
+    private fun assertOneReachableTodayAdd() {
+        assertOne("desk_today_add")
+        composeRule.onNodeWithTag("desk_today_add").assertIsDisplayed().assertHasClickAction().assertTextContains("Add for today")
+        composeRule.onAllNodes(hasText("Add for today") or hasContentDescription("Add for today")).assertCountEquals(1)
     }
 
     @Test
