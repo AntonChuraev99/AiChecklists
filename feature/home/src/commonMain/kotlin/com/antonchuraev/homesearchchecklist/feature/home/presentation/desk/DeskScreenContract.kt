@@ -204,6 +204,16 @@ sealed interface DeskTileData {
          * hero), never the item the Next-reminder tile shows (one item on Home once).
          */
         val tomorrowNext: DeskTask? = null,
+        /**
+         * R6 day arc: every task of the hero day as a time + state dot (see [DeskTodaySummary.dayMarks]).
+         * Includes the item the Next-reminder tile owns; independent of the row capacity.
+         */
+        val dayMarks: List<DeskDayMark> = emptyList(),
+        /**
+         * "N left": same number as the header's [DeskHeadline] (overdue + today's pending on a Today
+         * hero; tomorrow's pending on a Tomorrow hero; 0 when all done / nothing planned).
+         */
+        val leftCount: Int = 0,
     ) : DeskTileData
 
     /**
@@ -231,8 +241,24 @@ sealed interface DeskTileData {
         val materializing: Boolean = false,
         /** The fill [uncheckedRows] come from — a row tick writes to it. `null` only for an Example. */
         val fillId: Long? = null,
+        /**
+         * Unchecked items due on an earlier local day (the desk's one overdue rule). They lead
+         * [uncheckedRows] (stable: list order otherwise kept). 0 for an Example.
+         */
+        val overdueCount: Int = 0,
+        /**
+         * Checked leaf items (folder mirrors excluded, as in [done]), latest `completedAt` first, then
+         * items with no stamp in list order, at most `DESK_DONE_TODAY_CAP`. The full count is [done]
+         * ("8 more" = `done - doneRows.size`). Empty for an Example.
+         */
+        val doneRows: List<ChecklistFillItem> = emptyList(),
     ) : DeskTileData
 
+    /**
+     * @property nextItemTitle text of the first unchecked item, in the Checklist tile's row order
+     *   (overdue first): "Next: Olive oil" / "Start with: Milk" (the UI picks by `done == 0`). `null`
+     *   when nothing is left.
+     */
     @Immutable
     data class Progress(
         val checklistId: Long,
@@ -240,6 +266,7 @@ sealed interface DeskTileData {
         val fillName: String?,
         val done: Int,
         val total: Int,
+        val nextItemTitle: String? = null,
     ) : DeskTileData
 
     /**
@@ -257,14 +284,27 @@ sealed interface DeskTileData {
         val days: List<DeskWeekDay>,
         val agenda: List<DeskWeekAgendaRow> = emptyList(),
         val agendaOverflowCount: Int = 0,
+        /**
+         * Local epoch day of the earliest pending dated item AFTER the seven days (`>= today + 7`),
+         * for "Quiet week · Next: Dec 29"; `null` = none.
+         */
+        val nextBeyondWeekEpochDay: Long? = null,
     ) : DeskTileData
 
     data object QuickCapture : DeskTileData
 
+    /**
+     * @property openTotal open items over ALL projects (not just [top]); default = sum over [top] for
+     *   hand-built values.
+     * @property completedCount projects that are complete (`total > 0 && open == 0`, the Projects
+     *   screen's `isComplete`) among ALL projects.
+     */
     @Immutable
     data class Projects(
         val projectCount: Int,
         val top: List<DeskProjectSummary>,
+        val openTotal: Int = top.sumOf { it.openCount },
+        val completedCount: Int = 0,
     ) : DeskTileData
 }
 
@@ -291,9 +331,17 @@ data class DeskReminder(
  * @property dots that day's pending dated items, capped at 3.
  * @property dotListIds the list (checklist id) of each dot, in due order — `dotListIds.size == dots`
  *   when built by `weekAheadTile`; empty from a hand-built value (the UI then falls back to blue).
+ * @property count that day's FULL number of pending dated items ([dots] is `min(count, 3)`); defaults
+ *  to [dots] for hand-built values.
  */
 @Immutable
-data class DeskWeekDay(val epochDay: Long, val isToday: Boolean, val dots: Int, val dotListIds: List<Long> = emptyList())
+data class DeskWeekDay(
+    val epochDay: Long,
+    val isToday: Boolean,
+    val dots: Int,
+    val dotListIds: List<Long> = emptyList(),
+    val count: Int = dots,
+)
 
 /**
  * One Week-ahead agenda row: "Fri · Gym 7:00". [task] is the same carrier a Today row holds, so a tap
@@ -312,6 +360,9 @@ data class DeskWeekAgendaRow(val task: DeskTask, val epochDay: Long, val dueAtMi
  */
 @Immutable
 data class DeskProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val total: Int = openCount) {
+    /** Every item ticked — the Projects screen's `isComplete` rule. */
+    val isComplete: Boolean get() = total > 0 && openCount == 0
+
     /** Items ticked — R5 Projects Large's 4dp progress bar is `done / total`. */
     val done: Int get() = (total - openCount).coerceAtLeast(0)
 }

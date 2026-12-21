@@ -412,6 +412,8 @@ private fun tileContent(
                 candidateRows = all.rows.mapIndexed { i, task -> DeskTodayRow(task, overdue = i < all.overdueRowCount) },
                 doneToday = ladder.doneToday,
                 tomorrowNext = ladder.tomorrowNext(s.heroDay),
+                dayMarks = s.dayMarks,
+                leftCount = s.leftCount,
             ),
         )
     }
@@ -421,10 +423,13 @@ private fun tileContent(
     DeskTileKind.QuickCapture -> DeskTileContent.Ready(DeskTileData.QuickCapture)
     DeskTileKind.Projects -> {
         val projects = input.lists.filterNot { it.checklist.isInbox }
+        val ranked = rankProjects(projects)
         DeskTileContent.Ready(
             DeskTileData.Projects(
                 projectCount = projects.size,
-                top = rankProjects(projects).take(PROJECTS_TOP),
+                top = ranked.take(PROJECTS_TOP),
+                openTotal = ranked.sumOf { it.openCount },
+                completedCount = ranked.count { it.isComplete },
             ),
         )
     }
@@ -494,8 +499,12 @@ private fun listTileContent(
             val title = data.checklist.deskTitle(input.inboxTitle)
             val fillName = fill.name.takeIf { !fill.isDefault }
             val done = leaves.count { it.checked }
+            val today = epochDayOf(input.nowMillis, input.timeZone)
+            val unchecked = overdueFirst(leaves.filterNot { it.checked }, today, input.timeZone)
             if (p.kind == DeskTileKind.Progress) {
-                DeskTileContent.Ready(DeskTileData.Progress(data.checklist.id, title, fillName, done, leaves.size))
+                DeskTileContent.Ready(
+                    DeskTileData.Progress(data.checklist.id, title, fillName, done, leaves.size, nextItemTitle = unchecked.firstOrNull()?.text),
+                )
             } else {
                 DeskTileContent.Ready(
                     DeskTileData.Checklist(
@@ -504,9 +513,11 @@ private fun listTileContent(
                         fillName = fillName,
                         done = done,
                         total = leaves.size,
-                        uncheckedRows = leaves.filterNot { it.checked },
+                        uncheckedRows = unchecked,
                         isExample = false,
                         fillId = fill.id,
+                        overdueCount = unchecked.count { it.isDeskOverdue(today, input.timeZone) },
+                        doneRows = doneLeafRows(leaves),
                     ),
                 )
             }
@@ -514,6 +525,21 @@ private fun listTileContent(
     }
     DeskTileBinding.None -> DeskTileContent.SourceGone(null)
 }
+
+/**
+ * The Checklist tile's struck rows: [leaves] (folder mirrors already excluded, the `done` count's set)
+ * that are checked — latest `completedAt` first, then those without a stamp in list order — at most
+ * [DESK_DONE_TODAY_CAP].
+ */
+fun doneLeafRows(leaves: List<ChecklistFillItem>): List<ChecklistFillItem> {
+    val done = leaves.filter { it.checked }
+    val (stamped, legacy) = done.partition { it.completedAt != null }
+    return (stamped.sortedByDescending { it.completedAt } + legacy).take(DESK_DONE_TODAY_CAP)
+}
+
+/** A list tile's unchecked rows with the overdue ones first; otherwise the list's own order (stable). */
+private fun overdueFirst(unchecked: List<ChecklistFillItem>, today: Long, timeZone: TimeZone): List<ChecklistFillItem> =
+    unchecked.sortedBy { if (it.isDeskOverdue(today, timeZone)) 0 else 1 }
 
 /** Seven days from today; dots = pending dated items per day, capped at 3 at the source (§4.4). */
 fun weekAhead(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): List<DeskWeekDay> =
@@ -547,11 +573,22 @@ fun weekAheadTile(pending: List<DeskTask>, nowMillis: Long, timeZone: TimeZone):
     val perDay = window.groupBy({ it.epochDay }, { it.task.checklistId })
     val days = (0 until WEEK_DAYS).map { offset ->
         val day = today + offset
-        val listIds = perDay[day].orEmpty().take(WEEK_DOTS_CAP)
-        DeskWeekDay(epochDay = day, isToday = offset == 0, dots = listIds.size, dotListIds = listIds)
+        val all = perDay[day].orEmpty()
+        val listIds = all.take(WEEK_DOTS_CAP)
+        DeskWeekDay(epochDay = day, isToday = offset == 0, dots = listIds.size, dotListIds = listIds, count = all.size)
     }
     val agenda = window.take(WEEK_AGENDA_CAP)
-    return DeskTileData.WeekAhead(days = days, agenda = agenda, agendaOverflowCount = window.size - agenda.size)
+    val beyond = pending
+        .filterNot { it.item.checked }
+        .mapNotNull { t -> t.dueAtMillis?.let { epochDayOf(it, timeZone) } }
+        .filter { it >= today + WEEK_DAYS }
+        .minOrNull()
+    return DeskTileData.WeekAhead(
+        days = days,
+        agenda = agenda,
+        agendaOverflowCount = window.size - agenda.size,
+        nextBeyondWeekEpochDay = beyond,
+    )
 }
 
 private const val BRIEF_SLOTS = 3

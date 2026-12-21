@@ -59,6 +59,12 @@ enum class DeskHeroDay { Today, Tomorrow }
  *   narrows FEATURE_SPEC §4.2's desk-active example, which still counted it).
  * @property overdueCount every undone overdue item, shown or not ("N overdue" in the tile header).
  * @property overdueRowCount how many of the leading [rows] are overdue.
+ * @property dayMarks the day arc: EVERY task of the hero day, sorted by [DeskDayMark.atMillis]
+ *   (untimed last), at most [DESK_DAY_MARKS_CAP]. Today hero: Done (`completedAt` today) + Open (today's
+ *   pending, the Next-reminder item INCLUDED — marks are not "shown once") + Overdue (undone, earlier
+ *   day). Tomorrow hero: tomorrow's pending as Open only (no done, overdue is 0 there).
+ * @property leftCount "4 left": overdue + today's pending on a Today hero (= `ItemsLeft.count`);
+ *   tomorrow's pending on a Tomorrow hero (= `Tomorrow.count`); 0 for AllDone / NothingPlanned.
  * @property recentlyDone the one item completed within the last hour, when a row is free for it.
  */
 @Immutable
@@ -72,7 +78,33 @@ data class DeskTodaySummary(
     val overdueCount: Int = 0,
     val overdueRowCount: Int = 0,
     val recentlyDone: DeskTask? = null,
+    val dayMarks: List<DeskDayMark> = emptyList(),
+    val leftCount: Int = headline.leftCount,
 )
+
+/** State of one [DeskDayMark] on the Today tile's day arc. */
+enum class DeskMarkState { Open, Done, Overdue }
+
+/**
+ * One dot on the Today tile's day arc. [atMillis] = when it sits on the arc: the due instant for
+ * Open / Overdue, the clamped `completedAt` for Done; `null` = an untimed Open item (no place on the arc).
+ */
+@Immutable
+data class DeskDayMark(val atMillis: Long?, val state: DeskMarkState)
+
+/** Most marks the arc carries; the rest are dropped after sorting by time (`leftCount` stays exact). */
+const val DESK_DAY_MARKS_CAP: Int = 24
+
+/**
+ * The "N left" number of the Today tile, from the headline so the header and the tile share one source:
+ * [DeskHeadline.ItemsLeft] / [DeskHeadline.Tomorrow] carry it; AllDone / NothingPlanned = 0.
+ */
+val DeskHeadline.leftCount: Int
+    get() = when (this) {
+        is DeskHeadline.ItemsLeft -> count
+        is DeskHeadline.Tomorrow -> count
+        DeskHeadline.AllDone, DeskHeadline.NothingPlanned -> 0
+    }
 
 /**
  * Tasks filed by [deskDayBuckets].
@@ -109,10 +141,7 @@ fun deskDayBuckets(
 ): DeskDayBuckets {
     val today = epochDayOf(nowMillis, timeZone)
     val byDay = tasks.groupBy { task -> task.dueAtMillis?.let { epochDayOf(it, timeZone) } }
-    val overdue = tasks.filter { task ->
-        val due = task.dueAtMillis
-        !task.item.checked && due != null && epochDayOf(due, timeZone) < today
-    }
+    val overdue = tasks.filter { it.item.isDeskOverdue(today, timeZone) }
     return DeskDayBuckets(
         today = byDay[today].orEmpty(),
         tomorrow = byDay[today + 1].orEmpty(),
@@ -209,7 +238,37 @@ fun deskTodaySummary(
         overdueCount = pendingOverdue.size,
         overdueRowCount = shown.count { it.key in overdueKeys },
         recentlyDone = recentlyDone,
+        dayMarks = dayMarks(heroDay, pendingOverdue, pendingToday, pendingTomorrow, completedToday ?: today.filter { it.item.checked }, nowMillis),
     )
+}
+
+private fun dayMarks(
+    heroDay: DeskHeroDay,
+    overdue: List<DeskTask>,
+    today: List<DeskTask>,
+    tomorrow: List<DeskTask>,
+    done: List<DeskTask>,
+    nowMillis: Long,
+): List<DeskDayMark> {
+    val marks = if (heroDay == DeskHeroDay.Tomorrow) {
+        tomorrow.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Open) }
+    } else {
+        // Same clamp as completedOnDay: a stamp ahead of now reads as now. A checked item with no stamp
+        // (the widget's dated-checked fallback) sits at its due instant.
+        done.map { DeskDayMark(it.item.completedAt?.let { at -> minOf(at, nowMillis) } ?: it.dueAtMillis, DeskMarkState.Done) } +
+            today.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Open) } +
+            overdue.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Overdue) }
+    }
+    return marks.sortedWith(compareBy(nullsLast()) { it.atMillis }).take(DESK_DAY_MARKS_CAP)
+}
+
+/**
+ * THE "overdue" rule of the desk: undone and due on an earlier local day than [todayEpochDay]. Today's
+ * bucket, the Checklist tile's `overdueCount` and its row order all go through here.
+ */
+fun ChecklistFillItem.isDeskOverdue(todayEpochDay: Long, timeZone: TimeZone): Boolean {
+    val due = dueAtMillis() ?: return false
+    return !checked && epochDayOf(due, timeZone) < todayEpochDay
 }
 
 /** Most "done today" rows the Today data carries; the tile shows what fits (R5 ladder step 2). */

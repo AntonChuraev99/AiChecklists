@@ -395,6 +395,81 @@ class DeskTodaySummaryTest {
         assertEquals(listOf("today-default", "today-extra-fill", "future"), done.texts())
     }
 
+    // ── R6 day arc: dayMarks + leftCount ─────────────────────────────────────
+
+    @Test
+    fun dayMarks_doneOpenOverdue_sortedByTime_ownedItemKept_leftCountIsTheHeadlineNumber() {
+        val owned = task("owned", at(15, 0))
+        val s = summary(
+            today = listOf(task("later", at(18, 0)), owned, task("untimed", null)),
+            overdue = listOf(task("old", at(9, 0) - DAY)),
+            completed = listOf(doneTask("a", at(9, 0)), doneTask("b", at(11, 0))),
+            now = at(12, 0),
+            owned = owned.key,
+        )
+
+        assertEquals(
+            listOf(
+                DeskDayMark(at(9, 0) - DAY, DeskMarkState.Overdue),
+                DeskDayMark(at(9, 0), DeskMarkState.Done),
+                DeskDayMark(at(11, 0), DeskMarkState.Done),
+                DeskDayMark(at(15, 0), DeskMarkState.Open),
+                DeskDayMark(at(18, 0), DeskMarkState.Open),
+                DeskDayMark(null, DeskMarkState.Open),
+            ),
+            s.dayMarks,
+            "the owned reminder item is still a mark; untimed last",
+        )
+        assertEquals(4, s.leftCount, "overdue 1 + pending 3")
+        assertEquals((s.headline as DeskHeadline.ItemsLeft).count, s.leftCount)
+        assertEquals(listOf("old", "later"), s.rows.texts().take(2), "the owned item is still not a row")
+    }
+
+    @Test
+    fun dayMarks_doneStampAheadOfNow_clampedToNow_dayBoundaryExcludesYesterdaysDone() {
+        val s = summary(
+            today = emptyList(),
+            completed = listOf(doneTask("future", at(12, 0) + 3 * DAY), doneTask("midnight", at(0, 0))),
+            now = at(12, 0),
+        )
+
+        assertEquals(listOf(DeskDayMark(at(0, 0), DeskMarkState.Done), DeskDayMark(at(12, 0), DeskMarkState.Done)), s.dayMarks)
+        assertEquals(0, s.leftCount, "all done")
+    }
+
+    @Test
+    fun dayMarks_tomorrowHero_isTomorrowsPendingOnly_leftCountIsTomorrowCount() {
+        val s = summary(
+            today = emptyList(),
+            tomorrow = listOf(task("t2", tomorrowAt(14, 0)), task("t1", tomorrowAt(9, 0))),
+            completed = listOf(doneTask("a", at(9, 0))),
+            now = at(21, 0),
+        )
+
+        assertEquals(DeskHeroDay.Tomorrow, s.heroDay)
+        assertEquals(listOf(DeskDayMark(tomorrowAt(9, 0), DeskMarkState.Open), DeskDayMark(tomorrowAt(14, 0), DeskMarkState.Open)), s.dayMarks)
+        assertEquals(2, s.leftCount)
+    }
+
+    @Test
+    fun dayMarks_empty_andCapped() {
+        assertEquals(emptyList(), summary(today = emptyList(), now = at(10, 0)).dayMarks)
+        assertEquals(0, summary(today = emptyList(), now = at(10, 0)).leftCount)
+
+        val many = (0 until DESK_DAY_MARKS_CAP + 5).map { task("t$it", at(11, 0) + it * MINUTE) }
+        val s = summary(today = many, now = at(10, 0))
+
+        assertEquals(DESK_DAY_MARKS_CAP, s.dayMarks.size)
+        assertEquals(DESK_DAY_MARKS_CAP + 5, s.leftCount, "the cap trims dots, never the number")
+    }
+
+    @Test
+    fun dayMarks_widgetCaller_withoutCompletedStream_usesCheckedTodayItems() {
+        val s = summary(today = listOf(task("x", at(8, 0), checked = true), task("y", at(15, 0))), completed = null, now = at(12, 0))
+
+        assertEquals(listOf(DeskDayMark(at(8, 0), DeskMarkState.Done), DeskDayMark(at(15, 0), DeskMarkState.Open)), s.dayMarks)
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private fun eveningCase(now: Long) = summary(

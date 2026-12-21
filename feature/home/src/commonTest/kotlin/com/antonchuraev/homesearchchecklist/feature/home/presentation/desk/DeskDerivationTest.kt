@@ -460,6 +460,159 @@ class DeskDerivationTest {
         assertNull(data.fillName, "the default fill shows no fill name")
     }
 
+    // ── R6 tile data: overdue / next item / week counts / project totals ─────
+
+    private fun listTile(items: List<ChecklistFillItem>, kind: DeskTileKind): DeskTileData {
+        val view = build(
+            lists = listOf(list(5, "Groceries", items)),
+            placements = listOf(tile(3, kind, DeskTileSize.Square, binding = DeskTileBinding.Checklist(5))),
+            now = at(10, 0),
+        )
+        return assertIs<DeskTileContent.Ready>(view.tiles[3]).data
+    }
+
+    @Test
+    fun checklistTile_overdueItemsLeadAndAreCounted_otherOrderKept() {
+        val data = assertIs<DeskTileData.Checklist>(
+            listTile(
+                listOf(item("plain", null), item("today", at(15, 0)), item("old", at(9, 0) - DAY), item("older", at(9, 0) - 2 * DAY), item("last", null).withChecked(true, at(8, 0))),
+                DeskTileKind.Checklist,
+            ),
+        )
+
+        assertEquals(listOf("old", "older", "plain", "today"), data.uncheckedRows.map { it.text })
+        assertEquals(2, data.overdueCount, "earlier-day only; an earlier hour today is not overdue")
+    }
+
+    @Test
+    fun checklistTile_noOverdue_orderUntouched_overdueCountZero() {
+        val data = assertIs<DeskTileData.Checklist>(listTile(listOf(item("b", null), item("a", at(15, 0))), DeskTileKind.Checklist))
+
+        assertEquals(listOf("b", "a"), data.uncheckedRows.map { it.text })
+        assertEquals(0, data.overdueCount)
+    }
+
+    @Test
+    fun checklistTile_allChecked_isDoneWithNoRows() {
+        val data = assertIs<DeskTileData.Checklist>(
+            listTile(listOf(item("a", null).withChecked(true, at(8, 0)), item("b", null).withChecked(true, at(9, 0))), DeskTileKind.Checklist),
+        )
+
+        assertEquals(2, data.done)
+        assertEquals(2, data.total)
+        assertEquals(emptyList(), data.uncheckedRows)
+        assertEquals(0, data.overdueCount)
+    }
+
+    @Test
+    fun checklistTile_doneRows_latestFirst_unstampedAfterInListOrder_capped_foldersExcluded() {
+        val folder = ChecklistItem(text = "Dairy", type = ChecklistNodeType.FOLDER)
+        val stamped = (1..7).map { item("s$it", null).withChecked(true, at(1, 0) + it * 60_000L) }
+        val fill = ChecklistFill(
+            id = 50, checklistId = 5, name = "default", isDefault = true,
+            items = listOf(
+                ChecklistFillItem(text = "Dairy", checked = true, templateItemId = folder.id),
+                ChecklistFillItem(text = "legacy", checked = true),
+                item("open", null),
+            ) + stamped,
+        )
+        val view = build(
+            lists = listOf(DeskListData(Checklist(id = 5, name = "G", items = listOf(folder)), fill)),
+            placements = listOf(tile(3, DeskTileKind.Checklist, DeskTileSize.Square, binding = DeskTileBinding.Checklist(5))),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.Checklist>(assertIs<DeskTileContent.Ready>(view.tiles[3]).data)
+        assertEquals(listOf("s7", "s6", "s5", "s4", "s3", "s2"), data.doneRows.map { it.text }, "capped at 6, folder out")
+        assertEquals(8, data.done, "7 stamped + legacy; the folder mirror is not counted")
+
+        val few = assertIs<DeskTileData.Checklist>(
+            listTile(listOf(ChecklistFillItem(text = "legacy", checked = true), item("a", null).withChecked(true, at(8, 0)), item("o", null)), DeskTileKind.Checklist),
+        )
+        assertEquals(listOf("a", "legacy"), few.doneRows.map { it.text })
+        assertEquals(emptyList(), assertIs<DeskTileData.Checklist>(listTile(listOf(item("o", null)), DeskTileKind.Checklist)).doneRows)
+    }
+
+    @Test
+    fun progressTile_nextItemIsTheFirstUncheckedRow_overdueFirst_nullWhenNothingLeft() {
+        val withNext = assertIs<DeskTileData.Progress>(
+            listTile(listOf(item("milk", null), item("oil", at(9, 0) - DAY), item("eggs", null).withChecked(true, at(8, 0))), DeskTileKind.Progress),
+        )
+        assertEquals("oil", withNext.nextItemTitle)
+
+        val none = assertIs<DeskTileData.Progress>(listTile(listOf(item("eggs", null).withChecked(true, at(8, 0))), DeskTileKind.Progress))
+        assertNull(none.nextItemTitle)
+        assertNull(assertIs<DeskTileData.Progress>(listTile(emptyList(), DeskTileKind.Progress)).nextItemTitle)
+    }
+
+    @Test
+    fun weekAhead_fullCountPerDay_dotsStayCapped_nextBeyondWeekIsTheEarliestLaterDay() {
+        val sevenDays = at(9, 0) + 7 * DAY
+        val tile = weekAheadTile(
+            pending = listOf(
+                task("a", at(14, 0)), task("b", at(15, 0)), task("c", at(16, 0)), task("d", at(17, 0)), task("e", at(18, 0)),
+                task("far2", sevenDays + 3 * DAY), task("far1", sevenDays),
+                task("overdue", at(9, 0) - DAY),
+            ),
+            nowMillis = at(10, 0),
+            timeZone = ZONE,
+        )
+
+        assertEquals(3, tile.days[0].dots)
+        assertEquals(5, tile.days[0].count)
+        assertEquals(0, tile.days[1].count)
+        assertEquals(sevenDays / DAY, tile.nextBeyondWeekEpochDay, "day 7 is the first day outside the window; overdue is ignored")
+    }
+
+    @Test
+    fun weekAhead_emptyOrOnlyInsideTheWindow_hasNoNextBeyondWeek() {
+        assertNull(weekAheadTile(emptyList(), at(10, 0), ZONE).nextBeyondWeekEpochDay)
+        val inside = weekAheadTile(listOf(task("x", at(9, 0) + 6 * DAY)), at(10, 0), ZONE)
+        assertNull(inside.nextBeyondWeekEpochDay)
+        assertEquals(1, inside.days[6].count)
+    }
+
+    @Test
+    fun projectsTile_openTotalAndCompletedCountCoverAllProjects_notJustTop() {
+        val projects = (1L..8L).map { id -> list(id + 10, "P$id", List(id.toInt()) { item("i$it", null) }) }
+        val finished = list(30, "Done", listOf(item("x", null).withChecked(true, at(8, 0))))
+        val emptyProject = list(31, "Empty", emptyList())
+        val view = build(
+            lists = projects + finished + emptyProject,
+            placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Large)),
+            now = at(10, 0),
+        )
+
+        val data = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data)
+        assertEquals(10, data.projectCount)
+        assertEquals(6, data.top.size)
+        assertEquals(36, data.openTotal, "1+2+..+8, not the six shown")
+        assertEquals(1, data.completedCount, "an empty project is not 'completed'")
+    }
+
+    @Test
+    fun projectsTile_noProjects_isZeroes() {
+        val view = build(placements = listOf(tile(4, DeskTileKind.Projects, DeskTileSize.Large)), now = at(10, 0))
+
+        val data = assertIs<DeskTileData.Projects>(assertIs<DeskTileContent.Ready>(view.tiles[4]).data)
+        assertEquals(0, data.openTotal)
+        assertEquals(0, data.completedCount)
+    }
+
+    @Test
+    fun todayTile_carriesDayMarksAndLeftCount_ownedReminderItemIncluded() {
+        val view = build(
+            items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0)), item("old", at(9, 0) - DAY)),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+            now = at(10, 0),
+        )
+
+        val today = view.today()
+        assertEquals(3, today.leftCount)
+        assertEquals(listOf(DeskMarkState.Overdue, DeskMarkState.Open, DeskMarkState.Open), today.dayMarks.map { it.state })
+        assertEquals((view.headline as DeskHeadline.ItemsLeft).count, today.leftCount)
+    }
+
     @Test
     fun boundListDeleted_isSourceGone_neverRemoved() {
         val view = build(
@@ -811,6 +964,8 @@ class DeskDerivationTest {
         val base = ChecklistFillItem(text = text, checked = false)
         return if (dueAt != null) base.withReminderAt(dueAt) else base
     }
+
+    private fun task(text: String, dueAt: Long?) = DeskTask(item(text, dueAt), checklistId = 1L, listTitle = "L", fillId = 1L)
 
     private fun inbox(items: List<ChecklistFillItem>) = DeskListData(
         Checklist(id = 1, name = "Inbox (stored)", items = emptyList(), isInbox = true),
