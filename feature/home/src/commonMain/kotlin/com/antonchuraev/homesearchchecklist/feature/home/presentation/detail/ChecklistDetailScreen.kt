@@ -635,9 +635,17 @@ private fun ChecklistDetailContent(
     // swaps into the still-open-but-closing dock and flashes for the animation's duration (the "second
     // Back briefly opens the chat" artefact). Deferring the exit to the settle makes every collapse path
     // (Back AND grabber-drag) seamless: the chat frame only appears once the dock is already hidden at Peek.
+    //
+    // The FIRST run is not a collapse: the dock state is new at Peek while the ViewModel may still be in
+    // item-create (rotation). It must not wipe the draft (emulator QA, 2026-12-21): v2 has no dock, so the
+    // plate just stays open; the classic dock is back at Peek, so the mode is dismissed — the draft is
+    // kept and returns on the next "+".
+    var dockSettledBefore by remember { mutableStateOf(false) }
     LaunchedEffect(dockState.settledValue) {
-        if (dockState.settledValue == DockAnchor.Peek && state.itemCreateMode) {
-            onIntent(ChecklistDetailIntent.OnDockItemCreateClosed)
+        val entering = !dockSettledBefore
+        dockSettledBefore = true
+        if (!useInlineAddRow && dockState.settledValue == DockAnchor.Peek && state.itemCreateMode) {
+            onIntent(if (entering) ChecklistDetailIntent.OnItemCreateDismissed else ChecklistDetailIntent.OnDockItemCreateClosed)
         }
     }
     // Auto-collapse on any route change (App bumps the signal). animateTo needs anchors → NaN-guard.

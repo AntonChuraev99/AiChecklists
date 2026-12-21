@@ -204,9 +204,12 @@ private fun StillTile(kind: DeskTileKind, size: DeskTileSize, content: DeskTileC
     }
 }
 
-/** Takes no press for itself (the sample's own tap is its parent's), so nothing under it gets one. */
+/**
+ * Takes no press for itself (the sample's own tap is its parent's), so nothing under it gets one. It consumes
+ * nothing: a drag that starts on it still scrolls the sheet.
+ */
 @Composable
-private fun BoxScope.InertCover() = Box(Modifier.matchParentSize().pointerInput(Unit) {})
+internal fun BoxScope.InertCover() = Box(Modifier.matchParentSize().pointerInput(Unit) {})
 
 @Composable
 private fun GalleryDetails(

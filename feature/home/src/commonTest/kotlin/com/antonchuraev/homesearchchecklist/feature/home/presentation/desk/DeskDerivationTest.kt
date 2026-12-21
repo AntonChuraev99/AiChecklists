@@ -246,6 +246,46 @@ class DeskDerivationTest {
         )
     }
 
+    /**
+     * Emulator QA 2026-12-21, font scale 1.3: Projects, stored Square, paired with the brief's Square and took
+     * half a row on the desk, but Edit Home paired the user's Squares alone and drew it full width.
+     */
+    @Test
+    fun editMode_squarePairedWithTheBriefsSquare_keepsItsDeskSize() {
+        val placements = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
+            tile(10, DeskTileKind.Projects, DeskTileSize.Square, order = 3),
+            tile(11, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 4),
+        )
+
+        val desk = build(placements = placements, now = at(10, 0), density = DeskDensity.Large)
+        val editing = build(placements = placements, now = at(10, 0), density = DeskDensity.Large, editing = true)
+
+        assertEquals(DeskTileSize.Square, desk.pack.renderSizes()[10L], "on the desk")
+        assertEquals(desk.pack.renderSizes(), editing.pack.renderSizes(), "Edit Home draws every tile at its desk size")
+        assertEquals(placements, editing.pack.tiles.map { it.placement }, "the stored placements stay")
+        val briefBottom = editing.pack.tiles.filter { it.placement.briefSlot != null }.maxOf { it.cells.row + it.cells.rows }
+        assertEquals(DeskCellRect(0, briefBottom, 2, 2), editing.pack.cellsOf(10), "still packed under the brief")
+    }
+
+    /** A collapsed Next reminder is not on the desk, so no Square pairs with it in Edit Home either. */
+    @Test
+    fun editMode_collapsedReminderIsNotAPairForTheUsersSquare() {
+        val placements = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Wide, brief = 0),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
+            tile(10, DeskTileKind.Projects, DeskTileSize.Square, order = 3),
+        )
+        val items = listOf(item("own", tomorrowAt(9, 0)))
+
+        val desk = build(items = items, placements = placements, now = at(21, 0), density = DeskDensity.Large)
+        val editing = build(items = items, placements = placements, now = at(21, 0), density = DeskDensity.Large, editing = true)
+
+        assertEquals(mapOf(1L to DeskTileSize.Wide, 10L to DeskTileSize.Large), desk.pack.renderSizes())
+        assertEquals(desk.pack.renderSizes(), editing.pack.renderSizes())
+    }
+
     @Test
     fun withoutAReminderTile_theTodayRowsKeepTheReminderItem() {
         val view = build(
@@ -960,12 +1000,13 @@ class DeskDerivationTest {
         completed: List<DeskTask> = emptyList(),
         firstTickDone: Boolean = true,
         editing: Boolean = false,
+        density: DeskDensity = DeskDensity.Regular,
     ) = buildDeskView(
         DeskViewInput(
             placements = placements,
             briefEnabled = briefEnabled,
             pullSettled = pullSettled,
-            density = DeskDensity.Regular,
+            density = density,
             lists = lists,
             completed = completed,
             boundFills = emptyMap(),
@@ -977,6 +1018,8 @@ class DeskDerivationTest {
             editing = editing,
         ),
     )
+
+    private fun DeskPackResult.renderSizes() = tiles.associate { it.placement.id to it.renderSize }
 
     private fun DeskPackResult.cellsOf(id: Long) = tiles.first { it.placement.id == id }.cells
 

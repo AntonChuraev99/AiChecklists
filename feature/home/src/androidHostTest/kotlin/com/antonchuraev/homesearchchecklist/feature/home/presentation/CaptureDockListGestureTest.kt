@@ -254,6 +254,36 @@ class CaptureDockListGestureTest {
         )
     }
 
+    // ── Rotation: the ViewModel outlives the composition, the draft must too ────────────────────
+
+    /** Emulator QA, 2026-12-21: rotating with a typed task closed the plate and wiped the text. */
+    @Test
+    fun detail_enteringWithThePlateOpen_keepsItOpen() {
+        assertEquals("the plate must stay as the ViewModel has it", emptyList<ChecklistDetailIntent>(), closingIntentsOnEntry(useInlineAddRow = true))
+    }
+
+    /** The classic dock comes back at Peek: the mode ends, but its draft waits for the next "+". */
+    @Test
+    fun detailClassic_enteringInItemCreate_dismissesWithoutDroppingTheDraft() {
+        assertEquals(listOf<ChecklistDetailIntent>(ChecklistDetailIntent.OnItemCreateDismissed), closingIntentsOnEntry(useInlineAddRow = false))
+    }
+
+    private fun closingIntentsOnEntry(useInlineAddRow: Boolean): List<ChecklistDetailIntent> {
+        val intents = mutableListOf<ChecklistDetailIntent>()
+        composeTestRule.setContent {
+            AppTheme {
+                ChecklistDetailContent(
+                    state = detailState().copy(itemCreateMode = true, pendingItemInput = "Buy oat milk"),
+                    onIntent = { intents += it },
+                    useInlineAddRow = useInlineAddRow,
+                    weeklyTodayWeekday = 3,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        return intents.filter { it is ChecklistDetailIntent.OnDockItemCreateClosed || it is ChecklistDetailIntent.OnItemCreateDismissed }
+    }
+
     // ── Defect 3: with the keyboard up, the list scrolls past its end ───────────────────────────
     //
     // Emulator QA 2026-12-10 (desk-qa6 `i-4end` / `d-4end`): dock open over a docked Gboard, list

@@ -368,13 +368,24 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
  * grid (DESIGN_SPEC §5.2), so the user's tiles are packed ON THEIR OWN and placed under the brief's
  * rows — packed together, a Small would fill the hole beside a brief tile and show up in the right
  * column with an empty cell on its left (emulator frame 04a). The ghost belongs to the user grid.
+ *
+ * Only the POSITIONS are separate: every tile keeps the size the resting desk renders it at. The density
+ * rules read the whole visible list, so a user's Square paired with the brief's Square stays a Square
+ * here too (emulator QA 2026-12-21); its free half of the row is a hole, as at Regular.
  */
 private fun packDesk(placements: List<DeskPlacement>, input: DeskViewInput): DeskPackResult {
     if (!input.editing) return input.packer.pack(DeskPackInput(placements, input.density, input.ghost))
-    val brief = input.packer.pack(DeskPackInput(placements.filter { it.briefSlot != null }, input.density))
+    val sizeOf = input.packer.pack(DeskPackInput(placements, input.density)).tiles.associate { it.placement to it.renderSize }
+    // Regular draws sizes as given, so the ones already settled above are not promoted a second time.
+    fun packSettled(part: List<DeskPlacement>, ghost: DeskGhost? = null): DeskPackResult {
+        val stored = part.associateBy { it.copy(size = sizeOf.getValue(it)) }
+        val packed = input.packer.pack(DeskPackInput(stored.keys.toList(), DeskDensity.Regular, ghost))
+        return packed.copy(tiles = packed.tiles.map { it.copy(placement = stored.getValue(it.placement)) })
+    }
+    val brief = packSettled(placements.filter { it.briefSlot != null })
     val offset = brief.rowCount
     val ghost = input.ghost?.let { g -> g.copy(cells = g.cells.copy(row = g.cells.row - offset)) }?.takeIf { it.cells.row >= 0 }
-    val users = input.packer.pack(DeskPackInput(placements.filter { it.briefSlot == null }, input.density, ghost))
+    val users = packSettled(placements.filter { it.briefSlot == null }, ghost)
     fun DeskCellRect.down() = copy(row = row + offset)
     return DeskPackResult(
         tiles = brief.tiles + users.tiles.map { it.copy(cells = it.cells.down()) },

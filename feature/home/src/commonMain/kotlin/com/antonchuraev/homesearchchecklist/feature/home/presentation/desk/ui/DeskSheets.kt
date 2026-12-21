@@ -27,9 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -97,19 +94,8 @@ internal fun DeskTilePreviewWell(
                     modifier = Modifier.requiredSize(tileW, tileH),
                 )
                 }
-                // A picture of the tile, not a second live tile: every touch stops here.
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clearAndSetSemantics {}
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                                }
-                            }
-                        },
-                )
+                // A picture of the tile, not a second live tile: no touch reaches it.
+                InertCover()
             }
         }
     }

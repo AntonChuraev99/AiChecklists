@@ -804,6 +804,7 @@ private fun ResizeHandleTarget(packed: DeskPackedTile, unitPx: Float, gutterPx: 
     Box(
         Modifier
             .size(48.dp)
+            .excludeFromSystemGestures()
             .testTag("${deskTileTag(placement.kind, placement.id)}_resize")
             .semantics {
                 contentDescription = label
