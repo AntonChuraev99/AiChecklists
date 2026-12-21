@@ -71,7 +71,7 @@ internal fun DeskWeekTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                     val side = (maxWidth * 0.345f).coerceAtMost(132.dp)
                     Row(Modifier.fillMaxSize().padding(start = 16.dp, end = if (editing) 44.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(if (free) Modifier.weight(1f) else Modifier.width(side)) {
-                            DeskQuietHeader(DeskTileIcons.Week, stringResource(Res.string.desk_tile_week), colors = Colors)
+                            DeskQuietHeader(DeskTileIcons.Week, stringResource(Res.string.desk_tile_week), colors = Colors, underMenu = false)
                             if (free) DeskWordPhrase(phrase, 25f, maxLines = 2, Modifier.padding(top = 2.dp)) else DeskPhrase(phrase, 25f, Modifier.padding(top = 2.dp))
                             if (!free) DeskShrinkText(next ?: stringResource(Res.string.desk_week_this), 13.5.sp, Colors.soft)
                         }

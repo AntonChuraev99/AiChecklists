@@ -47,6 +47,31 @@ class DeskFitRowsShrinkTest {
         composeRule.waitForIdle()
     }
 
+    /**
+     * Emulator crash, 2026-12-21: an overdue task ticked on the launcher widget leaves `pending` for `done`,
+     * so the panel's row COUNT stays 2 while its open rows drop to one. The one-line form exists for open
+     * rows only, and its slot for the old second one was recomposed: "Index 1 out of bounds for length 1".
+     */
+    @Test
+    fun todayTileSurvivesARowMovingFromOpenToDone() {
+        val state = mutableStateOf<DeskScreenState>(DeskFixtures.overdue())
+        val content = state.value as DeskScreenState.Content
+        val today = ((content.tiles.getValue(DeskFixtures.TodayId) as DeskTileContent.Ready).data as DeskTileData.Today).copy(overflowCount = 0)
+        fun put(data: DeskTileData.Today) = content.copy(tiles = content.tiles + (DeskFixtures.TodayId to DeskTileContent.Ready(data)))
+        state.value = put(today)
+        render(state)
+        val (ticked, open) = today.rows.map { it.task }
+        composeRule.onAllNodesWithTag("desk_today_row_${open.item.id}_check").assertCountEquals(1)
+
+        state.value = put(
+            today.copy(done = 2, rows = today.rows.drop(1), doneToday = listOf(ticked), leftCount = 1, overdueCount = 1),
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag("desk_today_row_${open.item.id}_check").assertCountEquals(1)
+        composeRule.onAllNodesWithTag("desk_today_row_${ticked.item.id}_check").assertCountEquals(1)
+    }
+
     private fun render(state: androidx.compose.runtime.MutableState<DeskScreenState>) {
         RuntimeEnvironment.setQualifiers("w412dp-h2400dp-port-xhdpi")
         ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->

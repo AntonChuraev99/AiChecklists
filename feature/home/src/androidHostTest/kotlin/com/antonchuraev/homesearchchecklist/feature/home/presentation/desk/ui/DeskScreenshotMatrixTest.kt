@@ -275,6 +275,8 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
             "device" -> Triple(f.device(density), none, null)
             "deviceAdded" -> Triple(f.device(density, added = true), none, null)
             "deviceEditDrag" -> Triple(f.deviceEditing(density), none.copy(draggingTileId = f.ProjectsId), null)
+            "deviceEdit" -> Triple(f.deviceEditing(density), none, null)
+            "deviceEditWeek" -> Triple(f.deviceEditing(density).let { s -> s.copy(editMode = s.editMode?.copy(selectedTileId = f.WeekId)) }, none, null)
             else -> error("unknown state $name")
         }
     }
@@ -420,6 +422,11 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                 f("active", 360, 800, 1.3f, plate = true),
                 f("active", 412, 915, 1.5f, plate = true),
                 f("active", 360, 800, 1.3f, lang = "ru", plate = true),
+                // Edit Home at the owner's scale: every name whole beside the ⋮, and a tapped tile's handle.
+                Frame(++n, "deviceEdit", 375, 843, 1.3f, dpi = "460dpi", insets = true),
+                Frame(++n, "deviceEditWeek", 375, 843, 1.3f, lang = "ru", dpi = "460dpi", insets = true),
+                f("deviceEditWeek", 360, 800, 1.3f),
+                f("liveEdit", 412, 2200, 1.3f, lang = "ru"),
             )
         }
     }

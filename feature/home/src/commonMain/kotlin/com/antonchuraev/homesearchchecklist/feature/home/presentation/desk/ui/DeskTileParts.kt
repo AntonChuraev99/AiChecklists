@@ -208,7 +208,8 @@ internal fun DeskCaption(text: String, colors: AppTileColors, modifier: Modifier
 
 /**
  * The quiet label over a tile's phrase: an 18dp line icon and the tile's name in the soft tone. The icon
- * yields first when the name does not fit beside it. In Edit Home the end is left free for the ⋮.
+ * yields first when the name does not fit beside it. In Edit Home the end is left free for the ⋮, unless
+ * the header stands in a column of its own that the ⋮ does not reach ([underMenu] = false).
  */
 @Composable
 internal fun DeskQuietHeader(
@@ -217,6 +218,7 @@ internal fun DeskQuietHeader(
     modifier: Modifier = Modifier,
     colors: AppTileColors = AppTilePalette.Graphite,
     titleMaxLines: Int = 1,
+    underMenu: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val editing = LocalDeskTileEditing.current
@@ -226,7 +228,7 @@ internal fun DeskQuietHeader(
             DeskWordSafeText(title, deskText(14.sp), titleMaxLines, Modifier.layoutId(HeaderTitle), colors.soft)
             if (trailing != null && !editing) Box(Modifier.layoutId(HeaderTrailing)) { trailing() }
         },
-        modifier = modifier.fillMaxWidth().padding(end = if (editing) 32.dp else 0.dp),
+        modifier = modifier.fillMaxWidth().padding(end = if (editing && underMenu) 32.dp else 0.dp),
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -821,6 +823,10 @@ internal fun DeskFitRows(
     // layout measures again and drops it. A slot therefore renders only while its index is in range,
     // read from state so the stale slot sees the new count (LazyLayout guards its item slots the same way).
     val liveCount = rememberUpdatedState(count)
+    // The one-line form exists for the required rows only, and their number can drop while [count] stays: a
+    // task ticked elsewhere moves from Today's open rows to its struck ones (emulator crash, 2026-12-21).
+    val required = (count - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
+    val liveRequired = rememberUpdatedState(required)
     // Under animateBounds (Edit Home resize) the tile is measured twice a frame: the lookahead pass at
     // its target size, the approach pass at the animated one. Which rows show is decided ONCE, in the
     // lookahead pass, and the approach pass lays out that same set: a row the target leaves out was never
@@ -845,9 +851,8 @@ internal fun DeskFitRows(
         // copies of a row (its full and its one-line form) would put its test tag and its a11y node in the
         // tree twice; an unplaced node still sits in the semantics tree.
         val compactContent: (@Composable (Int) -> Unit)? = compactRow?.let { compose ->
-            { i -> compose(i) }
+            { i -> if (i < liveRequired.value) compose(i) }
         }
-        val required = (count - optionalTail.coerceAtLeast(0)).coerceAtLeast(0)
         val probes = (0 until count).map { i ->
             subcompose(FitProbeSlot(i)) { if (i < liveCount.value) Box(Modifier.clearAndSetSemantics {}) { row(i) } }
         }
@@ -856,7 +861,7 @@ internal fun DeskFitRows(
         val heights = probes.map { slot -> slot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0 }
         val compactProbes = compactContent?.let { compose ->
             (0 until required).map { i ->
-                subcompose(FitCompactProbeSlot(i)) { if (i < liveCount.value) Box(Modifier.clearAndSetSemantics {}) { compose(i) } }
+                subcompose(FitCompactProbeSlot(i)) { if (i < liveRequired.value) Box(Modifier.clearAndSetSemantics {}) { compose(i) } }
             }
         }
         val compactHeights = compactProbes?.map { slot -> slot.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0 }

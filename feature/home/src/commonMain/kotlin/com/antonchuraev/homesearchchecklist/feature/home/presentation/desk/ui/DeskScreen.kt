@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,8 +67,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -604,6 +607,7 @@ private fun DeskBody(
             // The selection / reveal ring traces the tile's own R4 corner.
             val shape = placement.kind.shape()
             val canMove = placement.briefSlot == null
+            val toggleSelected = { onIntent(DeskIntent.SelectTile(if (editMode?.selectedTileId == id) null else id)) }
             val a11yActions = tileCustomActions(packed, state, onIntent, env.actions, onExport = {
                 onLocalChange(local.copy(exportTileId = id, exportSize = placement.size))
             })
@@ -635,7 +639,16 @@ private fun DeskBody(
                         },
                     )
                     .testTag(deskTileTag(placement.kind, id))
-                    .semantics { customActions = a11yActions }
+                    .semantics(mergeDescendants = editing) {
+                        customActions = a11yActions
+                        if (editing) {
+                            role = Role.Button
+                            onClick {
+                                toggleSelected()
+                                true
+                            }
+                        }
+                    }
                     .longPressSwallowsInnerClick()
                     .pointerInput(id, canMove) {
                         val slop = 8.dp.toPx()
@@ -679,19 +692,17 @@ private fun DeskBody(
                                 onDragOffset(Offset.Zero)
                             },
                         )
-                    }
-                    .then(
-                        if (editing) {
-                            Modifier.clickable(role = Role.Button) { onIntent(DeskIntent.SelectTile(if (editMode?.selectedTileId == id) null else id)) }
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    },
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalDeskTileEditing provides editing) {
                     DeskTile(packed, rememberSettled(state.tiles[id]), env, Modifier.fillMaxSize())
                 }
                 if (editing) {
+                    // Over the tile, not around it: a disabled `clickable` still consumes the press, so every
+                    // button and row the tile draws kept the tap from its container and the tile was never
+                    // selected — no resize handle (emulator QA, 2026-12-21). The container carries the
+                    // semantics; its long press and drag see the same press as this child's ancestor.
+                    Box(Modifier.matchParentSize().clip(shape).clearAndSetSemantics {}.clickable(onClick = toggleSelected))
                     // Names the tile ("Grocery List widget options"): a column of identical "Widget
                     // options" buttons gave a screen-reader user no way to tell them apart.
                     val tileName = state.tiles[id].titleOr(placement.kind.label())
@@ -793,6 +804,7 @@ private fun ResizeHandleTarget(packed: DeskPackedTile, unitPx: Float, gutterPx: 
     Box(
         Modifier
             .size(48.dp)
+            .testTag("${deskTileTag(placement.kind, placement.id)}_resize")
             .semantics {
                 contentDescription = label
                 role = Role.Button
