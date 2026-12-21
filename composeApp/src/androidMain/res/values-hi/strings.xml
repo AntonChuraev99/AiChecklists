@@ -40,6 +40,7 @@
     <string name="desk_widget_free_day">खाली दिन</string>
     <string name="desk_widget_all_done">सभी %1$d पूरे</string>
     <string name="desk_widget_nothing_coming">कुछ आने वाला नहीं</string>
+    <string name="desk_widget_nothing_short">अभी कुछ नहीं</string>
     <string name="desk_widget_missed">छूट गया</string>
     <string name="desk_widget_repeat_daily">↻ रोज़</string>
     <string name="desk_widget_repeat_weekly">↻ हर हफ़्ते</string>
@@ -48,9 +49,11 @@
     <string name="desk_widget_config_save_failed">विजेट सेव नहीं हो सका। इसे फिर से जोड़ें।</string>
     <string name="desk_widget_no_projects">अभी कोई प्रोजेक्ट नहीं</string>
     <string name="desk_widget_new_checklist_from">नई चेकलिस्ट इससे</string>
+    <string name="desk_widget_new_list">नई सूची</string>
     <string name="desk_widget_removed">Gisti से हटा दिया गया</string>
     <string name="desk_widget_choose_another">दूसरी चुनें</string>
     <string name="desk_widget_choose_list">सूची चुनें</string>
+    <string name="desk_widget_choose">चुनें</string>
     <string name="desk_widget_phrase_left">%1$d बाकी</string>
     <string name="desk_widget_phrase_open">%1$d खुले</string>
     <string name="desk_widget_word_today">आज</string>

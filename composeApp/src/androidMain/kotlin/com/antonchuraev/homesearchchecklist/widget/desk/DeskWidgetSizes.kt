@@ -43,13 +43,19 @@ fun deskWidgetWidth(widthDp: Float): DeskWidgetWidth = DeskWidgetWidth.entries.l
 const val DESK_PAIR_MIN_DP = 124f
 
 /**
+ * No letters on a widget are smaller than a launcher's icon captions, whatever the font setting: a word that does
+ * not fit at this size takes a second line, gives way to a shorter one or goes; the pictures give way before it.
+ */
+const val MIN_READABLE_SP = 11f
+
+/**
  * The sizes a desk widget is composed at; the launcher shows the largest one that fits. `RemoteViews` takes
  * 16 at most. Three columns by one line or by four rows fall back to a neighbour, which stretches well.
  */
 val DESK_WIDGET_SIZES: Set<DpSize> = buildSet {
-    listOf(40, 72, 110, 170, 250, 360).forEach { add(DpSize(110.dp, it.dp)) }
-    // Two columns by one line as phones really give it (126 to 157dp): room for the words and a thing beside them.
-    add(DpSize(DESK_PAIR_MIN_DP.dp, 72.dp))
+    listOf(40, 72, 110).forEach { add(DpSize(110.dp, it.dp)) }
+    // Two columns as phones really give them (126 to 157dp): room for the words and a thing beside them.
+    listOf(72, 170, 250, 360).forEach { add(DpSize(DESK_PAIR_MIN_DP.dp, it.dp)) }
     listOf(72, 170, 250).forEach { add(DpSize(180.dp, it.dp)) }
     listOf(40, 72, 110, 170, 250, 360).forEach { add(DpSize(250.dp, it.dp)) }
 }

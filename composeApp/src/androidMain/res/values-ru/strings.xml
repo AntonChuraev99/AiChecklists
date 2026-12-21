@@ -40,6 +40,7 @@
     <string name="desk_widget_free_day">Свободный день</string>
     <string name="desk_widget_all_done">Все %1$d готовы</string>
     <string name="desk_widget_nothing_coming">Ничего не запланировано</string>
+    <string name="desk_widget_nothing_short">Пока пусто</string>
     <string name="desk_widget_missed">Пропущено</string>
     <string name="desk_widget_repeat_daily">↻ Каждый день</string>
     <string name="desk_widget_repeat_weekly">↻ Каждую неделю</string>
@@ -48,9 +49,11 @@
     <string name="desk_widget_config_save_failed">Не удалось сохранить виджет. Добавьте его ещё раз.</string>
     <string name="desk_widget_no_projects">Проектов пока нет</string>
     <string name="desk_widget_new_checklist_from">Новый чек-лист из</string>
+    <string name="desk_widget_new_list">Новый список</string>
     <string name="desk_widget_removed">Удалено из Gisti</string>
     <string name="desk_widget_choose_another">Выбрать другой</string>
     <string name="desk_widget_choose_list">Выберите список</string>
+    <string name="desk_widget_choose">Выбрать</string>
     <string name="desk_widget_phrase_left">Ещё %1$d</string>
     <string name="desk_widget_phrase_open">%1$d открыто</string>
     <string name="desk_widget_word_today">сегодня</string>

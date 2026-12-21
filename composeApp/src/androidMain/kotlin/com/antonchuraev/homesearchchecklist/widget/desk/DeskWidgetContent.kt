@@ -138,7 +138,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             if (late) overdueLabel(context, it, now, zone) else timeLabel(context, it)
         }
         val meta = if (narrow) time ?: task.listTitle else listOfNotNull(time, task.listTitle).joinToString(" · ")
-        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, meta.takeIf { late && narrow }?.let { frame.lateDateSp(it, large) })
+        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, time?.takeIf { narrow }?.let { frame.rowDateSp(it, large) })
     }
     val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
     val open = openDestination(context, DeskWidgetIntents.Destination.Today)
@@ -160,7 +160,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
                     Phrase(frame, phrase, textWidth, 23f)
                     when {
-                        chip != null -> AlertChip(chip, frame.phraseSp(chip, textWidth - 16f, 12f, minSp = 8f))
+                        chip != null -> frame.chip(chip, textWidth)?.let { AlertChip(it) }
                         else -> {
                             val title = model.next?.item?.text ?: day.orEmpty()
                             val timed = nextTime?.takeIf { !narrow }?.let { "$it · $title" }?.takeIf { frame.fits(it, 13.5f, textWidth) }
@@ -195,7 +195,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             val left = frame.heightDp - 15f - rowHeight - frame.line(24f) - chipDp
             val withArc = tall && !tomorrow && left >= 34f
             when {
-                chip != null -> if (left >= -3f) Box(modifier = head) { AlertChip(chip, frame.phraseSp(chip, inner - 30f, 12f, minSp = 8f)) }
+                chip != null -> if (left >= -3f) frame.chip(chip, inner - 14f)?.let { Box(modifier = head) { AlertChip(it) } }
                 day != null && !withArc && left >= frame.line(12.5f) -> Label(day, 12.5f, colors.soft, head)
             }
             if (withArc) {
@@ -219,7 +219,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
                 val head = GlanceModifier.padding(horizontal = 6.dp)
                 Phrase(frame, phrase, frame.widthDp - 28f, 26f, head)
                 if (chip != null) {
-                    Box(modifier = head.height(arcDp.dp)) { AlertChip(chip, frame.phraseSp(chip, frame.widthDp - 44f, 12f, minSp = 8f)) }
+                    Box(modifier = head.height(arcDp.dp)) { frame.chip(chip, frame.widthDp - 28f)?.let { AlertChip(it) } }
                 } else {
                     arc(frame.widthDp - 24f, 42f, GlanceModifier.fillMaxWidth().height(48.dp).padding(bottom = 6.dp))
                 }
@@ -249,13 +249,13 @@ private fun TodayHeader(
     arc: @Composable (Float, Float, GlanceModifier) -> Unit,
 ) {
     val inner = frame.widthDp - 28f
-    fun besidePhrase(room: Float, maxSp: Float) = room - boldTextWidth(phrase, frame.phraseSp(phrase, room, maxSp)) * frame.fontScale - 22f
+    fun besidePhrase(room: Float, maxSp: Float) = room - boldTextWidth(phrase, frame.phraseSp(phrase, room, maxSp)) * frame.fontScale - 18f
     // The phrase gives up its large letters before "2 overdue" goes missing.
     val phraseMax = listOf(frame.sp(26f, 30f), 26f, 22f).let { sizes ->
-        sizes.firstOrNull { chip == null || frame.fits(chip, 9.5f, besidePhrase(inner - 8f, it)) } ?: sizes.last()
+        sizes.firstOrNull { chip == null || frame.fits(chip, MIN_READABLE_SP, besidePhrase(inner - 8f, it)) } ?: sizes.last()
     }
     // No room for both in letters one can read: what is overdue is said, as on Home, and the rows show the rest.
-    if (chip != null && !frame.fits(chip, 9.5f, besidePhrase(inner - 8f, phraseMax))) {
+    if (chip != null && !frame.fits(chip, MIN_READABLE_SP, besidePhrase(inner - 8f, phraseMax))) {
         TodayHeader(frame, colors, chip, day = null, chip = null, arc)
         return
     }
@@ -276,11 +276,11 @@ private fun TodayHeader(
         Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
             // A word that does not fit whole is dropped, not cut.
-            val chipSp = chip?.let { frame.phraseSp(it, rest - 16f, 11.5f, minSp = 7f) }
+            val beside = chip?.let { frame.chip(it, rest) }
             when {
-                chip != null && chipSp != null && frame.fits(chip, chipSp, rest - 15f) -> {
+                beside != null -> {
                     Spacer(GlanceModifier.width(6.dp))
-                    AlertChip(chip, chipSp)
+                    AlertChip(beside)
                 }
                 day != null && chip == null && frame.fits(day, frame.sp(12.5f, 15.5f), rest) -> Label(day, frame.sp(12.5f, 15.5f), colors.soft, GlanceModifier.padding(start = 5.dp, top = 5.dp))
             }
@@ -326,7 +326,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
     val open = openChecklist(next.task.checklistId)
     val done = toggleAction(context, next.task, DeskTileKind.NextReminder)
     val whenLine: @Composable (Float, Float) -> Unit = { sp, width ->
-        if (next.missed) AlertChip(missed, frame.phraseSp(missed, width - 16f, sp - 1f)) else Label(day, frame.phraseSp(day, width, sp), colors.soft)
+        if (next.missed) AlertChip(missed, frame.phraseSp(missed, width - 12f, sp - 1f)) else Label(day, frame.phraseSp(day, width, sp), colors.soft)
     }
     // Low sizes have no line for it, and a time without its day would lie.
     val notToday = if (next.missed) missed else day.takeIf { !dueToday }
@@ -341,7 +341,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
         ) {
             // The name first: "Missed" stands here only beside a whole one.
             val room = frame.widthDp - 86f - frame.phraseWidth(time, 18f) - frame.phraseWidth(title, 13.5f)
-            if (next.missed && frame.fits(missed, 10f, room - 16f)) AlertChip(missed, 10f)
+            if (next.missed && frame.fits(missed, MIN_READABLE_SP, room - 12f)) AlertChip(missed, MIN_READABLE_SP)
             if (dueToday) {
                 Spacer(GlanceModifier.width(8.dp))
                 DoneButton(colors, title, done, 34.dp)
@@ -349,25 +349,27 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
         }
 
         // Two columns: the name over the time, and beside the time the button, or the dial on another day.
-        frame.height == DeskWidgetHeight.Low && narrow && frame.widthDp >= DESK_PAIR_MIN_DP -> Field(colors, open, horizontal = 13.dp, top = 2.dp, centered = true) {
-            val beside = frame.widthDp - 26f - 54f
+        frame.height == DeskWidgetHeight.Low && narrow && frame.widthDp >= DESK_PAIR_MIN_DP -> Field(colors, open, horizontal = 9.dp, top = 2.dp, centered = true) {
+            val broken = breakable(time)
+            val date = if (dueDay == today + 1) day else shortDateLabel(context, next.dueAtMillis)
+            // The dial gives way to the time and its day.
+            val dialDp = listOf(46f, 40f, 34f).firstOrNull { d -> listOf(time, date).all { frame.fits(it, MIN_READABLE_SP, frame.widthDp - 24f - d) } } ?: 28f
+            val beside = frame.widthDp - 24f - if (dueToday) 48f else dialDp
             val titleSp = listOf(13f, 12f).firstOrNull { frame.line(it) <= frame.heightDp - 52f } ?: 11f
             Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth())
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = GlanceModifier.defaultWeight().padding(end = 6.dp)) {
-                    val broken = breakable(time)
                     when {
                         // No room for the word: the time stands in its colour, as an overdue date does.
-                        next.missed -> AlertChip(broken, frame.wrapSp(broken, beside - 16f, 13f, lines = 2), maxLines = 2, spoken = "$missed, $time")
+                        next.missed -> AlertChip(broken, frame.wrapSp(broken, beside - 12f, 13f, lines = 2), maxLines = 2, spoken = "$missed, $time")
                         dueToday -> Label(broken, frame.wrapSp(broken, beside, if (' ' in broken) 15f else 20f, lines = 2), AppTilePalette.Ink, weight = FontWeight.Bold, maxLines = 2)
                         else -> {
-                            val date = if (dueDay == today + 1) day else shortDateLabel(context, next.dueAtMillis)
                             Phrase(frame, time, beside, 17f)
-                            Label(date, frame.phraseSp(date, beside, 12f, minSp = 8f), colors.soft)
+                            Label(date, frame.phraseSp(date, beside, 12f), colors.soft)
                         }
                     }
                 }
-                if (dueToday) DoneButton(colors, title, done, 48.dp) else clock(46f)
+                if (dueToday) DoneButton(colors, title, done, 48.dp) else clock(dialDp)
             }
         }
 
@@ -376,27 +378,26 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
             // Beside the time: "Missed", or the day when it is not today. A time without its day would lie.
             fun besideSp(width: Float): Float? {
                 val word = notToday ?: return null
-                val room = width - frame.phraseWidth(time, 23f) - if (next.missed) 23f else 7f
-                return frame.phraseSp(word, room, 12f, minSp = 8f).takeIf { frame.fits(word, it, room + 0.5f) }
+                return frame.fitSp(word, width - frame.phraseWidth(time, 23f) - if (next.missed) 19f else 7f, 12f)
             }
             // The name and the word are worth more than the dial.
-            val withDial = !narrow && frame.fits(title, 13f, inner - 56f) && (notToday == null || (besideSp(inner - 56f) ?: 0f) >= 9.5f)
+            val withDial = !narrow && frame.fits(title, 13f, inner - 56f) && (notToday == null || besideSp(inner - 56f) != null)
             val textWidth = inner - if (withDial) 56f else 0f
             val beside = besideSp(textWidth)
             // Two columns have no room beside the time: the word goes under it, in smaller lines.
-            val under = notToday != null && beside == null && frame.line(11.5f) + frame.phraseLine(17f) + frame.line(9.5f) + 2f <= frame.heightDp - 6f
+            val under = notToday != null && beside == null && frame.line(MIN_READABLE_SP) * 2 + frame.phraseLine(15.5f) + 2f <= frame.heightDp - 4f
             val word: @Composable (String, Float) -> Unit = { text, sp -> if (next.missed) AlertChip(text, sp) else Label(text, sp, colors.soft) }
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = GlanceModifier.defaultWeight()) {
-                    Label(title, if (under) 11.5f else 13f, colors.soft)
+                    Label(title, if (under) MIN_READABLE_SP else 13f, colors.soft)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Phrase(frame, time, textWidth, if (under) 17f else 23f)
+                        Phrase(frame, time, textWidth, if (under) 15.5f else 23f)
                         if (notToday != null && beside != null) {
                             Spacer(GlanceModifier.width(6.dp))
                             word(notToday, beside)
                         }
                     }
-                    if (notToday != null && under) word(notToday, frame.phraseSp(notToday, textWidth - 16f, 9.5f, minSp = 8f))
+                    if (notToday != null && under) word(notToday, MIN_READABLE_SP)
                 }
                 if (withDial) clock(48f)
                 if (!narrow && dueToday) {
@@ -406,21 +407,21 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
             }
         }
 
-        frame.height == DeskWidgetHeight.Short && narrow && dueToday -> Field(colors, open, horizontal = 12.dp, top = 6.dp) {
+        frame.height == DeskWidgetHeight.Short && narrow && dueToday -> Field(colors, open, horizontal = 8.dp, top = 6.dp) {
             // The name, the time and the button; what stands beside the button has to fit there whole.
-            val inner = frame.widthDp - 24f
+            val inner = frame.widthDp - 16f
             val (titleSp, timeSp) = listOf(13f to 22f, 12f to 19f).firstOrNull { (t, p) -> frame.line(t) + frame.phraseLine(p) <= frame.heightDp - 60f } ?: (11.5f to 17f)
             Label(title, titleSp, AppTilePalette.Ink)
             // "Missed" takes the line of the time, which then stands beside the button.
-            if (next.missed) AlertChip(missed, frame.phraseSp(missed, inner - 16f, 12f, minSp = 8f)) else Phrase(frame, time, inner, timeSp)
+            if (next.missed) AlertChip(missed, frame.phraseSp(missed, inner - 12f, 12f)) else Phrase(frame, time, inner, timeSp)
             Spacer(GlanceModifier.defaultWeight())
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val beside = inner - 52f
                 if (next.missed) {
                     val broken = breakable(time)
                     Label(broken, frame.wordsSp(broken, beside, 16f), AppTilePalette.Ink, GlanceModifier.width(beside.dp), FontWeight.Bold, maxLines = 2)
-                } else if (frame.fits(day, 9f / frame.fontScale, beside)) {
-                    Label(day, frame.phraseSp(day, beside, 12f, minSp = 9f), colors.soft)
+                } else {
+                    frame.fitSp(day, beside, 12f)?.let { Label(day, it, colors.soft) }
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 DoneButton(colors, title, done, 48.dp)
@@ -446,24 +447,35 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
         }
 
         narrow -> Field(colors, open, horizontal = 14.dp, top = 10.dp, bottom = 12.dp) {
+            val inner = frame.widthDp - 28f
+            val titleSp = listOf(14f, 13f, 12f).firstOrNull { frame.wraps(title, it, inner, lines = 2) } ?: 14f
             // Counted with every line's font padding, which the last line can lose without losing a letter.
-            val used = 11f + frame.line(frame.phraseSp(time, frame.widthDp - 28f, 29f)) + frame.line(13f) + frame.line(14f) * 2 + 44f
+            fun used(timeMax: Float, foot: Float) = 11f + frame.line(frame.phraseSp(time, inner, timeMax)) + frame.line(13f) + frame.line(titleSp) * 2 + foot
+            // The name keeps its two lines: the dial gives way to them, and beside the button, which does not, the time.
+            val feet = if (dueToday) listOf(48f) else listOf(44f, 36f, 30f)
+            val (timeMax, foot) = listOf(29f, 26f, 23f, 20f).flatMap { t -> feet.map { t to it } }.let { all ->
+                all.firstOrNull { (t, f) -> used(t, f) <= frame.heightDp } ?: all.last()
+            }
+            val used = used(timeMax, foot)
             val tall = frame.height > DeskWidgetHeight.Tall
-            if (used + frame.line(13f) <= frame.heightDp) Label(label, 13f, colors.soft)
-            Phrase(frame, time, frame.widthDp - 28f, 29f)
-            whenLine(13f, frame.widthDp - 28f)
-            Label(title, 14f, AppTilePalette.Ink, GlanceModifier.padding(top = 3.dp), maxLines = if (tall) 4 else if (used <= frame.heightDp) 2 else 1)
+            if (used + frame.line(13f) <= frame.heightDp) Label(label, frame.phraseSp(label, inner, 13f), colors.soft)
+            Phrase(frame, time, inner, timeMax)
+            whenLine(13f, inner)
+            Label(title, titleSp, AppTilePalette.Ink, GlanceModifier.padding(top = 3.dp), maxLines = if (tall) 4 else if (used <= frame.heightDp) 2 else 1)
             Spacer(GlanceModifier.defaultWeight())
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                clock(42f)
+                clock(minOf(foot - 2f, 42f))
                 Spacer(GlanceModifier.defaultWeight())
-                if (dueToday) DoneButton(colors, title, done, 44.dp)
+                if (dueToday) DoneButton(colors, title, done, 48.dp)
             }
         }
 
         else -> Field(colors, open, horizontal = 15.dp, top = 12.dp, bottom = 14.dp) {
             val tall = frame.height > DeskWidgetHeight.Tall
-            val dialSize = if (tall) 72f else 56f
+            // "Missed" and the label stand whole; the dial gives way.
+            val dialSize = listOf(72f, 56f, 44f).filter { tall || it < 72f }.let { sizes ->
+                sizes.firstOrNull { d -> frame.fits(missed, MIN_READABLE_SP, frame.widthDp - 50f - d) && frame.fits(label, MIN_READABLE_SP, frame.widthDp - 38f - d) } ?: sizes.last()
+            }
             Row(modifier = GlanceModifier.fillMaxSize()) {
                 Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
                     val textWidth = frame.widthDp - 38f - dialSize
@@ -492,21 +504,26 @@ private fun NoReminder(frame: DeskWidgetFrame, colors: AppTileColors, clock: @Co
     val context = LocalContext.current
     val label = context.getString(R.string.desk_widget_reminder_short)
     val nothing = context.getString(R.string.desk_widget_nothing_coming)
+    // Whole words in letters one can read, or fewer of them.
+    fun said(widthDp: Float, lines: Int) = if (frame.wraps(nothing, MIN_READABLE_SP, widthDp, lines)) nothing else context.getString(R.string.desk_widget_nothing_short)
     when (frame.height) {
-        DeskWidgetHeight.Line -> OneLine(colors, openApp(), frame, nothing, null, null)
+        DeskWidgetHeight.Line -> OneLine(colors, openApp(), frame, said(frame.widthDp - 24f, if (frame.width == DeskWidgetWidth.Narrow) 2 else 1), null, null)
         DeskWidgetHeight.Low, DeskWidgetHeight.Short -> Field(colors, openApp(), horizontal = 14.dp, top = 6.dp, centered = true) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val textWidth = frame.widthDp - 28f - if (frame.width != DeskWidgetWidth.Narrow) 56f else 0f
                 Column(modifier = GlanceModifier.defaultWeight().padding(end = if (frame.width != DeskWidgetWidth.Narrow) 8.dp else 0.dp)) {
-                    Label(label, frame.phraseSp(label, textWidth, 13f), colors.soft)
-                    Label(nothing, frame.wordsSp(nothing, textWidth - 2f, 14f), AppTilePalette.Ink, maxLines = if (frame.height == DeskWidgetHeight.Low) 2 else 3, weight = FontWeight.Bold)
+                    frame.fitSp(label, textWidth, 13f)?.let { Label(label, it, colors.soft) }
+                    val lines = if (frame.height == DeskWidgetHeight.Low) 2 else 3
+                    val text = said(textWidth - 2f, lines)
+                    Label(text, frame.wrapSp(text, textWidth - 2f, 14f, lines), AppTilePalette.Ink, maxLines = lines, weight = FontWeight.Bold)
                 }
                 if (frame.width != DeskWidgetWidth.Narrow) clock(48f)
             }
         }
         else -> Field(colors, openApp(), horizontal = 14.dp, top = 12.dp, bottom = 14.dp) {
             Label(label, frame.phraseSp(label, frame.widthDp - 28f, 14f), colors.soft)
-            Label(nothing, frame.wordsSp(nothing, frame.widthDp - 30f, 17f), AppTilePalette.Ink, maxLines = 3, weight = FontWeight.Bold)
+            val text = said(frame.widthDp - 30f, 3)
+            Label(text, frame.wrapSp(text, frame.widthDp - 30f, 17f, 3), AppTilePalette.Ink, maxLines = 3, weight = FontWeight.Bold)
             Spacer(GlanceModifier.defaultWeight())
             clock(52f)
         }
@@ -535,7 +552,10 @@ fun DeskMessageContent(message: DeskMessage, kind: DeskTileKind) {
         DeskMessage.Removed -> context.getString(R.string.desk_widget_removed) to context.getString(R.string.desk_widget_choose_another)
         DeskMessage.ChooseList -> null to context.getString(R.string.desk_widget_choose_list)
     }
-    val line = frame.height == DeskWidgetHeight.Line
+    // Where the message and the button do not stand whole one over the other, there is room for the button.
+    val line = frame.height == DeskWidgetHeight.Line ||
+        (frame.height == DeskWidgetHeight.Low && title != null && button != null &&
+            (frame.fitSp(title, frame.widthDp - 22f, 13f) == null || frame.fitSp(button, frame.widthDp - 44f, 13.5f) == null))
     Field(colors, action, horizontal = 10.dp, top = if (line) 2.dp else 6.dp, centered = true) {
         // One line has room for one thing: what to do about it.
         if (title != null && !(line && button != null)) {
@@ -551,7 +571,7 @@ fun DeskMessageContent(message: DeskMessage, kind: DeskTileKind) {
         }
         if (button != null) {
             val gap = if (title == null || line) 0.dp else if (frame.height == DeskWidgetHeight.Low) 4.dp else 8.dp
-            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = gap), contentAlignment = Alignment.Center) { Pill(frame, colors, button) }
+            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = gap), contentAlignment = Alignment.Center) { Pill(frame, colors, button, context.getString(R.string.desk_widget_choose)) }
         }
     }
 }

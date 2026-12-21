@@ -73,7 +73,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val rows = items.tasks.mapIndexed { i, it ->
         val late = i < items.overdue
         val date = it.dueAtMillis?.takeIf { late }?.let { due -> overdueLabel(context, due, now, zone) }
-        DeskWidgetRow(it.item.text, date, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large, late, date?.let { d -> frame.lateDateSp(d, large) })
+        DeskWidgetRow(it.item.text, date, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large, late, date?.let { d -> frame.rowDateSp(d, large) })
     }
         .ifEmpty { doneLeafRows(list.items).map { DeskWidgetRow(it.text, null, check = null, open = open, large = large) } }
     val count = if (items.tasks.isEmpty()) list.checkedCount else rows.size
@@ -108,7 +108,11 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
         }
 
         frame.width == DeskWidgetWidth.Wide -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
-            val asideDp = 92f
+            // The words get the width their longest one needs; an overdue count that still does not fit is a number.
+            val asideDp = listOf(92f, 104f, 116f).let { sizes ->
+                val wordsFit = { aside: Float -> phrase.split(' ').all { frame.fits(it, MIN_READABLE_SP, aside - 13f) } }
+                sizes.firstOrNull { wordsFit(it) && (chip == null || frame.fits(chip, MIN_READABLE_SP, it - 25f)) } ?: sizes.firstOrNull(wordsFit) ?: sizes.last()
+            }
             Row(modifier = GlanceModifier.fillMaxSize()) {
                 Column(modifier = GlanceModifier.width(asideDp.dp).fillMaxHeight().padding(start = 7.dp, top = 3.dp, end = 6.dp)) {
                     ChecklistWords(frame, colors, name, phrase, doneOf, chip, asideDp - 13f)
@@ -128,7 +132,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
                 else -> 2 * frame.lateRowDp(rows.first())
             }
             val room = frame.heightDp - 17f - PAD_TOP_DP - twoRows
-            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, 11f to 19f, 0f to 22f).let { sizes ->
+            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, MIN_READABLE_SP to 19f, 0f to 22f).let { sizes ->
                 sizes.firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: sizes.last()
             }
             Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
@@ -165,7 +169,7 @@ private fun ChecklistWords(
     if (nameSp > 0f) Label(name, nameSp, colors.soft)
     PhraseAndChip(frame, phrase, beside, widthDp, countSp)
     when {
-        chip != null -> AlertChip(chip, frame.phraseSp(chip, widthDp - 16f, 11.5f, minSp = 8f))
+        chip != null -> frame.chip(chip, widthDp)?.let { AlertChip(it) }
         note != null -> Label(note, if (frame.width == DeskWidgetWidth.Wide) 12.5f else frame.phraseSp(note, widthDp, frame.noteSp()), colors.soft, maxLines = 2)
     }
 }
@@ -251,7 +255,7 @@ internal fun ProgressTile(list: ChecklistWidgetData, now: Long) {
             if (frame.width == DeskWidgetWidth.Narrow) {
                 // The beads always stand here; the words get smaller for them, then the name goes.
                 val room = frame.heightDp - 12f - BEAD_MIN_DP
-                val (nameSp, countSp) = listOf(12.5f to 19f, 11.5f to 17f, 11f to 15f).firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: (0f to 19f)
+                val (nameSp, countSp) = listOf(12.5f to 19f, 11.5f to 17f, MIN_READABLE_SP to 15f).firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: (0f to 19f)
                 if (nameSp > 0f) Label(name, nameSp, colors.soft)
                 Phrase(frame, phrase, frame.widthDp - 26f, countSp)
                 Spacer(GlanceModifier.height(2.dp))

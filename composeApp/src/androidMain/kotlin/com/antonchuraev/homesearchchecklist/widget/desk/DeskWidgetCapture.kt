@@ -55,15 +55,26 @@ internal fun QuickCaptureTile() {
     val low = frame.height == DeskWidgetHeight.Low
     // Side by side the things would be slivers here; only four columns by two rows are wide enough for three.
     val stacked = frame.height >= DeskWidgetHeight.Tall && (frame.width != DeskWidgetWidth.Wide || frame.height >= DeskWidgetHeight.Taller)
+    val things = listOf(photo, pdf, link)
+    // "New checklist from", or "New list" where that is too long for one line.
+    fun oneLine(widthDp: Float) = if (frame.fitSp(title, widthDp, 12.5f) != null) title else context.getString(R.string.desk_widget_new_list)
+    // Squeezed under two columns by two lines the names do not fit on the things.
+    val squeezed = narrow && !stacked && things.any { !frame.fits(it.name, MIN_READABLE_SP, (frame.widthDp - 16f) * 0.48f - 13f) }
 
     when {
         // Too low for the things themselves: three round buttons with their icons.
-        frame.height == DeskWidgetHeight.Line || (narrow && low) ->
+        frame.height == DeskWidgetHeight.Line || (narrow && low) || squeezed ->
             Field(colors, openApp(), horizontal = if (narrow) 8.dp else 12.dp, top = 2.dp, centered = true) {
-                if (low) Label(title, frame.phraseSp(title, frame.widthDp - 26f, 12.5f, minSp = 9f), colors.soft, GlanceModifier.padding(start = 5.dp, bottom = 3.dp))
+                if (narrow && frame.height != DeskWidgetHeight.Line) {
+                    val said = oneLine(frame.widthDp - 26f)
+                    frame.fitSp(said, frame.widthDp - 26f, 12.5f)?.let { Label(said, it, colors.soft, GlanceModifier.padding(start = 5.dp, bottom = 3.dp)) }
+                }
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    if (!narrow) Label(title, frame.phraseSp(title, frame.widthDp - 150f, 14f, minSp = 8f), AppTilePalette.Ink, GlanceModifier.defaultWeight(), FontWeight.Bold)
-                    listOf(photo, pdf, link).forEachIndexed { i, thing ->
+                    if (!narrow) {
+                        val said = oneLine(frame.widthDp - 150f)
+                        Label(said, frame.phraseSp(said, frame.widthDp - 150f, 14f), AppTilePalette.Ink, GlanceModifier.defaultWeight(), FontWeight.Bold)
+                    }
+                    things.forEachIndexed { i, thing ->
                         if (i > 0) Spacer(GlanceModifier.width(4.dp))
                         Box(
                             modifier = (if (narrow) GlanceModifier.defaultWeight() else GlanceModifier.width(if (low) 44.dp else 38.dp))
@@ -79,9 +90,11 @@ internal fun QuickCaptureTile() {
             }
 
         narrow || stacked -> Field(colors, openApp(), horizontal = 8.dp, top = 9.dp, centered = true) {
-            val titleSp = frame.phraseSp(title, frame.widthDp - 26f, if (narrow) 12.5f else 14f, minSp = 8f)
-            Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp))
-            val h = (frame.heightDp - 23f - frame.line(titleSp)).coerceAtMost(220f)
+            val oneLineSp = frame.fitSp(title, frame.widthDp - 26f, if (narrow) 12.5f else 14f)
+            val titleSp = oneLineSp ?: MIN_READABLE_SP
+            val titleLines = if (oneLineSp == null) 2 else 1
+            Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp), maxLines = titleLines)
+            val h = (frame.heightDp - 23f - frame.line(titleSp) * titleLines).coerceAtMost(220f)
             val w = frame.widthDp - 16f
             val side = w * 0.48f - 3f
             if (stacked) {
@@ -89,13 +102,14 @@ internal fun QuickCaptureTile() {
                 val top = (h - 6f) * 0.5f
                 val foot = h - 6f - top
                 val round = minOf(foot, maxOf(side, LINK_MIN_DP))
-                val sheet = w - round - 6f
+                val pill = maxOf(round, frame.linkDp(link))
+                val sheet = w - pill - 6f
                 Snapshot(photo, frame, w, top, GlanceModifier.fillMaxWidth())
                 Spacer(GlanceModifier.height(6.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Sheet(pdf, frame, sheet, minOf(foot, sheet * THING_MAX_RATIO))
                     Spacer(GlanceModifier.defaultWeight())
-                    ChainLink(link, frame, round)
+                    ChainLink(link, frame, round, pill)
                 }
             } else Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Snapshot(photo, frame, w * 0.52f - 3f, h)
@@ -117,26 +131,31 @@ internal fun QuickCaptureTile() {
             // The things keep their size and stand 8dp apart; what a wider cell adds goes to the title, or,
             // where there is none, evenly between them and to both ends.
             val titled = frame.width == DeskWidgetWidth.Wide
-            val room = frame.widthDp - 34f - if (titled) CAPTURE_TITLE_DP + 8f else 0f
+            val words = title.replace('-', ' ')
+            // The title keeps to its longest word when the things need the width for their names.
+            val titleDp = if (frame.fontScale <= 1.05f) CAPTURE_TITLE_DP else words.split(' ').maxOf { boldTextWidth(it, MIN_READABLE_SP) }.times(frame.fontScale).plus(6f).coerceIn(56f, CAPTURE_TITLE_DP)
+            val room = frame.widthDp - 34f - if (titled) titleDp + 8f else 0f
             val high = frame.heightDp - 16f
             val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
-            val sheet = (room - round) * 0.46f
+            val pill = maxOf(round, frame.linkDp(link))
+            // The sheet has the shortest name; it leaves the snapshot what that one's needs.
+            val photoDp = boldTextWidth(photo.name, MIN_READABLE_SP) * frame.fontScale + THING_SIDES_DP
+            val sheet = minOf((room - pill) * 0.46f, maxOf(room - pill - photoDp, 0f))
             val h = minOf(high, sheet * THING_MAX_RATIO)
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (titled) {
-                    val words = title.replace('-', ' ')
-                    Label(title, frame.wrapSp(words, CAPTURE_TITLE_DP - 5f, 12.5f, lines = 3), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
+                    Label(title, frame.wrapSp(words, titleDp - 5f, 12.5f, lines = 3), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
                     Spacer(GlanceModifier.width(8.dp))
                 } else {
                     Spacer(GlanceModifier.defaultWeight())
                 }
-                Snapshot(photo, frame, room - round - sheet, h)
+                Snapshot(photo, frame, room - pill - sheet, h)
                 if (!titled) Spacer(GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(8.dp))
                 Sheet(pdf, frame, sheet, h)
                 if (!titled) Spacer(GlanceModifier.defaultWeight())
                 Spacer(GlanceModifier.width(8.dp))
-                ChainLink(link, frame, round)
+                ChainLink(link, frame, round, pill)
                 if (!titled) Spacer(GlanceModifier.defaultWeight())
             }
         }
@@ -170,7 +189,13 @@ private const val LINK_MIN_DP = 48f
 
 @Composable
 private fun ThingLabel(frame: DeskWidgetFrame, thing: CaptureThing, widthDp: Float) =
-    Label(thing.name, frame.phraseSp(thing.name, widthDp, 13.5f, minSp = 8f), thing.text, weight = FontWeight.Bold)
+    Label(thing.name, frame.phraseSp(thing.name, widthDp, 13.5f), thing.text, weight = FontWeight.Bold)
+
+/** What a thing's name leaves blank beside it. */
+private const val THING_SIDES_DP = 4f
+
+/** The link is round until its name needs a pill. */
+private fun DeskWidgetFrame.linkDp(link: CaptureThing): Float = boldTextWidth(link.name, MIN_READABLE_SP) * fontScale + 10f
 
 /** What a thing leaves at its foot for its name. */
 private fun DeskWidgetFrame.stripDp(): Float = line(13.5f) + 2f
@@ -204,15 +229,15 @@ private fun Thing(
     Box(modifier = width.height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
         Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, draw)
         Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), contentAlignment = Alignment.Center) {
-            ThingLabel(frame, thing, widthDp - 8f)
+            ThingLabel(frame, thing, widthDp - THING_SIDES_DP)
         }
     }
 }
 
 @Composable
-private fun ChainLink(thing: CaptureThing, frame: DeskWidgetFrame, sizeDp: Float) {
+private fun ChainLink(thing: CaptureThing, frame: DeskWidgetFrame, sizeDp: Float, widthDp: Float = sizeDp) {
     Column(
-        modifier = GlanceModifier.size(sizeDp.dp).shape(R.drawable.desk_round_shape, thing.color).clickable(thing.open),
+        modifier = GlanceModifier.width(widthDp.dp).height(sizeDp.dp).shape(R.drawable.desk_round_shape, thing.color).clickable(thing.open),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -222,6 +247,6 @@ private fun ChainLink(thing: CaptureThing, frame: DeskWidgetFrame, sizeDp: Float
             modifier = GlanceModifier.size(if (sizeDp >= 50f) 20.dp else 15.dp),
             colorFilter = ColorFilter.tint(thing.text.glance()),
         )
-        ThingLabel(frame, thing, sizeDp - 10f)
+        ThingLabel(frame, thing, widthDp - 10f)
     }
 }

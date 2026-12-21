@@ -44,6 +44,7 @@
     <string name="desk_widget_free_day">Free day</string>
     <string name="desk_widget_all_done">All %1$d done</string>
     <string name="desk_widget_nothing_coming">Nothing coming up</string>
+    <string name="desk_widget_nothing_short">Nothing yet</string>
     <string name="desk_widget_missed">Missed</string>
     <string name="desk_widget_repeat_daily">↻ Daily</string>
     <string name="desk_widget_repeat_weekly">↻ Weekly</string>
@@ -52,9 +53,11 @@
     <string name="desk_widget_config_save_failed">Could not save this widget. Try adding it again.</string>
     <string name="desk_widget_no_projects">No projects yet</string>
     <string name="desk_widget_new_checklist_from">New checklist from</string>
+    <string name="desk_widget_new_list">New list</string>
     <string name="desk_widget_removed">Removed from Gisti</string>
     <string name="desk_widget_choose_another">Choose another</string>
     <string name="desk_widget_choose_list">Choose a list</string>
+    <string name="desk_widget_choose">Choose</string>
     <!-- R6 colour tiles: phrases, captions and objects. Wording = the Home tiles (desk_* in core/designsystem). -->
     <string name="desk_widget_phrase_left">%1$d left</string>
     <string name="desk_widget_phrase_open">%1$d open</string>
