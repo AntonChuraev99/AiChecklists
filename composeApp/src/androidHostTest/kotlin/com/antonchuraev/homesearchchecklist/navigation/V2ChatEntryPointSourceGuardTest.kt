@@ -150,7 +150,7 @@ class V2ChatEntryPointSourceGuardTest {
     // ── Source access ────────────────────────────────────────────────────────
 
     /**
-     * The `onOpenChat = { ... }` argument of the `showV2Shell -> V2NavigationShell(` call.
+     * The `onOpenChat = { ... }` argument of the `showV2Shell -> ReadScope { V2NavigationShell(` call.
      *
      * Bounded by the next named argument rather than by brace matching: App.kt's handlers are heavily
      * commented and a naive brace counter trips over braces inside strings. The size check below is
@@ -160,7 +160,8 @@ class V2ChatEntryPointSourceGuardTest {
     private fun extractV2OnOpenChatHandler(): String {
         val source = strippedSource("src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/App.kt")
 
-        val shellCall = source.indexOf("showV2Shell -> V2NavigationShell(")
+        // Since #99 the call is wrapped in ReadScope { } (narrows recomposition of the root App body).
+        val shellCall = source.indexOf("showV2Shell -> ReadScope { V2NavigationShell(")
         assertTrue(shellCall >= 0, "Could not find the v2 shell call site in App.kt — anchor moved")
 
         val handlerStart = source.indexOf("onOpenChat = {", shellCall)

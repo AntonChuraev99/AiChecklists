@@ -140,7 +140,12 @@ fun TaskRow(
     container: RowContainer = RowContainer.Card,
 ) {
     val grouped = container == RowContainer.Grouped
-    val due = item.dueLabelSpec(nowMillis = nowMillis)
+    // Remembered on exactly the inputs the label is resolved from (plus the clock), so a row that
+    // recomposes for anything else — a check, a pager page change — does not redo the date math.
+    // A time-zone change is picked up on the next tick of `nowMillis`.
+    val due = remember(item.reminderAt, item.repeatRule, item.repeatTimeOfDayMinutes, item.repeatNextAt, nowMillis) {
+        item.dueLabelSpec(nowMillis = nowMillis)
+    }
     // priorityIndicator, not star: the bar is the ONLY channel carrying priority on this row (the
     // 16dp trailing star is gone), so it has to clear the 3:1 non-text contrast bar by itself.
     // `star` is a glyph colour and gives ~2:1 against the white card — readable as an icon with a

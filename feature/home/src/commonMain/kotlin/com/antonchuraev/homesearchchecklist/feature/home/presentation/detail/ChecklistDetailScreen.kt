@@ -1067,8 +1067,14 @@ private fun ChecklistDetailContent(
     val folderNodes = remember(state.levelNodes) {
         state.levelNodes.filterIsInstance<LevelNode.Folder>()
     }
-    val checkedCount = visibleFillItems.count { it.checked } + folderNodes.sumOf { it.model.checked }
-    val totalCount = visibleFillItems.size + folderNodes.sumOf { it.model.total }
+    // Remembered on the two lists they fold: this body recomposes for many reasons unrelated to them
+    // (edit-mode wiggle, banners, sheets), and each pass walked the whole fill.
+    val checkedCount = remember(visibleFillItems, folderNodes) {
+        visibleFillItems.count { it.checked } + folderNodes.sumOf { it.model.checked }
+    }
+    val totalCount = remember(visibleFillItems, folderNodes) {
+        visibleFillItems.size + folderNodes.sumOf { it.model.total }
+    }
     val progressFraction = if (totalCount > 0) checkedCount.toFloat() / totalCount else 0f
     val isComplete = totalCount > 0 && checkedCount == totalCount
     // Empty means "nothing to show", not "no leaves": a level holding only folders is not empty.
@@ -1417,7 +1423,12 @@ private fun ChecklistDetailContent(
                   modifier = Modifier
                       .fillMaxSize()
                       .background(MaterialTheme.colorScheme.background)
-                      .hazeSource(hazeState)
+                      // Recorded only when a consumer can exist: the glass dock (the sole hazeEffect
+                      // on this hazeState) is composed only with a non-null chatDockContent. The v2
+                      // layout passes null, and there the source just re-recorded the whole list into
+                      // an extra layer on every scrolled frame for nobody. Keyed on the parameter, not
+                      // on `showDock`, so edit mode / the keyboard never swap the node chain mid-use.
+                      .then(if (chatDockContent != null) Modifier.hazeSource(hazeState) else Modifier)
                       // v2 Standard capture plate — tap-outside-to-dismiss, on this ANCESTOR of the
                       // list rather than as a layer over it: a tap on the dimmed list closes the
                       // plate, a drag still scrolls it (and the keyboard stays). The layer over the
@@ -1561,7 +1572,10 @@ private fun ChecklistDetailContent(
                 // Progress header. At a folder level the header shows the folder name (the
                 // checklist name still lives in the top app bar); the progress bar reflects only
                 // the items visible at this level.
-                item {
+                //
+                // contentType on every item of this list: a recycled slot is only handed to an item
+                // of the same shape, so a scrolled-off header or folder is never re-used as a row.
+                item(contentType = "detail_header") {
                     // ProgressHeader + the retention recurring nudge share ONE LazyColumn slot so the
                     // deeplink auto-scroll index math (slot 0 = ProgressHeader) stays valid whether or
                     // not the nudge is showing.
@@ -1654,7 +1668,7 @@ private fun ChecklistDetailContent(
 
                 // View all fills button (if there are additional fills)
                 if (state.additionalFillsCount > 0) {
-                    item {
+                    item(contentType = "view_all_fills") {
                         ViewAllFillsCard(
                             fillsCount = state.additionalFillsCount,
                             onClick = { onIntent(ChecklistDetailIntent.OnViewAllFillsClick) },
@@ -1671,6 +1685,7 @@ private fun ChecklistDetailContent(
                 items(
                     count = localNodes.size,
                     key = { localNodes[it].reorderId },
+                    contentType = { if (localNodes[it] is LevelNode.Folder) "folder_row" else "item_row" },
                 ) { index ->
                     val node = localNodes[index]
                     ReorderableItem(
@@ -1775,7 +1790,7 @@ private fun ChecklistDetailContent(
                 // verbatim (seed the chat with THIS checklist, then open it), so the chat entry and
                 // its analytics source are unchanged. Hidden in edit mode (reorder, not chat).
                 if (v2Standard && onOpenChat != null && !isEditMode) {
-                    item(key = "ask_about_list") {
+                    item(key = "ask_about_list", contentType = "ask_about_list") {
                         AppAiInviteRow(
                             title = stringResource(Res.string.detail_ask_about_list),
                             onClick = {
@@ -1791,7 +1806,7 @@ private fun ChecklistDetailContent(
                 }
                 // Completed section (only when separateCompleted is on and there are completed items)
                 if (state.separateCompleted && completedItems.isNotEmpty()) {
-                    item(key = "completed_header") {
+                    item(key = "completed_header", contentType = "completed_header") {
                         CompletedSectionHeader(
                             completedCount = completedItems.size,
                             expanded = completedExpanded,
@@ -1810,7 +1825,10 @@ private fun ChecklistDetailContent(
                     if (completedExpanded) {
                         items(
                             count = completedItems.size,
-                            key = { completedItems[it].id }
+                            key = { completedItems[it].id },
+                            // Not "item_row": these rows have no ReorderableItem wrapper, so their
+                            // slot tree differs from the reorderable rows above.
+                            contentType = { "completed_item_row" },
                         ) { index ->
                             val item = completedItems[index]
                             SwipeableChecklistItemCard(
@@ -2878,7 +2896,9 @@ internal fun ChecklistItemCard(
                     // "🔗 domain" tag instead of the long raw URL; if a URL sits among words,
                     // render it inline as a colored domain token (read-only — opening is offered
                     // in ItemDetailsSheet, never on the card per the 30/70 hit-zone rule).
-                    val textWholeUrl = item.text.asWholeUrl()
+                    // Remembered per text: asWholeUrl trims and runs two regex passes, and this row
+                    // recomposes on every check, drag and highlight.
+                    val textWholeUrl = remember(item.text) { item.text.asWholeUrl() }
                     val textStartPadding =
                         Modifier.padding(start = if (isEditMode && !grouped) AppDimens.SpacingSm else 0.dp)
                     if (textWholeUrl != null) {
@@ -2925,7 +2945,7 @@ internal fun ChecklistItemCard(
 
                     if (!isEditMode) {
                         item.note?.let { note ->
-                            val noteWholeUrl = note.asWholeUrl()
+                            val noteWholeUrl = remember(note) { note.asWholeUrl() }
                             if (noteWholeUrl != null) {
                                 AppItemMetaChip(
                                     icon = Icons.Filled.Link,

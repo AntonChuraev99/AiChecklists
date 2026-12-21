@@ -9,7 +9,7 @@ plugins {
 kotlin {
     android {
         namespace = "com.antonchuraev.homesearchchecklist.core.datastore.api"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
         minSdk = libs.versions.android.minSdk.get().toInt()
 }
 

@@ -18,21 +18,28 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -147,56 +154,85 @@ private fun PageChipItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val container by animateColorAsState(
+    val targetContent =
+        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+    // The two cross-fading colours are read ONLY in the draw phase (fill, icon tint, text colour).
+    // Read in composition, as they used to be, every frame of the fade recomposed both chips whose
+    // selection changed — the chip row was the most-recomposed node of a pager swipe.
+    val container = animateColorAsState(
         if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
         AppMotion.effectsDefaultAs(),
     )
-    val content by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-        AppMotion.effectsDefaultAs(),
-    )
-    Surface(
-        onClick = onClick,
-        shape = AppShapeTokens.Pill,
-        color = container,
-        contentColor = content,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .heightIn(min = AppPageChipRowDefaults.ChipMinHeight)
-            .widthIn(max = AppPageChipRowDefaults.ChipMaxWidth)
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            },
+    val content = animateColorAsState(targetContent, AppMotion.effectsDefaultAs())
+    val shape = AppShapeTokens.Pill
+    val border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    // M3 `Surface(onClick)` spelled out node for node (minimum touch size → border → fill → clip →
+    // ripple click, content colour provided, min constraints propagated). The one change is the
+    // fill: Surface takes its colour in composition and paints it with `background`; here the same
+    // outline is drawn at the same place, but the animated colour is read in draw. Painting it
+    // anywhere else does not match — inside the clip the edge is anti-aliased twice, outside the
+    // inner minimum-size node it covers the 48dp touch box instead of the 36dp pill.
+    CompositionLocalProvider(
+        // Static target, not the animated value: it only feeds the ripple; the label and the icon
+        // read the animated colour themselves.
+        LocalContentColor provides targetContent,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .heightIn(min = AppPageChipRowDefaults.ChipMinHeight)
+                .widthIn(max = AppPageChipRowDefaults.ChipMaxWidth)
+                .semantics {
+                    role = Role.Tab
+                    this.selected = selected
+                }
+                // ── what Surface(onClick) appends to its modifier ──
+                .minimumInteractiveComponentSize()
+                .then(if (border != null) Modifier.border(border, shape) else Modifier)
+                .drawBehind {
+                    val fill = container.value
+                    if (fill.alpha > 0f) {
+                        drawOutline(shape.createOutline(size, layoutDirection, this), fill)
+                    }
+                }
+                .clip(shape)
+                .clickable(interactionSource = null, indication = ripple(), onClick = onClick),
+            propagateMinConstraints = true,
         ) {
-            when {
-                chip.leadingIcon != null -> Icon(
-                    imageVector = chip.leadingIcon,
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(AppPageChipRowDefaults.IconSize),
-                )
-                chip.dotColor != null -> Box(
-                    Modifier
-                        .size(AppPageChipRowDefaults.DotSize)
-                        .background(chip.dotColor, CircleShape),
+            Row(
+                modifier = Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when {
+                    chip.leadingIcon != null -> {
+                        // Icon() takes its tint in composition; painting the same vector painter
+                        // here (Icon's Fit-into-size, tinted by a ColorFilter) keeps the read in draw.
+                        val painter = rememberVectorPainter(chip.leadingIcon)
+                        Box(
+                            Modifier
+                                .size(AppPageChipRowDefaults.IconSize)
+                                .drawBehind {
+                                    with(painter) {
+                                        draw(size, colorFilter = ColorFilter.tint(content.value))
+                                    }
+                                },
+                        )
+                    }
+                    chip.dotColor != null -> Box(
+                        Modifier
+                            .size(AppPageChipRowDefaults.DotSize)
+                            .background(chip.dotColor, CircleShape),
+                    )
+                }
+                BasicText(
+                    text = chip.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = { content.value },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = chip.title,
-                style = MaterialTheme.typography.labelLarge,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

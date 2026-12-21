@@ -43,7 +43,7 @@ Per-item actions go in `ItemDetailsSheet`, not on the card — see `.claude/rule
 
 ## Haze backdrop blur (glass chat dock) — ⛔ pin 1.7.2, NOT 2.0-alpha
 
-The `GistiGlassChatDock` (`components/gisti/GistiChatDock.kt`) is the shared frosted-glass overlay (MainScreen + ChecklistDetailScreen). Blur via **`haze = "1.7.2"`** (`gradle/libs.versions.toml`, single `dev.chrisbanes.haze:haze` module).
+The `GistiGlassChatDock` (`components/gisti/GistiChatDock.kt`) is the shared frosted-glass overlay (MainScreen + ChecklistDetailScreen). Blur via **`haze` 1.x** (currently `1.7.3`, the last 1.x) (`gradle/libs.versions.toml`, single `dev.chrisbanes.haze:haze` module).
 
 - **NEVER bump haze to `2.0.0-alpha*`.** That alpha (separate `haze-blur` module, `blurEffect{}` DSL, `HazeColorEffect`) **does not render the backdrop** — only a flat tint draws. This cost a whole session (2026-06-07): symptom looked like a layout bug but the root was the alpha version. Web search will suggest the 2.0 `blurEffect{}` shape — ignore it.
 - Working API (proven in prod swapfaceandroid): `Modifier.clip(shape).hazeEffect(state, style = HazeStyle(blurRadius = 16.dp, backgroundColor = surface, tint = HazeTint(color.copy(alpha = 0.6f))))`. `hazeSource` on the scrolling content, `hazeEffect` on the dock — **siblings in one Box**, one shared `rememberHazeState()`. Never wrap the effect node in `AnimatedVisibility`/`Surface` (kills sampling). No top hairline (reads dark on white).
