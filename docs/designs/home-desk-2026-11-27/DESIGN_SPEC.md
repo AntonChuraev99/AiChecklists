@@ -31,6 +31,15 @@
     - Own item: "Return library books", reminder tomorrow at 9:00 AM.
     - Starter lists from her picks: Groceries 0/8 and Exam prep 0/6 (Make a study schedule +5).
 
+## R6 — colour tiles (owner-approved 2026-12-21) — OVERRIDES R5, R4, §1.1–1.2 and §3 where they conflict
+
+Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, palette, sizes, states, Glance notes.
+- One saturated ground fills the tile. White tiles, icon plates and tile borders are gone.
+- Quiet label → one large phrase → one object that carries data → one cream sheet → one main action.
+- Row unit 100 / 116 / 132dp instead of 88 / 104 / 120.
+- The desk title is the date.
+- Launcher widgets use the same fixed colours.
+
 ## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
 
 Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles only; the palette and white tiles of R4 stay.

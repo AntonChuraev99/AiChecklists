@@ -1,6 +1,6 @@
-# R6 proposal — colour tiles (2026-12-21)
+# R6 — colour tiles (2026-12-21)
 
-**Status: proposal, waiting for the owner's decision. Not implemented.** Until it is accepted, `DESIGN_SPEC.md` § R5 (white tiles) stays in force. If accepted, R6 replaces the R4/R5 tile surface.
+**Status: approved by the owner on 2026-12-21.** R6 replaces the R4/R5 tile surface, header grammar and row unit. What R5 decided about behaviour stays: titles wrap before they ellipsize, one fixed give-way order, action slots in empty and all-done states.
 
 **Why.** The owner likes the widgets in the Claude mobile app (beta, 2026-12-14) and asked to move the Gisti widgets in that direction. The report and the canvas are private artifacts; their links are in project memory.
 
@@ -57,11 +57,28 @@ Shared: phrase `#FFFFFF`, sheet line `#EBDCC2`, sun `#FFC24B`, overdue `#A11D16`
 - Pre-rendered bitmap per size: arc, clock, abacus, blocks, folders. No tap on a single part of a bitmap.
 - The sun, the sector and "in 25 min" go stale between updates; show the absolute time.
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-21)
 
-1. Row unit 100 instead of 88? Recommended.
-2. Date as the desk title instead of "4 things left today"? Recommended: the Today tile already says it.
-3. Fixed colours on the launcher instead of wallpaper tinting? Recommended; the export copy that promises tinting must go.
-4. Today Wide/Square: one task plus the day arc instead of up to two rows in Square?
+1. Colour tiles replace the white R4/R5 tiles.
+2. Row unit 100dp (Regular), 116dp (Large, fontScale ≤ 1.3). Huge: 132dp, to be confirmed on screenshots.
+3. The desk title is the date. The state headline ("4 things left today") stays only as the header's spoken description.
+4. Launcher colours are fixed. The export copy that promises wallpaper colours goes.
+5. Left to us: Today Square and Wide show the day arc and **one** task, the nearest one. The full list is in Large.
+
+Kept from before R6: one item is on Home once. If the Next reminder tile owns an item, Today does not repeat it as a row, but its ring is on the arc and it is counted in "N left".
+
+## States
+
+| Tile | First day | All done | Overdue or missed |
+|---|---|---|---|
+| Today | "Plan today", rising sun, "+ Add a task" | "All clear", setting sun, "+ Add for today" | "N overdue", coral rings on the arc, the overdue row on a cream sheet |
+| Next reminder | "Set a time", dashed clock, "+ Add" | the next one ("9:00 · tomorrow"), "Change" | "Missed" chip, coral sector, "Done" |
+| Checklist | "Start here", blank pad with "+ First item" | "All 9 done", "New round" as the first row, then done rows | "N overdue", red ring and date on the row |
+| Progress | "9 to go", all beads right, "Start with: Milk" | "All 9 done", "New round" | never: progress has no deadline |
+| Week ahead | "Free week", "+ Plan a day" | "Quiet week", "Next: Dec 29" | never: Today holds overdue items |
+| Projects | "First project", dashed folder, "+ New" | "All done", "2 projects finished" | never |
+| Shared | loading: `box` blocks after 150 ms · error: "Couldn't load / Your items are safe / Try again" on the tile's own ground · deleted list: graphite, "This list is gone", "Choose list" | | |
+
+Dark theme: the same tiles. The grounds are already deep; only the page behind them changes.
 
 Not checked: fontScale 2.0, dark theme, Russian strings on Large and Wide. Known: at fontScale 1.3 a long Russian title is cut after two lines in Today Square and ellipsized in the 4×2 launcher widget.
