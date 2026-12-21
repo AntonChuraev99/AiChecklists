@@ -82,3 +82,15 @@ Kept from before R6: one item is on Home once. If the Next reminder tile owns an
 Dark theme: the same tiles. The grounds are already deep; only the page behind them changes.
 
 Not checked: fontScale 2.0, dark theme, Russian strings on Large and Wide. Known: at fontScale 1.3 a long Russian title is cut after two lines in Today Square and ellipsized in the 4×2 launcher widget.
+
+## Cross-check: the same six kinds made from scratch in Claude (2026-12-21)
+
+Six prompts gave data and actions only, no colours or shapes. Each result was shot in four sizes; one was then changed by a message.
+
+- **Style confirmed.** Every result came out as one saturated field, one large number and one flat shape that carries data. Week ahead matched R6 almost exactly (stacked cubes per day).
+- **Kept as in R6:** the day arc (it shows "now", hour tiles do not), the clock face, the three capture objects, the folders.
+- **Adopted, after the R6 layout lands:**
+  1. Progress Square: the "Next" row ticks the item in place. Needs the item and fill ids in the tile data.
+  2. When a list is complete, "New round" does not sit where the tick was, so a second tap cannot start a round by accident.
+  3. Today: the mark of the nearest task on the arc takes the accent of its row.
+- **Not covered:** updates on a real launcher; ticking was tried on the in-chat preview only.
