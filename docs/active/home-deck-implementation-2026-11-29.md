@@ -28,8 +28,9 @@ Sources of truth:
 
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
-- **The owner's Pixel 9 may still hold an older R6 build with the crash from iteration 39.** Install the current APK only after the owner's OK.
-- **Not checked on any device:** TalkBack, and the launcher widgets next to the owner's own launcher grid (5 columns).
+- **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks `7a78d654` (no size choice in the export sheet) and the readable text of iteration 40. Install a newer APK only after a new OK.
+- **Not checked on any device:** TalkBack, and the text sizes of iteration 40.
+- **Waiting on the owner:** two older defects, `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md` and `docs/backlog/2026-12-21-russian-strings-missing.md`.
 - **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The open owner questions in the 2026-12-10 and 2026-12-11 blocks below still stand; their notes about the R5 APK do not.
@@ -683,5 +684,13 @@ The third pass confirmed those four and found no crash. It left two small finds:
 - Edit Home can order Squares differently from the desk, because the brief is packed apart.
 - The iOS target does not compile (`AppLocale.ios.kt`). The file is the same on `master`.
 - The web was compiled but not run in a browser, by the owner's word (2026-12-21): web support is paused until the move to JS. The rotation fix `74aed3c2` changes the web shell too, and a merge to `master` deploys it.
+
+### Итерация 40 — 2026-12-21 — mobile-tester on the owner's Pixel 9 (with the owner's OK; Russian, font scale 1.3, 5-column launcher) → every scenario passed, no crash; two text defects fixed: compose-expert (tiles, `8eaa605f`), android-platform-expert (widgets, `d23793bb`)
+
+Checked: a tick in Today and on the widget, the resize handle from the very edge, Undo, a rotation with typed text, and pins of Projects, Week ahead and Today. All three pins landed. The test list, the widgets and the settings were put back.
+
+- **Widget text was too small to read.** The number and its word shared one size, so the long Russian word shrank both. The floors were also divided by the font scale, so "8sp" became 6 at 1.3. There is one floor now, `MIN_READABLE_SP` (11sp before the font scale); drawings give way to words. `DeskWidgetReadableTest` holds it for ru, en and hi at 1.0 and 1.3.
+- **The Projects tile cut its phrase** ("30 отк…"): the folder stack kept its own width whatever the phrase needed. The phrase is measured first now. `DeskMainPhraseTest` covers the Small and Square tiles.
+- **For the next change of a widget:** look at it in Russian at 1.3 in a 5-column cell (2x1 is about 126x81 dp).
 
 ## Выводы
