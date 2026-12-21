@@ -64,6 +64,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.P
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
 import com.antonchuraev.homesearchchecklist.navigation.chatDockKeepExpanded
+import com.antonchuraev.homesearchchecklist.navigation.rememberShellHostedNav
 import com.antonchuraev.homesearchchecklist.navigation.V2Destination
 import com.antonchuraev.homesearchchecklist.navigation.V2NavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.V2ShellMetrics
@@ -83,7 +84,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
@@ -715,9 +715,8 @@ fun App() {
             // Splash's await (a deep link landing straight on a tab, a process restart into a saved
             // stack): without it a late-arriving arm would flip navVariant under a LIVE screen,
             // which swaps AdaptiveNavigationShell for V2NavigationShell in the `when` far below —
-            // disposing and recreating the whole NavDisplay subtree, so the SaveableStateHolder is
-            // rebuilt and the user loses scroll position and in-progress edits — and then re-roots
-            // the back stack at Inbox mid-task.
+            // replacing the whole navigation chrome under the user — and then re-roots the back stack
+            // at Inbox mid-task.
             //
             // Once latched the resolver is no longer polled, which also stops the unbounded
             // DataStore + Remote Config round-trip that an unassigned arm would otherwise repeat on
@@ -2241,7 +2240,9 @@ fun App() {
                 )
             }
 
-            val renderNav: @Composable (DrawerState?) -> Unit = { drawerState ->
+            // Movable (see [rememberShellHostedNav]): every shell branch below renders the SAME NavDisplay,
+            // so a size-class change or a rotation keeps the saved state of all screens.
+            val renderNav = rememberShellHostedNav { drawerState ->
             CompositionLocalProvider(LocalReminderDeliveryHost provides reminderDeliveryHost) {
             NavDisplay(
                 backStack = navigator.backStack,
@@ -2854,10 +2855,9 @@ fun App() {
                 // Hold a bare background for the frame(s) before the arm is known, rather than
                 // mounting a shell we may have to swap.
                 //
-                // The three branches below are three DIFFERENT call sites, so moving between them
-                // disposes and rebuilds the whole renderNav / NavDisplay subtree — a fresh
-                // SaveableStateHolder, i.e. the user loses scroll position and in-progress edits. The
-                // latch alone does not prevent that: navVariant seeds from the non-suspending
+                // The three branches below are three DIFFERENT shells, so moving between them swaps the
+                // whole navigation chrome in front of the user (renderNav itself is movable and keeps
+                // its screens' state). The latch alone does not prevent that: navVariant seeds from the non-suspending
                 // currentArm() (CONTROL until resolution lands) and only freezes once a shell has
                 // mounted, so on a path that skips Splash's await — a deep link straight into a tab, a
                 // process restart into a saved back stack — frame 1 would mount the control shell and
