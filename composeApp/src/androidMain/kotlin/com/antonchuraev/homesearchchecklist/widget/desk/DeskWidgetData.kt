@@ -150,9 +150,7 @@ fun deskTodayWidgetModel(
 
 /**
  * The launcher's Next reminder, by the Home tile's own rule ([nextReminderCandidates]): one missed today leads.
- *
- * Unlike the desk tile there is no Today de-dup here (FEATURE_SPEC §4.2): on the launcher the two are
- * separate widgets the user placed side by side on purpose.
+ * Its task stands in the Today widget too (FEATURE_SPEC §4.2).
  */
 fun deskNextReminder(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): DeskReminder? =
     nextReminderCandidates(tasks.filterNot { it.item.checked }, nowMillis, timeZone).firstOrNull()

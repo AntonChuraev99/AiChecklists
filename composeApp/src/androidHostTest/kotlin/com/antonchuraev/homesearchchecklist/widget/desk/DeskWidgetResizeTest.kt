@@ -23,7 +23,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.runComposition
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -38,6 +38,8 @@ import org.robolectric.shadows.ShadowViewGroup
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.test.assertEquals
 
 /**
@@ -113,7 +115,18 @@ class DeskWidgetResizeTest {
 
     /** What the app sends for a widget of [cell]. Glance notes down the layouts it has just sent only after sending. */
     private suspend fun DeskWidgetRenderTest.Case.sent(cell: Pair<Int, Int>): RemoteViews =
-        Widget(this).runComposition(ApplicationProvider.getApplicationContext(), WIDGET, options(cell)).map { it.also { delay(NOTED_MS) } }.first()
+        Widget(this).runComposition(ApplicationProvider.getApplicationContext(), WIDGET, options(cell)).map { it.also { noted() } }.first()
+
+    /**
+     * Returns once the session has noted down what it has sent: it takes this event only after that. A pause instead was
+     * too short on a busy machine. The session is Glance's own and hidden; `runComposition` offers nothing to wait for.
+     */
+    private suspend fun noted() {
+        val sessions = Class.forName("androidx.glance.appwidget.UnmanagedSessionReceiver").getDeclaredField("Companion").apply { isAccessible = true }.get(null)
+        val session = requireNotNull(sessions.javaClass.getMethod("getSession", Int::class.java).apply { isAccessible = true }.invoke(sessions, WIDGET_ID)) { "no session" }
+        val waitForReady = session.javaClass.getMethod("waitForReady", Continuation::class.java).apply { isAccessible = true }
+        (suspendCoroutineUninterceptedOrReturn<Any?> { waitForReady.invoke(session, it) } as Job).join()
+    }
 
     /** A widget placed at [cell] right with [views]. */
     private fun new(views: RemoteViews, cell: Pair<Int, Int>): Bitmap =
@@ -185,11 +198,12 @@ class DeskWidgetResizeTest {
     }
 
     companion object {
+        private const val WIDGET_ID = -7
+
         /** One id for all updates: by it Glance remembers which layouts the widget has already had. */
-        private val WIDGET = Class.forName("androidx.glance.appwidget.AppWidgetId").getConstructor(Int::class.java).newInstance(-7) as GlanceId
+        private val WIDGET = Class.forName("androidx.glance.appwidget.AppWidgetId").getConstructor(Int::class.java).newInstance(WIDGET_ID) as GlanceId
 
         /** Two and four columns, one and two lines. */
         private val CELLS = listOf(128 to 89, 270 to 89, 270 to 189, 180 to 210)
-        private const val NOTED_MS = 30L
     }
 }
