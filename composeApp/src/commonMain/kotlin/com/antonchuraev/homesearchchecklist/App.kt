@@ -23,6 +23,7 @@ import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
 import com.antonchuraev.homesearchchecklist.csat.CsatIntent
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.csat.InAppReviewLauncher
+import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionHost
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
@@ -3188,6 +3189,7 @@ fun App() {
                         ?: ReminderTarget.Checklist(checklistId)
                 }
             }
+            ReminderPermissionHost()
             // Selection, permission ask, scheduling, snackbar and the outcome report live in the host.
             ActivationReminderHost(
                 target = activationReminderTarget,

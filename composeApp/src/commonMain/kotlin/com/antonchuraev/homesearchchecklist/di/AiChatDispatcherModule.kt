@@ -1,7 +1,10 @@
 package com.antonchuraev.homesearchchecklist.di
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import com.antonchuraev.homesearchchecklist.aichat.ActivationCoordinatorImpl
 import com.antonchuraev.homesearchchecklist.aichat.AndroidChatLocaleProvider
+import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionRequests
 import com.antonchuraev.homesearchchecklist.aichat.ToolCallDispatcherImpl
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -9,6 +12,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCa
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.locale.ChatLocaleProvider
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.analyzer.AiAnalyzer
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import org.jetbrains.compose.resources.getString
 import org.koin.dsl.module
 
 /**
@@ -35,6 +39,8 @@ val aiChatDispatcherModule = module {
             },
         )
     }
+    // One instance for the dispatcher (asks) and App.kt (shows the system dialog).
+    single { ReminderPermissionRequests() }
     single<ToolCallDispatcher> {
         ToolCallDispatcherImpl(
             checklistRepository = get(),
@@ -49,6 +55,8 @@ val aiChatDispatcherModule = module {
             dateFormatter = get(),
             analyticsTracker = get(),
             reminderScheduler = get(),
+            reminderPermissionRequests = get(),
+            reminderInPastText = { getString(Res.string.inbox_reminder_time_in_past) },
         )
     }
     single<ChatLocaleProvider> {

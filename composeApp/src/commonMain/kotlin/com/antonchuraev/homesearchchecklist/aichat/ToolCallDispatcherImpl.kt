@@ -33,6 +33,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_C
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.coroutines.flow.first
@@ -78,6 +79,9 @@ class ToolCallDispatcherImpl(
     private val dateFormatter: ChatDateFormatter,
     private val analyticsTracker: AnalyticsTracker,
     private val reminderScheduler: ChecklistReminderScheduler,
+    private val reminderPermissionRequests: ReminderPermissionRequests,
+    /** Localized "pick a time in the future"; passed in so that this class needs no Compose Resources. */
+    private val reminderInPastText: suspend () -> String,
 ) : ToolCallDispatcher {
 
     // NOTE: an ID may reach the v2 system Inbox; a NAME may not. Every NAME lookup and every
@@ -87,7 +91,8 @@ class ToolCallDispatcherImpl(
     // the v2 arm hits the paywall one checklist early through the chat while the Home screen still
     // shows a free slot). An id can only come from the CLIENT — a which-list chip the user tapped,
     // the remembered default, or the screen the dock is open over — so `resolutionPool(id)` widens
-    // to `.checklists` exactly there, and nowhere else. Rename and the free-tier count stay on
+    // to `.checklists` exactly there. The one other reader is the move of a whole DAY of reminders,
+    // which names no list and has to match what Today shows. Rename and the free-tier count stay on
     // `projects` unconditionally.
     // In the control arm no row is flagged, so `projects` == `checklists` and the distinction is
     // inert.
@@ -402,15 +407,37 @@ class ToolCallDispatcherImpl(
         val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
-        val matchingItem = fill.items.firstOrNull { it.text.contains(toolCall.itemText, ignoreCase = true) }
+        // An open item first: a done one with the same name never rings.
+        val matches = fill.items.filter { it.text.contains(toolCall.itemText, ignoreCase = true) }
+        val matchingItem = matches.firstOrNull { !it.checked } ?: matches.firstOrNull()
             ?: return DispatchOutcome.NotFound("chat_dispatch_item_not_found", listOf(toolCall.itemText, checklist.name))
 
-        val updatedFill = fill.copy(
-            items = fill.items.map {
-                if (it.id == matchingItem.id) it.withReminderAt(toolCall.at) else it
-            }
+        // An alarm for a moment that has passed rings at once, so refuse, as every reminder editor does.
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (toolCall.at <= now) {
+            return DispatchOutcome.NotFound("chat_dispatch_operation_failed", listOf(reminderInPastText()))
+        }
+
+        if (matchingItem.checked) {
+            // A done item never rings. The answer says that nothing changed, so its own repeat stays too.
+            return DispatchOutcome.Success(
+                "chat_dispatch_already_done",
+                listOf(matchingItem.text),
+                linkedChecklistId = checklist.id,
+            )
+        }
+
+        // As in the item sheet: a one-time reminder replaces what the item had, repeat included, and
+        // clearing turns the item's alarm back on, because the user has just asked to be reminded.
+        val updatedItem = matchingItem.withReminderCleared()
+            .withReminderAt(toolCall.at)
+            .withReminderFullScreen(matchingItem.reminderFullScreen)
+        checklistRepository.updateFill(
+            fill.copy(items = fill.items.map { if (it.id == matchingItem.id) updatedItem else it })
         )
-        checklistRepository.updateFill(updatedFill)
+        reminderScheduler.cancelItemAlarms(checklist.id, fill.id, matchingItem)
+        reminderScheduler.scheduleItemReminder(checklist.id, fill.id, updatedItem.id, toolCall.at)
+        askForNotificationsIfOff()
 
         return DispatchOutcome.Success(
             "chat_dispatch_reminder_set",
@@ -419,38 +446,62 @@ class ToolCallDispatcherImpl(
         )
     }
 
+    /** A reminder was armed that the system will not show: let the app ask, if it is on screen. */
+    private fun askForNotificationsIfOff() {
+        if (!reminderScheduler.areNotificationsEnabled()) reminderPermissionRequests.request()
+    }
+
     // ─── MoveAllReminders ─────────────────────────────────────────────────────
 
+    /**
+     * Moves every one-time reminder of the day, of lists and of undone tasks, together with its alarm.
+     * Covers the Inbox too: Today shows its tasks, and no list is named here. A repeat stays, it has a
+     * schedule rather than a date.
+     */
     private suspend fun handleMoveAllReminders(toolCall: ToolCall.MoveAllReminders): DispatchOutcome {
-        val reminders = checklistRepository.getRemindersInRange(
-            toolCall.fromDayStartMs,
-            toolCall.fromDayEndMs,
-        )
-
-        if (reminders.isEmpty()) {
-            return DispatchOutcome.NotFound(
-                "chat_dispatch_no_reminders_on_day",
-                listOf(dateFormatter.formatDay(toolCall.fromDayStartMs)),
-            )
-        }
-
+        val day = toolCall.fromDayStartMs..toolCall.fromDayEndMs
         val offsetMs = toolCall.toDayStartMs - toolCall.fromDayStartMs
-
-        // Move checklist-level reminders
-        val allChecklists = checklistRepository.projects.first()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         var movedCount = 0
+        var armedAny = false
 
-        for (checklist in allChecklists) {
-            val reminderAt = checklist.reminderAt ?: continue
-            if (reminderAt in toolCall.fromDayStartMs..toolCall.fromDayEndMs) {
-                val newChecklist = checklist.copy(reminderAt = reminderAt + offsetMs)
-                checklistRepository.updateChecklistTemplate(newChecklist)
+        for (checklist in checklistRepository.checklists.first()) {
+            checklist.reminderAt?.takeIf { it in day }?.let { reminderAt ->
+                val movedTo = reminderAt + offsetMs
+                checklistRepository.setReminder(checklist.id, movedTo)
+                reminderScheduler.cancelReminder(checklist.id)
+                if (movedTo > now) {
+                    reminderScheduler.scheduleReminder(checklist.id, movedTo)
+                    armedAny = true
+                }
                 movedCount++
             }
+
+            val fill = checklistRepository.getDefaultFillOneShot(checklist.id) ?: continue
+            val moved = fill.items
+                .filter { item -> !item.checked && item.reminderAt?.let { it in day } == true }
+                .associate { item -> item.id to item.withReminderAt(item.reminderAt?.plus(offsetMs)) }
+            if (moved.isEmpty()) continue
+            checklistRepository.updateFill(fill.copy(items = fill.items.map { moved[it.id] ?: it }))
+            for (item in moved.values) {
+                // The one-shot only: a repeat on the same item keeps its own alarm.
+                reminderScheduler.cancelItemReminder(checklist.id, fill.id, item.id)
+                val movedTo = item.reminderAt ?: continue
+                if (item.alarmEnabled && movedTo > now) {
+                    reminderScheduler.scheduleItemReminder(checklist.id, fill.id, item.id, movedTo)
+                    armedAny = true
+                }
+            }
+            movedCount += moved.size
         }
+        if (armedAny) askForNotificationsIfOff()
 
         val targetDay = dateFormatter.formatDay(toolCall.toDayStartMs)
         return when (movedCount) {
+            0 -> DispatchOutcome.NotFound(
+                "chat_dispatch_no_reminders_on_day",
+                listOf(dateFormatter.formatDay(toolCall.fromDayStartMs)),
+            )
             1 -> DispatchOutcome.Success("chat_dispatch_moved_one", listOf(targetDay))
             else -> DispatchOutcome.Success("chat_dispatch_moved_many", listOf(movedCount.toString(), targetDay))
         }

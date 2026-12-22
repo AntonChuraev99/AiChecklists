@@ -18,6 +18,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.RegistrationData
@@ -28,6 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.reflect.KClass
@@ -144,8 +149,23 @@ private class FakeChecklistRepository(
         fillState.map { l -> l.firstOrNull { it.checklistId == checklistId && it.isDefault } }
     override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> =
         fillState.map { l -> l.filter { it.checklistId == checklistId && !it.isDefault } }
-    override suspend fun getRemindersInRange(fromMs: Long, toMs: Long) =
-        emptyList<com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo>()
+    // What the real repository returns for the day: list reminders, undone tasks' dates, repeats.
+    override suspend fun getRemindersInRange(fromMs: Long, toMs: Long): List<TodayReminderInfo> {
+        val lists = checklistState.value.mapNotNull { list ->
+            list.reminderAt?.takeIf { it in fromMs..toMs }
+                ?.let { TodayReminderInfo.ChecklistLevel(list.id, list.name, it, isRecurring = false) }
+        }
+        val items = fillState.value.filter { it.isDefault }.flatMap { fill ->
+            fill.items.filter { !it.checked }.flatMap { item ->
+                listOfNotNull(item.reminderAt?.let { it to false }, item.repeatNextAt?.let { it to true })
+                    .filter { it.first in fromMs..toMs }
+                    .map { (at, repeats) ->
+                        TodayReminderInfo.ItemLevel(fill.checklistId, fill.name, fill.id, item.id, item.text, at, repeats)
+                    }
+            }
+        }
+        return lists + items
+    }
     override fun observeRemindersInRange(fromMs: Long, toMs: Long) =
         flowOf(emptyList<com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo>())
 
@@ -156,7 +176,9 @@ private class FakeChecklistRepository(
     override suspend fun setSeparateCompleted(checklistId: Long, value: Boolean) = unsupported("setSeparateCompleted")
     override suspend fun setAutoDeleteCompleted(checklistId: Long, value: Boolean) = unsupported("setAutoDeleteCompleted")
     override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) = unsupported("setFoldersEnabled")
-    override suspend fun setReminder(checklistId: Long, reminderAt: Long?) = unsupported("setReminder")
+    override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {
+        checklistState.value = checklistState.value.map { if (it.id == checklistId) it.copy(reminderAt = reminderAt) else it }
+    }
     override suspend fun countActiveReminders(): Int = unsupported("countActiveReminders")
     override suspend fun getActiveReminders() = unsupported("getActiveReminders")
     override suspend fun getAllItemRemindersForRescheduling() = unsupported("getAllItemRemindersForRescheduling")
@@ -334,6 +356,7 @@ private fun buildDispatcher(
     remoteConfig: RemoteConfigProvider = DefaultsRemoteConfig,
     analyzer: AiAnalyzer = UnusedAnalyzer,
     scheduler: ChecklistReminderScheduler = RecordingScheduler(),
+    permissionRequests: ReminderPermissionRequests = ReminderPermissionRequests(),
 ) = ToolCallDispatcherImpl(
     checklistRepository = repo,
     userDataRepository = FakeUserDataRepository(premium),
@@ -345,21 +368,35 @@ private fun buildDispatcher(
     dateFormatter = TokenDateFormatter,
     analyticsTracker = NoOpAnalytics,
     reminderScheduler = scheduler,
+    reminderPermissionRequests = permissionRequests,
+    reminderInPastText = { "IN_PAST" },
 )
 
 /** Records the item alarms the dispatcher arms and cancels. */
-private class RecordingScheduler : ChecklistReminderScheduler {
+private class RecordingScheduler(private val notificationsOn: Boolean = true) : ChecklistReminderScheduler {
+    override fun areNotificationsEnabled(): Boolean = notificationsOn
     val log = mutableListOf<String>()
-    override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) = Unit
-    override fun cancelReminder(checklistId: Long) = Unit
+
+    /** Alarms that would ring now, by key: what was armed and not cancelled since. */
+    val armed = mutableMapOf<String, Long>()
+    override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) { armed["list $checklistId"] = triggerAtMillis }
+    override fun cancelReminder(checklistId: Long) { armed -= "list $checklistId" }
     override suspend fun rescheduleAllActiveReminders() = Unit
     override fun scheduleRepeat(checklistId: Long, triggerAtMillis: Long) = Unit
     override fun cancelRepeat(checklistId: Long) = Unit
     override suspend fun rescheduleAllActiveRepeats() = Unit
-    override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) { log += "arm $checklistId/$fillId/$itemId@$triggerAtMillis" }
-    override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) { log += "cancel $checklistId/$fillId/$itemId" }
-    override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
-    override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) = Unit
+    override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
+        log += "arm $checklistId/$fillId/$itemId@$triggerAtMillis"
+        armed["item $checklistId/$fillId/$itemId"] = triggerAtMillis
+    }
+    override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
+        log += "cancel $checklistId/$fillId/$itemId"
+        armed -= "item $checklistId/$fillId/$itemId"
+    }
+    override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
+        armed["repeat $checklistId/$fillId/$itemId"] = triggerAtMillis
+    }
+    override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) { armed -= "repeat $checklistId/$fillId/$itemId" }
 }
 
 /**
@@ -376,6 +413,8 @@ private object NoOpAnalytics : AnalyticsTracker {
 
 /** A reminder time that stays in the future for the dispatcher's wall clock. */
 private const val FAR_AHEAD = 4_000_000_000_000L
+private const val LONG_AGO = 1_700_000_000_000L
+private const val DAY = 24 * 60 * 60 * 1000L
 
 /** A single list "Покупки" (id 1, fill 11) pre-seeded with [items]. */
 private fun shoppingRepo(
@@ -552,6 +591,185 @@ class ToolCallDispatcherImplTest {
         dispatcher.undo(assertNotNull(assertIs<DispatchOutcome.Success>(outcome).undo))
         assertEquals(item, repo.fill(11L).items.single())
         assertEquals("arm 1/11/fill_1@$FAR_AHEAD", scheduler.log.last())
+    }
+
+    // ── Reminders: the alarm follows the date ─────────────────────────────────
+
+    private fun setReminder(at: Long) = ToolCall.SetItemReminder(checklistHint = "Покупки", itemText = "Молоко", at = at)
+
+    @Test
+    fun setItemReminder_armsTheAlarm() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко")))
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD))
+
+        assertEquals("chat_dispatch_reminder_set", assertIs<DispatchOutcome.Success>(outcome).messageKey)
+        assertEquals(FAR_AHEAD, repo.fill(11L).items.single().reminderAt)
+        assertEquals(mapOf("item 1/11/fill_1" to FAR_AHEAD), scheduler.armed)
+    }
+
+    /** Same as the item sheet: the new time replaces the old one-shot and the repeat, and it rings. */
+    @Test
+    fun setItemReminder_replacesTheOldReminderAndRepeat_evenWithTheAlarmOff() = runTest {
+        val old = fillItem("fill_1", "Молоко")
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), timeOfDayMinutes = 540, nextAt = FAR_AHEAD + 1)
+            .withReminderAt(FAR_AHEAD + 2)
+            .withAlarmEnabled(false)
+        val repo = shoppingRepo(fillItems = listOf(old))
+        val scheduler = RecordingScheduler().apply {
+            scheduleItemReminder(1L, 11L, "fill_1", FAR_AHEAD + 2)
+            scheduleItemRepeat(1L, 11L, "fill_1", FAR_AHEAD + 1)
+        }
+
+        buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD))
+
+        assertEquals(mapOf("item 1/11/fill_1" to FAR_AHEAD), scheduler.armed)
+        val item = repo.fill(11L).items.single()
+        assertEquals(FAR_AHEAD, item.reminderAt)
+        assertEquals(null, item.repeatRule)
+        assertTrue(item.alarmEnabled)
+    }
+
+    /** "Already done" says that nothing changed, so nothing may: the repeat waits for the untick. */
+    @Test
+    fun setItemReminder_onADoneItem_changesNothingAndSaysItIsDone() = runTest {
+        val done = fillItem("fill_1", "Молоко", checked = true)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), timeOfDayMinutes = 540, nextAt = FAR_AHEAD + 1)
+        val repo = shoppingRepo(fillItems = listOf(done))
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD))
+
+        assertEquals(done, repo.fill(11L).items.single())
+        assertEquals(emptyMap(), scheduler.armed)
+        assertEquals("chat_dispatch_already_done", assertIs<DispatchOutcome.Success>(outcome).messageKey)
+    }
+
+    /** The same task done last week and open again today: the reminder is for the open one. */
+    @Test
+    fun setItemReminder_doneAndOpenItemsMatch_theOpenOneRings() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("old", "Молоко", checked = true), fillItem("new", "Молоко")))
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD))
+
+        assertEquals("chat_dispatch_reminder_set", assertIs<DispatchOutcome.Success>(outcome).messageKey)
+        assertEquals(mapOf("item 1/11/new" to FAR_AHEAD), scheduler.armed)
+    }
+
+    @Test
+    fun setItemReminder_inThePast_isRefusedAndChangesNothing() = runTest {
+        val item = fillItem("fill_1", "Молоко").withReminderAt(FAR_AHEAD)
+        val repo = shoppingRepo(fillItems = listOf(item))
+        val scheduler = RecordingScheduler().apply { scheduleItemReminder(1L, 11L, "fill_1", FAR_AHEAD) }
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(LONG_AGO))
+
+        assertEquals(listOf("IN_PAST"), assertIs<DispatchOutcome.NotFound>(outcome).args)
+        assertEquals(item, repo.fill(11L).items.single())
+        assertEquals(mapOf("item 1/11/fill_1" to FAR_AHEAD), scheduler.armed)
+    }
+
+    @Test
+    fun setItemReminder_asksForNotificationsOnlyWhenTheyAreOff() = runTest {
+        for (notificationsOn in listOf(true, false)) {
+            val requests = ReminderPermissionRequests()
+            var asked = 0
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { requests.requests.collect { asked++ } }
+            val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко")))
+
+            buildDispatcher(repo, scheduler = RecordingScheduler(notificationsOn), permissionRequests = requests)
+                .dispatch(setReminder(FAR_AHEAD))
+
+            assertEquals(if (notificationsOn) 0 else 1, asked)
+        }
+    }
+
+    private fun moveDay(from: Long, to: Long) =
+        ToolCall.MoveAllReminders(fromDayStartMs = from, fromDayEndMs = from + DAY - 1, toDayStartMs = to)
+
+    /** "Покупки" with its own reminder plus tasks, and the Inbox, which Today shows as well. */
+    private fun reminderDayRepo(vararg shopping: ChecklistFillItem) = FakeChecklistRepository(
+        seedChecklists = listOf(
+            Checklist(id = 1L, name = "Покупки", items = emptyList(), reminderAt = FAR_AHEAD + 5),
+            Checklist(id = 9L, name = "Inbox", items = emptyList(), isInbox = true),
+        ),
+        seedFills = listOf(
+            ChecklistFill(id = 11L, checklistId = 1L, name = "Покупки", items = shopping.toList(), isDefault = true),
+            ChecklistFill(
+                id = 99L, checklistId = 9L, name = "Inbox", isDefault = true,
+                items = listOf(fillItem("in", "Call").withReminderAt(FAR_AHEAD + 7)),
+            ),
+        ),
+    )
+
+    @Test
+    fun moveAllReminders_movesListsAndUndoneTasksWithTheirAlarms() = runTest {
+        val repo = reminderDayRepo(
+            fillItem("due", "Молоко").withReminderAt(FAR_AHEAD + 6),
+            fillItem("done", "Хлеб", checked = true).withReminderAt(FAR_AHEAD + 6),
+            fillItem("other", "Яйца").withReminderAt(FAR_AHEAD + 3 * DAY),
+            fillItem("silent", "Сыр").withReminderAt(FAR_AHEAD + 8).withAlarmEnabled(false),
+        )
+        val scheduler = RecordingScheduler().apply {
+            scheduleReminder(1L, FAR_AHEAD + 5)
+            scheduleItemReminder(1L, 11L, "due", FAR_AHEAD + 6)
+            scheduleItemReminder(9L, 99L, "in", FAR_AHEAD + 7)
+        }
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler).dispatch(moveDay(FAR_AHEAD, FAR_AHEAD + DAY))
+
+        val success = assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals("chat_dispatch_moved_many", success.messageKey)
+        assertEquals("4", success.args.first())
+        assertEquals(
+            mapOf(
+                "list 1" to FAR_AHEAD + DAY + 5,
+                "item 1/11/due" to FAR_AHEAD + DAY + 6,
+                "item 9/99/in" to FAR_AHEAD + DAY + 7,
+            ),
+            scheduler.armed,
+        )
+        assertEquals(FAR_AHEAD + DAY + 5, repo.checklist(1L).reminderAt)
+        assertEquals(
+            mapOf(
+                "due" to FAR_AHEAD + DAY + 6,
+                "done" to FAR_AHEAD + 6,
+                "other" to FAR_AHEAD + 3 * DAY,
+                "silent" to FAR_AHEAD + DAY + 8,
+            ),
+            repo.fill(11L).items.associate { it.id to it.reminderAt },
+        )
+        assertEquals(FAR_AHEAD + DAY + 7, repo.fill(99L).items.single().reminderAt)
+    }
+
+    /** An alarm set for a moment that has passed would ring at once. */
+    @Test
+    fun moveAllReminders_toAPastTime_silencesTheOldAlarmsAndArmsNone() = runTest {
+        val repo = reminderDayRepo(fillItem("due", "Молоко").withReminderAt(FAR_AHEAD + 6))
+        val scheduler = RecordingScheduler().apply {
+            scheduleReminder(1L, FAR_AHEAD + 5)
+            scheduleItemReminder(1L, 11L, "due", FAR_AHEAD + 6)
+        }
+
+        buildDispatcher(repo, scheduler = scheduler).dispatch(moveDay(FAR_AHEAD, LONG_AGO))
+
+        assertEquals(LONG_AGO + 6, repo.fill(11L).items.single().reminderAt)
+        assertEquals(emptyMap(), scheduler.armed)
+    }
+
+    /** A repeat has a schedule, not a date to move: it stays, and the reply must not claim a move. */
+    @Test
+    fun moveAllReminders_withOnlyARepeatThatDay_reportsNothingMoved() = runTest {
+        val item = fillItem("fill_1", "Молоко")
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), timeOfDayMinutes = 540, nextAt = FAR_AHEAD + 1)
+        val repo = shoppingRepo(fillItems = listOf(item))
+
+        val outcome = buildDispatcher(repo).dispatch(moveDay(FAR_AHEAD, FAR_AHEAD + DAY))
+
+        assertEquals("chat_dispatch_no_reminders_on_day", assertIs<DispatchOutcome.NotFound>(outcome).messageKey)
+        assertEquals(item, repo.fill(11L).items.single())
     }
 
     /**
