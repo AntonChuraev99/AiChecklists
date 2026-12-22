@@ -127,6 +127,22 @@ class ReminderScheduler(
         ExactItemAlarms.remove(fillId, itemId, repeat = true)
     }
 
+    // ─── Alarms that may still be waiting ───
+
+    override fun mayHaveRepeatAlarm(checklistId: Long): Boolean =
+        exists(ReminderReceiver.ACTION_REPEAT_FIRE, repeatRequestCode(checklistId))
+
+    override fun mayHaveItemRepeatAlarm(fillId: Long, itemId: String): Boolean =
+        exists(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE, itemRepeatRequestCode(fillId, itemId))
+
+    /** The system holds an alarm's PendingIntent until its broadcast is over. Extras play no part in finding it. */
+    private fun exists(action: String, requestCode: Int): Boolean = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ReminderReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    ) != null
+
     // ─── Permissions ───
 
     override fun canScheduleExactAlarms(): Boolean {

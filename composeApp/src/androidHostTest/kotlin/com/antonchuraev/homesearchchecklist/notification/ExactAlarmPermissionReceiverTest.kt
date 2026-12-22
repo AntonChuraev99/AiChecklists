@@ -34,6 +34,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
@@ -102,6 +103,7 @@ class ExactAlarmPermissionReceiverTest {
     private val repository = fake<ChecklistRepository> { name ->
         when (name) {
             "getActiveReminders" -> if (listsFail) error("no lists") else listOf(ChecklistReminderInfo(1L, "Home", start + 3 * HOUR))
+            "getPastDueRepeatSchedules" -> emptyList<ChecklistRepeatInfo>()
             "getActiveRepeatSchedules" -> listOf(ChecklistRepeatInfo(1L, "Home", start + 4 * HOUR, DAILY, 0))
             "getAllItemRemindersForRescheduling" -> listOf(dentist, plants, passed).map {
                 ItemReminderInfo(1L, 11L, it.id, it.reminderAt, it.repeatRule, it.repeatNextAt, it.repeatOccurrenceCount)
@@ -123,6 +125,7 @@ class ExactAlarmPermissionReceiverTest {
                 module {
                     single<ChecklistRepository> { repository }
                     single<ChecklistReminderScheduler> { scheduler }
+                    single { RecoverRecurringRemindersUseCase(get(), get()) }
                     single<AppLogger> { Logger() }
                     single { WidgetStateManager(context) }
                     single<LanguageRepository> { English }
