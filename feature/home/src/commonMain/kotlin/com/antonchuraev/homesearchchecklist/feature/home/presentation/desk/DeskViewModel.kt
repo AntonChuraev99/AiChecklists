@@ -206,7 +206,7 @@ class DeskViewModel(
     private val dataFlow: Flow<Data?> = _retry.flatMapLatest {
         val layoutFlow = deskRepository.observeLayout().onEach { latestLayout = it }
         val completedFlow = _now.map { startOfDay(it) }.distinctUntilChanged()
-            .flatMapLatest { since -> completedItems.observeItemsCompletedSince(since) }
+            .flatMapLatest { since -> completedItems.observeItemsCompletedSince(since).map { since to it } }
         val boundFillsFlow = layoutFlow
             .map { layout -> layout.placements.mapNotNull { (it.binding as? DeskTileBinding.Checklist)?.takeIf { b -> b.fillId != null }?.checklistId }.toSet() }
             .distinctUntilChanged()
@@ -219,16 +219,12 @@ class DeskViewModel(
                     }
                 }
             }
-        combine(layoutFlow, listsFlow, completedFlow, boundFillsFlow, deskPrefs.firstTickDone) { layout, lists, completed, bound, firstTick ->
+        combine(layoutFlow, listsFlow, completedFlow, boundFillsFlow, deskPrefs.firstTickDone) { layout, lists, (since, completed), bound, firstTick ->
             latestLists = lists
-            val titles = lists.associate { it.checklist.id to it.checklist.deskTitle(inboxTitle) }
             Data(
                 layout = layout,
                 lists = lists,
-                completed = completed.mapNotNull { c ->
-                    val title = titles[c.checklistId] ?: return@mapNotNull null
-                    DeskTask(item = c.item, checklistId = c.checklistId, listTitle = title, fillId = c.fillId)
-                },
+                completed = completedTasks(lists, completed, since, inboxTitle),
                 boundFills = bound,
                 firstTickDone = firstTick,
             )

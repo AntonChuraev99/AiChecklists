@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.exampl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.toProjectRow
@@ -21,7 +22,7 @@ data class DeskListData(val checklist: Checklist, val defaultFill: ChecklistFill
 /**
  * Everything [buildDeskView] reads.
  *
- * @property completed items done today in ANY list and fill (the completed stream, §4.1).
+ * @property completed items done today in ANY list and fill ([completedTasks]).
  * @property boundFills non-default fills a Checklist/Progress tile is bound to, by fill id.
  * @property templates bundled templates behind Example tiles, by template id.
  * @property inboxTitle the system Inbox's localized name (its stored title is frozen in one language).
@@ -71,6 +72,26 @@ fun pendingTasks(lists: List<DeskListData>, inboxTitle: String): List<DeskTask> 
     fill.leafItems(data.checklist).filterNot { it.checked }.map { item ->
         DeskTask(item = item, checklistId = data.checklist.id, listTitle = data.checklist.deskTitle(inboxTitle), fillId = fill.id)
     }
+}
+
+/**
+ * The items done since [sinceMillis] in any list and fill. [stream] (the completed stream, §4.1) covers every fill,
+ * but it is a query of its own: after a tick it lands before or after [lists], and the task was for a moment both
+ * open and done, or neither. So a default fill, where [pendingTasks] come from, answers for its done items too; the
+ * stream is read only for the other fills. One item, one source.
+ */
+internal fun completedTasks(lists: List<DeskListData>, stream: List<CompletedFillItem>, sinceMillis: Long, inboxTitle: String): List<DeskTask> {
+    val defaultFills = lists.mapNotNullTo(HashSet()) { it.defaultFill?.id }
+    val titles = lists.associate { it.checklist.id to it.checklist.deskTitle(inboxTitle) }
+    val own = lists.flatMap { data ->
+        val fill = data.defaultFill ?: return@flatMap emptyList()
+        fill.items.filter { item -> item.checked && item.completedAt.let { it != null && it >= sinceMillis } }
+            .map { DeskTask(item = it, checklistId = data.checklist.id, listTitle = titles.getValue(data.checklist.id), fillId = fill.id) }
+    }
+    val others = stream.filterNot { it.fillId in defaultFills }.mapNotNull { c ->
+        titles[c.checklistId]?.let { DeskTask(item = c.item, checklistId = c.checklistId, listTitle = it, fillId = c.fillId) }
+    }
+    return own + others
 }
 
 /**

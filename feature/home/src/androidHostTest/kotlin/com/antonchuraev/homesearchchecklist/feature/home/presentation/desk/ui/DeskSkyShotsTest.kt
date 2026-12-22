@@ -53,6 +53,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * The live details of 2026-12-22 on tiles derived from the same tasks by the real [deskTodaySummary]: the Today sky by
@@ -159,6 +160,39 @@ class DeskSkyShotsTest {
                 composeRule.mainClock.autoAdvance = true
             }
         }
+    }
+
+    /** Whatever the old phrase was, what stands by it moves with the new one and is at rest when the animation ends. */
+    @Test
+    fun closing_nothingJumpsWhenThePhraseChanges() {
+        val problems = mutableListOf<String>()
+        val now = at(22, 15, 30)
+        val sizes = listOf(DeskTileSize.Large, DeskTileSize.Square, DeskTileSize.Wide)
+        for (lang in listOf("en", "ru")) for (scale in listOf(1f, 1.3f)) for (late in listOf(false, true)) {
+            val all = tasks(lang).filter { it.dueAtMillis == null || it.dueAtMillis!! > at(23, 0) }
+            val last = task(if (lang == "ru") "Позвонить стоматологу" else "Call the dentist", if (late) at(21, 12) else at(22, 18, 17))
+            val data = mutableStateOf(today(now, all + last))
+            val name = "phrase_${lang}_fs${(scale * 10).toInt()}_${if (late) "late" else "left"}"
+            launch(368, 640, scale, lang, reduced = false, content = {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                    sizes.forEach { One(Tile(DeskTileKind.Today, it, now, data.value), DeskDensity.of(scale), 80f) }
+                }
+            }) {
+                composeRule.mainClock.autoAdvance = false
+                fun top() = composeRule.onAllNodesWithText(if (lang == "ru") "готово" else "done", substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().single().positionInRoot.y
+                val tops = mutableListOf(top())
+                data.value = today(now, all + last.ticked(now))
+                for (frame in 1..75) {
+                    composeRule.mainClock.advanceTimeByFrame()
+                    tops += top()
+                    if (frame in listOf(2, 24, 28, 32, 36, 60, 70)) save("${name}_%02d".format(frame))
+                }
+                tops.zipWithNext().forEachIndexed { i, (a, b) -> if (abs(a - b) > 3f) problems += "$name: ${b - a}px at frame $i" }
+                composeRule.mainClock.autoAdvance = true
+            }
+        }
+        assertEquals("", problems.joinToString("\n"))
     }
 
     /** The seconds run by the wall clock while the desk's own clock stands within the minute. */

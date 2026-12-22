@@ -51,10 +51,12 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.inbox_task_deleted_message
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DayWatch
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 
@@ -625,6 +627,55 @@ class DeskViewModelTest {
         assertEquals(item.id, content.itemSheetUi?.item?.id)
     }
 
+    // ── One tick, two streams: Room re-reads the open and the done tasks separately ──
+
+    /** Emulator 2026-12-22: "1 left", "5 of 6 done", one task both open and struck, then no closing animation. */
+    @Test
+    fun lastTick_doneStreamFirst_neverShowsTheTaskTwice_andClosesTheDay() = lastTick(doneStreamFirst = true)
+
+    @Test
+    fun lastTick_openStreamFirst_neverLosesTheTask_andClosesTheDay() = lastTick(doneStreamFirst = false)
+
+    private fun lastTick(doneStreamFirst: Boolean) = runTest(dispatcher) {
+        val earlier = ChecklistFillItem(text = "Mail", checked = false).withChecked(true, NOW - 3_600_000)
+        val last = ChecklistFillItem(text = "Call", checked = false).withReminderAt(NOW + 3_600_000)
+        val ticked = last.withChecked(true, NOW)
+        fun done(vararg items: ChecklistFillItem) = items.map { CompletedFillItem(INBOX_ID, INBOX_FILL_ID, true, it, it.completedAt!!) }
+        val completed = MutableStateFlow(done(earlier))
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), seed = inboxWith(earlier, last), completed = completed)
+        val states = h.collectStates(this)
+
+        val writes = listOf(
+            { completed.value = done(earlier, ticked) },
+            { h.repo.seed(inboxWith(earlier, ticked)) },
+        )
+        (if (doneStreamFirst) writes else writes.reversed()).forEach { write ->
+            write()
+            advanceUntilIdle()
+            runCurrent()
+        }
+
+        val days = states.map { ((it as DeskScreenState.Content).tiles.getValue(1L) as DeskTileContent.Ready).data as DeskTileData.Today }
+        assertEquals(listOf("1 left, 1 of 2", "0 left, 2 of 2"), days.map { "${it.leftCount} left, ${it.done} of ${it.total}" }.distinct())
+        val watch = DayWatch()
+        assertNotNull(days.map { watch.next(it, mayPlay = true) }.last(), "the day closes on the tick")
+    }
+
+    /** A tick in an additional fill is only in the done stream: it still counts, once. */
+    @Test
+    fun aTickInAnAdditionalFill_isCounted() = runTest(dispatcher) {
+        val open = ChecklistFillItem(text = "Call", checked = false).withReminderAt(NOW + 3_600_000)
+        val other = ChecklistFillItem(text = "Socks", checked = false).withChecked(true, NOW - 1)
+        val h = harness(
+            this, tiles = listOf(tile(1, "Today", "Large", 0)), seed = inboxWith(open),
+            completed = flowOf(listOf(CompletedFillItem(INBOX_ID, TRIP_FILL_ID, false, other, NOW - 1))),
+        )
+
+        val day = (((h.vm.screenState.value as DeskScreenState.Content).tiles.getValue(1L)) as DeskTileContent.Ready).data as DeskTileData.Today
+        assertEquals(1 to 1, day.done to day.leftCount)
+        assertEquals(listOf("Socks"), day.doneToday.map { it.item.text })
+    }
+
     // ── harness ──────────────────────────────────────────────────────────────
 
     private class Harness(
@@ -667,6 +718,7 @@ class DeskViewModelTest {
         savedState: SavedStateHandle? = null,
         seed: Pair<Checklist, ChecklistFill>? = null,
         keepSubscribed: Boolean = true,
+        completed: Flow<List<CompletedFillItem>> = flowOf(emptyList()),
     ): Harness {
         val dao = FakeDeskDao()
         if (tiles.isNotEmpty()) dao.insertTiles(tiles)
@@ -682,7 +734,7 @@ class DeskViewModelTest {
             deskRepository = DeskRepository(dao, ChecklistTransactionRunner { it() }, flowOf(false), logger, clock = { NOW }),
             checklistRepository = repo,
             completedItems = object : CompletedItemsRepository {
-                override fun observeItemsCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> = flowOf(emptyList())
+                override fun observeItemsCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> = completed
             },
             deskPrefs = FakeDeskPrefs(),
             homeView = HomeViewHolder(FakeHomeViewPrefs(), analytics, logger, deskSupported = true),

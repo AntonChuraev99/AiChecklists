@@ -39,6 +39,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,8 +48,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
@@ -223,7 +228,10 @@ internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: De
     }
 }
 
-/** The tile's phrase; while the day closes, the old one goes and the new one comes in its place. */
+/**
+ * The tile's phrase; while the day closes, the old one goes and the new one comes in its place. The two may differ in
+ * size: the room goes from the one's to the other's with the fade, so what stands under or beside it moves along.
+ */
 @Composable
 private fun TodayPhrase(ui: TodayUi, size: Float, modifier: Modifier = Modifier, min: Float = size * 0.55f, maxLines: Int = 1) {
     val closing = ui.closing
@@ -231,9 +239,22 @@ private fun TodayPhrase(ui: TodayUi, size: Float, modifier: Modifier = Modifier,
         DeskPhrase(ui.phrase, size, modifier, min = min, maxLines = maxLines)
         return
     }
-    Box(modifier) {
-        DeskPhrase(ui.oldPhrase, size, Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = closing.oldPhrase() }, min = min, maxLines = maxLines)
-        DeskPhrase(ui.phrase, size, Modifier.graphicsLayer { alpha = closing.newPhrase() }, min = min, maxLines = maxLines)
+    Layout(
+        content = {
+            DeskPhrase(ui.oldPhrase, size, Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = closing.oldPhrase() }, min = min, maxLines = maxLines)
+            DeskPhrase(ui.phrase, size, Modifier.graphicsLayer { alpha = closing.newPhrase() }, min = min, maxLines = maxLines)
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val (old, new) = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val part = closing.newPhrase()
+        // Never narrower than the new phrase: it would come in over what is beside it.
+        val width = maxOf(new.width, lerp(old.width, new.width, part))
+        val baseline = lerp(old[FirstBaseline], new[FirstBaseline], part)
+        layout(constraints.constrainWidth(width), constraints.constrainHeight(lerp(old.height, new.height, part)), mapOf(FirstBaseline to baseline)) {
+            old.placeRelative(0, 0)
+            new.placeRelative(0, 0)
+        }
     }
 }
 
