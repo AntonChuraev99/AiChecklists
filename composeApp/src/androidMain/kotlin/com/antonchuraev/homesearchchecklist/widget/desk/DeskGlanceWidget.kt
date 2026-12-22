@@ -77,6 +77,13 @@ class DeskGlanceWidget : GlanceAppWidget() {
             }
         }
         val fallbackSpec = initialSpec
+        // Read before the first frame: it is sent as soon as it is composed, and without them every redraw that
+        // starts a new session showed "Loading..." for half a second.
+        DeskTickHold.shared.over()
+        val firstSpec = effectiveDeskSpec(DeskWidgetSpecCodec.decode(storedRaw) ?: fallbackSpec, providerKind)
+        val firstTarget = runCatching { resolveDeskWidgetTarget(firstSpec, repository) }.logDeskFailure(logger, "first target read failed").getOrNull()
+        val firstData = runCatching { repository.observeDeskWidgetData(firstSpec?.kind ?: providerKind ?: DeskTileKind.Checklist, firstTarget).first() }
+            .logDeskFailure(logger, "first data read failed").getOrNull()
 
         provideContentInAppLanguage(koin) {
             val stored = DeskWidgetSpecCodec.decode(currentState(SPEC_KEY)) ?: fallbackSpec
@@ -84,9 +91,9 @@ class DeskGlanceWidget : GlanceAppWidget() {
             val kind = spec?.kind ?: providerKind ?: DeskTileKind.Checklist
             val target by remember(spec) {
                 flow { emit(resolveDeskWidgetTarget(spec, repository)) }
-            }.collectAsState(initial = null)
-            val data by remember(kind, target) { repository.observeDeskWidgetData(kind, target) }
-                .collectAsState(initial = null)
+            }.collectAsState(initial = firstTarget.takeIf { spec == firstSpec })
+            val data by remember(kind, target) { repository.observeDeskWidgetData(kind, target).afterHold() }
+                .collectAsState(initial = firstData.takeIf { spec == firstSpec })
 
             val removedReason = (target as? DeskWidgetTarget.Removed)?.reason
                 ?: ((data as? DeskWidgetData.OneList)?.list?.takeIf { it.notFound }?.let { "checklist ${it.checklistId} deleted" })
@@ -94,7 +101,7 @@ class DeskGlanceWidget : GlanceAppWidget() {
                 if (removedReason != null) logger?.warning(TAG, "desk widget $appWidgetId shows Removed: $removedReason")
             }
 
-            val moment by DeskWidgetMoment.current.collectAsState()
+            val moment by remember { DeskWidgetMoment.current.afterHold() }.collectAsState(initial = DeskWidgetMoment.current.value)
             val cells = remember(moment) { deskWidgetCells(context, appWidgetId) }
             DeskWidgetContent(kind = kind, target = target, data = data, nowMillis = moment.millis, cells = cells)
         }

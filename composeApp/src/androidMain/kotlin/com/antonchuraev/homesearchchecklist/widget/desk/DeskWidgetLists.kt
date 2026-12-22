@@ -73,7 +73,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val rows = items.tasks.mapIndexed { i, it ->
         val late = i < items.overdue
         val date = it.dueAtMillis?.takeIf { late }?.let { due -> overdueLabel(context, due, now, zone) }
-        DeskWidgetRow(it.item.text, date, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large, late, date?.let { d -> frame.rowDateSp(d, large) })
+        DeskWidgetRow(it.item.text, date, toggleAction(context, it, DeskTileKind.Checklist, list.fillId), open, large, late, date?.let { d -> frame.rowDateSp(d, large) }, liveTick(context, it, DeskTileKind.Checklist, list.fillId))
     }
         .ifEmpty { doneLeafRows(list.items).map { DeskWidgetRow(it.text, null, check = null, open = open, large = large) } }
     val count = if (items.tasks.isEmpty()) list.checkedCount else rows.size

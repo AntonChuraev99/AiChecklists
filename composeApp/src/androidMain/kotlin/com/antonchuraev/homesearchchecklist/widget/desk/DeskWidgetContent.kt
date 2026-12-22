@@ -154,7 +154,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             if (late) overdueLabel(context, it, now, zone) else timeLabel(context, it)
         }
         val meta = if (narrow) time ?: task.listTitle else listOfNotNull(time, task.listTitle).joinToString(" · ")
-        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, time?.takeIf { narrow }?.let { frame.rowDateSp(it, large) })
+        DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, time?.takeIf { narrow }?.let { frame.rowDateSp(it, large) }, liveTick(context, task, DeskTileKind.Today, fillId = null))
     }
     val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
     val open = openDestination(context, DeskWidgetIntents.Destination.Today)

@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 /** A tick on the launcher silences the reminder, and a second tap brings it back. */
 class WidgetToggleReminderTest {
@@ -49,6 +50,20 @@ class WidgetToggleReminderTest {
 
         assertEquals(item, fill.items.single())
         assertEquals(listOf("scheduleItemReminder 1/10/${item.id}/$dueAt"), alarms)
+    }
+
+    @Test
+    fun aGivenState_isSavedOnce_andItsRepeatWritesNothing() = runTest {
+        suspend fun save(checked: Boolean) = repository.toggleItem(checklistId = 1, fillId = 10, itemIndex = -1, itemId = item.id, checked = checked)
+
+        assertEquals(WidgetToggleResult(10, checked = true, changed = true), save(true))
+        alarms.clear()
+        val saved = fill
+        assertEquals(WidgetToggleResult(10, checked = true, changed = false), save(true))
+        assertSame(saved, fill)
+        assertEquals(emptyList(), alarms)
+        assertEquals(WidgetToggleResult(10, checked = false, changed = true), save(false))
+        assertEquals(item, fill.items.single())
     }
 
     private inline fun <reified T : Any> fake(crossinline answer: (String, List<Any?>) -> Any?): T =

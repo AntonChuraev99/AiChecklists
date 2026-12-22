@@ -31,7 +31,7 @@ internal fun resolveToggleIndex(items: List<ChecklistFillItem>, itemId: String?,
 }
 
 /** Result of a widget tick: the fill that was written and the item's new checked state. */
-data class WidgetToggleResult(val fillId: Long, val checked: Boolean)
+data class WidgetToggleResult(val fillId: Long, val checked: Boolean, val changed: Boolean = true)
 
 /** One project row on the Projects launcher widget. */
 data class WidgetProjectSummary(val checklistId: Long, val name: String, val openCount: Int, val totalCount: Int)
@@ -213,6 +213,9 @@ class WidgetRepository(
      * mixes lists) may have been drawn before another device reordered or deleted items, and an index
      * would then tick the wrong item. The classic checklist widget passes only the index, as before.
      *
+     * [checked], when given, is the state to save instead of the opposite of the stored one; if it is stored already,
+     * nothing is written.
+     *
      * @return the fill written and the item's NEW checked state, or null when nothing was toggled.
      */
     suspend fun toggleItem(
@@ -220,6 +223,7 @@ class WidgetRepository(
         fillId: Long?,
         itemIndex: Int,
         itemId: String? = null,
+        checked: Boolean? = null,
     ): WidgetToggleResult? {
         val actualFillId = fillId ?: createDefaultFill(checklistId) ?: return null
         val fill = fillDao.getById(actualFillId) ?: return null
@@ -228,7 +232,8 @@ class WidgetRepository(
 
         val updatedItems = fill.items.toMutableList()
         val currentItem = updatedItems[index]
-        val nowChecked = !currentItem.checked
+        val nowChecked = checked ?: !currentItem.checked
+        if (nowChecked == currentItem.checked) return WidgetToggleResult(actualFillId, nowChecked, changed = false)
         updatedItems[index] = reminderScheduler.applyItemCheck(
             checklistId = checklistId,
             fillId = actualFillId,

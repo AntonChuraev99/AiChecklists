@@ -113,33 +113,6 @@ class ToggleItemActivity : Activity() {
         finish()
     }
 
-    /**
-     * Parks the tick for `item_checked` / `item_unchecked` (surface = widget) — reported from the next
-     * foreground, see [com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTick] for why not now.
-     */
-    private suspend fun queuePendingTick(
-        queue: WidgetStateManager?,
-        logger: AppLogger?,
-        checked: Boolean,
-        surfaceKind: String,
-        checklistId: Long,
-    ) {
-        if (queue == null) {
-            logger?.warning(TAG, "tick analytics skipped: WidgetStateManager not bound")
-            return
-        }
-        runCatching {
-            queue.append(
-                PendingWidgetTickCodec.encode(
-                    PendingWidgetTick(checked, surfaceKind, checklistId, System.currentTimeMillis()),
-                ),
-            )
-        }.onFailure {
-            if (it is CancellationException) throw it
-            logger?.error(TAG, "tick analytics queue failed: ${it.message}", it)
-        }
-    }
-
     companion object {
         private const val TAG = "Widget"
 
@@ -156,7 +129,34 @@ class ToggleItemActivity : Activity() {
         private const val INVALID = -1L
 
         // Serialize toggles across rapid taps; process-level so it outlives the activity.
-        private val toggleMutex = Mutex()
+        internal val toggleMutex = Mutex()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Parks the tick for `item_checked` / `item_unchecked` (surface = widget) — reported from the next
+         * foreground, see [com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTick] for why not now.
+         */
+        internal suspend fun queuePendingTick(
+            queue: WidgetStateManager?,
+            logger: AppLogger?,
+            checked: Boolean,
+            surfaceKind: String,
+            checklistId: Long,
+        ) {
+            if (queue == null) {
+                logger?.warning(TAG, "tick analytics skipped: WidgetStateManager not bound")
+                return
+            }
+            runCatching {
+                queue.append(
+                    PendingWidgetTickCodec.encode(
+                        PendingWidgetTick(checked, surfaceKind, checklistId, System.currentTimeMillis()),
+                    ),
+                )
+            }.onFailure {
+                if (it is CancellationException) throw it
+                logger?.error(TAG, "tick analytics queue failed: ${it.message}", it)
+            }
+        }
     }
 }

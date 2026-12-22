@@ -370,6 +370,12 @@
             android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarmReceiver"
             android:exported="false" />
 
+        <!-- A checkbox of a desk widget was tapped (DeskWidgetTick.kt). Reached only through our own
+             explicit PendingIntent, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTickReceiver"
+            android:exported="false" />
+
         <!-- The clock or the time zone was set: the widgets' "today" may be another day. Off until
              DeskWidgetAlarm turns it on with the first widget that has a date. Both broadcasts are exempt
              from the limits on manifest receivers and come from the system, so not exported. -->

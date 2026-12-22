@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -392,6 +393,7 @@ internal fun Drawn(
  *
  * @property check null = the item is done: it stands struck with a tick, and the whole row is [open].
  * @property late overdue: the ring and the date under the title are red.
+ * @property tick the ring is a live checkbox ([LiveCheck]) that sends this.
  * @property metaSp smaller than usual when the date would not stand whole, see [DeskWidgetFrame.rowDateSp].
  */
 internal class DeskWidgetRow(
@@ -402,6 +404,7 @@ internal class DeskWidgetRow(
     val large: Boolean = false,
     val late: Boolean = false,
     metaSp: Float? = null,
+    val tick: PendingIntent? = null,
 ) {
     val titleSp: Float = if (large) ROW_TITLE_LARGE_SP else ROW_TITLE_SP
     val metaSp: Float = metaSp ?: if (large) ROW_META_LARGE_SP else ROW_META_SP
@@ -413,16 +416,29 @@ internal class DeskWidgetRow(
  * @param titleLines 2 on a narrow row that is tall enough for it.
  */
 @Composable
-internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color, startDp: Float, modifier: GlanceModifier, titleLines: Int = 1) {
+internal fun TaskRow(
+    row: DeskWidgetRow,
+    ring: Color,
+    title: Color,
+    meta: Color,
+    startDp: Float,
+    modifier: GlanceModifier,
+    titleLines: Int = 1,
+    disc: Color = ring,
+    mark: Color = AppTilePalette.Paper,
+) {
     val context = LocalContext.current
     // Squeezed under two columns: the blanks go before the letters.
     val frame = rememberFrame()
     val tight = frame.widthDp < DESK_PAIR_MIN_DP
     val lines = if (titleLines > 1) frame.wholeLines(row.title, row.titleSp, frame.widthDp - if (tight) ROW_ASIDE_TIGHT_DP else ROW_ASIDE_DP, titleLines) else 1
     val start = if (tight) 4f else startDp
+    val zone = GlanceModifier.fillMaxHeight().width((start + 22f + if (tight) 4f else 8f).dp)
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = GlanceModifier.fillMaxHeight().width((start + 22f + if (tight) 4f else 8f).dp).padding(start = start.dp).clickable(row.check ?: row.open),
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && row.tick != null) {
+            LiveCheck(row.title, ring, disc, mark, start, row.tick, zone)
+        } else Box(
+            modifier = zone.padding(start = start.dp).clickable(row.check ?: row.open),
             contentAlignment = Alignment.CenterStart,
         ) {
             Image(
@@ -489,6 +505,7 @@ private fun PaperRow(colors: AppTileColors, row: DeskWidgetRow, startDp: Float, 
         startDp = startDp,
         modifier = modifier,
         titleLines = titleLines,
+        disc = colors.tick,
     )
 }
 
@@ -523,6 +540,8 @@ internal fun BoxRow(colors: AppTileColors, row: DeskWidgetRow, heightDp: Float, 
         startDp = BOX_ROW_START_DP,
         modifier = GlanceModifier.height(heightDp.dp).shape(R.drawable.desk_panel_shape, colors.box),
         titleLines = titleLines,
+        disc = if (sun) AppTilePalette.Sun else colors.mark,
+        mark = colors.onPaper,
     )
 }
 
