@@ -22,6 +22,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.notification.ExactItemAlarms
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.provideContentInAppLanguage
@@ -103,7 +104,9 @@ class DeskGlanceWidget : GlanceAppWidget() {
 
             val moment by remember { DeskWidgetMoment.current.afterHold() }.collectAsState(initial = DeskWidgetMoment.current.value)
             val cells = remember(moment) { deskWidgetCells(context, appWidgetId) }
-            DeskWidgetContent(kind = kind, target = target, data = data, nowMillis = moment.millis, cells = cells)
+            // A process this widget has started draws while the reminders' alarms are still being set.
+            val exactAlarms by remember { ExactItemAlarms.current.afterHold() }.collectAsState(initial = ExactItemAlarms.current.value)
+            DeskWidgetContent(kind = kind, target = target, data = data, nowMillis = moment.millis, cells = cells, exactAlarms = exactAlarms)
         }
     }
 

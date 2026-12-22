@@ -43,6 +43,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.de
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskDayArc
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskNightArc
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.sun
+import com.antonchuraev.homesearchchecklist.notification.ExactItemAlarms
 import com.antonchuraev.homesearchchecklist.widget.actions.ReconfigureAction
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -67,7 +68,11 @@ import kotlin.time.Instant
 /** The message-only states. */
 enum class DeskMessage { Loading, Removed, ChooseList }
 
-/** @param cells the sizes the launcher shows this widget at, see [deskDrawnSize]. */
+/**
+ * @param cells the sizes the launcher shows this widget at, see [deskDrawnSize].
+ * @param exactAlarms the reminders that may be counted down. Watched by the caller: a flow collected in here would keep
+ *   `GlanceRemoteViews.compose` (the pin preview) from ever ending.
+ */
 @Composable
 fun DeskWidgetContent(
     kind: DeskTileKind,
@@ -75,12 +80,19 @@ fun DeskWidgetContent(
     data: DeskWidgetData?,
     nowMillis: Long,
     cells: List<DpSize> = emptyList(),
+    exactAlarms: Map<ExactItemAlarms.Slot, Long> = ExactItemAlarms.current.value,
 ) = Anew {
-    CompositionLocalProvider(LocalDeskCells provides cells) { DeskWidgetTile(kind, target, data, nowMillis) }
+    CompositionLocalProvider(LocalDeskCells provides cells) { DeskWidgetTile(kind, target, data, nowMillis, exactAlarms) }
 }
 
 @Composable
-private fun DeskWidgetTile(kind: DeskTileKind, target: DeskWidgetTarget?, data: DeskWidgetData?, nowMillis: Long) {
+private fun DeskWidgetTile(
+    kind: DeskTileKind,
+    target: DeskWidgetTarget?,
+    data: DeskWidgetData?,
+    nowMillis: Long,
+    exactAlarms: Map<ExactItemAlarms.Slot, Long>,
+) {
     when {
         target is DeskWidgetTarget.Removed -> DeskMessageContent(DeskMessage.Removed, kind)
         target == DeskWidgetTarget.NeedsChoice -> DeskMessageContent(DeskMessage.ChooseList, kind)
@@ -91,7 +103,7 @@ private fun DeskWidgetTile(kind: DeskTileKind, target: DeskWidgetTarget?, data: 
             val list = (data as? DeskWidgetData.OneList)?.list
             when (kind) {
                 DeskTileKind.Today -> TodayTile(tasks, nowMillis)
-                DeskTileKind.NextReminder -> NextReminderTile(tasks, nowMillis)
+                DeskTileKind.NextReminder -> NextReminderTile(tasks, nowMillis, exactAlarms)
                 DeskTileKind.WeekAhead -> WeekAheadTile(tasks, nowMillis)
                 DeskTileKind.Projects -> ProjectsTile((data as? DeskWidgetData.Projects)?.projects.orEmpty())
                 DeskTileKind.QuickCapture -> QuickCaptureTile()
@@ -346,7 +358,7 @@ private fun TodayHeader(
 // ─── Next reminder ───────────────────────────────────────────────────────────
 
 @Composable
-private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
+private fun NextReminderTile(tasks: List<DeskTask>, now: Long, exactAlarms: Map<ExactItemAlarms.Slot, Long>) {
     val context = LocalContext.current
     val frame = rememberFrame()
     val zone = TimeZone.currentSystemDefault()
@@ -377,7 +389,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
     val missed = context.getString(R.string.desk_widget_missed)
     val open = openChecklist(next.task.checklistId)
     val done = toggleAction(context, next.task, DeskTileKind.NextReminder)
-    val counting = deskCountsDown(context, next.dueAtMillis, now)
+    val counting = exactAlarms.deskCountsDown(next.task.item.id, next.dueAtMillis, now)
     fun countdownSp(width: Float, maxSp: Float): Float? = if (counting) frame.countdownSp(context, width, maxSp) else null
     val whenLine: @Composable (Float, Float) -> Unit = { sp, width ->
         val countSp = countdownSp(width, sp)

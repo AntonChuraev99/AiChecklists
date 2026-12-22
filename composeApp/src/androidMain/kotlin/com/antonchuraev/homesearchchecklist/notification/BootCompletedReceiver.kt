@@ -90,21 +90,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
                 // 4. Reschedule per-item reminders (one-shot + repeat) that are still in the future
                 val repository: ChecklistRepository = koin.get()
-                val itemReminders = repository.getAllItemRemindersForRescheduling()
-                for (info in itemReminders) {
-                    val reminderAt = info.reminderAt
-                    if (reminderAt != null && reminderAt > now) {
-                        scheduler.scheduleItemReminder(
-                            info.checklistId, info.fillId, info.itemId, reminderAt
-                        )
-                    }
-                    val repeatNextAt = info.repeatNextAt
-                    if (info.repeatRule != null && repeatNextAt != null && repeatNextAt > now) {
-                        scheduler.scheduleItemRepeat(
-                            info.checklistId, info.fillId, info.itemId, repeatNextAt
-                        )
-                    }
-                }
+                scheduler.scheduleItems(repository.getAllItemRemindersForRescheduling(), now)
 
                 // 5. Re-register the LOCAL retention auto-push alarms (daily + weekly digest) — like
                 // all AlarmManager alarms they are cleared on power-off and must be restored on boot —

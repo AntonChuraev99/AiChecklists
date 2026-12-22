@@ -38,6 +38,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.notification.ExactItemAlarms
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
@@ -117,6 +118,8 @@ class DeskWidgetNewDayTest {
         context.registerReceiver(DeskWidgetAlarmReceiver(), IntentFilter(QUARTER), Context.RECEIVER_NOT_EXPORTED)
         context.registerReceiver(ReminderReceiver(), IntentFilter(ReminderReceiver.ACTION_ITEM_REMINDER_FIRE), Context.RECEIVER_NOT_EXPORTED)
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        // As the app does it when it sets the reminder.
+        ExactItemAlarms.set(fillId = 11L, itemId = fill.items.single().id, repeat = false, atMillis = at(1, 18))
         // A list's widget knows its list from its recipe.
         CoroutineScope(Dispatchers.Default).launch {
             val placed = ids.mapValues { GlanceAppWidgetManager(context).getGlanceIdBy(it.value) }

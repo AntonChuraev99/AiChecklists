@@ -83,7 +83,7 @@ class ReminderScheduler(
 
     override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
         val pendingIntent = createItemReminderPendingIntent(checklistId, fillId, itemId)
-        scheduleAlarm(triggerAtMillis, pendingIntent)
+        noteItemAlarm(fillId, itemId, repeat = false, triggerAtMillis, exact = scheduleAlarm(triggerAtMillis, pendingIntent))
     }
 
     override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
@@ -100,13 +100,14 @@ class ReminderScheduler(
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
         pendingIntent?.let { alarmManager.cancel(it) }
+        ExactItemAlarms.remove(fillId, itemId, repeat = false)
     }
 
     // ─── Per-item repeat schedule ───
 
     override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
         val pendingIntent = createItemRepeatPendingIntent(checklistId, fillId, itemId)
-        scheduleAlarm(triggerAtMillis, pendingIntent)
+        noteItemAlarm(fillId, itemId, repeat = true, triggerAtMillis, exact = scheduleAlarm(triggerAtMillis, pendingIntent))
     }
 
     override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {
@@ -123,6 +124,7 @@ class ReminderScheduler(
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
         pendingIntent?.let { alarmManager.cancel(it) }
+        ExactItemAlarms.remove(fillId, itemId, repeat = true)
     }
 
     // ─── Permissions ───
@@ -191,8 +193,14 @@ class ReminderScheduler(
 
     // ─── Internal helpers ───
 
-    private fun scheduleAlarm(triggerAtMillis: Long, pendingIntent: PendingIntent) {
-        if (canScheduleExactAlarms()) {
+    private fun noteItemAlarm(fillId: Long, itemId: String, repeat: Boolean, atMillis: Long, exact: Boolean) {
+        if (exact) ExactItemAlarms.set(fillId, itemId, repeat, atMillis) else ExactItemAlarms.remove(fillId, itemId, repeat)
+    }
+
+    /** @return whether the alarm is set as an exact one. */
+    private fun scheduleAlarm(triggerAtMillis: Long, pendingIntent: PendingIntent): Boolean {
+        val exact = canScheduleExactAlarms()
+        if (exact) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 triggerAtMillis,
@@ -205,6 +213,7 @@ class ReminderScheduler(
                 pendingIntent
             )
         }
+        return exact
     }
 
     private fun createReminderPendingIntent(checklistId: Long): PendingIntent {

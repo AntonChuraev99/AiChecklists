@@ -76,6 +76,19 @@ object DeskWidgetAlarm {
      */
     suspend fun reminderFired(context: Context) = redraw(context.applicationContext, TIMED)
 
+    /** The reminders have become exact: "Next reminder" may count down now. */
+    suspend fun countdownChanged(context: Context) = redraw(context.applicationContext, listOf(DeskTileKind.NextReminder))
+
+    /**
+     * The process has started without the right to exact alarms. If it was just taken away, nobody was told, and a
+     * countdown may still run on the launcher: it is taken down. Without a reminder [dues] so near that one could, this
+     * does nothing: the process also starts for a push.
+     */
+    suspend fun startedWithoutExactAlarms(context: Context, dues: List<Long>, nowMillis: Long = System.currentTimeMillis()) {
+        // A countdown past zero stands until the quarter's alarm.
+        if (dues.any { it - nowMillis in -PERIOD_MILLIS until COUNTDOWN_FROM_MILLIS }) countdownChanged(context)
+    }
+
     /** Draws the placed widgets of [kinds] anew; without any of them it does nothing. */
     internal suspend fun redraw(context: Context, kinds: List<DeskTileKind>) {
         runCatching {

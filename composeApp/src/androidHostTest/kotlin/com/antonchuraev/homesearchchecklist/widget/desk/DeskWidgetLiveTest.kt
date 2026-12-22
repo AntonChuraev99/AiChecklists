@@ -19,8 +19,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.notification.ReminderScheduler
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -30,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
+import java.lang.reflect.Proxy
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -46,6 +49,12 @@ import kotlin.test.assertNull
 class DeskWidgetLiveTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** The one that sets the reminders' alarms in the app; setting one takes nothing from the repository. */
+    private val scheduler = ReminderScheduler(
+        context,
+        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(ChecklistRepository::class.java)) { _, method, _ -> error(method.name) } as ChecklistRepository,
+    )
 
     @Before
     fun setUp() {
@@ -67,7 +76,8 @@ class DeskWidgetLiveTest {
         listTitle = "Home",
     )
 
-    private suspend fun show(kind: DeskTileKind, tasks: List<DeskTask>, now: Long, w: Int, h: Int): View {
+    private suspend fun show(kind: DeskTileKind, tasks: List<DeskTask>, now: Long, w: Int, h: Int, alarmsSet: Boolean = true): View {
+        if (alarmsSet) tasks.forEach { task -> task.dueAtMillis?.let { scheduler.scheduleItemReminder(task.checklistId, 11L, task.item.id, it) } }
         DeskWidgetMoment.clock = { now }
         val cell = DpSize(w.dp, h.dp)
         val views = GlanceRemoteViews().compose(context, requireNotNull(deskStepOf(cell))) {
@@ -169,6 +179,15 @@ class DeskWidgetLiveTest {
     fun nothingIsCountedWithoutExactAlarms() = runBlocking {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         val view = show(DeskTileKind.NextReminder, listOf(task("Call the dentist", at(15))), at(14, 30), 341, 180)
+        assertEquals(emptyList(), view.all().filterIsInstance<Chronometer>())
+        assertEquals(true, "today" in view.texts())
+    }
+
+    /** The permission says nothing of an alarm that was never set (a muted reminder) or was set before it was given. */
+    @Test
+    fun nothingIsCountedForAnAlarmThatIsNotExact() = runBlocking {
+        val muted = listOf(task("Call the dentist", at(15)))
+        val view = show(DeskTileKind.NextReminder, muted, at(14, 30), 341, 180, alarmsSet = false)
         assertEquals(emptyList(), view.all().filterIsInstance<Chronometer>())
         assertEquals(true, "today" in view.texts())
     }
