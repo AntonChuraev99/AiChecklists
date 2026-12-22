@@ -109,6 +109,37 @@
     <string name="promotions_notification_channel">Советы и предложения</string>
     <string name="promotions_notification_channel_desc">Советы по продукту, еженедельные сводки и предложения. Напоминания, которые вы ставите, — отдельный канал и остаются включёнными.</string>
 
+    <!-- Локальные напоминания вернуться -->
+    <string name="retention_streak_title">Не сбавляйте темп</string>
+    <plurals name="retention_streak_body">
+        <item quantity="one">Сегодня в списке «%2$s» остался %1$d элемент</item>
+        <item quantity="few">Сегодня в списке «%2$s» осталось %1$d элемента</item>
+        <item quantity="many">Сегодня в списке «%2$s» осталось %1$d элементов</item>
+        <item quantity="other">Сегодня в списке «%2$s» осталось %1$d элемента</item>
+    </plurals>
+    <string name="retention_overdue_title">Всё ещё в списке</string>
+    <plurals name="retention_overdue_body">
+        <item quantity="one">В списке «%2$s» ещё не выполнен %1$d элемент</item>
+        <item quantity="few">В списке «%2$s» ещё не выполнены %1$d элемента</item>
+        <item quantity="many">В списке «%2$s» ещё не выполнено %1$d элементов</item>
+        <item quantity="other">В списке «%2$s» ещё не выполнено %1$d элемента</item>
+    </plurals>
+    <string name="retention_digest_title">Итоги недели</string>
+    <plurals name="retention_digest_body_open">
+        <item quantity="one">Вас ждёт %1$d элемент. Всего чек-листов: %2$d.</item>
+        <item quantity="few">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
+        <item quantity="many">Вас ждут %1$d элементов. Всего чек-листов: %2$d.</item>
+        <item quantity="other">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
+    </plurals>
+    <string name="retention_digest_body_caught_up">Всё выполнено. Чек-листов: %1$d. Отличная работа!</string>
+    <string name="retention_comeback_title">Продолжите с того же места</string>
+    <plurals name="retention_comeback_body">
+        <item quantity="one">В списке «%2$s» вас ждёт %1$d элемент</item>
+        <item quantity="few">В списке «%2$s» вас ждут %1$d элемента</item>
+        <item quantity="many">В списке «%2$s» вас ждут %1$d элементов</item>
+        <item quantity="other">В списке «%2$s» вас ждут %1$d элемента</item>
+    </plurals>
+
     <!-- Пункты меню выделения текста ACTION_PROCESS_TEXT (должны быть короткими) -->
     <string name="process_text_create_ai">Чек-лист из текста</string>
     <string name="process_text_add_to_existing">Добавить в чек-лист</string>

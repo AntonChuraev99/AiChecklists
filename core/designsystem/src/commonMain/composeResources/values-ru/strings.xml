@@ -75,6 +75,18 @@
     <string name="onboarding_discover_widget_step2">Нажмите «Виджеты» и найдите Gisti</string>
     <string name="onboarding_discover_widget_step3">Перетащите виджет на главный экран</string>
     <string name="onboarding_discover_widget_done">Понятно</string>
+    <string name="recurring_nudge_title">Повторять этот список каждую неделю?</string>
+    <string name="recurring_nudge_subtitle">Сделайте его привычкой: он будет возвращаться каждую неделю.</string>
+    <string name="recurring_nudge_accept">Повторять каждую неделю</string>
+    <string name="recurring_nudge_dismiss">Скрыть</string>
+    <string name="recurring_nudge_set_confirmation">Повтор раз в неделю включён</string>
+    <string name="widget_promo_title">Добавьте виджет Gisti</string>
+    <string name="widget_promo_description">Чек-лист в одно касание, прямо на главном экране.</string>
+    <string name="widget_promo_feature1">Список виден без открытия приложения</string>
+    <string name="widget_promo_feature2">Отмечайте пункты прямо с главного экрана</string>
+    <string name="widget_promo_feature3">Ежедневное напоминание, чтобы не сбиться с ритма</string>
+    <string name="widget_promo_add">Добавить виджет</string>
+    <string name="widget_promo_skip">Не сейчас</string>
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">Шаг %1$d из %2$d</string>
@@ -164,12 +176,22 @@
     <string name="drawer_version_label">Версия %1$s</string>
     <string name="drawer_logo_content_description">Логотип Gisti</string>
     <string name="drawer_item_home">Главная</string>
+    <string name="drawer_item_mcp">Gisti MCP</string>
+    <string name="drawer_promo_web_top">ТАКЖЕ В БРАУЗЕРЕ</string>
+    <string name="drawer_promo_web_bottom">Открыть gisti-ai.com</string>
+    <string name="drawer_promo_android_top">ДОСТУПНО В</string>
+    <string name="drawer_promo_android_bottom">Google Play</string>
+    <string name="drawer_promo_web_cd">Открыть веб-версию Gisti на gisti-ai.com</string>
+    <string name="drawer_promo_android_cd">Скачать приложение Gisti в Google Play</string>
 
     <!-- Главный экран -->
     <string name="main_title">Мои чек-листы</string>
     <string name="main_empty_title">Готовы навести порядок?</string>
     <string name="main_empty_description">Создайте первый чек-лист или позвольте ИИ составить его из текста, фото или документа.</string>
     <string name="main_empty_cta">Создать чеклист</string>
+    <string name="main_error_title">Не удалось загрузить чек-листы</string>
+    <string name="main_error_description">Что-то пошло не так. Ваши чек-листы на месте, попробуйте ещё раз.</string>
+    <string name="main_error_retry">Попробовать снова</string>
     <string name="main_create_checklist">Создать чек-лист</string>
     <string name="main_create_checklist_locked">Откройте больше с Премиум</string>
     <string name="main_create_checklist_action">Новый чеклист</string>
@@ -190,6 +212,16 @@
     <string name="main_create_with_ai_action">Создать с ИИ</string>
     <string name="main_create_with_ai_prefill">Создай чеклист для </string>
     <string name="main_prompt_plan_day_query">Что мне сделать сегодня?</string>
+    <string name="activation_hero_title">Что помочь организовать?</string>
+    <string name="activation_hero_subtitle">Опишите что угодно, и я составлю чек-лист. Или начните с готового:</string>
+    <string name="activation_hero_input_placeholder">Опишите задачу, я составлю чек-лист</string>
+    <string name="activation_hero_send">Составить чек-лист</string>
+    <string name="activation_chip_trip">Сборы в поездку</string>
+    <string name="activation_chip_groceries">Продукты</string>
+    <string name="activation_chip_morning">Утренние дела</string>
+    <string name="activation_chip_work">Рабочие задачи</string>
+    <string name="activation_chip_workout">План тренировки</string>
+    <string name="activation_chip_party">Подготовка праздника</string>
     <string name="checklist_prompt_whats_missing">Чего не хватает?</string>
     <string name="checklist_prompt_generate_ideas">Идеи</string>
     <string name="checklist_prompt_add_items">Добавить пункты</string>
@@ -404,10 +436,15 @@
          остальные из values/ пока не используются ни одним экраном. -->
     <string name="folder_default_name">Новая папка</string>
     <string name="folder_create">Новая папка</string>
+    <string name="folder_open">Открыть папку</string>
     <string name="folder_progress">%1$d/%2$d</string>
+    <string name="folder_actions_title">Действия с папкой</string>
     <string name="folder_reminder">Напоминание</string>
     <string name="folder_reminder_active">Напоминание установлено</string>
     <string name="folder_reminder_unavailable">Эта папка больше недоступна.</string>
+    <string name="folder_rename">Переименовать</string>
+    <string name="folder_rename_title">Переименовать папку</string>
+    <string name="folder_name_label">Название папки</string>
     <string name="folder_name_placeholder">Введите название</string>
     <string name="folder_move">Переместить в…</string>
     <string name="folder_delete">Удалить папку</string>
@@ -416,11 +453,18 @@
     <string name="folder_delete_message_one">Будет удалена папка и 1 элемент внутри. Это действие нельзя отменить.</string>
     <!-- Количество в скобках: строка не plurals, а «%1$d элементов» неверно для 2–4 -->
     <string name="folder_delete_message_other">Будет удалена папка и элементы внутри (%1$d). Это действие нельзя отменить.</string>
+    <string name="move_to_folder_title">Переместить в…</string>
+    <string name="move_to_root">Верхний уровень</string>
+    <string name="move_here_current">Сейчас здесь</string>
     <!-- Переключатель папок. Обе строки рисуются в блоке «Ещё настройки» на экране создания
          проекта (арм v2) и в шите настроек на деталях чек-листа — без перевода русский
          интерфейс показывал бы их по-английски. -->
     <string name="folders_toggle">Папки</string>
     <string name="folders_toggle_weekly_hint">Недоступно в недельном виде</string>
+    <string name="folders_disable_title">Отключить папки?</string>
+    <string name="folders_disable_message">Папки исчезнут, а все элементы перейдут на верхний уровень. Сами элементы сохранятся.</string>
+    <string name="folders_disable_confirm">Отключить</string>
+    <string name="folders_disable_cancel">Отмена</string>
 
     <string name="checklist_fill_delete_title">Удалить заполнение?</string>
     <string name="checklist_fill_delete_message">Удалить «%1$s»? Это действие нельзя отменить.</string>
@@ -448,6 +492,7 @@
     <string name="detail_item_sheet_action_open_link">Открыть ссылку</string>
     <string name="detail_item_sheet_subtitle_no_reminder">Нажмите, чтобы установить</string>
     <string name="detail_item_sheet_subtitle_no_note">Нажмите, чтобы добавить</string>
+    <string name="detail_item_sheet_edit_text_hint">Текст элемента</string>
 
     <!-- Шторка деталей элемента — вложения. Ключи существовали в en и hi, но не здесь: раздел
          рисовался только на экране чек-листа, и по-русски он показывал английский текст. Теперь ту
@@ -456,6 +501,17 @@
     <string name="detail_item_sheet_subtitle_no_attachments">Нажмите, чтобы добавить</string>
     <string name="detail_item_sheet_subtitle_attachment_count_one">%1$d вложение</string>
     <string name="detail_item_sheet_subtitle_attachment_count_other">%1$d вложений</string>
+    <string name="attachment_add_image_button">Добавить фото</string>
+    <string name="attachment_add_file_button">Добавить файл</string>
+    <string name="attachment_remove_button">Удалить</string>
+    <string name="attachment_open_external_button">Открыть</string>
+    <string name="attachment_fullscreen_close_cd">Закрыть</string>
+    <string name="attachment_fullscreen_delete_cd">Удалить вложение</string>
+    <string name="attachment_fullscreen_counter">%1$d из %2$d</string>
+    <string name="attachment_premium_limit_reached_snackbar">Бесплатно: 3 вложения на элемент. С Премиум — без ограничений.</string>
+    <string name="attachment_load_error">Не удалось загрузить вложение</string>
+    <string name="attachment_size_too_large_snackbar">Вложение слишком большое (максимум 10 МБ)</string>
+    <string name="attachment_deleted_snackbar">Вложение удалено</string>
 
     <!-- Приоритет элемента (звезда) -->
     <string name="item_priority_mark">Отметить как важный</string>
@@ -577,6 +633,8 @@
     <string name="default_checklist_name">Новый чек-лист</string>
     <string name="default_fill_name">AI-заполнение</string>
     <string name="weekly_checklist_default_name">Моя неделя</string>
+    <string name="gallery_deeplink_not_found">Этот шаблон чек-листа больше недоступен</string>
+    <string name="gallery_deeplink_error">Не удалось открыть чек-лист. Проверьте соединение и попробуйте ещё раз</string>
 
     <!-- Экран поделиться -->
     <string name="share">Поделиться</string>
@@ -624,6 +682,8 @@
     <string name="reminder_tomorrow_evening">Завтра вечером</string>
     <string name="reminder_pick_date_time">Выбрать дату &amp; время</string>
     <string name="reminder_remove">Удалить напоминание</string>
+    <string name="add_to_google_calendar">Добавить в Google Календарь</string>
+    <string name="calendar_app_not_found">Не удалось открыть календарь</string>
     <string name="reminder_select_time">Выбрать время</string>
     <string name="reminder_next">Далее</string>
     <string name="reminder_all_completed">Все элементы выполнены!</string>
@@ -1113,9 +1173,18 @@
     <string name="today_no_checklists_title">Здесь пока пусто</string>
     <string name="today_no_checklists_description">Добавьте первую задачу — она попадёт во Входящие.</string>
     <string name="calendar_empty_description">Задачи со сроком появятся здесь. Добавьте задачу и выберите, когда её сделать.</string>
+    <string name="calendar_error_title">Не удалось загрузить календарь</string>
+    <string name="calendar_error_retry">Повторить</string>
+    <string name="calendar_section_past_due">Просрочено</string>
+    <string name="calendar_grid_week_label">Эта неделя</string>
+    <string name="calendar_prev_week">Предыдущая неделя</string>
+    <string name="calendar_next_week">Следующая неделя</string>
     <string name="today_section_past_due">Просрочено</string>
     <string name="today_section_today">Сегодня</string>
     <string name="today_open_menu">Открыть меню</string>
+    <string name="today_error_title">Не удалось загрузить напоминания на сегодня</string>
+    <string name="today_error_description">Что-то пошло не так. Ваши напоминания на месте, попробуйте ещё раз.</string>
+    <string name="today_error_retry">Попробовать снова</string>
 
     <!-- Вкладки навигационной панели -->
     <string name="today_tab_today">Сегодня</string>
@@ -1124,6 +1193,7 @@
     <!-- Экран «Календарь» -->
     <string name="calendar_nav_label">Календарь</string>
     <string name="calendar_title">Календарь</string>
+    <string name="calendar_empty_title">Ближайших напоминаний нет</string>
 
     <!-- Smart Add: подписи чипов (TokenChipPreview) -->
     <!-- Дни -->
@@ -1352,6 +1422,11 @@
     <string name="chat_dispatch_move_blocked">Оставил &#171;%1$s&#187; на месте — при переносе пропало бы напоминание или вложение. Перенесите вручную, чтобы их сохранить.</string>
     <string name="chat_insufficient_credits">Недостаточно кредитов для AI-ответа. Пополните баланс или оформите Premium.</string>
     <string name="chat_completion_error">AI не смог ответить. Попробуйте ещё раз.</string>
+    <string name="chat_error_offline">Похоже, нет интернета. Проверьте соединение и попробуйте ещё раз.</string>
+    <string name="chat_error_service">ИИ-сервис сейчас не отвечает. Попробуйте чуть позже.</string>
+    <string name="chat_error_timeout">Ответ не пришёл вовремя. Попробуйте ещё раз.</string>
+    <string name="chat_error_message_too_long">Сообщение слишком длинное. Отправьте покороче или разбейте на несколько частей.</string>
+    <string name="chat_retry">Повторить</string>
     <string name="chat_history_load_error">Не удалось загрузить историю чата.</string>
     <string name="chat_feedback_open">Оставить отзыв</string>
     <string name="chat_feedback_title">Оставить отзыв</string>
@@ -1494,6 +1569,20 @@
     <string name="fill_checklist_picker_title">Выберите чек-лист для заполнения</string>
     <string name="fill_checklist_picker_subtitle">Выберите чек-лист, и ИИ заполнит его по выделенному тексту</string>
     <string name="fill_checklist_picker_empty_description">Сначала создайте чек-лист, затем ИИ сможет заполнить его по вашему тексту.</string>
+    <string name="app_update_downloaded_message">Обновление загружено</string>
+    <string name="app_update_downloaded_restart">Перезапустить</string>
+    <string name="mcp_title">Gisti MCP</string>
+    <string name="mcp_hero_title">Управляйте чек-листами прямо из Claude.</string>
+    <string name="mcp_hero_body">Читайте, создавайте и меняйте их в чате, даже когда Gisti закрыт.</string>
+    <string name="mcp_value_read">Читайте свои чек-листы в Claude</string>
+    <string name="mcp_value_create">Создавайте новые с помощью ИИ</string>
+    <string name="mcp_value_edit">Отмечайте и меняйте пункты голосом или текстом</string>
+    <string name="mcp_value_sync">Синхронизация на всех ваших устройствах</string>
+    <string name="mcp_cta_guide">Как подключить</string>
+    <string name="mcp_endpoint_label">Адрес MCP-сервера</string>
+    <string name="mcp_endpoint_copied">Скопировано</string>
+    <string name="mcp_endpoint_copy_cd">Скопировать адрес MCP-сервера</string>
+    <string name="mcp_requires_google">Нужен вход через Google</string>
 
     <!-- Арм A/B навигации v2 (nav_v2_arm = "v2"): четыре таба + быстрая запись во Входящие -->
     <string name="nav_tab_inbox">Входящие</string>
@@ -1600,6 +1689,10 @@
     <!-- Детали чек-листа, арм v2: строка добавления вместо док-панели + действие чата в топбаре -->
     <string name="detail_inline_add_placeholder">Добавить задачу</string>
     <string name="detail_open_chat_action">Спросить Gisti</string>
+    <string name="detail_progress_content_description">Прогресс: готово %1$d из %2$d</string>
+    <string name="detail_empty_title">Задач пока нет</string>
+    <string name="detail_empty_description">Добавьте первую задачу ниже или попросите Gisti набросать весь список.</string>
+    <string name="detail_add_task_fab">Добавить задачу</string>
     <!-- Debug-only: принудительный выбор арма nav A/B на устройстве. -->
     <string name="debug_nav_arm_title">Арм nav A/B</string>
     <string name="debug_nav_arm_current">Сохранённый арм: %1$s</string>
@@ -1651,6 +1744,12 @@
          превращается в упрёк — это работает против самой фичи. -->
     <string name="plan_nudge_title">Разберите день с Gisti</string>
     <string name="plan_nudge_subtitle">По одной задаче за раз</string>
+    <string name="due_chip_a11y">Напоминание: %1$s. Нажмите, чтобы изменить.</string>
+    <string name="due_chip_clear_a11y">Удалить напоминание</string>
+    <string name="source_a11y_ai">Создано Gisti</string>
+    <string name="source_a11y_email">Из письма</string>
+    <string name="source_a11y_webhook">Из вебхука</string>
+    <string name="source_a11y_messenger">Из мессенджера</string>
 
     <!-- ─── Метки срока (DueLabelFormatter) ──────────────────────────────────────────────────
          Порядок «день — месяц» задаётся здесь, а не в Kotlin: due_date переставляет аргументы
