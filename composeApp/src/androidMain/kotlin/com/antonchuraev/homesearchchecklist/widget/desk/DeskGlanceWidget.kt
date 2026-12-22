@@ -14,7 +14,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.appwidget.updateAll
 import androidx.glance.currentState
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -95,7 +94,9 @@ class DeskGlanceWidget : GlanceAppWidget() {
                 if (removedReason != null) logger?.warning(TAG, "desk widget $appWidgetId shows Removed: $removedReason")
             }
 
-            DeskWidgetContent(kind = kind, target = target, data = data)
+            val moment by DeskWidgetMoment.current.collectAsState()
+            val cells = remember(moment) { deskWidgetCells(context, appWidgetId) }
+            DeskWidgetContent(kind = kind, target = target, data = data, nowMillis = moment.millis, cells = cells)
         }
     }
 
@@ -181,7 +182,7 @@ suspend fun reportWidgetAdded(
 
 /** Refreshes every placed desk widget. Glance-update failures are logged, never thrown. */
 suspend fun refreshAllDeskWidgets(context: Context, logger: AppLogger?): Boolean {
-    val failure = runCatching { DeskGlanceWidget().updateAll(context) }.exceptionOrNull() ?: return true
+    val failure = runCatching { updateAllDeskWidgets(context) }.exceptionOrNull() ?: return true
     if (failure is CancellationException) throw failure
     logger?.error(DeskGlanceWidget.TAG, "desk widgets refresh failed: ${failure.message}", failure)
     return false
@@ -191,7 +192,10 @@ suspend fun refreshAllDeskWidgets(context: Context, logger: AppLogger?): Boolean
  * The preview the system pin dialog shows (`EXTRA_APPWIDGET_PREVIEW`, built by
  * `requestPinGlanceAppWidget`): the same content as the placed widget, from data read once.
  */
-class DeskGlancePreviewWidget(private val spec: DeskExportSpec) : GlanceAppWidget() {
+class DeskGlancePreviewWidget(
+    private val spec: DeskExportSpec,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : GlanceAppWidget() {
 
     /** Not what sizes the picture: the pin request's `previewSize` ([deskPinPreviewSize]) overrides it. */
     override val sizeMode: SizeMode = SizeMode.Single
@@ -207,9 +211,9 @@ class DeskGlancePreviewWidget(private val spec: DeskExportSpec) : GlanceAppWidge
                 .getOrNull()
         }
         if (koin == null) {
-            provideContent { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
+            provideContent { DeskWidgetContent(kind = spec.kind, target = target, data = data, nowMillis = clock()) }
         } else {
-            provideContentInAppLanguage(koin) { DeskWidgetContent(kind = spec.kind, target = target, data = data) }
+            provideContentInAppLanguage(koin) { DeskWidgetContent(kind = spec.kind, target = target, data = data, nowMillis = clock()) }
         }
     }
 }

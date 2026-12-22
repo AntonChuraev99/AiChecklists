@@ -156,7 +156,7 @@ private fun WeekWords(
     inline: Boolean = false,
 ) {
     val size = frame.phraseSp(phrase, widthDp, sp)
-    val rest = widthDp - boldTextWidth(phrase, size) * frame.fontScale - 6f
+    val rest = widthDp - frame.width(phrase, size) - 6f
     if (inline) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label(phrase, size, AppTilePalette.Ink, weight = FontWeight.Bold)
@@ -334,7 +334,7 @@ internal fun ProjectsTile(projects: List<WidgetProjectSummary>) {
             val inner = frame.widthDp - 16f
             val side = if (frame.fitSp(phrase, inner - 12f, 26f) != null) 6f else 1f
             val sp = frame.phraseSp(phrase, inner - 2 * side, if (frame.height >= DeskWidgetHeight.Tall) frame.sp(26f, 30f) else 26f)
-            val rest = inner - 18f - boldTextWidth(phrase, sp) * frame.fontScale
+            val rest = inner - 18f - frame.width(phrase, sp)
             Row(modifier = GlanceModifier.fillMaxWidth().padding(start = side.dp, end = side.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
                 if (frame.fits(count, 13f, rest)) Label(count, 13f, colors.soft, GlanceModifier.padding(start = 6.dp, top = 5.dp))
@@ -346,7 +346,7 @@ internal fun ProjectsTile(projects: List<WidgetProjectSummary>) {
 
 /**
  * One line of the launcher: the number large, its word under it, the folders beside them. The words take the
- * width they need; the folders get smaller and then stand partly past the tile's end.
+ * width they need, the folders the rest.
  *
  * @param finished "3 projects finished", said instead of the number.
  */
@@ -365,11 +365,9 @@ private fun ProjectsPair(frame: DeskWidgetFrame, colors: AppTileColors, phrase: 
     } ?: maxOf(boldTextWidth(word, wordSp), boldTextWidth(number, numberSp)).times(frame.fontScale)
     val wordsDp = if (finished == null) least else maxOf(least, inner - PAIR_GAP_DP - STACK_DP - PAIR_START_DP)
     val rest = inner - wordsDp - PAIR_GAP_DP
-    val whole = (rest - PAIR_START_DP).coerceAtMost(STACK_DP).takeIf { it >= STACK_MIN_DP }
-    val stackDp = whole ?: STACK_CUT_DP
-    val shownDp = whole ?: rest
+    val stackDp = (rest - PAIR_START_DP).coerceAtMost(STACK_DP)
     Field(colors, openApp(), horizontal = 0.dp, top = 5.dp, centered = true) {
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(start = PAIR_START_DP.dp, end = if (whole == null) 0.dp else PAIR_START_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = PAIR_START_DP.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = GlanceModifier.defaultWeight()) {
                 if (finished == null) {
                     Label(number, numberSp, AppTilePalette.Ink, weight = FontWeight.Bold)
@@ -378,10 +376,10 @@ private fun ProjectsPair(frame: DeskWidgetFrame, colors: AppTileColors, phrase: 
                     Label(finished, frame.wrapSp(finished, wordsDp, 15f, lines = 2), AppTilePalette.Ink, weight = FontWeight.Bold, maxLines = 2)
                 }
             }
-            if (shownDp >= STACK_SHOWN_MIN_DP) {
+            if (stackDp >= STACK_LEAST_DP) {
                 val high = stackDp * 60f / 58f
                 // The usual stack, scaled: drawn this small it would lose its third folder.
-                Drawn(shownDp, high, folders, GlanceModifier.width(shownDp.dp).height(high.dp)) {
+                Drawn(stackDp, high, folders, GlanceModifier.width(stackDp.dp).height(high.dp)) {
                     scale(stackDp / 58f, pivot = Offset.Zero) {
                         inset(0f, 0f, size.width - 58.dp.toPx(), size.height - 60.dp.toPx()) { drawDeskFolderStack(colors, folders) }
                     }
@@ -397,9 +395,8 @@ private const val NUMBER_MAX_DP = 30f
 private const val STACK_DP = 46f
 private const val STACK_MIN_DP = 28f
 
-/** The stack that runs past the tile's end, and the least of it worth showing. */
-private const val STACK_CUT_DP = 40f
-private const val STACK_SHOWN_MIN_DP = 14f
+/** Beside long words it may be smaller yet, but not a speck. */
+private const val STACK_LEAST_DP = 18f
 
 /** A folder per project, whole ones only: its darker part is the share done, a tap opens the list. */
 @Composable

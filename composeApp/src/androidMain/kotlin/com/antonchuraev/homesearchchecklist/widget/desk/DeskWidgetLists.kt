@@ -83,7 +83,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
 
         frame.height == DeskWidgetHeight.Low -> Field(colors, open, horizontal = 13.dp, top = 5.dp, centered = true) {
             val inner = frame.widthDp - 26f
-            val wordsDp = maxOf(frame.phraseWidth(phrase, 23f), boldTextWidth(name, 13f) * frame.fontScale)
+            val wordsDp = maxOf(frame.phraseWidth(phrase, 23f), frame.width(name, 13f))
             // The next item beside the words, when it stands there whole.
             val next = rows.firstOrNull()?.takeIf { chip == null && frame.wraps(it.title, ROW_TITLE_SP, inner - wordsDp - 57f, lines = 2) }
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -109,13 +109,25 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
 
         frame.width == DeskWidgetWidth.Wide -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
             // The words get the width their longest one needs; an overdue count that still does not fit is a number.
-            val asideDp = listOf(92f, 104f, 116f).let { sizes ->
+            val asideDp = listOf(92f, 104f, 116f, 128f, 140f).filter { it in minOf(frame.widthDp * 0.34f, 140f)..maxOf(116f, frame.widthDp * 0.42f) }.let { sizes ->
                 val wordsFit = { aside: Float -> phrase.split(' ').all { frame.fits(it, MIN_READABLE_SP, aside - 13f) } }
-                sizes.firstOrNull { wordsFit(it) && (chip == null || frame.fits(chip, MIN_READABLE_SP, it - 25f)) } ?: sizes.firstOrNull(wordsFit) ?: sizes.last()
+                val nameFits = { aside: Float -> name.split(' ').all { frame.fits(it, MIN_READABLE_SP, aside - 13f) } }
+                val chipFits = { aside: Float -> chip == null || frame.fits(chip, MIN_READABLE_SP, aside - 25f) }
+                val nameStarts = { aside: Float -> frame.fits(name.substringBefore(' '), MIN_READABLE_SP, aside - 13f) }
+                sizes.firstOrNull { wordsFit(it) && chipFits(it) && nameFits(it) }
+                    ?: sizes.lastOrNull { wordsFit(it) && chipFits(it) }
+                    ?: sizes.firstOrNull { wordsFit(it) && nameStarts(it) }
+                    ?: sizes.firstOrNull(wordsFit)
+                    ?: sizes.last()
             }
             Row(modifier = GlanceModifier.fillMaxSize()) {
                 Column(modifier = GlanceModifier.width(asideDp.dp).fillMaxHeight().padding(start = 7.dp, top = 3.dp, end = 6.dp)) {
-                    ChecklistWords(frame, colors, name, phrase, doneOf, chip, asideDp - 13f)
+                    // Beside the pad there is height to spare: the name is written out, its longest word in one piece.
+                    val wordsDp = asideDp - 13f
+                    val nameSp = frame.wordsSp(name, wordsDp, frame.nameSp()).coerceAtLeast(MIN_READABLE_SP)
+                    val room = frame.heightDp - 24f - frame.phraseLine(frame.countSp()) - frame.line(12.5f) * 2
+                    val nameLines = (room / frame.line(nameSp)).toInt().coerceIn(1, 4).let { frame.wholeLines(name, nameSp, wordsDp, it) }
+                    ChecklistWords(frame, colors, name, phrase, doneOf, chip, wordsDp, nameSp = nameSp, nameLines = nameLines)
                 }
                 Pad(frame, colors, rows, count, frame.widthDp - 16f - asideDp, frame.heightDp - 16f, GlanceModifier.defaultWeight().fillMaxHeight(), startDp = 11f)
             }
@@ -132,7 +144,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
                 else -> 2 * frame.lateRowDp(rows.first())
             }
             val room = frame.heightDp - 17f - PAD_TOP_DP - twoRows
-            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 11.5f to 21f, MIN_READABLE_SP to 19f, 0f to 22f).let { sizes ->
+            val (nameSp, countSp) = listOf(frame.nameSp() to frame.countSp(), 12.5f to 23.5f, 11.5f to 21f, MIN_READABLE_SP to 19f, 0f to 22f).let { sizes ->
                 sizes.firstOrNull { (n, c) -> frame.line(n) + frame.phraseLine(c) <= room } ?: sizes.last()
             }
             Column(modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 7.dp)) {
@@ -165,8 +177,9 @@ private fun ChecklistWords(
     beside: String? = null,
     nameSp: Float = frame.nameSp(),
     countSp: Float = frame.countSp(),
+    nameLines: Int = 1,
 ) {
-    if (nameSp > 0f) Label(name, nameSp, colors.soft)
+    if (nameSp > 0f) Label(name, nameSp, colors.soft, maxLines = nameLines)
     PhraseAndChip(frame, phrase, beside, widthDp, countSp)
     when {
         chip != null -> frame.chip(chip, widthDp)?.let { AlertChip(it) }
@@ -176,7 +189,7 @@ private fun ChecklistWords(
 
 /** An overdue row of the pad: its title and its date. */
 private fun DeskWidgetFrame.lateRowDp(row: DeskWidgetRow, titleLines: Int = 1): Float =
-    line(row.titleSp) * titleLines + line(row.metaSp)
+    line(row.titleSp) * titleLines + line(row.metaSp) + LATE_ROW_BLANK_DP
 
 /** A ring-bound pad with whole rows on it, [count] of them in the list; ruled lines when there are none. Its rings are drawn; the paper and the rows are native. */
 @Composable
@@ -220,6 +233,9 @@ private fun Pad(
 }
 
 private const val PAD_TOP_DP = 18f
+
+/** Between the date of an overdue row and the line under it: a "р" must not touch it. */
+private const val LATE_ROW_BLANK_DP = 4f
 
 /** Letters of two lines, without the blank above and below them, in ems. */
 private const val TWO_LINES = 2.2f

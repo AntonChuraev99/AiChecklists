@@ -59,7 +59,7 @@ private fun floatSpec(spec: AnimationSpec<Float>): AnimationSpec<Float> = if (Lo
  * canvas and recomposes nothing.
  *
  * @param dayStartMillis local midnight of the day drawn.
- * @param restAt an hour the sun rests at instead of now ([DeskSun]).
+ * @param restAt an hour the sun rests at instead of now ([deskSunRestAt]).
  * @param small the one-row form: a smaller sun and dots.
  */
 @Composable
@@ -74,7 +74,7 @@ internal fun DeskDayArc(
 ) {
     val spec = floatSpec(AppMotion.spatialSlow)
     val resting = animateFloatAsState(if (restAt != null) 1f else 0f, spec)
-    var lastRest by remember { mutableStateOf(restAt ?: DeskSun.Setting) }
+    var lastRest by remember { mutableStateOf(restAt ?: 0f) }
     if (restAt != null) lastRest = restAt
     // A tick turns a ring into a dot: the old and the new set of dots cross-fade.
     val fade = remember { Animatable(1f) }

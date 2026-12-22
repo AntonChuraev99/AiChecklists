@@ -81,11 +81,7 @@ private fun rememberTodayUi(data: DeskTileData.Today): TodayUi {
         else -> stringResource(Res.string.desk_today_plan)
     }
     val note = if (!tomorrow && data.total > 0) stringResource(Res.string.desk_today_done_of, data.done, data.total) else null
-    val restAt = when {
-        tomorrow || left == 0 && data.done == 0 -> DeskSun.Rising
-        left == 0 -> DeskSun.Setting
-        else -> null
-    }
+    val restAt = deskSunRestAt(data.heroDay)
     return remember(data, phrase, note) { TodayUi(data, phrase, note, restAt, pending, beyond, counting = left > 0 && (tomorrow || overdue == 0)) }
 }
 

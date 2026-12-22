@@ -89,27 +89,31 @@ internal fun QuickCaptureTile() {
                 }
             }
 
-        narrow || stacked -> Field(colors, openApp(), horizontal = 8.dp, top = 9.dp, centered = true) {
+        narrow || stacked -> Field(colors, openApp(), horizontal = 8.dp, top = 8.dp, centered = true) {
             val oneLineSp = frame.fitSp(title, frame.widthDp - 26f, if (narrow) 12.5f else 14f)
             val titleSp = oneLineSp ?: MIN_READABLE_SP
             val titleLines = if (oneLineSp == null) 2 else 1
             Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp), maxLines = titleLines)
-            val h = (frame.heightDp - 23f - frame.line(titleSp) * titleLines).coerceAtMost(220f)
+            val h = frame.heightDp - 21f - frame.line(titleSp) * titleLines
             val w = frame.widthDp - 16f
             val side = w * 0.48f - 3f
             if (stacked) {
                 // The snapshot across, the sheet and the link under it.
                 val top = (h - 6f) * 0.5f
                 val foot = h - 6f - top
-                val round = minOf(foot, maxOf(side, LINK_MIN_DP))
-                val pill = maxOf(round, frame.linkDp(link))
-                val sheet = w - pill - 6f
-                Snapshot(photo, frame, w, top, GlanceModifier.fillMaxWidth())
-                Spacer(GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Sheet(pdf, frame, sheet, minOf(foot, sheet * THING_MAX_RATIO))
-                    Spacer(GlanceModifier.defaultWeight())
-                    ChainLink(link, frame, round, pill)
+                // They share the width evenly, unless the link's name needs more; the link is round while its half is nearly a square.
+                val half = (w - 6f) / 2
+                val linkHeight = minOf(foot, half)
+                val linkWidth = if (half < linkHeight * 1.25f) maxOf(linkHeight, frame.linkDp(link)) else half
+                val sheet = minOf(half, w - 6f - linkWidth)
+                // Of their own width, not the cell's: a cell wider than what this is composed for would stretch the pictures.
+                Column(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Snapshot(photo, frame, w, top)
+                    Spacer(GlanceModifier.height(6.dp))
+                    Row(modifier = GlanceModifier.width(w.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Sheet(pdf, frame, sheet, minOf(foot, sheet * THING_MAX_RATIO))
+                        Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.CenterEnd) { ChainLink(link, frame, linkHeight, linkWidth) }
+                    }
                 }
             } else Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Snapshot(photo, frame, w * 0.52f - 3f, h)
@@ -131,12 +135,11 @@ internal fun QuickCaptureTile() {
             // The things keep their size and stand 8dp apart; what a wider cell adds goes to the title, or,
             // where there is none, evenly between them and to both ends.
             val titled = frame.width == DeskWidgetWidth.Wide
-            val words = title.replace('-', ' ')
             // The title keeps to its longest word when the things need the width for their names.
-            val titleDp = if (frame.fontScale <= 1.05f) CAPTURE_TITLE_DP else words.split(' ').maxOf { boldTextWidth(it, MIN_READABLE_SP) }.times(frame.fontScale).plus(6f).coerceIn(56f, CAPTURE_TITLE_DP)
+            val titleDp = if (frame.fontScale <= 1.05f) CAPTURE_TITLE_DP else title.split(' ').maxOf { boldTextWidth(it, MIN_READABLE_SP) }.times(frame.fontScale).plus(6f).coerceIn(56f, maxOf(CAPTURE_TITLE_DP, frame.widthDp * 0.26f))
             val room = frame.widthDp - 34f - if (titled) titleDp + 8f else 0f
             val high = frame.heightDp - 16f
-            val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
+            val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP, frame.linkDp(link)))
             val pill = maxOf(round, frame.linkDp(link))
             // The sheet has the shortest name; it leaves the snapshot what that one's needs.
             val photoDp = boldTextWidth(photo.name, MIN_READABLE_SP) * frame.fontScale + THING_SIDES_DP
@@ -144,7 +147,7 @@ internal fun QuickCaptureTile() {
             val h = minOf(high, sheet * THING_MAX_RATIO)
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (titled) {
-                    Label(title, frame.wrapSp(words, titleDp - 5f, 12.5f, lines = 3), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
+                    Label(title, frame.wrapSp(title, titleDp - 5f, 12.5f, lines = 3), AppTilePalette.Ink, GlanceModifier.defaultWeight().padding(start = 5.dp), FontWeight.Bold, maxLines = 3)
                     Spacer(GlanceModifier.width(8.dp))
                 } else {
                     Spacer(GlanceModifier.defaultWeight())
@@ -164,7 +167,7 @@ internal fun QuickCaptureTile() {
             Label(title, 14f, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val room = frame.widthDp - 30f
-                val high = frame.heightDp - 22f - frame.line(14f)
+                val high = frame.heightDp - 24f - frame.line(14f)
                 val round = minOf(high, maxOf(room * 0.29f, LINK_MIN_DP))
                 val sheet = (room - round) * 0.46f
                 val h = minOf(high, sheet * THING_MAX_RATIO)
@@ -206,15 +209,14 @@ private fun Snapshot(
     frame: DeskWidgetFrame,
     widthDp: Float,
     heightDp: Float,
-    width: GlanceModifier = GlanceModifier.width(widthDp.dp),
 ) {
     val strip = frame.stripDp()
-    Thing(thing, frame, widthDp, heightDp, strip, width) { drawDeskSnapshot(labelHeight = strip.dp) }
+    Thing(thing, frame, widthDp, heightDp, strip) { drawDeskSnapshot(labelHeight = strip.dp) }
 }
 
 @Composable
 private fun Sheet(thing: CaptureThing, frame: DeskWidgetFrame, widthDp: Float, heightDp: Float) =
-    Thing(thing, frame, widthDp, heightDp, frame.stripDp() + 2f, GlanceModifier.width(widthDp.dp)) { drawDeskSheet() }
+    Thing(thing, frame, widthDp, heightDp, frame.stripDp() + 2f) { drawDeskSheet() }
 
 @Composable
 private fun Thing(
@@ -223,10 +225,9 @@ private fun Thing(
     widthDp: Float,
     heightDp: Float,
     stripDp: Float,
-    width: GlanceModifier,
     draw: DrawScope.() -> Unit,
 ) {
-    Box(modifier = width.height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier = GlanceModifier.width(widthDp.dp).height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
         Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, draw)
         Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), contentAlignment = Alignment.Center) {
             ThingLabel(frame, thing, widthDp - THING_SIDES_DP)

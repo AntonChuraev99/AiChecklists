@@ -20,8 +20,10 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskMarkState
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.min
@@ -37,14 +39,11 @@ import kotlin.math.sin
 private const val ArcFrom = 7f
 private const val ArcTo = 22f
 
-/** Where the sun rests when it does not show the hour. */
-object DeskSun {
-    /** Just up: nothing planned yet, or the day shown is tomorrow. */
-    const val Rising = 7.2f
+/** The hour of a sun just up. */
+private const val SunRising = 7.2f
 
-    /** Almost down: everything is done. */
-    const val Setting = 21.6f
-}
+/** Where the sun rests: just up while the arc shows tomorrow, which has not begun; `null` = it stands at the hour, whatever is left today. */
+fun deskSunRestAt(day: DeskHeroDay): Float? = if (day == DeskHeroDay.Tomorrow) SunRising else null
 
 /**
  * The nearest task ahead: the earliest open mark at or after [nowMillis], whichever tile shows its row;
@@ -58,7 +57,7 @@ fun deskNearestOpenMark(marks: List<DeskDayMark>, nowMillis: Long): DeskDayMark?
  * nearest of them, a filled dot a done task, a coral ring an overdue one.
  *
  * @param dayStartMillis local midnight of the day drawn.
- * @param restAt an hour the sun rests at instead of now ([DeskSun]).
+ * @param restAt an hour the sun rests at instead of now ([deskSunRestAt]).
  * @param small the one-row form: a smaller sun and dots.
  */
 fun DrawScope.drawDeskDayArc(
@@ -119,31 +118,18 @@ internal fun DrawScope.drawDayArc(
     }
     if (passed > ArcFrom) drawPath(path(ArcFrom, passed), colors.mark, style = Stroke(3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-    val hourPerPx = (ArcTo - ArcFrom) / (size.width - 2 * side)
     fun dots(marks: List<DeskDayMark>, alpha: Float) {
         if (alpha <= 0f) return
         val nearest = deskNearestOpenMark(marks, nowMillis)
-        val timed = marks.mapNotNull { m -> m.atMillis?.let { ((it - dayStartMillis) / MillisPerHour).coerceIn(ArcFrom, ArcTo) to m } }.sortedBy { it.first }
-        val (past, ahead) = timed.partition { passed > DeskSun.Rising && it.first <= passed }
-        // Dots give way to the sun and to each other; many of them stand closer.
-        val nearAhead = passed + (sun + (if (small) 7f else 7.5f) * u) * hourPerPx
-        val stepAhead = min((if (small) 10f else 11f) * u * hourPerPx, (ArcTo - nearAhead).coerceAtLeast(0f) / ahead.size.coerceAtLeast(1))
-        var low = nearAhead
-        val placed = ArrayList<Pair<Float, DeskDayMark>>(timed.size)
-        ahead.forEach { (h, m) ->
-            val x = maxOf(h, low)
-            placed += x to m
-            low = x + stepAhead
-        }
-        val nearPast = passed - (sun + 6f * u) * hourPerPx
-        val stepPast = min(10f * u * hourPerPx, (nearPast - ArcFrom).coerceAtLeast(0f) / past.size.coerceAtLeast(1))
-        var high = nearPast
-        past.asReversed().forEach { (h, m) ->
-            val x = min(h, high)
-            placed += x to m
-            high = x - stepPast
-        }
-        placed.forEach { (h, m) ->
+        val spots = deskMarkSpots(
+            marks = marks.filter { it.atMillis != null },
+            hourOf = { (((it.atMillis ?: 0L) - dayStartMillis) / MillisPerHour).coerceIn(ArcFrom, ArcTo) },
+            sunHour = passed,
+            sunHalf = (sun / u + SunGap) * u,
+            halfOf = { (if (it.state == DeskMarkState.Overdue) 7.75f else if (it.state == DeskMarkState.Done) 4.5f else if (small) 5f else 6.25f) * u },
+            hourPerPx = (ArcTo - ArcFrom) / (size.width - 2 * side),
+        )
+        spots.forEach { (h, m) ->
             val p = at(h)
             when (m.state) {
                 DeskMarkState.Done -> {
@@ -162,18 +148,68 @@ internal fun DrawScope.drawDayArc(
             }
         }
     }
+    // The horizon goes under the marks that stand on it; the sun sets behind it.
+    drawLine(colors.soft, Offset(1f * u, base), Offset(size.width - 1f * u, base), 2f * u, StrokeCap.Round)
     if (fade < 1f) dots(from, 1f - fade)
     dots(to, fade)
 
-    clipRect(bottom = base) {
+    clipRect(bottom = base - 1f * u) {
         val p = at(passed)
         drawCircle(colors.ground, sun + 1.5f * u, p)
         drawCircle(AppTilePalette.Sun, sun - 1.5f * u, p)
     }
-    drawLine(colors.soft, Offset(1f * u, base), Offset(size.width - 1f * u, base), 2f * u, StrokeCap.Round)
 }
 
 private const val ArcSteps = 40
+
+/** Between the sun and the marks beside it, dp. */
+private const val SunGap = 1.5f
+
+/**
+ * Where the marks of a day stand on its arc, as hours. Each at its own hour, moved aside by as much as it would lie on
+ * the sun or on another mark: what is behind stays behind the sun, what is ahead stays ahead of it. Marks that have
+ * no room there are left out, the farthest from now first and what is done before what is overdue: every one of them
+ * is counted in the words beside the arc.
+ *
+ * @param sunHalf half the sun's width; [halfOf] half a mark's.
+ * @param hourPerPx how much of the arc a pixel is.
+ */
+internal fun deskMarkSpots(
+    marks: List<DeskDayMark>,
+    hourOf: (DeskDayMark) -> Float,
+    sunHour: Float,
+    sunHalf: Float,
+    halfOf: (DeskDayMark) -> Float,
+    hourPerPx: Float,
+): List<Pair<Float, DeskDayMark>> {
+    fun wide(mark: DeskDayMark) = halfOf(mark) * hourPerPx
+
+    // From the sun outwards, as distances from it; [room] is how far the arc goes that way.
+    fun side(marks: List<DeskDayMark>, room: Float, wanted: List<DeskDayMark>): List<Pair<Float, DeskDayMark>> {
+        fun span(kept: List<DeskDayMark>) = sunHalf * hourPerPx + kept.sumOf { 2.0 * wide(it) }.toFloat() - wide(kept.last())
+        val kept = mutableSetOf<Int>()
+        wanted.forEach { mark ->
+            val next = marks.indices.first { marks[it] === mark && it !in kept }
+            if (span((kept + next).sorted().map { marks[it] }) <= room) kept += next
+        }
+        val shown = kept.sorted().map { marks[it] }
+        val away = FloatArray(shown.size)
+        shown.forEachIndexed { i, mark ->
+            val free = if (i == 0) sunHalf * hourPerPx + wide(mark) else away[i - 1] + wide(shown[i - 1]) + wide(mark)
+            away[i] = maxOf(abs(hourOf(mark) - sunHour), free)
+        }
+        for (i in shown.indices.reversed()) {
+            val end = if (i == shown.lastIndex) room else away[i + 1] - wide(shown[i + 1]) - wide(shown[i])
+            away[i] = min(away[i], end)
+        }
+        return shown.mapIndexed { i, mark -> away[i] to mark }
+    }
+
+    val (past, ahead) = marks.sortedBy(hourOf).partition { sunHour > SunRising && hourOf(it) <= sunHour }
+    val behind = past.asReversed()
+    return side(behind, sunHour - ArcFrom, behind.sortedBy { it.state != DeskMarkState.Overdue }).map { (away, mark) -> sunHour - away to mark } +
+        side(ahead, ArcTo - sunHour, ahead).map { (away, mark) -> sunHour + away to mark }
+}
 internal const val MillisPerHour = 3_600_000f
 
 // ─── The dial ───────────────────────────────────────────────────────────────

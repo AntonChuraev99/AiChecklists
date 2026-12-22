@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
@@ -53,13 +54,14 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         val floorPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, ICON_CAPTION_SP, context.resources.displayMetrics)
         val problems = mutableListOf<String>()
         samples.forEach { sample ->
-            CELLS.forEach { (w, h) ->
-                val view = inflate(context, sample, w, h)
-                System.getenv("DESK_WIDGET_SHOTS")?.let { view.save(File(it, "r_${sample.name}_${lang}_${fontScale}_${w}x$h.png")) }
+            CELLS.flatMap { listOf(it to false, it to true) }.forEach { (cell, exact) ->
+                val (w, h) = cell
+                val view = if (exact) composeFor(context, sample, w, h).inflate(context, w, h) else inflate(context, sample, w, h)
+                System.getenv("DESK_WIDGET_SHOTS")?.let { view.save(File(it, "r_${sample.name}_${lang}_${fontScale}_${w}x$h${if (exact) "e" else ""}.png")) }
                 val own = sample.userWords()
                 view.labels().forEach { label ->
                     val text = label.text.toString()
-                    val at = "${sample.name} ${w}x$h: '$text'"
+                    val at = "${sample.name} ${w}x$h${if (exact) ", for its size" else ""}: '$text'"
                     if (label.textSize < floorPx - 0.5f) problems += "$at is ${"%.1f".format(Locale.ROOT, label.textSize / floorPx * ICON_CAPTION_SP)}sp"
                     val cut = label.layout.let { l -> (0 until l.lineCount).any { l.getEllipsisCount(it) > 0 } || l.getLineEnd(l.lineCount - 1) < text.length }
                     if (cut && own.none { it in text }) problems += "$at is cut"
@@ -180,8 +182,9 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         val problems = mutableListOf<String>()
         val capture = samples.first { it.name == "Capture" }
         listOf(1f, 1.3f).forEach { shownAt ->
-            (PHONE_CELLS + CELLS).forEach { (w, h) ->
-                val views = compose(context("460dpi"), capture, step(w, h))
+            (PHONE_CELLS + CELLS).flatMap { listOf(it to false, it to true) }.forEach { (cell, exact) ->
+                val (w, h) = cell
+                val views = if (exact) composeFor(context("460dpi"), capture, w, h) else compose(context("460dpi"), capture, step(w, h))
                 RuntimeEnvironment.setFontScale(shownAt)
                 val view = views.inflate(ApplicationProvider.getApplicationContext(), w, h)
                 val density = view.resources.displayMetrics.density
@@ -234,6 +237,10 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
     private suspend fun compose(context: Context, sample: Sample, step: DpSize): RemoteViews =
         GlanceRemoteViews().compose(context, step) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW) }.remoteViews
 
+    /** Composed for the very cell, as from Android 12. */
+    private suspend fun composeFor(context: Context, sample: Sample, w: Int, h: Int): RemoteViews =
+        GlanceRemoteViews().compose(context, step(w, h)) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW, listOf(DpSize(w.dp, h.dp))) }.remoteViews
+
     private fun RemoteViews.inflate(context: Context, w: Int, h: Int): View {
         val parent = FrameLayout(context)
         parent.addView(apply(context, parent), ViewGroup.LayoutParams(-1, -1))
@@ -278,6 +285,7 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
         private val CELLS = PHONE_CELLS + listOf(
             126 to 81, 126 to 180, 270 to 81, 270 to 180,
             126 to 279, 198 to 81, 198 to 180, 270 to 279, 110 to 40, 110 to 110, 250 to 40, 250 to 110, 157 to 84, 330 to 84,
+            164 to 86, 164 to 180, 164 to 274, 341 to 86, 341 to 180, 341 to 274,
         )
 
         @JvmStatic

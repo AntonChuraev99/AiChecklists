@@ -9,7 +9,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
-import com.antonchuraev.homesearchchecklist.widget.desk.DeskGlanceWidget
+import com.antonchuraev.homesearchchecklist.widget.desk.updateAllDeskWidgets
 import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTick
 import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickCodec
 import com.antonchuraev.homesearchchecklist.widget.desk.SURFACE_KIND_CHECKLIST_WIDGET
@@ -103,7 +103,7 @@ class ToggleItemActivity : Activity() {
                             },
                         ) {
                             ChecklistWidget().updateAll(appContext)
-                            DeskGlanceWidget().updateAll(appContext)
+                            updateAllDeskWidgets(appContext)
                         }
                     }
                 }

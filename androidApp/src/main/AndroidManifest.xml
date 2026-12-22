@@ -364,6 +364,25 @@
                 android:resource="@xml/desk_widget_projects_info" />
         </receiver>
 
+        <!-- Redraws the Today and Next reminder widgets every 15 minutes and all with a date after midnight.
+             Reached only through DeskWidgetAlarm's own explicit PendingIntents, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarmReceiver"
+            android:exported="false" />
+
+        <!-- The clock or the time zone was set: the widgets' "today" may be another day. Off until
+             DeskWidgetAlarm turns it on with the first widget that has a date. Both broadcasts are exempt
+             from the limits on manifest receivers and come from the system, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetClockChangeReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Pin success callback of a desk export (requestPinAppWidget successCallback). Reached
              only through our own explicit PendingIntent, so not exported. -->
         <receiver

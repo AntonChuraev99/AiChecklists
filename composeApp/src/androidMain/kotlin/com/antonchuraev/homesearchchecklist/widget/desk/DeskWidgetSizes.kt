@@ -3,6 +3,8 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import kotlin.math.ceil
+import kotlin.math.pow
 
 // The size ladder of the desk launcher widgets (R6): which composition a size gets and how much fits in it.
 // Pure functions of dp and the font scale, so the ladder is tested without a launcher.
@@ -58,6 +60,25 @@ val DESK_WIDGET_SIZES: Set<DpSize> = buildSet {
     listOf(72, 170, 250, 360).forEach { add(DpSize(DESK_PAIR_MIN_DP.dp, it.dp)) }
     listOf(72, 170, 250).forEach { add(DpSize(180.dp, it.dp)) }
     listOf(40, 72, 110, 170, 250, 360).forEach { add(DpSize(250.dp, it.dp)) }
+}
+
+/** The step the launcher shows in [cell], by Android's own rule: the nearest one that fits, a dp of rounding forgiven. */
+fun deskStepOf(cell: DpSize): DpSize? {
+    val (w, h) = cell.width.value to cell.height.value
+    return DESK_WIDGET_SIZES
+        .filter { it.width.value < ceil(w) + 1 && it.height.value < ceil(h) + 1 }
+        .minByOrNull { (w - it.width.value).pow(2) + (h - it.height.value).pow(2) }
+}
+
+/**
+ * The size [step] is composed for. A cell is up to 100dp larger than its step (a Pixel's 2×2 is 164×180 and shows the
+ * step of 124×170): composed for the step alone, names are cut and pictures stretched beside empty places. So the step
+ * that one of [cells] shows is composed for that cell, the smallest of them if there are more; the others wait for a
+ * resize as they are.
+ */
+fun deskDrawnSize(step: DpSize, cells: List<DpSize>): DpSize {
+    val shown = cells.filter { deskStepOf(it) == step }.ifEmpty { return step }
+    return DpSize(maxOf(step.width, shown.minOf { it.width }), maxOf(step.height, shown.minOf { it.height }))
 }
 
 /**

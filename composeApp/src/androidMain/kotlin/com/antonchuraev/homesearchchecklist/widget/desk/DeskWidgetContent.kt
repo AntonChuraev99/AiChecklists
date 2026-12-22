@@ -1,7 +1,9 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
@@ -31,11 +33,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskDial
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskSun
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskNearestOpenMark
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskSunRestAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskDayArc
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.drawDeskDial
 import com.antonchuraev.homesearchchecklist.widget.actions.ReconfigureAction
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -49,8 +49,9 @@ import kotlin.time.Instant
 // Rows are plain Columns capped by the size, never a LazyColumn, whose click trampoline crashes on some
 // OEMs (see ToggleItemActivity). Every tile is clickable as a whole; rows, rings and buttons sit on top.
 //
-// Times are absolute. The system refreshes a widget every 30 minutes, so "in 25 min" and a hand that says
-// "now" would lie; the sun on the day's arc may lag by those 30 minutes, 3% of its path, and that is all.
+// Times are absolute: between two updates "in 25 min" would lie. Today and Next reminder are drawn again every 15
+// minutes, all with a date after midnight (DeskWidgetAlarm), the others every 30; the sun on the day's arc may lag by those 15, 2% of its path.
+// The hands of the clock run by themselves (DeskWidgetClock.kt).
 //
 // Here: the kinds fed by every list's tasks except the week, and the messages. The week and the projects are
 // in DeskWidgetWeekProjects.kt, one list's kinds in DeskWidgetLists.kt, Quick capture in DeskWidgetCapture.kt.
@@ -58,13 +59,20 @@ import kotlin.time.Instant
 /** The message-only states. */
 enum class DeskMessage { Loading, Removed, ChooseList }
 
+/** @param cells the sizes the launcher shows this widget at, see [deskDrawnSize]. */
 @Composable
 fun DeskWidgetContent(
     kind: DeskTileKind,
     target: DeskWidgetTarget?,
     data: DeskWidgetData?,
-    nowMillis: Long = System.currentTimeMillis(),
+    nowMillis: Long,
+    cells: List<DpSize> = emptyList(),
 ) = Anew {
+    CompositionLocalProvider(LocalDeskCells provides cells) { DeskWidgetTile(kind, target, data, nowMillis) }
+}
+
+@Composable
+private fun DeskWidgetTile(kind: DeskTileKind, target: DeskWidgetTarget?, data: DeskWidgetData?, nowMillis: Long) {
     when {
         target is DeskWidgetTarget.Removed -> DeskMessageContent(DeskMessage.Removed, kind)
         target == DeskWidgetTarget.NeedsChoice -> DeskMessageContent(DeskMessage.ChooseList, kind)
@@ -123,12 +131,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today).takeIf { !onlyOverdue }
     val chip = overdueText.takeIf { model.overdueCount > 0 && !onlyOverdue }
     val dayStart = if (tomorrow) nextDayStartMillis(now, zone) else dayStartMillis(now, zone)
-    val restAt = when {
-        tomorrow -> DeskSun.Rising
-        model.pendingCount > 0 -> null
-        model.empty == DeskTodayEmpty.AllClear -> DeskSun.Setting
-        else -> DeskSun.Rising
-    }
+    val restAt = deskSunRestAt(model.heroDay)
     val nearest = deskNearestOpenMark(model.dayMarks, now)?.atMillis
     val narrow = frame.width == DeskWidgetWidth.Narrow
     val large = !narrow && frame.fontScale <= 1.05f
@@ -175,9 +178,13 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         rows.isEmpty() -> Field(colors, open, horizontal = 14.dp, top = 12.dp, bottom = 14.dp) {
             // Nothing to tick: the phrase, the day and the arc in full.
             val inner = frame.widthDp - 28f
+            val phraseDp = if (frame.fitSp(phrase, inner, 28f) != null) frame.line(28f) else frame.line(frame.wrapSp(phrase, inner, 14f, lines = 2)) * 2
+            val space = frame.heightDp - 28f - phraseDp
+            // "today" gives way to the arc, which says it too.
+            val withDay = space - frame.line(13f) >= ARC_MIN_DP
+            val room = (if (withDay) space - frame.line(13f) else space).coerceIn(ARC_MIN_DP, 150f)
             Phrase(frame, phrase, inner, 28f)
-            Label(day.orEmpty(), 13f, colors.soft)
-            val room = (frame.heightDp - 32f - frame.line(28f) - frame.line(13f)).coerceIn(28f, 150f)
+            if (withDay) Label(day.orEmpty(), 13f, colors.soft)
             // The horizon stands at the tile's foot however far the tile is stretched.
             Spacer(GlanceModifier.defaultWeight())
             arc(inner, room, GlanceModifier.fillMaxWidth().height(room.dp))
@@ -188,7 +195,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             val inner = frame.widthDp - 12f
             val tall = frame.height == DeskWidgetHeight.Tall
             // The title takes a second line where there is one: half a name is no name.
-            val rowHeight = deskTwoLineRowDp(frame.fontScale) + if (tall) frame.line(ROW_TITLE_SP) * 0.75f else 0f
+            val rowHeight = deskTwoLineRowDp(frame.fontScale) + if (tall) frame.line(ROW_TITLE_SP) * 0.75f + 4f else 0f
             val head = GlanceModifier.padding(horizontal = 7.dp)
             Phrase(frame, phrase, inner - 14f, if (tall) 26f else 22f, head)
             val chipDp = if (chip != null) frame.line(12f) + 2f else 0f
@@ -205,8 +212,10 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
             } else {
                 Spacer(GlanceModifier.defaultWeight())
             }
+            // The row gives a little of its blank for a gap under the chip.
+            val gapDp = if (chip != null && !tall) (3f - left).coerceIn(0f, 5f) else 0f
             BoxRow(
-                colors, rows.first(), rowHeight,
+                colors, rows.first(), rowHeight - gapDp,
                 sun = nearest != null && model.rows.first().dueAtMillis == nearest,
                 titleLines = if (tall) 2 else 1,
             )
@@ -238,6 +247,12 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     }
 }
 
+/** Two lines of one text in lines: the font padding between them is not there. */
+private const val TWO_LINES = 1.88f
+
+/** Lower than this the sun has nowhere to rise to. */
+private const val ARC_MIN_DP = 28f
+
 /** "4 left today" and the day's arc in one line, 44dp tall. */
 @Composable
 private fun TodayHeader(
@@ -249,7 +264,7 @@ private fun TodayHeader(
     arc: @Composable (Float, Float, GlanceModifier) -> Unit,
 ) {
     val inner = frame.widthDp - 28f
-    fun besidePhrase(room: Float, maxSp: Float) = room - boldTextWidth(phrase, frame.phraseSp(phrase, room, maxSp)) * frame.fontScale - 18f
+    fun besidePhrase(room: Float, maxSp: Float) = room - frame.width(phrase, frame.phraseSp(phrase, room, maxSp)) - 18f
     // The phrase gives up its large letters before "2 overdue" goes missing.
     val phraseMax = listOf(frame.sp(26f, 30f), 26f, 22f).let { sizes ->
         sizes.firstOrNull { chip == null || frame.fits(chip, MIN_READABLE_SP, besidePhrase(inner - 8f, it)) } ?: sizes.last()
@@ -271,7 +286,7 @@ private fun TodayHeader(
     }
     val textWidth = inner - arcWidth - 8f
     val sp = frame.phraseSp(phrase, textWidth, phraseMax)
-    val rest = textWidth - boldTextWidth(phrase, sp) * frame.fontScale - 6f
+    val rest = textWidth - frame.width(phrase, sp) - 6f
     Row(modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
@@ -298,13 +313,11 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
     val zone = TimeZone.currentSystemDefault()
     val colors = AppTilePalette.Peach
     val next = deskNextReminder(tasks, now, zone)
-    // The hands stand at the reminder's own time: the launcher redraws every half hour, too rarely for a hand
-    // that says "now" or a sector that says how long is left.
-    val dial = next?.let {
+    val mark = next?.let {
         val at = Instant.fromEpochMilliseconds(it.dueAtMillis).toLocalDateTime(zone)
-        DeskDial.At(at.hour, at.minute)
-    } ?: DeskDial.Empty
-    val clock: @Composable (Float) -> Unit = { size -> Drawn(size, size, dial, GlanceModifier.size(size.dp)) { drawDeskDial(colors, dial, now) } }
+        DeskClockMark(at.hour, at.minute, it.missed)
+    }
+    val clock: @Composable (Float) -> Unit = { size -> ReminderClock(colors, mark, size) }
 
     if (next == null) {
         NoReminder(frame, colors, clock)
@@ -449,19 +462,22 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
         narrow -> Field(colors, open, horizontal = 14.dp, top = 10.dp, bottom = 12.dp) {
             val inner = frame.widthDp - 28f
             val titleSp = listOf(14f, 13f, 12f).firstOrNull { frame.wraps(title, it, inner, lines = 2) } ?: 14f
-            // Counted with every line's font padding, which the last line can lose without losing a letter.
-            fun used(timeMax: Float, foot: Float) = 11f + frame.line(frame.phraseSp(time, inner, timeMax)) + frame.line(13f) + frame.line(titleSp) * 2 + foot
-            // The name keeps its two lines: the dial gives way to them, and beside the button, which does not, the time.
+            val titleSizes = listOf(titleSp, 13f, 12f, MIN_READABLE_SP).filter { it <= titleSp }.distinct()
+            // The tile's own margins, the gap over the name and the ends of "Missed" are 27dp.
+            fun used(timeMax: Float, nameSp: Float, foot: Float) =
+                27f + frame.line(frame.phraseSp(time, inner, timeMax)) + frame.line(13f) + frame.line(nameSp) * TWO_LINES + foot
+            // The name keeps its two lines: the dial gives way to them, and beside the button, which never does, the
+            // time and then the name's own size. What does not fit even so would cut the button, so a line goes.
             val feet = if (dueToday) listOf(48f) else listOf(44f, 36f, 30f)
-            val (timeMax, foot) = listOf(29f, 26f, 23f, 20f).flatMap { t -> feet.map { t to it } }.let { all ->
-                all.firstOrNull { (t, f) -> used(t, f) <= frame.heightDp } ?: all.last()
-            }
-            val used = used(timeMax, foot)
-            val tall = frame.height > DeskWidgetHeight.Tall
-            if (used + frame.line(13f) <= frame.heightDp) Label(label, frame.phraseSp(label, inner, 13f), colors.soft)
+            val sizes = listOf(29f, 26f, 23f, 20f).flatMap { t -> feet.map { Triple(t, titleSp, it) } } + titleSizes.map { Triple(20f, it, feet.last()) }
+            val (timeMax, nameSp, foot) = sizes.firstOrNull { (t, n, f) -> used(t, n, f) <= frame.heightDp } ?: sizes.last()
+            val spare = frame.heightDp - used(timeMax, nameSp, foot)
+            val labelled = spare >= frame.line(13f)
+            val more = ((spare - if (labelled) frame.line(13f) else 0f) / frame.line(nameSp)).toInt().coerceAtMost(2)
+            if (labelled) Label(label, frame.phraseSp(label, inner, 13f), colors.soft)
             Phrase(frame, time, inner, timeMax)
             whenLine(13f, inner)
-            Label(title, titleSp, AppTilePalette.Ink, GlanceModifier.padding(top = 3.dp), maxLines = if (tall) 4 else if (used <= frame.heightDp) 2 else 1)
+            Label(title, nameSp, AppTilePalette.Ink, GlanceModifier.padding(top = 3.dp), maxLines = if (spare >= 0f) frame.wholeLines(title, nameSp, inner, 2 + more) else 1)
             Spacer(GlanceModifier.defaultWeight())
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 clock(minOf(foot - 2f, 42f))

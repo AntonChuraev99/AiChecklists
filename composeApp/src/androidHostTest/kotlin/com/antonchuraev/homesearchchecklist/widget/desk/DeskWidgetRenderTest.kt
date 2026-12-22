@@ -3,12 +3,14 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
@@ -67,6 +69,11 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         Progress(DeskTileKind.Progress, DeskWidgetTarget.List(4L, null), DeskWidgetData.OneList(list(6, 10, 4L, "Packing"))),
         ProgressLong(DeskTileKind.Progress, DeskWidgetTarget.List(4L, null), DeskWidgetData.OneList(list(26, 40, 4L, "Apartment check"))),
         ProgressDone(DeskTileKind.Progress, DeskWidgetTarget.List(4L, null), DeskWidgetData.OneList(list(10, 10, 4L, "Packing"))),
+        // Names as people write them.
+        TodayLong(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(16, 18, 20).map { task(LONG_TASK, it, LONG_LIST) } + late.take(1))),
+        ReminderLong(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 18, LONG_LIST)))),
+        ReminderLongMissed(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 6, LONG_LIST, 17)))),
+        ChecklistLong(DeskTileKind.Checklist, DeskWidgetTarget.List(6L, null), DeskWidgetData.OneList(list(2, 7, name = LONG_LIST).let { it.copy(items = it.items + task(LONG_TASK, -20, LONG_LIST).item) })),
         Loading(DeskTileKind.Today, null, null),
         Removed(DeskTileKind.Checklist, DeskWidgetTarget.Removed("gone"), DeskWidgetData.Static),
         Choose(DeskTileKind.Checklist, DeskWidgetTarget.NeedsChoice, DeskWidgetData.Static),
@@ -76,10 +83,12 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
     fun wholeOnEverySize() = runBlocking {
         val context = context()
         val problems = mutableListOf<String>()
-        CELLS.forEach { (w, h) ->
+        // Composed for the step alone (before Android 12, and until the launcher has told the size), then for the cell.
+        CELLS.flatMap { listOf(Triple(it.first, it.second, false), Triple(it.first, it.second, true)) }.forEach { (w, h, exact) ->
             val step = DESK_WIDGET_SIZES.filter { it.width.value <= w && it.height.value <= h }.maxBy { it.width.value * it.height.value }
-            val view = inflate(context, step, w, h)
-            System.getenv("DESK_WIDGET_SHOTS")?.let { save(view, File(it, "${case.name}_${lang}_${fontScale}_${w}x$h.png")) }
+            val view = inflate(context, step, w, h, exact)
+            System.getenv("DESK_WIDGET_SHOTS")?.let { save(view, File(it, "${case.name}_${lang}_${fontScale}_${w}x$h${if (exact) "e" else ""}.png")) }
+            val problemsBefore = problems.size
             problems += view.problems(view).map { "${w}x$h (step $step): $it" }
             val whole = view.texts()
             MUST_SHOW[case]?.filterKeys { it == w to h }?.values?.forEach { texts ->
@@ -111,6 +120,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             if (case == Case.TodayOverdue && fontScale == 1f && w >= 198 && context.getString(R.string.desk_widget_overdue, 2) !in view.texts()) {
                 problems += "${w}x$h (step $step): the overdue count is missing"
             }
+            if (exact) (problemsBefore until problems.size).forEach { problems[it] = "for its size " + problems[it] }
         }
         assertEquals(emptyList(), problems.toList())
     }
@@ -123,8 +133,9 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         return ApplicationProvider.getApplicationContext()
     }
 
-    private suspend fun inflate(context: Context, step: DpSize, w: Int, h: Int): View {
-        val views = GlanceRemoteViews().compose(context, step) { DeskWidgetContent(case.kind, case.target, case.data, NOW) }.remoteViews
+    private suspend fun inflate(context: Context, step: DpSize, w: Int, h: Int, exact: Boolean): View {
+        val cells = if (exact) listOf(DpSize(w.dp, h.dp)) else emptyList()
+        val views = GlanceRemoteViews().compose(context, step) { DeskWidgetContent(case.kind, case.target, case.data, NOW, cells) }.remoteViews
         val density = context.resources.displayMetrics.density
         val parent = FrameLayout(context)
         parent.addView(views.apply(context, parent), ViewGroup.LayoutParams(-1, -1))
@@ -135,8 +146,8 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         return parent
     }
 
-    /** Texts cut in height and texts reaching past the tile [root]. */
-    private fun View.problems(root: View, x: Int = 0, y: Int = 0): List<String> {
+    /** Texts cut in height, texts reaching past the tile [root], and buttons and pictures cut by what they stand in. */
+    private fun View.problems(root: View, x: Int = 0, y: Int = 0, within: Rect = Rect(0, 0, root.width, root.height)): List<String> {
         if (visibility != View.VISIBLE) return emptyList()
         val out = mutableListOf<String>()
         if (this is TextView && text.isNotEmpty()) {
@@ -147,8 +158,13 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             if (need > height + slack) out += "'$text' needs ${need}px of height, has $height"
             if (x < 0 || y < 0 || x + width > root.width || y + height > root.height + slack) out += "'$text' leaves the tile"
         }
+        if ((hasOnClickListeners() || (this is ImageView && drawable != null)) && !Rect(within).apply { inset(-1, -1) }.contains(x, y, x + width, y + height)) {
+            out += "a ${width}x$height px ${contentDescription ?: javaClass.simpleName} at $x,$y is cut by $within"
+        }
         if (this is ViewGroup) {
-            for (i in 0 until childCount) getChildAt(i).let { out += it.problems(root, x + it.left, y + it.top) }
+            // A view group shows nothing of its children on its padding.
+            val inside = Rect(within).apply { intersect(x + paddingLeft, y + paddingTop, x + width - paddingRight, y + height - paddingBottom) }
+            for (i in 0 until childCount) getChildAt(i).let { out += it.problems(root, x + it.left, y + it.top, inside) }
         }
         return out
     }
@@ -178,6 +194,8 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
 
     companion object {
         private const val HOUR = 3_600_000L
+        private const val LONG_TASK = "Позвонить в авиакомпанию насчёт багажа"
+        private const val LONG_LIST = "Новогодняя поездка в Санкт-Петербург"
 
         /** 2026-12-21, a Monday, 14:05 UTC: the canvas's own moment. */
         const val NOW = 20_808L * 24 * HOUR + 14 * HOUR + 5 * 60_000L
@@ -189,6 +207,8 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             110 to 40, 110 to 110, 250 to 40, 250 to 110, 340 to 230,
             // Pixel Launcher's own four columns by one line.
             157 to 84, 330 to 84,
+            // Pixel 9, all of its launcher's cells.
+            164 to 86, 164 to 180, 164 to 274, 253 to 180, 341 to 86, 341 to 180, 341 to 274, 341 to 368,
         )
 
         private val WITH_A_THING by lazy {

@@ -57,6 +57,7 @@ class AndroidDeskWidgetPinner(
     private val context: Context,
     private val stateManager: WidgetStateManager,
     private val logger: AppLogger,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : DeskWidgetPinner {
 
     override fun isPinSupported(): Boolean {
@@ -79,7 +80,7 @@ class AndroidDeskWidgetPinner(
         try {
             outcome = runCatching {
                 val encoded = DeskWidgetSpecCodec.encode(spec)
-                stateManager.setPendingPin(token, encoded, System.currentTimeMillis())
+                stateManager.setPendingPin(token, encoded, clock())
                 if (!sendRequest(spec, encoded, token)) return@runCatching DeskExportOutcome.Unsupported
                 withTimeoutOrNull(MAX_WAIT_MILLIS) {
                     select {
@@ -119,7 +120,7 @@ class AndroidDeskWidgetPinner(
         val withPreview = runCatching {
             manager.requestPinGlanceAppWidget(
                 receiver = receiver,
-                preview = DeskGlancePreviewWidget(spec),
+                preview = DeskGlancePreviewWidget(spec, clock),
                 // Left out, Glance takes the provider's minimum: one line of words for a 110×40 widget.
                 previewSize = deskPinPreviewSize(spec.kind),
                 previewState = null,
@@ -214,7 +215,7 @@ class DeskPinCallbackReceiver : BroadcastReceiver() {
                     logger = logger,
                     onDegraded = { postWidgetToast(appContext, R.string.widget_config_saved_refresh_failed) },
                 ) {
-                    DeskGlanceWidget().update(appContext, glanceId)
+                    updateDeskWidgets(appContext, glanceId)
                 }
             }.onFailure { e ->
                 if (e !is CancellationException) logger?.error(TAG, "pin callback failed: ${e.message}", e)

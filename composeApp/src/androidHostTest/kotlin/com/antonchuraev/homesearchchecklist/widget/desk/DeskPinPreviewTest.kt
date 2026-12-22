@@ -78,6 +78,8 @@ class DeskPinPreviewTest {
     }
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    /** One moment for both pictures: the sun of a free day follows the clock. */
+    private val now = System.currentTimeMillis()
     private val repository = WidgetRepository(checklistDao, fillDao, noReminders)
 
     @Before
@@ -111,7 +113,7 @@ class DeskPinPreviewTest {
 
     @Test
     fun theDialogShowsTheWidgetAsItWillStand() = runBlocking {
-        val pinner = AndroidDeskWidgetPinner(context, WidgetStateManager(context), Logger)
+        val pinner = AndroidDeskWidgetPinner(context, WidgetStateManager(context), Logger, clock = { now })
         val problems = mutableListOf<String>()
         DeskTileKind.entries.forEach { kind ->
             val attributes = providerAttributes(PROVIDERS.getValue(kind))
@@ -139,7 +141,7 @@ class DeskPinPreviewTest {
     private suspend fun placedWidget(kind: DeskTileKind, binding: DeskTileBinding, step: DpSize): RemoteViews {
         val target = resolveDeskWidgetTarget(DeskExportSpec(kind, kind.defaultSize, binding, sourceTileId = null), repository)
         val data = repository.observeDeskWidgetData(kind, target).first()
-        return GlanceRemoteViews().compose(context, step) { DeskWidgetContent(kind = kind, target = target, data = data) }.remoteViews
+        return GlanceRemoteViews().compose(context, step) { DeskWidgetContent(kind = kind, target = target, data = data, nowMillis = now) }.remoteViews
     }
 
     @Suppress("DEPRECATION")

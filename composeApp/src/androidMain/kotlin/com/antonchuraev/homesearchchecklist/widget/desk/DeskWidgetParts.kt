@@ -12,11 +12,13 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
@@ -86,25 +88,35 @@ internal class DeskWidgetFrame(
     val height: DeskWidgetHeight = deskWidgetHeight(heightDp)
     val width: DeskWidgetWidth = deskWidgetWidth(widthDp)
 
-    /** The phrase grows with the font setting up to 1.15; it is big enough already. */
-    private fun capped(maxSp: Float): Float = (maxSp / (fontScale / PHRASE_FONT_SCALE_MAX).coerceAtLeast(1f)).coerceAtLeast(MIN_READABLE_SP)
+    /**
+     * The phrase grows with the font setting up to 1.15; it is big enough already. Counted in dp: Android 14 grows
+     * large letters less than small ones, and an sp divided by the whole setting stood smaller than at the default one.
+     */
+    private fun capped(maxSp: Float): Float =
+        generateSequence(maxSp) { it - 0.25f }.first { it <= MIN_READABLE_SP || dpOf(it) <= maxSp * fontScale.coerceAtMost(PHRASE_FONT_SCALE_MAX) + 0.01f }.coerceAtLeast(MIN_READABLE_SP)
+
+    /** How much [sp] grows with the font setting. */
+    private fun growth(sp: Float): Float = dpOf(sp) / sp
+
+    /** The width of [text] in bold at [sp], in dp. */
+    fun width(text: String, sp: Float): Float = boldTextWidth(text, sp) * growth(sp)
 
     /** The largest size of [text] in one line of [widthDp], down to [MIN_READABLE_SP], at which it may still be too wide: see [fitSp]. */
     fun phraseSp(text: String, widthDp: Float, maxSp: Float): Float =
-        generateSequence(deskFitSp(text, widthDp, capped(maxSp), MIN_READABLE_SP, fontScale, ::boldTextWidth)) { it - 0.25f }
+        capped(maxSp).let { max -> generateSequence(deskFitSp(text, widthDp, max, MIN_READABLE_SP, growth(max), ::boldTextWidth)) { it - 0.25f } }
             .firstOrNull { it <= MIN_READABLE_SP || fits(text, it, widthDp) }?.coerceAtLeast(MIN_READABLE_SP) ?: MIN_READABLE_SP
 
     /** [phraseSp], or `null` when no readable size stands whole. */
     fun fitSp(text: String, widthDp: Float, maxSp: Float): Float? = phraseSp(text, widthDp, maxSp).takeIf { fits(text, it, widthDp + 1f) }
 
     /** How wide a [Phrase] stands in [widthDp]. */
-    fun phraseRoom(text: String, widthDp: Float, maxSp: Float): Float = fitSp(text, widthDp, maxSp)?.let { boldTextWidth(text, it) * fontScale } ?: widthDp
+    fun phraseRoom(text: String, widthDp: Float, maxSp: Float): Float = fitSp(text, widthDp, maxSp)?.let { width(text, it) } ?: widthDp
 
     /** The narrowest column that holds [text] in two lines of [sp]. */
     fun twoLineWidth(text: String, sp: Float): Float {
         val words = text.split(' ')
         return (1..words.size).minOf { cut ->
-            listOf(words.take(cut), words.drop(cut)).maxOf { boldTextWidth(it.joinToString(" "), sp) } * fontScale
+            listOf(words.take(cut), words.drop(cut)).maxOf { width(it.joinToString(" "), sp) }
         }
     }
 
@@ -123,15 +135,15 @@ internal class DeskWidgetFrame(
     /** For a text of several lines: its longest word stays in one piece. */
     fun wordsSp(text: String, widthDp: Float, maxSp: Float): Float = text.split(' ').minOf { phraseSp(it, widthDp, maxSp) }
 
-    fun fits(text: String, sp: Float, widthDp: Float): Boolean = boldTextWidth(text, sp) * dpOf(sp) / sp <= widthDp
+    fun fits(text: String, sp: Float, widthDp: Float): Boolean = width(text, sp) <= widthDp
 
-    fun line(sp: Float): Float = deskLineDp(sp, fontScale)
+    fun line(sp: Float): Float = if (sp <= 0f) 0f else deskLineDp(sp, growth(sp))
 
     /** The line a [Phrase] of at most [maxSp] takes: it does not grow with the font setting all the way. */
     fun phraseLine(maxSp: Float): Float = line(capped(maxSp))
 
     /** How wide a [Phrase] of at most [maxSp] stands when nothing presses it. */
-    fun phraseWidth(text: String, maxSp: Float): Float = boldTextWidth(text, phraseSp(text, Float.MAX_VALUE, maxSp)) * fontScale
+    fun phraseWidth(text: String, maxSp: Float): Float = width(text, phraseSp(text, Float.MAX_VALUE, maxSp))
 
     /** Whether [text] stands whole in [lines] lines of [widthDp]. */
     fun wraps(text: String, sp: Float, widthDp: Float, lines: Int): Boolean {
@@ -145,6 +157,23 @@ internal class DeskWidgetFrame(
         return used <= lines
     }
 
+    /** The lines of [text] up to [lines] of them that Android fills without cutting a word in two: a word wider than its line ends in dots there. */
+    fun wholeLines(text: String, sp: Float, widthDp: Float, lines: Int): Int {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = dpOf(sp) * MEASURE_SCALE
+        }
+        val fits = { said: String -> paint.measureText(said) / MEASURE_SCALE <= widthDp }
+        var used = 1
+        var line = ""
+        text.split(' ').forEach { word ->
+            val longer = if (line.isEmpty()) word else "$line $word"
+            if (fits(longer)) line = longer else { if (line.isNotEmpty()) used++; line = word }
+            if (!fits(word)) return used.coerceAtMost(lines)
+        }
+        return lines
+    }
+
     /** The size at which a row's [date] stands whole on two columns; `null` = the usual one does. */
     fun rowDateSp(date: String, large: Boolean): Float? {
         val room = widthDp - if (widthDp < DESK_PAIR_MIN_DP) ROW_ASIDE_TIGHT_DP else ROW_ASIDE_DP
@@ -156,8 +185,9 @@ internal class DeskWidgetFrame(
         return generateSequence(capped(maxSp)) { it - 0.5f }.takeWhile { it >= MIN_READABLE_SP }.firstOrNull { wraps(text, it, widthDp, lines) } ?: MIN_READABLE_SP
     }
 
-    /** [large] is the mockup's size at the default font setting; from a larger setting [base] grows to about the same. */
-    fun sp(base: Float, large: Float): Float = if (fontScale <= 1.05f) large else base
+    /** [large] is the mockup's size at the default font setting; from a larger setting [base] grows, never to less than that. */
+    fun sp(base: Float, large: Float): Float =
+        if (fontScale <= 1.05f) large else generateSequence(base) { it + 0.25f }.first { it >= large || dpOf(it) >= large }
 }
 
 private const val PHRASE_FONT_SCALE_MAX = 1.15f
@@ -182,9 +212,16 @@ internal fun boldTextWidth(text: String, sp: Float): Float {
 
 private const val MEASURE_SCALE = 4f
 
+/** The sizes the launcher shows the widget at; empty when they are not known. */
+internal val LocalDeskCells = compositionLocalOf { emptyList<DpSize>() }
+
+/** The size to compose for: the launcher's own where it is known, else the step's. */
+@Composable
+private fun deskSize(): DpSize = deskDrawnSize(LocalSize.current, LocalDeskCells.current)
+
 @Composable
 internal fun rememberFrame(): DeskWidgetFrame {
-    val size = LocalSize.current
+    val size = deskSize()
     val context = LocalContext.current
     val fontScale = context.resources.configuration.fontScale
     return remember(size, fontScale) { DeskWidgetFrame(size.width.value, size.height.value, fontScale) { spToDp(context, it) } }
@@ -307,19 +344,23 @@ internal fun AlertChip(text: String, sp: Float = 12f, maxLines: Int = 1, spoken:
     Box(
         modifier = GlanceModifier.shape(R.drawable.desk_round_shape, AppTilePalette.AlertGround).padding(horizontal = CHIP_SIDE_DP.dp, vertical = 1.dp),
     ) {
-        Label(text, sp, AppTilePalette.Alert, weight = FontWeight.Bold, maxLines = maxLines, spoken = spoken)
+        // Two lines go in the middle: at the start the lower one would touch the round end.
+        val align = if (maxLines > 1) TextAlign.Center else TextAlign.Start
+        Label(text, sp, AppTilePalette.Alert, weight = FontWeight.Bold, maxLines = maxLines, align = align, spoken = spoken)
     }
 }
 
 @Composable
 internal fun AlertChip(chip: DeskChip) = AlertChip(chip.text, chip.sp, spoken = chip.spoken)
 
-/** The phrase with an [AlertChip] beside it where there is room for one. */
+/** The phrase with an [AlertChip] beside it. It gets smaller for the chip, at least for its number: that something is overdue is news. */
 @Composable
 internal fun PhraseAndChip(frame: DeskWidgetFrame, phrase: String, chip: String?, widthDp: Float, maxSp: Float, modifier: GlanceModifier = GlanceModifier) {
-    val beside = chip?.let { frame.chip(it, widthDp - frame.phraseRoom(phrase, widthDp, maxSp) - 6f) }
+    val (sp, beside) = generateSequence(maxSp) { it - 1f }.takeWhile { chip != null && it >= maxSp * 0.7f }
+        .firstNotNullOfOrNull { size -> frame.chip(chip.orEmpty(), widthDp - frame.phraseRoom(phrase, widthDp, size) - 6f)?.let { size to it } }
+        ?: (maxSp to null)
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Phrase(frame, phrase, widthDp, maxSp)
+        Phrase(frame, phrase, widthDp, sp)
         if (beside != null) {
             Spacer(GlanceModifier.width(6.dp))
             AlertChip(beside)
@@ -371,7 +412,9 @@ internal class DeskWidgetRow(
 internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color, startDp: Float, modifier: GlanceModifier, titleLines: Int = 1) {
     val context = LocalContext.current
     // Squeezed under two columns: the blanks go before the letters.
-    val tight = LocalSize.current.width.value < DESK_PAIR_MIN_DP
+    val frame = rememberFrame()
+    val tight = frame.widthDp < DESK_PAIR_MIN_DP
+    val lines = if (titleLines > 1) frame.wholeLines(row.title, row.titleSp, frame.widthDp - if (tight) ROW_ASIDE_TIGHT_DP else ROW_ASIDE_DP, titleLines) else 1
     val start = if (tight) 4f else startDp
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -389,7 +432,7 @@ internal fun TaskRow(row: DeskWidgetRow, ring: Color, title: Color, meta: Color,
             modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(end = if (tight) 2.dp else 8.dp).clickable(row.open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Label(row.title, row.titleSp, title, maxLines = titleLines, struck = row.check == null)
+            Label(row.title, row.titleSp, title, maxLines = lines, struck = row.check == null)
             row.meta?.let { Label(it, row.metaSp, meta) }
         }
     }

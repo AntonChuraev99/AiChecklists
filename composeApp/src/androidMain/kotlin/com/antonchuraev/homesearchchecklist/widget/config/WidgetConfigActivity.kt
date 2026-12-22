@@ -57,6 +57,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskGlanceWidget
+import com.antonchuraev.homesearchchecklist.widget.desk.updateDeskWidgets
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetKinds
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSource
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSpecCodec
@@ -306,7 +307,7 @@ class WidgetConfigActivity : ComponentActivity() {
             logger = logger,
             onDegraded = { postWidgetToast(applicationContext, R.string.widget_config_saved_refresh_failed) },
         ) {
-            DeskGlanceWidget().update(this@WidgetConfigActivity, saved)
+            updateDeskWidgets(this@WidgetConfigActivity, saved)
         }
         setResult(Activity.RESULT_OK, Intent().apply { putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId) })
         finish()
