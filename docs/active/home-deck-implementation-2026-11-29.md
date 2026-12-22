@@ -26,15 +26,12 @@ Sources of truth:
 
 ## Где остановились — 2026-12-21 (start the next session here)
 
-- **Unfinished, start here.** Two widget fixes are committed, not gate-checked and not seen on a device: Today went empty after a resize, and a tap on a task or a list opened the last screen instead of the list (details: end of iteration 40). Steps, and nothing beyond them:
-  1. Full `:composeApp:testAndroidHostTest`. `DeskWidgetReadableTest` failed on the first version of the resize fix and has not run on the final one. The resize, apply, render and language tests passed on the final one.
-  2. `:androidApp:assembleDebug`, then a short emulator check: shrink Today 4x2 → 2x2 at font scale 1.3, tap a task from a cold and a warm start.
-  3. Ask the owner about the install on the Pixel 9.
+- **R6 is finished in code, start here (2026-12-22).** The last two widget fixes (`bdc7f4ae`) passed the full `:composeApp:testAndroidHostTest` and a check on the emulator (Android 16, font scale 1.3): Today keeps its rows after 4x2 → 2x2, twice, and a tap on a task opens its list from a warm start and after the process was killed. No separate diff review was made for these two. Next: the owner's OK to install this build on the Pixel 9.
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
 - **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks everything from `7a78d654` on: no size choice in the export sheet, and the text fixes of iteration 40. Install a newer APK only after a new OK.
 - **Not checked on any device:** TalkBack, and the text sizes of iteration 40.
-- **Waiting on the owner:** two older defects, `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md` and `docs/backlog/2026-12-21-russian-strings-missing.md`.
+- **Waiting on the owner:** three older defects, `docs/backlog/2026-12-22-fired-reminder-drops-task-from-today.md` (the most serious), `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md` and `docs/backlog/2026-12-21-russian-strings-missing.md`.
 - **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The open owner questions in the 2026-12-10 and 2026-12-11 blocks below still stand; their notes about the R5 APK do not.
