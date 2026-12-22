@@ -24,7 +24,12 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
-## Где остановились — 2026-12-21 (start the next session here)
+## Где остановились — 2026-12-22 (start the next session here)
+
+- **The widgets and tiles are live now** (iteration 42): the clock hands, the sky by the hour, the countdown, the closed day. Committed up to `4f0f69ff`, nothing is pushed.
+- **In work:** the tick that lands under the finger on every row of the Checklist and Today widgets (Android 12+). Then one build, a short check on the emulator, and the owner's Pixel 9. The owner gave the OK for that install (2026-12-22).
+
+## Где остановились — 2026-12-21
 
 - **R6 is finished in code, start here (2026-12-22).** The last two widget fixes (`bdc7f4ae`) passed the full `:composeApp:testAndroidHostTest` and a check on the emulator (Android 16, font scale 1.3): Today keeps its rows after 4x2 → 2x2, twice, and a tap on a task opens its list from a warm start and after the process was killed. They were reviewed together with iteration 41, no blockers. Next: the owner's OK to install this build on the Pixel 9.
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
@@ -704,9 +709,21 @@ Checked: a tick in Today and on the widget, the resize handle from the very edge
 
 - **A task's date is its data, the alarm is separate.** The old code wiped `reminderAt` when the alarm rang and all reminder fields on a tick. Now both stay. `applyItemCheck` (`ItemCheckAlarms.kt`) is the only tick for the Inbox, the desk, the list, a fill, the widget and the chat.
 - **`hasActiveReminder` only says that reminder data is stored.** Whether it can still ring is `isReminderActive(now)`. The free limit, the Projects count and the folder bell use the second one; a new reader has to choose on purpose.
-- **Nothing is written when a one-shot rings**, so the widget sync gets its own signal, `DeskWidgetSync.reminderFired()`.
+- **Nothing is written when a one-shot rings**, so `ReminderReceiver` redraws the widgets itself through `DeskWidgetAlarm.reminderFired()` (iteration 42; a separate signal of the widget sync did it before).
 - **Changed contract, changed tests:** tests that expected a tick to clear the reminder now expect it to stay; a list's new round clears the reminder of done items only.
 - **Tests:** `feature:checklist` 412, `feature:home` 1347, `composeApp` 858, no failures. Two runs of `composeApp` died in the JVM itself (its JIT compiler, on `android.icu.text.SimpleDateFormat`). The green run used `JAVA_TOOL_OPTIONS="-XX:CompileCommand=exclude,android/icu/text/SimpleDateFormat.<init>"`; the build files were not changed.
 - **Known, not fixed:** the free limit can be passed by ticking a task, adding a reminder and unticking; a tick made in the widget is not marked for sync; a task moved out of the Inbox leaves its alarm on the old list; an untick on another device sets no alarm here until a reboot.
+
+### Итерация 42 — 2026-12-22 — design-expert: live details spec (`b83aa3ca`); android-platform-expert: widgets (`0ca5dec9`, `4f0f69ff`); compose-expert: tiles (`5875ef4c`, `d1ddcc96`); mobile-tester: emulator → layout clean but for two reminder details, fixed in `4f0f69ff`
+
+The owner asked to check that nothing overlaps, to make the clock and the day arc follow the time, and to add small details of the same kind. Spec: `docs/designs/home-desk-2026-11-27/R6-live-details-2026-12-22.md`.
+
+- **The clock hands move without the app.** The launcher draws them (`AnalogClock`), so they need no updates. The sizes of the hands live in two places, `drawClockHands` and `res/drawable/desk_clock_*.xml`: change them together.
+- **The sun, the sky and "today" need the app to wake up.** `DeskWidgetAlarm` redraws them every 15 minutes with an inexact alarm that does not wake the phone, and once after midnight. Right after midnight a widget can show yesterday for some minutes.
+- **Widgets stayed on yesterday** although the alarm fired: while a Glance session lives, `update()` only reads its state again and does not call `provideGlance`. The time is part of the state now (`DeskWidgetMoment`). `DeskWidgetNewDayTest` runs real sessions over midnight, a clock change and a time zone.
+- **From Android 12 a widget is built for its real cell**, not for the nearest step of the size table. This removed most of the overlaps and cut words.
+- **The countdown shows only with the exact alarm permission.** `Chronometer` does not stop at zero, so an alarm that rings late would leave a negative time. Without the permission the widget says "today". Android 14+ does not grant it to new installs.
+- **Changed contract, changed test:** the sun on "Tomorrow" used to stand at sunrise; tomorrow is a night sky now, so `DeskWidgetClockTest` expects no sun there, and `deskSunRestAt` is gone with its test.
+- **Emulator check of `0ca5dec9`** (Android 16, Russian, 1.0 and 1.3): the hands, the sun, midnight with a live and a killed process, the time zone, a resize and a reboot passed. Two ANRs at the start of the process, both under a full CPU load (after the clock was set back and after the reboot); the system restarted the app and the widgets came back. Look at the start after a reboot on the real phone.
 
 ## Выводы
