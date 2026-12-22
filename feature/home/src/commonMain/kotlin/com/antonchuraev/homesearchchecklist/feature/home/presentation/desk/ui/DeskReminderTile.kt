@@ -56,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private val Colors = AppTilePalette.Peach
 
-/** The next reminder: its time, a dial that shows how long is left, and Done (or Change, when not today). */
+/** The next reminder: its time, a clock with the time marked on it, and Done (or Change, when not today). */
 @Composable
 internal fun DeskReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
     DeskTileField(Colors, modifier) {
@@ -71,14 +71,11 @@ internal fun DeskReminderTile(reminder: DeskReminder?, size: DeskTileSize, env: 
     }
 }
 
-/** The dial for a reminder: a sector within the hour, else its own time on the hands. */
+/** Where the reminder stands on the clock's rim. */
 @Composable
-private fun rememberDial(reminder: DeskReminder, env: DeskTileEnv): DeskDial {
-    val near = env.derived { reminder.missed || reminder.dueAtMillis - it <= HourMillis }
-    return remember(reminder, near, env.timeZone) {
-        val t = Instant.fromEpochMilliseconds(reminder.dueAtMillis).toLocalDateTime(env.timeZone)
-        if (near) DeskDial.Countdown(t.minute, reminder.dueAtMillis, reminder.missed) else DeskDial.At(t.hour, t.minute)
-    }
+private fun rememberMark(reminder: DeskReminder, env: DeskTileEnv): DeskClockMark = remember(reminder.dueAtMillis, reminder.missed, env.timeZone) {
+    val t = Instant.fromEpochMilliseconds(reminder.dueAtMillis).toLocalDateTime(env.timeZone)
+    DeskClockMark(t.hour, t.minute, reminder.missed)
 }
 
 /** With [countdown], the running time left in the last hour. "in 25 min · Monthly" or "Fri, Dec 25", then the short form; a missed one says so on a chip. */
@@ -195,7 +192,7 @@ private fun ReminderHead(modifier: Modifier = Modifier) = BoxWithConstraints(mod
 @Composable
 private fun ReminderTall(reminder: DeskReminder, size: DeskTileSize, env: DeskTileEnv) {
     val time = deskTimeOfDay(reminder.dueAtMillis, env.timeZone)
-    val dial = rememberDial(reminder, env)
+    val mark = rememberMark(reminder, env)
     val note = reminder.task.item.note?.takeIf { it.isNotBlank() }
     BoxWithConstraints(Modifier.fillMaxSize().openReminder(reminder, env)) {
         val wide = size == DeskTileSize.Large
@@ -209,7 +206,7 @@ private fun ReminderTall(reminder: DeskReminder, size: DeskTileSize, env: DeskTi
                     if (!tight) When(reminder, env, countdown = true)
                 }
                 Spacer(Modifier.width(8.dp))
-                DeskClock(Colors, dial, env.now, if (wide) 78.dp else if (tight) 50.dp else 58.dp)
+                DeskClock(Colors, mark, env.now, env.timeZone, if (wide) 78.dp else if (tight) 50.dp else 58.dp)
             }
             if (tight) Box(Modifier.fitPriority(FitPriority.Overflow).padding(top = 1.dp)) { When(reminder, env, countdown = true) }
             Box(Modifier.fitFill(minHeight = 20.dp * LocalDensity.current.fontScale, priority = FitPriority.Overflow), contentAlignment = Alignment.CenterStart) {
@@ -246,14 +243,14 @@ private fun ReminderLow(reminder: DeskReminder, size: DeskTileSize, env: DeskTil
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (wide) 14.dp else 3.dp),
     ) {
-        if (wide) DeskClock(Colors, rememberDial(reminder, env), env.now, 64.dp)
+        if (wide) DeskClock(Colors, rememberMark(reminder, env), env.now, env.timeZone, 64.dp)
         FitColumn(Modifier.weight(1f), wrapHeight = true) {
             DeskCaption(reminder.task.item.text, Colors, Modifier.fitPriority(FitPriority.Row), size = 14f)
             DeskPhrase(deskTimeOfDay(reminder.dueAtMillis, env.timeZone), 30f, Modifier.fitPriority(FitPriority.Header))
             Box(Modifier.fitPriority(FitPriority.Overflow)) { When(reminder, env) }
         }
         if (!wide) {
-            if (!editing) DeskClock(Colors, rememberDial(reminder, env), env.now, 54.dp)
+            if (!editing) DeskClock(Colors, rememberMark(reminder, env), env.now, env.timeZone, 54.dp)
         } else if (reminder.dueToday) {
             DeskRoundButton(
                 DeskTileIcons.Check,
@@ -285,7 +282,7 @@ private fun EmptyTall(env: DeskTileEnv) {
             Row(Modifier.padding(start = 3.dp), verticalAlignment = Alignment.Bottom) {
                 DeskWordPhrase(text, 25f, maxLines = 2, Modifier.weight(1f), lineHeight = 1.14f)
                 Spacer(Modifier.width(4.dp))
-                DeskClock(Colors, DeskDial.Empty, env.now, dial)
+                DeskClock(Colors, null, env.now, env.timeZone, dial)
             }
         }
         DeskPill(
@@ -313,7 +310,7 @@ private fun EmptyLow(size: DeskTileSize, env: DeskTileEnv) {
             DeskWordPhrase(stringResource(Res.string.desk_reminder_set_time), 22f, maxLines = 2, lineHeight = 1.14f)
         }
         if (!editing) {
-            DeskClock(Colors, DeskDial.Empty, env.now, 54.dp)
+            DeskClock(Colors, null, env.now, env.timeZone, 54.dp)
             if (size != DeskTileSize.Small) {
                 DeskRoundButton(DeskTileIcons.Plus, stringResource(Res.string.desk_reminder_add), Colors, onAdd, Modifier.testTag("desk_reminder_add"))
             }

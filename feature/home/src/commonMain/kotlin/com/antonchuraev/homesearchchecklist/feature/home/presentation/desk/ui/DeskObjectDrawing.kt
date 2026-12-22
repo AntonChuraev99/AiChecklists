@@ -29,6 +29,9 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 // The drawing of the things on the Home tiles (R6): pure functions of their arguments, no Composition, no
 // text, no clock of their own. The composables of DeskTileObjects.kt and the launcher widgets' bitmaps both
@@ -345,83 +348,98 @@ internal fun deskMarkSpots(
 }
 internal const val MillisPerHour = 3_600_000f
 
-// ─── The dial ───────────────────────────────────────────────────────────────
+// ─── The clock ──────────────────────────────────────────────────────────────
 
-/** What the reminder's dial shows. */
-sealed interface DeskDial {
-    /** No reminder: a dashed, empty face. */
-    data object Empty : DeskDial
+// The reminder's clock: the hands show the present, the mark on the rim shows where the hour hand will stand at the
+// reminder's time. In hundredths of the smaller side. A launcher widget's hands are the system's AnalogClock with
+// pictures of the same measures (`desk_clock_hour.xml`, `desk_clock_minute.xml` in composeApp): change both together.
 
-    /** Within the hour (or missed): a sector from now to [dueMinute]; the hand is now. */
-    data class Countdown(val dueMinute: Int, val dueAtMillis: Long, val missed: Boolean) : DeskDial
+/** Where the reminder stands on the rim. */
+data class DeskClockMark(val hour: Int, val minute: Int, val missed: Boolean) {
 
-    /** Later: the hands stand at the reminder's own time. */
-    data class At(val hour: Int, val minute: Int) : DeskDial
+    /** Degrees from twelve, as the hour hand stands at that time: 18:30 is six and a half hours of twelve. */
+    val degrees: Float get() = hourHandDegrees(hour, minute)
 }
 
-/** The reminder's round face, as large as the scope's smaller side; the hand of a countdown is [nowMillis]. */
-fun DrawScope.drawDeskDial(colors: AppTileColors, dial: DeskDial, nowMillis: Long) {
-    val u = density * (size.minDimension / density / 58f).coerceIn(0.8f, 1.4f)
-    val c = center
-    val r = size.minDimension / 2 - 1.5f * density
-    fun point(minute: Float, reach: Float): Offset {
-        val a = minute * 6f * PI.toFloat() / 180f
-        return Offset(c.x + reach * sin(a), c.y - reach * cos(a))
-    }
-    drawCircle(colors.box, r, c)
-    var sector: ClosedFloatingPointRange<Float>? = null
-    var hand: Float? = null
-    when (dial) {
-        DeskDial.Empty -> drawCircle(
-            colors.dim,
-            r - 1f * density,
-            c,
-            style = Stroke(2f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * density, 5f * density))),
-        )
-        is DeskDial.Countdown -> {
-            val left = (dial.dueAtMillis - nowMillis) / 60_000f
-            val due = dial.dueMinute.toFloat()
-            if (left > 0f) {
-                val open = left.coerceAtMost(60f)
-                sector = (due - open)..due
-                hand = due - open
-            } else {
-                val late = (-left).coerceAtMost(60f)
-                if (dial.missed) sector = due..(due + late)
-                hand = due - left
-            }
-            sector?.let { s ->
-                drawArc(
-                    color = if (dial.missed) AppTilePalette.AlertGround else colors.mark,
-                    startAngle = s.start * 6f - 90f,
-                    sweepAngle = (s.endInclusive - s.start) * 6f,
-                    useCenter = true,
-                    topLeft = Offset(c.x - r, c.y - r),
-                    size = Size(r * 2, r * 2),
-                )
-            }
-        }
-        is DeskDial.At -> Unit
-    }
-    for (i in 0 until 12) {
-        val m = i * 5f
-        val inside = sector?.let { s -> m in s || m + 60f in s || m - 60f in s } == true
-        val main = i % 3 == 0
+/** Degrees from twelve of both hands at a time of day. */
+internal data class DeskClockHands(val hour: Float, val minute: Float)
+
+internal fun deskClockHands(nowMillis: Long, timeZone: TimeZone): DeskClockHands {
+    val t = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(timeZone)
+    return DeskClockHands(hourHandDegrees(t.hour, t.minute), t.minute * 6f)
+}
+
+private fun hourHandDegrees(hour: Int, minute: Int): Float = (hour % 12 + minute / 60f) * 30f
+
+private fun DrawScope.clockPoint(degrees: Float, reach: Float): Offset {
+    val a = degrees * PI.toFloat() / 180f
+    return Offset(center.x + reach * sin(a), center.y - reach * cos(a))
+}
+
+/** The face with its [mark], without hands. [small], under 40dp across: thicker, and only four hours are marked. */
+fun DrawScope.drawClockFace(colors: AppTileColors, mark: DeskClockMark, small: Boolean = false) {
+    val u = size.minDimension / 100f
+    fun point(degrees: Float, reach: Float) = clockPoint(degrees, reach * u)
+    drawCircle(colors.box, ClockFace * u, center)
+    val dot = if (small) 8f else 6.5f
+    for (hour in 0 until 12 step if (small) 3 else 1) {
+        val degrees = hour * 30f
+        // An hour the mark stands on gives way to it.
+        if (abs((degrees - mark.degrees + 540f) % 360f - 180f) < if (small) 20f else 16f) continue
+        val main = hour % 3 == 0
+        val from = ClockFace - 4f
         drawLine(
-            if (inside) colors.box else colors.soft,
-            point(m, r - 3f * u),
-            point(m, r - (if (main) 8f else 6f) * u),
+            colors.soft,
+            point(degrees, from),
+            point(degrees, from - if (small) 7f else if (main) 6f else 4f),
+            (if (small) 4.5f else if (main) 3.5f else 2.5f) * u,
+            StrokeCap.Round,
+        )
+    }
+    val at = point(mark.degrees, ClockFace - 2f - dot)
+    if (mark.missed) {
+        // The alarm red is dark; its pale ground parts it from the face.
+        drawCircle(AppTilePalette.AlertGround, (dot + 1f) * u, at)
+        drawCircle(AppTilePalette.Alert, (dot - if (small) 1.5f else 1f) * u, at)
+    } else {
+        drawCircle(AppTilePalette.Sun, dot * u, at)
+    }
+}
+
+/** The hands and their axis, over [drawClockFace]. */
+internal fun DrawScope.drawClockHands(hands: DeskClockHands) {
+    val u = size.minDimension / 100f
+    drawLine(AppTilePalette.Ink, center, clockPoint(hands.hour, 17.5f * u), 7.5f * u, StrokeCap.Round)
+    drawLine(AppTilePalette.Ink, center, clockPoint(hands.minute, 28f * u), 5f * u, StrokeCap.Round)
+    drawCircle(AppTilePalette.Ink, 6f * u, center)
+}
+
+/** Nothing is coming: a dashed face with no hands. */
+fun DrawScope.drawEmptyClock(colors: AppTileColors) {
+    val u = density * (size.minDimension / density / 58f).coerceIn(0.8f, 1.4f)
+    val r = size.minDimension / 2 - 1.5f * density
+    drawCircle(colors.box, r, center)
+    drawCircle(
+        colors.dim,
+        r - 1f * density,
+        center,
+        style = Stroke(2f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f * density, 5f * density))),
+    )
+    for (hour in 0 until 12) {
+        val main = hour % 3 == 0
+        drawLine(
+            colors.soft,
+            clockPoint(hour * 30f, r - 3f * u),
+            clockPoint(hour * 30f, r - (if (main) 8f else 6f) * u),
             (if (main) 2f else 1.5f) * u,
             StrokeCap.Round,
         )
     }
-    hand?.let { drawLine(AppTilePalette.Ink, c, point(it, r - 9f * u), 3f * u, StrokeCap.Round) }
-    if (dial is DeskDial.At) {
-        drawLine(colors.mark, c, point((dial.hour % 12 + dial.minute / 60f) * 5f, r - 15f * u), 3f * u, StrokeCap.Round)
-        drawLine(colors.mark, c, point(dial.minute.toFloat(), r - 9f * u), 3f * u, StrokeCap.Round)
-    }
-    drawCircle(AppTilePalette.Ink, 3.5f * u, c)
+    drawCircle(AppTilePalette.Ink, 3.5f * u, center)
 }
+
+/** The face's radius. */
+private const val ClockFace = 48f
 
 // ─── The ring pad ───────────────────────────────────────────────────────────
 

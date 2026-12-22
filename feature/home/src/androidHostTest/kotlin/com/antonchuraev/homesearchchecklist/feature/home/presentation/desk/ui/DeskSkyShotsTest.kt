@@ -104,6 +104,27 @@ class DeskSkyShotsTest {
         shoot("reminderReduced", lang, scale, listOf(listOf(widest(sq), reminder(1_499_000)(sq))))
     }
 
+    /** The clock through the day: the present on the hands, the reminder on the rim. */
+    @Test
+    fun clock() = languagesAndScales { lang, scale ->
+        val due = at(22, 18, 30)
+        fun state(now: Long, due: Long?, today: Boolean = true, missed: Boolean = false) = { size: DeskTileSize ->
+            val text = if (lang == "ru") "Позвонить стоматологу" else "Call the dentist"
+            val data = due?.let { DeskReminder(task(text, it), it, null, dueToday = today, missed = missed) }
+            Tile(DeskTileKind.NextReminder, size, now, DeskTileData.NextReminder(data))
+        }
+        val states = listOf(
+            state(at(22, 9), due), state(at(22, 12), due),
+            state(due - 3_599_000, due), state(due - 41_000, due),
+            state(at(22, 14, 5), at(22, 9), missed = true), state(at(22, 15, 20), at(23, 9), today = false),
+            state(at(22, 14, 5), null),
+        )
+        shoot("clockSquare", lang, scale, states.map { it(DeskTileSize.Square) }.chunked(2), reduced = false)
+        shoot("clockLarge", lang, scale, states.drop(2).map { listOf(it(DeskTileSize.Large)) }, reduced = false)
+        shoot("clockWide", lang, scale, states.map { listOf(it(DeskTileSize.Wide)) }, reduced = false)
+        shoot("clockSmall", lang, scale, states.map { it(DeskTileSize.Small) }.chunked(2), reduced = false)
+    }
+
     // ─── Motion ─────────────────────────────────────────────────────────────
 
     /** The last tick at 15:30, frame by frame, then the undo; at 21:00 the night waits for the end of it. */

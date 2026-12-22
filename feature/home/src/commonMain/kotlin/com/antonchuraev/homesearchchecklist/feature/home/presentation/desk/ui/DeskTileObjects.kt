@@ -167,11 +167,19 @@ internal fun DeskNightArc(colors: AppTileColors, night: (nowMillis: Long) -> Des
     }
 }
 
-// ─── The dial ───────────────────────────────────────────────────────────────
+// ─── The clock ──────────────────────────────────────────────────────────────
 
+/** The present on the hands, the reminder on the rim; without a [mark] an empty face. The minute is read while drawing. */
 @Composable
-internal fun DeskClock(colors: AppTileColors, dial: DeskDial, now: () -> Long, size: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size)) { drawDeskDial(colors, dial, now()) }
+internal fun DeskClock(colors: AppTileColors, mark: DeskClockMark?, now: () -> Long, timeZone: TimeZone, size: Dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        if (mark == null) {
+            drawEmptyClock(colors)
+        } else {
+            drawClockFace(colors, mark)
+            drawClockHands(deskClockHands(now(), timeZone))
+        }
+    }
 }
 
 // ─── The ring pad ───────────────────────────────────────────────────────────
