@@ -427,6 +427,7 @@ private fun tileContent(
                 tomorrowNext = ladder.tomorrowNext(s.heroDay),
                 dayMarks = s.dayMarks,
                 leftCount = s.leftCount,
+                tomorrowMarks = s.tomorrowMarks,
             ),
         )
     }

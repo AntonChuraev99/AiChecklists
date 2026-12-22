@@ -1,6 +1,9 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,20 +25,38 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskMarkState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
@@ -45,6 +66,7 @@ import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/** The paper's own colours, the same at every step of the sky; the field's are [TodayUi.sky]'s. */
 private val Colors = AppTilePalette.Blue
 
 /** What the Today tile says and which rows it has, for every size. */
@@ -53,46 +75,146 @@ private class TodayUi(
     val phrase: String,
     /** "3 of 7 done"; null when there is nothing to count. */
     val note: String?,
-    /** The arc's resting hour, null while the sun shows the time. */
-    val restAt: Float?,
     val pending: List<DeskTodayRow>,
     /** Rows the source left out of [pending]; never the task the reminder tile already shows (FEATURE_SPEC §4.2). */
     val beyond: Int,
     val counting: Boolean,
+    val sky: SkyScene,
+    /** The day has just been closed; null on any other day. */
+    val closing: DayClosing?,
+    val oldPhrase: String?,
 ) {
     val tomorrow = data.heroDay == DeskHeroDay.Tomorrow
     val first = pending.firstOrNull()
+    val colors get() = sky.colors
 }
 
+/** Tasks left on the day shown; the reminder's own one too, though its row is on the reminder tile. */
+private fun DeskTileData.Today.left(): Int {
+    val rows = if (candidateRows.isNotEmpty()) candidateRows.size else rows.size + overflowCount
+    return maxOf(leftCount, rows)
+}
+
+private fun DeskTileData.Today.overdue(): Int = maxOf(overdueCount, rows.count { it.overdue })
+
+/** Today is done: something was ticked and nothing is left. */
+internal fun DeskTileData.Today.isClosed(): Boolean = heroDay == DeskHeroDay.Today && done > 0 && left() == 0 && overdue() == 0
+
 @Composable
-private fun rememberTodayUi(data: DeskTileData.Today): TodayUi {
-    val tomorrow = data.heroDay == DeskHeroDay.Tomorrow
-    val fromCandidates = data.candidateRows.isNotEmpty()
-    val pending = if (fromCandidates) data.candidateRows else data.rows
-    val beyond = if (fromCandidates) 0 else data.overflowCount
-    val overdue = maxOf(data.overdueCount, data.rows.count { it.overdue })
-    // Counts the reminder's own task too: it is left today, though its row is on the reminder tile.
-    val left = maxOf(data.leftCount, pending.size + beyond)
-    val phrase = when {
-        tomorrow -> pluralStringResource(Res.plurals.desk_things, left, left)
+private fun todayPhrase(data: DeskTileData.Today): String {
+    val left = data.left()
+    val overdue = data.overdue()
+    return when {
+        data.heroDay == DeskHeroDay.Tomorrow -> pluralStringResource(Res.plurals.desk_things, left, left)
         overdue > 0 -> pluralStringResource(Res.plurals.desk_today_overdue, overdue, overdue)
         left > 0 -> stringResource(Res.string.desk_left, left)
         data.done > 0 -> stringResource(Res.string.desk_state_all_clear)
         else -> stringResource(Res.string.desk_today_plan)
     }
-    val note = if (!tomorrow && data.total > 0) stringResource(Res.string.desk_today_done_of, data.done, data.total) else null
-    val restAt = deskSunRestAt(data.heroDay)
-    return remember(data, phrase, note) { TodayUi(data, phrase, note, restAt, pending, beyond, counting = left > 0 && (tomorrow || overdue == 0)) }
 }
+
+@Composable
+private fun rememberTodayUi(data: DeskTileData.Today, sky: SkyScene, closing: DayClosing?): TodayUi {
+    val tomorrow = data.heroDay == DeskHeroDay.Tomorrow
+    val fromCandidates = data.candidateRows.isNotEmpty()
+    val phrase = todayPhrase(data)
+    val oldPhrase = if (closing?.playing == true) todayPhrase(closing.before) else null
+    val note = if (!tomorrow && data.total > 0) stringResource(Res.string.desk_today_done_of, data.done, data.total) else null
+    return remember(data, phrase, note, sky, closing, oldPhrase) {
+        TodayUi(
+            data = data,
+            phrase = phrase,
+            note = note,
+            pending = if (fromCandidates) data.candidateRows else data.rows,
+            beyond = if (fromCandidates) 0 else data.overflowCount,
+            counting = data.left() > 0 && (tomorrow || data.overdue() == 0),
+            sky = sky,
+            closing = closing,
+            oldPhrase = oldPhrase,
+        )
+    }
+}
+
+/** The field's colours on their way from one step of the sky to the next. [night] 0 = the sun's sky, 1 = the moon's. */
+@Immutable
+private data class SkyScene(val colors: AppTileColors, val sun: Color, val night: Float)
+
+@Composable
+private fun animatedSky(step: DeskSky): SkyScene {
+    val sky = updateTransition(step, label = "sky")
+    val fade = fadeOf<Float>(AppMotion.EffectsSlowMillis)
+    val tint = fadeOf<Color>(AppMotion.EffectsSlowMillis)
+    val night by sky.animateFloat({ fade }, label = "night") { if (it == DeskSky.Night) 1f else 0f }
+    val ground by sky.animateColor({ tint }, label = "ground") { it.colors.ground }
+    val box by sky.animateColor({ tint }, label = "box") { it.colors.box }
+    val dim by sky.animateColor({ tint }, label = "dim") { it.colors.dim }
+    val mark by sky.animateColor({ tint }, label = "mark") { it.colors.mark }
+    val soft by sky.animateColor({ tint }, label = "soft") { it.colors.soft }
+    val sun by sky.animateColor({ tint }, label = "sun") { it.sun }
+    return SkyScene(step.colors.copy(ground = ground, box = box, dim = dim, mark = mark, soft = soft), sun, night)
+}
+
+/** Follows the tile's data and starts a [DayClosing] when a tick empties today. */
+internal class DayWatch {
+    private var last: DeskTileData.Today? = null
+    private var closing: DayClosing? = null
+
+    fun next(data: DeskTileData.Today, mayPlay: Boolean): DayClosing? {
+        val before = last
+        last = data
+        val over = data.isClosed() || data.heroDay == DeskHeroDay.Tomorrow
+        val running = closing?.takeIf { it.playing }
+        if (running != null) {
+            if (!over) running.stop()
+            return running
+        }
+        val ticked = before != null && before.heroDay == DeskHeroDay.Today && before.left() > 0 && data.done > before.done
+        if (over) closing = if (before != null && ticked && mayPlay) DayClosing(before) else null
+        return closing
+    }
+}
+
+/** The closed today, while [next] already shows tomorrow: the night waits until the day has been drawn to its end. */
+internal fun DayClosing.closedDay(next: DeskTileData.Today, nowMillis: Long): DeskTileData.Today = before.copy(
+    done = next.done,
+    total = next.done,
+    rows = emptyList(),
+    overflowCount = 0,
+    recentlyDone = next.recentlyDone,
+    showFirstRunHint = false,
+    overdueCount = 0,
+    candidateRows = emptyList(),
+    doneToday = next.doneToday,
+    tomorrowNext = null,
+    dayMarks = before.dayMarks.map { if (it.state == DeskMarkState.Done) it else DeskDayMark(nowMillis, DeskMarkState.Done) },
+    leftCount = 0,
+)
 
 /**
  * Today: the day's arc and what is left. Square adds the nearest task, Large the list on paper, Wide
- * keeps both in one row's height. The arc side opens the day's list.
+ * keeps both in one row's height. The arc side opens the day's list. The field follows the hour ([DeskSky]).
  */
 @Composable
 internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
-    val ui = rememberTodayUi(data)
-    DeskTileField(Colors, modifier) {
+    val hour = env.rememberHour()
+    val today = env.rememberToday()
+    var closedDay by rememberSaveable { mutableStateOf(-1L) }
+    val watch = remember { DayWatch() }
+    // At night the arc holds the moon, there is no line to run.
+    val mayPlay = !LocalReducedMotion.current && closedDay != today && deskSkyStep(hour) != DeskSky.Night
+    val closing = remember(data) { watch.next(data, mayPlay) }
+    val playing = closing?.playing == true
+    if (closing != null && playing) {
+        LaunchedEffect(closing) {
+            closedDay = today
+            closing.play()
+        }
+    }
+    val shown = remember(data, playing) {
+        if (closing != null && playing && data.heroDay == DeskHeroDay.Tomorrow) closing.closedDay(data, Snapshot.withoutReadObservation { env.now() }) else data
+    }
+    val ui = rememberTodayUi(shown, animatedSky(deskSkyStep(hour, shown.heroDay)), closing)
+    DeskTileField(ui.colors, modifier) {
         when (size) {
             DeskTileSize.Large -> CappedFontScale(DeskTallScale) { TodayLarge(ui, env) }
             DeskTileSize.Square -> CappedFontScale(DeskTallScale) { TodaySquare(ui, env) }
@@ -101,15 +223,29 @@ internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: De
     }
 }
 
+/** The tile's phrase; while the day closes, the old one goes and the new one comes in its place. */
+@Composable
+private fun TodayPhrase(ui: TodayUi, size: Float, modifier: Modifier = Modifier, min: Float = size * 0.55f, maxLines: Int = 1) {
+    val closing = ui.closing
+    if (closing == null || ui.oldPhrase == null) {
+        DeskPhrase(ui.phrase, size, modifier, min = min, maxLines = maxLines)
+        return
+    }
+    Box(modifier) {
+        DeskPhrase(ui.oldPhrase, size, Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = closing.oldPhrase() }, min = min, maxLines = maxLines)
+        DeskPhrase(ui.phrase, size, Modifier.graphicsLayer { alpha = closing.newPhrase() }, min = min, maxLines = maxLines)
+    }
+}
+
 @Composable
 private fun TodaySquare(ui: TodayUi, env: DeskTileEnv) {
     Column(Modifier.fillMaxSize().padding(bottom = 9.dp)) {
         FitColumn(Modifier.weight(1f).openDay(ui, env).padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
             TodayHead(ui, Modifier.fitPriority(FitPriority.Header))
-            DeskPhrase(ui.phrase, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp), min = SquarePhraseMin, maxLines = 2)
+            TodayPhrase(ui, 28f, Modifier.fitPriority(FitPriority.Header).padding(top = 1.dp), min = SquarePhraseMin, maxLines = 2)
             // One task is all this size draws; with more of them the hint is not what the room is for.
             if (ui.data.showFirstRunHint && ui.pending.size + ui.beyond == 1) {
-                DeskCaption(stringResource(Res.string.desk_today_first_hint), Colors, Modifier.fitPriority(FitPriority.Hint), size = 13f, maxLines = 2)
+                DeskCaption(stringResource(Res.string.desk_today_first_hint), ui.colors, Modifier.fitPriority(FitPriority.Hint), size = 13f, maxLines = 2)
             }
             TodayArc(ui, env, Modifier.fitFill(minHeight = 44.dp, priority = FitPriority.Row), height = 62.dp)
         }
@@ -130,8 +266,8 @@ private fun TodayLarge(ui: TodayUi, env: DeskTileEnv) {
         Row(Modifier.fillMaxSize().padding(end = 10.dp)) {
             FitColumn(Modifier.width(side + 16.dp + 7.dp).fillMaxHeight().openDay(ui, env).padding(start = 16.dp, end = 7.dp, top = 14.dp, bottom = 11.dp)) {
                 TodayHead(ui, Modifier.fitPriority(FitPriority.Header))
-                DeskPhrase(ui.phrase, 30f, Modifier.fitPriority(FitPriority.Header).padding(top = 2.dp))
-                if (ui.note != null) DeskCaption(ui.note, Colors, Modifier.fitPriority(FitPriority.Extra), maxLines = 2)
+                TodayPhrase(ui, 30f, Modifier.fitPriority(FitPriority.Header).padding(top = 2.dp))
+                if (ui.note != null) DeskCaption(ui.note, ui.colors, Modifier.fitPriority(FitPriority.Extra), maxLines = 2)
                 TodayArc(ui, env, Modifier.fitFill(minHeight = 60.dp, priority = FitPriority.Row), height = 82.dp, labels = true)
             }
             Spacer(Modifier.width(7.dp))
@@ -229,10 +365,10 @@ private fun TodayWide(ui: TodayUi, env: DeskTileEnv) {
             Modifier.weight(1f).fillMaxWidth().openDay(ui, env).padding(start = 16.dp, end = if (editing) 48.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeskPhrase(ui.phrase, 25f, Modifier.alignByBaseline())
+            TodayPhrase(ui, 25f, Modifier.alignByBaseline())
             if (ui.counting) {
                 val word = if (ui.tomorrow) Res.string.desk_tomorrow_word else Res.string.desk_today_word
-                Text(stringResource(word), style = deskText(15.sp), color = Colors.soft, maxLines = 1, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
+                Text(stringResource(word), style = deskText(15.sp), color = ui.colors.soft, maxLines = 1, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
             }
             Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 TodayArc(ui, env, Modifier.widthIn(max = 190.dp).fillMaxSize(), height = 42.dp, small = true)
@@ -242,7 +378,7 @@ private fun TodayWide(ui: TodayUi, env: DeskTileEnv) {
                 DeskRoundButton(
                     DeskTileIcons.Plus,
                     addLabel(ui),
-                    Colors,
+                    ui.colors,
                     { env.onIntent(DeskIntent.AddItemFor(ui.data.heroDay)) },
                     Modifier.testTag("desk_today_add"),
                     disc = 36.dp,
@@ -266,7 +402,7 @@ private fun TodayNearest(ui: TodayUi, row: DeskTodayRow, env: DeskTileEnv, title
         Modifier
             .padding(horizontal = 8.dp)
             .clip(AppDeskShapes.Inset)
-            .background(if (row.overdue) AppTilePalette.Paper else Colors.box),
+            .background(if (row.overdue) AppTilePalette.Paper else ui.colors.box),
     ) {
         DeskTodayTaskRow(
             row.task,
@@ -277,6 +413,7 @@ private fun TodayNearest(ui: TodayUi, row: DeskTodayRow, env: DeskTileEnv, title
             titleMaxLines = titleMaxLines,
             minHeight = minHeight,
             metaAtEnd = oneLine,
+            colors = ui.colors,
             horizontalPadding = 10.dp,
         )
     }
@@ -284,7 +421,7 @@ private fun TodayNearest(ui: TodayUi, row: DeskTodayRow, env: DeskTileEnv, title
 
 @Composable
 private fun TodayHead(ui: TodayUi, modifier: Modifier) =
-    DeskQuietHeader(DeskTileIcons.Today, stringResource(if (ui.tomorrow) Res.string.desk_tile_tomorrow else Res.string.desk_tile_today), modifier, Colors)
+    DeskQuietHeader(DeskTileIcons.Today, stringResource(if (ui.tomorrow) Res.string.desk_tile_tomorrow else Res.string.desk_tile_today), modifier, ui.colors)
 
 @Composable
 private fun addLabel(ui: TodayUi): String = stringResource(
@@ -297,7 +434,7 @@ private fun addLabel(ui: TodayUi): String = stringResource(
 
 @Composable
 private fun TodayAddPill(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) =
-    DeskPill(addLabel(ui), DeskTileIcons.Plus, Colors, { env.onIntent(DeskIntent.AddItemFor(ui.data.heroDay)) }, modifier.testTag("desk_today_add"), shortLabel = stringResource(Res.string.desk_action_add))
+    DeskPill(addLabel(ui), DeskTileIcons.Plus, ui.colors, { env.onIntent(DeskIntent.AddItemFor(ui.data.heroDay)) }, modifier.testTag("desk_today_add"), shortLabel = stringResource(Res.string.desk_action_add))
 
 /** The arc side of the tile opens the day's list: every task it counts is one tap away. */
 @Composable
@@ -305,21 +442,44 @@ private fun Modifier.openDay(ui: TodayUi, env: DeskTileEnv): Modifier = this
     .testTag("desk_today_header")
     .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.OpenOverflow(ui.data.heroDay)) }
 
-/** The arc, at most [height] tall, in the middle of the room it is given. */
+/** The arc, at most [height] tall, in the middle of the room it is given: the sun's by day, the moon's at night. */
 @Composable
 private fun TodayArc(ui: TodayUi, env: DeskTileEnv, modifier: Modifier, height: Dp, labels: Boolean = false, small: Boolean = false) {
     val today = env.rememberToday()
-    val dayStart = remember(today, ui.tomorrow, env.timeZone) {
-        LocalDate.fromEpochDays((today + if (ui.tomorrow) 1 else 0).toInt()).atStartOfDayIn(env.timeZone).toEpochMilliseconds()
-    }
+    val dayStart = remember(today, env.timeZone) { LocalDate.fromEpochDays(today.toInt()).atStartOfDayIn(env.timeZone).toEpochMilliseconds() }
+    val night = ui.sky.night
+    // One scene goes, then the other comes: each keeps what it showed, the sun and the moon never meet.
+    var dayData by remember { mutableStateOf(ui.data) }
+    var nightData by remember { mutableStateOf(ui.data) }
+    val step = deskSkyStep(env.rememberHour(), ui.data.heroDay)
+    if (step == DeskSky.Night) nightData = ui.data else dayData = ui.data
+    // The stars are tomorrow's things: said aloud while the phrase is still about today.
+    val ahead = ui.data.tomorrowMarks.size.takeIf { it > 0 && !ui.tomorrow && ui.data.left() > 0 }
+        ?.let { pluralStringResource(Res.plurals.desk_headline_tomorrow, it, it) }
     // With its hours the arc stands on the tile's foot; alone it floats over the row under it.
     Box(modifier, contentAlignment = if (labels) Alignment.BottomCenter else Alignment.Center) {
-        Column(Modifier.heightIn(max = height)) {
-            DeskDayArc(Colors, ui.data.dayMarks, env.now, dayStart, Modifier.weight(1f).fillMaxWidth(), restAt = ui.restAt, small = small)
+        Column(Modifier.heightIn(max = height).then(if (ahead != null) Modifier.semantics { contentDescription = ahead } else Modifier)) {
+            // An overdue ring stands on the horizon and reaches under it: it keeps clear of what is below.
+            val under = if (ui.data.dayMarks.any { it.state == DeskMarkState.Overdue }) 5.dp else 0.dp
+            Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = under)) {
+                if (night < 0.5f) {
+                    DeskDayArc(
+                        ui.colors, dayData.dayMarks, env.now, dayStart, Modifier.fillMaxSize().alpha(1f - 2f * night), small, ui.sky.sun,
+                        closed = dayData.isClosed(),
+                        closing = ui.closing,
+                    )
+                } else {
+                    val d = nightData
+                    DeskNightArc(
+                        ui.colors, { deskNight(d.heroDay, d.dayMarks, d.tomorrowMarks, it, env.timeZone) }, env.now, env.timeZone,
+                        Modifier.fillMaxSize().alpha(2f * night - 1f), small,
+                    )
+                }
+            }
             if (labels) {
                 Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(DayFrom, style = deskText(deskCappedSp(12f)), color = Colors.soft)
-                    Text(DayTo, style = deskText(deskCappedSp(12f)), color = Colors.soft)
+                    Text(if (night < 0.5f) DayFrom else DayTo, style = deskText(deskCappedSp(12f)), color = ui.colors.soft)
+                    Text(if (night < 0.5f) DayTo else DayFrom, style = deskText(deskCappedSp(12f)), color = ui.colors.soft)
                 }
             }
         }
@@ -347,7 +507,7 @@ internal fun DeskTodayTaskRow(
     minHeight: Dp = PanelRow,
     metaAtEnd: Boolean = false,
     sub: List<String>? = null,
-    colors: com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors = Colors,
+    colors: AppTileColors = Colors,
     tagPrefix: String = "desk_today_row",
     onToggle: (DeskTask, Boolean) -> Unit = env.actions.onTaskToggle,
     horizontalPadding: Dp = 12.dp,

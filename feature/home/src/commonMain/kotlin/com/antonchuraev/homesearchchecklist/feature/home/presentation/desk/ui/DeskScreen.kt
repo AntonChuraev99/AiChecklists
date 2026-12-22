@@ -89,6 +89,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotio
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskOpSource
@@ -171,6 +172,7 @@ fun DeskScreen(
         exportManualVisible = exportManualVisible,
         onExportManualDismiss = onExportManualDismiss,
         itemSheet = itemSheet,
+        wallClock = ::currentTimeMillis,
     )
 }
 
@@ -180,6 +182,7 @@ fun DeskScreen(
  * @param nowMillis the fallback clock (Loading / Error, previews): a Content state's own
  *   [DeskScreenState.Content.nowMillis] wins when set.
  * @param highlightItemId preview override of [DeskScreenState.Content.highlightItemId].
+ * @param wallClock the running clock of the last hour's countdown; null = it stands at [nowMillis].
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -199,6 +202,7 @@ fun DeskContent(
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
     skeletonDelayMillis: Long = DESK_SKELETON_DELAY_MILLIS,
     highlightItemId: String? = null,
+    wallClock: (() -> Long)? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
@@ -212,8 +216,8 @@ fun DeskContent(
     val clock = rememberUpdatedState(content?.nowMillis?.takeIf { it > 0L } ?: nowMillis)
     val latestOnIntent by rememberUpdatedState(onIntent)
     val highlighted = content?.highlightItemId ?: highlightItemId
-    val env = remember(timeZone, density, actions, skeletonDelayMillis, highlighted) {
-        DeskTileEnv(clock, timeZone, density, { latestOnIntent(it) }, actions, skeletonDelayMillis, highlighted)
+    val env = remember(timeZone, density, actions, skeletonDelayMillis, highlighted, wallClock) {
+        DeskTileEnv(clock, timeZone, density, { latestOnIntent(it) }, actions, skeletonDelayMillis, highlighted, wallClock)
     }
     val openGallery = { onLocalChange(local.copy(galleryOpen = true, galleryKind = null, menuTileId = null)) }
 
@@ -330,7 +334,7 @@ fun DeskContent(
                             rowUnit = rowUnit,
                             modifier = Modifier.padding(horizontal = DeskPagePadding),
                         ) { packed ->
-                            DeskSkeletonTile(packed.placement.kind, packed.renderSize, 0L, Modifier.fillMaxSize())
+                            DeskSkeletonTile(packed.placement.kind, packed.renderSize, 0L, Modifier.fillMaxSize(), sky = deskSkyStep(deskHourOf(nowMillis, timeZone)))
                         }
                     }
                 }
@@ -716,7 +720,10 @@ private fun DeskBody(
                         val field = if (state.tiles[id] is DeskTileContent.SourceGone) {
                             AppTilePalette.Graphite
                         } else {
-                            placement.kind.colors((placement.binding as? DeskTileBinding.Checklist)?.checklistId ?: id)
+                            placement.kind.colors(
+                                (placement.binding as? DeskTileBinding.Checklist)?.checklistId ?: id,
+                                deskSkyStep(env.rememberHour(), ((state.tiles[id] as? DeskTileContent.Ready)?.data as? DeskTileData.Today)?.heroDay ?: DeskHeroDay.Today),
+                            )
                         }
                         Box(Modifier.size(32.dp).background(field.box, CircleShape), contentAlignment = Alignment.Center) {
                             Icon(Icons.Outlined.MoreVert, null, tint = AppTilePalette.Ink, modifier = Modifier.size(20.dp))

@@ -2125,6 +2125,10 @@
         <item quantity="many">через %1$d часов</item>
         <item quantity="other">через %1$d часа</item>
     </plurals>
+    <!-- %1$s = the time left, "24:59": a live countdown in the last hour. -->
+    <string name="desk_reminder_in_time">через %1$s</string>
+    <!-- %1$s = "18:17"; read by a screen reader instead of the running seconds. -->
+    <string name="desk_reminder_due_at">Назначено на %1$s</string>
     <string name="desk_reminder_now">сейчас</string>
     <string name="desk_reminder_today">Сегодня</string>
     <string name="desk_reminder_tomorrow">завтра</string>

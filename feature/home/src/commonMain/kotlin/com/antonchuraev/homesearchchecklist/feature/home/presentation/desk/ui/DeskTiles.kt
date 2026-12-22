@@ -86,6 +86,8 @@ internal class DeskTileEnv(
     val actions: DeskItemActions,
     val skeletonDelayMillis: Long = DESK_SKELETON_DELAY_MILLIS,
     val highlightItemId: String? = null,
+    /** The running clock of a live countdown; null = the clock of [now] stands (samples, tests). */
+    val wallClock: (() -> Long)? = null,
 ) {
     /** A standing clock: gallery samples and tests. */
     constructor(
@@ -110,6 +112,10 @@ internal class DeskTileEnv(
     /** Today's local epoch day. */
     @Composable
     fun rememberToday(): Long = derived { epochDayOfMillis(it, timeZone) }
+
+    /** The local hour, 0..23. */
+    @Composable
+    fun rememberHour(): Int = derived { deskHourOf(it, timeZone) }
 }
 
 /** One tile: dispatches the tile-level state, then the kind. */
@@ -125,11 +131,12 @@ internal fun DeskTile(
     val tileId = packed.placement.id
     // The list a per-list tile shows, for its colour before its data is there (skeleton, error).
     val listKey = (packed.placement.binding as? DeskTileBinding.Checklist)?.checklistId ?: tileId
+    val sky = deskSkyStep(env.rememberHour())
     when (content) {
-        null, DeskTileContent.Loading -> DeskSkeletonTile(kind, size, env.skeletonDelayMillis, modifier, listKey)
+        null, DeskTileContent.Loading -> DeskSkeletonTile(kind, size, env.skeletonDelayMillis, modifier, listKey, sky)
         DeskTileContent.Error -> DeskMessageTile(
             kind = kind,
-            colors = kind.colors(listKey),
+            colors = kind.colors(listKey, sky),
             size = size,
             title = stringResource(Res.string.desk_tile_error_title),
             body = stringResource(Res.string.desk_tile_error_body),
@@ -175,9 +182,9 @@ private fun DeskTileKind.icon(): ImageVector = when (this) {
 /** Every tile has one silhouette; the selection ring and the drag ghost follow it. */
 internal fun DeskTileKind.shape() = AppDeskShapes.Tile
 
-/** The field of a kind; Checklist and Progress wear their list's own colour. */
-internal fun DeskTileKind.colors(listKey: Long): AppTileColors = when (this) {
-    DeskTileKind.Today -> AppTilePalette.Blue
+/** The field of a kind; Checklist and Progress wear their list's own colour, Today the [sky]'s. */
+internal fun DeskTileKind.colors(listKey: Long, sky: DeskSky = DeskSky.Day): AppTileColors = when (this) {
+    DeskTileKind.Today -> sky.colors
     DeskTileKind.NextReminder -> AppTilePalette.Peach
     DeskTileKind.Checklist, DeskTileKind.Progress -> AppTilePalette.ofList(listKey)
     DeskTileKind.WeekAhead -> AppTilePalette.Lilac
@@ -189,7 +196,7 @@ internal fun DeskTileKind.colors(listKey: Long): AppTileColors = when (this) {
 
 /** The field at once, its blocks only after [delayMillis] — a fast read never flashes them. */
 @Composable
-internal fun DeskSkeletonTile(kind: DeskTileKind, size: DeskTileSize, delayMillis: Long, modifier: Modifier, listKey: Long = 0L) {
+internal fun DeskSkeletonTile(kind: DeskTileKind, size: DeskTileSize, delayMillis: Long, modifier: Modifier, listKey: Long = 0L, sky: DeskSky = DeskSky.Day) {
     var visible by remember { mutableStateOf(delayMillis <= 0L) }
     if (!visible) {
         LaunchedEffect(Unit) {
@@ -197,7 +204,7 @@ internal fun DeskSkeletonTile(kind: DeskTileKind, size: DeskTileSize, delayMilli
             visible = true
         }
     }
-    val c = kind.colors(listKey)
+    val c = kind.colors(listKey, sky)
     DeskTileField(c, modifier) {
         if (!visible) return@DeskTileField
         val low = size.rows == 1

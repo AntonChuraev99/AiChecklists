@@ -438,6 +438,15 @@ class DeskTodaySummaryTest {
     }
 
     @Test
+    fun tomorrowMarks_everyPendingOne_byTime_whicheverDayTheHeroShows() {
+        val tomorrow = listOf(task("t2", tomorrowAt(14, 0)), task("t1", tomorrowAt(9, 0)))
+        val expected = listOf(DeskDayMark(tomorrowAt(9, 0), DeskMarkState.Open), DeskDayMark(tomorrowAt(14, 0), DeskMarkState.Open))
+
+        assertEquals(expected, summary(today = listOf(task("a", at(23, 0))), tomorrow = tomorrow, now = at(22, 30)).tomorrowMarks)
+        assertEquals(expected, summary(today = emptyList(), tomorrow = tomorrow, now = at(21, 0)).tomorrowMarks)
+    }
+
+    @Test
     fun dayMarks_tomorrowHero_isTomorrowsPendingOnly_leftCountIsTomorrowCount() {
         val s = summary(
             today = emptyList(),

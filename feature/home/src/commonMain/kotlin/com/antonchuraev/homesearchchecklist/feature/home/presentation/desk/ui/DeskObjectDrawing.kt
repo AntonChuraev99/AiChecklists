@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,10 +40,14 @@ import kotlin.math.sin
 private const val ArcFrom = 7f
 private const val ArcTo = 22f
 
-/** The hour of a sun just up. */
-private const val SunRising = 7.2f
+/** Hours from the start of the path within which nothing is behind the sun yet. */
+private const val SunUp = 0.2f
+private const val SunRising = ArcFrom + SunUp
 
-/** Where the sun rests: just up while the arc shows tomorrow, which has not begun; `null` = it stands at the hour, whatever is left today. */
+/**
+ * Where the sun rests: just up while the arc shows tomorrow, which has not begun; `null` = it stands at the hour,
+ * whatever is left today. Only for the launcher widget until it draws [drawDeskNightArc] for tomorrow, as the tile does.
+ */
 fun deskSunRestAt(day: DeskHeroDay): Float? = if (day == DeskHeroDay.Tomorrow) SunRising else null
 
 /**
@@ -52,6 +57,30 @@ fun deskSunRestAt(day: DeskHeroDay): Float? = if (day == DeskHeroDay.Tomorrow) S
 fun deskNearestOpenMark(marks: List<DeskDayMark>, nowMillis: Long): DeskDayMark? =
     marks.filter { it.state == DeskMarkState.Open && it.atMillis != null && it.atMillis >= nowMillis }.minByOrNull { it.atMillis ?: Long.MAX_VALUE }
 
+/** The path the sun and the moon travel in a scope of this size: from the horizon over the top and down to it. */
+private class SkyPath(scope: DrawScope, small: Boolean, private val from: Float, private val to: Float) {
+    private val width = scope.size.width
+    val u = scope.density
+    /** The radius of the disc that travels it. */
+    val disc = (if (small) 7f else 8.5f) * u
+    val base = scope.size.height - 3f * u
+    private val side = disc + 3f * u
+    private val rise = base - disc - 4f * u
+    val fits = rise > 0f && width > side * 2
+    val hourPerPx = (to - from) / (width - 2 * side)
+
+    fun at(hour: Float): Offset {
+        val f = ((hour - from) / (to - from)).coerceIn(0f, 1f)
+        return Offset(side + (width - 2 * side) * f, base - rise * sin(PI.toFloat() * f))
+    }
+
+    fun points(a: Float, b: Float): List<Offset> = List(ArcSteps + 1) { at(a + (b - a) * it / ArcSteps) }
+
+    fun path(a: Float, b: Float) = Path().apply {
+        points(a, b).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+    }
+}
+
 /**
  * The day as the sun's path: the sun is [nowMillis], a white ring an open task, a sun-coloured one the
  * nearest of them, a filled dot a done task, a coral ring an overdue one.
@@ -59,6 +88,8 @@ fun deskNearestOpenMark(marks: List<DeskDayMark>, nowMillis: Long): DeskDayMark?
  * @param dayStartMillis local midnight of the day drawn.
  * @param restAt an hour the sun rests at instead of now ([deskSunRestAt]).
  * @param small the one-row form: a smaller sun and dots.
+ * @param sun the sun's colour ([DeskSky.sun]).
+ * @param closed everything of the day is done: the rest of its path is a solid line, down to the horizon.
  */
 fun DrawScope.drawDeskDayArc(
     colors: AppTileColors,
@@ -67,9 +98,19 @@ fun DrawScope.drawDeskDayArc(
     nowMillis: Long,
     restAt: Float? = null,
     small: Boolean = false,
-) = drawDayArc(colors, marks, marks, 1f, dayStartMillis, nowMillis, restAt ?: ((nowMillis - dayStartMillis) / MillisPerHour), small)
+    sun: Color = AppTilePalette.Sun,
+    closed: Boolean = false,
+) = drawDayArc(
+    colors, marks, marks, 1f, dayStartMillis, nowMillis, restAt ?: ((nowMillis - dayStartMillis) / MillisPerHour), small, sun,
+    line = if (closed) 1f else 0f,
+)
 
-/** [drawDeskDayArc] between two sets of marks: [fade] of the way from [from] to [to], the sun at [sunHour]. */
+/**
+ * [drawDeskDayArc] between two sets of marks: [fade] of the way from [from] to [to], the sun at [sunHour].
+ *
+ * @param line how much of a closed day's solid line shows, 0..1; [run] how far from the sun it has run.
+ * @param pop how much a done dot stands out, 0..1, by its place in time and how many of them there are.
+ */
 internal fun DrawScope.drawDayArc(
     colors: AppTileColors,
     from: List<DeskDayMark>,
@@ -79,31 +120,23 @@ internal fun DrawScope.drawDayArc(
     nowMillis: Long,
     sunHour: Float,
     small: Boolean,
+    sun: Color = AppTilePalette.Sun,
+    line: Float = 0f,
+    run: Float = 1f,
+    pop: (index: Int, count: Int) -> Float = { _, _ -> 0f },
 ) {
-    val u = density
-    val sun = (if (small) 7f else 8.5f) * u
-    val base = size.height - 3f * u
-    val side = sun + 3f * u
-    val rise = base - sun - 4f * u
-    if (rise <= 0f || size.width <= side * 2) return
-    fun at(hour: Float): Offset {
-        val f = ((hour - ArcFrom) / (ArcTo - ArcFrom)).coerceIn(0f, 1f)
-        return Offset(side + (size.width - 2 * side) * f, base - rise * sin(PI.toFloat() * f))
-    }
-    fun path(a: Float, b: Float) = Path().apply {
-        for (i in 0..ArcSteps) {
-            val p = at(a + (b - a) * i / ArcSteps)
-            if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-        }
-    }
+    val sky = SkyPath(this, small, ArcFrom, ArcTo)
+    if (!sky.fits) return
+    val u = sky.u
+    val base = sky.base
     val passed = sunHour.coerceIn(ArcFrom, ArcTo)
     if (passed > ArcFrom) {
-        val walked = path(ArcFrom, passed)
+        val walked = sky.path(ArcFrom, passed)
         drawPath(
             Path().apply {
                 addPath(walked)
-                lineTo(at(passed).x, base)
-                lineTo(at(ArcFrom).x, base)
+                lineTo(sky.at(passed).x, base)
+                lineTo(sky.at(ArcFrom).x, base)
                 close()
             },
             colors.box,
@@ -111,12 +144,14 @@ internal fun DrawScope.drawDayArc(
     }
     if (passed < ArcTo) {
         drawPath(
-            path(passed, ArcTo),
+            sky.path(passed, ArcTo),
             colors.dim,
             style = Stroke(2.5f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f * u, 6f * u))),
         )
     }
-    if (passed > ArcFrom) drawPath(path(ArcFrom, passed), colors.mark, style = Stroke(3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val walkedLine = Stroke(3f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    if (passed > ArcFrom) drawPath(sky.path(ArcFrom, passed), colors.mark, style = walkedLine)
+    if (line > 0f && run > 0f && passed < ArcTo) drawPath(sky.path(passed, passed + (ArcTo - passed) * run), colors.mark, line, walkedLine)
 
     fun dots(marks: List<DeskDayMark>, alpha: Float) {
         if (alpha <= 0f) return
@@ -125,41 +160,137 @@ internal fun DrawScope.drawDayArc(
             marks = marks.filter { it.atMillis != null },
             hourOf = { (((it.atMillis ?: 0L) - dayStartMillis) / MillisPerHour).coerceIn(ArcFrom, ArcTo) },
             sunHour = passed,
-            sunHalf = (sun / u + SunGap) * u,
-            halfOf = { (if (it.state == DeskMarkState.Overdue) 7.75f else if (it.state == DeskMarkState.Done) 4.5f else if (small) 5f else 6.25f) * u },
-            hourPerPx = (ArcTo - ArcFrom) / (size.width - 2 * side),
+            sunHalf = sky.disc + SunGap * u,
+            halfOf = { markHalf(it, small) * u },
+            hourPerPx = sky.hourPerPx,
         )
+        val done = spots.count { it.second.state == DeskMarkState.Done }
+        var index = 0
         spots.forEach { (h, m) ->
-            val p = at(h)
-            when (m.state) {
-                DeskMarkState.Done -> {
-                    drawCircle(colors.ground, 5.25f * u, p, alpha)
-                    drawCircle(colors.mark, 3.75f * u, p, alpha)
-                }
-                DeskMarkState.Overdue -> {
-                    drawCircle(AppTilePalette.Alert, 7.75f * u, p, alpha)
-                    drawCircle(AppTilePalette.AlertGround, 5.25f * u, p, alpha)
-                }
-                DeskMarkState.Open -> {
-                    val r = (if (small) 4f else 5f) * u
-                    drawCircle(colors.ground, r, p, alpha)
-                    drawCircle(if (m === nearest) AppTilePalette.Sun else AppTilePalette.Ink, r, p, alpha, Stroke((if (small) 2f else 2.5f) * u))
-                }
-            }
+            val out = if (m.state == DeskMarkState.Done) pop(index++, done) else 0f
+            drawMark(colors, m, sky.at(h), nearest = m === nearest, small, alpha, out)
         }
     }
     // The horizon goes under the marks that stand on it; the sun sets behind it.
-    drawLine(colors.soft, Offset(1f * u, base), Offset(size.width - 1f * u, base), 2f * u, StrokeCap.Round)
+    drawHorizon(colors, base)
     if (fade < 1f) dots(from, 1f - fade)
     dots(to, fade)
 
     clipRect(bottom = base - 1f * u) {
-        val p = at(passed)
-        drawCircle(colors.ground, sun + 1.5f * u, p)
-        drawCircle(AppTilePalette.Sun, sun - 1.5f * u, p)
+        val p = sky.at(passed)
+        drawCircle(colors.ground, sky.disc + 1.5f * u, p)
+        drawCircle(sun, sky.disc - 1.5f * u, p)
     }
 }
 
+private fun DrawScope.drawHorizon(colors: AppTileColors, base: Float) =
+    drawLine(colors.soft, Offset(1f * density, base), Offset(size.width - 1f * density, base), 2f * density, StrokeCap.Round)
+
+/** Half a mark's width, dp. */
+private fun markHalf(mark: DeskDayMark, small: Boolean): Float = when (mark.state) {
+    DeskMarkState.Overdue -> 7.75f
+    DeskMarkState.Done -> 4.5f
+    DeskMarkState.Open -> if (small) 5f else 6.25f
+}
+
+/** One mark at [p]: a dot, a ring or a coral ring; [out] 0..1 = a done dot at the moment the day closes. */
+private fun DrawScope.drawMark(colors: AppTileColors, mark: DeskDayMark, p: Offset, nearest: Boolean, small: Boolean, alpha: Float, out: Float) {
+    val u = density
+    when (mark.state) {
+        DeskMarkState.Done -> {
+            drawCircle(colors.ground, (5.25f + out) * u, p, alpha)
+            drawCircle(if (out > 0f) lerp(colors.mark, AppTilePalette.Ink, out) else colors.mark, (3.75f + out) * u, p, alpha)
+        }
+        DeskMarkState.Overdue -> {
+            drawCircle(AppTilePalette.Alert, 7.75f * u, p, alpha)
+            drawCircle(AppTilePalette.AlertGround, 5.25f * u, p, alpha)
+        }
+        DeskMarkState.Open -> {
+            val r = (if (small) 4f else 5f) * u
+            drawCircle(colors.ground, r, p, alpha)
+            drawCircle(if (nearest) AppTilePalette.Sun else AppTilePalette.Ink, r, p, alpha, Stroke((if (small) 2f else 2.5f) * u))
+        }
+    }
+}
+
+/** The hours of the moon's path: 22:00 and, past midnight, 07:00. */
+private const val NightFrom = 22f
+private const val NightTo = 31f
+
+/**
+ * The night on the same path: the moon is [nowMillis] (before 22:00 it stands where it rises), a ring a thing due before
+ * the morning, a star one of the coming day.
+ *
+ * @param phase how far the moon is through its month ([deskMoonPhase]); [southern] turns its light around ([deskIsSouthern]).
+ * @param small the one-row form: a smaller moon, rings and stars.
+ */
+fun DrawScope.drawDeskNightArc(colors: AppTileColors, night: DeskNight, nowMillis: Long, phase: Float, southern: Boolean = false, small: Boolean = false) {
+    val sky = SkyPath(this, small, NightFrom, NightTo)
+    if (!sky.fits) return
+    val u = sky.u
+    // By the share of the night, so a night with a clock change still ends at 07:00.
+    fun hourOf(millis: Long) =
+        (NightFrom + (NightTo - NightFrom) * ((millis - night.fromMillis).toFloat() / (night.toMillis - night.fromMillis))).coerceIn(NightFrom, NightTo)
+
+    val moonHour = hourOf(nowMillis)
+    val moon = sky.at(moonHour)
+    val halo = sky.disc + 2f * u
+    val nearest = deskNearestOpenMark(night.rings, nowMillis)
+    val rings = deskMarkSpots(
+        marks = night.rings.sortedBy { it.atMillis },
+        hourOf = { hourOf(it.atMillis ?: night.fromMillis) },
+        sunHour = moonHour,
+        sunHalf = halo,
+        halfOf = { markHalf(it, small) * u },
+        hourPerPx = sky.hourPerPx,
+        arcFrom = NightFrom,
+        arcTo = NightTo,
+    ).map { (hour, mark) -> sky.at(hour) to mark }
+
+    drawPath(
+        sky.path(NightFrom, NightTo),
+        colors.dim,
+        0.8f,
+        Stroke(2f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.5f * u, 6f * u))),
+    )
+    val radius = { i: Int -> (if (i == 0) 2.75f else 2f) * if (small) 1f else 1.3f }
+    deskStarSpots(
+        count = night.stars,
+        width = size.width / u,
+        base = sky.base / u,
+        moon = DeskSkyDisc(moon / u, sky.disc / u),
+        rings = rings.map { (p, mark) -> DeskSkyDisc(p / u, markHalf(mark, small)) },
+        path = sky.points(NightFrom, NightTo).map { it / u },
+        starRadius = radius,
+    ).forEachIndexed { i, p -> drawCircle(if (i == 0) AppTilePalette.Sun else AppTilePalette.Paper, radius(i) * u, p * u) }
+
+    drawHorizon(colors, sky.base)
+    rings.forEach { (p, mark) -> drawMark(colors, mark, p, nearest = mark === nearest, small, alpha = 1f, out = 0f) }
+    clipRect(bottom = sky.base - 1f * u) {
+        drawCircle(colors.ground, halo, moon)
+        drawMoon(moon, sky.disc, deskMoonLit(phase, southern))
+    }
+}
+
+private fun DrawScope.drawMoon(center: Offset, radius: Float, lit: ClosedFloatingPointRange<Float>) {
+    drawCircle(AppTilePalette.MoonDark, radius, center)
+    if (lit.endInclusive - lit.start < 0.02f) return
+    // Both edges of the light are half ellipses through the poles.
+    fun edge(share: Float, step: Int): Offset {
+        val a = PI.toFloat() * step / MoonSteps
+        return Offset(center.x + share * radius * sin(a), center.y - radius * cos(a))
+    }
+    drawPath(
+        Path().apply {
+            for (i in 0..MoonSteps) edge(lit.start, i).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+            for (i in MoonSteps downTo 0) edge(lit.endInclusive, i).let { lineTo(it.x, it.y) }
+            close()
+        },
+        AppTilePalette.Paper,
+    )
+}
+
+private const val MoonSteps = 24
 private const val ArcSteps = 40
 
 /** Between the sun and the marks beside it, dp. */
@@ -172,7 +303,7 @@ private const val SunGap = 1.5f
  * is counted in the words beside the arc.
  *
  * @param sunHalf half the sun's width; [halfOf] half a mark's.
- * @param hourPerPx how much of the arc a pixel is.
+ * @param hourPerPx how much of the arc a pixel is; [arcFrom] and [arcTo] are the hours at its ends.
  */
 internal fun deskMarkSpots(
     marks: List<DeskDayMark>,
@@ -181,6 +312,8 @@ internal fun deskMarkSpots(
     sunHalf: Float,
     halfOf: (DeskDayMark) -> Float,
     hourPerPx: Float,
+    arcFrom: Float = ArcFrom,
+    arcTo: Float = ArcTo,
 ): List<Pair<Float, DeskDayMark>> {
     fun wide(mark: DeskDayMark) = halfOf(mark) * hourPerPx
 
@@ -205,10 +338,10 @@ internal fun deskMarkSpots(
         return shown.mapIndexed { i, mark -> away[i] to mark }
     }
 
-    val (past, ahead) = marks.sortedBy(hourOf).partition { sunHour > SunRising && hourOf(it) <= sunHour }
+    val (past, ahead) = marks.sortedBy(hourOf).partition { sunHour > arcFrom + SunUp && hourOf(it) <= sunHour }
     val behind = past.asReversed()
-    return side(behind, sunHour - ArcFrom, behind.sortedBy { it.state != DeskMarkState.Overdue }).map { (away, mark) -> sunHour - away to mark } +
-        side(ahead, ArcTo - sunHour, ahead).map { (away, mark) -> sunHour + away to mark }
+    return side(behind, sunHour - arcFrom, behind.sortedBy { it.state != DeskMarkState.Overdue }).map { (away, mark) -> sunHour - away to mark } +
+        side(ahead, arcTo - sunHour, ahead).map { (away, mark) -> sunHour + away to mark }
 }
 internal const val MillisPerHour = 3_600_000f
 

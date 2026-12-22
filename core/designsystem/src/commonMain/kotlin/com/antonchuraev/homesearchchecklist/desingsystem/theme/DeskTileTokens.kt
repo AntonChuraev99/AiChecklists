@@ -85,6 +85,12 @@ object AppTilePalette {
     /** "Now" on the day arc, and nothing else on a tile but the photo's own sun. */
     val Sun: Color = Color(0xFFFFC24B)
 
+    /** The same sun from 18:00 on, low over [BlueEvening]. */
+    val SunEvening: Color = Color(0xFFFFA45C)
+
+    /** The unlit side of the moon over [BlueNight]; its lit side is [Paper]. */
+    val MoonDark: Color = Color(0xFF31508F)
+
     /** Missed and overdue. Always beside a word. */
     val Alert: Color = Color(0xFFA11D16)
     val AlertGround: Color = Color(0xFFFFDCD2)
@@ -98,6 +104,11 @@ object AppTilePalette {
     val PhotoHills: Color = Color(0xFF923B01)
 
     val Blue = tile(0xFF004C9A, 0xFF003A78, 0xFF5CA0F8, 0xFF9DC7FE, 0xFFCCE0FA, 0xFF132741, 0xFF3D597F, 0xFF0A59AD)
+
+    /** [Blue] after 18:00 and after 22:00. The Today tile's own: a list with a blue accent stays [Blue]. */
+    val BlueEvening = tile(0xFF33408F, 0xFF27327A, 0xFF8E9BEA, 0xFFBCC6FF, 0xFFDCE1FC, 0xFF132741, 0xFF3D597F, 0xFF0A59AD)
+    val BlueNight = tile(0xFF10244F, 0xFF0A1939, 0xFF5F7FC4, 0xFF9DB8EE, 0xFFC9D6F2, 0xFF132741, 0xFF3D597F, 0xFF0A59AD)
+
     val Green = tile(0xFF0F5B30, 0xFF024621, 0xFF67AE7D, 0xFF7BEDA1, 0xFFCAE7D1, 0xFF0D2E19, 0xFF376345, 0xFF1F6B3D)
     val Peach = tile(0xFF923B01, 0xFF752D00, 0xFFF48B5A, 0xFFFFC1A5, 0xFFF7D6C8, 0xFF3C1D0E, 0xFF794B36, 0xFF943C02)
     val Lilac = tile(0xFF543098, 0xFF421783, 0xFFA587F9, 0xFFC7B8FE, 0xFFDFD9F8, 0xFF28213F, 0xFF5A507B, 0xFF633FAE)

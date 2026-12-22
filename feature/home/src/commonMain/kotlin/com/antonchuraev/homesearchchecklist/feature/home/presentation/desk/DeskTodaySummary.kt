@@ -66,6 +66,8 @@ enum class DeskHeroDay { Today, Tomorrow }
  * @property leftCount "4 left": overdue + today's pending on a Today hero (= `ItemsLeft.count`);
  *   tomorrow's pending on a Tomorrow hero (= `Tomorrow.count`); 0 for AllDone / NothingPlanned.
  * @property recentlyDone the one item completed within the last hour, when a row is free for it.
+ * @property tomorrowMarks EVERY open task of tomorrow, sorted like [dayMarks], whichever day the hero
+ *   shows: the night sky's stars, and "N things tomorrow" while today is still open.
  */
 @Immutable
 data class DeskTodaySummary(
@@ -80,6 +82,7 @@ data class DeskTodaySummary(
     val recentlyDone: DeskTask? = null,
     val dayMarks: List<DeskDayMark> = emptyList(),
     val leftCount: Int = headline.leftCount,
+    val tomorrowMarks: List<DeskDayMark> = emptyList(),
 )
 
 /** State of one [DeskDayMark] on the Today tile's day arc. */
@@ -239,6 +242,7 @@ fun deskTodaySummary(
         overdueRowCount = shown.count { it.key in overdueKeys },
         recentlyDone = recentlyDone,
         dayMarks = dayMarks(heroDay, pendingOverdue, pendingToday, pendingTomorrow, completedToday ?: today.filter { it.item.checked }, nowMillis),
+        tomorrowMarks = pendingTomorrow.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Open) }.sortedWith(compareBy(nullsLast()) { it.atMillis }),
     )
 }
 

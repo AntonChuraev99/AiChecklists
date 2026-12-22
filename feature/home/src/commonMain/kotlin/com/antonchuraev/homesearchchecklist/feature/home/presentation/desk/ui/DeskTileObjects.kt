@@ -3,8 +3,11 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 import aichecklists.core.designsystem.generated.resources.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +48,13 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCaptureKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.time.Instant
 
 // The things that carry data on the Home tiles (R6): each one is drawn, each one says a number or a
 // time. Shapes and offsets are the approved canvas's, 1px = 1dp.
@@ -59,8 +69,8 @@ private fun floatSpec(spec: AnimationSpec<Float>): AnimationSpec<Float> = if (Lo
  * canvas and recomposes nothing.
  *
  * @param dayStartMillis local midnight of the day drawn.
- * @param restAt an hour the sun rests at instead of now ([deskSunRestAt]).
  * @param small the one-row form: a smaller sun and dots.
+ * @param closed the day is done: its path is a solid line to the end. [closing] is that line on its way.
  */
 @Composable
 internal fun DeskDayArc(
@@ -69,18 +79,16 @@ internal fun DeskDayArc(
     now: () -> Long,
     dayStartMillis: Long,
     modifier: Modifier = Modifier,
-    restAt: Float? = null,
     small: Boolean = false,
+    sun: Color = AppTilePalette.Sun,
+    closed: Boolean = false,
+    closing: DayClosing? = null,
 ) {
-    val spec = floatSpec(AppMotion.spatialSlow)
-    val resting = animateFloatAsState(if (restAt != null) 1f else 0f, spec)
-    var lastRest by remember { mutableStateOf(restAt ?: 0f) }
-    if (restAt != null) lastRest = restAt
     // A tick turns a ring into a dot: the old and the new set of dots cross-fade.
     val fade = remember { Animatable(1f) }
     var from by remember { mutableStateOf(marks) }
     var to by remember { mutableStateOf(marks) }
-    val fadeSpec = floatSpec(AppMotion.effectsDefault)
+    val fadeSpec = if (closing?.playing == true) tween(DayClosing.DotMillis) else floatSpec(AppMotion.effectsDefault)
     LaunchedEffect(marks) {
         if (marks != to) {
             from = to
@@ -89,10 +97,73 @@ internal fun DeskDayArc(
             fade.animateTo(1f, fadeSpec)
         }
     }
+    val line = animateFloatAsState(if (closed) 1f else 0f, fadeOf(AppMotion.EffectsDefaultMillis))
     Canvas(modifier) {
-        val live = (now() - dayStartMillis) / MillisPerHour
-        val hour = live + (lastRest - live) * resting.value
-        drawDayArc(colors, from, to, fade.value, dayStartMillis, now(), hour, small)
+        val hour = (now() - dayStartMillis) / MillisPerHour
+        drawDayArc(
+            colors, from, to, fade.value, dayStartMillis, now(), hour, small, sun,
+            line = line.value,
+            run = closing?.run() ?: 1f,
+            pop = { i, n -> closing?.pop(i, n) ?: 0f },
+        )
+    }
+}
+
+/** A fade of [millis], cut short when motion is reduced. */
+@Composable
+internal fun <T> fadeOf(millis: Int): FiniteAnimationSpec<T> =
+    tween(if (LocalReducedMotion.current) AppMotion.ReducedMotionMillis else millis, easing = AppMotion.EffectsEasing)
+
+/**
+ * The moment the last thing of today is ticked, once a day: the done dots answer one after another, the phrase changes,
+ * then the rest of the day's path is drawn out to its end. One clock for all of it.
+ *
+ * @param before the tile a moment ago: its phrase is still fading out.
+ */
+@Stable
+internal class DayClosing(val before: DeskTileData.Today) {
+    private val clock = Animatable(0f)
+    var playing by mutableStateOf(true)
+        private set
+
+    suspend fun play() {
+        clock.animateTo(EndMillis.toFloat(), tween(EndMillis, easing = LinearEasing))
+        playing = false
+    }
+
+    /** An undo: the clock stops where it is, so the line fades out as long as it got. */
+    fun stop() {
+        playing = false
+    }
+
+    fun oldPhrase(): Float = 1f - part(300, 420)
+    fun newPhrase(): Float = part(340, 540)
+    fun run(): Float = AppMotion.SpatialEasing.transform(part(420, EndMillis))
+
+    /** The [index]-th of [count] done dots; only the latest [Dots] answer. */
+    fun pop(index: Int, count: Int): Float {
+        val turn = index - (count - Dots).coerceAtLeast(0)
+        if (turn < 0) return 0f
+        val start = DotMillis + turn * 60
+        return sin(PI.toFloat() * part(start, start + 200)).coerceAtLeast(0f)
+    }
+
+    private fun part(from: Int, to: Int) = ((clock.value - from) / (to - from)).coerceIn(0f, 1f)
+
+    companion object {
+        const val DotMillis = 120
+        private const val EndMillis = 1020
+        private const val Dots = 8
+    }
+}
+
+/** The night on the same path: see [drawDeskNightArc]. */
+@Composable
+internal fun DeskNightArc(colors: AppTileColors, night: (nowMillis: Long) -> DeskNight, now: () -> Long, timeZone: TimeZone, modifier: Modifier = Modifier, small: Boolean = false) {
+    val southern = remember(timeZone) { deskIsSouthern(timeZone) }
+    Canvas(modifier) {
+        val date = Instant.fromEpochMilliseconds(now()).toLocalDateTime(timeZone).date
+        drawDeskNightArc(colors, night(now()), now(), deskMoonPhase(date), southern, small)
     }
 }
 

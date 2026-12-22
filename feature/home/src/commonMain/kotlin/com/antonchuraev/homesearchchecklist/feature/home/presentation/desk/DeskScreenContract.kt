@@ -214,6 +214,8 @@ sealed interface DeskTileData {
          * hero; tomorrow's pending on a Tomorrow hero; 0 when all done / nothing planned).
          */
         val leftCount: Int = 0,
+        /** Every open task of tomorrow, whichever day the hero shows (see [DeskTodaySummary.tomorrowMarks]). */
+        val tomorrowMarks: List<DeskDayMark> = emptyList(),
     ) : DeskTileData
 
     /**

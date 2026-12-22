@@ -2256,6 +2256,10 @@
         <item quantity="one">in %1$d hour</item>
         <item quantity="other">in %1$d hours</item>
     </plurals>
+    <!-- %1$s = the time left, "24:59": a live countdown in the last hour. -->
+    <string name="desk_reminder_in_time">in %1$s</string>
+    <!-- %1$s = "18:17"; read by a screen reader instead of the running seconds. -->
+    <string name="desk_reminder_due_at">Due at %1$s</string>
     <string name="desk_reminder_now">now</string>
     <string name="desk_reminder_today">Today</string>
     <string name="desk_reminder_tomorrow">tomorrow</string>
