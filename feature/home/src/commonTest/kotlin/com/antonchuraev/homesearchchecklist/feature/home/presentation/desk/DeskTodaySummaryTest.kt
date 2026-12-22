@@ -211,29 +211,27 @@ class DeskTodaySummaryTest {
         assertEquals(3, s.overdueCount, "the header's \"N overdue\" counts every overdue item, not only rows")
     }
 
-    /**
-     * Emulator pass 2026-11-29: an item the Next-reminder tile shows is already on Home, so "N more
-     * today" (which opens the Inbox to find more) must not count it. It still counts in the headline.
-     */
+    /** Every task of the day is a row or one of "N more", the one on the Next-reminder tile too. */
     @Test
-    fun itemOwnedByNextReminder_isSkippedAsRow_andNotCountedInOverflow() {
+    fun nextRemindersItem_isARow_andTheOverflowCountsTheRest() {
         val dentist = task("dentist", at(10, 30))
         val today = listOf(dentist, task("a", at(12, 0)), task("b", at(13, 0)), task("c", at(14, 0)))
 
-        val s = summary(today = today, now = at(10, 0), visibleRows = 2, owned = dentist.key)
+        val s = summary(today = today, now = at(10, 0), visibleRows = 2)
 
-        assertEquals(listOf("a", "b"), s.rows.texts())
-        assertEquals(1, s.overflowCount, "only c is off Home: \"1 more today\"")
-        assertEquals(DeskHeadline.ItemsLeft(4), s.headline, "still in the headline")
+        assertEquals(listOf("dentist", "a"), s.rows.texts())
+        assertEquals(2, s.overflowCount, "b and c")
+        assertEquals(DeskHeadline.ItemsLeft(4), s.headline, "2 rows + 2 more")
     }
 
     @Test
-    fun ownedItemThatWasTheOnlyCandidate_leavesNoOverflowRow() {
+    fun theOnlyTask_isARow_withNoOverflow() {
         val dentist = task("dentist", at(10, 30))
 
-        val s = summary(today = listOf(dentist), now = at(10, 0), visibleRows = 2, owned = dentist.key)
+        val s = summary(today = listOf(dentist), now = at(10, 0), visibleRows = 2)
 
-        assertEquals(0, s.overflowCount, "no \"1 more today\" pointing at an item already on Home")
+        assertEquals(listOf("dentist"), s.rows.texts())
+        assertEquals(0, s.overflowCount)
     }
 
     @Test
@@ -398,14 +396,12 @@ class DeskTodaySummaryTest {
     // ── R6 day arc: dayMarks + leftCount ─────────────────────────────────────
 
     @Test
-    fun dayMarks_doneOpenOverdue_sortedByTime_ownedItemKept_leftCountIsTheHeadlineNumber() {
-        val owned = task("owned", at(15, 0))
+    fun dayMarks_doneOpenOverdue_sortedByTime_leftCountIsTheHeadlineNumber() {
         val s = summary(
-            today = listOf(task("later", at(18, 0)), owned, task("untimed", null)),
+            today = listOf(task("later", at(18, 0)), task("call", at(15, 0)), task("untimed", null)),
             overdue = listOf(task("old", at(9, 0) - DAY)),
             completed = listOf(doneTask("a", at(9, 0)), doneTask("b", at(11, 0))),
             now = at(12, 0),
-            owned = owned.key,
         )
 
         assertEquals(
@@ -418,11 +414,11 @@ class DeskTodaySummaryTest {
                 DeskDayMark(null, DeskMarkState.Open),
             ),
             s.dayMarks,
-            "the owned reminder item is still a mark; untimed last",
+            "untimed last",
         )
         assertEquals(4, s.leftCount, "overdue 1 + pending 3")
         assertEquals((s.headline as DeskHeadline.ItemsLeft).count, s.leftCount)
-        assertEquals(listOf("old", "later"), s.rows.texts().take(2), "the owned item is still not a row")
+        assertEquals(listOf("old", "call"), s.rows.texts().take(2))
     }
 
     @Test
@@ -529,7 +525,6 @@ class DeskTodaySummaryTest {
         completed: List<DeskTask>? = emptyList(),
         now: Long,
         visibleRows: Int = 5,
-        owned: DeskTaskKey? = null,
     ) = deskTodaySummary(
         today = today,
         tomorrow = tomorrow,
@@ -538,7 +533,6 @@ class DeskTodaySummaryTest {
         visibleRows = visibleRows,
         overdue = overdue,
         completedToday = completed,
-        ownedByReminder = owned,
     )
 
     private fun task(text: String, dueAt: Long?, checked: Boolean = false): DeskTask {

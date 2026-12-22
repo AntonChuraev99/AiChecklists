@@ -95,9 +95,8 @@ internal fun completedTasks(lists: List<DeskListData>, stream: List<CompletedFil
 }
 
 /**
- * How many Today rows a tile of [renderSize] is sure to draw, excluding the overflow row (§4.1). Never
- * more than it draws: a row counted here is kept off the Next-reminder tile (§4.2). Large draws by its
- * measured height, so it may show more than this; an item handed to the reminder tile is taken out of its rows.
+ * How many Today rows a tile of [renderSize] is sure to draw, excluding the overflow row (§4.1). Large
+ * draws by its measured height, so it may show more than this.
  */
 fun todayRowCapacity(renderSize: DeskTileSize): Int = when (renderSize) {
     DeskTileSize.Large -> 2
@@ -263,13 +262,8 @@ fun freedCells(old: DeskCellRect, newSize: DeskTileSize): DeskCellRect? = when {
 /**
  * Builds the headline, the pack and every tile's content (FEATURE_SPEC §4, §8 partial states).
  *
- * Next reminder de-dup (§4.2), applied only when a Next-reminder tile is visible. Rule: an item is
- * shown ONCE on Home, and Today never goes empty while it has work (emulator pass 2026-11-29):
- * - R (the next reminder) is not one of the hero's rows → the tile shows R;
- * - R is a hero row, due today, and Today has another candidate → the tile owns R; Today skips it;
- * - otherwise (R is the hero's only candidate, or R is a Tomorrow-hero row) → Today keeps R and the
- *   tile shows the next reminder that is not a hero row, or collapses.
- * Whatever the tile shows is never counted again in Today's "N more".
+ * Every tile answers for itself (§4.2): Today counts all of the day's tasks, Next reminder shows the next
+ * one, and one task may stand on both. Only the "Tomorrow" row under a closed today skips the reminder's.
  *
  * The brief's own Today is sized by its content at rest: stored Large with exactly one row to show
  * renders Wide (see [briefTodayFitsWide]). User tiles and edit mode are never resized.
@@ -320,10 +314,9 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
     val visible = input.placements.filter { input.briefEnabled || it.briefSlot == null }
     val pending = pendingTasks(input.lists, input.inboxTitle)
     val buckets = deskDayBuckets(pending, now, tz)
-    val candidates = nextReminderCandidates(pending, now, tz)
-    val hasReminderTile = visible.any { it.kind == DeskTileKind.NextReminder }
+    val reminder = nextReminderCandidates(pending, now, tz).firstOrNull()
 
-    fun summary(capacity: Int, owned: DeskTaskKey?) = deskTodaySummary(
+    fun summary(capacity: Int) = deskTodaySummary(
         today = buckets.today,
         tomorrow = buckets.tomorrow,
         nowMillis = now,
@@ -331,40 +324,12 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
         visibleRows = capacity,
         overdue = buckets.overdue,
         completedToday = input.completed,
-        ownedByReminder = owned,
     )
 
-    // First pass: render sizes (the Today capacity depends on them, not on positions).
-    val firstPack = packDesk(visible, input)
-    val renderById = firstPack.tiles.associate { it.placement.id to it.renderSize }
-    val firstToday = visible.firstOrNull { it.kind == DeskTileKind.Today }
-    val capacity = firstToday?.let { todayRowCapacity(renderById[it.id] ?: it.size) } ?: 0
-    val probe = summary(capacity, owned = null)
+    val pack = packDesk(visible, input)
 
-    val heroCandidates: Set<DeskTaskKey> = if (probe.heroDay == DeskHeroDay.Today) {
-        (buckets.overdue + buckets.today).filterNot { it.item.checked }.mapTo(HashSet()) { it.key }
-    } else {
-        buckets.tomorrow.filterNot { it.item.checked }.mapTo(HashSet()) { it.key }
-    }
-    val shownKeys = probe.rows.mapTo(HashSet()) { it.key }
-    val first = candidates.firstOrNull()
-    val reminder: DeskReminder? = when {
-        first == null -> null
-        !hasReminderTile -> first
-        first.task.key !in shownKeys -> first
-        first.dueToday && heroCandidates.any { it != first.task.key } -> first
-        else -> candidates.firstOrNull { it.task.key !in shownKeys }
-    }
-    val owned = reminder?.task?.key?.takeIf { hasReminderTile && it in heroCandidates }
-    val todayFor: (Int) -> DeskTodaySummary = { cap -> summary(cap, owned) }
-    val headlineSummary = todayFor(capacity)
-
-    val collapse = hasReminderTile && first != null && reminder == null
-    val pack = if (collapse) packDesk(visible.filterNot { it.kind == DeskTileKind.NextReminder }, input) else firstPack
-
-    // The R5 "Tomorrow" row skips what the Next-reminder tile shows (one item on Home once); with no
-    // such tile, or a collapsed one (`reminder == null`), nothing is shown elsewhere.
-    val onReminderTile = reminder?.task?.key?.takeIf { hasReminderTile }
+    // The "Tomorrow" row is a hint for free room: it takes a task no tile shows yet.
+    val onReminderTile = reminder?.task?.key?.takeIf { visible.any { it.kind == DeskTileKind.NextReminder } }
     val ladder = TodayLadder(
         doneToday = doneTodayRows(input.completed, now),
         tomorrowNext = { heroDay -> tomorrowNextTask(heroDay, buckets.tomorrow, onReminderTile) },
@@ -373,11 +338,11 @@ private fun buildDeskViewAsStored(input: DeskViewInput): DeskView {
     val listsById = input.lists.associateBy { it.checklist.id }
     val tiles = pack.tiles.associate { packed ->
         val p = packed.placement
-        p.id to tileContent(p, packed.renderSize, input, listsById, pending, reminder, todayFor, ladder)
+        p.id to tileContent(p, packed.renderSize, input, listsById, pending, reminder, ::summary, ladder)
     }
     return DeskView(
         todayEpochDay = todayEpochDay,
-        headline = headlineSummary.headline,
+        headline = summary(capacity = 0).headline,
         pack = pack,
         tiles = tiles,
         isEmpty = pack.tiles.isEmpty(),

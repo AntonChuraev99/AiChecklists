@@ -154,13 +154,13 @@ class DeskTestTagsTest {
         assertOneReachableTodayAdd()
     }
 
-    /** "4 left" counts the reminder tile's task, "N more" does not: it is already on Home (FEATURE_SPEC §4.2). */
+    /** The reminder tile's task is one of the "4 left" and has its row: three rows and "1 more" (FEATURE_SPEC §4.2). */
     @Test
-    fun largeTodayMoreSkipsTheTaskOnTheReminderTile() {
+    fun largeTodayRowsAndMoreAddUpToLeft_theReminderTilesTaskIncluded() {
         render(DeskFixtures.active())
-        assertEquals(DeskFixtures.todayActive.candidateRows.size + 1, DeskFixtures.todayActive.leftCount)
+        assertEquals(DeskFixtures.todayActive.candidateRows.size, DeskFixtures.todayActive.leftCount)
         composeRule.onAllNodesWithText("4 left").assertCountEquals(1)
-        composeRule.onAllNodesWithText("1 more").assertCountEquals(0)
+        composeRule.onAllNodesWithText("1 more").assertCountEquals(1)
     }
 
     @Test

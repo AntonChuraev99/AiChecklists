@@ -53,15 +53,13 @@ enum class DeskHeroDay { Today, Tomorrow }
  *   `total = done + today's pending`; undone overdue items are in neither (owner decision 3).
  * @property rows the hero's rows in display order: undone overdue first (oldest first), then the hero
  *   day's pending items by due time, untimed last — at most `visibleRows`.
- * @property overflowCount every row candidate not shown anywhere on Home: `rows.size + overflowCount
- *   == overdue pending + hero-day pending − (1 if the Next-reminder tile owns one)`. The owned item is
- *   on Home in its own tile, so "N more today" never points at it (emulator pass 2026-11-29; this
- *   narrows FEATURE_SPEC §4.2's desk-active example, which still counted it).
+ * @property overflowCount every row candidate not among [rows]: `rows.size + overflowCount == leftCount`,
+ *   the task on the Next-reminder tile included (FEATURE_SPEC §4.2).
  * @property overdueCount every undone overdue item, shown or not ("N overdue" in the tile header).
  * @property overdueRowCount how many of the leading [rows] are overdue.
  * @property dayMarks the day arc: EVERY task of the hero day, sorted by [DeskDayMark.atMillis]
  *   (untimed last), at most [DESK_DAY_MARKS_CAP]. Today hero: Done (`completedAt` today) + Open (today's
- *   pending, the Next-reminder item INCLUDED — marks are not "shown once") + Overdue (undone, earlier
+ *   pending) + Overdue (undone, earlier
  *   day). Tomorrow hero: tomorrow's pending as Open only (no done, overdue is 0 there).
  * @property leftCount "4 left": overdue + today's pending on a Today hero (= `ItemsLeft.count`);
  *   tomorrow's pending on a Tomorrow hero (= `Tomorrow.count`); 0 for AllDone / NothingPlanned.
@@ -186,8 +184,6 @@ fun completedOnDay(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): 
  * @param completedToday the items done today in ANY list and fill (`completedAt` today). `null` = the
  *   caller has no completed stream (the launcher widget): done is then the checked items of [today].
  * @param visibleRows rows the hero has room for, EXCLUDING the overflow row. Negative = 0.
- * @param ownedByReminder the item the Next-reminder tile shows (FEATURE_SPEC §4.2): neither a row nor
- *   counted in [DeskTodaySummary.overflowCount]; still counted in the headline.
  */
 fun deskTodaySummary(
     today: List<DeskTask>,
@@ -197,7 +193,6 @@ fun deskTodaySummary(
     visibleRows: Int,
     overdue: List<DeskTask> = emptyList(),
     completedToday: List<DeskTask>? = null,
-    ownedByReminder: DeskTaskKey? = null,
 ): DeskTodaySummary {
     val pendingToday = today.filterNot { it.item.checked }
     val pendingTomorrow = tomorrow.filterNot { it.item.checked }
@@ -221,9 +216,7 @@ fun deskTodaySummary(
     val dayPending = (if (heroDay == DeskHeroDay.Today) pendingToday else pendingTomorrow).sortedWith(byDue)
     val candidates = overdueSorted + dayPending
     val capacity = visibleRows.coerceAtLeast(0)
-    // The owned item is on Home already (its tile): neither a row nor "N more" (emulator pass 11-29).
-    val rowCandidates = candidates.filterNot { ownedByReminder != null && it.key == ownedByReminder }
-    val shown = rowCandidates.take(capacity)
+    val shown = candidates.take(capacity)
     val overdueKeys = overdueSorted.mapTo(HashSet()) { it.key }
 
     val recentlyDone = completedToday
@@ -237,7 +230,7 @@ fun deskTodaySummary(
         done = done,
         total = done + pendingToday.size,
         rows = shown,
-        overflowCount = rowCandidates.size - shown.size,
+        overflowCount = candidates.size - shown.size,
         overdueCount = pendingOverdue.size,
         overdueRowCount = shown.count { it.key in overdueKeys },
         recentlyDone = recentlyDone,
@@ -299,7 +292,7 @@ fun doneTodayRows(completedToday: List<DeskTask>, nowMillis: Long): List<DeskTas
 /**
  * R5 ladder step 3 — the one "Tomorrow" row under a TODAY hero: tomorrow's earliest pending item
  * (due order, the hero rows' sort), skipping [shownElsewhere] — the item the Next-reminder tile shows,
- * so one item is on Home once (§3.1 de-dup). `null` on a Tomorrow hero: tomorrow's items ARE its rows.
+ * the row is a hint for free room, not the day's list. `null` on a Tomorrow hero: tomorrow's items ARE its rows.
  */
 fun tomorrowNextTask(heroDay: DeskHeroDay, tomorrow: List<DeskTask>, shownElsewhere: DeskTaskKey?): DeskTask? {
     if (heroDay != DeskHeroDay.Today) return null

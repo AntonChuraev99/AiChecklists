@@ -32,7 +32,7 @@
 
 1. **`completedAt` needs no Room schema migration and no new Firestore key.** `ChecklistFillItem` lives in the fill's `itemsJson` TEXT column, and every sync path carries `itemsJson` as one opaque string: Android `FillSyncData.toMap()` / `Map.toChecklistSyncData()` (`AndroidFirestoreSyncDataSource.kt:213-265`), wasmJs through `ChecklistSyncData.serializer()` (`WasmFirestoreSyncDataSource.kt:156,176`), the MCP server through `parseFillItems` / `encodeFillItems`. The decision's intent (persisted, synced on every platform) is met by a model field plus an encoder update on the TS side. Both Android map paths still get a regression test (§11.4) — the trap from project memory applies to row fields, and this test proves the field is not one.
 2. **Ticking an item clears its due date today.** Inbox (`InboxViewModel.kt:1249-1252`) and detail (`ChecklistDetailViewModel.kt:1040-1042`) both call `withReminderCleared()` on check. So a checked item is never "due today", and Step 0's `done`/`total` (counted from the today bucket) read 0 done in production; its tests use checked items that still carry a date, which the app never produces. `completedAt` is what makes "3 of 7 done" computable; the counting rule is owner answer 5 (§4.1).
-3. **The persona contradicts the literal de-dup sentence.** §3.1 says "if Today lists it, Next reminder shows the next other reminder", but `desk-active` shows the 10:30 dentist reminder in Next reminder and omits it from Today's rows, while `desk-new` keeps the own item in the hero and collapses Next reminder. The rule in §4.2 reproduces both frames.
+3. **The persona contradicts the literal de-dup sentence.** §3.1 says "if Today lists it, Next reminder shows the next other reminder", but `desk-active` shows the 10:30 dentist reminder in Next reminder and omits it from Today's rows, while `desk-new` keeps the own item in the hero and collapses Next reminder. Superseded on 2026-12-22: a task may stand on both tiles (§4.2).
 4. **A widget promo already exists**, and it fires after the user's **second** checklist, not the first (`App.kt:3097-3110`, `WIDGET_PROMO_MIN_CHECKLISTS = 2`). It is gated by the device-global DataStore boolean `widget_promo_shown` (`WIDGET_PROMO_SHOWN_KEY`, `App.kt:3239`, written through `AppDatastore`). Owner answer 9: the desk offer shares that flag (§10.1).
 5. **Onboarding cannot see `feature/home`** (`feature/onboarding/build.gradle.kts` has no such dependency). The evening constant and the seed hand-off therefore sit below both modules (§4.1, §9).
 6. **Example tiles as real checklists would spend Free slots** before the user creates anything. Owner answer 6 keeps them virtual until first touch (§9.1).
@@ -60,12 +60,12 @@ Types: `DeskLayoutModel.kt`.
 
 `DeskPacker.pack(DeskPackInput): DeskPackResult`. Hand edits, onboarding seeding and v1b voice ops all go through it; nothing else positions a tile.
 
-1. **Input order:** visible placements by `order`. Brief placements (`briefSlot` 0..2, only while the brief is on) come first, in slot order. A collapsed Next reminder (§4.2) is dropped before packing.
+1. **Input order:** visible placements by `order`. Brief placements (`briefSlot` 0..2, only while the brief is on) come first, in slot order.
 2. **Render size:** apply the density rule. Orphan rule at `Large` and `Huge`: after Small → Wide, the only 2-wide kind left is Square. Squares pair in list order (1st with 2nd, 3rd with 4th, …); an unpaired Square renders Large.
 3. **First-fit, row-major:** for each tile in order, scan rows top-down and columns left-right, and place it at the first origin where its `cols × rows` cells are free. A later tile may fill an earlier hole; an earlier tile never moves.
 4. **Ghost:** cells in `DeskGhost.cells` count as occupied. The ViewModel sets the ghost to the freed cells on a resize that shrinks a tile, and clears it `DESK_GHOST_HOLD_MILLIS` (2 s) later, then repacks. A second resize within 2 s replaces the ghost. `Stopped` drops it. Growing a tile frees nothing, so there is no ghost.
    Origins are columns 0 and 2: every width is 2 or 4 and every tile starts on an even column, so this equals a scan of every cell and a Small never lands right of a free left cell.
-   In **edit mode** the brief collapses into one locked row, so the user's tiles are packed on their own under the brief's rows (otherwise a Small that fills the hole beside a brief tile shows in the right column with an empty cell on its left). Only the positions are packed separately. Every tile keeps the render size the density rules give it over the whole visible list, brief included and a collapsed Next reminder excluded. A user's Square paired with a brief Square therefore stays a Square, and the free half of its row is a normal hole. Exception: the brief's own Today keeps its stored size in edit mode (no Large → Wide content fit).
+   In **edit mode** the brief collapses into one locked row, so the user's tiles are packed on their own under the brief's rows (otherwise a Small that fills the hole beside a brief tile shows in the right column with an empty cell on its left). Only the positions are packed separately. Every tile keeps the render size the density rules give it over the whole visible list, brief included. A user's Square paired with a brief Square therefore stays a Square, and the free half of its row is a normal hole. Exception: the brief's own Today keeps its stored size in edit mode (no Large → Wide content fit).
 5. **Holes:** after placing, every free 2-wide, 1-tall run in a row above the last occupied row is a `DeskHole`. The UI shows a hint slot over it only while a drag is in progress in edit mode (R3.1 QA-5), never at `Huge`.
 6. **Determinism:** same input → same output, no clock, no randomness.
 
@@ -94,9 +94,9 @@ Inputs, recomputed on every data emission and every minute tick:
   4. otherwise → `NothingPlanned`.
 
   Overdue blocks the evening switch, because overdue counts as "left today".
-- **Rows:** overdue first (oldest first, `overdue = true`), then the hero day's pending by due time, untimed last; ties keep input order. `visibleRows` comes from a pure table `todayRowCapacity(renderSize)` (Large 2 · Square 1 · Wide 1: never more than the tile draws, or §4.2 hides an item from Home).
-- **Overflow:** every row candidate not shown as a row: `rows.size + overflowCount = overdue.size + heroDayPending.size`. `recentlyDone` is outside the formula.
-  - An item the Next-reminder tile owns (§4.2) is skipped as a row and so counts in `overflowCount`.
+- **Rows:** overdue first (oldest first, `overdue = true`), then the hero day's pending by due time, untimed last; ties keep input order. `visibleRows` comes from a pure table `todayRowCapacity(renderSize)` (Large 2 · Square 1 · Wide 1: never more than the tile draws).
+- **Overflow:** every row candidate not shown as a row: `rows.size + overflowCount = overdue.size + heroDayPending.size`, which is the "N left" of the tile. `recentlyDone` is outside the formula.
+  - The task on the Next-reminder tile is one of the day's tasks like any other (§4.2): it has its row or is one of "N more".
   - On a Tomorrow hero, overdue = 0 by definition, because overdue blocks the evening switch; "%d more tomorrow" therefore counts tomorrow's items only. "%d more today" is used for the Today hero.
   - Example: 3 overdue + 1 today, capacity 2 → rows = the 2 oldest overdue, overflow = 2 ("2 more today").
 - **Recently done:** the single item with the latest `completedAt` inside the last hour. It takes a free row after the pending rows, never displaces one, and does not change any count. It expires on the minute tick.
@@ -109,14 +109,14 @@ Inputs, recomputed on every data emission and every minute tick:
 - `DeskDayBuckets` gains `overdue` and `completedToday`; `deskTodaySummary` takes them.
 - `DeskTodaySummaryTest` cases that rely on 18:00 or on checked items still carrying a due date are rewritten to the new contract. Rewriting them is the owner's contract change (decisions 2 and 3), not a weakening; the IMPLEMENT report lists each rewritten case.
 
-### 4.2 Next reminder and the "once on Home" rule
+### 4.2 Next reminder
 
 - **Candidate R:** the pending item-level reminder (`dueAtMillis()` of a fill item) due earliest at or after now. When something was missed today (due < now, same day, still pending), the missed one leads with `missed = true`. Checklist-level reminders are not candidates in v1.
-- **De-dup**, applied only when the Next-reminder tile is on the desk. An item shows **once** on Home, and Today never goes empty while it has work (revised after the step-4 emulator pass, 2026-11-29):
-  - R is not one of the hero's rows → the tile shows R;
-  - R is a hero row, due **today**, and Today has another candidate → the tile owns R; Today rows skip it;
-  - otherwise (R is Today's only candidate, or R is a Tomorrow-hero row — `desk-new`) → Today keeps R, and the tile shows the next reminder that is not a hero row; with none left it **collapses**: the placement leaves the pack input and takes no cells.
-  - Whatever the tile shows is never counted in Today's `overflowCount` ("N more" points only at items not on Home); it still counts in the headline. `desk-active` therefore reads 2 rows + "1 more today" (the earlier "2 more", which counted the dentist, is superseded).
+- **The tile shows the first candidate**, whatever Today shows. No candidate → the empty state. The tile never leaves the desk by itself.
+- **A task may stand on both tiles** (2026-12-22, replaces "once on Home"). Today is the list of the day: its rows, "N more" and "N left" count every task of the hero day, and rows + "N more" = "N left". Skipping the reminder's task made "4 left" stand over three rows, and the fourth looked lost. The same holds for a Tomorrow hero. The launcher widgets follow the same rule.
+  - Example: 4 tasks today, the first of them on the reminder tile, capacity 2 → 2 rows + "2 more", "4 left".
+  - A tick on either tile is one write, so both change together, and the last one closes the day from either.
+- **The "Tomorrow" row** under a Today hero skips the task on the Next-reminder tile. It is a hint for free room, not the list of a day.
 - **First-run hint** shows only while a tickable Today row is visible.
 - **Done:** shown only when `dueToday`. `MarkReminderDone` is the same write as a Today tick.
 
@@ -468,7 +468,6 @@ Rules: an event fires after the write lands, never on intent. Every edit event's
   - orphan Square → Large at Huge, and paired Squares stay;
   - the ghost blocks cells, and the pack closes once it is removed;
   - brief order;
-  - the collapsed reminder drops out;
   - 24 tiles.
 - **`DeskTodaySummaryTest` (rewritten per §4.1):**
   - 19:59 vs 20:00;
@@ -476,12 +475,11 @@ Rules: an event fires after the write lands, never on intent. Every edit event's
   - overdue blocks the evening switch;
   - done counted from `completedAt` today (legacy null excluded, future clamped), including ticks in a non-default fill;
   - 2 overdue ticked today, 0 due today → done 2, total 2, `AllDone`;
-  - overflow invariant `rows.size + overflowCount = overdue + heroDayPending`, with 3 overdue + 1 today at capacity 2 → 2 overdue rows, overflow 2; a Next-reminder-owned item counts in overflow;
+  - overflow invariant `rows.size + overflowCount = overdue + heroDayPending`, with 3 overdue + 1 today at capacity 2 → 2 overdue rows, overflow 2, with the Next reminder's task among them;
   - recently done within 59 vs 61 min;
   - "more tomorrow" counts.
 - **`DeskNextReminderTest`:**
-  - R today → owned by the tile, skipped in rows, counted in overflow;
-  - R tomorrow in the hero → collapse / next other;
+  - R today or tomorrow in the hero → on both tiles, rows + overflow = left;
   - missed today leads.
 - **`DeskBriefLadderTest`:** the persona hits; the carry-over rung skipped; no duplicates; the 04:00 boundary; no recompose while visible.
 - **`HomeViewResolverTest`:** stored / passed / not passed / write failure keeps the view.

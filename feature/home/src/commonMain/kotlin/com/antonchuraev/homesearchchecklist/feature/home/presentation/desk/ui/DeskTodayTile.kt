@@ -81,7 +81,7 @@ private class TodayUi(
     /** "3 of 7 done"; null when there is nothing to count. */
     val note: String?,
     val pending: List<DeskTodayRow>,
-    /** Rows the source left out of [pending]; never the task the reminder tile already shows (FEATURE_SPEC §4.2). */
+    /** Rows the source left out of [pending]. */
     val beyond: Int,
     val counting: Boolean,
     val sky: SkyScene,
@@ -94,7 +94,7 @@ private class TodayUi(
     val colors get() = sky.colors
 }
 
-/** Tasks left on the day shown; the reminder's own one too, though its row is on the reminder tile. */
+/** Tasks left on the day shown. */
 private fun DeskTileData.Today.left(): Int {
     val rows = if (candidateRows.isNotEmpty()) candidateRows.size else rows.size + overflowCount
     return maxOf(leftCount, rows)

@@ -661,6 +661,33 @@ class DeskViewModelTest {
         assertNotNull(days.map { watch.next(it, mayPlay = true) }.last(), "the day closes on the tick")
     }
 
+    /** The day's last task stands on both tiles; "Done" on the reminder tile takes it off Today and closes the day. */
+    @Test
+    fun lastTask_doneOnTheReminderTile_leavesTodayAndClosesTheDay() = runTest(dispatcher) {
+        val last = ChecklistFillItem(text = "Call", checked = false).withReminderAt(NOW + 3_600_000)
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0), tile(2, "NextReminder", "Square", 1)), seed = inboxWith(last))
+        val states = h.collectStates(this)
+        advanceUntilIdle()
+        fun shown() = (states.last() as DeskScreenState.Content).tiles.mapValues { (it.value as DeskTileContent.Ready).data }
+        val watch = DayWatch()
+
+        val before = shown()
+        val today = before.getValue(1L) as DeskTileData.Today
+        val shared = assertNotNull((before.getValue(2L) as DeskTileData.NextReminder).reminder).task
+        assertEquals(listOf(shared.key), today.rows.map { it.task.key }, "one task, both tiles")
+        watch.next(today, mayPlay = true)
+        h.vm.sendIntent(DeskIntent.MarkReminderDone(shared.checklistId, shared.fillId!!, shared.item.id))
+        advanceUntilIdle()
+        runCurrent()
+
+        val after = shown()
+        val closed = after.getValue(1L) as DeskTileData.Today
+        assertEquals(0 to 1, closed.leftCount to closed.done)
+        assertEquals(emptyList(), closed.candidateRows)
+        assertNull((after.getValue(2L) as DeskTileData.NextReminder).reminder)
+        assertNotNull(watch.next(closed, mayPlay = true), "the day closes on the reminder tile's Done")
+    }
+
     /** A tick in an additional fill is only in the done stream: it still counts, once. */
     @Test
     fun aTickInAnAdditionalFill_isCounted() = runTest(dispatcher) {

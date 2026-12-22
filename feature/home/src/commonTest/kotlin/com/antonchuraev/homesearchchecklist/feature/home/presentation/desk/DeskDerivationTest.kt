@@ -27,7 +27,7 @@ class DeskDerivationTest {
     // ── Next reminder (§4.2) ─────────────────────────────────────────────────
 
     @Test
-    fun reminderDueToday_isOwnedByTheTile_skippedAsRow_notCountedAsMore() {
+    fun reminderDueToday_standsOnBothTiles_andCountsAsTodaysTask() {
         val view = build(
             items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0)), item("b", at(13, 0)), item("c", at(14, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -35,18 +35,18 @@ class DeskDerivationTest {
         )
 
         val today = view.today()
-        assertEquals(listOf("a", "b"), today.rows.map { it.task.item.text })
-        assertEquals(1, today.overflowCount, "the dentist is on Home (its tile), only c is \"more\"")
+        assertEquals(listOf("dentist", "a"), today.rows.map { it.task.item.text })
+        assertEquals(2, today.overflowCount, "b and c")
         assertEquals("dentist", view.reminder()?.task?.item?.text)
     }
 
     /**
      * Emulator frame 03: the only task today was also the next reminder → the tile took it, Today
-     * showed no row, "1 more today" and a hint with no circle. Today must keep its only task; the
-     * reminder tile then has nothing else to show and collapses (no duplicate on Home).
+     * showed no row, "1 more today" and a hint with no circle. Today must keep its only task, and the
+     * reminder tile shows it too.
      */
     @Test
-    fun onlyTodayTaskIsTheNextReminder_todayKeepsTheRow_reminderTileCollapses() {
+    fun onlyTodayTaskIsTheNextReminder_standsOnBothTiles() {
         val view = build(
             items = listOf(item("desk a", at(16, 30))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1)),
@@ -58,11 +58,13 @@ class DeskDerivationTest {
         assertEquals(listOf("desk a"), today.rows.map { it.task.item.text })
         assertEquals(0, today.overflowCount)
         assertTrue(today.showFirstRunHint, "a tickable row is there")
-        assertEquals(listOf(1L), view.pack.tiles.map { it.placement.id }, "no second copy on Home")
+        assertEquals(1, today.leftCount)
+        assertEquals("desk a", view.reminder()?.task?.item?.text)
+        assertEquals(listOf(1L, 2L), view.pack.tiles.map { it.placement.id }, "the reminder tile stays")
     }
 
     @Test
-    fun onlyTodayTaskIsAReminder_andALaterReminderExists_tileShowsTheLaterOne() {
+    fun onlyTodayTaskIsAReminder_andALaterReminderExists_tileStillShowsTheNextOne() {
         val view = build(
             items = listOf(item("desk a", at(16, 30)), item("tomorrow call", tomorrowAt(9, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -70,12 +72,12 @@ class DeskDerivationTest {
         )
 
         assertEquals(listOf("desk a"), view.today().rows.map { it.task.item.text })
-        assertEquals("tomorrow call", view.reminder()?.task?.item?.text)
+        assertEquals("desk a", view.reminder()?.task?.item?.text)
     }
 
-    /** A reminder shown on its tile while Today's rows are full is not counted again as "more". */
+    /** A reminder shown on its tile while Today's rows are full is still one of Today's "more". */
     @Test
-    fun reminderInTodaysOverflow_shownOnItsTile_isNotCountedAsMore() {
+    fun reminderInTodaysOverflow_shownOnItsTile_isCountedAsMore() {
         val view = build(
             items = listOf(item("a", at(8, 0) + 3 * DAY), item("o1", at(9, 0) - DAY), item("o2", at(9, 0) - 2 * DAY), item("later", at(16, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -85,7 +87,56 @@ class DeskDerivationTest {
         val today = view.today()
         assertEquals(listOf("o2", "o1"), today.rows.map { it.task.item.text })
         assertEquals("later", view.reminder()?.task?.item?.text)
-        assertEquals(0, today.overflowCount, "\"later\" is on Home in the reminder tile")
+        assertEquals(1, today.overflowCount, "\"later\" is on the reminder tile and is still left today")
+    }
+
+    /** Emulator 2026-12-21: "4 left" over three rows, the fourth task was only on the reminder tile and looked lost. */
+    @Test
+    fun rowsPlusMoreIsTheNumberLeft_withATaskOnBothTiles() {
+        val today = (0 until 4).map { item("t$it", at(11 + it, 0)) }
+        val tomorrow = (0 until 4).map { item("m$it", tomorrowAt(9 + it, 0)) }
+        val overdue = listOf(item("o1", at(9, 0) - DAY), item("o2", at(9, 0) - 2 * DAY))
+        val days = mapOf(
+            "today" to (today + tomorrow to at(10, 0)),
+            "today with overdue" to (overdue + today to at(10, 0)),
+            "one task" to (today.take(1) to at(10, 0)),
+            "tomorrow" to (tomorrow to at(21, 0)),
+        )
+        for ((name, day) in days) for (size in DeskTileKind.Today.sizes) {
+            val (items, now) = day
+            val view = build(
+                items = items,
+                placements = listOf(tile(1, DeskTileKind.Today, size), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
+                now = now,
+            )
+
+            val hero = view.today()
+            val shared = view.reminder()?.task?.key
+            assertTrue(hero.candidateRows.any { it.task.key == shared }, "$name, $size: the reminder's task is Today's too")
+            assertEquals(hero.leftCount, hero.rows.size + hero.overflowCount, "$name, $size: rows + more")
+            assertEquals(hero.leftCount, hero.candidateRows.size, "$name, $size: the list the tile draws from")
+        }
+    }
+
+    /** Ticking the day down one by one: the reminder tile never leaves, only Today's own size may move the desk. */
+    @Test
+    fun tickingTheDayDown_theReminderTileStays_andTheDeskMovesOnlyWithTodaysSize() {
+        val placements = listOf(
+            tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
+            tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
+            tile(3, DeskTileKind.Progress, DeskTileSize.Small, brief = 2),
+            tile(10, DeskTileKind.QuickCapture, DeskTileSize.Wide, order = 3),
+        )
+        val items = (0 until 4).map { item("t$it", at(11 + it, 0)) }
+
+        val desks = (0..4).map { build(items = items.drop(it), placements = placements, now = at(10, 0)).pack.tiles.map { t -> t.placement.id to t.cells } }
+
+        desks.forEach { desk -> assertEquals(listOf(1L, 2L, 3L, 10L), desk.map { it.first }.sorted()) }
+        assertEquals(desks[0], desks[1], "4 left → 3")
+        assertEquals(desks[0], desks[2], "3 left → 2")
+        val oneLeft = desks[0].map { (id, cells) -> id to if (id == 1L) cells.copy(rows = 1) else cells.copy(row = cells.row - 1) }
+        assertEquals(oneLeft, desks[3], "the one row left is drawn Wide")
+        assertEquals(desks[0], desks[4], "the empty body fills Large")
     }
 
     @Test
@@ -269,9 +320,9 @@ class DeskDerivationTest {
         assertEquals(DeskCellRect(0, briefBottom, 2, 2), editing.pack.cellsOf(10), "still packed under the brief")
     }
 
-    /** A collapsed Next reminder is not on the desk, so no Square pairs with it in Edit Home either. */
+    /** The reminder shares its only task with the Tomorrow hero: it is still on the desk, and still the pair of the user's Square. */
     @Test
-    fun editMode_collapsedReminderIsNotAPairForTheUsersSquare() {
+    fun editMode_reminderSharingTheHerosTaskIsAPairForTheUsersSquare() {
         val placements = listOf(
             tile(1, DeskTileKind.Today, DeskTileSize.Wide, brief = 0),
             tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
@@ -282,7 +333,7 @@ class DeskDerivationTest {
         val desk = build(items = items, placements = placements, now = at(21, 0), density = DeskDensity.Large)
         val editing = build(items = items, placements = placements, now = at(21, 0), density = DeskDensity.Large, editing = true)
 
-        assertEquals(mapOf(1L to DeskTileSize.Wide, 10L to DeskTileSize.Large), desk.pack.renderSizes())
+        assertEquals(mapOf(1L to DeskTileSize.Wide, 2L to DeskTileSize.Square, 10L to DeskTileSize.Square), desk.pack.renderSizes())
         assertEquals(desk.pack.renderSizes(), editing.pack.renderSizes())
     }
 
@@ -298,7 +349,7 @@ class DeskDerivationTest {
     }
 
     @Test
-    fun reminderTomorrow_alreadyAHeroRow_tileShowsTheNextOther() {
+    fun reminderTomorrow_alreadyAHeroRow_standsOnBothTiles() {
         val view = build(
             items = listOf(item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(10, 0)), item("t3", tomorrowAt(11, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -307,12 +358,13 @@ class DeskDerivationTest {
 
         assertEquals(DeskHeroDay.Tomorrow, view.today().heroDay)
         assertEquals(listOf("t1", "t2"), view.today().rows.map { it.task.item.text })
-        assertEquals("t3", view.reminder()?.task?.item?.text)
+        assertEquals("t1", view.reminder()?.task?.item?.text)
+        assertEquals(1, view.today().overflowCount)
     }
 
-    /** Today Square draws ONE row: the second task is not on it, so the reminder tile must show it. */
+    /** Today Square draws ONE row: the second task is not on it, so "1 more" must count it. */
     @Test
-    fun todaySquare_secondTomorrowTask_isOnTheReminderTile_notLost() {
+    fun todaySquare_secondTomorrowTask_isCountedAsMore_notLost() {
         val view = build(
             items = listOf(item("a", tomorrowAt(9, 0)), item("b", tomorrowAt(11, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Square), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -320,21 +372,23 @@ class DeskDerivationTest {
         )
 
         assertEquals(listOf(1L, 2L), view.pack.tiles.map { it.placement.id }, "the reminder tile stays")
-        assertEquals("b", view.reminder()?.task?.item?.text)
-        assertEquals(listOf("a"), view.today().candidateRows.map { it.task.item.text }, "b is on Home once")
+        assertEquals("a", view.reminder()?.task?.item?.text)
+        assertEquals(listOf("a", "b"), view.today().candidateRows.map { it.task.item.text })
+        assertEquals(1, view.today().overflowCount)
     }
 
-    /** desk-new: the only reminder is the hero's own row → the tile collapses (no cells). */
+    /** desk-new: the only reminder is the hero's own row → both tiles show it. */
     @Test
-    fun reminderTomorrow_onlyOne_andAHeroRow_tileCollapses() {
+    fun reminderTomorrow_onlyOne_andAHeroRow_standsOnBothTiles() {
         val view = build(
             items = listOf(item("own", tomorrowAt(9, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
             now = at(21, 0),
         )
 
-        assertEquals(listOf(1L), view.pack.tiles.map { it.placement.id })
-        assertTrue(2L !in view.tiles)
+        assertEquals(listOf(1L, 2L), view.pack.tiles.map { it.placement.id })
+        assertEquals("own", view.reminder()?.task?.item?.text)
+        assertEquals(listOf("own"), view.today().rows.map { it.task.item.text })
     }
 
     @Test
@@ -666,7 +720,7 @@ class DeskDerivationTest {
     }
 
     @Test
-    fun todayTile_carriesDayMarksAndLeftCount_ownedReminderItemIncluded() {
+    fun todayTile_carriesDayMarksAndLeftCount_reminderItemIncluded() {
         val view = build(
             items = listOf(item("dentist", at(10, 30)), item("a", at(12, 0)), item("old", at(9, 0) - DAY)),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
@@ -786,7 +840,7 @@ class DeskDerivationTest {
         assertEquals(listOf(1, 2, 0, 0, 1, 0, 0), data.days.map { it.dots })
     }
 
-    /** The week is its own view: an item owned by the Next-reminder tile / a Today row still shows here. */
+    /** The week is its own view: an item on the Next-reminder tile / a Today row still shows here. */
     @Test
     fun weekTile_onTheDesk_isNotDedupedAgainstTodayOrNextReminder() {
         val view = build(
@@ -860,11 +914,11 @@ class DeskDerivationTest {
         assertEquals("t early", view.today().tomorrowNext?.item?.text)
     }
 
-    /** §3.1 de-dup: the Next-reminder tile shows tomorrow's first item, so the Tomorrow row takes the next one. */
+    /** The row is a hint for free room: the Next-reminder tile shows tomorrow's first item, so it takes the next one. */
     @Test
     fun todayTomorrowNext_skipsTheItemTheReminderTileShows() {
         val view = build(
-            items = listOf(item("a", at(12, 0)), item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(11, 0))),
+            items = listOf(item("a", at(12, 0) - DAY), item("t1", tomorrowAt(9, 0)), item("t2", tomorrowAt(11, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
             now = at(10, 0),
         )
@@ -876,13 +930,13 @@ class DeskDerivationTest {
     @Test
     fun todayTomorrowNext_onlyItemShownByReminder_isNull() {
         val view = build(
-            items = listOf(item("a", at(12, 0)), item("t1", tomorrowAt(9, 0))),
+            items = listOf(item("a", at(12, 0) - DAY), item("t1", tomorrowAt(9, 0))),
             placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square)),
             now = at(10, 0),
         )
 
         assertEquals("t1", view.reminder()?.task?.item?.text)
-        assertNull(view.today().tomorrowNext, "t1 is on Home once — in the reminder tile")
+        assertNull(view.today().tomorrowNext, "t1 is on the reminder tile, the row is a hint for free room")
     }
 
     /** Evening rule (§1.4): the hero IS tomorrow, its items are the rows — no extra Tomorrow row. */

@@ -161,7 +161,7 @@ sealed interface DeskTileData {
      *   then the hero day's pending items by time, untimed last.
      * @property overflowCount every row candidate (overdue + [heroDay] pending) NOT shown as a row:
      *   `rows.size + overflowCount == overdue.size + heroDayPending.size` ([recentlyDone] is outside the
-     *   formula). An item the Next-reminder tile owns is skipped as a row and therefore lands here.
+     *   formula). The task on the Next-reminder tile is one of them like any other.
      *   "%d more today" / "%d more tomorrow" (separate string); on a Tomorrow hero overdue is 0 by
      *   definition — overdue blocks the evening switch — so it counts tomorrow's items only.
      *   Example: 3 overdue + 1 today, capacity 2 → rows = the 2 oldest overdue, overflowCount = 2.
@@ -201,12 +201,12 @@ sealed interface DeskTileData {
         val doneToday: List<DeskTask> = emptyList(),
         /**
          * R5 ladder step 3: tomorrow's first pending item, only on a Today hero (`null` on a Tomorrow
-         * hero), never the item the Next-reminder tile shows (one item on Home once).
+         * hero), never the item the Next-reminder tile shows.
          */
         val tomorrowNext: DeskTask? = null,
         /**
          * R6 day arc: every task of the hero day as a time + state dot (see [DeskTodaySummary.dayMarks]).
-         * Includes the item the Next-reminder tile owns; independent of the row capacity.
+         * Independent of the row capacity.
          */
         val dayMarks: List<DeskDayMark> = emptyList(),
         /**
@@ -219,9 +219,8 @@ sealed interface DeskTileData {
     ) : DeskTileData
 
     /**
-     * Next reminder (DESIGN_SPEC §3.2). [reminder] `null` = empty state "Nothing coming up". The tile
-     * COLLAPSES (is not rendered and takes no cells) when its only candidate is already a hero row —
-     * that case is not a [NextReminder] value, the placement is dropped from the pack input.
+     * Next reminder (DESIGN_SPEC §3.2). [reminder] `null` = empty state "Nothing coming up". Its task may
+     * stand in the Today tile too (FEATURE_SPEC §4.2).
      */
     @Immutable
     data class NextReminder(val reminder: DeskReminder?) : DeskTileData

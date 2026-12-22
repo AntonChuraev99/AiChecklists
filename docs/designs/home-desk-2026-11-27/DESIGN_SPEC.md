@@ -47,7 +47,7 @@ Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, p
 - "New round" is the last row of a finished Checklist, and stands above the abacus in Progress, so it never lands under the finger that ticked the last item.
 - A Week day with more than four tasks shows "+N" above its bricks.
 - Times keep the leading zero ("07:00").
-- "N left" counts every open task of the day; "N more" skips the one on the reminder tile (FEATURE_SPEC §4.2).
+- "N left" counts every open task of the day, and rows + "N more" add up to it. The task on the reminder tile has its row in Today too (FEATURE_SPEC §4.2).
 - Past 1.15 font scale a lone Square takes the whole row.
 - The widget gallery stays a sheet, and its board samples are hidden until a catalogue exists.
 
@@ -59,7 +59,7 @@ Full spec: `R6-colour-tiles-proposal-2026-12-21.md` in this folder: tile rule, p
 - Colours are fixed and ignore the wallpaper.
 - A one-row strip has no room for the word "Missed" or for a long title. A missed time sits on the red plaque instead; TalkBack still says "Missed".
 - Text follows the language chosen in the app, not the phone's language. The launcher's own widget list and the loading frame stay in the phone's language.
-- Next reminder picks from the same candidates as the desk tile (a missed one leads). The desk skips a task its Today tile already shows; the widget does not, because it can stand on a launcher page without Today.
+- Next reminder picks from the same candidates as the desk tile (a missed one leads). Like the desk tile, it does not look at what Today shows.
 - A tick is saved in place and does not open the app.
 
 ## R5 — tile fit and header grammar (owner-approved 2026-12-11, variant A) — OVERRIDES R4 and §3 where they conflict
@@ -142,7 +142,7 @@ Full spec: `R5-tiles-proposal-2026-12-11.md` in this folder. It changes tiles on
 | Owner: Glance colour | Dynamic colour from the wallpaper by default; warm B `ColorProviders` as the fallback. The export preview shows device-derived colours with the line "Colours follow your wallpaper, as on your home screen." | export, launcher |
 | Owner: examples | **One Example tile per picked category, always below the user's own item** | desk-new |
 | Owner: illustrations | **Vector.** Hand-authored SVGs in `assets/vector/` (`onb_cat_{study,work,home,fitness,travel,routines}.svg`, `export_manual.svg`): warm ink line `#24211C`, B fills (`#FFFDF9`, `#EFE9DF`, `#E4DCD0`), ≤ 1 blue accent, no text. Ship as **SVG → ImageVector via composeResources** (`composeResources/drawable/*.xml` vector drawables, or `.svg` converted at build). Raster A1/A4 are reference only | onb-q1, export-manual |
-| QA-1 | desk-new: own item appears **once**, in the Tomorrow hero with its 9:00 AM reminder. Next reminder **collapses** when its only reminder is already in the hero; with another reminder it shows that one | desk-new |
+| QA-1 | desk-new: own item is in the Tomorrow hero with its 9:00 AM reminder, and on the Next reminder tile too (changed 2026-12-22, FEATURE_SPEC §4.2; the frame predates it) | desk-new |
 | QA-2 | Op log: explicit outcome + explicit action text button — "Gym widget · building" + **Cancel**; "Reminder · in Gym" + **Undo**; "Study this week · now Wide" / "Was Large" + **Undo**. No bare ✕. Tile tag "③ Now Wide" | voice-live, no-credits |
 | QA-3 | Credits: sheet chip "Uses 20 credits · 60 left after"; after Keep a toast "20 credits used · 60 left" | voice-live, ai-build |
 | QA-4 | Exactly one sparkle per screen, only on the Build-with-AI entry or the credits chip. The tile-menu "Built with AI …" line and source lines are plain text | tile-menu |
@@ -328,7 +328,7 @@ The evening rule also switches the Today hero to **Tomorrow** (status "Today is 
 - **Overflow row:** "%d more today" with a chevron → Inbox list at Today.
 - **Done items:** hidden in the tile (they appear in the count); the last one completed stays struck through for 1 h.
 - **Hit zones (30/70):** left 30% = toggle (`Role.Checkbox`, `toggleableState`, optimistic); right 70% = `ItemDetailsSheet`. No long-press on rows.
-- **De-dup:** an item appears on Home **once**. If Today/Tomorrow lists it, Next reminder shows the next *other* reminder or collapses; otherwise Next reminder shows it and Today omits it.
+- **Shared task:** the next reminder's task stands in Today and in Next reminder (2026-12-22, replaces "once on Home"; FEATURE_SPEC §4.2).
 - **Evening:** §1.4.
 - **Empty:** "All clear" + "7 of 7 done" with the vector done disc (48dp `success`, white `Check`), or "Free day" when nothing was due; footer "Add for today".
 - **Desk-new hero:** own item row, one add row, the first-run hint "Tick the circle when it's done." (`bodySmall`, shown until the first tick).
@@ -421,7 +421,7 @@ Cards name the widgets they add ("Exam prep — Checklist · Progress · Week ah
   - Week ahead Wide (below the fold).
 - **desk-new** (lands straight from Q2):
   - hero "Tomorrow" (own item with `primaryContainer` row tint, fading via `tween(2000, AppMotion.EffectsEasing)`; "Add for tomorrow"; first-run hint);
-  - the own item appears **once** (here); Next reminder **collapses** because its only reminder is already in the hero;
+  - the own item is here and on the Next reminder tile (changed 2026-12-22, FEATURE_SPEC §4.2; the frame predates it);
   - one Example tile per picked category **below** the own item: Groceries Square | Exam prep Square (0/6: Past papers, Flashcards), footer "Example · Remove";
   - Quick capture Wide;
   - snackbar "Added · reminder tomorrow 9:00 AM" + Undo in the **reserved bottom space** (the content padding grows while it shows).

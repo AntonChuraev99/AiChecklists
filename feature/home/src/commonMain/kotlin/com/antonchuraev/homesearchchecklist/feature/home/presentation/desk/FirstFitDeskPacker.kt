@@ -4,8 +4,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
  * THE desk packer (FEATURE_SPEC §3): first-fit, row-major, over the 4-column grid.
  *
  * 1. Order: brief placements (`briefSlot` non-null) first in slot order, then the rest by `order`
- *    (ties by id). The caller passes only VISIBLE placements — brief rows only while the brief is on,
- *    a collapsed Next reminder dropped.
+ *    (ties by id). The caller passes only VISIBLE placements — brief rows only while the brief is on.
  * 2. Render size: [DeskDensity.Large]/[DeskDensity.Huge] turn Small into Wide; the Squares then pair in
  *    list order and an unpaired last Square renders Large (the orphan rule) — with every Small full
  *    width nothing is left to fill the half beside it.

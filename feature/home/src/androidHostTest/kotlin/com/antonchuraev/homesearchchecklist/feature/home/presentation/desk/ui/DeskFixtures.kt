@@ -126,6 +126,8 @@ internal object DeskFixtures {
     )
 
     private val todayCandidates = listOf(
+        // On the reminder tile too.
+        DeskTodayRow(task("Call the dentist", "Health", at(27, 10, 30), note = "Ask about the crown"), overdue = false),
         DeskTodayRow(task("Submit lab report", "Biology", at(27, 14), priority = 1), overdue = false),
         DeskTodayRow(task("Pick up dry cleaning", "Errands", at(27, 18)), overdue = false),
         DeskTodayRow(task("Read chapter 4", "Biology", at(27, 20)), overdue = false),
@@ -136,22 +138,16 @@ internal object DeskFixtures {
         done = 3,
         total = 7,
         rows = todayCandidates.take(2),
-        overflowCount = 1,
+        overflowCount = 2,
         recentlyDone = null,
         showFirstRunHint = false,
-        // The day's fourth task is on the reminder tile.
         candidateRows = todayCandidates,
         dayMarks = marks(done = listOf(7 to 40, 8 to 30, 9 to 20), open = listOf(10 to 30, 14 to 0, 18 to 0, 20 to 0)),
         leftCount = 4,
     )
 
-    /** [todayActive] with one row more than a Large holds at 1x: the panel's foot says "1 more". */
-    val todayFull = todayActive.copy(
-        total = 8,
-        overflowCount = 2,
-        candidateRows = todayCandidates + DeskTodayRow(task("Water the plants", "Home", at(27, 21)), overdue = false),
-        leftCount = 5,
-    )
+    /** One row more than a Large holds at 1x: the panel's foot says "1 more". */
+    val todayFull = todayActive
 
     /** The day arc's dots, as the ViewModel derives them from the same day's tasks. */
     private fun marks(done: List<Pair<Int, Int>> = emptyList(), open: List<Pair<Int, Int>> = emptyList(), late: List<Pair<Int, Int>> = emptyList(), day: Int = 27) =
@@ -491,23 +487,23 @@ internal object DeskFixtures {
     }
 
     /**
-     * What the emulator showed: the Today hero whose only item is owned by the reminder ("1 more today"
-     * + first-run hint), Projects Large over 13 projects, Week Wide, and Checklist Large with 6 rows.
+     * What the emulator showed: a Today hero that shares "desk a" with the reminder, Projects Large over 13 projects, Week Wide, and Checklist Large with 6 rows.
      */
     fun live(density: DeskDensity = DeskDensity.Regular, withGrocery: Boolean = true, freeDay: Boolean = false): DeskScreenState.Content {
         val deskA = task("desk a", "Inbox", at(27, 16, 30))
         val today = if (freeDay) {
             DeskTileData.Today(DeskHeroDay.Today, 0, 0, emptyList(), 0, null, showFirstRunHint = false)
         } else {
-            // Three items due today besides the reminder's own (which is never a Today row): the fixed
-            // capacity is 2 rows + "1 more today"; candidateRows lets a tile that has room show all three.
+            // Four items due today, the reminder's own among them: the fixed capacity is 2 rows + "2 more
+            // today"; candidateRows lets a tile that has room show more of them.
             val candidates = listOf(
                 DeskTodayRow(task("Buy flowers", "Errands", at(27, 12)), overdue = false),
                 DeskTodayRow(task("Send the invoice", "Work", at(27, 15)), overdue = false),
+                DeskTodayRow(deskA, overdue = false),
                 DeskTodayRow(task("Water the plants", "Home"), overdue = false),
             )
             DeskTileData.Today(
-                DeskHeroDay.Today, 0, 4, candidates.take(2), overflowCount = 1, recentlyDone = null,
+                DeskHeroDay.Today, 0, 4, candidates.take(2), overflowCount = 2, recentlyDone = null,
                 showFirstRunHint = false, candidateRows = candidates,
             )
         }

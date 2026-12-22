@@ -65,7 +65,7 @@ Shared: phrase `#FFFFFF`, sheet line `#EBDCC2`, sun `#FFC24B`, overdue `#A11D16`
 4. Launcher colours are fixed. The export copy that promises wallpaper colours goes.
 5. Left to us: Today Square and Wide show the day arc and **one** task, the nearest one. The full list is in Large.
 
-Kept from before R6: one item is on Home once. If the Next reminder tile owns an item, Today does not repeat it as a row, but its ring is on the arc and it is counted in "N left".
+Changed 2026-12-22: Today lists every task of the day, the one on the Next reminder tile too, so its rows and "N more" add up to "N left" (FEATURE_SPEC §4.2).
 
 ## States
 
