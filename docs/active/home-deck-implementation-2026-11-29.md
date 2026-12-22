@@ -26,10 +26,11 @@ Sources of truth:
 
 ## Где остановились — 2026-12-22 (start the next session here)
 
-- **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `9b52d642`, nothing is pushed.
-- **The owner's Pixel 9 holds the build of `9b52d642`** (installed 2026-12-22 with the owner's OK, data kept, the process started without a crash). The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
-- **Not checked:** the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
-- **Waits for the owner:** whether the AI chat should set an alarm for its reminders (`docs/backlog/2026-12-22-chat-reminder-sets-no-alarm.md`); whether Today should also show the task that stands on the Next reminder tile; the Inbox header and the questions of 2026-12-10.
+- **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
+- **The two questions about reminders are closed** (iteration 44): a reminder from the chat rings, and Today shows the task of the Next reminder tile.
+- **The owner's Pixel 9 holds the build of `9b52d642`** (installed 2026-12-22 with the owner's OK, data kept, the process started without a crash). It lacks iteration 44; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
+- **Not checked:** iteration 44 on any device (a reminder from the chat, the permission dialog, a repeat after the phone was off), the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
+- **Waits for the owner:** the Inbox header and the questions of 2026-12-10.
 
 ## Где остановились — 2026-12-21
 
@@ -38,7 +39,7 @@ Sources of truth:
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
 - **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks everything from `7a78d654` on: no size choice in the export sheet, and the text fixes of iteration 40. Install a newer APK only after a new OK.
 - **Not checked on any device:** TalkBack, and the text sizes of iteration 40.
-- **Three older defects are fixed (2026-12-22, owner's word):** the task date lost after an alarm, the reminder lost after a tick, and the missing Russian strings. See iteration 41. New finds wait: `docs/backlog/2026-12-22-chat-reminder-sets-no-alarm.md` (first) and `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
+- **Three older defects are fixed (2026-12-22, owner's word):** the task date lost after an alarm, the reminder lost after a tick, and the missing Russian strings. See iteration 41. New finds wait: `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
 - **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The open owner questions in the 2026-12-10 and 2026-12-11 blocks below still stand; their notes about the R5 APK do not.
@@ -737,5 +738,18 @@ The owner asked to check that nothing overlaps, to make the clock and the day ar
 - **The countdown asks about the alarm, not about the permission.** Android does not tell an app how its own alarm was set, so `ReminderScheduler` notes it in memory (`ExactItemAlarms`) and each start of the process fills it again.
 - **Changed test set-up, not the asserts:** `DeskWidgetLiveTest` and `DeskWidgetNewDayTest` now set an exact alarm first, because the permission alone no longer starts the countdown.
 - **Accepted limits:** the countdown can show "-00:01" for about 0.2 s before "Missed", because the redraw comes just after zero. When the permission is taken away Android kills the process, so a running countdown stands until the next start of it.
+
+### Итерация 44 — 2026-12-22 — feature-expert: Today lists the reminder's task (`fea0f1ef`), a chat reminder sets its alarm (`f38d4494`); android-platform-expert: a passed repeat moves on (`7464a296`); main: the done-item cases → composeApp 984/0, feature/home 1390/0, feature/aichat 721/0, feature/checklist 412/0, wasmJs and assembleDebug OK; not checked on a device
+
+The owner's words: fix the chat alarm, and decide about Today ourselves.
+
+- **Today shows every task of the day**, the one on the Next reminder tile too. "Rows + N more" adds up to "N left", and the tile no longer collapses when its only task is the reminder's.
+- **A reminder set in the chat or the voice call was only a date in the database.** Now it sets the alarm, replaces the old one, refuses a time that has passed, and asks for the notification permission. "Move my reminders" moves tasks too, not only lists.
+- **A done task and an open one with the same name:** the reminder goes to the open one. If only the done one matches, nothing changes: the answer says "already done", and before that it wiped the repeat of the task.
+- **Diff review** (range `b97b3976` → working tree): Standards 0, Spec 5. Two fixed (the repeat, the done task). One cannot be reached from the chat: a move always goes to tomorrow. One is a comment in `ReminderPermission.kt`, one is in the backlog (`docs/backlog/2026-12-22-task-reminder-review-followups.md`).
+- **A repeat fell silent for good if its time passed while it had no alarm** (the phone off, or the exact alarm permission taken away). Only a ring moved the date on. Older than this branch. Now every start of the app, the reboot and the permission change share `rescheduleAllReminders`, which moves a passed repeat to its first occurrence ahead.
+- **The start and the ring of the same repeat can run at once.** Both take `repeatsLock`; the start leaves a repeat alone while the system still holds its alarm; the receiver ignores a second ring. The two race tests are green, but they were never seen red: before the fix they failed on the test set-up.
+- **`DeskWidgetResizeTest` failed once under load**: it waited 30 ms for Glance. It now waits for Glance itself, through a hidden method, so a Glance update can break it with a clear error.
+- **Before the release:** `RECURRING_RECOVERED` and `RECURRING_ENDED` can now come from any start of the process. Mark them Inactive in Amplitude, as the other background events.
 
 ## Выводы
