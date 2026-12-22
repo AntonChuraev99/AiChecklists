@@ -26,8 +26,10 @@ Sources of truth:
 
 ## Где остановились — 2026-12-22 (start the next session here)
 
-- **The widgets and tiles are live now** (iteration 42): the clock hands, the sky by the hour, the countdown, the closed day. Committed up to `4f0f69ff`, nothing is pushed.
-- **In work:** the tick that lands under the finger on every row of the Checklist and Today widgets (Android 12+). Then one build, a short check on the emulator, and the owner's Pixel 9. The owner gave the OK for that install (2026-12-22).
+- **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `9b52d642`, nothing is pushed.
+- **The owner's Pixel 9 holds the build of `9b52d642`** (installed 2026-12-22 with the owner's OK, data kept, the process started without a crash). The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
+- **Not checked:** the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
+- **Waits for the owner:** whether the AI chat should set an alarm for its reminders (`docs/backlog/2026-12-22-chat-reminder-sets-no-alarm.md`); whether Today should also show the task that stands on the Next reminder tile; the Inbox header and the questions of 2026-12-10.
 
 ## Где остановились — 2026-12-21
 
@@ -725,5 +727,15 @@ The owner asked to check that nothing overlaps, to make the clock and the day ar
 - **The countdown shows only with the exact alarm permission.** `Chronometer` does not stop at zero, so an alarm that rings late would leave a negative time. Without the permission the widget says "today". Android 14+ does not grant it to new installs.
 - **Changed contract, changed test:** the sun on "Tomorrow" used to stand at sunrise; tomorrow is a night sky now, so `DeskWidgetClockTest` expects no sun there, and `deskSunRestAt` is gone with its test.
 - **Emulator check of `0ca5dec9`** (Android 16, Russian, 1.0 and 1.3): the hands, the sun, midnight with a live and a killed process, the time zone, a resize and a reboot passed. Two ANRs at the start of the process, both under a full CPU load (after the clock was set back and after the reboot); the system restarted the app and the widgets came back. Look at the start after a reboot on the real phone.
+
+### Итерация 43 — 2026-12-22 — android-platform-expert: the live tick (`b97b3976`), the countdown after a clock change (`b27aab5d`), exact alarms (`9b52d642`); compose-expert: one source for Today (`0d28eaa4`); mobile-tester: emulator, two passes → composeApp 968/0, feature/home 1383/0, feature/checklist 412/0, wasmJs and assembleDebug OK; installed on the owner's Pixel 9
+
+- **The tick lands under the finger** on the open rows of the Checklist and Today widgets, a real `CheckBox` from Android 12. The row leaves 900 ms after the last tap. Progress and the round button of Next reminder do not have it yet.
+- **Diff review of the live details** (range `b83aa3ca..b97b3976`): Standards 0, Spec 2. The countdown froze when the clock was changed inside a live Glance session: fixed. The closing animation can play once more after a restart of the app: accepted, written in the spec.
+- **The closing animation was skipped in 2 of 8 runs.** The open and the done tasks of the desk came from two Room queries, and `combine` let the moment between them through: the task was both open and done, or neither. The done tasks of a default fill now come from the same lists as the open ones (`completedTasks` in `DeskDerivation.kt`); the separate stream is read only for the additional fills. After the fix: 18 of 18.
+- **Item reminders were never set anew outside a reboot.** `ExactAlarmPermissionReceiver` and the start of the app handled only the reminders of whole lists. So after the permission was granted the item alarms stayed inexact, and after it was taken away they were silent until a reboot. Older than the widgets. All three places now share the item part (`ReminderRescheduling.kt`).
+- **The countdown asks about the alarm, not about the permission.** Android does not tell an app how its own alarm was set, so `ReminderScheduler` notes it in memory (`ExactItemAlarms`) and each start of the process fills it again.
+- **Changed test set-up, not the asserts:** `DeskWidgetLiveTest` and `DeskWidgetNewDayTest` now set an exact alarm first, because the permission alone no longer starts the countdown.
+- **Accepted limits:** the countdown can show "-00:01" for about 0.2 s before "Missed", because the redraw comes just after zero. When the permission is taken away Android kills the process, so a running countdown stands until the next start of it.
 
 ## Выводы

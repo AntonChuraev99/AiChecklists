@@ -1,6 +1,6 @@
 # R6 live details (2026-12-22)
 
-**Status: in work.** The owner asked on 2026-12-22 to find such details and build them. Details 1, 2 and 4 are built in full; 3 moves in the app only, the widget shows its final picture; 5 is put off. Five details for the Home tiles and the launcher widgets. In each one the drawing answers the real time or the person's own tap. The R6 look stays: one flat ground, one phrase, one object, cream paper.
+**Status: built** (2026-12-22, the owner asked to find such details and build them). Details 1 and 4 are built in full; 2 is built for the rows of Today and Checklist, not for Progress and the round button of Next reminder; 3 moves in the app only, the widget shows its final picture; 5 is put off. Five details for the Home tiles and the launcher widgets. In each one the drawing answers the real time or the person's own tap. The R6 look stays: one flat ground, one phrase, one object, cream paper.
 
 Platform: Android (Compose tiles, Glance and `RemoteViews` widgets), minSdk 24. Surface mode: Operate, so motion is short and never loops. One story ties them together: **the day lives on the tile**. You tick, the ring fills, the last tick draws the day to its end, the night shows what waits tomorrow.
 
@@ -90,7 +90,7 @@ Contrast on the ground, white / soft / dim: day 8.4 / 6.2 / 3.1, evening 9.3 / 7
 - The rim mark keeps one meaning, the hour hand's place; the countdown does not move it.
 - Tile: the same text; it ticks each second only while the tile is on screen.
 
-**Technique:** `Chronometer` with `setChronometerCountDown` (API 24) in a small layout; its base is `elapsedRealtime + (due − now)`, so redraw after a clock change and after boot. It ticks only while shown and wakes nothing. Past zero it prints a negative time, and `DeskWidgetAlarm` may come 15 minutes later: so the alarm that rings the reminder must redraw this widget itself.
+**Technique:** `Chronometer` with `setChronometerCountDown` (API 24) in a small layout; its base is `elapsedRealtime + (due − now)`, so redraw after a clock change and after boot. It ticks only while shown and wakes nothing. Past zero it prints a negative time, and `DeskWidgetAlarm` may come 15 minutes later: so the alarm that rings the reminder must redraw this widget itself. It counts only to an alarm that is set as an exact one; otherwise the line stays "today".
 **Min API 24. Size S.** **Fallback:** "today". **Reduced motion:** unchanged in the widget; the tile shows whole minutes. **TalkBack:** fixed description "Due at 6:17 PM", not the seconds.
 **Copy:** EN "in %s" · RU "через %s" · HI "%s में" (HI to be read by a native speaker).
 
