@@ -268,6 +268,19 @@ class ChecklistDetailItemReminderTest {
         assertEquals(itemWithOneShotReminder.id, contentState(vm).itemReminderSheetFor)
     }
 
+    /** The kept date of a reminder that already rang is not a pass around the free limit. */
+    @Test
+    fun onItemReminderClick_freeUserAtLimit_itemWhoseReminderAlreadyRang_opensLockedSheet() = runTest {
+        repository.activeRemindersCount = 1
+        val fired = itemNoReminder.withReminderAt(System.currentTimeMillis() - 3_600_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(fired, itemWithOneShotReminder))
+        val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
+
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(fired.id))
+
+        assertTrue(contentState(vm).itemReminderSheetLocked)
+    }
+
     @Test
     fun onItemReminderClick_premiumUser_atLimit_opensSheetAnyway() = runTest {
         repository.activeRemindersCount = 5
@@ -443,13 +456,13 @@ class ChecklistDetailItemReminderTest {
         assertTrue(scheduler.cancelledItemReminders.any { it == itemWithOneShotReminder.id })
         assertTrue(scheduler.cancelledItemRepeats.any { it == itemWithOneShotReminder.id })
 
-        // Persisted with cleared reminder
+        // Persisted with the reminder kept: an untick brings it back (owner decision 2026-12-22)
         val savedFill = repository.lastUpdatedFill
         assertNotNull(savedFill)
         val savedItem = savedFill.items.firstOrNull { it.id == itemWithOneShotReminder.id }
         assertNotNull(savedItem)
         assertTrue(savedItem.checked)
-        assertNull(savedItem.reminderAt)
+        assertEquals(itemWithOneShotReminder.reminderAt, savedItem.reminderAt)
     }
 
     @Test
@@ -465,7 +478,23 @@ class ChecklistDetailItemReminderTest {
         assertNotNull(savedFill)
         val savedItem = savedFill.items.firstOrNull { it.id == itemWithRepeatReminder.id }
         assertNotNull(savedItem)
-        assertNull(savedItem.repeatRule)
+        assertEquals(itemWithRepeatReminder.repeatRule, savedItem.repeatRule)
+        assertEquals(itemWithRepeatReminder.repeatNextAt, savedItem.repeatNextAt)
+    }
+
+    @Test
+    fun onItemCheckedChange_untick_restoresTheReminderAndItsAlarm() = runTest {
+        val done = itemWithOneShotReminder.withChecked(true, System.currentTimeMillis())
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(done))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(done.id, false))
+
+        assertEquals(itemWithOneShotReminder, repository.lastUpdatedFill?.items?.single())
+        assertEquals(
+            ScheduledItemReminder(1L, 10L, done.id, itemWithOneShotReminder.reminderAt!!),
+            scheduler.scheduledItemReminders.single(),
+        )
     }
 
     @Test

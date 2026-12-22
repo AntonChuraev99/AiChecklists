@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -526,7 +527,8 @@ internal class ItemSheetController(
             val item = row.item
             val isPremium = userLimits()?.isPremium == true
             val atLimit = runCatching {
-                !isPremium && !item.hasActiveReminder && repository.countActiveReminders() >= FREE_ACTIVE_REMINDERS
+                !isPremium && !item.isReminderActive(Clock.System.now().toEpochMilliseconds()) &&
+                    repository.countActiveReminders() >= FREE_ACTIVE_REMINDERS
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 // Open UNLOCKED rather than lock a paying behaviour behind a read error.

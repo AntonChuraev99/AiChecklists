@@ -3082,7 +3082,8 @@ private fun ItemMetaRow(
     showPriority: Boolean = true,
 ) {
     val hasPriority = showPriority && item.priority > 0
-    val hasReminder = item.hasActiveReminder
+    // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
+    val hasReminder = item.hasActiveReminder && !item.checked
     val hasAttachments = item.attachments.isNotEmpty()
 
     if (!hasPriority && !hasReminder && !hasAttachments) return

@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.leafItems
@@ -63,7 +65,8 @@ internal fun pickerItemCount(checklist: Checklist, kind: DeskTileKind?): Int =
  */
 class WidgetRepository(
     private val checklistDao: ChecklistDao,
-    private val fillDao: ChecklistFillDao
+    private val fillDao: ChecklistFillDao,
+    private val reminderScheduler: ChecklistReminderScheduler,
 ) : DeskWidgetBindingLookup {
 
     /**
@@ -226,7 +229,13 @@ class WidgetRepository(
         val updatedItems = fill.items.toMutableList()
         val currentItem = updatedItems[index]
         val nowChecked = !currentItem.checked
-        updatedItems[index] = currentItem.withChecked(nowChecked, System.currentTimeMillis())
+        updatedItems[index] = reminderScheduler.applyItemCheck(
+            checklistId = checklistId,
+            fillId = actualFillId,
+            item = currentItem,
+            checked = nowChecked,
+            nowMillis = System.currentTimeMillis(),
+        )
 
         val updatedFill = fill.copy(items = updatedItems)
         fillDao.insert(updatedFill)

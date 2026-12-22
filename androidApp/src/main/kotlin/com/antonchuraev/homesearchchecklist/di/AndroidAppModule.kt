@@ -18,7 +18,7 @@ import org.koin.dsl.module
  */
 val androidAppModule = module {
     // Widget dependencies
-    single { WidgetRepository(get(), get()) }
+    single { WidgetRepository(get(), get(), get()) }
     single { WidgetStateManager(get()) }
     // Desk → launcher pin port (FEATURE_SPEC §10). Overrides appModule's UnsupportedDeskWidgetPinner:
     // this module is loaded after appModule (GistiAndroidApplication), with allowOverride(true).

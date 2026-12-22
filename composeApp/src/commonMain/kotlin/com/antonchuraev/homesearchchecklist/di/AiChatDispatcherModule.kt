@@ -48,6 +48,7 @@ val aiChatDispatcherModule = module {
             // "reminder set" reply and its preview render the same moment identically.
             dateFormatter = get(),
             analyticsTracker = get(),
+            reminderScheduler = get(),
         )
     }
     single<ChatLocaleProvider> {

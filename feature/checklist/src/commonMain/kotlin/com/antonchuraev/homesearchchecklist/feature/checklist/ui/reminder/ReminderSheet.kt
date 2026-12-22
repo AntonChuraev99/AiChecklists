@@ -142,7 +142,9 @@ fun ReminderSheetContent(
     }
     if (state.isLocked) {
         LockedReminderContent(
-            onUpgradeClick = callbacks.onUpgradeClick
+            onUpgradeClick = callbacks.onUpgradeClick,
+            // A date that already rang does not lift the free limit, but it must stay removable.
+            onRemoveReminder = callbacks.onRemoveReminder.takeIf { state.currentReminder != null },
         )
     } else {
         Column(
@@ -211,6 +213,7 @@ fun ReminderSheetContent(
 @Composable
 private fun LockedReminderContent(
     onUpgradeClick: () -> Unit,
+    onRemoveReminder: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -248,6 +251,12 @@ private fun LockedReminderContent(
             onClick = onUpgradeClick,
             modifier = Modifier.fillMaxWidth()
         )
+        if (onRemoveReminder != null) {
+            AppButtonText(
+                text = stringResource(Res.string.reminder_remove),
+                onClick = onRemoveReminder
+            )
+        }
     }
 }
 

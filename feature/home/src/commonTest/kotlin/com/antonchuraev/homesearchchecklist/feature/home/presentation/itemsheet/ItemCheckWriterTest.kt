@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 /**
  * The shared tick write of the Inbox and the Home desk (FEATURE_SPEC §11.2): `completedAt`, alarm
- * cancel + reminder clear, auto-delete only on the default fill, a repeat tap is a no-op, and the
+ * cancel on tick and re-arm on untick, auto-delete only on the default fill, a repeat tap is a no-op, and the
  * desk's `surface` rides on the existing events.
  *
  * Run:
@@ -41,7 +41,7 @@ class ItemCheckWriterTest {
     private val writer = ItemCheckWriter(repo, scheduler, analytics, NoLog, clock = { NOW })
 
     @Test
-    fun check_setsCompletedAt_cancelsTheAlarm_clearsTheReminder_logsWithSurface() = runTest {
+    fun check_setsCompletedAt_cancelsTheAlarm_keepsTheReminder_logsWithSurface() = runTest {
         val item = ChecklistFillItem(text = "pay rent", checked = false).withReminderAt(NOW + 3_600_000)
         repo.seed(Checklist(id = 1, name = "L", items = emptyList()), fill(10, isDefault = true, item))
 
@@ -51,7 +51,7 @@ class ItemCheckWriterTest {
         val written = repo.fills.getValue(10).items.single()
         assertTrue(written.checked)
         assertEquals(NOW, written.completedAt)
-        assertNull(written.reminderAt, "the reminder chip never outlives the alarm")
+        assertEquals(NOW + 3_600_000, written.reminderAt, "an untick must be able to bring it back")
         assertEquals(listOf("reminder:1/10/${item.id}", "repeat:1/10/${item.id}"), scheduler.cancelled)
         val (name, params) = analytics.events.first()
         assertEquals(AnalyticsEvents.Item.CHECKED, name)
@@ -64,6 +64,18 @@ class ItemCheckWriterTest {
             ),
             params,
         )
+    }
+
+    @Test
+    fun tickThenUntick_bringsTheReminderAndItsAlarmBack() = runTest {
+        val item = ChecklistFillItem(text = "pay rent", checked = false).withReminderAt(NOW + 3_600_000)
+        repo.seed(Checklist(id = 1, name = "L", items = emptyList()), fill(10, isDefault = true, item))
+
+        writer.setChecked(1, 10, item.id, checked = true, source = "desk")
+        writer.setChecked(1, 10, item.id, checked = false, source = "desk")
+
+        assertEquals(item, repo.fills.getValue(10).items.single())
+        assertEquals(listOf("reminder:1/10/${item.id}@${NOW + 3_600_000}"), scheduler.scheduled)
     }
 
     @Test
@@ -97,6 +109,16 @@ class ItemCheckWriterTest {
         assertEquals(ItemCheckOutcome.AutoDeleted, writer.setChecked(1, 10, item.id, checked = true, source = "desk"))
         assertTrue(repo.fills.getValue(10).items.isEmpty())
         assertTrue(repo.checklist!!.items.isEmpty())
+    }
+
+    @Test
+    fun autoDelete_cancelsTheAlarmOfTheDeletedItem() = runTest {
+        val item = ChecklistFillItem(text = "milk", checked = false).withReminderAt(NOW + 3_600_000)
+        repo.seed(Checklist(id = 1, name = "L", items = emptyList(), autoDeleteCompleted = true), fill(10, isDefault = true, item))
+
+        writer.setChecked(1, 10, item.id, checked = true, source = "desk")
+
+        assertEquals(listOf("reminder:1/10/${item.id}", "repeat:1/10/${item.id}"), scheduler.cancelled)
     }
 
     @Test
@@ -137,15 +159,16 @@ class ItemCheckWriterTest {
 
     private class Scheduler : ChecklistReminderScheduler {
         val cancelled = mutableListOf<String>()
+        val scheduled = mutableListOf<String>()
         override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) = Unit
         override fun cancelReminder(checklistId: Long) = Unit
         override suspend fun rescheduleAllActiveReminders() = Unit
         override fun scheduleRepeat(checklistId: Long, triggerAtMillis: Long) = Unit
         override fun cancelRepeat(checklistId: Long) = Unit
         override suspend fun rescheduleAllActiveRepeats() = Unit
-        override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
+        override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) { scheduled += "reminder:$checklistId/$fillId/$itemId@$triggerAtMillis" }
         override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) { cancelled += "reminder:$checklistId/$fillId/$itemId" }
-        override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
+        override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) { scheduled += "repeat:$checklistId/$fillId/$itemId@$triggerAtMillis" }
         override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) { cancelled += "repeat:$checklistId/$fillId/$itemId" }
     }
 

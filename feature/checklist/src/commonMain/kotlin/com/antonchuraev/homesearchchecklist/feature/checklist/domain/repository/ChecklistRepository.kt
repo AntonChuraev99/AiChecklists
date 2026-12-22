@@ -145,12 +145,12 @@ interface ChecklistRepository {
      * Counts active one-shot reminders across both checklist-level and per-item scopes.
      *
      * Used by the free-tier gate for one-shot reminders. Per-item recurring schedules
-     * are also included (each item with any active reminder counts as 1).
+     * are also included (each item whose reminder can still ring counts as 1).
      * Checklist-level repeat schedules are counted separately via [countActiveRepeatSchedules]
      * (they have their own gate in ChecklistDetailViewModel).
      *
      * Active = checklist [reminderAt] in the future (one-shot)
-     *        + items where [reminderAt] != null OR [repeatRule] != null.
+     *        + items passing `isReminderActive` (not done; one-shot ahead OR a repeat with a next date).
      *
      * Note: item-level counting is done in-memory by scanning default fills
      * (items are serialized JSON, not queryable SQL columns).
@@ -164,8 +164,8 @@ interface ChecklistRepository {
     // All mutations go through [updateFill]; these helpers are convenience wrappers.
 
     /**
-     * Returns all default fills that contain at least one item with an active reminder.
-     * Used by [getAllItemRemindersForRescheduling] and the BootCompletedReceiver (Phase 2).
+     * Item reminders whose alarm must exist after a reboot: undone items of default fills with a
+     * reminder and the alarm on. Past times are the caller's to skip (BootCompletedReceiver).
      */
     suspend fun getAllItemRemindersForRescheduling(): List<ItemReminderInfo>
 
@@ -201,6 +201,7 @@ interface ChecklistRepository {
      */
     suspend fun clearFinishedRepeatSchedule(checklistId: Long) = clearRepeatSchedule(checklistId)
 
+    /** Starts a new round of the default fill: all undone; the done items also lose their reminder. */
     suspend fun resetDefaultFillChecks(checklistId: Long)
     suspend fun countActiveRepeatSchedules(): Int
     suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo>
@@ -217,7 +218,8 @@ interface ChecklistRepository {
      * Observes all reminders (checklist-level + per-item) that fall within [fromMs]..[toMs].
      *
      * Checklist-level: [Checklist.reminderAt] or [Checklist.repeatNextAt] in range.
-     * Per-item: [ChecklistFillItem.reminderAt] or [ChecklistFillItem.repeatNextAt] in range.
+     * Per-item: [ChecklistFillItem.reminderAt] or [ChecklistFillItem.repeatNextAt] in range;
+     * checked items are left out.
      *
      * Emits a new list whenever the underlying checklists **or fills** change — including while a
      * screen stays subscribed. The Today and Calendar tabs capture tasks into a list they are already
@@ -275,8 +277,8 @@ interface ChecklistRepository {
     suspend fun updateFill(fill: ChecklistFill)
 
     /**
-     * ALARM-driven fill bookkeeping (item reminder fired: clear the one-shot, advance the item
-     * repeat) written LOCAL ONLY: no PENDING_UPLOAD, no `updatedAt` bump, no parent touch.
+     * ALARM-driven fill bookkeeping (advance or end the item repeat, clear a folder's fired
+     * one-shot) written LOCAL ONLY: no PENDING_UPLOAD, no `updatedAt` bump, no parent touch.
      *
      * Why: the sync merge SKIPS the remote snapshot for a PENDING_UPLOAD row and then pushes the
      * local copy over the cloud. A background write that dirtied a stale fill would revert a newer

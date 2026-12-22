@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistE
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportOutcome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
@@ -77,7 +78,7 @@ class DeskPinPreviewTest {
     }
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val repository = WidgetRepository(checklistDao, fillDao)
+    private val repository = WidgetRepository(checklistDao, fillDao, noReminders)
 
     @Before
     fun setUp() {
@@ -241,6 +242,9 @@ class DeskPinPreviewTest {
                 else -> error("ChecklistFillDao.$method")
             }
         }
+
+        /** No widget of the dialog ticks anything. */
+        val noReminders = dao<ChecklistReminderScheduler> { method, _ -> error("ChecklistReminderScheduler.$method") }
 
         /** A read-only DAO: [answer] gets the method's name and its first argument. */
         inline fun <reified T : Any> dao(crossinline answer: (String, Any?) -> Any?): T =

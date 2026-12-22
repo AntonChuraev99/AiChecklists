@@ -28,8 +28,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.coroutines.flow.first
@@ -74,6 +77,7 @@ class ToolCallDispatcherImpl(
     private val remoteConfigProvider: RemoteConfigProvider,
     private val dateFormatter: ChatDateFormatter,
     private val analyticsTracker: AnalyticsTracker,
+    private val reminderScheduler: ChecklistReminderScheduler,
 ) : ToolCallDispatcher {
 
     // NOTE: an ID may reach the v2 system Inbox; a NAME may not. Every NAME lookup and every
@@ -179,20 +183,16 @@ class ToolCallDispatcherImpl(
     private suspend fun undoCompletedItem(handle: UndoHandle.CompletedItem): DispatchOutcome {
         val fill = checklistRepository.getFillById(handle.fillId)
             ?: return DispatchOutcome.NotFound("chat_undo_item_gone")
-        if (fill.items.none { it.id == handle.fillItemId }) {
-            return DispatchOutcome.NotFound("chat_undo_item_gone")
-        }
-        checklistRepository.updateFill(
-            fill.copy(
-                items = fill.items.map {
-                    if (it.id == handle.fillItemId) {
-                        it.withChecked(false, kotlin.time.Clock.System.now().toEpochMilliseconds())
-                    } else {
-                        it
-                    }
-                },
-            )
+        val item = fill.items.firstOrNull { it.id == handle.fillItemId }
+            ?: return DispatchOutcome.NotFound("chat_undo_item_gone")
+        val updated = reminderScheduler.applyItemCheck(
+            checklistId = handle.checklistId,
+            fillId = fill.id,
+            item = item,
+            checked = false,
+            nowMillis = kotlin.time.Clock.System.now().toEpochMilliseconds(),
         )
+        checklistRepository.updateFill(fill.copy(items = fill.items.map { if (it.id == item.id) updated else it }))
         return DispatchOutcome.Success(
             "chat_result_undone_complete",
             listOf(handle.itemText),
@@ -322,10 +322,14 @@ class ToolCallDispatcherImpl(
             return DispatchOutcome.Success("chat_dispatch_already_done", listOf(matchingItem.text), linkedChecklistId = checklist.id)
         }
 
-        val checkedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        val updatedFill = fill.copy(
-            items = fill.items.map { if (it.id == matchingItem.id) it.withChecked(true, checkedAt) else it }
+        val checkedItem = reminderScheduler.applyItemCheck(
+            checklistId = checklist.id,
+            fillId = fill.id,
+            item = matchingItem,
+            checked = true,
+            nowMillis = kotlin.time.Clock.System.now().toEpochMilliseconds(),
         )
+        val updatedFill = fill.copy(items = fill.items.map { if (it.id == matchingItem.id) checkedItem else it })
         checklistRepository.updateFill(updatedFill)
 
         return DispatchOutcome.Success(
@@ -846,11 +850,12 @@ class ToolCallDispatcherImpl(
             )
         }
 
-        // A per-item alarm is keyed (checklistId, fillId, itemId) and this dispatcher owns no
-        // ChecklistReminderScheduler, so a moved reminder would fire against a fill row that no
-        // longer exists — and attachments are stored per fill item too. Refuse LOUDLY with the
-        // item named instead of moving and dropping them silently.
-        if (item.reminderAt != null || item.repeatRule != null || item.attachments.isNotEmpty()) {
+        // A per-item alarm is keyed (checklistId, fillId, itemId) and this move does not re-arm it, so
+        // a moved reminder would fire against a fill row that no longer exists — and attachments are
+        // stored per fill item too. Refuse LOUDLY with the item named instead of moving and dropping
+        // them silently. A reminder that can no longer ring is just a date and moves along below.
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (item.isReminderActive(now) || item.attachments.isNotEmpty()) {
             return DispatchOutcome.NotFound("chat_dispatch_move_blocked", listOf(item.text))
         }
 
@@ -865,7 +870,7 @@ class ToolCallDispatcherImpl(
             templateItemId = newTemplateItem.id,
             // A move is not a new tick: a checked item keeps the time it was completed.
             completedAt = item.completedAt,
-        )
+        ).withReminderFrom(item)
         checklistRepository.updateFill(targetFill.copy(items = targetFill.items + newFillItem))
         checklistRepository.updateChecklistTemplate(target.copy(items = target.items + newTemplateItem))
 

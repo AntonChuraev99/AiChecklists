@@ -334,17 +334,35 @@ class ProjectRowMappingTest {
                 name = "default",
                 items = listOf(
                     ChecklistFillItem(text = "Passport", checked = false)
-                        .withReminderAt(1_700_000_000_000L),
+                        .withReminderAt(4_000_000_000_000L),
                     ChecklistFillItem(text = "Tickets", checked = false),
                     ChecklistFillItem(text = "Visa", checked = true)
-                        .withReminderAt(1_700_000_100_000L),
+                        .withReminderAt(4_000_000_100_000L),
                 ),
                 isDefault = true,
             ),
         )
 
-        assertEquals(2, row.reminderCount, "a checked row can still hold a pending reminder")
+        assertEquals(1, row.reminderCount, "a done row keeps its reminder, but nothing will ring")
         assertEquals(3, row.totalCount)
+    }
+
+    /** A date that already rang stays on the task, but the bell on the card means "will ring". */
+    @Test
+    fun reminderCount_ignoresAReminderThatAlreadyRang() {
+        val row = toProjectRow(
+            checklist = checklist(id = 30, name = "Trip", templateItems = 1),
+            fill = ChecklistFill(
+                id = 1L,
+                checklistId = 30L,
+                name = "default",
+                items = listOf(ChecklistFillItem(text = "Passport", checked = false).withReminderAt(4_000_000_000_000L)),
+                isDefault = true,
+            ),
+            nowMillis = 4_000_000_000_001L,
+        )
+
+        assertEquals(0, row.reminderCount)
     }
 
     /** A recurring rule with no one-shot timestamp is an active reminder too. */
@@ -360,7 +378,7 @@ class ProjectRowMappingTest {
                     ChecklistFillItem(text = "Water plants", checked = false).withRepeatRule(
                         rule = ReminderRepeatRule(type = RepeatType.DAILY),
                         timeOfDayMinutes = 9 * 60,
-                        nextAt = 1_700_000_000_000L,
+                        nextAt = 4_000_000_000_000L,
                     ),
                     ChecklistFillItem(text = "Take out bins", checked = false),
                 ),
@@ -399,7 +417,7 @@ class ProjectRowMappingTest {
                 name = "default",
                 items = listOf(
                     ChecklistFillItem(text = folder.text, checked = false, templateItemId = folder.id)
-                        .withReminderAt(1_700_000_000_000L),
+                        .withReminderAt(4_000_000_000_000L),
                     ChecklistFillItem(text = leaf.text, checked = false, templateItemId = leaf.id),
                 ),
                 isDefault = true,
@@ -427,7 +445,7 @@ class ProjectRowMappingTest {
                 name = "default",
                 items = listOf(
                     ChecklistFillItem(text = folderA.text, checked = false, templateItemId = folderA.id)
-                        .withReminderAt(1_700_000_000_000L),
+                        .withReminderAt(4_000_000_000_000L),
                     ChecklistFillItem(text = folderB.text, checked = false, templateItemId = folderB.id),
                 ),
                 isDefault = true,

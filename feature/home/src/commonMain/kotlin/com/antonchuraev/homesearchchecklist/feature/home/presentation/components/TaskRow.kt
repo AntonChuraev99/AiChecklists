@@ -143,8 +143,9 @@ fun TaskRow(
     // Remembered on exactly the inputs the label is resolved from (plus the clock), so a row that
     // recomposes for anything else — a check, a pager page change — does not redo the date math.
     // A time-zone change is picked up on the next tick of `nowMillis`.
-    val due = remember(item.reminderAt, item.repeatRule, item.repeatTimeOfDayMinutes, item.repeatNextAt, nowMillis) {
-        item.dueLabelSpec(nowMillis = nowMillis)
+    // A done task keeps its date for an untick, but is no longer due, so it carries no label.
+    val due = remember(item.checked, item.reminderAt, item.repeatRule, item.repeatTimeOfDayMinutes, item.repeatNextAt, nowMillis) {
+        if (item.checked) null else item.dueLabelSpec(nowMillis = nowMillis)
     }
     // priorityIndicator, not star: the bar is the ONLY channel carrying priority on this row (the
     // 16dp trailing star is gone), so it has to clear the 3:1 non-text contrast bar by itself.

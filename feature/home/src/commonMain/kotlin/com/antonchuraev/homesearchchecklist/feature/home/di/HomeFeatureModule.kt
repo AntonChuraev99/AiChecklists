@@ -116,7 +116,7 @@ val homeFeatureModule = module {
         }
     }
     viewModel { (fillId: Long) ->
-        FillDetailViewModel(fillId, get(), get(), get())
+        FillDetailViewModel(fillId, get(), get(), get(), get())
     }
     viewModel { (checklistId: Long) ->
         FillsListViewModel(checklistId, get(), get())

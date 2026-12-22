@@ -354,9 +354,15 @@ data class ChecklistFillItem private constructor(
         // Back to the default, not left at whatever it was: with no date there is no alarm to keep
         // disarmed, and a sticky `false` would make the NEXT date the user sets arrive silently.
         alarmEnabled = true,
-        // Untouched: this runs right after withChecked(true, now) on every tick, and clearing it
-        // here would erase the completion time the tick just wrote.
+        // Untouched: removing a reminder says nothing about when the item was done.
         completedAt = completedAt,
+    )
+
+    /** Copy every reminder field of [source] (a task moved to another list keeps its date). */
+    fun withReminderFrom(source: ChecklistFillItem) = ChecklistFillItem(
+        text, checked, note, id, weekday, priority,
+        source.reminderAt, source.repeatRule, source.repeatTimeOfDayMinutes, source.repeatNextAt, source.repeatOccurrenceCount,
+        attachments, templateItemId, source.reminderFullScreen, source.alarmEnabled, completedAt,
     )
 
     /** Append [att] to the end of [attachments]; preserves all other fields */
@@ -419,7 +425,10 @@ data class ChecklistFillItem private constructor(
         attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
-    /** Returns true if this item has any active reminder (one-shot OR recurring) */
+    /**
+     * True if this item carries any reminder data (one-shot OR recurring), including a date that has
+     * already rung and the reminder of a done item. Whether it can still ring is [isReminderActive].
+     */
     val hasActiveReminder: Boolean
         get() = reminderAt != null || repeatRule != null
 

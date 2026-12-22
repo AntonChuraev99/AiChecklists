@@ -222,7 +222,8 @@ internal fun ItemDetailsSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // ── Reminder row ──
-            val hasReminder = item.hasActiveReminder
+            // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
+            val hasReminder = item.hasActiveReminder && !item.checked
             val reminderMissed = hasReminder && isReminderMissed(item)
             val reminderTitle = stringResource(Res.string.detail_item_sheet_action_reminder)
             val reminderSubtitle = when {

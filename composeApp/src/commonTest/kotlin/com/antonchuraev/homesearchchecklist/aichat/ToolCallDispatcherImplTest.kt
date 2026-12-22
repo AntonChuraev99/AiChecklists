@@ -19,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.RegistrationData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
@@ -332,6 +333,7 @@ private fun buildDispatcher(
     premium: Boolean = true,
     remoteConfig: RemoteConfigProvider = DefaultsRemoteConfig,
     analyzer: AiAnalyzer = UnusedAnalyzer,
+    scheduler: ChecklistReminderScheduler = RecordingScheduler(),
 ) = ToolCallDispatcherImpl(
     checklistRepository = repo,
     userDataRepository = FakeUserDataRepository(premium),
@@ -342,7 +344,23 @@ private fun buildDispatcher(
     remoteConfigProvider = remoteConfig,
     dateFormatter = TokenDateFormatter,
     analyticsTracker = NoOpAnalytics,
+    reminderScheduler = scheduler,
 )
+
+/** Records the item alarms the dispatcher arms and cancels. */
+private class RecordingScheduler : ChecklistReminderScheduler {
+    val log = mutableListOf<String>()
+    override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) = Unit
+    override fun cancelReminder(checklistId: Long) = Unit
+    override suspend fun rescheduleAllActiveReminders() = Unit
+    override fun scheduleRepeat(checklistId: Long, triggerAtMillis: Long) = Unit
+    override fun cancelRepeat(checklistId: Long) = Unit
+    override suspend fun rescheduleAllActiveRepeats() = Unit
+    override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) { log += "arm $checklistId/$fillId/$itemId@$triggerAtMillis" }
+    override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) { log += "cancel $checklistId/$fillId/$itemId" }
+    override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) = Unit
+    override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) = Unit
+}
 
 /**
  * These tests assert dispatch behaviour, not reporting. The dispatcher guards its own tracker call
@@ -355,6 +373,9 @@ private object NoOpAnalytics : AnalyticsTracker {
     override fun screenView(name: String) {}
     override fun event(name: String, params: Map<String, Any>) {}
 }
+
+/** A reminder time that stays in the future for the dispatcher's wall clock. */
+private const val FAR_AHEAD = 4_000_000_000_000L
 
 /** A single list "Покупки" (id 1, fill 11) pre-seeded with [items]. */
 private fun shoppingRepo(
@@ -516,6 +537,21 @@ class ToolCallDispatcherImplTest {
             "undo must uncheck the row it checked and touch no other",
         )
         assertEquals(listOf("fill_1", "fill_2"), rows.map { it.id }, "undo must not drop or reorder rows")
+    }
+
+    @Test
+    fun completeThenUndo_silencesTheReminderAndBringsItBack() = runTest {
+        val item = fillItem("fill_1", "Молоко").withReminderAt(FAR_AHEAD)
+        val repo = shoppingRepo(fillItems = listOf(item))
+        val scheduler = RecordingScheduler()
+        val dispatcher = buildDispatcher(repo, scheduler = scheduler)
+
+        val outcome = dispatcher.dispatch(ToolCall.CompleteItem(checklistHint = "Покупки", itemText = "Молоко"))
+        assertEquals(listOf("cancel 1/11/fill_1"), scheduler.log)
+
+        dispatcher.undo(assertNotNull(assertIs<DispatchOutcome.Success>(outcome).undo))
+        assertEquals(item, repo.fill(11L).items.single())
+        assertEquals("arm 1/11/fill_1@$FAR_AHEAD", scheduler.log.last())
     }
 
     /**
@@ -982,12 +1018,28 @@ class ToolCallDispatcherImplTest {
         assertTrue(repo.checklist(9L).items.isEmpty(), "source template row must be gone")
     }
 
+    /** A reminder that already rang is only a date: it does not block the move and is not lost by it. */
+    @Test
+    fun moveItem_withAPastDate_movesTheDateAlong() = runTest {
+        val repo = inboxRepo(
+            inboxTemplate = listOf(templateItem("tpl_i", "Call the bank")),
+            inboxFill = listOf(fillItem("f_i", "Call the bank", templateItemId = "tpl_i").withReminderAt(1_700_000_000_000L)),
+        )
+
+        val outcome = buildDispatcher(repo).dispatch(
+            ToolCall.MoveItem(itemText = "Call the bank", toChecklistHint = "Покупки", fromChecklistId = 9L),
+        )
+
+        assertEquals("chat_dispatch_moved_item", assertIs<DispatchOutcome.Success>(outcome, "got $outcome").messageKey)
+        assertEquals(1_700_000_000_000L, repo.fill(11L).items.single().reminderAt)
+    }
+
     @Test
     fun moveItem_reminderBearingItem_isRefusedAndNothingIsWritten() = runTest {
         val repo = inboxRepo(
             inboxTemplate = listOf(templateItem("tpl_i", "Call the bank")),
             inboxFill = listOf(
-                fillItem("f_i", "Call the bank", templateItemId = "tpl_i").withReminderAt(1_800_000_000_000L),
+                fillItem("f_i", "Call the bank", templateItemId = "tpl_i").withReminderAt(FAR_AHEAD),
             ),
         )
         val dispatcher = buildDispatcher(repo)

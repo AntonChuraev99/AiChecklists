@@ -138,10 +138,10 @@ class ChecklistRepositoryImplTest {
         assertEquals("oat", byLinkSecond.note, "second item keeps its own note")
     }
 
-    // ─── Tests: resetDefaultFillChecks clears checked only ───────────────────
+    // ─── Tests: resetDefaultFillChecks starts a new round ───────────────────
 
     @Test
-    fun resetDefaultFillChecks_checkedItemWithReminderAndAttachment_clearsCheckedOnly() = runTest {
+    fun resetDefaultFillChecks_checkedItemWithReminderAndAttachment_clearsCheckedAndReminderOnly() = runTest {
         val templateItem = ChecklistItem(text = "Pack passport")
         val checklist = Checklist(id = 1L, name = "Trip", items = listOf(templateItem))
         checklistDao.checklists.add(checklist.toEntityRow())
@@ -161,14 +161,74 @@ class ChecklistRepositoryImplTest {
         newRepo().resetDefaultFillChecks(checklistId = 1L)
 
         val savedItem = fillDao.fills.single { it.id == 10L }.items.single()
-        // Only checked is reset.
+        // The checked state and the done item's old reminder are reset.
         assertTrue(!savedItem.checked, "checked must be cleared by reset")
         // Everything else survives — the regression the Phase 0 change guards against.
         assertEquals(originalFillItemId, savedItem.id, "fill item id must survive reset")
         assertEquals("expires soon", savedItem.note, "note must survive reset")
-        assertEquals(1_700_000_000_000L, savedItem.reminderAt, "per-item reminder must survive reset")
+        assertEquals(null, savedItem.reminderAt, "last round's date must not come back as overdue")
         assertEquals(listOf(attachment), savedItem.attachments, "per-item attachment must survive reset")
         assertEquals(templateItem.id, savedItem.templateItemId, "template link must survive reset")
+    }
+
+    @Test
+    fun resetDefaultFillChecks_uncheckedItem_keepsItsReminder() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow())
+        val item = ChecklistFillItem(text = "Book hotel", checked = false).withReminderAt(TONIGHT)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(item)))
+
+        newRepo().resetDefaultFillChecks(checklistId = 1L)
+
+        assertEquals(item, fillDao.fills.single().items.single())
+    }
+
+    // ─── Tests: a fired date and a done task keep their reminder fields ──────
+
+    private val daily = ReminderRepeatRule(type = RepeatType.DAILY)
+
+    /** Far enough ahead to stay in the future for the repository's wall clock. */
+    private val farAhead = 4_000_000_000_000L
+
+    @Test
+    fun countActiveReminders_countsOnlyWhatCanStillRing() = runTest {
+        val items = listOf(
+            ChecklistFillItem(text = "ahead", checked = false).withReminderAt(farAhead),
+            ChecklistFillItem(text = "repeats", checked = false).withRepeatRule(daily, 540, farAhead),
+            ChecklistFillItem(text = "already rang", checked = false).withReminderAt(1_700_000_000_000L),
+            ChecklistFillItem(text = "done", checked = true).withReminderAt(farAhead),
+            ChecklistFillItem(text = "done repeat", checked = true).withRepeatRule(daily, 540, farAhead),
+        )
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = items))
+
+        assertEquals(2, newRepo().countActiveReminders())
+    }
+
+    @Test
+    fun itemRemindersForRescheduling_skipDoneAndMutedItems() = runTest {
+        val open = ChecklistFillItem(text = "open", checked = false).withReminderAt(farAhead)
+        val items = listOf(
+            open,
+            ChecklistFillItem(text = "done", checked = true).withReminderAt(farAhead),
+            ChecklistFillItem(text = "muted", checked = false).withReminderAt(farAhead).withAlarmEnabled(false),
+        )
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = items))
+
+        assertEquals(listOf(open.id), newRepo().getAllItemRemindersForRescheduling().map { it.itemId })
+    }
+
+    @Test
+    fun remindersInRange_leaveOutDoneItems() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow())
+        val open = ChecklistFillItem(text = "open", checked = false).withReminderAt(TONIGHT)
+        val items = listOf(
+            open,
+            ChecklistFillItem(text = "done", checked = true).withReminderAt(TONIGHT),
+            ChecklistFillItem(text = "done repeat", checked = true).withRepeatRule(daily, 540, TONIGHT),
+        )
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = items))
+
+        val shown = newRepo().getRemindersInRange(DAY_START, DAY_END).filterIsInstance<TodayReminderInfo.ItemLevel>()
+        assertEquals(listOf(open.id), shown.map { it.itemId })
     }
 
     // ─── Tests: removeAttachment cleans up the cloud object ──────────────────

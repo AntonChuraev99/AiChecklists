@@ -10,6 +10,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlinx.coroutines.flow.first
 
 /** What [ItemCheckWriter.setChecked] did. */
@@ -28,8 +30,8 @@ enum class ItemCheckOutcome {
  * The ONE tick write of the v2 surfaces — the Inbox and the Home desk (FEATURE_SPEC §11.2, "the same
  * write as Inbox"). Lifted out of `InboxViewModel.setTaskChecked` unchanged, so the two hosts cannot
  * drift:
- * - checking cancels the item's alarm first and clears its reminder fields with the same write, so a
- *   stale reminder chip never outlives the alarm (`InboxViewModel.kt` history);
+ * - the tick itself is the shared `applyItemCheck`: checking cancels the alarms and keeps the reminder
+ *   fields, unchecking arms them again; surfaces hide the reminder of a checked item;
  * - `completedAt` follows `withChecked(checked, now)`;
  * - `autoDeleteCompleted` removes a checked row from the default fill AND the template (the pair rule
  *   of `.claude/rules/checklist-domain.md`); a non-default fill has no template mirror, so there the
@@ -73,25 +75,13 @@ class ItemCheckWriter(
             ?: error("Item $itemId not found in fill ${fill.id}")
         if (target.checked == checked) return ItemCheckOutcome.Unchanged
 
-        // Cancel before the write: the alarm was registered against (checklistId, fillId, itemId).
-        if (checked && target.hasActiveReminder) {
-            reminderScheduler.cancelItemReminder(checklistId, fill.id, itemId)
-            reminderScheduler.cancelItemRepeat(checklistId, fill.id, itemId)
-        }
-
         if (checked && checklist.autoDeleteCompleted && fill.isDefault) {
+            reminderScheduler.cancelItemAlarms(checklistId, fill.id, target)
             deleteCheckedItem(checklist, fill, target, source)
             return ItemCheckOutcome.AutoDeleted
         }
-        val now = clock()
-        val updatedItems = fill.items.map { item ->
-            if (item.id == itemId) {
-                val base = item.withChecked(checked, now)
-                if (checked && item.hasActiveReminder) base.withReminderCleared() else base
-            } else {
-                item
-            }
-        }
+        val updated = reminderScheduler.applyItemCheck(checklistId, fill.id, target, checked, clock())
+        val updatedItems = fill.items.map { item -> if (item.id == itemId) updated else item }
         repository.updateFill(fill.copy(items = updatedItems))
         trackChecked(checklistId, checked, updatedItems, source, surface)
         return ItemCheckOutcome.Written

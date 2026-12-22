@@ -57,6 +57,8 @@ class ReminderDeliveryRowScreenshotTest(
         val tab: ReminderTab = ReminderTab.ONCE,
         val expanded: Boolean = false,
         val fullScreen: Boolean = false,
+        val locked: Boolean = false,
+        val currentReminder: Long? = null,
     ) {
         NullOnce(null),
         NullRepeat(null, tab = ReminderTab.REPEAT),
@@ -78,6 +80,10 @@ class ReminderDeliveryRowScreenshotTest(
         RepeatSavingCollapsed(choice(ReminderChannel.Push, saving = ReminderChannel.Both), tab = ReminderTab.REPEAT),
         RepeatFailedCollapsed(choice(ReminderChannel.Push, failed = true), tab = ReminderTab.REPEAT),
         ItemFullScreenBoth(choice(ReminderChannel.Both), fullScreen = true),
+        LockedNoDate(null, locked = true),
+
+        /** A date that already rang: the free limit still applies, but the date can be removed. */
+        LockedPastDate(null, locked = true, currentReminder = 1_700_000_000_000L),
     }
 
     @Test
@@ -105,6 +111,8 @@ class ReminderDeliveryRowScreenshotTest(
                             ReminderSheetContent(
                                 state = ReminderSheetState(
                                     activeTab = fixture.tab,
+                                    isLocked = fixture.locked,
+                                    currentReminder = fixture.currentReminder,
                                     pendingRepeatConfig = PendingRepeatConfig(),
                                     showFullScreenOption = fixture.fullScreen,
                                     fullScreenEnabled = fixture.fullScreen,

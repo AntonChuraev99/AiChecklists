@@ -125,7 +125,8 @@ private fun InboxTask.sectionKind(
     todayEpochDay: Long,
     timeZone: TimeZone,
 ): InboxSectionKind {
-    if (isUndated()) return InboxSectionKind.ANYTIME
+    // A done task keeps its date for an untick, but is not overdue or due today any more.
+    if (checked || isUndated()) return InboxSectionKind.ANYTIME
     // A repeating task whose series has run out (or whose next occurrence has not been computed
     // yet) has a rule but no date. It is NOT undated — the user did schedule it — so it stays out
     // of Anytime and files under Upcoming, which is also the colour its chip already shows.

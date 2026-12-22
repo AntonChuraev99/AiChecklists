@@ -2,9 +2,11 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.projects
 
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -54,7 +56,11 @@ private const val TAG = "ProjectsViewModel"
  *   it as "Empty" from the leaf count is the counter-vs-rendered-node-set mismatch this project has
  *   already shipped once on the detail screen.
  */
-internal fun toProjectRow(checklist: Checklist, fill: ChecklistFill?): ProjectRow {
+internal fun toProjectRow(
+    checklist: Checklist,
+    fill: ChecklistFill?,
+    nowMillis: Long = currentTimeMillis(),
+): ProjectRow {
     val folderTemplateIds = checklist.items.filter { it.isFolder }.map { it.id }.toSet()
     val nodes = fill?.items
     val leaves = nodes
@@ -70,7 +76,7 @@ internal fun toProjectRow(checklist: Checklist, fill: ChecklistFill?): ProjectRo
         // badges on the card can not describe three different sets of rows. No template fallback:
         // reminders exist only on fill items, so "no fill" honestly means "no reminders", never a
         // number borrowed from a source that does not carry the field.
-        reminderCount = leaves?.count { it.hasActiveReminder } ?: 0,
+        reminderCount = leaves?.count { it.isReminderActive(nowMillis) } ?: 0,
         isComplete = total > 0 && open == 0,
         // Unfiltered on purpose — see the folder note above. Same fill-first / template-fallback
         // source as the counts, so the three can not answer from two different snapshots.

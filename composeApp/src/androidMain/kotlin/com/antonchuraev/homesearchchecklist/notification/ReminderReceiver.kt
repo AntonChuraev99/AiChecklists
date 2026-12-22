@@ -17,9 +17,15 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderDeliveryPrefsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterOneShotFired
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRepeatPassed
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.computeNextOccurrence
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.shouldNotifyOneShot
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +53,10 @@ internal fun shouldUseFullScreenIntent(fullScreenFlag: Boolean, permitted: Boole
  */
 internal fun shouldPostReminderNotification(channel: ReminderChannel?): Boolean =
     channel != ReminderChannel.Telegram
+
+/** Whether the fill row [item] mirrors a folder of this checklist rather than a task. */
+private fun Checklist?.hasFolderRow(item: ChecklistFillItem): Boolean =
+    this?.items?.any { it.isFolder && it.id == item.templateItemId } == true
 
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -187,17 +197,24 @@ class ReminderReceiver : BroadcastReceiver() {
                 val fill = repository.getFillById(fillId) ?: return@launch
                 val item = fill.items.find { it.id == itemId } ?: return@launch
 
-                // Guard: skip notification if item already completed
-                if (item.checked) return@launch
+                // Guard: skip notification if item already completed or its reminder was removed
+                if (!item.shouldNotifyOneShot()) return@launch
 
-                // Clear one-shot field so it doesn't re-fire after reboot rescheduling
-                // Local-only write: updateFill would mark the parent PENDING_UPLOAD, and the next sync
-                // would push this stale fill over a newer cloud edit (e.g. "Done" tapped in Telegram).
-                val updatedItems = fill.items.map { if (it.id == itemId) it.withReminderAt(null) else it }
-                repository.updateFillLocalOnlyFromAlarm(fill.copy(items = updatedItems))
+                // The task keeps its date, so there is usually nothing to write (it cannot re-fire:
+                // rescheduling skips past times). Only a folder's reminder is cleared, local-only:
+                // updateFill would mark the parent PENDING_UPLOAD, and the next sync would push this
+                // stale fill over a newer cloud edit (e.g. "Done" tapped in Telegram).
+                val checklist = repository.getChecklistById(checklistId)
+                val updatedItem = item.afterOneShotFired(isFolder = checklist.hasFolderRow(item))
+                if (updatedItem != item) {
+                    val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
+                    repository.updateFillLocalOnlyFromAlarm(fill.copy(items = updatedItems))
+                } else {
+                    // No write, so the launcher widgets would not learn that the time has come.
+                    DeskWidgetSync.reminderFired()
+                }
 
                 if (koin.shouldPostReminder("item one-shot", checklistId)) {
-                    val checklist = repository.getChecklistById(checklistId)
                     val checklistName = checklist?.name ?: context.getString(R.string.app_name)
                     showItemNotification(
                         context, checklistId, fillId, itemId, checklistName, item.text,
@@ -228,25 +245,14 @@ class ReminderReceiver : BroadcastReceiver() {
                 // Guard: skip notification if item already completed
                 if (item.checked) return@launch
 
-                val repeatRule = item.repeatRule ?: return@launch
-                val now = System.currentTimeMillis()
-                val nextOccurrence = repeatRule.computeNextOccurrence(
-                    currentTriggerMillis = item.repeatNextAt ?: now,
-                    currentCount = item.repeatOccurrenceCount,
-                    nowMillis = now
+                if (item.repeatRule == null) return@launch
+                // Next occurrence, or a plain dated task when the series ended.
+                val checklist = repository.getChecklistById(checklistId)
+                val updatedItem = item.afterRepeatPassed(
+                    nowMillis = System.currentTimeMillis(),
+                    isFolder = checklist.hasFolderRow(item),
                 )
-
-                val updatedItem = if (nextOccurrence != null) {
-                    // Advance to next occurrence
-                    item.withRepeatAdvanced(
-                        nextAt = nextOccurrence,
-                        newCount = item.repeatOccurrenceCount + 1
-                    )
-                } else {
-                    // End condition reached — stop repeating, clear schedule
-                    item.withRepeatAdvanced(nextAt = null, newCount = item.repeatOccurrenceCount + 1)
-                        .withReminderAt(null)
-                }
+                val nextOccurrence = updatedItem.repeatNextAt
 
                 // Local-only write — see handleItemOneShot.
                 val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
@@ -258,7 +264,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (koin.shouldPostReminder("item repeat", checklistId)) {
-                    val checklist = repository.getChecklistById(checklistId)
                     val checklistName = checklist?.name ?: context.getString(R.string.app_name)
                     showItemNotification(
                         context, checklistId, fillId, itemId, checklistName, item.text,

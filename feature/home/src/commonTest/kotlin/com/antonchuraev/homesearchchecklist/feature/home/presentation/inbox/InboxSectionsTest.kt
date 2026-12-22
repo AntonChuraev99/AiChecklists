@@ -152,6 +152,24 @@ class InboxSectionsTest {
         assertEquals(listOf(InboxSectionKind.OVERDUE, InboxSectionKind.TODAY), sections.map { it.header })
     }
 
+    /** A done task keeps its date for an untick, but it is neither overdue nor due today. */
+    @Test
+    fun aDoneTaskIsNeverFiledByItsDate() {
+        val done = listOf(NOW - 1.hours, NOW + 1.hours).map { at ->
+            InboxTask(item = ChecklistFillItem(text = "done", checked = true).withReminderAt(at))
+        }
+
+        val sections = sectionInboxTasks(
+            tasks = done + dueAt("overdue", NOW - 1.hours),
+            groupByDate = true,
+            nowMillis = NOW,
+            timeZone = ZONE,
+        )
+
+        assertEquals(listOf(InboxSectionKind.OVERDUE, InboxSectionKind.ANYTIME), sections.map { it.header })
+        assertEquals(done, sections.last().tasks)
+    }
+
     /**
      * A repeat rule outranks a one-shot timestamp, exactly as `resolveDueLabel` does.
      *

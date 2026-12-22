@@ -20,11 +20,14 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.tree.ChecklistTree
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -368,7 +371,7 @@ class ChecklistDetailViewModel(
                 // simply read hasReminder = false until a reminder is set (the row is created lazily).
                 val hasReminder = fillItems
                     .firstOrNull { it.templateItemId == child.id }
-                    ?.hasActiveReminder == true
+                    ?.isReminderActive(currentTimeMillis()) == true
                 val model = FolderUiModel(
                     id = child.id,
                     name = child.text,
@@ -1020,10 +1023,7 @@ class ChecklistDetailViewModel(
             updateContentState { it.copy(checklist = updatedChecklist) }
 
             viewModelScope.launch {
-                if (itemToDelete.hasActiveReminder) {
-                    reminderScheduler.cancelItemReminder(checklistId, state.defaultFill.id, itemId)
-                    reminderScheduler.cancelItemRepeat(checklistId, state.defaultFill.id, itemId)
-                }
+                reminderScheduler.cancelItemAlarms(checklistId, state.defaultFill.id, itemToDelete)
                 repository.updateFill(updatedFill)
                 repository.updateChecklistTemplate(updatedChecklist)
                 analyticsTracker.event(AnalyticsEvents.Item.AUTO_DELETED, mapOf(
@@ -1033,28 +1033,16 @@ class ChecklistDetailViewModel(
             return
         }
 
-        val targetItem = state.defaultFill.items.firstOrNull { it.id == itemId }
-
         val updatedItems = state.defaultFill.items.map { item ->
             if (item.id == itemId) {
-                val base = item.withChecked(checked, currentTimeMillis())
-                // Cancel item-level alarm when checking an item that has an active reminder
-                if (checked && item.hasActiveReminder) base.withReminderCleared() else base
+                // Alarms follow the tick; the reminder fields stay on the item (applyItemCheck).
+                reminderScheduler.applyItemCheck(checklistId, state.defaultFill.id, item, checked, currentTimeMillis())
             } else {
                 item
             }
         }
 
         val updatedFill = state.defaultFill.copy(items = updatedItems)
-
-        // Cancel the scheduled alarms when checking an item with active reminder
-        if (checked && targetItem != null && targetItem.hasActiveReminder) {
-            val fillId = state.defaultFill.id
-            viewModelScope.launch {
-                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
-            }
-        }
 
         val eventName = if (checked) AnalyticsEvents.Item.CHECKED else AnalyticsEvents.Item.UNCHECKED
         val totalItems = updatedItems.size
@@ -3104,8 +3092,8 @@ class ChecklistDetailViewModel(
             // Close item details sheet before opening reminder sheet (Approach A)
             updateContentState { it.copy(itemDetailsSheetFor = null) }
 
-            // Free-tier gate: only for new reminders (item doesn't already have one)
-            val isAtLimit = !isPremium && !item.hasActiveReminder &&
+            // Free-tier gate: only for new reminders (item has none that can still ring)
+            val isAtLimit = !isPremium && !item.isReminderActive(currentTimeMillis()) &&
                     repository.countActiveReminders() >= 1
 
             if (isAtLimit) {
