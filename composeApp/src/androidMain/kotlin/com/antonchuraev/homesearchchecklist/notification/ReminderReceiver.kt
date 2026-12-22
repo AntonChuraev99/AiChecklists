@@ -25,7 +25,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.compu
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.shouldNotifyOneShot
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
-import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -209,9 +209,6 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (updatedItem != item) {
                     val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
                     repository.updateFillLocalOnlyFromAlarm(fill.copy(items = updatedItems))
-                } else {
-                    // No write, so the launcher widgets would not learn that the time has come.
-                    DeskWidgetSync.reminderFired()
                 }
 
                 if (koin.shouldPostReminder("item one-shot", checklistId)) {
@@ -226,6 +223,8 @@ class ReminderReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing item one-shot reminder", e)
             } finally {
+                // After the notification, which must not wait for it, and also when that has failed.
+                DeskWidgetAlarm.reminderFired(context)
                 pendingResult.finish()
             }
         }
@@ -275,6 +274,8 @@ class ReminderReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 Log.e(TAG, "Error processing item repeat reminder", e)
             } finally {
+                // After the notification, which must not wait for it, and also when that has failed.
+                DeskWidgetAlarm.reminderFired(context)
                 pendingResult.finish()
             }
         }

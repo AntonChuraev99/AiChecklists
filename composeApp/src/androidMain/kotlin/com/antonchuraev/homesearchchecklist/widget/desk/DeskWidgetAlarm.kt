@@ -25,6 +25,8 @@ import org.koin.core.context.GlobalContext
  * - every 15 minutes, while a widget of [TIMED] is placed: the sun of "Today" moves, "Next reminder" turns to missed;
  * - after midnight, while a widget of [DATED] is placed: "today" is another day now.
  *
+ * A reminder's own alarm, which is exact and does wake the phone, redraws the former too: see [reminderFired].
+ *
  * While the latter are placed, [DeskWidgetClockChangeReceiver] hears of a clock or a time zone set by hand.
  *
  * All of this starts the app's process, as the system's update does, and builds WorkManager with it (Glance's session):
@@ -68,6 +70,25 @@ object DeskWidgetAlarm {
         }.logDeskFailure(GlobalContext.getOrNull()?.getOrNull<AppLogger>(), "widget alarm sync failed")
     }
 
+    /**
+     * An item's reminder has rung: "Next reminder" says so at once. Its countdown would run on below zero, and nothing
+     * else tells the widget: a one-shot writes nothing, and [DeskWidgetSync] is not started in a process an alarm woke.
+     */
+    suspend fun reminderFired(context: Context) = redraw(context.applicationContext, TIMED)
+
+    /** Draws the placed widgets of [kinds] anew; without any of them it does nothing. */
+    internal suspend fun redraw(context: Context, kinds: List<DeskTileKind>) {
+        runCatching {
+            val placed = placed(context, kinds)
+            if (placed.isEmpty()) return
+            val manager = GlanceAppWidgetManager(context)
+            updateDeskWidgets(context, *placed.map { manager.getGlanceIdBy(it) }.toTypedArray())
+        }.onFailure { e ->
+            if (e is CancellationException) throw e
+            GlobalContext.getOrNull()?.getOrNull<AppLogger>()?.error(DeskGlanceWidget.TAG, "timed widget update failed: ${e.message}", e)
+        }
+    }
+
     private fun fire(context: Context, action: String?): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
@@ -98,15 +119,10 @@ private fun BroadcastReceiver.redraw(context: Context, kinds: List<DeskTileKind>
     val appContext = context.applicationContext
     // The next midnight, or none if the last widget is gone and nobody told us.
     DeskWidgetAlarm.sync(appContext, DeskWidgetMoment.clock())
-    val placed = DeskWidgetAlarm.placed(appContext, kinds)
-    if (placed.isEmpty()) return
-    val logger = GlobalContext.getOrNull()?.getOrNull<AppLogger>()
+    if (DeskWidgetAlarm.placed(appContext, kinds).isEmpty()) return
     val async = goAsync()
     redrawScope.launch {
-        runCatching {
-            val manager = GlanceAppWidgetManager(appContext)
-            updateDeskWidgets(appContext, *placed.map { manager.getGlanceIdBy(it) }.toTypedArray())
-        }.onFailure { e -> if (e !is CancellationException) logger?.error(DeskGlanceWidget.TAG, "timed widget update failed: ${e.message}", e) }
+        DeskWidgetAlarm.redraw(appContext, kinds)
         async.finish()
     }
 }

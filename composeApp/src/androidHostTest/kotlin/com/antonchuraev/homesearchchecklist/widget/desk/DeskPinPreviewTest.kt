@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
@@ -21,6 +22,7 @@ import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
@@ -136,6 +138,20 @@ class DeskPinPreviewTest {
             }
         }
         assertEquals("", problems.joinToString("\n"))
+    }
+
+    /** The dialog's picture has the sky of its hour, too. */
+    @Test
+    fun theDialogsSkyFollowsTheHour() = runBlocking {
+        var at = now
+        val pinner = AndroidDeskWidgetPinner(context, WidgetStateManager(context), Logger, clock = { at })
+        val shown = listOf(12, 19, 23).map { hour ->
+            requests.clear()
+            at = java.time.LocalDate.of(2026, 12, 22).atTime(hour, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            pinner.requestPin(DeskExportSpec(DeskTileKind.Today, DeskTileKind.Today.defaultSize, DeskTileBinding.None, sourceTileId = null))
+            assertNotNull(requests.single()?.preview()).inflate(270, 180).picture().getPixel(270, 6)
+        }
+        assertEquals(listOf(AppTilePalette.Blue, AppTilePalette.BlueEvening, AppTilePalette.BlueNight).map { it.ground.toArgb() }, shown)
     }
 
     private suspend fun placedWidget(kind: DeskTileKind, binding: DeskTileBinding, step: DpSize): RemoteViews {

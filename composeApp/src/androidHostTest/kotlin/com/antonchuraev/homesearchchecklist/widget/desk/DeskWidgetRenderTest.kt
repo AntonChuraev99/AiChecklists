@@ -27,6 +27,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
@@ -44,7 +45,7 @@ import kotlin.test.assertEquals
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeskWidgetRenderTest(private val case: Case, private val lang: String, private val fontScale: Float) {
 
-    enum class Case(val kind: DeskTileKind, val target: DeskWidgetTarget?, val data: DeskWidgetData?) {
+    enum class Case(val kind: DeskTileKind, val target: DeskWidgetTarget?, val data: DeskWidgetData?, val now: Long = NOW) {
         Today(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(tasks)),
         TodayOverdue(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(tasks + late)),
         TodayOnlyOverdue(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(late)),
@@ -77,6 +78,19 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         Loading(DeskTileKind.Today, null, null),
         Removed(DeskTileKind.Checklist, DeskWidgetTarget.Removed("gone"), DeskWidgetData.Static),
         Choose(DeskTileKind.Checklist, DeskWidgetTarget.NeedsChoice, DeskWidgetData.Static),
+
+        // The sky by the hour, and the day that is over early.
+        TodayClosed(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(doneAt(15, 20)), at(15, 30)),
+        TodayEvening(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(tasks.map { if (it.dueAtMillis!! < at(18, 0)) it.copy(item = it.item.withChecked(true, at(17, 10))) else it }), at(18, 5)),
+        TodayTomorrow(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(doneAt(17, 0) + morrow), at(20, 5)),
+        TodayClosedLate(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(doneAt(17, 0)), at(21, 0)),
+        TodayNight(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(tasks.take(3).map { it.copy(item = it.item.withChecked(true, at(17, 0))) } + task("Take out the trash", 23, "Home", 30) + morrow), at(22, 35)),
+        TodayNightLate(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(tasks + late + morrow), at(23, 10)),
+        TodaySmallHours(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(emptyList()), at(1, 0)),
+        TodaySevenStars(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(morrow.map { task(it.item.text, ((it.dueAtMillis!! - DAY_START) / HOUR).toInt() - 24, it.listTitle) } + (1..4).map { task("Pack box $it", 11 + it, "Move") }), at(4, 0)),
+        ReminderHour(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task("Call the dentist", 14, "Health", 30))), at(14, 30) - HOUR + 1_000L),
+        ReminderLast(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task("Call the dentist", 14, "Health", 30))), at(14, 30) - 41_000L),
+        ReminderLongHour(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 18, LONG_LIST))), at(17, 20)),
     }
 
     @Test
@@ -92,7 +106,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             problems += view.problems(view).map { "${w}x$h (step $step): $it" }
             val whole = view.texts()
             MUST_SHOW[case]?.filterKeys { it == w to h }?.values?.forEach { texts ->
-                (texts - whole.toSet()).forEach { problems += "${w}x$h (step $step): '$it' is missing or cut" }
+                (texts.map { if (it == DONE_TODAY) context.getString(R.string.desk_widget_done_today, 4) else it } - whole.toSet()).forEach { problems += "${w}x$h (step $step): '$it' is missing or cut" }
             }
             val spoken = view.descriptions()
             if (case == Case.ChecklistOverdue && h >= 110 && context.getString(R.string.desk_widget_yesterday) !in whole) {
@@ -130,12 +144,13 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         Locale.setDefault(Locale.forLanguageTag(lang))
         RuntimeEnvironment.setQualifiers("$lang-w411dp-h891dp-xhdpi")
         RuntimeEnvironment.setFontScale(fontScale)
+        liveAt(case.now)
         return ApplicationProvider.getApplicationContext()
     }
 
     private suspend fun inflate(context: Context, step: DpSize, w: Int, h: Int, exact: Boolean): View {
         val cells = if (exact) listOf(DpSize(w.dp, h.dp)) else emptyList()
-        val views = GlanceRemoteViews().compose(context, step) { DeskWidgetContent(case.kind, case.target, case.data, NOW, cells) }.remoteViews
+        val views = GlanceRemoteViews().compose(context, step) { DeskWidgetContent(case.kind, case.target, case.data, case.now, cells) }.remoteViews
         val density = context.resources.displayMetrics.density
         val parent = FrameLayout(context)
         parent.addView(views.apply(context, parent), ViewGroup.LayoutParams(-1, -1))
@@ -194,6 +209,8 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
 
     companion object {
         private const val HOUR = 3_600_000L
+        /** In the language of the run. */
+        private const val DONE_TODAY = "done today"
         private const val LONG_TASK = "Позвонить в авиакомпанию насчёт багажа"
         private const val LONG_LIST = "Новогодняя поездка в Санкт-Петербург"
 
@@ -222,6 +239,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             Case.ChecklistDone to listOf(126 to 180, 198 to 180, 270 to 180).associateWith { listOf("Done 0", "Done 1") },
             Case.TodayOnlyOverdue to mapOf((270 to 180) to listOf("Renew passport", "Pay the electricity bill")),
             Case.TodayOverdue to mapOf((270 to 180) to listOf("Renew passport", "Pay the electricity bill")),
+            Case.TodayClosed to listOf(126 to 81, 164 to 86, 164 to 180, 164 to 274, 341 to 86, 341 to 180).associateWith { listOf(DONE_TODAY) },
             Case.ReminderMissed to listOf(198 to 81, 270 to 81).associateWith { listOf("Call the dentist") },
         ) }
 
@@ -231,10 +249,14 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             listTitle = list,
         )
 
+        private fun at(hour: Int, minute: Int) = DAY_START + hour * HOUR + minute * 60_000L
+
         private val tasks = listOf(
             task("Call the dentist", 14, "Health", 30), task("Submit lab report", 16, "Biology", 40),
             task("Pick up dry cleaning", 18, "Errands", 20), task("Water the plants", 20, "Home"),
         )
+        private fun doneAt(hour: Int, minute: Int) = tasks.mapIndexed { i, it -> it.copy(item = it.item.withChecked(true, at(hour, minute) - i * 2 * HOUR)) }
+        private val morrow = listOf(task("Send the invoice", 24 + 15, "Work"), task("Gym", 24 + 19, "Health"), task("Buy bread", 24 + 9, "Home"))
         private val late = listOf(task("Pay the electricity bill", -20, "Home"), task("Renew passport", -44, "Trip"))
         private val week = listOf(
             task("Send the invoice", 24 + 15, "Work"), task("Gym", 24 + 19, "Health"), task("Dinner with Ann", 48 + 19, "Home"),
@@ -251,6 +273,12 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             fillId = 9L,
             items = List(total) { i -> ChecklistFillItem(text = if (i < done) "Done $i" else names[(i - done) % names.size], checked = i < done) },
         )
+
+        /** The countdown runs by the real clock, and only with exact alarms allowed. */
+        fun liveAt(now: Long) {
+            DeskWidgetMoment.clock = { now }
+            ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        }
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")

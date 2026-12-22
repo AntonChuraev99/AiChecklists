@@ -57,7 +57,7 @@ class DeskWidgetResizeTest {
     private class Widget(private val case: DeskWidgetRenderTest.Case) : GlanceAppWidget() {
         override val sizeMode = SizeMode.Responsive(DESK_WIDGET_SIZES)
         override suspend fun provideGlance(context: Context, id: GlanceId) =
-            provideContent { DeskWidgetContent(case.kind, case.target, case.data, DeskWidgetRenderTest.NOW) }
+            provideContent { DeskWidgetContent(case.kind, case.target, case.data, case.now) }
     }
 
     @Test

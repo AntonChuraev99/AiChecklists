@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Looper
 import android.util.SizeF
@@ -15,6 +17,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -26,11 +30,15 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import kotlinx.coroutines.CoroutineScope
@@ -51,12 +59,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowAppWidgetManager
 import java.lang.reflect.Proxy
 import java.time.Duration
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Widgets redrawn on another day show that day, though the Glance sessions that drew them yesterday still live. */
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +103,7 @@ class DeskWidgetNewDayTest {
                     single { WidgetRepository(checklistDao, fillDao, noReminders) }
                     single { WidgetStateManager(context) }
                     single<AppLogger> { Logger }
+                    single { checklists }
                     single<LanguageRepository> { English }
                 },
             )
@@ -102,6 +113,10 @@ class DeskWidgetNewDayTest {
         }
         context.registerReceiver(DeskWidgetAlarmReceiver(), IntentFilter(DeskWidgetAlarm.ACTION_NEW_DAY), Context.RECEIVER_NOT_EXPORTED)
         context.registerReceiver(DeskWidgetClockChangeReceiver(), IntentFilter(Intent.ACTION_TIMEZONE_CHANGED).apply { addAction(Intent.ACTION_TIME_CHANGED) }, Context.RECEIVER_NOT_EXPORTED)
+        // The quarter's alarm has no action of its own.
+        context.registerReceiver(DeskWidgetAlarmReceiver(), IntentFilter(QUARTER), Context.RECEIVER_NOT_EXPORTED)
+        context.registerReceiver(ReminderReceiver(), IntentFilter(ReminderReceiver.ACTION_ITEM_REMINDER_FIRE), Context.RECEIVER_NOT_EXPORTED)
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
         // A list's widget knows its list from its recipe.
         CoroutineScope(Dispatchers.Default).launch {
             val placed = ids.mapValues { GlanceAppWidgetManager(context).getGlanceIdBy(it.value) }
@@ -130,6 +145,13 @@ class DeskWidgetNewDayTest {
         context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
         waitFor(*THE_DAY)
 
+        theDayAsItGoes()
+
+        // The user sets the clock back.
+        now = at(1, 8)
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        waitFor(*THE_DAY)
+
         // Eight in the morning in London is ten in the evening on Kiritimati, and the reminder rings there tomorrow.
         now += 1_000L
         TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"))
@@ -150,6 +172,61 @@ class DeskWidgetNewDayTest {
         waitFor(DeskTileKind.WeekAhead to "Book a hotel")
     }
 
+    /** The quarter's alarm turns the sky and starts the countdown; the reminder's own alarm ends it on the second. */
+    private fun theDayAsItGoes() {
+        now = at(1, 17) + 45 * 60_000L
+        context.sendBroadcast(Intent(QUARTER))
+        waitUntil(DeskTileKind.NextReminder) { texts -> texts.any { it.startsWith("in 1") } }
+        waitForGround(AppTilePalette.Blue.ground)
+
+        now = at(1, 18) + 20L
+        context.sendBroadcast(
+            Intent(ReminderReceiver.ACTION_ITEM_REMINDER_FIRE)
+                .putExtra(ReminderReceiver.EXTRA_CHECKLIST_ID, 1L)
+                .putExtra(ReminderReceiver.EXTRA_FILL_ID, 11L)
+                .putExtra(ReminderReceiver.EXTRA_ITEM_ID, fill.items.single().id),
+        )
+        waitUntil(DeskTileKind.NextReminder) { texts -> "Missed" in texts && texts.none { it.startsWith("in ") } }
+        waitForGround(AppTilePalette.BlueEvening.ground)
+
+        now = at(1, 22)
+        context.sendBroadcast(Intent(QUARTER))
+        waitForGround(AppTilePalette.BlueNight.ground)
+
+        now = at(2, 7)
+        context.sendBroadcast(Intent(QUARTER))
+        waitForGround(AppTilePalette.Blue.ground)
+    }
+
+    private fun waitUntil(kind: DeskTileKind, shown: (List<String>) -> Boolean) {
+        var texts = emptyList<String>()
+        waitWhile { texts = sent[ids[kind]]?.texts().orEmpty(); !shown(texts) }
+        assertTrue(shown(texts), "$kind: $texts")
+    }
+
+    private fun waitForGround(ground: Color) {
+        var shown = 0
+        waitWhile { shown = sent.getValue(ids.getValue(DeskTileKind.Today)).ground(); shown != ground.toArgb() }
+        assertEquals(Integer.toHexString(ground.toArgb()), Integer.toHexString(shown))
+    }
+
+    private fun waitWhile(waiting: () -> Boolean) {
+        val until = System.nanoTime() + 15_000_000_000L
+        while (System.nanoTime() < until) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+            if (!waiting()) return
+            Thread.sleep(100)
+        }
+    }
+
+    /** The colour of the tile's field, in the middle of its upper edge. */
+    private fun RemoteViews.ground(): Int {
+        val view = shown()
+        view.measure(View.MeasureSpec.makeMeasureSpec(540, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, 540, 360)
+        return Bitmap.createBitmap(540, 360, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }.getPixel(270, 6)
+    }
+
     /** The sessions run on the main thread, which is this one. */
     private fun waitFor(vararg expected: Pair<DeskTileKind, String>) {
         val until = System.nanoTime() + 15_000_000_000L
@@ -164,9 +241,11 @@ class DeskWidgetNewDayTest {
     }
 
     /** As a launcher shows it on two rows of four columns. */
-    private fun RemoteViews.texts(): List<String> {
+    private fun RemoteViews.texts(): List<String> = shown().texts()
+
+    private fun RemoteViews.shown(): View {
         val apply = RemoteViews::class.java.methods.first { it.name == "apply" && it.parameterTypes.lastOrNull() == SizeF::class.java && it.parameterCount == 4 }
-        return (apply.invoke(this, context, FrameLayout(context), null, SizeF(270f, 180f)) as View).texts()
+        return (apply.invoke(this, context, FrameLayout(context), null, SizeF(270f, 180f)) as View)
     }
 
     private fun View.texts(): List<String> = when (this) {
@@ -216,6 +295,14 @@ class DeskWidgetNewDayTest {
             }
         }
         val fillDao = dao<ChecklistFillDao> { if (it == "observeAllDefaultFills") flowOf(listOf(fill)) else flowOf(fill) }
+        val checklists = dao<ChecklistRepository> {
+            when (it) {
+                "getFillById" -> ChecklistFill(id = 11L, checklistId = 1L, name = "Trip", items = fill.items, createdAt = 0L, isDefault = true)
+                "getChecklistById" -> null
+                else -> error("ChecklistRepository.$it")
+            }
+        }
+        const val QUARTER = "quarter"
         val noReminders = dao<ChecklistReminderScheduler> { error("ChecklistReminderScheduler.$it") }
 
         inline fun <reified T : Any> dao(crossinline answer: (String) -> Any?): T =

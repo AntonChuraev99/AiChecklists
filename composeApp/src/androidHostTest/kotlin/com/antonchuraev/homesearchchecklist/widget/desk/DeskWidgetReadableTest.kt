@@ -39,9 +39,9 @@ import kotlin.test.assertTrue
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeskWidgetReadableTest(private val lang: String, private val fontScale: Float) {
 
-    private class Sample(val name: String, val kind: DeskTileKind, val target: DeskWidgetTarget?, val data: DeskWidgetData?)
+    private class Sample(val name: String, val kind: DeskTileKind, val target: DeskWidgetTarget?, val data: DeskWidgetData?, val now: Long = DeskWidgetRenderTest.NOW)
 
-    private val samples = DeskWidgetRenderTest.Case.entries.map { Sample(it.name, it.kind, it.target, it.data) } + listOf(
+    private val samples = DeskWidgetRenderTest.Case.entries.map { Sample(it.name, it.kind, it.target, it.data, it.now) } + listOf(
         projects("Projects30", 5, open = 30),
         projects("Projects345", 24, open = 345),
         projects("ProjectsDone12", 12, open = 0),
@@ -235,11 +235,11 @@ class DeskWidgetReadableTest(private val lang: String, private val fontScale: Fl
     private fun step(w: Int, h: Int): DpSize = DESK_WIDGET_SIZES.filter { it.width.value <= w && it.height.value <= h }.maxBy { it.width.value * it.height.value }
 
     private suspend fun compose(context: Context, sample: Sample, step: DpSize): RemoteViews =
-        GlanceRemoteViews().compose(context, step) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW) }.remoteViews
+        GlanceRemoteViews().also { DeskWidgetRenderTest.liveAt(sample.now) }.compose(context, step) { DeskWidgetContent(sample.kind, sample.target, sample.data, sample.now) }.remoteViews
 
     /** Composed for the very cell, as from Android 12. */
     private suspend fun composeFor(context: Context, sample: Sample, w: Int, h: Int): RemoteViews =
-        GlanceRemoteViews().compose(context, step(w, h)) { DeskWidgetContent(sample.kind, sample.target, sample.data, DeskWidgetRenderTest.NOW, listOf(DpSize(w.dp, h.dp))) }.remoteViews
+        GlanceRemoteViews().also { DeskWidgetRenderTest.liveAt(sample.now) }.compose(context, step(w, h)) { DeskWidgetContent(sample.kind, sample.target, sample.data, sample.now, listOf(DpSize(w.dp, h.dp))) }.remoteViews
 
     private fun RemoteViews.inflate(context: Context, w: Int, h: Int): View {
         val parent = FrameLayout(context)

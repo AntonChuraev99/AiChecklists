@@ -73,6 +73,15 @@
     <string name="desk_widget_pdf">PDF</string>
     <string name="desk_widget_link">Ссылка</string>
     <string name="desk_widget_mark_done">Отметить «%1$s» выполненным</string>
+    <string name="desk_widget_in_time">через %1$s</string>
+    <string name="desk_widget_due_at">Назначено на %1$s</string>
+    <string name="desk_widget_done_today">%1$d за сегодня</string>
+    <plurals name="desk_widget_things_tomorrow">
+        <item quantity="one">%1$d дело на завтра</item>
+        <item quantity="few">%1$d дела на завтра</item>
+        <item quantity="many">%1$d дел на завтра</item>
+        <item quantity="other">%1$d дела на завтра</item>
+    </plurals>
     <plurals name="desk_widget_things">
         <item quantity="one">%1$d дело</item>
         <item quantity="few">%1$d дела</item>

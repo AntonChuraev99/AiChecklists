@@ -121,7 +121,7 @@ class DeskWidgetCellTest {
         Locale.setDefault(Locale.forLanguageTag("ru"))
         RuntimeEnvironment.setFontScale(fontScale)
         return GlanceRemoteViews().compose(ApplicationProvider.getApplicationContext(), step) {
-            DeskWidgetContent(case.kind, case.target, case.data, DeskWidgetRenderTest.NOW, cells)
+            DeskWidgetContent(case.kind, case.target, case.data, case.now, cells)
         }.remoteViews
     }
 

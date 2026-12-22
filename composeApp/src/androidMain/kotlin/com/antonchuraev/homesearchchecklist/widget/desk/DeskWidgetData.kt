@@ -50,10 +50,10 @@ fun WidgetRepository.observeDeskWidgetData(kind: DeskTileKind, target: DeskWidge
 
 /** What the Today launcher widget says when nothing is pending on its day. */
 enum class DeskTodayEmpty {
-    /** Something was due today and all of it is done. */
+    /** Something was due today, or done today, and nothing is left. */
     AllClear,
 
-    /** Nothing was due today. */
+    /** Nothing was due today, nothing was done. */
     FreeDay,
 }
 
@@ -77,6 +77,8 @@ enum class DeskTodayEmpty {
  *   oldest first, as on Home, and while there are any the hero day is Today.
  * @property overdueRowCount how many of the leading [rows] are overdue.
  * @property dayMarks the day arc's dots, the Home tile's own ([DeskTodaySummary.dayMarks]).
+ * @property tomorrowMarks tomorrow's open things whichever day is shown: the night's stars.
+ * @property doneToday what was ticked today, whenever it was due: the arc's done dots, "5 done today".
  */
 data class DeskTodayWidgetModel(
     val heroDay: DeskHeroDay,
@@ -91,7 +93,12 @@ data class DeskTodayWidgetModel(
     val overdueCount: Int = 0,
     val overdueRowCount: Int = 0,
     val dayMarks: List<DeskDayMark> = emptyList(),
-)
+    val tomorrowMarks: List<DeskDayMark> = emptyList(),
+    val doneToday: Int = 0,
+) {
+    /** Today is over early: something was ticked and nothing is left. The Home tile's own rule. */
+    val closed: Boolean get() = empty != null && heroDay == DeskHeroDay.Today && doneToday > 0
+}
 
 /**
  * @param rowCapacity how many 48dp rows fit under the header; 0 = a one-line widget (the 40dp-tall
@@ -130,12 +137,14 @@ fun deskTodayWidgetModel(
         showOverflowRow = overflow > 0 && capacity >= 2,
         empty = when {
             pending.isNotEmpty() -> null
-            due.total > 0 -> DeskTodayEmpty.AllClear
+            due.total > 0 || whole.done > 0 -> DeskTodayEmpty.AllClear
             else -> DeskTodayEmpty.FreeDay
         },
         overdueCount = whole.overdueCount,
         overdueRowCount = minOf(whole.overdueRowCount, shown.size),
         dayMarks = whole.dayMarks,
+        tomorrowMarks = whole.tomorrowMarks,
+        doneToday = whole.done,
     )
 }
 

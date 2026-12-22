@@ -41,7 +41,7 @@ class DeskWidgetApplyTest(private val fontScale: Float) {
         val problems = mutableListOf<String>()
         DeskWidgetRenderTest.Case.entries.forEach { case ->
             DESK_WIDGET_SIZES.forEach { size ->
-                val views = GlanceRemoteViews().compose(context, size) { DeskWidgetContent(case.kind, case.target, case.data, DeskWidgetRenderTest.NOW) }.remoteViews
+                val views = GlanceRemoteViews().compose(context, size) { DeskWidgetContent(case.kind, case.target, case.data, case.now) }.remoteViews
                 runCatching { views.apply(context, FrameLayout(context)) }
                     .onSuccess { if (it.shown() == 0) problems += "$case $size: nothing is shown" }
                     .onFailure { problems += "$case $size: ${generateSequence(it) { e -> e.cause }.last()}" }

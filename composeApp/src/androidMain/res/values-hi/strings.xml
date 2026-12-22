@@ -73,6 +73,13 @@
     <string name="desk_widget_pdf">PDF</string>
     <string name="desk_widget_link">लिंक</string>
     <string name="desk_widget_mark_done">%1$s को पूरा मार्क करें</string>
+    <string name="desk_widget_in_time">%1$s में</string>
+    <string name="desk_widget_due_at">समय %1$s</string>
+    <string name="desk_widget_done_today">आज %1$d पूरे</string>
+    <plurals name="desk_widget_things_tomorrow">
+        <item quantity="one">कल %1$d काम</item>
+        <item quantity="other">कल %1$d काम</item>
+    </plurals>
     <plurals name="desk_widget_things">
         <item quantity="one">%1$d काम</item>
         <item quantity="other">%1$d काम</item>

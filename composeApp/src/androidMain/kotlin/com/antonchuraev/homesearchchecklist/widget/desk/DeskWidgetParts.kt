@@ -95,6 +95,9 @@ internal class DeskWidgetFrame(
     private fun capped(maxSp: Float): Float =
         generateSequence(maxSp) { it - 0.25f }.first { it <= MIN_READABLE_SP || dpOf(it) <= maxSp * fontScale.coerceAtMost(PHRASE_FONT_SCALE_MAX) + 0.01f }.coerceAtLeast(MIN_READABLE_SP)
 
+    /** What [sp] comes to at the font setting. */
+    fun dp(sp: Float): Float = dpOf(sp)
+
     /** How much [sp] grows with the font setting. */
     private fun growth(sp: Float): Float = dpOf(sp) / sp
 
@@ -321,7 +324,7 @@ internal fun Label(
     AndroidRemoteViews(views, GlanceModifier.wrapContentSize().then(modifier))
 }
 
-private fun spToDp(context: Context, sp: Float): Float =
+internal fun spToDp(context: Context, sp: Float): Float =
     context.resources.displayMetrics.let { TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, it) / it.density }
 
 /**
@@ -368,7 +371,7 @@ internal fun PhraseAndChip(frame: DeskWidgetFrame, phrase: String, chip: String?
     }
 }
 
-/** A drawn thing. Its meaning is in the texts beside it, so TalkBack skips it. */
+/** A drawn thing. Its meaning is in the texts beside it, so TalkBack skips it, unless it has something of its own to say: [description]. */
 @Composable
 internal fun Drawn(
     widthDp: Float,
@@ -376,11 +379,12 @@ internal fun Drawn(
     key: Any?,
     modifier: GlanceModifier = GlanceModifier,
     contentScale: ContentScale = ContentScale.Fit,
+    description: String? = null,
     block: DrawScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val bitmap: Bitmap = remember(widthDp, heightDp, key) { deskBitmap(context, widthDp, heightDp, block) }
-    Image(ImageProvider(bitmap), contentDescription = null, modifier = modifier, contentScale = contentScale)
+    Image(ImageProvider(bitmap), contentDescription = description, modifier = modifier, contentScale = contentScale)
 }
 
 /**

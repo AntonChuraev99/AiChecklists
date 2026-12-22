@@ -78,6 +78,13 @@
     <string name="desk_widget_pdf">PDF</string>
     <string name="desk_widget_link">Link</string>
     <string name="desk_widget_mark_done">Mark %1$s done</string>
+    <string name="desk_widget_in_time">in %1$s</string>
+    <string name="desk_widget_due_at">Due at %1$s</string>
+    <string name="desk_widget_done_today">%1$d done today</string>
+    <plurals name="desk_widget_things_tomorrow">
+        <item quantity="one">%1$d thing tomorrow</item>
+        <item quantity="other">%1$d things tomorrow</item>
+    </plurals>
     <plurals name="desk_widget_things">
         <item quantity="one">%1$d thing</item>
         <item quantity="other">%1$d things</item>

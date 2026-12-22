@@ -38,7 +38,7 @@ class DeskWidgetWeightTest {
             var bitmaps = 0L
             var parcel = 0L
             DESK_WIDGET_SIZES.forEach { size ->
-                val views = GlanceRemoteViews().compose(context, size) { DeskWidgetContent(case.kind, case.target, case.data, DeskWidgetRenderTest.NOW) }.remoteViews
+                val views = GlanceRemoteViews().compose(context, size) { DeskWidgetContent(case.kind, case.target, case.data, case.now) }.remoteViews
                 val bytes = views.bitmapBytes()
                 bitmaps += bytes
                 parcel += (views.parcelBytes() - bytes).coerceAtLeast(0)
@@ -50,7 +50,7 @@ class DeskWidgetWeightTest {
     }
 
     private val heaviest = listOf(
-        DeskWidgetRenderTest.Case.Today, DeskWidgetRenderTest.Case.TodayClear, DeskWidgetRenderTest.Case.Reminder,
+        DeskWidgetRenderTest.Case.Today, DeskWidgetRenderTest.Case.TodayClear, DeskWidgetRenderTest.Case.TodaySevenStars, DeskWidgetRenderTest.Case.Reminder,
         DeskWidgetRenderTest.Case.Week, DeskWidgetRenderTest.Case.WeekFree, DeskWidgetRenderTest.Case.Projects, DeskWidgetRenderTest.Case.Capture,
         DeskWidgetRenderTest.Case.Checklist, DeskWidgetRenderTest.Case.Progress, DeskWidgetRenderTest.Case.ProgressDone,
     ).also { cases -> require(cases.map { it.kind }.toSet() == DeskTileKind.entries.toSet()) { "every kind is weighed" } }

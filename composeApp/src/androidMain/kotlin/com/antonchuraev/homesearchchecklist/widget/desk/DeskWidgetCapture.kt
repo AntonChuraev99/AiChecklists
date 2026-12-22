@@ -228,7 +228,7 @@ private fun Thing(
     draw: DrawScope.() -> Unit,
 ) {
     Box(modifier = GlanceModifier.width(widthDp.dp).height(heightDp.dp).clickable(thing.open), contentAlignment = Alignment.BottomCenter) {
-        Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, draw)
+        Drawn(widthDp, heightDp, stripDp, GlanceModifier.fillMaxSize(), ContentScale.FillBounds, block = draw)
         Box(modifier = GlanceModifier.fillMaxWidth().height(stripDp.dp), contentAlignment = Alignment.Center) {
             ThingLabel(frame, thing, widthDp - THING_SIDES_DP)
         }

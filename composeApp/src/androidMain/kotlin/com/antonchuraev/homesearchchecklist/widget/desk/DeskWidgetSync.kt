@@ -11,9 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Started once per process from the first foreground (`MainActivity`), never from a background wake:
  * a widget refresh builds WorkManager (see `GistiAndroidApplication.workManagerConfiguration`), which
  * a process woken for an alarm must not do for nothing. Ticks made ON the launcher refresh widgets
- * themselves (`ToggleItemActivity`).
+ * themselves (`ToggleItemActivity`), and so does a reminder that rings ([DeskWidgetAlarm.reminderFired]).
  */
 object DeskWidgetSync {
 
@@ -41,18 +39,6 @@ object DeskWidgetSync {
 
     /** How long a burst of writes (a sync pull, a multi-item edit) is let settle before one refresh. */
     private const val SETTLE_MILLIS = 1_500L
-
-    /** No replay on purpose: a reminder that rang before [start] must not refresh anything. */
-    private val firedReminders = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
-    /**
-     * An item's one-shot reminder rang. That writes nothing (the task keeps its date), so the task flow
-     * stays silent, while "Next reminder" has to say that it was missed. Does nothing unless [start] ran in this process:
-     * an alarm never starts the sync.
-     */
-    fun reminderFired() {
-        firedReminders.tryEmit(Unit)
-    }
 
     @OptIn(FlowPreview::class)
     fun start(context: Context, repository: WidgetRepository, languages: Flow<AppLanguage>, logger: AppLogger?) {
@@ -66,7 +52,6 @@ object DeskWidgetSync {
             language.map { it.hashCode() },
             repository.observeDeskTasks().map { it.hashCode() }.distinctUntilChanged().drop(1),
             repository.observeProjectSummaries().map { it.hashCode() }.distinctUntilChanged().drop(1),
-            firedReminders,
         )
             .debounce(SETTLE_MILLIS)
             .onEach {

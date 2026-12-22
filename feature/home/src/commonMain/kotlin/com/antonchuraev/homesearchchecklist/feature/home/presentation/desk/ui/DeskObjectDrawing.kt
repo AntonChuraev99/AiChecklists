@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskMarkState
 import kotlin.math.PI
 import kotlin.math.abs
@@ -45,13 +44,6 @@ private const val ArcTo = 22f
 
 /** Hours from the start of the path within which nothing is behind the sun yet. */
 private const val SunUp = 0.2f
-private const val SunRising = ArcFrom + SunUp
-
-/**
- * Where the sun rests: just up while the arc shows tomorrow, which has not begun; `null` = it stands at the hour,
- * whatever is left today. Only for the launcher widget until it draws [drawDeskNightArc] for tomorrow, as the tile does.
- */
-fun deskSunRestAt(day: DeskHeroDay): Float? = if (day == DeskHeroDay.Tomorrow) SunRising else null
 
 /**
  * The nearest task ahead: the earliest open mark at or after [nowMillis], whichever tile shows its row;
@@ -89,7 +81,6 @@ private class SkyPath(scope: DrawScope, small: Boolean, private val from: Float,
  * nearest of them, a filled dot a done task, a coral ring an overdue one.
  *
  * @param dayStartMillis local midnight of the day drawn.
- * @param restAt an hour the sun rests at instead of now ([deskSunRestAt]).
  * @param small the one-row form: a smaller sun and dots.
  * @param sun the sun's colour ([DeskSky.sun]).
  * @param closed everything of the day is done: the rest of its path is a solid line, down to the horizon.
@@ -99,12 +90,11 @@ fun DrawScope.drawDeskDayArc(
     marks: List<DeskDayMark>,
     dayStartMillis: Long,
     nowMillis: Long,
-    restAt: Float? = null,
     small: Boolean = false,
     sun: Color = AppTilePalette.Sun,
     closed: Boolean = false,
 ) = drawDayArc(
-    colors, marks, marks, 1f, dayStartMillis, nowMillis, restAt ?: ((nowMillis - dayStartMillis) / MillisPerHour), small, sun,
+    colors, marks, marks, 1f, dayStartMillis, nowMillis, (nowMillis - dayStartMillis) / MillisPerHour, small, sun,
     line = if (closed) 1f else 0f,
 )
 

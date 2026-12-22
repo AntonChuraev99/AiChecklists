@@ -20,8 +20,11 @@ import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskSkyStep
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.sun
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -108,7 +111,7 @@ class DeskWidgetClockTest {
     // ─── The sun ─────────────────────────────────────────────────────────────
 
     @Test
-    fun theSunStandsAtTheHourWhateverIsLeft_andHasJustRisenOnTomorrow() = runBlocking {
+    fun theSunStandsAtTheHourWhateverIsLeft_andIsDownOnTomorrow() = runBlocking {
         val states = mapOf(
             "open" to listOf(task(16, 0)),
             "all clear" to listOf(task(9, 0, checked = true)),
@@ -121,15 +124,19 @@ class DeskWidgetClockTest {
             }
         }
         // The evening turns to tomorrow, unless nothing is planned for it either.
-        assertEquals(7.2f, sunHour(listOf(task(24 + 9, 0)), at(21, 0)), SUN_TOLERANCE_HOURS, "tomorrow")
-        assertEquals(21f, sunHour(emptyList(), at(21, 0)), SUN_TOLERANCE_HOURS, "a free evening")
+        val evening = deskSkyStep(21, DeskHeroDay.Today).sun
+        listOf(evening, AppTilePalette.Sun).forEach { sun ->
+            assertTrue(sunHour(listOf(task(24 + 9, 0)), at(21, 0), sun).isNaN(), "tomorrow is a night, it has no sun")
+        }
+        assertEquals(21f, sunHour(emptyList(), at(21, 0), evening), SUN_TOLERANCE_HOURS, "a free evening")
     }
 
-    /** The hour the sun stands at, read off the picture of the arc, 7 to 22 across it. */
-    private suspend fun sunHour(tasks: List<DeskTask>, now: Long): Float {
-        val sun = AppTilePalette.Sun.toArgb()
+    /** The hour the sun of [color] stands at, read off the picture of the arc, 7 to 22 across it; NaN = there is no such sun. */
+    private suspend fun sunHour(tasks: List<DeskTask>, now: Long, color: androidx.compose.ui.graphics.Color = AppTilePalette.Sun): Float {
+        val sun = color.toArgb()
         val arc = tile(DeskTileKind.Today, tasks, now, 270, 180).all<ImageView>()
             .mapNotNull { (it.drawable as? BitmapDrawable)?.bitmap }.maxBy { it.pixels(sun).size }
+        if (arc.pixels(sun).isEmpty()) return Float.NaN
         val scale = listOf(3f, 2f, 1.5f).first { deskBitmapScale(arc.width / it, arc.height / it, 3f) == it }
         // The nearest task's ring has the sun's colour too, but nowhere a square of it.
         val filled = arc.pixels(sun).toSet()

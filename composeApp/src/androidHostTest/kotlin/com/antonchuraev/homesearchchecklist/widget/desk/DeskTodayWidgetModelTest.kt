@@ -48,6 +48,22 @@ class DeskTodayWidgetModelTest {
     }
 
     @Test
+    fun aDayIsClosedWhenSomethingWasDoneAndNothingIsLeft() {
+        fun closed(vararg tasks: DeskTask, hour: Int = 15) = deskTodayWidgetModel(tasks.toList(), at(hour), zone, rowCapacity = 5).let { it.closed to it.doneToday }
+        val done = task("a", 9, checked = true)
+        assertEquals(true to 1, closed(done))
+        assertEquals(false to 1, closed(done, task("b", 18)), "one is left")
+        assertEquals(false to 1, closed(done, task("late", -5)), "one is overdue")
+        assertEquals(false to 0, closed(), "nothing was done")
+        assertEquals(true to 1, closed(done, task("tomorrow", 33)), "tomorrow is another day")
+        assertEquals(false to 1, closed(done, task("tomorrow", 33), hour = 21), "in the evening it is tomorrow's turn")
+        // Done today without a date, as the Home tile counts it.
+        val undated = DeskTask(ChecklistFillItem(text = "u", checked = false).withChecked(true, at(8)), checklistId = 1L, listTitle = "L")
+        assertEquals(true to 1, closed(undated))
+        assertEquals(DeskTodayEmpty.AllClear, deskTodayWidgetModel(listOf(undated), at(15), zone, rowCapacity = 5).empty)
+    }
+
+    @Test
     fun rowsLeaveRoomForTheOverflowLine() {
         val tasks = (11..15).map { task("t$it", it) }
         val model = deskTodayWidgetModel(tasks, at(10), zone, rowCapacity = 3)
