@@ -38,10 +38,11 @@ internal fun deskCountsDown(context: Context, dueAtMillis: Long, now: Long): Boo
 internal fun DeskWidgetFrame.countdownSp(context: Context, widthDp: Float, maxSp: Float): Float? =
     fitSp(context.getString(R.string.desk_widget_in_time, WIDEST_COUNTDOWN), widthDp, maxSp)
 
+/** Counts from the clock anew at every [now] the widget is drawn for: the user may have set the clock since the last. */
 @Composable
-internal fun Countdown(dueAtMillis: Long, sp: Float) {
+internal fun Countdown(dueAtMillis: Long, now: Long, sp: Float) {
     val context = LocalContext.current
-    val views = remember(context, dueAtMillis, sp) {
+    val views = remember(context, dueAtMillis, now, sp) {
         RemoteViews(context.packageName, R.layout.desk_widget_countdown).apply {
             val id = R.id.desk_widget_countdown
             // Both clocks are read at once: the moment the widget is drawn for may be some seconds old.

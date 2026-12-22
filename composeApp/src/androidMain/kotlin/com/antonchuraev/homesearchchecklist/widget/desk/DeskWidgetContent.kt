@@ -383,7 +383,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
         val countSp = countdownSp(width, sp)
         when {
             next.missed -> AlertChip(missed, frame.phraseSp(missed, width - 12f, sp - 1f))
-            countSp != null -> Countdown(next.dueAtMillis, countSp)
+            countSp != null -> Countdown(next.dueAtMillis, now, countSp)
             else -> Label(day, frame.phraseSp(day, width, sp), colors.soft)
         }
     }
@@ -483,7 +483,7 @@ private fun NextReminderTile(tasks: List<DeskTask>, now: Long) {
                     Label(broken, frame.wordsSp(broken, beside, 16f), AppTilePalette.Ink, GlanceModifier.width(beside.dp), FontWeight.Bold, maxLines = 2)
                 } else {
                     val countSp = countdownSp(beside, 12f)
-                    if (countSp != null) Countdown(next.dueAtMillis, countSp) else frame.fitSp(day, beside, 12f)?.let { Label(day, it, colors.soft) }
+                    if (countSp != null) Countdown(next.dueAtMillis, now, countSp) else frame.fitSp(day, beside, 12f)?.let { Label(day, it, colors.soft) }
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 DoneButton(colors, title, done, 48.dp)

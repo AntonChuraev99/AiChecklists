@@ -174,6 +174,18 @@ class DeskWidgetNewDayTest {
 
     /** The quarter's alarm turns the sky and starts the countdown; the reminder's own alarm ends it on the second. */
     private fun theDayAsItGoes() {
+        now = at(1, 17) + 20 * 60_000L
+        context.sendBroadcast(Intent(QUARTER))
+        waitForMinutesLeft(40)
+
+        // The user sets the clock forward, and back: the time left follows both.
+        now = at(1, 17) + 40 * 60_000L
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        waitForMinutesLeft(20)
+        now = at(1, 17) + 20 * 60_000L
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        waitForMinutesLeft(40)
+
         now = at(1, 17) + 45 * 60_000L
         context.sendBroadcast(Intent(QUARTER))
         waitUntil(DeskTileKind.NextReminder) { texts -> texts.any { it.startsWith("in 1") } }
@@ -202,6 +214,11 @@ class DeskWidgetNewDayTest {
         var texts = emptyList<String>()
         waitWhile { texts = sent[ids[kind]]?.texts().orEmpty(); !shown(texts) }
         assertTrue(shown(texts), "$kind: $texts")
+    }
+
+    /** The countdown goes on while the test waits, so it may stand in the minute below. */
+    private fun waitForMinutesLeft(minutes: Int) {
+        waitUntil(DeskTileKind.NextReminder) { texts -> texts.any { it.startsWith("in $minutes:") || it.startsWith("in ${minutes - 1}:") } }
     }
 
     private fun waitForGround(ground: Color) {
