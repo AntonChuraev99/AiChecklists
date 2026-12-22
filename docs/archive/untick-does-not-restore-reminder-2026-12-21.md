@@ -2,16 +2,20 @@
 title: "Unticking a task does not bring its reminder back"
 date: 2026-12-21
 type: backlog
-status: ready
+status: resolved
+resolved: 2026-12-22
 severity: medium
 effort: M
-why_not_now: changes behaviour outside the R6 widgets task; the owner was asked and has not answered yet
 modules: [feature:home, feature:checklist, composeApp]
 keywords: [withReminderCleared, ItemCheckWriter, untick, reminder lost, Today]
 project: Checklists
 ---
 
 # Unticking a task does not bring its reminder back
+
+**Статус:** Done
+
+**Resolved 2026-12-22**, on the owner's word. A tick keeps the reminder and cancels the alarms, an untick arms them again (`4f843cb7`). Every surface that ticks calls `applyItemCheck` in `ItemCheckAlarms.kt`. A repeat whose time passed while the task was ticked moves to its next occurrence.
 
 **Found:** 2026-12-21, on a phone, during the Home desk check. Older than the desk: the same rule is on `master`.
 
@@ -31,5 +35,3 @@ The launcher widget has its own tick path. Check it too.
 ## Direction, not decided
 
 Keep the reminder on the ticked task and treat "ticked" as "not due", or keep the old values beside it and write them back on untick. The second needs a rule for a time that has passed meanwhile. Either way the alarm has to be armed again, and every reader of `hasActiveReminder` checked.
-
-The owner was asked on 2026-12-21 and has not answered yet.

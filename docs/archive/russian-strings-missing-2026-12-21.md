@@ -2,16 +2,20 @@
 title: "Strings with no Russian translation"
 date: 2026-12-21
 type: backlog
-status: ready
+status: resolved
+resolved: 2026-12-22
 severity: low
 effort: S
-why_not_now: Russian is added only on the owner's request; the owner was asked and has not answered yet
 modules: [core:designsystem]
 keywords: [values-ru, localization, detail_empty_title, attachment, chat_error]
 project: Checklists
 ---
 
 # Strings with no Russian translation
+
+**Статус:** Done
+
+**Resolved 2026-12-22**, on the owner's word. All 99 visible strings and the 9 notification strings in `composeApp/src/androidMain/res` were added (`a93c262b`). Four `debug_*` strings stay in English.
 
 **Found:** 2026-12-21, on a phone set to Russian: the empty checklist screen reads "No tasks yet", "Add task". Older than the Home desk: the same keys are missing on `master`.
 
@@ -29,4 +33,4 @@ project: Checklists
 
 ## Before starting
 
-The project adds Russian only on the owner's request. The owner was asked on 2026-12-21 and has not answered yet. List the keys again first: the set changes with every feature.
+The project adds Russian only on the owner's request. List the keys again first: the set changes with every feature.

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 /**
  * The one tick every surface goes through: ticking silences, unticking brings everything back
- * (`docs/backlog/2026-12-21-untick-does-not-restore-reminder.md`).
+ * (`docs/archive/untick-does-not-restore-reminder-2026-12-21.md`).
  *
  * Run:
  *   ./gradlew :feature:checklist:testAndroidHostTest --tests "com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemCheckAlarmsTest"

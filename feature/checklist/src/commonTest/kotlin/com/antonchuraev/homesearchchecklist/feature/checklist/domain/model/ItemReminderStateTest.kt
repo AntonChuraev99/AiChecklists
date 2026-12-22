@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 /**
  * The date of a task is its data; the alarm is a separate thing (owner decision 2026-12-22,
- * `docs/backlog/2026-12-22-fired-reminder-drops-task-from-today.md`).
+ * `docs/archive/fired-reminder-drops-task-from-today-2026-12-22.md`).
  *
  * Run:
  *   ./gradlew :feature:checklist:testAndroidHostTest --tests "com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderStateTest"

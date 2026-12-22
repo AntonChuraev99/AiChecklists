@@ -47,7 +47,7 @@ object DeskWidgetSync {
 
     /**
      * An item's one-shot reminder rang. That writes nothing (the task keeps its date), so the task flow
-     * stays silent, while "Next reminder" has to move on. Does nothing unless [start] ran in this process:
+     * stays silent, while "Next reminder" has to say that it was missed. Does nothing unless [start] ran in this process:
      * an alarm never starts the sync.
      */
     fun reminderFired() {

@@ -26,12 +26,12 @@ Sources of truth:
 
 ## Где остановились — 2026-12-21 (start the next session here)
 
-- **R6 is finished in code, start here (2026-12-22).** The last two widget fixes (`bdc7f4ae`) passed the full `:composeApp:testAndroidHostTest` and a check on the emulator (Android 16, font scale 1.3): Today keeps its rows after 4x2 → 2x2, twice, and a tap on a task opens its list from a warm start and after the process was killed. No separate diff review was made for these two. Next: the owner's OK to install this build on the Pixel 9.
+- **R6 is finished in code, start here (2026-12-22).** The last two widget fixes (`bdc7f4ae`) passed the full `:composeApp:testAndroidHostTest` and a check on the emulator (Android 16, font scale 1.3): Today keeps its rows after 4x2 → 2x2, twice, and a tap on a task opens its list from a warm start and after the process was killed. They were reviewed together with iteration 41, no blockers. Next: the owner's OK to install this build on the Pixel 9.
 - **R6 colour tiles are approved** (2026-12-21) and replace the white R4/R5 tiles. Spec: `docs/designs/home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md`, decisions included.
 - **Order of work:** merge `origin/master` (done) → data contract (done, `37917b4d`, `a56968ce`) → tiles in the app (done, `3a167d68`, `e2e024d6`, `9f4e2a67`) → launcher widgets (done, iterations 37–38) → `/task-gate` (done) → emulator QA (done, iteration 39) → APK for the owner's phone. Nothing is pushed.
 - **The owner's Pixel 9 holds the build of `3b7af5cc`** (installed 2026-12-21 with the owner's OK, checked, no crash). It lacks everything from `7a78d654` on: no size choice in the export sheet, and the text fixes of iteration 40. Install a newer APK only after a new OK.
 - **Not checked on any device:** TalkBack, and the text sizes of iteration 40.
-- **Waiting on the owner:** three older defects, `docs/backlog/2026-12-22-fired-reminder-drops-task-from-today.md` (the most serious), `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md` and `docs/backlog/2026-12-21-russian-strings-missing.md`.
+- **Three older defects are fixed (2026-12-22, owner's word):** the task date lost after an alarm, the reminder lost after a tick, and the missing Russian strings. See iteration 41. New finds wait: `docs/backlog/2026-12-22-chat-reminder-sets-no-alarm.md` (first) and `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
 - **Known, small:** after a rotation the cursor in "Add a task" stands before the draft text. The field is shared by Inbox, Calendar and the checklist screen, so it needs its own change.
 - **Preset boards are hidden in production:** there is no board catalogue behind `AddPreset` (`DeskViewModel.kt`), so the gallery draws the block only for samples passed in by tests.
 - The open owner questions in the 2026-12-10 and 2026-12-11 blocks below still stand; their notes about the R5 APK do not.
@@ -699,5 +699,14 @@ Checked: a tick in Today and on the widget, the resize handle from the very edge
 - **A tap on a task or a list opened the last screen**, not the list. The defect is older than this branch. `OpenChecklistAction` sent an intent without an action, and `MainActivity` dropped it. The tap goes through `DeskWidgetIntents` and `DeskWidgetTap` now; a deleted list gives a toast. `DeskWidgetChecklistTapTest` covers it.
 - **Left as is, small:** after a change of the display size "6:30 …" instead of "6:30 AM"; at 1.3 in narrow widgets a red "2" instead of "2 overdue"; two cut phrases in empty Square widgets in Russian; "Widget added" when the Next reminder tile is hidden. Android 7–8, 10 and 12–13 were not run.
 - **For the next change of a widget:** look at it in Russian at 1.3 in a 5-column cell (2x1 is about 126x81 dp).
+
+### Итерация 41 — 2026-12-22 — feature-expert: a task keeps its date after its alarm and after a tick (`4f843cb7`); main: Russian strings (`a93c262b`)
+
+- **A task's date is its data, the alarm is separate.** The old code wiped `reminderAt` when the alarm rang and all reminder fields on a tick. Now both stay. `applyItemCheck` (`ItemCheckAlarms.kt`) is the only tick for the Inbox, the desk, the list, a fill, the widget and the chat.
+- **`hasActiveReminder` only says that reminder data is stored.** Whether it can still ring is `isReminderActive(now)`. The free limit, the Projects count and the folder bell use the second one; a new reader has to choose on purpose.
+- **Nothing is written when a one-shot rings**, so the widget sync gets its own signal, `DeskWidgetSync.reminderFired()`.
+- **Changed contract, changed tests:** tests that expected a tick to clear the reminder now expect it to stay; a list's new round clears the reminder of done items only.
+- **Tests:** `feature:checklist` 412, `feature:home` 1347, `composeApp` 858, no failures. Two runs of `composeApp` died in the JVM itself (its JIT compiler, on `android.icu.text.SimpleDateFormat`). The green run used `JAVA_TOOL_OPTIONS="-XX:CompileCommand=exclude,android/icu/text/SimpleDateFormat.<init>"`; the build files were not changed.
+- **Known, not fixed:** the free limit can be passed by ticking a task, adding a reminder and unticking; a tick made in the widget is not marked for sync; a task moved out of the Inbox leaves its alarm on the old list; an untick on another device sets no alarm here until a reboot.
 
 ## Выводы

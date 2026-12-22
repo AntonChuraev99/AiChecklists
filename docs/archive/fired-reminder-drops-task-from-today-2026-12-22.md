@@ -2,16 +2,20 @@
 title: "A task leaves Today once its reminder has fired"
 date: 2026-12-22
 type: backlog
-status: ready
+status: resolved
+resolved: 2026-12-22
 severity: high
 effort: M
-why_not_now: older than the R6 widgets task and changes behaviour outside it; needs the owner's decision
 modules: [composeApp, feature:checklist, feature:home]
 keywords: [ReminderReceiver, withReminderAt, overdue, one-shot reminder, Today]
 project: Checklists
 ---
 
 # A task leaves Today once its reminder has fired
+
+**Статус:** Done
+
+**Resolved 2026-12-22**, on the owner's word. The date stays on the task after the alarm (`4f843cb7`). `ItemReminderState.kt` decides what happens to the reminder fields; times that have passed are never armed again. A whole-list reminder still clears its own field, because it is not a task date.
 
 **Found:** 2026-12-22, on the emulator, while checking the launcher widgets. Older than the desk: the same code is on `master`.
 
@@ -29,4 +33,4 @@ So a task that was missed is the one the app stops showing. "Overdue" is left fo
 
 Keep the date and stop the second alarm another way: when alarms are set again after a reboot, skip the times that have passed. Check first what else reads the date: sync, the Telegram reminders, and the free reminder limit.
 
-Related: `docs/backlog/2026-12-21-untick-does-not-restore-reminder.md`, the same field wiped by a tick.
+Related: `docs/archive/untick-does-not-restore-reminder-2026-12-21.md`, the same field wiped by a tick.
