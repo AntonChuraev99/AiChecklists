@@ -99,7 +99,7 @@ class DeskEditSelectionTest {
         val samples: Map<DeskTileKind, DeskTileContent> =
             catalog.pack.tiles.associate { it.placement.kind to catalog.tiles.getValue(it.placement.id) } +
                 (DeskTileKind.Today to DeskTileContent.Ready(DeskFixtures.todayActive))
-        val placements = DeskTileKind.entries.flatMap { kind -> kind.sizes.map { kind to it } }
+        val placements = DeskTileKind.catalog.flatMap { kind -> kind.sizes.map { kind to it } }
             .mapIndexed { i, (kind, size) -> DeskPlacement(200L + i, kind, size, i) }
         return catalog.copy(
             pack = DeskFixtures.pack(placements, DeskDensity.Regular),

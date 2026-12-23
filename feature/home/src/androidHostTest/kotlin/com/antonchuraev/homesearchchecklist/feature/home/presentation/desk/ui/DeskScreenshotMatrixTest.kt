@@ -169,7 +169,7 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                     else -> DeskTileKind.NextReminder
                 }
                 DeskGalleryContent(
-                    kinds = DeskTileKind.entries,
+                    kinds = DeskTileKind.catalog,
                     selectedKind = kind,
                     selectedSize = if (frame.state == "galleryReminderSmall") DeskTileSize.Small else kind.defaultSize,
                     // The owner's desk: the preview shows the size the tile lands at on it.
@@ -233,6 +233,10 @@ class DeskScreenshotMatrixTest(private val frame: Frame) {
                         // What the v2 shell draws in its bottom slot: the override, else the plate.
                         when (val active = chrome.active) {
                             is BottomChrome.Replace -> active.content()
+                            is BottomChrome.Extend -> Column(Modifier.background(AppSurface.bottomChrome(), AppShapeTokens.SheetTop)) {
+                                active.content()
+                                FakePlate()
+                            }
                             BottomChrome.Hidden -> Unit
                             null -> if (frame.plate) FakePlate()
                         }

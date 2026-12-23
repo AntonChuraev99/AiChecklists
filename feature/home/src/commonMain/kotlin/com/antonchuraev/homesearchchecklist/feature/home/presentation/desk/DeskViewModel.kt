@@ -441,6 +441,8 @@ class DeskViewModel(
                 trackPinOffer(AnalyticsEvents.Widget.PROMO_DISMISSED)
                 _ui.update { it.copy(pinOffer = false) }
             }
+            // No screen sends it while Content.aiWidgetAvailable is false. The class only: an action carries the user's words.
+            is DeskIntent.Ai -> logger.warning(TAG, "${intent.action::class.simpleName} before the AI widget is available")
         }
     }
 
@@ -763,7 +765,7 @@ class DeskViewModel(
      * is the kind's own, not the tile's: a pin request carries none, the launcher uses the provider's.
      */
     private fun pin(tileId: Long, placement: DeskPlacement) {
-        val spec = DeskExportSpec(kind = placement.kind, size = placement.kind.defaultSize, binding = placement.binding, sourceTileId = tileId)
+        val spec = DeskExportSpec(kind = placement.kind, size = placement.kind.defaultSize, binding = placement.binding, sourceTileId = tileId, recipe = placement.recipe)
         viewModelScope.launch {
             val outcome = try {
                 deps.widgetPinner.requestPin(spec)
@@ -1294,6 +1296,7 @@ internal fun DeskOpSource.wire(): String = when (this) {
     DeskOpSource.Handle -> "handle"
     DeskOpSource.Drag -> "drag"
     DeskOpSource.Accessibility -> "accessibility"
+    DeskOpSource.Ai -> "ai"
 }
 
 internal fun DeskItemSurface.wire(): String = when (this) {

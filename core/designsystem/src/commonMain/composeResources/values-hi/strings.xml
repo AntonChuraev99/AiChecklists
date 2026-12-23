@@ -2335,4 +2335,9 @@
     <string name="desk_sample_garden">बगीचा</string>
     <string name="desk_sample_move">शिफ़्टिंग</string>
     <string name="desk_sample_wedding">शादी</string>
+    <!-- Home Deck: the two ways in to an own widget (DESIGN_SPEC ai-widget-2026-12-23 §11) -->
+    <string name="desk_ai_row_title">अपना विजेट बनाएं</string>
+    <string name="desk_ai_row_line">आप बताएं, AI बनाएगा</string>
+    <string name="desk_ai_place_title">अपना विजेट</string>
+    <string name="desk_ai_place_line">शब्दों में बताएं</string>
 </resources>

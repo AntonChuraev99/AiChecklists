@@ -44,6 +44,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiTile
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -165,6 +166,7 @@ internal fun DeskTile(
             is DeskTileData.WeekAhead -> DeskWeekTile(data, size, env, modifier)
             DeskTileData.QuickCapture -> DeskCaptureTile(size, env, modifier)
             is DeskTileData.Projects -> DeskProjectsTile(data, size, env, modifier)
+            is DeskTileData.Ai -> DeskAiTile(data, modifier)
         }
     }
 }
@@ -177,6 +179,7 @@ private fun DeskTileKind.icon(): ImageVector = when (this) {
     DeskTileKind.WeekAhead -> DeskTileIcons.Week
     DeskTileKind.QuickCapture -> DeskTileIcons.Camera
     DeskTileKind.Projects -> DeskTileIcons.Folder
+    DeskTileKind.AiWidget -> DeskTileIcons.Progress
 }
 
 /** Every tile has one silhouette; the selection ring and the drag ghost follow it. */
@@ -190,6 +193,8 @@ internal fun DeskTileKind.colors(listKey: Long, sky: DeskSky = DeskSky.Day): App
     DeskTileKind.WeekAhead -> AppTilePalette.Lilac
     DeskTileKind.QuickCapture -> AppTilePalette.Graphite
     DeskTileKind.Projects -> AppTilePalette.Amber
+    // Without data: a loaded tile takes the accent of its recipe.
+    DeskTileKind.AiWidget -> AppTilePalette.Graphite
 }
 
 // ─── Tile-level states ──────────────────────────────────────────────────────

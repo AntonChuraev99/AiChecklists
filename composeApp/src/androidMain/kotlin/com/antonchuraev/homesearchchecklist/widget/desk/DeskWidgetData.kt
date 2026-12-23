@@ -44,7 +44,7 @@ fun WidgetRepository.observeDeskWidgetData(kind: DeskTileKind, target: DeskWidge
             DeskTileKind.Today, DeskTileKind.NextReminder, DeskTileKind.WeekAhead ->
                 observeDeskTasks().map { DeskWidgetData.Tasks(it) }
             DeskTileKind.Projects -> observeProjectSummaries().map { DeskWidgetData.Projects(it) }
-            DeskTileKind.QuickCapture, DeskTileKind.Checklist, DeskTileKind.Progress -> flowOf(DeskWidgetData.Static)
+            DeskTileKind.QuickCapture, DeskTileKind.Checklist, DeskTileKind.Progress, DeskTileKind.AiWidget -> flowOf(DeskWidgetData.Static)
         }
     }
 

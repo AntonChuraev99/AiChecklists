@@ -2501,4 +2501,9 @@
     <string name="desk_sample_garden">Garden</string>
     <string name="desk_sample_move">Moving</string>
     <string name="desk_sample_wedding">Wedding</string>
+    <!-- Home Deck: the two ways in to an own widget (DESIGN_SPEC ai-widget-2026-12-23 §11) -->
+    <string name="desk_ai_row_title">Create your own widget</string>
+    <string name="desk_ai_row_line">Describe it, AI builds it</string>
+    <string name="desk_ai_place_title">Your own widget</string>
+    <string name="desk_ai_place_line">Describe it in words</string>
 </resources>

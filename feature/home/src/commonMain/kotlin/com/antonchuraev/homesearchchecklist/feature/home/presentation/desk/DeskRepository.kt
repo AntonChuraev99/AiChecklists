@@ -11,6 +11,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskStateE
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskTileEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.isBindingUnresolved
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipeCodec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlin.uuid.ExperimentalUuidApi
@@ -37,7 +39,8 @@ data class DeskLayout(
  * transaction, so observers (the sync push included) never see half an op.
  *
  * Writes keep each row's `tile_key` and `raw_json`: a known tile edited here is pushed as its raw JSON
- * with the modelled keys overlaid by `DeskSyncRepository`, and an unknown-kind row is never touched.
+ * with the modelled keys overlaid by `DeskSyncRepository`, and an unknown-kind row is never touched. The one
+ * part of `raw_json` written here is the recipe of an AI widget (key `ai`), and only when it was changed.
  */
 class DeskRepository(
     private val deskDao: DeskDao,
@@ -93,7 +96,7 @@ class DeskRepository(
 
     /**
      * Applies an edited placement list as ONE op: positions follow [placements] order, a placement
-     * with `id <= 0` is inserted (new `tile_key`, `raw_json = {}`), a known placement missing from the
+     * with `id <= 0` is inserted (new `tile_key`, `raw_json` empty but for a recipe), a known placement missing from the
      * list is deleted, unknown-kind rows are kept after the known ones.
      *
      * @param userEdit true for a hand edit: bumps `updated_at`, marks PENDING_UPLOAD and
@@ -195,14 +198,38 @@ class DeskRepository(
             DESK_BINDING_EXAMPLE -> templateId?.let { DeskTileBinding.Example(it) } ?: DeskTileBinding.None
             else -> DeskTileBinding.None
         }
-        return DeskPlacement(id = id, kind = kind, size = size, order = position, binding = binding, briefSlot = briefSlot)
+        return DeskPlacement(
+            id = id,
+            kind = kind,
+            size = size,
+            order = position,
+            binding = binding,
+            briefSlot = briefSlot,
+            recipe = if (kind == DeskTileKind.AiWidget) storedRecipe(warn) else null,
+        )
     }
+
+    private fun DeskTileEntity.storedRecipe(warn: Boolean): DeskAiRecipe? {
+        val stored = DeskAiRecipeCodec.read(rawJson)
+        if (stored.problem != null && warn && warnedRows.add("ai:$tileKey:${stored.problem}")) {
+            logger.warning(TAG, "desk_tile $tileKey: AI recipe ${if (stored.recipe == null) "not shown" else "adjusted"} — ${stored.problem}")
+        }
+        return stored.recipe
+    }
+
+    /**
+     * A move, a resize or a rebind must not rewrite the recipe: this build may have read it with stand-ins, or not
+     * at all, and `raw_json` is its only copy.
+     */
+    private fun DeskTileEntity.rawJsonWith(recipe: DeskAiRecipe?): String =
+        if (recipe == null || recipe == DeskAiRecipeCodec.read(rawJson).recipe) rawJson else DeskAiRecipeCodec.write(rawJson, recipe)
 
     private fun DeskTileEntity.withPlacement(p: DeskPlacement, position: Int): DeskTileEntity {
         val b = p.binding.columns()
         return copy(
             kind = p.kind.name,
             size = p.size.name,
+            rawJson = rawJsonWith(p.recipe),
             position = position,
             briefSlot = p.briefSlot,
             bindingType = b.type,
@@ -228,7 +255,7 @@ class DeskRepository(
             tileKey = "t_" + Uuid.random().toString(),
             kind = kind.name,
             size = size.name,
-            rawJson = "{}",
+            rawJson = recipe?.let { DeskAiRecipeCodec.write("{}", it) } ?: "{}",
             position = position,
             briefSlot = briefSlot,
             bindingType = b.type,

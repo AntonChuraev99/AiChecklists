@@ -106,6 +106,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiPlace
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntry
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
@@ -267,7 +272,23 @@ fun DeskContent(
     } else {
         null
     }
-    WhilePageShown { BottomChromeOverrideEffect(if (compact && editBar != null) BottomChrome.Replace(editBar) else null) }
+    // Two ways in to an own widget: a row in the shell's plate (Compact only, elsewhere there is no plate)
+    // and a place after the tiles.
+    val aiEntry = content?.showsAiEntry() == true
+    val aiFrom by rememberUpdatedState(if (content?.isEmpty == true) DeskAiEntry.EmptyDesk else DeskAiEntry.Desk)
+    val openAi = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(aiFrom))) } }
+    // One instance for good: the shell compares it by identity.
+    val aiRow = remember<@Composable () -> Unit> { { DeskAiRow(onClick = openAi) } }
+    WhilePageShown {
+        BottomChromeOverrideEffect(
+            when {
+                !compact -> null
+                editBar != null -> BottomChrome.Replace(editBar)
+                aiEntry -> BottomChrome.Extend(aiRow)
+                else -> null
+            },
+        )
+    }
     val inlineBar = !compact && editBar != null
 
     Box(
@@ -380,6 +401,13 @@ fun DeskContent(
                             rootCoords = { rootCoords },
                         )
                     }
+                    if (aiEntry) {
+                        DeskAiPlace(
+                            rowUnit = rowUnit,
+                            onClick = openAi,
+                            modifier = Modifier.padding(horizontal = DeskPagePadding).padding(top = DeskGutter),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(DeskPagePadding + bottomExtra))
@@ -477,7 +505,7 @@ fun DeskContent(
                 if (local.galleryOpen) {
                     AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(galleryOpen = false)) }) {
                         DeskGalleryContent(
-                            kinds = DeskTileKind.entries,
+                            kinds = DeskTileKind.catalog,
                             selectedKind = local.galleryKind,
                             selectedSize = local.gallerySize,
                             presets = presets,
@@ -886,6 +914,7 @@ internal fun DeskTileContent?.titleOr(fallback: String): String {
     return when (data) {
         is DeskTileData.Checklist -> data.title
         is DeskTileData.Progress -> data.title
+        is DeskTileData.Ai -> data.recipe?.title ?: fallback
         else -> fallback
     }
 }

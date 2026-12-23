@@ -190,6 +190,27 @@ class DeskSyncMergeTest {
         assertEquals(SyncStatus.PENDING_UPLOAD.value, h.dao.state?.syncStatus)
     }
 
+    /** An AI widget's recipe has no column of its own: the pushed copy must not land over a newer one. */
+    @Test
+    fun push_recipeEditedDuringPush_isNotOverwritten_andGoesOutNext() = runTest {
+        val h = harness()
+        h.gate.done += uid
+        fun raw(title: String) = """{"id":"w","kind":"AiWidget","size":"Square","ai":{"v":1,"title":"$title"}}"""
+        h.dao.seed(listOf(tile(1, "w", "AiWidget", "Square").copy(rawJson = raw("Old"))), pending(100L))
+        h.firestore.onUpload = {
+            h.firestore.onUpload = {}
+            h.dao.tiles = h.dao.tiles.map { it.copy(rawJson = raw("New")) }
+            h.dao.state = h.dao.state!!.copy(updatedAt = 150L)
+        }
+
+        h.repo.pushPending(uid)
+        assertEquals(raw("New"), h.dao.tiles.single().rawJson)
+
+        h.repo.pushPending(uid)
+        assertEquals(listOf("[${raw("Old")}]", "[${raw("New")}]"), h.firestore.uploads.map { it.tilesJson })
+        assertEquals(SyncStatus.SYNCED.value, h.dao.state?.syncStatus)
+    }
+
     @Test
     fun push_failure_isLogged_andStaysPending() = runTest {
         val h = harness()

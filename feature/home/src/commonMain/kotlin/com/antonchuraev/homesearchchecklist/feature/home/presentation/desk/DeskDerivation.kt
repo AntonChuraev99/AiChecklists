@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.aiTileContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.toProjectRow
@@ -220,10 +222,16 @@ fun normalizeOrder(placements: List<DeskPlacement>): List<DeskPlacement> =
     placements.sortedWith(compareBy({ if (it.briefSlot != null) 0 else 1 }, { it.briefSlot ?: 0 }, { it.order }))
         .mapIndexed { i, p -> p.copy(order = i) }
 
-fun addTile(placements: List<DeskPlacement>, kind: DeskTileKind, size: DeskTileSize, binding: DeskTileBinding): List<DeskPlacement> {
+fun addTile(
+    placements: List<DeskPlacement>,
+    kind: DeskTileKind,
+    size: DeskTileSize,
+    binding: DeskTileBinding,
+    recipe: DeskAiRecipe? = null,
+): List<DeskPlacement> {
     val legal = kind.legalSize(size)
     val next = (placements.maxOfOrNull { it.order } ?: -1) + 1
-    return normalizeOrder(placements + DeskPlacement(id = 0L, kind = kind, size = legal, order = next, binding = binding))
+    return normalizeOrder(placements + DeskPlacement(id = 0L, kind = kind, size = legal, order = next, binding = binding, recipe = recipe))
 }
 
 fun removeTile(placements: List<DeskPlacement>, tileId: Long): List<DeskPlacement> =
@@ -433,6 +441,7 @@ private fun tileContent(
             ),
         )
     }
+    DeskTileKind.AiWidget -> aiTileContent(p)
 }
 
 /**

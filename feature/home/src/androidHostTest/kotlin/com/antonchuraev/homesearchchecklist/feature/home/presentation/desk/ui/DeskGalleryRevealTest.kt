@@ -81,7 +81,7 @@ class DeskGalleryRevealTest {
     @Test
     fun downTheGridAndBackUp() {
         show()
-        (DeskTileKind.entries + DeskTileKind.entries.reversed()).zipWithNext().filter { (a, b) -> a != b }.forEach { (_, next) ->
+        (DeskTileKind.catalog + DeskTileKind.catalog.reversed()).zipWithNext().filter { (a, b) -> a != b }.forEach { (_, next) ->
             tap(next)
             assertRevealed()
         }
@@ -117,7 +117,7 @@ class DeskGalleryRevealTest {
     @Config(qualifiers = "w360dp-h1400dp-port-xhdpi")
     fun aBlockAlreadyWholeOnTheScreenDoesNotMoveTheSheet() {
         show(height = 1200.dp)
-        tap(DeskTileKind.entries.first { it in FIRST_ROW })
+        tap(DeskTileKind.catalog.first { it in FIRST_ROW })
         assertEquals("the sheet moved with the block in full view", 0, scroll.value)
     }
 
@@ -186,7 +186,7 @@ class DeskGalleryRevealTest {
                         Box(Modifier.fillMaxSize()) {
                             Box(Modifier.height(height)) {
                                 DeskGalleryContent(
-                                    kinds = DeskTileKind.entries,
+                                    kinds = DeskTileKind.catalog,
                                     selectedKind = kind,
                                     selectedSize = size,
                                     presets = emptyList(),

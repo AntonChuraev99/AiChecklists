@@ -6,6 +6,10 @@ import com.antonchuraev.homesearchchecklist.core.common.api.SideEffect
 import com.antonchuraev.homesearchchecklist.core.common.api.State
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import org.jetbrains.compose.resources.StringResource
@@ -101,6 +105,10 @@ sealed interface DeskScreenState : State {
         val ghost: DeskGhost? = null,
         /** The clock the tiles were derived at (minute resolution) — countdowns should read this one. */
         val nowMillis: Long = 0L,
+        /** Gates every way into making or changing an AI widget. While `false` the screen shows none of them. */
+        val aiWidgetAvailable: Boolean = false,
+        /** Making or changing an AI widget; null while [aiWidgetAvailable] is `false`. */
+        val aiStudio: DeskAiStudioUi? = null,
     ) : DeskScreenState
 }
 
@@ -313,6 +321,13 @@ sealed interface DeskTileData {
         val openTotal: Int = top.sumOf { it.openCount },
         val completedCount: Int = 0,
     ) : DeskTileData
+
+    /**
+     * An AI widget. [recipe] is null only with [DeskAiContent.Unsupported]: a newer build stored one this build
+     * cannot read.
+     */
+    @Immutable
+    data class Ai(val recipe: DeskAiRecipe?, val content: DeskAiContent) : DeskTileData
 }
 
 /** One Today row. [overdue] rows carry their original due day for the meta ("Yesterday", "Nov 25"). */
@@ -389,6 +404,12 @@ enum class DeskOpKind {
 
     /** First sign-in replaced a hand-edited local layout with the account's one; Undo keeps the local one. */
     RestoredFromAccount,
+
+    /** Keep of a new AI widget. */
+    AiAdd,
+
+    /** Keep of a changed AI widget: a new recipe in the same tile; Undo brings the old one back. */
+    AiChange,
 }
 
 /**
@@ -428,7 +449,7 @@ data class DeskVoiceOp(val number: Int, val tileId: Long?, val landed: Boolean, 
 /** Where a desk visit came from — `desk_viewed.source`. */
 enum class DeskVisitSource { ColdStart, Resume, Tab, ViewToggle, Onboarding }
 
-enum class DeskOpSource { Gallery, Preset, Onboarding, TileMenu, EditBar, Handle, Drag, Accessibility }
+enum class DeskOpSource { Gallery, Preset, Onboarding, TileMenu, EditBar, Handle, Drag, Accessibility, Ai }
 
 enum class DeskCaptureKind { Photo, Pdf, Link }
 
@@ -523,6 +544,9 @@ sealed interface DeskIntent : Intent {
     data object PinOfferShown : DeskIntent
     data object PinOfferAccepted : DeskIntent
     data object PinOfferDismissed : DeskIntent
+
+    /** Everything about making and changing an AI widget ([DeskScreenState.Content.aiStudio]). */
+    data class Ai(val action: DeskAiAction) : DeskIntent
 }
 
 // ─── Side effects ────────────────────────────────────────────────────────────

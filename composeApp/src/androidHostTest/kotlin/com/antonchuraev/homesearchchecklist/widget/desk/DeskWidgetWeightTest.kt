@@ -53,7 +53,7 @@ class DeskWidgetWeightTest {
         DeskWidgetRenderTest.Case.Today, DeskWidgetRenderTest.Case.TodayClear, DeskWidgetRenderTest.Case.TodaySevenStars, DeskWidgetRenderTest.Case.Reminder,
         DeskWidgetRenderTest.Case.Week, DeskWidgetRenderTest.Case.WeekFree, DeskWidgetRenderTest.Case.Projects, DeskWidgetRenderTest.Case.Capture,
         DeskWidgetRenderTest.Case.Checklist, DeskWidgetRenderTest.Case.Progress, DeskWidgetRenderTest.Case.ProgressDone,
-    ).also { cases -> require(cases.map { it.kind }.toSet() == DeskTileKind.entries.toSet()) { "every kind is weighed" } }
+    ).also { cases -> require(cases.map { it.kind }.toSet() == DeskTileKind.catalog.toSet()) { "every kind is weighed" } }
 
     /** The number AppWidgetServiceImpl compares with its cap; hidden API. */
     private fun RemoteViews.bitmapBytes(): Long =

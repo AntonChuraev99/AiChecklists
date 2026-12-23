@@ -59,7 +59,7 @@ class DeskWidgetAlarmTest {
     fun midnightIsSetForTheKindsWithADate() {
         TimeZone.setDefault(TimeZone.getTimeZone("GMT+03:00"))
         val dated = listOf(DeskTileKind.Today, DeskTileKind.NextReminder, DeskTileKind.Checklist, DeskTileKind.WeekAhead)
-        DeskTileKind.entries.forEach { kind ->
+        DeskTileKind.catalog.forEach { kind ->
             place(1, kind)
             DeskWidgetAlarm.sync(context, nowMillis = 20 * HOUR)
             assertEquals(if (kind in dated) listOf(21 * HOUR) else emptyList(), midnight().map { it.triggerAtMs }, "$kind")

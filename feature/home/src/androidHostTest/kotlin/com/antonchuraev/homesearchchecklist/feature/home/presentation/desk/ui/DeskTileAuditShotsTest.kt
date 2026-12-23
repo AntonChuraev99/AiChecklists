@@ -163,7 +163,7 @@ class DeskTileAuditShotsTest(private val frame: Frame) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun frames(): List<Frame> {
             var n = 0
-            val catalog = DeskTileKind.entries.flatMap { kind -> kind.sizes.map { size -> Frame(++n, kind, size) } }
+            val catalog = DeskTileKind.catalog.flatMap { kind -> kind.sizes.map { size -> Frame(++n, kind, size) } }
             val week = listOf(0, 2, 8).flatMap { tasks ->
                 listOf(
                     Frame(++n, DeskTileKind.WeekAhead, DeskTileSize.Large, weekTasks = tasks),

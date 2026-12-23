@@ -105,6 +105,9 @@ object DeskWidgetKinds {
         DeskTileKind.Projects to DeskProjectsWidgetReceiver::class.java,
     )
 
+    /** False for a kind the desk has and the launcher does not: such a tile cannot be pinned. */
+    fun hasReceiver(kind: DeskTileKind): Boolean = kind in receivers
+
     fun receiverFor(kind: DeskTileKind): Class<out DeskWidgetReceiver> = receivers.getValue(kind)
 
     fun kindForReceiverClassName(className: String?): DeskTileKind? =

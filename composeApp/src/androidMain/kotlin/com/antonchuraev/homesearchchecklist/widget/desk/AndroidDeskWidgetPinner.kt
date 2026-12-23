@@ -69,6 +69,10 @@ class AndroidDeskWidgetPinner(
 
     override suspend fun requestPin(spec: DeskExportSpec): DeskExportOutcome {
         if (!isPinSupported()) return DeskExportOutcome.Unsupported
+        if (!DeskWidgetKinds.hasReceiver(spec.kind)) {
+            logger.warning(TAG, "no launcher provider for ${spec.kind} — not pinned")
+            return DeskExportOutcome.Unsupported
+        }
         val token = UUID.randomUUID().toString()
         val callback = CompletableDeferred<DeskExportOutcome>()
         pending[token] = callback

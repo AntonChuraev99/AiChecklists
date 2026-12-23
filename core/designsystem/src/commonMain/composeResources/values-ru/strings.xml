@@ -2388,4 +2388,9 @@
     <string name="desk_sample_garden">Сад</string>
     <string name="desk_sample_move">Переезд</string>
     <string name="desk_sample_wedding">Свадьба</string>
+    <!-- Home Deck: the two ways in to an own widget (DESIGN_SPEC ai-widget-2026-12-23 §11) -->
+    <string name="desk_ai_row_title">Создать свой виджет</string>
+    <string name="desk_ai_row_line">Опишите, ИИ соберёт</string>
+    <string name="desk_ai_place_title">Свой виджет</string>
+    <string name="desk_ai_place_line">Опишите словами</string>
 </resources>

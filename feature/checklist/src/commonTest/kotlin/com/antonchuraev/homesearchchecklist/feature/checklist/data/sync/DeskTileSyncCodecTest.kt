@@ -69,6 +69,23 @@ class DeskTileSyncCodecTest {
         )
     }
 
+    /**
+     * An AI widget through a build that has never heard of it, or of its recipe version: the sync models neither, so
+     * the recipe travels whole through an untouched push, a resize and a rebind.
+     */
+    @Test
+    fun aiWidgetRecipe_isCarriedByABuildThatDoesNotKnowIt() {
+        val ai = """"ai":{"v":2,"id":"r","title":"Trip","measure":"countdown","target":{"type":"date","isoDate":"2027-01-09"},"glow":0.5}"""
+        val stored = """{"id":"w","kind":"AiWidget","size":"Square","bindingType":"checklist","checklistCloudId":"c-1",$ai}"""
+        val view = DeskTileSyncCodec.view(stored)!!
+
+        assertEquals(stored, DeskTileSyncCodec.overlay(stored, view))
+        assertEquals(
+            """{"id":"w","kind":"AiWidget","size":"Large","bindingType":"checklist","checklistCloudId":"c-2",$ai}""",
+            DeskTileSyncCodec.overlay(stored, view.copy(size = "Large", checklistCloudId = "c-2")),
+        )
+    }
+
     @Test
     fun tileWithoutId_hasNoView_andIsCarriedVerbatim() {
         val raw = """{"kind":"Today","note":"broken by someone"}"""

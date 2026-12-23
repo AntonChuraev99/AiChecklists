@@ -64,6 +64,8 @@ internal fun DeskTileKind.kindLabelRes(): StringResource = when (this) {
     DeskTileKind.WeekAhead -> Res.string.desk_kind_week
     DeskTileKind.QuickCapture -> Res.string.desk_kind_capture
     DeskTileKind.Projects -> Res.string.desk_kind_projects
+    // Stand-in until the UI zone adds the widget's own name to strings.xml.
+    DeskTileKind.AiWidget -> Res.string.desk_kind_progress
 }
 
 internal fun DeskTileKind.galleryDescriptionRes(): StringResource = when (this) {
@@ -74,6 +76,8 @@ internal fun DeskTileKind.galleryDescriptionRes(): StringResource = when (this) 
     DeskTileKind.WeekAhead -> Res.string.desk_gallery_desc_week
     DeskTileKind.QuickCapture -> Res.string.desk_gallery_desc_capture
     DeskTileKind.Projects -> Res.string.desk_gallery_desc_projects
+    // Never shown: the gallery lists DeskTileKind.catalog.
+    DeskTileKind.AiWidget -> Res.string.desk_gallery_desc_progress
 }
 
 @Composable
@@ -187,11 +191,12 @@ internal fun deskOverdueMeta(dueAtMillis: Long, today: Long, timeZone: TimeZone)
 internal fun DeskSnackbar.message(): String {
     val s = subject
     return when (kind) {
-        DeskOpKind.Add, DeskOpKind.AddPreset ->
+        DeskOpKind.Add, DeskOpKind.AddPreset, DeskOpKind.AiAdd ->
             if (s != null) stringResource(Res.string.desk_snack_added, s) else stringResource(Res.string.desk_snack_added_generic)
         DeskOpKind.Remove ->
             if (s != null) stringResource(Res.string.desk_snack_removed, s) else stringResource(Res.string.desk_snack_removed_generic)
-        DeskOpKind.Resize ->
+        // AiChange has no line of its own yet and nothing makes one: the UI zone adds "changed" to strings.xml.
+        DeskOpKind.Resize, DeskOpKind.AiChange ->
             if (s != null) stringResource(Res.string.desk_snack_resized, s) else stringResource(Res.string.desk_snack_resized_generic)
         DeskOpKind.Move -> stringResource(Res.string.desk_snack_moved)
         DeskOpKind.ResetToDefault -> stringResource(Res.string.desk_snack_reset)

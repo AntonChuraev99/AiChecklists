@@ -111,6 +111,8 @@ private fun DeskWidgetTile(
                     if (list != null) ChecklistTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
                 DeskTileKind.Progress ->
                     if (list != null) ProgressTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
+                // No provider places one yet (DeskWidgetKinds.hasReceiver): the phone zone adds both.
+                DeskTileKind.AiWidget -> DeskMessageContent(DeskMessage.Loading, kind)
             }
         }
     }
@@ -122,7 +124,7 @@ private fun colorsOf(kind: DeskTileKind): AppTileColors = when (kind) {
     DeskTileKind.NextReminder -> AppTilePalette.Peach
     DeskTileKind.WeekAhead -> AppTilePalette.Lilac
     DeskTileKind.Projects -> AppTilePalette.Amber
-    DeskTileKind.QuickCapture, DeskTileKind.Checklist, DeskTileKind.Progress -> AppTilePalette.Graphite
+    DeskTileKind.QuickCapture, DeskTileKind.Checklist, DeskTileKind.Progress, DeskTileKind.AiWidget -> AppTilePalette.Graphite
 }
 
 internal fun openApp(): Action = actionStartActivity<MainActivity>()

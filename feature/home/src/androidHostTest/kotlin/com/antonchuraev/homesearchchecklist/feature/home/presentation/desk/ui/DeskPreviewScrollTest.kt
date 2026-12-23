@@ -108,7 +108,7 @@ class DeskPreviewScrollTest {
 
     @Composable
     private fun Gallery() = DeskGalleryContent(
-        kinds = DeskTileKind.entries,
+        kinds = DeskTileKind.catalog,
         selectedKind = DeskTileKind.Today,
         selectedSize = DeskTileSize.Large,
         presets = emptyList(),

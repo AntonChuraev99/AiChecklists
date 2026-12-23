@@ -117,7 +117,7 @@ class DeskPinPreviewTest {
     fun theDialogShowsTheWidgetAsItWillStand() = runBlocking {
         val pinner = AndroidDeskWidgetPinner(context, WidgetStateManager(context), Logger, clock = { now })
         val problems = mutableListOf<String>()
-        DeskTileKind.entries.forEach { kind ->
+        DeskTileKind.catalog.forEach { kind ->
             val attributes = providerAttributes(PROVIDERS.getValue(kind))
             val w = if (attributes.cols == 4) 270 else 126
             val h = if (attributes.rows == 2) 180 else 81

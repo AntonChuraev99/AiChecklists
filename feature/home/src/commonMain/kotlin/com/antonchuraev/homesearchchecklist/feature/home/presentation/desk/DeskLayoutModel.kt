@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
 
 import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
 
 // Home Deck layout contract — FEATURE_SPEC §2 (docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md).
 // Types only: the packer, the Room entity and the repository land in the IMPLEMENT step.
@@ -22,7 +23,7 @@ enum class DeskTileSize(val cols: Int, val rows: Int) {
 const val DESK_GRID_COLUMNS: Int = 4
 
 /**
- * The standard (free) widget catalog of v1 (DESIGN_SPEC §3). AI widgets are v1b and are NOT here.
+ * The kinds of desk widgets: the standard (free) ones of DESIGN_SPEC §3 ([catalog]) and [AiWidget].
  *
  * Persisted by [name] — renaming a constant orphans stored rows (they are skipped with a warning,
  * FEATURE_SPEC §5.3), so rename only with a migration.
@@ -39,6 +40,15 @@ enum class DeskTileKind(val sizes: List<DeskTileSize>, val defaultSize: DeskTile
     WeekAhead(listOf(DeskTileSize.Wide, DeskTileSize.Large), DeskTileSize.Wide),
     QuickCapture(listOf(DeskTileSize.Wide, DeskTileSize.Square), DeskTileSize.Wide),
     Projects(listOf(DeskTileSize.Small, DeskTileSize.Square, DeskTileSize.Large), DeskTileSize.Small),
+
+    /** Built from the user's words; what it shows is in [DeskPlacement.recipe] (ai-widget FEATURE_SPEC §3). */
+    AiWidget(listOf(DeskTileSize.Square, DeskTileSize.Large), DeskTileSize.Square),
+    ;
+
+    companion object {
+        /** The ready-made widgets of the gallery. An AI widget has no sample to show and is made elsewhere. */
+        val catalog: List<DeskTileKind> = entries.filterNot { it == AiWidget }
+    }
 }
 
 /**
@@ -95,6 +105,8 @@ sealed interface DeskTileBinding {
  * @property order position in the user's list; packing is first-fit in this order.
  * @property briefSlot 0..2 for the Morning brief tiles (they occupy list positions 0–2 and cannot be
  *   moved, only resized), `null` for the user's own tiles.
+ * @property recipe only on [DeskTileKind.AiWidget], where `null` = stored by a newer build and not readable here.
+ *   Saving a `null` leaves the stored recipe as it is.
  */
 @Immutable
 data class DeskPlacement(
@@ -104,6 +116,7 @@ data class DeskPlacement(
     val order: Int,
     val binding: DeskTileBinding = DeskTileBinding.None,
     val briefSlot: Int? = null,
+    val recipe: DeskAiRecipe? = null,
 )
 
 /**

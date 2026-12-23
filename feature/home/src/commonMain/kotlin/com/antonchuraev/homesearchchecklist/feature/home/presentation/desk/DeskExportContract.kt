@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
 
 import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
 
 // Desk → phone home screen (Glance) data contract — FEATURE_SPEC §10. The receivers, pin flow,
 // configure activity and colours are step 3 (android-platform-expert, composeApp/androidMain).
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Immutable
  *   Choose another" and logs a warning.
  * @property sourceTileId the desk tile it was exported from, for analytics only; may point at a
  *   tile that no longer exists.
+ * @property recipe what an AI widget shows; the phone widget keeps its own copy.
  */
 @Immutable
 data class DeskExportSpec(
@@ -25,6 +27,7 @@ data class DeskExportSpec(
     val size: DeskTileSize,
     val binding: DeskTileBinding,
     val sourceTileId: Long?,
+    val recipe: DeskAiRecipe? = null,
 )
 
 /** What came back from the platform pin request. */

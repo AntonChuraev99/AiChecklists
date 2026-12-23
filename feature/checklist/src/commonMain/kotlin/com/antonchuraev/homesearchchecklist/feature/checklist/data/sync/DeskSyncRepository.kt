@@ -299,8 +299,12 @@ class DeskSyncRepository(
         when (val result = firestore.uploadDesk(uid, data)) {
             is AppResult.Success -> {
                 transactionRunner.withTransaction {
+                    // An AI widget's recipe lives only in `raw_json`. If it was edited while the push was in
+                    // flight, writing the pushed object back would lose that edit; the next push sends it.
+                    val current = deskDao.getTiles().associate { it.tileKey to it.rawJson }
                     pushed.forEach { (tile, out) ->
-                        deskDao.updatePushedTile(tile.tileKey, out.rawJson, out.checklistCloudId, out.fillCloudId)
+                        val rawJson = current[tile.tileKey]?.takeIf { it != tile.rawJson } ?: out.rawJson
+                        deskDao.updatePushedTile(tile.tileKey, rawJson, out.checklistCloudId, out.fillCloudId)
                     }
                     val marked = deskDao.markSyncedIfUnchanged(state.updatedAt, pushedAt, uid)
                     if (marked == 0) logger.info(TAG, "push: an edit landed during the push — stays pending")

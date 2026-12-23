@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.navigation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -66,19 +67,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -94,6 +98,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
@@ -395,7 +400,7 @@ fun V2NavigationShell(
  * one chrome surface.
  *
  * ## One node is the plate, and it carries three things together
- * `onSizeChanged`, the `background(shoulder).clip(SheetTop)` pair and the chrome fill all sit on the
+ * `onSizeChanged`, the shoulder backdrop and the clipped chrome fill ([plate]) all sit on the
  * plate `Column`, never on the bar inside it (DESIGN_SPEC_B §11 grabli 2):
  *  - the MEASURED height covers pill + bar, so the inset the content box consumes is the whole plate
  *    — measuring only the bar would let a hosted screen's keyboard arithmetic lift its dock by the
@@ -505,6 +510,20 @@ private fun V2ShellCompactBar(
     }
     SideEffect { bottomChromeOverride.reportPlateHeight(bottomSlotHeight) }
 
+    // The screen's row above the pill. The plate is laid out at its new height at once, so the hosted
+    // screen is measured once and not on every frame; only the DRAWN top edge travels, between the height
+    // it had and the one it has.
+    val extension = chromeOverride as? BottomChrome.Extend
+    var extensionHeightPx by remember { mutableIntStateOf(0) }
+    val extended = animateFloatAsState(
+        targetValue = if (extension != null) 1f else 0f,
+        animationSpec = if (LocalReducedMotion.current) snap() else AppMotion.effectsDefaultAs(),
+        label = "v2PlateExtension",
+    )
+    // Where the plate's top is drawn, from its laid-out top: below it while the row arrives, above it (over
+    // the hosted screen) while the plate goes back down. Read while drawing only.
+    val plateTop = { extensionHeightPx * (if (extension != null) 1f - extended.value else -extended.value) }
+
     // While the chat dock owns the keyboard, the hosted screen must not follow it.
     //
     // The dock lifts itself (its own imePadding, in [overlayContent], a sibling of the content box).
@@ -593,9 +612,18 @@ private fun V2ShellCompactBar(
                         .fillMaxWidth()
                         .onSizeChanged { plateHeightPx = it.height }
                         .background(AppSurface.bottomChromeShoulder())
-                        .clip(AppShapeTokens.SheetTop)
-                        .background(AppSurface.bottomChrome()),
+                        .plate(AppSurface.bottomChrome(), plateTop),
                 ) {
+                    if (extension != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { extensionHeightPx = it.height }
+                                // Leaves with the pill, for the eye and for the a11y tree alike.
+                                .then(if (chatOpen) Modifier.clearAndSetSemantics { } else Modifier)
+                                .graphicsLayer { alpha = extended.value * (1f - handoff) },
+                        ) { extension.content() }
+                    }
                     AskGistiBar(
                         placeholder = pillLabel,
                         onClick = onOpenChat,
@@ -649,6 +677,29 @@ private fun V2ShellCompactBar(
 
         // Last child of the same fillMaxSize Box the plate lives in, so the chat dock covers it.
         overlayContent?.invoke()
+    }
+}
+
+/** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellCompactBar]; 0 at rest. */
+private fun Modifier.plate(color: Color, top: () -> Float): Modifier = this
+    .graphicsLayer {
+        val offset = top()
+        clip = true
+        shape = if (offset == 0f) AppShapeTokens.SheetTop else SheetTopAt(offset)
+    }
+    .drawBehind {
+        val above = top().coerceAtMost(0f)
+        drawRect(color, topLeft = Offset(0f, above), size = Size(size.width, size.height - above))
+    }
+
+/** `SheetTop` whose top edge lies [top] px below the node's own (above it when negative). */
+private class SheetTopAt(private val top: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val body = Size(size.width, (size.height - top).coerceAtLeast(0f))
+        return when (val outline = AppShapeTokens.SheetTop.createOutline(body, layoutDirection, density)) {
+            is Outline.Rounded -> Outline.Rounded(outline.roundRect.translate(Offset(0f, top)))
+            else -> Outline.Rectangle(Rect(Offset(0f, top), body))
+        }
     }
 }
 

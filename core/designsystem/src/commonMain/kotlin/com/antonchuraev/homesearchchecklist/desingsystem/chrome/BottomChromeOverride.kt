@@ -16,10 +16,10 @@ import androidx.compose.ui.unit.dp
 /**
  * What a hosted screen asks the v2 shell to do with its bottom plate (Ask pill + tab bar).
  *
- * Only two requests exist, because only two are needed (Home Deck DESIGN_SPEC §1.4): REPLACE the
- * plate with the screen's own chrome (the desk's edit-mode bar), or HIDE it (the anchored voice sheet
- * owns the bottom). "No request" is the absence of an override, not a third value — so the default
- * path cannot be spelled two ways.
+ * REPLACE the plate with the screen's own chrome (the desk's edit-mode bar), HIDE it (the anchored
+ * voice sheet owns the bottom), or EXTEND it with a row above the Ask pill (the desk's "Create your own
+ * widget"). "No request" is the absence of an override, not one more value — so the default path cannot
+ * be spelled two ways.
  */
 sealed interface BottomChrome {
 
@@ -38,6 +38,14 @@ sealed interface BottomChrome {
      * both together, so [content] must NOT add `navigationBarsPadding()` itself.
      */
     data class Replace(val content: @Composable () -> Unit) : BottomChrome
+
+    /**
+     * The plate stays and grows upwards: the screen's [content] sits inside it, above the Ask pill.
+     *
+     * Equality is the lambda's identity, as in [Replace]. The shell paints the chrome under [content] and
+     * measures it with the plate. It leaves [content]'s bottom gap to the pill's own top padding.
+     */
+    data class Extend(val content: @Composable () -> Unit) : BottomChrome
 }
 
 /**
@@ -68,7 +76,8 @@ class BottomChromeOverrideState {
 
     /**
      * Height of what the shell currently draws in the bottom slot, outside the content area: the
-     * plate, or the [BottomChrome.Replace] content plus its navigation-bar strip. `0.dp` while the
+     * plate, [BottomChrome.Extend]'s row included, or the [BottomChrome.Replace] content plus its
+     * navigation-bar strip. `0.dp` while the
      * plate is hidden, on a pushed route, and on Medium/Expanded windows (no plate there).
      *
      * The shell's content slot already ENDS at the top of that slot (the shell consumes this height
