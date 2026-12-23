@@ -24,6 +24,27 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
+## Next stage — planned by the owner on 2026-12-23, not started
+
+The owner asked to write these down and take them next time: «пока все эти пункты не делаем, но записываем в план ветки, возьмем в след раз». Do not start them without the owner's word.
+
+1. **Create a widget with AI, and put it on the main widgets screen.**
+   - Finish the feature that was left out of v1: describe a widget in words, get a tile.
+   - The entry sits on the desk itself, not only inside the gallery.
+   - Settled earlier: the credit wallet is the only limit, an AI widget costs the same as any AI action, and it exports to the launcher for free like the others. Concept and decisions: `docs/brainstorms/2026-11-27-home-desktop-widgets-concepts.md`.
+   - Open: "one free Discard" (concept doc) against "Discard always refunds" (`docs/designs/home-desk-2026-11-27/DESIGN_SPEC.md` §4). Ask the owner before the generator is built.
+   - Not usable as is: `core/genui` lives only in the unmergeable `worktree-main-nav-experiment`.
+2. **Hints when the app opens, to guide the user.**
+   - Help a person see what to do first: switch the Home view, add a tile, put a widget on the phone's home screen, create one with AI.
+   - The format is not chosen: ask `@design-expert` for variants. Hints are short, one at a time, can be closed and do not come back.
+   - Related and still deferred: the Q1/Q2 onboarding, and its hand-off `DeskOnboardingLanding`, which nothing calls yet.
+3. **A store screenshot about the widgets.**
+   - The owner's idea for the headline is "New era of ... widgets", probably "personalized". Confirm the wording with the owner.
+   - `@marketing-expert` owns the text and the place in the set, `@design-expert` the picture. A listing change starts in `docs/store-screenshots/store-listing-en.md`.
+   - The screenshot must show what the published version can do, so it goes out with the release that has the widgets.
+
+Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it shows the final look).
+
 ## Где остановились — 2026-12-22 (start the next session here)
 
 - **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
