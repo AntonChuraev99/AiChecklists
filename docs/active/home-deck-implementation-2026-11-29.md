@@ -50,7 +50,7 @@ Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it
 
 - **The owner accepted the tiles and the launcher widgets on the phone** (2026-12-23). Do not change them without a new request.
 - **The Home header is rebuilt** (iteration 45, `68c72faa`): the owner picked variant A, the expanding switch. Spec: `docs/designs/home-header-2026-12-23/DESIGN_SPEC.md`. It replaces the Inbox header variants of 2026-12-10.
-- **The owner's Pixel 9 holds the build of `4681fa0c`** (installed 2026-12-23, data kept): iteration 47, with the AI widget and the hints.
+- **The owner's Pixel 9 holds the code of `bca42bbc`** (installed 2026-12-23 22:13, data kept): iteration 48, the AI widget with the fixes of the review, and the hints.
 - **Waits for the owner:** ten taps on the switch for the frame measurement; the store frame; the shape of the Today arc; the questions of 2026-12-10; when to merge.
 - **Not checked on a device:** everything of iterations 45 and 46 except the switch animation, which the owner liked. Also TalkBack, wide screens, a right-to-left language, a repeat after a real reboot.
 - **Next:** the owner tries the AI widget and the hints on the phone. The server is deployed (iteration 47).
@@ -819,5 +819,13 @@ The owner's words: "let us build our own widget and the store frame right now", 
 - **Two defects only the live server showed.** Firestore answers `Aborted` when one person sends several requests at once: the commit now tries again. The usage line never reached Cloud Logging, because `LOG_EXECUTION_ID=true` leaves the root logger at WARNING: it is printed as one JSON line now.
 - **A trap for the next build:** after a build was stopped for lack of memory, Kotlin failed with "FqNames can't be derived from DirtyData". It is a broken incremental cache, not the code: `-Pkotlin.incremental=false` once.
 - **Not in the first version:** dictation, a "to the phone's screen" button right after "Keep", "the widget is ready" on other screens. On Android 7-8.1 the AI kind shows in the system widget list. The Hindi strings wait for a native speaker.
+
+### Итерация 48 — 2026-12-23 — feature-expert, compose-expert, android-platform-expert, main: fixes after the diff review of the AI widget (`bca42bbc`) → composeApp 1114/0, feature/home 1778/0, assembleDebug and `:feature:home` wasmJs OK; installed on the owner's Pixel 9
+
+- **A paid widget is not lost.** Create or Change sent while a cancel is on its way could charge again and replace the widget that came back. Now the widget that came back wins, and nothing new is sent (`DeskAiStudioController`).
+- **The widget on the phone follows its tile** when another list is chosen on the tile. A list chosen on the phone holds until the tile changes (`DeskWidgetAiData`, `DeskWidgetSync`).
+- **The words in Change survive a rotation**, and a counter shows from 270 characters of 300.
+- **Red first:** the 17 new tests failed on the old code, each for its own defect: 6 in the controller, 4 for the rotation, 3 for the counter, 4 for the phone widget.
+- **Left open:** `docs/backlog/2026-12-23-ai-widget-followups.md`. Not checked by hand on a phone: the four fixes themselves.
 
 ## Выводы
