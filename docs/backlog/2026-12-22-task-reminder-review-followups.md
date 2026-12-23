@@ -22,6 +22,9 @@ Found by reading the code of `4f843cb7` and `bdc7f4ae` on 2026-12-22. None was r
 3. **A widget of a named fill opens the default fill** (`bdc7f4ae`). `DeskWidgetIntents.openChecklist` does not pass the fill id. The desk opens the fill screen in this case.
 
 4. **"Move my reminders" in the chat always means today to tomorrow** (older). The client ignores the days the person names, and it counts the day in UTC, so far from UTC the early hours belong to the wrong day. The confirm card shows the dates. Places: `ChatClassifierApiServiceImpl.kt` (`ChatIntent.MoveReminders`) and `ChatViewModel.kt` (`buildToolCall`). It matters more since tasks move too, not only lists.
+
+14. **A one-shot reminder moved on another device rings at the old time and is silent at the new one** (older, found on 2026-12-23 by reading the code). A sync writes the new date but sets no alarm, and `handleOneShot` and `handleItemOneShot` in `ReminderReceiver.kt` do not compare the date with the time of the ring. For a list it is worse: `clearFiredReminder` also removes the new date from the local database, so the next start of the process cannot set the alarm either. A folder's reminder is cleared in the same way. Repeats have a check for this (`ReminderRescheduling.kt`). A fix for all four kinds would be to set the alarms anew after a sync that changed a date.
+
 ## Small
 
 5. The Inbox files a task under Overdue as soon as its time passes. Home waits for the next day. One rule should serve both.

@@ -19,7 +19,7 @@ repository.updateFill(updatedFill)                    // fill — for detail scr
 repository.updateChecklistTemplate(updatedChecklist)  // template — for edit screen
 ```
 
-- `updateChecklist()` — updates template AND re-syncs fill (regenerates all fill item IDs). Use for Edit-screen saves.
+- `updateChecklist()` — updates template AND re-syncs the default fill, matching items by `templateItemId` (fallback: text). Matched items keep their id, checked state, note, reminders and attachments. Use for Edit-screen saves.
 - `updateChecklistTemplate()` — updates template ONLY, no fill sync. Use when the fill is already updated separately.
 
 ## Reminders
