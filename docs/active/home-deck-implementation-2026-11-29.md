@@ -45,13 +45,20 @@ The owner asked to write these down and take them next time: «пока все �
 
 Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it shows the final look).
 
-## Где остановились — 2026-12-22 (start the next session here)
+## Где остановились — 2026-12-23 (start the next session here)
+
+- **The owner accepted the tiles and the launcher widgets on the phone** (2026-12-23). Do not change them without a new request.
+- **The Home header is rebuilt** (iteration 45, `68c72faa`): the owner picked variant A, the expanding switch. Spec: `docs/designs/home-header-2026-12-23/DESIGN_SPEC.md`. It replaces the Inbox header variants of 2026-12-10.
+- **The owner's Pixel 9 holds the build of `68c72faa`** (installed 2026-12-23, data kept). It also has the reminder fixes `755e3941` and `798666db`.
+- **Waits for the owner:** the look and the smoothness of the new header on the phone; whether a notification goes away with its task; the questions of 2026-12-10; when to merge.
+- **Not checked on a device:** everything of iteration 45. Also TalkBack, wide screens, a right-to-left language, a repeat after a real reboot.
+- **Next:** the planned stage above, only on the owner's word.
+
+## Где остановились — 2026-12-22
 
 - **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
 - **The two questions about reminders are closed** (iteration 44): a reminder from the chat rings, and Today shows the task of the Next reminder tile.
-- **The owner's Pixel 9 holds the build of `0011830d`** (installed 2026-12-23 with the owner's OK, data kept), iteration 44 included; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
 - **Not checked:** a repeat after a real reboot, the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
-- **Waits for the owner:** the Inbox header and the questions of 2026-12-10.
 
 ## Где остановились — 2026-12-21
 
@@ -774,5 +781,18 @@ The owner's words: fix the chat alarm, and decide about Today ourselves.
 - **Emulator check, 2026-12-23** (Android 16, real clock): a daily repeat rings once with the process killed and moves to tomorrow; it survives a force-stop and the loss of the exact alarm permission across its time; a new time replaces the old alarm; Today and Next reminder show the same task at font scale 1.0 and 1.3, the counts add up. After the permission was taken away one late notification came, after the force-stop none. A missed occurrence counts too, so "after N times" probably loses one (not checked).
 - **Check on the owner's Pixel 9, 2026-12-23** (the owner asked for it): a phrase in the AI chat set the reminder, the app asked for the notification permission, and with the process killed one notification came 2 s after the time. Turning on exact alarms made the waiting alarm exact at once. Found: the notification stays after its task is deleted. Older than this branch, in the backlog file above.
 - **Before the release:** `RECURRING_RECOVERED` and `RECURRING_ENDED` can now come from any start of the process. Mark them Inactive in Amplitude, as the other background events.
+
+### Итерация 45 — 2026-12-23 — design-expert: header variants; compose-expert: the header (`68c72faa`); android-platform-expert: gone notifications (`755e3941`), a moved repeat (`798666db`) → composeApp 993/0, feature/home 1426/0, feature/checklist 413/0, wasmJs and assembleDebug OK; installed on the owner's Pixel 9
+
+The owner's words: the view switch as a one-line text "is not an option", rebuild the header so that switching is beautiful and convenient, and animate the switch itself.
+
+- **Variant A, picked on a live prototype.** Row 1: date, credits, ⋮. Row 2: title and the switch. One header stands above both views; the switch, the titles and the pages are drawn from one motion (`HomeViewMotion`), so they cannot drift apart.
+- **"Display options" moved from the bar into ⋮.** The menu did not open on the Inbox page: the state kept it shut there, because it used to hold only rename and delete. Pictures and tests with a made-up state did not show it; a test through the real `InboxViewModel` does. Rename and delete stay shut on the Inbox.
+- **`V2CreditsChipTest` changed with the contract.** It looked for the display options icon in the bar. Now it goes the whole way: ⋮ after the chip, the menu, the item.
+- **The switch answers the tap before the choice is saved.** In that moment the desk was visible, but "+ Add" only hid the navigation. `HomeViewHolder` now keeps the tap until the save is done and drops it if the save fails.
+- **A notification leaves the shade when its task is deleted or done.** The app compares the shown notifications with the tables after each write (`GoneReminders.kt`), because several ways of deleting never cancel the alarm. Moving a task to another list also takes its notification down. Those shown by an older build stay.
+- **A repeat moved on another device fell silent.** A mistake of `7464a296`: a date ahead was taken for a second ring, and the receiver left without setting an alarm. Seen red first, for a list and for a task.
+- **Independent review** (the header, `755e3941`, `7464a296`): Standards 1, Spec 3. Fixed: the silent repeat, the lost tap, the dead `SetHomeView` path. Left: a notification can stay if the task is ticked in the same few milliseconds it rings.
+- **Found, not fixed:** a one-shot reminder moved on another device rings at the old time (`docs/backlog/2026-12-22-task-reminder-review-followups.md`, item 14). While the desk loads, "Add widget" and "Home settings" in ⋮ do nothing visible, and the sheet comes up later; hiding them until then would do.
 
 ## Выводы
