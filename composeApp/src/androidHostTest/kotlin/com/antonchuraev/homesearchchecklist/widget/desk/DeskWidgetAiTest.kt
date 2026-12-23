@@ -1,6 +1,13 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.test.core.app.ApplicationProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
@@ -37,10 +44,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -144,6 +153,61 @@ class DeskWidgetAiTest {
         assertEquals(read, updatedDeskSpec(placed, listOf(tile(5L, read, DeskTileBinding.None)))?.recipe)
         assertNull(updatedDeskSpec(placed, listOf(tile(6L, read, DeskTileBinding.None))))
         assertNull(updatedDeskSpec(placed.copy(sourceTileId = null), listOf(tile(6L, read, DeskTileBinding.None))))
+    }
+
+    @Test
+    fun anotherListOnTheTileReachesTheWidget() {
+        val left = recipe(DeskAiMeasure.Left)
+        val placed = DeskExportSpec(DeskTileKind.AiWidget, DeskTileSize.Square, LIST_A, sourceTileId = 5L, recipe = left)
+        val rebound = listOf(tile(5L, left, LIST_B))
+
+        assertEquals(LIST_B, updatedDeskSpec(placed, rebound, taken = LIST_A)?.binding, "Choose list on the tile changes the binding only")
+        assertNull(updatedDeskSpec(placed.copy(binding = LIST_B), rebound, taken = LIST_B), "nothing new")
+        val waiting = listOf(tile(5L, left, DeskTileBinding.PendingChecklist("cloud")))
+        assertNull(updatedDeskSpec(placed, waiting, taken = LIST_A), "a synced tile whose list is not here yet has not chosen another")
+    }
+
+    @Test
+    fun aListChosenOnThePhoneHoldsUntilTheTileChanges() {
+        val left = recipe(DeskAiMeasure.Left)
+        val chosen = DeskExportSpec(DeskTileKind.AiWidget, DeskTileSize.Square, LIST_C, sourceTileId = 5L, recipe = left)
+
+        assertNull(updatedDeskSpec(chosen, listOf(tile(5L, left, LIST_A)), taken = LIST_A), "the tile still has the deleted list")
+        assertEquals(LIST_B, updatedDeskSpec(chosen, listOf(tile(5L, left, LIST_B)), taken = LIST_A)?.binding)
+    }
+
+    /** Through the widget's stored state: placed from the desk, its list deleted, another one chosen for the tile. */
+    @Test
+    fun aRepairedTileRepairsItsWidget() = runBlocking {
+        val left = recipe(DeskAiMeasure.Left)
+        val id = place(71)
+        // List 5 is not in the database.
+        writeDeskSpec(context, id, DeskExportSpec(DeskTileKind.AiWidget, DeskTileSize.Square, DeskTileBinding.Checklist(5L), 5L, left), fromTile = true)
+        assertFalse(followTile(context, id, listOf(tile(5L, left, DeskTileBinding.Checklist(5L)))))
+        assertIs<DeskWidgetTarget.Removed>(resolveDeskWidgetTarget(stored(id), lookup()))
+
+        assertTrue(followTile(context, id, listOf(tile(5L, left, LIST_A))), "the widget must be redrawn")
+        assertEquals(DeskWidgetTarget.Ai(left, LIST_A), resolveDeskWidgetTarget(stored(id), lookup()))
+
+        // Now a choice on the phone, which the tile does not know of.
+        writeDeskSpec(context, id, stored(id).copy(binding = LIST_C))
+        assertFalse(followTile(context, id, listOf(tile(5L, left, LIST_A))))
+        assertEquals(LIST_C, stored(id).binding)
+        assertTrue(followTile(context, id, listOf(tile(5L, left, LIST_B))))
+        assertEquals(LIST_B, stored(id).binding)
+    }
+
+    /** Whether its list was chosen on the phone is not known, so it stays; the tile's next change is seen. */
+    @Test
+    fun aWidgetPlacedByAnOlderBuildKeepsItsListAtFirst() = runBlocking {
+        val left = recipe(DeskAiMeasure.Left)
+        val id = place(72)
+        writeDeskSpec(context, id, DeskExportSpec(DeskTileKind.AiWidget, DeskTileSize.Square, LIST_C, 5L, left))
+
+        assertFalse(followTile(context, id, listOf(tile(5L, left, LIST_A))))
+        assertEquals(LIST_C, stored(id).binding)
+        assertTrue(followTile(context, id, listOf(tile(5L, left, LIST_B))))
+        assertEquals(LIST_B, stored(id).binding)
     }
 
     // ─── Data ────────────────────────────────────────────────────────────────
@@ -260,6 +324,16 @@ class DeskWidgetAiTest {
         override suspend fun fillIdByCloudId(cloudId: String): Long? = null
     }
 
+    /** Its own [appWidgetId] for every test: Glance keeps the state files open between them. */
+    private fun place(appWidgetId: Int): GlanceId {
+        val provider = ComponentName(context, DeskWidgetKinds.receiverFor(DeskTileKind.AiWidget))
+        Shadows.shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(appWidgetId, AppWidgetProviderInfo().apply { this.provider = provider })
+        return GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+    }
+
+    private suspend fun stored(id: GlanceId): DeskExportSpec =
+        checkNotNull(DeskWidgetSpecCodec.decode(DeskGlanceWidget().getAppWidgetState<Preferences>(context, id)[DeskGlanceWidget.SPEC_KEY]))
+
     private fun tile(id: Long, recipe: DeskAiRecipe?, binding: DeskTileBinding) =
         DeskPlacement(id, DeskTileKind.AiWidget, DeskTileSize.Square, order = 0, binding = binding, recipe = recipe)
 
@@ -278,6 +352,10 @@ class DeskWidgetAiTest {
     private companion object {
         /** `AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER`. */
         const val HIDE_FROM_PICKER = 2
+
+        val LIST_A = DeskTileBinding.Checklist(1L)
+        val LIST_B = DeskTileBinding.Checklist(2L)
+        val LIST_C = DeskTileBinding.Checklist(3L)
 
         const val NOW = DeskWidgetRenderTest.NOW
         const val HOUR = 3_600_000L

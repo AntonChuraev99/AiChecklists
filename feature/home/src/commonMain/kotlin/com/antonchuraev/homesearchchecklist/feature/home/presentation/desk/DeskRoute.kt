@@ -49,6 +49,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskItemActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskLocalUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskScreen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.rememberDeskLocalUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.stringRes
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -82,7 +83,7 @@ fun DeskRoute(
 ) {
     val screenState = viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     val state by screenState
-    val local = remember { mutableStateOf(DeskLocalUi()) }
+    val local = rememberDeskLocalUi()
     val scroll = rememberScrollState()
     if (header != null) {
         val handles = remember(viewModel) { HomeDeskHeader(screenState, local, scroll, viewModel::sendIntent) }

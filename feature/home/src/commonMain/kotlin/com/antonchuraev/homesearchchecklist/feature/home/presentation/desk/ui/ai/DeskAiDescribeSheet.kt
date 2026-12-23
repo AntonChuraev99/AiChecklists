@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -127,8 +128,10 @@ internal fun DeskAiDescribeContent(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.heightIn(min = 88.dp).focusRequester(focus).testTag("desk_ai_field"),
             )
+            // Its line is always there and stands for the gap below the field, so nothing moves when it appears.
+            DeskAiCounter(field.text, Modifier.align(Alignment.End))
             if (!keyboard) {
-                Examples(input?.examples ?: DeskAiExample.entries, field.text, env, Modifier.padding(top = AppDimens.SpacingMd)) { example, wish ->
+                Examples(input?.examples ?: DeskAiExample.entries, field.text, env, Modifier) { example, wish ->
                     field.adopt(wish)
                     onAction(DeskAiAction.PickExample(example, wish))
                 }
@@ -168,6 +171,21 @@ internal fun DeskAiPrice(cost: Int?, balance: Int?, modifier: Modifier = Modifie
         else -> pluralStringResource(Res.plurals.desk_ai_price, cost, cost, balance - cost)
     }
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+/** "285/300" from nine tenths of the limit on; before that an empty line of the same height. */
+@Composable
+internal fun DeskAiCounter(text: String, modifier: Modifier = Modifier) {
+    // Counted the way the text is cut: a surrogate pair is one.
+    val length = text.count { !it.isLowSurrogate() }
+    val near = length >= DESK_AI_PROMPT_MAX * 9 / 10
+    Text(
+        if (near) "$length/$DESK_AI_PROMPT_MAX" else "",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = if (near) modifier else modifier.clearAndSetSemantics {},
+    )
 }
 
 @Composable

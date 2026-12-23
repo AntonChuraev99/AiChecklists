@@ -125,7 +125,7 @@ class DeskGlanceWidget : GlanceAppWidget() {
     ): DeskExportSpec? {
         val raw = takeInFlightPendingPin(stateManager, kind, logger) ?: return null
         val spec = DeskWidgetSpecCodec.decode(raw) ?: return null
-        runCatching { writeDeskSpec(context, id, spec) }.logDeskFailure(logger, "pending pin adopt failed")
+        runCatching { writeDeskSpec(context, id, spec, fromTile = true) }.logDeskFailure(logger, "pending pin adopt failed")
         reportWidgetAdded(stateManager, analytics, appWidgetId, spec, DeskWidgetSource.DeskExport, logger)
         return spec
     }
@@ -135,6 +135,12 @@ class DeskGlanceWidget : GlanceAppWidget() {
 
         /** The widget's own copy of its recipe ([DeskWidgetSpecCodec] string). */
         val SPEC_KEY = stringPreferencesKey("desk_export_spec")
+
+        /**
+         * The list an AI widget last took from its tile, as a [DeskWidgetSpecCodec] string without the recipe. Beside
+         * [SPEC_KEY] and not in it: the list in use may be another one, chosen on the phone.
+         */
+        internal val TILE_BINDING_KEY = stringPreferencesKey("desk_tile_binding")
 
         /**
          * A parked pin older than this cannot belong to a live request (the pinner gives up after
@@ -162,9 +168,16 @@ enum class DeskWidgetSource(val value: String) {
     LauncherPicker(com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents.Widget.SOURCE_LAUNCHER_PICKER),
 }
 
-/** Writes [spec] into the widget's own Glance state. The caller refreshes the widget. */
-suspend fun writeDeskSpec(context: Context, id: GlanceId, spec: DeskExportSpec) {
-    updateAppWidgetState(context, id) { prefs -> prefs[DeskGlanceWidget.SPEC_KEY] = DeskWidgetSpecCodec.encode(spec) }
+/**
+ * Writes [spec] into the widget's own Glance state. The caller refreshes the widget.
+ *
+ * @param fromTile [spec] is a copy of a desk tile as it is now, not a list chosen on the phone.
+ */
+suspend fun writeDeskSpec(context: Context, id: GlanceId, spec: DeskExportSpec, fromTile: Boolean = false) {
+    updateAppWidgetState(context, id) { prefs ->
+        prefs[DeskGlanceWidget.SPEC_KEY] = DeskWidgetSpecCodec.encode(spec)
+        if (fromTile && spec.kind == DeskTileKind.AiWidget) prefs[DeskGlanceWidget.TILE_BINDING_KEY] = DeskWidgetSpecCodec.encode(spec.copy(recipe = null))
+    }
 }
 
 /** `widget_added` once per appWidgetId, with the desk dimensions (FEATURE_SPEC §12). */

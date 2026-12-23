@@ -48,6 +48,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -132,6 +134,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.dimsDesk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.message
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.onStage
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.rememberDeskAiWords
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntry
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.shownDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsBar
@@ -165,6 +168,14 @@ data class DeskLocalUi(
 )
 
 /**
+ * The holder of [DeskLocalUi]. A new Activity (rotation, theme, font size) brings back the open Change panel, because
+ * words are being typed there; the rest starts closed.
+ */
+@Composable
+internal fun rememberDeskLocalUi(): MutableState<DeskLocalUi> =
+    rememberSaveable(stateSaver = Saver<DeskLocalUi, Boolean>(save = { it.aiChanging }, restore = { DeskLocalUi(aiChanging = it) })) { mutableStateOf(DeskLocalUi()) }
+
+/**
  * The Home desk (DESIGN_SPEC §5.1–5.4): stateless over [state]; holds only UI-local state.
  *
  * @param actions item-level callbacks whose intents need ids the contract lacks (see [DeskItemActions]).
@@ -185,7 +196,7 @@ fun DeskScreen(
     exportManualVisible: Boolean = false,
     onExportManualDismiss: () -> Unit = {},
     itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
-    local: MutableState<DeskLocalUi> = remember { mutableStateOf(DeskLocalUi()) },
+    local: MutableState<DeskLocalUi> = rememberDeskLocalUi(),
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
 ) {
@@ -341,7 +352,9 @@ fun DeskContent(
     val latestLocal by rememberUpdatedState(local)
     val latestLocalChange by rememberUpdatedState(onLocalChange)
     val pickAiDate = remember { { latestLocalChange(latestLocal.copy(aiDatePicker = true)) } }
-    val aiBar = remember<@Composable () -> Unit> {
+    // Held here: a rotation moves the bar between the shell's slot and the page, and its own memory would not follow.
+    val aiWords = rememberDeskAiWords()
+    val aiBar = remember<@Composable () -> Unit>(aiWords) {
         {
             latestStudio?.let { shown ->
                 DeskAiBar(
@@ -350,13 +363,17 @@ fun DeskContent(
                     onChanging = { latestLocalChange(latestLocal.copy(aiChanging = it)) },
                     onAction = onAi,
                     onPickDate = pickAiDate,
+                    words = aiWords,
                 )
             }
         }
     }
-    // The next draft starts from its question again.
-    LaunchedEffect(aiBarShown) {
-        if (!aiBarShown && latestLocal.aiChanging) latestLocalChange(latestLocal.copy(aiChanging = false))
+    // The next draft starts from its question again. A desk still loading has not said yet that there is no bar.
+    val loaded = content != null
+    LaunchedEffect(aiBarShown, loaded) {
+        if (aiBarShown || !loaded) return@LaunchedEffect
+        aiWords.clear()
+        if (latestLocal.aiChanging) latestLocalChange(latestLocal.copy(aiChanging = false))
     }
     WhilePageShown {
         BottomChromeOverrideEffect(

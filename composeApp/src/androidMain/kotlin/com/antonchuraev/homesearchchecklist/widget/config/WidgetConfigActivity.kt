@@ -264,7 +264,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val kind = DeskTileKind.AiWidget
         val pinned = if (adopt) DeskWidgetSpecCodec.decode(takeInFlightPendingPin(stateManager, kind, logger)) else null
         if (pinned != null) {
-            finishDeskWidget(pinned, DeskWidgetSource.DeskExport)
+            finishDeskWidget(pinned, DeskWidgetSource.DeskExport, fromTile = true)
             return
         }
         val existing = storedDeskSpec(kind)
@@ -335,7 +335,7 @@ class WidgetConfigActivity : ComponentActivity() {
 
     private fun onAiWidgetSelected(tile: DeskPlacement) {
         lifecycleScope.launch {
-            finishDeskWidget(DeskExportSpec(tile.kind, tile.size, tile.binding, sourceTileId = tile.id, recipe = tile.recipe), DeskWidgetSource.LauncherPicker)
+            finishDeskWidget(DeskExportSpec(tile.kind, tile.size, tile.binding, sourceTileId = tile.id, recipe = tile.recipe), DeskWidgetSource.LauncherPicker, fromTile = true)
         }
     }
 
@@ -384,10 +384,11 @@ class WidgetConfigActivity : ComponentActivity() {
             logger?.warning(TAG, "existing desk spec read failed for $appWidgetId: ${it.message}")
         }.getOrNull()?.takeIf { it.kind == kind }
 
-    private suspend fun finishDeskWidget(spec: DeskExportSpec, source: DeskWidgetSource) {
+    /** @param fromTile see [writeDeskSpec]. */
+    private suspend fun finishDeskWidget(spec: DeskExportSpec, source: DeskWidgetSource, fromTile: Boolean = false) {
         val saved = runCatching {
             val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
-            writeDeskSpec(this, glanceId, spec)
+            writeDeskSpec(this, glanceId, spec, fromTile)
             glanceId
         }.onFailure {
             if (it is CancellationException) throw it

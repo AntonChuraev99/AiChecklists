@@ -298,6 +298,68 @@ class DeskAiStudioControllerTest {
         assertEquals(2, api.discarded.size, "answered, so not asked again")
     }
 
+    @Test
+    fun createWhileACancelIsOnItsWay_theReadyWidgetWins_andNothingNewIsSent() = runTest {
+        val studio = start()
+        api.gate = CompletableDeferred()
+        studio.create("books")
+        holdTheNextCancel()
+        studio.act(DeskAiAction.Discard)
+        studio.create("films")
+        assertTheReturnedWidgetWins(studio)
+    }
+
+    @Test
+    fun createWhileTheQueueOfARestartIsOnItsWay_theReadyWidgetWins() = runTest {
+        val first = start()
+        api.gate = CompletableDeferred()
+        first.create("books")
+        api.discards += DeskAiDiscardReply.NotDelivered
+        first.act(DeskAiAction.Discard)
+        kill()
+        holdTheNextCancel()
+        val studio = start()
+        studio.create("films")
+        assertTheReturnedWidgetWins(studio)
+    }
+
+    @Test
+    fun createWhileTheQueueOfAReturnToTheDeskIsOnItsWay_theReadyWidgetWins() = runTest {
+        val studio = start()
+        api.gate = CompletableDeferred()
+        studio.create("books")
+        api.discards += DeskAiDiscardReply.NotDelivered
+        studio.act(DeskAiAction.Discard)
+        holdTheNextCancel()
+        studio.onDeskShown()
+        advanceUntilIdle()
+        studio.create("films")
+        assertTheReturnedWidgetWins(studio)
+    }
+
+    /** The next cancel waits for [FakeApi.discardGate] and then finds the widget ready; new requests answer at once. */
+    private fun holdTheNextCancel() {
+        api.gate = null
+        api.discardGate = CompletableDeferred()
+        api.discards += alreadyDone(answer("left", "basket", list = "l1"))
+    }
+
+    /** "books" came back as a [DeskAiMeasure.Left] widget while "films" was waiting to be sent. */
+    private fun TestScope.assertTheReturnedWidgetWins(studio: DeskAiStudioController) {
+        assertEquals(DeskAiJobKind.Build, studio.state.value.starting, "the tap waits for the cancel")
+        api.discardGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, api.sent.size, "a second build would be charged and would replace the paid widget")
+        val state = studio.state.value
+        assertEquals(DeskAiMeasure.Left, state.draft?.widget?.recipe?.measure)
+        assertEquals("films", state.typing?.text, "the words stay")
+        assertNull(state.starting)
+        assertTrue(state.open)
+        assertIs<DeskAiPhase.Draft>(phase(studio))
+        kill()
+        assertEquals(DeskAiMeasure.Left, start().state.value.draft?.widget?.recipe?.measure, "it was saved")
+    }
+
     // ── The draft ────────────────────────────────────────────────────────────
 
     @Test
@@ -323,6 +385,36 @@ class DeskAiStudioControllerTest {
         assertNull(store.value)
         assertEquals("false", events(AiWidget.DISCARDED).single()[AiWidget.PARAM_REFUNDED])
         assertTrue(api.discarded.isEmpty())
+    }
+
+    @Test
+    fun aWidgetThatComesBackDuringUndo_waitsForItsEnd_andNeitherIsLost() = runTest {
+        host.tiles = listOf(DeskPlacement(5, DeskTileKind.AiWidget, DeskTileSize.Square, 0, recipe = recipe(DeskAiMeasure.Done)))
+        val studio = start()
+        api.gate = CompletableDeferred()
+        studio.create("books")
+        api.discards += DeskAiDiscardReply.NotDelivered
+        studio.act(DeskAiAction.Discard)
+
+        studio.act(DeskAiAction.Open(DeskAiEntry.TileMenu, tileId = 5))
+        studio.act(DeskAiAction.Restyle(accent = DeskAiAccent.Pink))
+        val changed = studio.state.value.draft
+        holdTheNextCancel()
+        studio.onDeskShown()
+        advanceUntilIdle()
+        studio.act(DeskAiAction.Discard)
+        api.discardGate!!.complete(Unit)
+        advanceUntilIdle()
+        studio.act(DeskAiAction.RestoreDraft)
+        assertEquals(changed, studio.state.value.draft, "Undo brings back what was put away")
+        assertEquals(1, studio.state.value.discards.size, "the paid widget still waits, Undo has not replaced it")
+
+        studio.act(DeskAiAction.Discard)
+        api.discards += alreadyDone(answer("left", "basket", list = "l1"))
+        studio.act(DeskAiAction.NoticeDismissed(studio.state.value.notice!!.id))
+        assertEquals(DeskAiMeasure.Left, studio.state.value.draft?.widget?.recipe?.measure, "Undo is over, so its place is free")
+        assertTrue(studio.state.value.discards.isEmpty())
+        assertEquals(1, api.sent.size)
     }
 
     @Test
@@ -418,6 +510,24 @@ class DeskAiStudioControllerTest {
         assertIs<DeskAiPhase.Draft>(phase(studio))
     }
 
+    @Test
+    fun anEditWhileTheCancelOfTheLastOneIsOnItsWay_theReadyVersionWins() = runTest {
+        val studio = start()
+        studio.create("books")
+        api.gate = CompletableDeferred()
+        studio.act(DeskAiAction.Edit("what is left"))
+        holdTheNextCancel()
+        studio.act(DeskAiAction.Discard)
+        studio.act(DeskAiAction.Edit("by month"))
+        assertEquals(DeskAiJobKind.Edit, studio.state.value.starting)
+        api.discardGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, api.sent.size, "a third request would be charged and would replace the paid version")
+        assertEquals(DeskAiMeasure.Left, studio.state.value.draft?.widget?.recipe?.measure)
+        assertNull(studio.state.value.starting)
+        assertIs<DeskAiPhase.Draft>(phase(studio))
+    }
+
     // ── Keep ─────────────────────────────────────────────────────────────────
 
     @Test
@@ -436,6 +546,19 @@ class DeskAiStudioControllerTest {
         studio.onKeepUndone()
         advanceUntilIdle()
         assertEquals(draft, studio.state.value.draft)
+    }
+
+    @Test
+    fun anEditWhileTheTileIsBeingWritten_isRefusedOutLoud_andNotCharged() = runTest {
+        val studio = start()
+        studio.create("books")
+        studio.onAction(DeskAiAction.Keep)
+        studio.onAction(DeskAiAction.Edit("by month"))
+        advanceUntilIdle()
+        assertEquals(1, api.sent.size, "the edit would be charged for a widget that is already kept")
+        assertEquals(DeskAiNoticeKind.EditFailed(DeskAiFailure.Server), studio.state.value.notice?.kind)
+        assertEquals(1, host.kept.size)
+        assertNull(studio.state.value.draft)
     }
 
     @Test
@@ -581,6 +704,7 @@ class DeskAiStudioControllerTest {
         val replies = mutableListOf<DeskAiReply>()
         val discards = mutableListOf<DeskAiDiscardReply>()
         var gate: CompletableDeferred<Unit>? = null
+        var discardGate: CompletableDeferred<Unit>? = null
         var onSend: (DeskAiJob) -> Unit = {}
 
         override suspend fun send(job: DeskAiJob): DeskAiReply {
@@ -594,6 +718,7 @@ class DeskAiStudioControllerTest {
         override suspend fun discard(userId: String, requestId: String): DeskAiDiscardReply {
             discarded += userId to requestId
             log += "discard $requestId"
+            discardGate?.await()
             return discards.removeFirstOrNull() ?: DeskAiDiscardReply.Done(refunded = true, receipt = DeskAiReceipt())
         }
     }

@@ -2,8 +2,10 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
@@ -93,17 +95,33 @@ object DeskWidgetSync {
             .launchIn(scope)
     }
 
-    /** Gives every placed AI widget the recipe its tile has now ([updatedDeskSpec]) and draws the changed ones. */
+    /** Gives every placed AI widget the recipe and the list its tile has now ([followTile]) and draws the changed ones. */
     private suspend fun followTiles(context: Context, tiles: List<DeskPlacement>, logger: AppLogger?) {
         runCatching {
             val manager = GlanceAppWidgetManager(context)
-            val changed = DeskWidgetAlarm.placed(context, listOf(DeskTileKind.AiWidget)).map { manager.getGlanceIdBy(it) }.filter { id ->
-                val spec = DeskWidgetSpecCodec.decode(DeskGlanceWidget().getAppWidgetState<Preferences>(context, id)[DeskGlanceWidget.SPEC_KEY])
-                val next = spec?.let { updatedDeskSpec(it, tiles) }
-                if (next != null) writeDeskSpec(context, id, next)
-                next != null
-            }
+            val changed = DeskWidgetAlarm.placed(context, listOf(DeskTileKind.AiWidget)).map { manager.getGlanceIdBy(it) }.filter { followTile(context, it, tiles) }
             if (changed.isNotEmpty()) updateDeskWidgets(context, *changed.toTypedArray())
         }.logDeskFailure(logger, "own widgets did not follow their tiles")
     }
+}
+
+/**
+ * Stores what the AI widget [id] takes from its tile; true = it must be redrawn. A widget placed before the tile's list
+ * was remembered keeps the list it has, and follows the tile from its next change on.
+ */
+internal suspend fun followTile(context: Context, id: GlanceId, tiles: List<DeskPlacement>): Boolean {
+    val state = DeskGlanceWidget().getAppWidgetState<Preferences>(context, id)
+    val spec = DeskWidgetSpecCodec.decode(state[DeskGlanceWidget.SPEC_KEY]) ?: return false
+    val taken = DeskWidgetSpecCodec.decode(state[DeskGlanceWidget.TILE_BINDING_KEY])?.binding
+    val next = updatedDeskSpec(spec, tiles, taken)
+    if (next != null) {
+        writeDeskSpec(context, id, next, fromTile = true)
+        return true
+    }
+    val tile = followedDeskTile(spec, tiles)
+    if (taken == null && tile != null && tile.binding.isSettled) {
+        val seen = spec.copy(binding = tile.binding, recipe = null)
+        updateAppWidgetState(context, id) { prefs -> prefs[DeskGlanceWidget.TILE_BINDING_KEY] = DeskWidgetSpecCodec.encode(seen) }
+    }
+    return false
 }

@@ -241,6 +241,12 @@ internal class DeskAiStudioController(
             logger.warning(TAG, "edit ignored: no widget on screen")
             return
         }
+        if (state.keeping) {
+            // The tile is being written as it is now, so a paid change would have nowhere to go.
+            logger.warning(TAG, "edit refused: the draft is being kept")
+            notify(DeskAiNoticeKind.EditFailed(DeskAiFailure.Server))
+            return
+        }
         val prompt = deskAiPrompt(text)
         when {
             prompt.isEmpty() -> notify(DeskAiNoticeKind.EditEmpty)
@@ -262,22 +268,23 @@ internal class DeskAiStudioController(
     private fun startRequest(prompt: String, base: DeskAiDraft?) {
         forgetDropped()
         val start = ++startCounter
+        val before = _state.value.draft
         val kind = if (base == null) DeskAiJobKind.Build else DeskAiJobKind.Edit
         _state.update { it.copy(starting = kind, isSlow = false, picking = false) }
         requestJob = scope.launch {
             try {
                 cancelJob?.join()
-                when (sendQueuedDiscards()) {
-                    Delivery.Failed -> return@launch notSent(prompt, base, DeskAiFailure.Offline)
-                    // A cancel came too late: the ready draft of that request takes the place, the words stay.
-                    Delivery.Returned -> {
-                        setTyping(DeskAiTyping(prompt))
-                        save()
-                        _state.update { it.copy(starting = null, open = true) }
-                        return@launch
-                    }
-                    Delivery.Clear -> Unit
+                val delivered = sendQueuedDiscards()
+                // A cancel came too late: what it brought back is paid for and takes the place. Compared with the draft of
+                // the tap, because any sender may have brought it: the cancel itself, the queue of the desk or the one above.
+                val current = _state.value.draft
+                if (current != null && current !== before) {
+                    if (base == null) setTyping(DeskAiTyping(prompt))
+                    save()
+                    _state.update { it.copy(starting = null, open = true) }
+                    return@launch
                 }
+                if (!delivered) return@launch notSent(prompt, base, DeskAiFailure.Offline)
                 val userId = walletId() ?: return@launch notSent(prompt, base, DeskAiFailure.Offline)
                 val data = host.requestData()
                 val request = deskAiRequest(newId(), userId, prompt, language(), data, base?.widget)
@@ -457,17 +464,6 @@ internal class DeskAiStudioController(
 
     // ─── Cancelling a request ────────────────────────────────────────────────
 
-    private enum class Delivery {
-        /** Nothing waits any more. */
-        Clear,
-
-        /** A cancel did not reach the server and stays queued. */
-        Failed,
-
-        /** A cancelled request had been finished: its widget is the draft now. */
-        Returned,
-    }
-
     /** The build leaves the screen at once; its id and keys stay until the server has answered. */
     private fun cancelBuild(job: DeskAiJob, keys: DeskAiAnswerKeys?, prompt: String, reported: Boolean, quiet: Boolean = false) {
         val entry = DeskAiQueuedDiscard(job.userId, job.requestId, keys)
@@ -508,8 +504,9 @@ internal class DeskAiStudioController(
         report: Boolean,
     ) {
         val current = _state.value
-        // A kept tile is being changed: the ready widget waits in the queue until that draft is over.
-        if (current.draft != null) return
+        // A kept tile is being changed, or Undo can still bring a draft back: the place is taken, and the ready widget
+        // waits in the queue until that draft is over.
+        if (current.draft != null || current.dropped != null) return
         _state.update { it.copy(discards = it.discards - entry) }
         if (entry.keys == null || (wallet.isNotBlank() && entry.userId != wallet)) return
         val outcome = readAnswer(reply.answer, entry.keys, current = null)
@@ -537,19 +534,23 @@ internal class DeskAiStudioController(
         if (report) events.result(DeskAiJobKind.Build, end, reply.receipt, clock() - startedAt, resumed = false)
     }
 
-    /** Cancels go before any new request, so a draft they bring back never meets a second one. */
-    private suspend fun sendQueuedDiscards(): Delivery = queueMutex.withLock {
-        if (_state.value.discards.isEmpty()) return@withLock Delivery.Clear
+    /**
+     * Cancels go before any new request, so a draft they bring back never meets a second one. Stops at the first such draft.
+     *
+     * @return false = a cancel did not reach the server and stays queued.
+     */
+    private suspend fun sendQueuedDiscards(): Boolean = queueMutex.withLock {
+        if (_state.value.discards.isEmpty()) return@withLock true
         for (entry in _state.value.discards) {
             when (val reply = deps.api.discard(entry.userId, entry.requestId)) {
-                DeskAiDiscardReply.NotDelivered -> return@withLock Delivery.Failed
+                DeskAiDiscardReply.NotDelivered -> return@withLock false
                 is DeskAiDiscardReply.AlreadyDone -> {
                     reply.receipt.balance?.takeIf { entry.userId == wallet }?.let { deps.wallet.setBalance(it) }
                     val hadDraft = _state.value.draft != null
                     adopt(entry, reply, prompt = "", open = false, startedAt = 0L, report = false)
                     if (!hadDraft && _state.value.draft != null) {
                         save()
-                        return@withLock Delivery.Returned
+                        return@withLock true
                     }
                 }
                 is DeskAiDiscardReply.Done -> {
@@ -560,7 +561,7 @@ internal class DeskAiStudioController(
             }
         }
         save()
-        Delivery.Clear
+        true
     }
 
     /** Back to the version before the edit. The fee is not returned; a new version that is ready anyway is shown. */
@@ -771,7 +772,10 @@ internal class DeskAiStudioController(
     private fun dismissNotice(id: Long) {
         val notice = _state.value.notice?.takeIf { it.id == id } ?: return
         _state.update { it.copy(notice = null) }
-        if (notice.kind == DeskAiNoticeKind.Dropped) forgetDropped()
+        if (notice.kind != DeskAiNoticeKind.Dropped) return
+        forgetDropped()
+        // A widget that came back meanwhile was waiting for this place.
+        if (_state.value.discards.isNotEmpty()) launchLogged("queued cancels") { sendQueuedDiscards() }
     }
 
     // ─── Wallet ──────────────────────────────────────────────────────────────

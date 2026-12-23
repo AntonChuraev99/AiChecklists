@@ -34,9 +34,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +71,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DESK_AI_PROMPT_MAX
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAccent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiContent
@@ -78,6 +82,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiPhase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiSource
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.takeCodePoints
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.label
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,6 +97,7 @@ internal val DeskAiStudioUi.showsBar: Boolean
  * no scrim, so the tile above changes live. The host paints the system-navigation strip below it.
  *
  * @param changing the Change panel is open (UI-local).
+ * @param words the words of that panel. A host that can move the bar (the shell's slot or the page) holds them itself.
  */
 @Composable
 internal fun DeskAiBar(
@@ -101,19 +107,10 @@ internal fun DeskAiBar(
     onAction: (DeskAiAction) -> Unit,
     onPickDate: () -> Unit,
     modifier: Modifier = Modifier,
+    words: DeskAiWords = rememberDeskAiWords(),
 ) {
     val phase = studio.phase
-    // Kept here, not in the panel: a change that did not happen gives the words back.
-    val words = rememberDeskAiField("") {}
-    var asked by remember { mutableStateOf<DeskAiDraftUi?>(null) }
-    LaunchedEffect(phase) {
-        if (phase is DeskAiPhase.Editing) asked = phase.previous
-        val before = asked
-        if (phase is DeskAiPhase.Draft && before != null) {
-            if (phase.draft.tile.recipe != before.tile.recipe) words.adopt("")
-            asked = null
-        }
-    }
+    LaunchedEffect(phase) { words.follow(phase) }
     Column(
         modifier
             .fillMaxWidth()
@@ -137,6 +134,47 @@ internal fun DeskAiBar(
         }
     }
 }
+
+/**
+ * The words of the Change panel. Nobody else has them, so they are saved here: they outlive the panel, the way the bar
+ * is shown and the Activity. A change that did not happen gives them back, one that did takes them.
+ */
+@Stable
+internal class DeskAiWords private constructor(text: String, private var asked: String?) {
+    constructor() : this("", null)
+
+    var text: String by mutableStateOf(text)
+        private set
+
+    fun type(value: String) {
+        text = value.takeCodePoints(DESK_AI_PROMPT_MAX)
+    }
+
+    fun clear() {
+        text = ""
+        asked = null
+    }
+
+    /** [asked] is the recipe the words were sent for: the answer may come while there is no screen to see it. */
+    fun follow(phase: DeskAiPhase) {
+        when (phase) {
+            is DeskAiPhase.Editing -> asked = phase.previous.tile.recipe.toString()
+            is DeskAiPhase.Draft -> {
+                val before = asked ?: return
+                if (phase.draft.tile.recipe.toString() != before) text = ""
+                asked = null
+            }
+            else -> Unit
+        }
+    }
+
+    companion object {
+        val Saver = listSaver<DeskAiWords, String?>(save = { listOf(it.text, it.asked) }, restore = { DeskAiWords(it[0].orEmpty(), it[1]) })
+    }
+}
+
+@Composable
+internal fun rememberDeskAiWords(): DeskAiWords = rememberSaveable(saver = DeskAiWords.Saver) { DeskAiWords() }
 
 @Composable
 private fun Busy(onCancel: () -> Unit) {
@@ -245,13 +283,15 @@ private fun SizeTrack(size: DeskTileSize, onPick: (DeskTileSize) -> Unit) {
 
 /** Colour, object and day are free and at once; words cost credits and need the button. */
 @Composable
-private fun ChangePanel(studio: DeskAiStudioUi, draft: DeskAiDraftUi, words: DeskAiField, onClose: () -> Unit, onAction: (DeskAiAction) -> Unit, onPickDate: () -> Unit) {
+private fun ChangePanel(studio: DeskAiStudioUi, draft: DeskAiDraftUi, words: DeskAiWords, onClose: () -> Unit, onAction: (DeskAiAction) -> Unit, onPickDate: () -> Unit) {
     val recipe = draft.tile.recipe
     val content = draft.tile.content as? DeskAiContent.Ready
     val keyboard = rememberKeyboardUp()
     Column(Modifier.heightIn(max = PanelMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { BarTitle(stringResource(Res.string.desk_ai_change_title)) }
+            // The row is as high as its button, so the counter adds nothing. Large type leaves no room beside the title.
+            if (!largeFont()) DeskAiCounter(words.text)
             IconButton(onClick = onClose, modifier = Modifier.testTag("desk_ai_change_close")) {
                 Icon(Icons.Filled.Close, stringResource(Res.string.desk_ai_change_close), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

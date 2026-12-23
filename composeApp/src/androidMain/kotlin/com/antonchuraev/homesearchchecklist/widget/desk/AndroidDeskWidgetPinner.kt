@@ -221,7 +221,7 @@ class DeskPinCallbackReceiver : BroadcastReceiver() {
                     return@runCatching
                 }
                 val glanceId = GlanceAppWidgetManager(appContext).getGlanceIdBy(appWidgetId)
-                writeDeskSpec(appContext, glanceId, spec)
+                writeDeskSpec(appContext, glanceId, spec, fromTile = true)
                 // The recipe now lives in the widget; drop the parked copy so no other widget adopts it.
                 token?.let { stateManager?.clearPendingPin(it) }
                 stateManager?.let { reportWidgetAdded(it, analytics, appWidgetId, spec, DeskWidgetSource.DeskExport, logger) }

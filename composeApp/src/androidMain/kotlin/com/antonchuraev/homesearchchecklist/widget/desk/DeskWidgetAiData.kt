@@ -107,17 +107,30 @@ internal fun aiPhrase(context: Context, recipe: DeskAiRecipe, content: DeskAiCon
 }
 
 /**
- * What a placed widget with [spec] becomes after its tile was changed; `null` = nothing to do.
- *
- * The tile is the one with the same recipe id. A widget whose recipe this build cannot read has no id to ask by, so it
- * is found by the tile it was made from. While the recipe is the same nothing is touched: a list chosen on the phone
- * after the old one was deleted stays chosen. A removed tile changes nothing, the widget has a copy of its own.
+ * The tile a placed widget with [spec] follows: the one with the same recipe id. A widget whose recipe this build
+ * cannot read has no id to ask by, so it is found by the tile it was made from.
  */
-internal fun updatedDeskSpec(spec: DeskExportSpec, tiles: List<DeskPlacement>): DeskExportSpec? {
+internal fun followedDeskTile(spec: DeskExportSpec, tiles: List<DeskPlacement>): DeskPlacement? {
     if (spec.kind != DeskTileKind.AiWidget) return null
     val id = spec.recipe?.id
-    val tile = tiles.firstOrNull { it.kind == DeskTileKind.AiWidget && it.recipe != null && if (id != null) it.recipe?.id == id else it.id == spec.sourceTileId }
-        ?: return null
-    if (tile.recipe == spec.recipe) return null
+    return tiles.firstOrNull { it.kind == DeskTileKind.AiWidget && it.recipe != null && if (id != null) it.recipe?.id == id else it.id == spec.sourceTileId }
+}
+
+/**
+ * What a placed widget with [spec] becomes after its tile was changed; `null` = nothing to do. A removed tile changes
+ * nothing, the widget has a copy of its own.
+ *
+ * A widget on another list than its tile is not a changed tile yet: the list may have been chosen on the phone, after
+ * the old one was deleted, and then it stays chosen. So the tile's list is compared with [taken], the one last taken
+ * from it. `null` = not known (placed by an older build): then only a changed recipe counts.
+ */
+internal fun updatedDeskSpec(spec: DeskExportSpec, tiles: List<DeskPlacement>, taken: DeskTileBinding? = null): DeskExportSpec? {
+    val tile = followedDeskTile(spec, tiles) ?: return null
+    val rebound = taken != null && tile.binding != taken && tile.binding.isSettled
+    if (tile.recipe == spec.recipe && !rebound) return null
     return spec.copy(recipe = tile.recipe, binding = tile.binding, sourceTileId = tile.id)
 }
+
+/** False while a synced tile waits for its list to be pulled: it may turn out to be the same list. */
+internal val DeskTileBinding.isSettled: Boolean
+    get() = this !is DeskTileBinding.PendingChecklist
