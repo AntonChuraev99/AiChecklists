@@ -202,6 +202,51 @@ class ReminderReschedulingTest {
         ringsOnce(Intent(ReminderReceiver.ACTION_REPEAT_FIRE).putExtra(ReminderReceiver.EXTRA_CHECKLIST_ID, 1L)) { list.repeatNextAt to list.repeatOccurrenceCount }
     }
 
+    /** Another device has moved the repeat, and the sync that brought the new date sets no alarm: the old one still comes. */
+    @Test
+    fun anAlarmOfAnOldDateIsSetToTheNewOne() {
+        val movedTo = now + 11 * HOUR
+        val item = task("Gym").withRepeatRule(DAILY, 0, movedTo)
+        fill = fill.copy(items = listOf(item))
+        scheduler.scheduleItemRepeat(1L, 11L, item.id, now)
+        sendItemRepeat(item)
+        assertEquals(listOf(movedTo), alarms())
+        assertEquals(movedTo to 0, fill.items.single().run { repeatNextAt to repeatOccurrenceCount })
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals(0, writes)
+    }
+
+    /** That device has turned the sound off too. */
+    @Test
+    fun anAlarmOfAnOldDateIsNotSetForAMutedItem() {
+        val item = task("Gym").withRepeatRule(DAILY, 0, now + 11 * HOUR).withAlarmEnabled(false)
+        fill = fill.copy(items = listOf(item))
+        sendItemRepeat(item)
+        assertEquals(emptyList(), alarms())
+        assertEquals(0, notifications.activeNotifications.size)
+    }
+
+    @Test
+    fun aListsAlarmOfAnOldDateIsSetToTheNewOne() {
+        val movedTo = now + 11 * HOUR
+        list = list.copy(repeatRule = DAILY, repeatNextAt = movedTo)
+        scheduler.scheduleRepeat(1L, now)
+        context.sendBroadcast(Intent(ReminderReceiver.ACTION_REPEAT_FIRE).putExtra(ReminderReceiver.EXTRA_CHECKLIST_ID, 1L))
+        settle()
+        assertEquals(listOf(movedTo), alarms())
+        assertEquals(movedTo to 0, list.repeatNextAt to list.repeatOccurrenceCount)
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals(0, writes)
+    }
+
+    private fun sendItemRepeat(item: ChecklistFillItem) {
+        context.sendBroadcast(
+            Intent(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE).putExtra(ReminderReceiver.EXTRA_CHECKLIST_ID, 1L)
+                .putExtra(ReminderReceiver.EXTRA_FILL_ID, 11L).putExtra(ReminderReceiver.EXTRA_ITEM_ID, item.id),
+        )
+        settle()
+    }
+
     /** The start sets a waiting alarm again, so one that is already on its way comes twice. */
     private fun ringsOnce(ring: Intent, stored: () -> Pair<Long?, Int>) {
         val moved = now + DAY - 5 * MINUTE to 1

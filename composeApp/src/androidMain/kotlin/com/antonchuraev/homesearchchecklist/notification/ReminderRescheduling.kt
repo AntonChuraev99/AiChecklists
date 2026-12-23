@@ -22,12 +22,13 @@ internal val repeatsLock = Mutex()
 private const val MINUTE_MILLIS = 60_000L
 
 /**
- * Whether the ring of a repeat now due at [nextAtMillis] was already handled, so that this one is its second: a start of
- * the process sets an alarm that may still be waiting again. An alarm may come a second early, but not a minute, and no
- * repeat is shorter than a day.
+ * Whether a repeat due at [nextAtMillis] is still ahead, so that the alarm that has just come is not for it. Either this
+ * ring was already handled (a start of the process sets an alarm that may still be waiting again), or a sync has brought
+ * a later date from another device, and a sync sets no alarm. The two look the same here, so whoever ignores the ring
+ * sets the alarm for [nextAtMillis]; if it was set already, nothing changes. An alarm may come a second early, but not a
+ * minute, and no repeat is shorter than a day.
  */
-internal fun repeatAlreadyRang(nextAtMillis: Long?, nowMillis: Long): Boolean =
-    nextAtMillis != null && nextAtMillis > nowMillis + MINUTE_MILLIS
+internal fun repeatIsAhead(nextAtMillis: Long, nowMillis: Long): Boolean = nextAtMillis > nowMillis + MINUTE_MILLIS
 
 /**
  * Sets the alarms of all reminders ahead anew, the lists' and the items', one-shot and repeating: exact if that is

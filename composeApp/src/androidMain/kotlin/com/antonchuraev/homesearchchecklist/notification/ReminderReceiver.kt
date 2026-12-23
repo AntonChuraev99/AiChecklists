@@ -131,8 +131,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     val repeatRule = checklist.repeatRule ?: return@launch
 
                     val now = System.currentTimeMillis()
-                    if (repeatAlreadyRang(checklist.repeatNextAt, now)) {
-                        koin.logSecondRing("list $checklistId")
+                    val dueAt = checklist.repeatNextAt
+                    if (dueAt != null && repeatIsAhead(dueAt, now)) {
+                        koin.get<ChecklistReminderScheduler>().scheduleRepeat(checklistId, dueAt)
+                        koin.logRingIgnored("list $checklistId", dueAt)
                         return@launch
                     }
                     val nextOccurrence = repeatRule.computeNextOccurrence(
@@ -257,8 +259,10 @@ class ReminderReceiver : BroadcastReceiver() {
 
                     if (item.repeatRule == null) return@launch
                     val now = System.currentTimeMillis()
-                    if (repeatAlreadyRang(item.repeatNextAt, now)) {
-                        koin.logSecondRing("item $itemId")
+                    val dueAt = item.repeatNextAt
+                    if (dueAt != null && repeatIsAhead(dueAt, now)) {
+                        if (item.alarmEnabled) scheduler.scheduleItemRepeat(checklistId, fillId, itemId, dueAt)
+                        koin.logRingIgnored("item $itemId", dueAt)
                         return@launch
                     }
                     // Next occurrence, or a plain dated task when the series ended.
@@ -315,8 +319,8 @@ class ReminderReceiver : BroadcastReceiver() {
         return post
     }
 
-    private fun Koin.logSecondRing(what: String) {
-        getOrNull<AppLogger>()?.info(LOG_TAG_REMINDERS, "second ring of one repeat ignored: $what")
+    private fun Koin.logRingIgnored(what: String, dueAtMillis: Long) {
+        getOrNull<AppLogger>()?.info(LOG_TAG_REMINDERS, "repeat not due yet, ring ignored (handled already or moved by a sync): $what, due at $dueAtMillis")
     }
 
     private fun showItemNotification(
