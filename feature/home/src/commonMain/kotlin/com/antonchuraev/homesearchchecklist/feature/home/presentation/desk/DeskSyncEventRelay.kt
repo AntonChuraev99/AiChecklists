@@ -4,9 +4,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskLayo
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncEvent
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -51,4 +55,15 @@ class DeskSyncEventRelay(
 
     /** "A replace never lands under a finger": hold remote documents while a tile is dragged. */
     fun setRemoteHeld(held: Boolean) = sync.setRemoteHeld(held)
+}
+
+/**
+ * [DeskSyncEventRelay.pending] for a desk that may exist unseen: `RestoredFromAccount` carries the only
+ * Undo of a hand-edited layout, so it waits for [visible]. `RemoteApplied` passes at once: it has to
+ * retire the Undo even on a hidden desk.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<DeskSyncEvent?>.heldUntilSeen(visible: Flow<Boolean>): Flow<DeskSyncEvent> = transformLatest { event ->
+    if (event is DeskSyncEvent.RestoredFromAccount) visible.first { it }
+    if (event != null) emit(event)
 }

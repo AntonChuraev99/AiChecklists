@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * The one motion of the Home tab: header switch, titles and both pages are all computed from it
@@ -39,8 +41,8 @@ internal class HomeViewMotion(initial: HomePane) {
     private var borrowJob: Job? = null
 
     /**
-     * Which page is alone on screen: true = widgets, false = list, null = moving. The other page leaves
-     * composition only when this names one, so a switch turned back mid-way never rebuilds a page.
+     * Which page is alone on screen: true = widgets, false = list, null = moving. The other page is hidden
+     * only when this names one.
      */
     var restingDesk: Boolean? by mutableStateOf(initial.desk)
         private set
@@ -63,9 +65,15 @@ internal class HomeViewMotion(initial: HomePane) {
     fun deskAlpha(): Float =
         (clampedProgress * 1.9f - 0.5f).coerceIn(0f, 1f) * (1f - borrowed) * (if (target.desk) reveal.value else 1f)
 
+    /**
+     * 1 = the widgets sit at the end side, where the switch puts them; -1 = they leave towards the start
+     * side, following a finger that moves there. Flips only while the widgets are unshifted.
+     */
+    private var side by mutableFloatStateOf(1f)
+
     /** Horizontal shift of a page in units of [PageShift], before RTL mirroring. */
-    fun listShift(): Float = if (borrow.value > 0f) 0f else -progress
-    fun deskShift(): Float = 1f - progress
+    fun listShift(): Float = if (borrow.value > 0f) 0f else -progress * side
+    fun deskShift(): Float = (1f - progress) * side
 
     /**
      * Heads for [to]. Never suspends: every animation runs in [scope], which outlives the change, so a
@@ -101,20 +109,65 @@ internal class HomeViewMotion(initial: HomePane) {
         restingDesk = null
         scope.launch {
             joinAll(*(springs + listOfNotNull(borrowJob)).toTypedArray())
-            if (current == generation) restingDesk = to.desk
+            if (current == generation) rest(to.desk)
         }
     }
 
-    private fun launchSprings(goal: Float, scope: CoroutineScope): List<Job> {
+    private fun rest(desk: Boolean) {
+        side = 1f
+        restingDesk = desk
+    }
+
+    // ── The finger ────────────────────────────────────────────────────────────
+
+    /**
+     * How far the finger has already pulled the widgets away, signed: ±1 = all the way, + = to the end side.
+     * Not 0 when it catches a switch still moving.
+     */
+    val pulled: Float get() = (1f - clampedProgress) * side
+
+    /** The widgets follow the finger to [pull], see [pulled]. */
+    fun dragTo(pull: Float, scope: CoroutineScope) {
+        generation++
+        restingDesk = null
+        scope.launch {
+            if (pull != 0f) side = if (pull > 0f) 1f else -1f
+            snapSprings((1f - abs(pull)).coerceIn(0f, 1f))
+            reveal.snapTo(1f)
+        }
+    }
+
+    /**
+     * The finger let go. The springs take its speed over at once.
+     *
+     * @param toList on to the list: the caller changes the pane, and [go] finishes this motion. If the pane
+     *   did not change by the time the springs are there (the choice was not saved), they come back.
+     *   Otherwise back to where the pane is, the widgets.
+     * @param velocity of [pulled], per second.
+     */
+    fun release(toList: Boolean, velocity: Float, scope: CoroutineScope) {
+        val current = ++generation
+        val speed = (-velocity * side).coerceIn(-MAX_RELEASE_SPEED, MAX_RELEASE_SPEED)
+        springs = launchSprings(if (toList) 0f else target.springTarget(), scope, speed)
+        val own = springs
+        scope.launch {
+            own.joinAll()
+            if (current != generation) return@launch
+            if (toList) release(toList = false, velocity = 0f, scope) else rest(target.desk)
+        }
+    }
+
+    /** @param velocity null = each spring keeps its own. */
+    private fun launchSprings(goal: Float, scope: CoroutineScope, velocity: Float? = null): List<Job> {
         val toDesk = goal == 1f
         val leading = AppMotion.viewSwitchLeadingEdge
         val trailing = AppMotion.viewSwitchTrailingEdge
         return buildList {
-            add(scope.launch { left.animateTo(goal, if (toDesk) trailing else leading) })
-            add(scope.launch { right.animateTo(goal, if (toDesk) leading else trailing) })
+            add(scope.launch { left.animateTo(goal, if (toDesk) trailing else leading, velocity ?: left.velocity) })
+            add(scope.launch { right.animateTo(goal, if (toDesk) leading else trailing, velocity ?: right.velocity) })
             pieces.forEachIndexed { i, piece ->
                 val order = if (toDesk) i else PIECES - 1 - i
-                add(scope.launch { piece.animateTo(goal, AppMotion.viewSwitchPieces[order]) })
+                add(scope.launch { piece.animateTo(goal, AppMotion.viewSwitchPieces[order], velocity ?: piece.velocity) })
             }
             // A reduced-motion fade cut short by a normal switch must not leave the page half faded.
             add(scope.launch { reveal.snapTo(1f) })
@@ -136,6 +189,9 @@ internal class HomeViewMotion(initial: HomePane) {
 
     companion object {
         const val PIECES = 3
+
+        /** A hard fling must not throw the switch thumb out of its track. */
+        private const val MAX_RELEASE_SPEED = 8f
     }
 }
 

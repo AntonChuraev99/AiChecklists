@@ -138,7 +138,13 @@ class DeskViewModel(
     private var editOpCount = 0
     private var ghostJob: Job? = null
     private var tickerJob: Job? = null
-    private var started = false
+
+    /** The desk is on screen: between Started and Stopped. */
+    private val onScreen = MutableStateFlow(false)
+
+    /** [onScreen], or always true for a ViewModel that is only created on a visit. */
+    private val takesNews: Flow<Boolean> = if (deps.waitsForVisit) onScreen else flowOf(true)
+
     private var visitsInThisViewModel = 0
     private val ticksInFlight = HashSet<String>()
 
@@ -327,10 +333,13 @@ class DeskViewModel(
                 ""
             }
             seedIfNeeded()
-            deps.landing?.take()?.let(::onLanded)
+            deps.landing?.let { landing ->
+                takesNews.first { it }
+                landing.take()?.let(::onLanded)
+            }
         }
         deps.syncEvents?.let { relay ->
-            viewModelScope.launch { relay.pending.collect { event -> if (event != null) onSyncEvent(relay, event) } }
+            viewModelScope.launch { relay.pending.heldUntilSeen(takesNews).collect { event -> onSyncEvent(relay, event) } }
         }
         viewModelScope.launch {
             // A fast Room read never flashes a skeleton; Content ignores the flag.
@@ -438,8 +447,8 @@ class DeskViewModel(
     // ─── Lifecycle ──────────────────────────────────────────────────────────
 
     private fun onStarted(requested: DeskVisitSource) {
-        if (started) return
-        started = true
+        if (onScreen.value) return
+        onScreen.value = true
         val source = when {
             visitsInThisViewModel > 0 -> requested
             !processColdStartSeen -> DeskVisitSource.ColdStart.also { processColdStartSeen = true }
@@ -473,7 +482,7 @@ class DeskViewModel(
     }
 
     private fun onStopped() {
-        started = false
+        onScreen.value = false
         tickerJob?.cancel()
         tickerJob = null
         // Leaving: the ghost drops and the pack closes; the snackbar drops (its op stays applied).
@@ -820,7 +829,7 @@ class DeskViewModel(
                         editMode = if (vanished) ui.editMode?.copy(selectedTileId = null) else ui.editMode,
                     )
                 }
-                if (started) emit(DeskSideEffect.ShowMessage(DeskMessage.UpdatedFromAnotherDevice))
+                if (onScreen.value) emit(DeskSideEffect.ShowMessage(DeskMessage.UpdatedFromAnotherDevice))
             }
         }
     }

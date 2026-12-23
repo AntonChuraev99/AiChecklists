@@ -17,6 +17,9 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class HomeViewSwitchEntry(val wire: String) {
     DeskHeader("desk_header"),
     InboxHeader("inbox_header"),
+
+    /** A horizontal swipe on the desk, back to the list. */
+    DeskSwipe("desk_swipe"),
     Settings("settings"),
 }
 
@@ -44,6 +47,20 @@ class HomeViewHolder(
 
     private val _transientList = MutableStateFlow(false)
     val transientList: StateFlow<Boolean> = _transientList.asStateFlow()
+
+    private val openedPages = mutableSetOf<HomeView>()
+
+    /**
+     * Both pages have been on screen in this process, so building either again starts nothing new, whatever
+     * [homePagesWithData] says. The stored view cannot tell this: the first launch writes it too, not only
+     * the user's switch.
+     */
+    val bothPagesOpened: Boolean get() = openedPages.size == HomeView.entries.size
+
+    /** [page] is on screen; the borrowed list counts as the Inbox. A switch alone is not an opening. */
+    fun onPageOpened(page: HomeView) {
+        openedPages += page
+    }
 
     override suspend fun resolveBeforeOnboarding(isOnboardingPassed: Boolean) {
         if (!deskSupported) return
@@ -165,9 +182,10 @@ class HomeViewHolder(
 
     /**
      * [captureDay] plus a flow id minted on every START of a desk add flow — what the Inbox dock
-     * dedupes by. Deduping by the day alone lost a repeat "+ Add for today": the flow's end (null)
-     * never reaches the dock (the Inbox route leaves composition in the frame the flow ends), so the
-     * second Today looked like the first one still running and the chip was not seeded again.
+     * dedupes by. The day alone is not enough: this is a state, not an event, so the flow's end (null)
+     * between two "+ Add for today" can be missed (the next flow starts before it is collected, or the
+     * Home tab is out of composition). The second Today would then look like the first one still
+     * running, and the chip would not be seeded again.
      */
     val captureRequest: StateFlow<CaptureRequest?> = _captureRequest.asStateFlow()
 

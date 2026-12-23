@@ -60,7 +60,7 @@ import kotlin.time.Instant
 // time. Shapes and offsets are the approved canvas's, 1px = 1dp.
 
 @Composable
-private fun floatSpec(spec: AnimationSpec<Float>): AnimationSpec<Float> = if (LocalReducedMotion.current) snap() else spec
+private fun floatSpec(spec: AnimationSpec<Float>): AnimationSpec<Float> = if (LocalReducedMotion.current || !isTileShown()) snap() else spec
 
 // ─── The day's arc ──────────────────────────────────────────────────────────
 
@@ -109,10 +109,10 @@ internal fun DeskDayArc(
     }
 }
 
-/** A fade of [millis], cut short when motion is reduced. */
+/** A fade of [millis], cut short when motion is reduced; none while the desk is hidden. */
 @Composable
 internal fun <T> fadeOf(millis: Int): FiniteAnimationSpec<T> =
-    tween(if (LocalReducedMotion.current) AppMotion.ReducedMotionMillis else millis, easing = AppMotion.EffectsEasing)
+    if (!isTileShown()) snap() else tween(if (LocalReducedMotion.current) AppMotion.ReducedMotionMillis else millis, easing = AppMotion.EffectsEasing)
 
 /**
  * The moment the last thing of today is ticked, once a day: the done dots answer one after another, the phrase changes,

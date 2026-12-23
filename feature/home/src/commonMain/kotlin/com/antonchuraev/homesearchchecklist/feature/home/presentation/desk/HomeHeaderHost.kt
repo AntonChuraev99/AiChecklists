@@ -23,7 +23,7 @@ class HomeHeaderHost internal constructor() {
     /** What the list says; kept after the list leaves, so its title can fade out and back in. */
     internal var list: HomeListHeader? by mutableStateOf(null)
 
-    /** The desk on screen, null while it is not composed. */
+    /** The desk, null until it is composed for the first time; it stays while the list shows. */
     internal var desk: HomeDeskHeader? by mutableStateOf(null)
 
     /** Row 1 has no room for any form of the date: the list's count line carries it. */
@@ -64,4 +64,9 @@ internal class HomeDeskHeader(
 
     val content: DeskScreenState.Content? get() = state as? DeskScreenState.Content
     val editing: Boolean get() = content?.editMode != null
+
+    /** Something is open or moving over the tiles: a swipe there is not a way back to the list. */
+    val busy: Boolean
+        get() = editing || content?.itemSheet != null || content?.listPicker != null ||
+            local.menuTileId != null || local.draggingTileId != null || local.galleryOpen || local.exportTileId != null
 }

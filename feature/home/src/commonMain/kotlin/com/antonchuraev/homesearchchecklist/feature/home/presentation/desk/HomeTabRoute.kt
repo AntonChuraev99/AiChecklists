@@ -8,34 +8,41 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveContentMaxWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskMaxContentWidth
@@ -45,10 +52,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.Ho
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.homeHeaderWidth
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
+import kotlin.math.abs
 
 /**
  * The v2 first tab: the Inbox list or the Home desk, by [HomeViewHolder] (FEATURE_SPEC §6).
@@ -91,14 +101,17 @@ fun HomeTabRoute(
 
     val pick = remember(holder) { HomeViewPick(holder) }
     val shownView = pick.picked ?: view ?: HomeView.Inbox
+    val page = if (view == null) null else if (transient) HomeView.Inbox else shownView
+    LaunchedEffect(holder, page) { page?.let(holder::onPageOpened) }
     val header = remember { HomeHeaderHost() }
-    val onSelect: (HomeView) -> Unit = select@{ target ->
+    val withData = if (holder.deskSupported) rememberPagesWithData() else emptySet()
+    fun select(target: HomeView, entry: HomeViewSwitchEntry) {
         // A tap on the header while it fades out under the borrowed list: Back owns that view.
-        if (transient || target == shownView) return@select
+        if (transient || target == shownView) return
         if (target == HomeView.Desk) header.deskToTop = true
         scope.launch {
             // Not before the collected view has caught up, or the old one would show for a frame.
-            val saved = pick.pick(target) { snapshotFlow { viewState.value }.first { it == holder.view.value } }
+            val saved = pick.pick(target, entry) { snapshotFlow { viewState.value }.first { it == holder.view.value } }
             if (!saved) snackbarHostState.showSnackbar(getString(Res.string.desk_msg_save_failed))
         }
     }
@@ -136,7 +149,8 @@ fun HomeTabRoute(
                         host = header,
                         selected = if (pane.desk || pane.transient) HomeView.Desk else HomeView.Inbox,
                         motion = motion,
-                        onSelect = onSelect,
+                        // The entry names the header the tap was on: the view being left.
+                        onSelect = { select(it, if (it == HomeView.Desk) HomeViewSwitchEntry.InboxHeader else HomeViewSwitchEntry.DeskHeader) },
                     )
                 }
             } else {
@@ -145,10 +159,27 @@ fun HomeTabRoute(
             // An overlay inside a page — the list's capture dock with its dim, the desk's tile menu —
             // covers the header too.
             pageCoversHeader = { pane -> if (pane.desk) header.desk?.local?.menuTileId != null else captureDockOpen },
+            buildAhead = holder.buildsAhead(shown = page, withData = withData),
+            pageReady = { pane -> if (pane.desk) header.desk?.content != null else header.list?.ready == true },
+            // Sheets are windows of their own: a touch on them never gets here.
+            canSwipeToList = { !transient && header.desk?.busy != true },
+            onSwipeToList = { select(HomeView.Inbox, HomeViewSwitchEntry.DeskSwipe) },
             modifier = Modifier.fillMaxSize(),
         )
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
+}
+
+/** [homePagesWithData] of the app's own storage. Android only: elsewhere there is no desk to build. */
+@Composable
+private fun rememberPagesWithData(): Set<HomeView> {
+    val desk: DeskRepository = koinInject()
+    val lists: ChecklistRepository = koinInject()
+    val logger: AppLogger = koinInject()
+    val pages = remember(desk, lists, logger) {
+        homePagesWithData(desk.observeLayout().map { it.seeded }, lists.observeInbox().map { it != null }, logger)
+    }
+    return pages.collectAsStateWithLifecycle(emptySet()).value
 }
 
 /**
@@ -164,11 +195,13 @@ internal class HomeViewPick(private val holder: HomeViewHolder) {
     private var last = 0
 
     /** @param awaitStored returns once the caller sees the newly stored view. */
-    suspend fun pick(target: HomeView, awaitStored: suspend () -> Unit = {}): Boolean {
+    suspend fun pick(
+        target: HomeView,
+        entry: HomeViewSwitchEntry = if (target == HomeView.Desk) HomeViewSwitchEntry.InboxHeader else HomeViewSwitchEntry.DeskHeader,
+        awaitStored: suspend () -> Unit = {},
+    ): Boolean {
         picked = target
         val own = ++last
-        // The entry names the header the tap was on: the view being left.
-        val entry = if (target == HomeView.Desk) HomeViewSwitchEntry.InboxHeader else HomeViewSwitchEntry.DeskHeader
         val saved = holder.switchTo(target, entry)
         if (saved) awaitStored()
         if (own == last) picked = null
@@ -230,14 +263,21 @@ internal data class HomePane(val desk: Boolean, val transient: Boolean, val reso
  *   mode change, and the capture dock rises at the same moment — two motions on one tap.
  * - **First resolution** of the stored view: instant. Reduced motion: a short fade in place.
  *
- * The desk is wrapped in a [rememberSaveableStateHolder] entry: it leaves composition when the list
- * settles, and without the holder its scroll position went with it (QA 2026-12-10 frame 40). A page is
- * dropped only when the motion rests on the other one, so a switch turned back mid-way reuses the page
- * already there and the desk is never composed twice under one key.
+ * A page that was shown stays composed, hidden by [HomePageHost], so only the first
+ * switch could build one. That one is built ahead of the tap too ([buildAhead]), once the page on screen has
+ * shown its data ([pageReady]) and the tab has then been quiet for a moment. Building a page inside the
+ * frame of the tap is what made the switch stutter (owner, Pixel 9, 2026-12-23). A page therefore learns
+ * that it is seen, or left, from its lifecycle and [WhilePageShown], never from being composed.
+ *
+ * On the desk a clearly horizontal swipe, either way, pulls the list back ([detectSwipeToList]).
  *
  * @param header drawn above the pages; null = the pages draw their own.
  * @param pageCoversHeader an overlay is open inside the page on screen: the header goes under the page.
  *   The pages are see-through for that; the ground is painted here.
+ * @param buildAhead the other page has its data, or was opened before. Without data it must not be built: its
+ *   ViewModel then writes on creation (the desk's default layout, the system Inbox).
+ * @param pageReady the page on screen shows its data, not a loading state. Read outside composition.
+ * @param canSwipeToList asked during a touch on the desk, not in composition.
  */
 @Composable
 internal fun HomePaneSwitcher(
@@ -248,39 +288,97 @@ internal fun HomePaneSwitcher(
     motion: HomeViewMotion = remember { HomeViewMotion(pane) },
     header: (@Composable (pane: HomePane, motion: HomeViewMotion) -> Unit)? = null,
     pageCoversHeader: (HomePane) -> Boolean = { false },
+    buildAhead: Boolean = false,
+    pageReady: (HomePane) -> Boolean = { true },
+    canSwipeToList: () -> Boolean = { false },
+    onSwipeToList: () -> Unit = {},
 ) {
-    val saveableState = rememberSaveableStateHolder()
     val reducedMotion = LocalReducedMotion.current
     val shift = PageShift * (if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1)
     val scope = rememberCoroutineScope()
     LaunchedEffect(pane) { motion.go(pane, reducedMotion, scope) }
 
-    // The list fading out keeps being the list it was (borrowed or not).
-    var lastList by remember { mutableStateOf(pane) }
-    if (!pane.desk && lastList != pane) lastList = pane
+    var lastTouch by remember { mutableIntStateOf(0) }
+    var warm by remember { mutableStateOf(false) }
+    val latestPane by rememberUpdatedState(pane)
+    val latestReady by rememberUpdatedState(pageReady)
+    if (buildAhead && pane.resolved && !warm) {
+        LaunchedEffect(Unit) {
+            snapshotFlow { latestReady(latestPane) }.first { it }
+            // The data is known before it is drawn: the first frame composes and draws it.
+            repeat(2) { withFrameNanos { } }
+            do {
+                val seen = lastTouch
+                delay(WARM_UP_QUIET_MILLIS)
+            } while (seen != lastTouch || motion.restingDesk == null)
+            warm = true
+        }
+    }
+
     val resting = motion.restingDesk
     val showDesk = pane.desk || resting != false
     val showList = !pane.desk || resting != true
+    val pages = remember { KeptPages() }
+    pages.update(pane, resting, showDesk || warm, showList || warm)
+    // The list fading out keeps being the list it was (borrowed or not); once hidden it is the plain one again.
+    var lastList by remember { mutableStateOf(pane) }
+    val nextList = if (!pane.desk) pane else if (!showList) pane.copy(desk = false, transient = false) else lastList
+    if (lastList != nextList) lastList = nextList
     val covers = pageCoversHeader(pane)
     // The page being opened is on top: the one leaving must not take its touches.
     fun Modifier.page(opened: Boolean) = fillMaxSize().zIndex(if (!opened) 0f else if (covers) COVERING_PAGE else OPENED_PAGE)
 
-    Box(modifier.background(AppSurface.ground())) {
-        if (showList) {
-            Box(
-                Modifier.page(opened = !pane.desk).graphicsLayer {
+    val direction = LocalLayoutDirection.current
+    val gestureInsets = WindowInsets.systemGestures
+    val onDesk by rememberUpdatedState(pane.desk && pane.resolved)
+    val latestCanSwipe by rememberUpdatedState(canSwipeToList)
+    val latestOnSwipe by rememberUpdatedState(onSwipeToList)
+    val swipe = Modifier.pointerInput(motion, reducedMotion, direction, gestureInsets) {
+        // The pages shift towards the end side; the finger is measured the same way.
+        val end = if (direction == LayoutDirection.Rtl) -1f else 1f
+        val distance = SwipeDistance.toPx()
+        detectSwipeToList(
+            edge = { left -> if (left) gestureInsets.getLeft(this, direction) else gestureInsets.getRight(this, direction) },
+            canSwipe = { onDesk && motion.borrowed == 0f && latestCanSwipe() },
+            alreadyMoved = { if (reducedMotion) 0f else motion.pulled * end * distance },
+            onMove = { dx -> if (!reducedMotion) motion.dragTo(dx * end / distance, scope) },
+            onRelease = { dx, velocity ->
+                val fling = if (abs(velocity) >= SwipeFling.toPx()) velocity else 0f
+                val away = if (fling != 0f) fling * dx > 0f else abs(dx) >= distance / 2
+                val toList = away && onDesk && latestCanSwipe()
+                if (!reducedMotion) motion.release(toList, velocity * end / distance, scope)
+                if (toList) latestOnSwipe()
+            },
+        )
+    }
+
+    Box(
+        modifier
+            .background(AppSurface.ground())
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); lastTouch++ } }
+            }
+            .then(swipe),
+    ) {
+        if (pages.list) {
+            HomePageHost(
+                visible = showList,
+                shown = pages.listShown,
+                modifier = Modifier.page(opened = !pane.desk).graphicsLayer {
                     alpha = motion.listAlpha()
                     translationX = motion.listShift() * shift.toPx()
                 },
             ) { list(lastList) }
         }
-        if (showDesk) {
-            Box(
-                Modifier.page(opened = pane.desk).graphicsLayer {
+        if (pages.desk) {
+            HomePageHost(
+                visible = showDesk,
+                shown = pages.deskShown,
+                modifier = Modifier.page(opened = pane.desk).graphicsLayer {
                     alpha = motion.deskAlpha()
                     translationX = motion.deskShift() * shift.toPx()
                 },
-            ) { saveableState.SaveableStateProvider(DESK_STATE_KEY) { desk() } }
+            ) { desk() }
         }
         // Under the borrowed list there is no shared header once the desk has faded out.
         if (header != null && (!pane.transient || showDesk)) {
@@ -289,15 +387,42 @@ internal fun HomePaneSwitcher(
     }
 }
 
+/** Which pages are composed and which one the user is on. Written and read in [HomePaneSwitcher]'s composition only. */
+private class KeptPages {
+    var desk = false
+        private set
+    var list = false
+        private set
+    var deskShown = false
+        private set
+    var listShown = false
+        private set
+
+    fun update(pane: HomePane, resting: Boolean?, needDesk: Boolean, needList: Boolean) {
+        desk = desk || needDesk
+        list = list || needList
+        // Until the motion rests on the other page: a switch turned back mid-way is not a second visit.
+        deskShown = pane.desk || (deskShown && resting != false)
+        listShown = !pane.desk || (listShown && resting != true)
+    }
+}
+
 private fun DeskHeroDay.toCaptureDay(): CaptureDay = when (this) {
     DeskHeroDay.Today -> CaptureDay.Today
     DeskHeroDay.Tomorrow -> CaptureDay.Tomorrow
 }
 
-private const val DESK_STATE_KEY = "home_desk"
-
 /** The shift is a hint of direction, not a page turn. */
 private val PageShift: Dp = 36.dp
+
+/** The finger's way from the desk to the list; half of it is enough. */
+private val SwipeDistance: Dp = 160.dp
+
+/** Per second: a flick this fast decides by its direction alone. */
+private val SwipeFling: Dp = 500.dp
+
+/** No touch and no motion for this long: the other page may be built without anyone noticing. */
+private const val WARM_UP_QUIET_MILLIS = 700L
 
 private const val OPENED_PAGE = 1f
 private const val HEADER = 2f

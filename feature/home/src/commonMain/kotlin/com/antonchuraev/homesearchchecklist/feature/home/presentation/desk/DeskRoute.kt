@@ -43,7 +43,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskItemActions
@@ -80,7 +79,7 @@ fun DeskRoute(
     header: HomeHeaderHost? = null,
     viewModel: DeskViewModel = koinViewModel(),
 ) {
-    val screenState = viewModel.screenState.collectAsStateWithLifecycle()
+    val screenState = viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     val state by screenState
     val local = remember { mutableStateOf(DeskLocalUi()) }
     val scroll = rememberScrollState()
@@ -107,36 +106,40 @@ fun DeskRoute(
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.sendIntent(DeskIntent.Started(DeskVisitSource.Tab)) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.sendIntent(DeskIntent.Stopped) }
-    // The ViewModel outlives this composable (it is scoped to the tab entry): switching to the list
-    // leaves composition without ON_STOP, and the next visit must count as a new one.
+    // Switching to the list stops this page's own lifecycle ([HomePageHost]), and the next visit counts as a
+    // new one. Leaving the tab leaves composition without ON_STOP; the ViewModel outlives that too.
     DisposableEffect(viewModel) { onDispose { viewModel.sendIntent(DeskIntent.Stopped) } }
 
-    LaunchedEffect(viewModel) {
-        viewModel.sideEffect.collect { effect ->
-            when (effect) {
-                is DeskSideEffect.OpenChecklist -> {
-                    val fillId = effect.fillId
-                    if (fillId != null) navigator.navigateToFillDetail(fillId) else navigator.navigateToChecklistDetail(effect.checklistId)
+    WhilePageShown {
+        // What the desk had open does not come back with it; the shared state object outlives the visit.
+        DisposableEffect(local) { onDispose { local.value = DeskLocalUi() } }
+        LaunchedEffect(viewModel) {
+            viewModel.sideEffect.collect { effect ->
+                when (effect) {
+                    is DeskSideEffect.OpenChecklist -> {
+                        val fillId = effect.fillId
+                        if (fillId != null) navigator.navigateToFillDetail(fillId) else navigator.navigateToChecklistDetail(effect.checklistId)
+                    }
+                    // INTERIM (no desk capture surface yet): the shell's capture dock takes the new item.
+                    DeskSideEffect.OpenReminderPlanner -> latestOnAddItem(DeskHeroDay.Today)
+                    is DeskSideEffect.ShowSheetMessage -> snackbarHostState.showSnackbar(getString(effect.text))
+                    is DeskSideEffect.OpenAttachmentExternally -> attachmentOpener.openExternally(effect.path, effect.mimeType)
+                    is DeskSideEffect.OpenPaywall -> navigator.navigateToPaywall(effect.source)
+                    is DeskSideEffect.OpenAddItem -> latestOnAddItem(effect.day)
+                    is DeskSideEffect.OpenCalendar -> navigator.navigateToCalendar()
+                    is DeskSideEffect.OpenAnalyze ->
+                        navigator.navigateToAnalyzeWithInput(effect.kind.toInputKind(), AiEntrySource.DESK_CAPTURE)
+                    DeskSideEffect.OpenProjects -> latestOnOpenProjects()
+                    DeskSideEffect.OpenNewProject -> navigator.navigateToCreateChecklistScreen()
+                    DeskSideEffect.OpenHomeSettings -> settingsOpen = true
+                    DeskSideEffect.ShowExportManual -> exportManualVisible = true
+                    DeskSideEffect.OpenChecklistLimit -> navigator.navigateToPaywall(PAYWALL_SOURCE_DESK_EXAMPLE)
+                    is DeskSideEffect.ShowMessage -> snackbarHostState.showSnackbar(getString(effect.message.stringRes()))
+                    // The shell follows HomeViewHolder; nothing to do here.
+                    is DeskSideEffect.OpenInbox -> Unit
+                    // Export wiring lands in milestone B; the menu item is hidden until then.
+                    is DeskSideEffect.RequestPinWidget -> exportManualVisible = true
                 }
-                // INTERIM (no desk capture surface yet): the shell's capture dock takes the new item.
-                DeskSideEffect.OpenReminderPlanner -> latestOnAddItem(DeskHeroDay.Today)
-                is DeskSideEffect.ShowSheetMessage -> snackbarHostState.showSnackbar(getString(effect.text))
-                is DeskSideEffect.OpenAttachmentExternally -> attachmentOpener.openExternally(effect.path, effect.mimeType)
-                is DeskSideEffect.OpenPaywall -> navigator.navigateToPaywall(effect.source)
-                is DeskSideEffect.OpenAddItem -> latestOnAddItem(effect.day)
-                is DeskSideEffect.OpenCalendar -> navigator.navigateToCalendar()
-                is DeskSideEffect.OpenAnalyze ->
-                    navigator.navigateToAnalyzeWithInput(effect.kind.toInputKind(), AiEntrySource.DESK_CAPTURE)
-                DeskSideEffect.OpenProjects -> latestOnOpenProjects()
-                DeskSideEffect.OpenNewProject -> navigator.navigateToCreateChecklistScreen()
-                DeskSideEffect.OpenHomeSettings -> settingsOpen = true
-                DeskSideEffect.ShowExportManual -> exportManualVisible = true
-                DeskSideEffect.OpenChecklistLimit -> navigator.navigateToPaywall(PAYWALL_SOURCE_DESK_EXAMPLE)
-                is DeskSideEffect.ShowMessage -> snackbarHostState.showSnackbar(getString(effect.message.stringRes()))
-                // The shell follows HomeViewHolder; nothing to do here.
-                is DeskSideEffect.OpenInbox -> Unit
-                // Export wiring lands in milestone B; the menu item is hidden until then.
-                is DeskSideEffect.RequestPinWidget -> exportManualVisible = true
             }
         }
     }
@@ -206,7 +209,7 @@ fun DeskRoute(
     // Back order (emulator pass 11-29): the topmost overlay closes itself — the tile menu (DeskScreen's
     // own handler, composed after this one so it wins), the sheets (modal windows) — then edit mode
     // exits, and only then the system default. Registered BEFORE DeskScreen on purpose.
-    PlatformBackHandler(enabled = (state as? DeskScreenState.Content)?.editMode != null) {
+    PageBackHandler(enabled = (state as? DeskScreenState.Content)?.editMode != null) {
         viewModel.sendIntent(DeskIntent.ExitEdit)
     }
 
@@ -227,24 +230,26 @@ fun DeskRoute(
         )
     }
 
-    val content = state as? DeskScreenState.Content
-    content?.listPicker?.let { picker ->
-        DeskListPickerSheet(
-            picker = picker,
-            onPick = { viewModel.sendIntent(DeskIntent.PickList(it)) },
-            onNewProject = {
-                viewModel.sendIntent(DeskIntent.DismissListPicker)
-                viewModel.sendIntent(DeskIntent.NewProject)
-            },
-            onDismiss = { viewModel.sendIntent(DeskIntent.DismissListPicker) },
-        )
-    }
-    if (settingsOpen && content != null) {
-        DeskHomeSettingsSheet(
-            briefEnabled = content.briefEnabled,
-            onBriefChange = { viewModel.sendIntent(DeskIntent.SetBriefEnabled(it)) },
-            onDismiss = { settingsOpen = false },
-        )
+    WhilePageShown {
+        val content = state as? DeskScreenState.Content
+        content?.listPicker?.let { picker ->
+            DeskListPickerSheet(
+                picker = picker,
+                onPick = { viewModel.sendIntent(DeskIntent.PickList(it)) },
+                onNewProject = {
+                    viewModel.sendIntent(DeskIntent.DismissListPicker)
+                    viewModel.sendIntent(DeskIntent.NewProject)
+                },
+                onDismiss = { viewModel.sendIntent(DeskIntent.DismissListPicker) },
+            )
+        }
+        if (settingsOpen && content != null) {
+            DeskHomeSettingsSheet(
+                briefEnabled = content.briefEnabled,
+                onBriefChange = { viewModel.sendIntent(DeskIntent.SetBriefEnabled(it)) },
+                onDismiss = { settingsOpen = false },
+            )
+        }
     }
 }
 

@@ -102,6 +102,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DESK_SKELETON_DELAY_MILLIS
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -147,12 +152,16 @@ fun DeskScreen(
 ) {
     var local by local
     // Back closes the open tile menu first; the Route's handler (edit mode) sits below this one.
-    com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler(enabled = local.menuTileId != null) { local = local.copy(menuTileId = null) }
+    PageBackHandler(enabled = local.menuTileId != null) { local = local.copy(menuTileId = null) }
     // Minute ticker for the countdowns ("In 25 min"); the ViewModel's own tick recomputes the data.
-    val nowMillis by produceState(currentTimeMillis()) {
-        while (true) {
-            delay(MILLIS_PER_MINUTE - value % MILLIS_PER_MINUTE)
-            value = currentTimeMillis()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val nowMillis by produceState(currentTimeMillis(), lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                // Hidden across a minute boundary: catch up at once, else keep the value the screen already has.
+                if (currentTimeMillis() / MILLIS_PER_MINUTE != value / MILLIS_PER_MINUTE) value = currentTimeMillis()
+                delay(MILLIS_PER_MINUTE - currentTimeMillis() % MILLIS_PER_MINUTE)
+            }
         }
     }
     val fontScale = LocalDensity.current.fontScale
@@ -258,7 +267,7 @@ fun DeskContent(
     } else {
         null
     }
-    BottomChromeOverrideEffect(if (compact && editBar != null) BottomChrome.Replace(editBar) else null)
+    WhilePageShown { BottomChromeOverrideEffect(if (compact && editBar != null) BottomChrome.Replace(editBar) else null) }
     val inlineBar = !compact && editBar != null
 
     Box(
@@ -389,20 +398,22 @@ fun DeskContent(
                 .then(if (inlineBar) Modifier else Modifier.navigationBarsPadding())
                 .onSizeChanged { snackbarHeightPx = it.height }
             val snackbar = content.snackbar
-            if (snackbar != null) {
-                DeskSnackbarHost(
-                    snackbar = snackbar,
-                    onUndo = { onIntent(DeskIntent.Undo(it)) },
-                    onDismissed = { onIntent(DeskIntent.SnackbarDismissed(it)) },
-                    modifier = slotModifier,
-                )
-            } else if (content.pinOffer && !editing) {
-                DeskPinOffer(
-                    onAccept = { onIntent(DeskIntent.PinOfferAccepted) },
-                    onDismiss = { onIntent(DeskIntent.PinOfferDismissed) },
-                    onShown = { onIntent(DeskIntent.PinOfferShown) },
-                    modifier = slotModifier,
-                )
+            WhilePageShown {
+                if (snackbar != null) {
+                    DeskSnackbarHost(
+                        snackbar = snackbar,
+                        onUndo = { onIntent(DeskIntent.Undo(it)) },
+                        onDismissed = { onIntent(DeskIntent.SnackbarDismissed(it)) },
+                        modifier = slotModifier,
+                    )
+                } else if (content.pinOffer && !editing) {
+                    DeskPinOffer(
+                        onAccept = { onIntent(DeskIntent.PinOfferAccepted) },
+                        onDismiss = { onIntent(DeskIntent.PinOfferDismissed) },
+                        onShown = { onIntent(DeskIntent.PinOfferShown) },
+                        modifier = slotModifier,
+                    )
+                }
             }
             if (inlineBar) {
                 Box(
@@ -462,62 +473,64 @@ fun DeskContent(
                 )
             }
 
-            if (local.galleryOpen) {
-                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(galleryOpen = false)) }) {
-                    DeskGalleryContent(
-                        kinds = DeskTileKind.entries,
-                        selectedKind = local.galleryKind,
-                        selectedSize = local.gallerySize,
-                        presets = presets,
-                        previewContent = { kind -> content.previewContentFor(kind) },
-                        env = env,
-                        visible = content.pack.tiles.map { it.placement },
-                        onSelectKind = { kind ->
-                            // A second tap folds the widget back into the grid.
-                            onLocalChange(local.copy(galleryKind = kind.takeIf { it != local.galleryKind }, gallerySize = kind.defaultSize))
-                        },
-                        onSelectSize = { onLocalChange(local.copy(gallerySize = it)) },
-                        onAdd = add@{
-                            val kind = local.galleryKind ?: return@add
-                            onLocalChange(local.copy(galleryOpen = false))
-                            if (kind == DeskTileKind.Checklist || kind == DeskTileKind.Progress) {
-                                actions.onAddListTile(kind, local.gallerySize)
-                            } else {
-                                onIntent(DeskIntent.AddTile(kind, local.gallerySize, DeskTileBinding.None, DeskOpSource.Gallery))
-                            }
-                        },
-                        onPreset = {
-                            onLocalChange(local.copy(galleryOpen = false))
-                            onIntent(DeskIntent.AddPreset(it.id))
-                        },
-                        onSeeAllPresets = {},
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                    )
+            WhilePageShown {
+                if (local.galleryOpen) {
+                    AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(galleryOpen = false)) }) {
+                        DeskGalleryContent(
+                            kinds = DeskTileKind.entries,
+                            selectedKind = local.galleryKind,
+                            selectedSize = local.gallerySize,
+                            presets = presets,
+                            previewContent = { kind -> content.previewContentFor(kind) },
+                            env = env,
+                            visible = content.pack.tiles.map { it.placement },
+                            onSelectKind = { kind ->
+                                // A second tap folds the widget back into the grid.
+                                onLocalChange(local.copy(galleryKind = kind.takeIf { it != local.galleryKind }, gallerySize = kind.defaultSize))
+                            },
+                            onSelectSize = { onLocalChange(local.copy(gallerySize = it)) },
+                            onAdd = add@{
+                                val kind = local.galleryKind ?: return@add
+                                onLocalChange(local.copy(galleryOpen = false))
+                                if (kind == DeskTileKind.Checklist || kind == DeskTileKind.Progress) {
+                                    actions.onAddListTile(kind, local.gallerySize)
+                                } else {
+                                    onIntent(DeskIntent.AddTile(kind, local.gallerySize, DeskTileBinding.None, DeskOpSource.Gallery))
+                                }
+                            },
+                            onPreset = {
+                                onLocalChange(local.copy(galleryOpen = false))
+                                onIntent(DeskIntent.AddPreset(it.id))
+                            },
+                            onSeeAllPresets = {},
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    }
                 }
-            }
 
-            val exportTile = local.exportTileId?.let { id -> content.pack.tiles.firstOrNull { it.placement.id == id } }
-            if (exportTile != null && content.exportSupported) {
-                AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(exportTileId = null)) }) {
-                    DeskExportContent(
-                        tileTitle = content.tiles[exportTile.placement.id].titleOr(exportTile.placement.kind.label()),
-                        kind = exportTile.placement.kind,
-                        content = content.tiles[exportTile.placement.id],
-                        env = env,
-                        onAdd = {
-                            onLocalChange(local.copy(exportTileId = null))
-                            onIntent(DeskIntent.RequestExport(exportTile.placement.id))
-                        },
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                    )
+                val exportTile = local.exportTileId?.let { id -> content.pack.tiles.firstOrNull { it.placement.id == id } }
+                if (exportTile != null && content.exportSupported) {
+                    AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(exportTileId = null)) }) {
+                        DeskExportContent(
+                            tileTitle = content.tiles[exportTile.placement.id].titleOr(exportTile.placement.kind.label()),
+                            kind = exportTile.placement.kind,
+                            content = content.tiles[exportTile.placement.id],
+                            env = env,
+                            onAdd = {
+                                onLocalChange(local.copy(exportTileId = null))
+                                onIntent(DeskIntent.RequestExport(exportTile.placement.id))
+                            },
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                        )
+                    }
                 }
-            }
-            if (exportManualVisible) {
-                AdaptiveSheetOrDialog(onDismiss = onExportManualDismiss) {
-                    DeskExportManualContent(onOk = onExportManualDismiss)
+                if (exportManualVisible) {
+                    AdaptiveSheetOrDialog(onDismiss = onExportManualDismiss) {
+                        DeskExportManualContent(onOk = onExportManualDismiss)
+                    }
                 }
+                content.itemSheet?.let { itemSheet(it) }
             }
-            content.itemSheet?.let { itemSheet(it) }
         }
         }
     }

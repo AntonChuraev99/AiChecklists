@@ -239,6 +239,20 @@ class HomeViewHolderTest {
         assertFalse(h.switchTo(HomeView.Desk, HomeViewSwitchEntry.InboxHeader))
     }
 
+    /** Neither the value the first launch wrote nor a switch made elsewhere proves a page was opened. */
+    @Test
+    fun bothPagesOpened_onlyOnceEachWasOnScreen() = runTest {
+        val h = holder(FakePrefs())
+        h.resolveBeforeOnboarding(isOnboardingPassed = true)
+        h.onPageOpened(HomeView.Inbox)
+        h.onPageOpened(HomeView.Inbox)
+        assertTrue(h.switchTo(HomeView.Desk, HomeViewSwitchEntry.Settings))
+        assertFalse(h.bothPagesOpened)
+
+        h.onPageOpened(HomeView.Desk)
+        assertTrue(h.bothPagesOpened)
+    }
+
     @Test
     fun ensureLoaded_withoutSplash_readsTheStoredChoice() = runTest {
         val h = holder(FakePrefs(stored = "desk"))

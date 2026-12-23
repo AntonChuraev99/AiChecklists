@@ -95,6 +95,7 @@ val homeFeatureModule = module {
                     calendarEventLauncher = get(),
                     userLimits = get<GetUserLimitsUseCase>().invoke(),
                 ),
+                waitsForVisit = true,
             ),
         )
     }

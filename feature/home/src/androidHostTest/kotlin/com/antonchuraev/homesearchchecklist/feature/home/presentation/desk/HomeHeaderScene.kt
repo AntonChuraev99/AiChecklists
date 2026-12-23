@@ -62,8 +62,13 @@ class HomeHeaderScene {
     val deskLocal: MutableState<DeskLocalUi> = mutableStateOf(DeskLocalUi())
     val credits = MutableStateFlow(CreditsBadge(credits = 80, isPremium = false))
     val opened = mutableListOf<String>()
+    var swipes = 0
+    val screenViews = mutableListOf<String>()
     val deskIntents = mutableListOf<DeskIntent>()
     internal val host = HomeHeaderHost()
+
+    /** A choice of the view, by the switch or by a swipe: stored at once. */
+    internal var onChoose: (HomeView) -> Unit = { pane = if (it == HomeView.Desk) DESK else LIST }
 
     /** null until composed; [HomeViewMotion.holdAt] gives a still frame. */
     internal var motion: HomeViewMotion? = null
@@ -76,7 +81,7 @@ class HomeHeaderScene {
         startKoin {
             modules(
                 module {
-                    single<AnalyticsTracker> { NoAnalytics }
+                    single<AnalyticsTracker> { ScreenViews(screenViews) }
                     single<AppLogger> { NoLogger }
                     single<PremiumEntryPoint> { PremiumEntryPoint { _, source -> opened += source } }
                     single<CreditsBadgeProvider> {
@@ -112,10 +117,12 @@ class HomeHeaderScene {
                                     host = host,
                                     selected = if (pane.desk || pane.transient) HomeView.Desk else HomeView.Inbox,
                                     motion = m,
-                                    onSelect = { this@HomeHeaderScene.pane = if (it == HomeView.Desk) DESK else LIST },
+                                    onSelect = { onChoose(it) },
                                 )
                             },
                             pageCoversHeader = { if (it.desk) deskLocal.value.menuTileId != null else dockOpen },
+                            canSwipeToList = { !pane.transient && host.desk?.busy != true },
+                            onSwipeToList = { swipes++; onChoose(HomeView.Inbox) },
                         )
                     }
                 }
@@ -172,10 +179,12 @@ class HomeHeaderScene {
         override fun error(tag: String, message: String, throwable: Throwable?) {}
     }
 
-    private object NoAnalytics : AnalyticsTracker {
+    private class ScreenViews(private val seen: MutableList<String>) : AnalyticsTracker {
         override fun setUserId(userId: String) {}
         override fun setUserProperties(properties: Map<String, Any>) {}
-        override fun screenView(name: String) {}
+        override fun screenView(name: String) {
+            seen += name
+        }
         override fun event(name: String, params: Map<String, Any>) {}
     }
 

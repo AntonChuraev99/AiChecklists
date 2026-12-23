@@ -11,6 +11,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.LocalHomePageShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.homePageStateOwner
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import androidx.lifecycle.Lifecycle
@@ -99,7 +102,7 @@ fun InboxRoute(
     captureRequest: CaptureRequest? = null,
     viewModel: InboxViewModel = koinViewModel(),
 ) {
-    val state by viewModel.screenState.collectAsStateWithLifecycle()
+    val state by viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     // A state, not an event: re-sending the same request is a no-op in the ViewModel, so a remount of
     // this route while the flow is open does not overwrite a date the user changed in the dock — but
     // each new flow start carries a new id, so a repeat "+ Add for today" seeds again.
@@ -122,16 +125,18 @@ fun InboxRoute(
         )
     }
 
-    LaunchedEffect(viewModel) {
-        viewModel.sideEffect.collect { effect ->
-            when (effect) {
-                // The text is already resolved from Compose Resources by the ViewModel — the screen
-                // never maps a key, so a message can never silently fall through to a raw literal.
-                is InboxSideEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
-                // Handing a file to the platform viewer is an ACTION, so it is done once, here, on
-                // arrival — not held in state and re-fired on every recomposition.
-                is InboxSideEffect.OpenAttachmentExternally ->
-                    attachmentOpener.openExternally(effect.path, effect.mimeType)
+    WhilePageShown {
+        LaunchedEffect(viewModel) {
+            viewModel.sideEffect.collect { effect ->
+                when (effect) {
+                    // The text is already resolved from Compose Resources by the ViewModel — the screen
+                    // never maps a key, so a message can never silently fall through to a raw literal.
+                    is InboxSideEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                    // Handing a file to the platform viewer is an ACTION, so it is done once, here, on
+                    // arrival — not held in state and re-fired on every recomposition.
+                    is InboxSideEffect.OpenAttachmentExternally ->
+                        attachmentOpener.openExternally(effect.path, effect.mimeType)
+                }
             }
         }
     }
@@ -162,7 +167,8 @@ fun InboxRoute(
         onIntent = onIntent,
         snackbarHostState = snackbarHostState,
         swallowRootBack = swallowRootBack,
-        createDockOpen = createDockOpen,
+        // The dock takes focus and the keyboard; a hidden list must not raise it.
+        createDockOpen = createDockOpen && LocalHomePageShown.current,
         onCreateDockDismiss = onCreateDockDismiss,
         homeSignal = homeSignal,
         anchorChecklistId = anchorChecklistId,

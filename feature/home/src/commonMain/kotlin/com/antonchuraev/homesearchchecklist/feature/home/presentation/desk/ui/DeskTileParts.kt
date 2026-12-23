@@ -89,15 +89,28 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTileColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 /** True while the tile is drawn inside Edit Home: it goes inert and leaves its top end to the ⋮. */
 internal val LocalDeskTileEditing = compositionLocalOf { false }
+
+/**
+ * Whether the tile's page shows now. The desk stays composed under the list and takes its data there: what
+ * changes unseen must not ask for frames, it is simply so when the desk comes back.
+ *
+ * Asked anew when the caller recomposes, that is with its new data; the page's coming and going does not
+ * recompose the caller.
+ */
+@Composable
+internal fun isTileShown(): Boolean = LocalLifecycleOwner.current.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 
 // ─── Field and text ─────────────────────────────────────────────────────────
 
@@ -406,8 +419,8 @@ internal fun DeskRoundButton(
  */
 @Composable
 internal fun DeskCheck(colors: AppTileColors, checked: Boolean, late: Boolean, onField: Boolean, modifier: Modifier = Modifier, nearest: Boolean = false) {
-    val reduced = LocalReducedMotion.current
-    val on = animateFloatAsState(if (checked) 1f else 0f, if (reduced) snap() else AppMotion.spatialFast)
+    val still = LocalReducedMotion.current || !isTileShown()
+    val on = animateFloatAsState(if (checked) 1f else 0f, if (still) snap() else AppMotion.spatialFast)
     val ring = when {
         late -> AppTilePalette.Alert
         nearest && onField -> AppTilePalette.Sun
@@ -533,13 +546,15 @@ internal fun DeskTaskRow(
 /** A row's height on a pad or a panel at 1×. */
 internal val DeskRowMin: Dp = 46.dp
 
-/** The row of an item just added from onboarding glows for 2 s, once. */
+/** The row of an item just added from onboarding glows for 2 s, once, from when its page shows. */
 @Composable
 private fun rememberHighlight(active: Boolean): State<Float> {
     val alpha = remember { Animatable(if (active) 1f else 0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(active) {
         if (active) {
             alpha.snapTo(1f)
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
             alpha.animateTo(0f, tween(durationMillis = 2000, easing = AppMotion.EffectsEasing))
         } else {
             alpha.snapTo(0f)

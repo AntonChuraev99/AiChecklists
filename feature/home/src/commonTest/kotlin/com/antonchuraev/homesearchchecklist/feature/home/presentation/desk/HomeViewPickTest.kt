@@ -59,6 +59,19 @@ class HomeViewPickTest {
     }
 
     @Test
+    fun aSwipe_isTheSameChoice_reportedAsASwipe() = runTest {
+        prefs.stored = "desk"
+        holder.ensureLoaded()
+        val saved = async { pick.pick(HomeView.Inbox, HomeViewSwitchEntry.DeskSwipe) }
+        runCurrent()
+        assertEquals(HomeView.Inbox, pick.picked)
+        prefs.writes.single().complete(true)
+        assertTrue(saved.await())
+        assertEquals("inbox", prefs.stored)
+        assertEquals("desk_swipe", analytics.events.single().second[AnalyticsEvents.Desk.PARAM_ENTRY])
+    }
+
+    @Test
     fun aFailedWrite_givesTheOldViewBack() = runTest {
         holder.ensureLoaded()
         val saved = async { pick.pick(HomeView.Desk) }

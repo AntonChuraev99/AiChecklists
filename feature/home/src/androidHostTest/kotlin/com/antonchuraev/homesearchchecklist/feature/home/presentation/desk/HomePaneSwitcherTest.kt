@@ -86,13 +86,13 @@ class HomePaneSwitcherTest {
 
         pane = LIST
         rule.waitForIdle() // the clock auto-advances: the exit animation runs to completion
-        rule.onNodeWithTag(DESK_TAG).assertDoesNotExist() // the desk really left composition
+        rule.onNodeWithTag(DESK_TAG).assertDoesNotExist() // the desk really left the screen
 
         pane = DESK
         rule.waitForIdle()
         rule.onNodeWithTag(DESK_TAG).assertExists()
         assertEquals(1_500, deskScroll!!.value)
-        assertEquals("the desk re-entered once per switch, not once per frame", 2, deskStarts)
+        assertEquals("the desk stays built while the list shows", 1, deskStarts)
     }
 
     @Test

@@ -113,6 +113,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.check
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
@@ -136,7 +138,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonL
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ImportantStarToggle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
@@ -268,7 +269,7 @@ fun InboxScreen(
     sharedHeader: HomeHeaderHost? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
-    LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) }
+    WhilePageShown { LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) } }
 
     // Inbox is the v2 HOME root: the back stack holds a single entry, so NavDisplay's own handler is
     // disabled and an unhandled BACK would reach the Activity and finish() the app — a behaviour v1
@@ -281,10 +282,10 @@ fun InboxScreen(
     // The two handlers are mutually exclusive by state, so their registration order is irrelevant.
     // 1) Capture dock open → BACK closes it (and nothing else): the user is escaping the keyboard,
     //    not the screen.
-    PlatformBackHandler(enabled = createDockOpen) {
+    PageBackHandler(enabled = createDockOpen) {
         onCreateDockDismiss()
     }
-    PlatformBackHandler(enabled = swallowRootBack && !createDockOpen) {
+    PageBackHandler(enabled = swallowRootBack && !createDockOpen) {
         // Intentionally no-op — see above.
     }
 
@@ -647,7 +648,7 @@ fun InboxScreen(
 
     // Sheets live OUTSIDE the scaffold so they float above the whole screen, matching the detail
     // screen's ItemDetailsSheet placement.
-    if (content != null) {
+    if (content != null) WhilePageShown {
         val page = content.pages.getOrNull(content.selectedPage)
         InboxItemSheetHost(content = content, onIntent = onIntent)
 

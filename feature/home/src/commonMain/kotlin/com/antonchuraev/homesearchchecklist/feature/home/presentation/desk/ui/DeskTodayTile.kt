@@ -206,7 +206,8 @@ internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: De
     var closedDay by rememberSaveable { mutableStateOf(-1L) }
     val watch = remember { DayWatch() }
     // At night the arc holds the moon, there is no line to run.
-    val mayPlay = !LocalReducedMotion.current && closedDay != today && deskSkyStep(hour) != DeskSky.Night
+    // Closed from the list while the desk is hidden: there is no one to play it to.
+    val mayPlay = isTileShown() && !LocalReducedMotion.current && closedDay != today && deskSkyStep(hour) != DeskSky.Night
     val closing = remember(data) { watch.next(data, mayPlay) }
     val playing = closing?.playing == true
     if (closing != null && playing) {

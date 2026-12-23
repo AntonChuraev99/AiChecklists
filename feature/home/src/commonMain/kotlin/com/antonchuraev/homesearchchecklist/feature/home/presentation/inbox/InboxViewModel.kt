@@ -327,6 +327,8 @@ class InboxViewModel(
             activationCoordinator = activationCoordinator,
             analytics = analytics,
             onTurnedOn = { emitMessage(Res.string.notif_granted_snackbar) },
+            // The Home tab builds this screen ahead of its first visit.
+            countsBeforeStatusCheck = false,
         ).also { it.start(reminderVariant = { false }) }
     }
     private val notificationsBannerFlow: StateFlow<NotificationsBannerUi?> =

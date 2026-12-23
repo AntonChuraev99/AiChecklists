@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.Flow
  * @property savedState edit mode + selection + the open item sheet across process death.
  * @property landing onboarding Q2's own item, shown with Undo on the first desk visit.
  * @property itemSheet the shared item sheet's ports (attachments, calendar, limits).
+ * @property waitsForVisit true = the ViewModel may be created before anyone opens the desk (the Home tab
+ *   builds the page ahead): one-time news ([landing], `RestoredFromAccount`) is taken only while it is visible.
  */
 class DeskViewModelDeps(
     val widgetPinner: DeskWidgetPinner = UnsupportedDeskWidgetPinner,
@@ -37,6 +39,7 @@ class DeskViewModelDeps(
     val savedState: SavedStateHandle? = null,
     val landing: DeskOnboardingLanding? = null,
     val itemSheet: DeskItemSheetDeps = DeskItemSheetDeps(),
+    val waitsForVisit: Boolean = false,
 )
 
 /**
