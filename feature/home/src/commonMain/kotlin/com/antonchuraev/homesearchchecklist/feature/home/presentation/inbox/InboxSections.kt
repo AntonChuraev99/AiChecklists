@@ -13,10 +13,10 @@ import kotlin.time.Instant
  * separate sort of its own.
  */
 enum class InboxSectionKind {
-    /** The moment has passed: the reminder, or the next occurrence of a repeat, is behind `now`. */
+    /** Due on an earlier local day. The same rule as on Home: a task is late from the next day on. */
     OVERDUE,
 
-    /** Due later in the current local day. */
+    /** Due in the current local day, whether its time has passed or not. */
     TODAY,
 
     /** Due after the end of the current local day. */
@@ -86,7 +86,7 @@ fun sectionInboxTasks(
     if (!groupByDate || tasks.isEmpty()) return flat
 
     val today = epochDayOf(nowMillis, timeZone)
-    val buckets = tasks.groupBy { it.sectionKind(nowMillis, today, timeZone) }
+    val buckets = tasks.groupBy { it.sectionKind(today, timeZone) }
 
     // Counted over the KINDS, never over "are there dated tasks" — see the KDoc.
     val present = InboxSectionKind.entries.filter { !buckets[it].isNullOrEmpty() }
@@ -121,7 +121,6 @@ internal fun ChecklistFillItem.dueAtMillis(): Long? =
     if (repeatRule != null) repeatNextAt else reminderAt
 
 private fun InboxTask.sectionKind(
-    nowMillis: Long,
     todayEpochDay: Long,
     timeZone: TimeZone,
 ): InboxSectionKind {
@@ -132,9 +131,10 @@ private fun InboxTask.sectionKind(
     // of Anytime and files under Upcoming, which is also the colour its chip already shows.
     val due = dueAtMillis() ?: return InboxSectionKind.UPCOMING
 
+    val dueDay = epochDayOf(due, timeZone)
     return when {
-        due < nowMillis -> InboxSectionKind.OVERDUE
-        epochDayOf(due, timeZone) == todayEpochDay -> InboxSectionKind.TODAY
+        dueDay < todayEpochDay -> InboxSectionKind.OVERDUE
+        dueDay == todayEpochDay -> InboxSectionKind.TODAY
         else -> InboxSectionKind.UPCOMING
     }
 }

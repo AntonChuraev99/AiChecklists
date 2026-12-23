@@ -127,8 +127,8 @@ class InboxSectionsScreenTest {
             InboxUnderTest(
                 state = inboxContent(
                     tasks = listOf(
-                        task("Buy bread", dueAt = NOW - HOUR),
-                        task("Call the dentist", dueAt = NOW - 2 * HOUR),
+                        task("Buy bread", dueAt = NOW - 24 * HOUR),
+                        task("Call the dentist", dueAt = NOW - 48 * HOUR),
                     ),
                 ),
             )
@@ -156,7 +156,7 @@ class InboxSectionsScreenTest {
             InboxUnderTest(
                 state = inboxContent(
                     tasks = listOf(
-                        task("Buy bread", dueAt = NOW - HOUR),
+                        task("Buy bread", dueAt = NOW - 24 * HOUR),
                         task("Call the dentist"),
                     ),
                 ),

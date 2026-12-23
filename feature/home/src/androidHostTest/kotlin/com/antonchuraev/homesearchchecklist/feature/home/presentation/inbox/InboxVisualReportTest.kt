@@ -246,8 +246,8 @@ class InboxVisualReportTest {
         name = "all_overdue_light",
         state = contentState(
             listOf(
-                task("Buy bread", dueAt = NOW - HOUR),
-                task("Call the dentist", dueAt = NOW - 3 * HOUR, priority = 1),
+                task("Buy bread", dueAt = NOW - 1 * DAY),
+                task("Call the dentist", dueAt = NOW - 3 * DAY, priority = 1),
                 task("Renew the passport", dueAt = NOW - 2 * DAY),
             ),
         ),

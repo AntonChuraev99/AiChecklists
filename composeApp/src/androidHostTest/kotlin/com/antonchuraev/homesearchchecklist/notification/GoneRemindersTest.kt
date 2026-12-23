@@ -16,6 +16,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.ChecklistRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
@@ -64,7 +65,7 @@ class GoneRemindersTest {
     private val now = System.currentTimeMillis()
 
     // The tables; as in Room, any write to one makes its queries emit again, whether their rows changed or not.
-    private val lists = ConcurrentHashMap(listOf(1L, 2L).associateWith { ChecklistEntity(id = it, name = "List $it", items = emptyList()) })
+    private val lists = ConcurrentHashMap(listOf(1L, 2L).associateWith { ChecklistEntity(id = it, name = "List $it", items = emptyList(), reminderAt = System.currentTimeMillis() - 1_000L) })
     private val rows = ConcurrentHashMap<Long, ChecklistFillEntity>()
     private val listWrites = MutableStateFlow(0)
     private val rowWrites = MutableStateFlow(0)
@@ -94,7 +95,7 @@ class GoneRemindersTest {
             else -> error("ChecklistFillDao.${method.name}")
         }
     }
-    private val repository = ChecklistRepositoryImpl(checklistDao, fillDao, proxy { _, _ -> Unit }, proxy { _, _ -> Unit }, proxy { m, _ -> error(m.name) }, Logger())
+    private val repository = ChecklistRepositoryImpl(checklistDao, fillDao, proxy { _, _ -> Unit }, proxy { _, _ -> Unit }, ChecklistTransactionRunner { it() }, Logger())
     private val scheduler = ReminderScheduler(context, repository)
     private val widgets = WidgetRepository(checklistDao, fillDao, scheduler)
 

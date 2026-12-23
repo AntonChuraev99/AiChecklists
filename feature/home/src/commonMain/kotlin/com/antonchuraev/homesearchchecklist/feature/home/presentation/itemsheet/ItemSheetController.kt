@@ -628,8 +628,10 @@ internal class ItemSheetController(
                 reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
             }
 
+            // A done task never rings: asking to be reminded of it means it is to be done again.
+            val item = target.item.withChecked(false, atMillis = null)
             val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-                target.item
+                item
                     .withRepeatRule(
                         repeatRule,
                         repeatTimeOfDayMinutes,
@@ -641,7 +643,7 @@ internal class ItemSheetController(
                     )
                     .withReminderAt(reminderAt)
             } else {
-                target.item.withReminderCleared().withReminderAt(reminderAt)
+                item.withReminderCleared().withReminderAt(reminderAt)
             }.withReminderFullScreen(fullScreen)
 
             repository.updateFill(

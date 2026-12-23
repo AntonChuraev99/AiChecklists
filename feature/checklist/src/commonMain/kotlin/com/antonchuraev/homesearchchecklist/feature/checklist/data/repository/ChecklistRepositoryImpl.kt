@@ -296,7 +296,11 @@ class ChecklistRepositoryImpl(
     // Alarm bookkeeping: local only, no touchForSync (see ChecklistRepository's schedule comment —
     // a dirty stale row would be pushed over a newer cloud edit).
     override suspend fun clearFiredReminder(checklistId: Long) {
-        checklistDao.updateReminder(checklistId, null)
+        transactionRunner.withTransaction {
+            val reminderAt = checklistDao.getById(checklistId)?.reminderAt
+            // The alarm may come a second early, but not a minute: a later date is not the one that rang.
+            if (reminderAt != null && reminderAt <= currentTimeMillis() + 60_000L) checklistDao.updateReminder(checklistId, null)
+        }
     }
 
     override suspend fun setReminderFullScreen(checklistId: Long, fullScreen: Boolean) {
@@ -314,7 +318,10 @@ class ChecklistRepositoryImpl(
         // a fired date and a done task keep their fields but must not eat the free limit.
         // Note: checklist-level repeat schedules are NOT included here — they have a
         // separate gate via countActiveRepeatSchedules() in ChecklistDetailViewModel.
+        // A deleted list keeps its fills until a sync removes it; its reminders are gone for the user.
+        val deletedListIds = checklistDao.getDeletedIds().toSet()
         val itemReminderCount = fillDao.getAllDefaultFills()
+            .filter { entity -> !entity.isDeleted && entity.checklistId !in deletedListIds }
             .sumOf { entity ->
                 entity.items.count { item -> item.isReminderActive(now) }
             }
@@ -368,9 +375,9 @@ class ChecklistRepositoryImpl(
     override suspend fun resetDefaultFillChecks(checklistId: Long) {
         val defaultFillEntity = fillDao.getDefaultFillByChecklistId(checklistId)
         if (defaultFillEntity != null) {
-            // Reset the checked state and the reminder of the done items (afterRoundReset);
-            // preserve id, note, weekday, priority, attachments, the template link, and the
-            // reminders of undone items. Re-creating items from text alone would wipe them all.
+            // Reset the checked state and the past date of the done items (afterRoundReset);
+            // preserve id, note, weekday, priority, attachments, the template link, repeats, and
+            // the reminders of undone items. Re-creating items from text alone would wipe them all.
             val now = currentTimeMillis()
             val resetItems = defaultFillEntity.items.map { it.afterRoundReset(now) }
             fillDao.insert(defaultFillEntity.copy(
@@ -651,6 +658,25 @@ class ChecklistRepositoryImpl(
                 isDeleted = stored.isDeleted,
             ),
         )
+    }
+
+    override suspend fun updateItemLocalOnlyFromAlarm(
+        fillId: Long,
+        itemId: String,
+        change: (ChecklistFillItem) -> ChecklistFillItem,
+    ): ChecklistFillItem? {
+        var result: ChecklistFillItem? = null
+        transactionRunner.withTransaction {
+            val stored = fillDao.getById(fillId)?.takeUnless { it.isDeleted }
+            val item = stored?.items?.find { it.id == itemId }
+            if (stored != null && item != null) {
+                val changed = change(item)
+                // The sync metadata stays as stored — see updateFillLocalOnlyFromAlarm.
+                if (changed != item) fillDao.insert(stored.copy(items = stored.items.map { if (it.id == itemId) changed else it }))
+                result = changed
+            }
+        }
+        return result
     }
 
     override suspend fun deleteFill(fill: ChecklistFill) {

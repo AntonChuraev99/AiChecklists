@@ -628,8 +628,14 @@ internal fun noonOffset(now: Long, zone: TimeZone): Long = dayStartMillis(now, z
 
 // ─── Actions & formatting ────────────────────────────────────────────────────
 
-internal fun openChecklist(checklistId: Long): Action =
-    actionRunCallback<OpenChecklistAction>(actionParametersOf(OpenChecklistAction.CHECKLIST_ID_KEY to checklistId))
+/** @param fillId the named fill the widget shows, to open in place of the list. */
+internal fun openChecklist(checklistId: Long, fillId: Long? = null): Action = actionRunCallback<OpenChecklistAction>(
+    if (fillId == null) {
+        actionParametersOf(OpenChecklistAction.CHECKLIST_ID_KEY to checklistId)
+    } else {
+        actionParametersOf(OpenChecklistAction.CHECKLIST_ID_KEY to checklistId, OpenChecklistAction.FILL_ID_KEY to fillId)
+    },
+)
 
 internal fun openDestination(context: Context, destination: DeskWidgetIntents.Destination): Action =
     actionStartActivity(DeskWidgetIntents.open(context, destination))

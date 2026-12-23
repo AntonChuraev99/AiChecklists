@@ -57,7 +57,7 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val context = LocalContext.current
     val frame = rememberFrame()
     val colors = AppTilePalette.ofList(list.checklistId)
-    val open = openChecklist(list.checklistId)
+    val open = openChecklist(list.checklistId, list.fillId.takeIf { list.fillName != null })
     val zone = TimeZone.currentSystemDefault()
     val items = DeskOpenItems(list, now, zone)
     val name = list.fillName ?: list.name
@@ -253,7 +253,7 @@ internal fun ProgressTile(list: ChecklistWidgetData, now: Long) {
     val context = LocalContext.current
     val frame = rememberFrame()
     val colors = AppTilePalette.ofList(list.checklistId)
-    val open = openChecklist(list.checklistId)
+    val open = openChecklist(list.checklistId, list.fillId.takeIf { list.fillName != null })
     val total = list.totalCount
     val done = list.checkedCount
     val name = list.fillName ?: list.name

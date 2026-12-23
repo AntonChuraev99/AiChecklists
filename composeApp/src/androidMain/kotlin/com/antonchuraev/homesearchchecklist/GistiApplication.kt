@@ -21,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.RevenueCatInitializer
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
+import com.antonchuraev.homesearchchecklist.notification.followReminders
 import com.antonchuraev.homesearchchecklist.notification.rescheduleAllReminders
 import com.antonchuraev.homesearchchecklist.notification.takeDownGoneReminders
 import com.antonchuraev.homesearchchecklist.push.PushNotificationChannels
@@ -313,10 +314,12 @@ open class GistiApplication : Application() {
     private fun rescheduleReminders() {
         applicationScope.launch {
             val koin = GlobalContext.getOrNull() ?: return@launch
-            // The items' too: taking the exact alarm permission away cancels them and kills the process.
-            val items = rescheduleAllReminders(koin)
-            if (koin.getOrNull<ChecklistReminderScheduler>()?.canScheduleExactAlarms() == false) {
-                DeskWidgetAlarm.startedWithoutExactAlarms(applicationContext, items.mapNotNull { if (it.repeatRule != null) it.repeatNextAt else it.reminderAt })
+            followReminders(koin) {
+                // The items' too: taking the exact alarm permission away cancels them and kills the process.
+                val items = rescheduleAllReminders(koin)
+                if (koin.getOrNull<ChecklistReminderScheduler>()?.canScheduleExactAlarms() == false) {
+                    DeskWidgetAlarm.startedWithoutExactAlarms(applicationContext, items.mapNotNull { if (it.repeatRule != null) it.repeatNextAt else it.reminderAt })
+                }
             }
         }
     }

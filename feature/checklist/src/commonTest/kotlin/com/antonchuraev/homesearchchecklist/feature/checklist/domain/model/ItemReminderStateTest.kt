@@ -86,6 +86,27 @@ class ItemReminderStateTest {
         assertEquals(dated, dated.afterRoundReset(NOW + DAY))
     }
 
+    @Test
+    fun roundReset_keepsWhatIsStillAheadOfADoneItem() {
+        val repeating = item.withRepeatRule(daily, 540, NOW + DAY)
+        assertEquals(repeating, repeating.withChecked(true, NOW).afterRoundReset(NOW))
+        val dated = item.withReminderAt(NOW + DAY)
+        assertEquals(dated, dated.withChecked(true, NOW).afterRoundReset(NOW))
+    }
+
+    @Test
+    fun roundReset_movesAPassedRepeatOnAndDropsItsOldDate() {
+        val reset = item.withRepeatRule(daily, 540, NOW).withReminderAt(NOW).withChecked(true, NOW).afterRoundReset(NOW + 5)
+        assertEquals(daily, reset.repeatRule)
+        assertTrue(reset.repeatNextAt!! > NOW + 5)
+        assertNull(reset.reminderAt)
+    }
+
+    @Test
+    fun roundReset_leavesNothingOfARepeatThatIsOver() {
+        assertEquals(item, item.withRepeatRule(once, 540, NOW).withChecked(true, NOW).afterRoundReset(NOW + 5))
+    }
+
     private companion object {
         const val NOW = 1_700_000_000_000L
         const val DAY = 86_400_000L

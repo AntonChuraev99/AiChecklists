@@ -3207,6 +3207,8 @@ class ChecklistDetailViewModel(
                 // One-shot only: clear any prior repeat, set reminderAt
                 item.withReminderCleared().withReminderAt(reminderAt)
             }).withReminderFullScreen(fullScreen)
+                // A done task never rings: asking to be reminded of it means it is to be done again.
+                .withChecked(false, atMillis = null)
 
             val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
             val updatedFill = fill.copy(items = updatedItems)

@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 import android.app.Application
 import android.content.Intent
 import androidx.glance.GlanceId
+import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.test.core.app.ApplicationProvider
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
@@ -113,6 +114,44 @@ class DeskWidgetChecklistTapTest {
         show(created(tapped(DELETED)))
         assertEquals(emptyList(), opened)
         assertEquals(listOf(DELETED), gone)
+    }
+
+    /** "Shopping Saturday" is a fill of its own, not the list's default one. */
+    @Test
+    fun theFillTheWidgetShowsTravelsWithTheTap() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val named = actionParametersOf(OpenChecklistAction.CHECKLIST_ID_KEY to 7L, ActionParameters.Key<Long>("fill_id") to 12L)
+        runBlocking { OpenChecklistAction().onAction(app, object : GlanceId {}, named) }
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(7, DeskWidgetIntents.checklistIdOf(intent))
+        assertEquals(12, intent.getLongExtra("desk_widget_fill_id", -1L))
+        assertEquals(false, tapped(7).hasExtra("desk_widget_fill_id"))
+    }
+
+    @Test
+    fun aNamedFillOpensItselfAndADeletedOneItsList() = runTest {
+        shell.complete(Unit)
+        val fills = mutableListOf<Long>()
+        fun showing(tap: DeskWidgetTap) = backgroundScope.launch {
+            tap.openEach(
+                { shell.await() }, open = { error("not a screen: $it") }, checklistExists = { it != DELETED }, openChecklist = { opened += it }, onChecklistGone = { gone += it },
+                fillExists = { fill, list -> fill == 12L && list == 7L }, openFill = { fills += it },
+            )
+        }.also { runCurrent() }
+
+        // The tap outlives a rotation before the shell is up.
+        val waiting = DeskWidgetTap().apply { onCreate(null, restored = false, saved = null, fromHistory = false, checklistId = 7, fillId = 12) }
+        val tap = DeskWidgetTap().apply { onCreate(null, restored = true, saved = waiting.toSave(), fromHistory = false) }
+        showing(tap)
+        assertEquals(listOf(12L), fills)
+
+        tap.onNewIntent(null, checklistId = 7, fillId = 13)
+        runCurrent()
+        assertEquals(listOf(7L), opened)
+        tap.onNewIntent(null, checklistId = DELETED, fillId = 12)
+        runCurrent()
+        assertEquals(listOf(DELETED), gone)
+        assertEquals(listOf(12L), fills)
     }
 
     @Test

@@ -325,6 +325,19 @@ class ChecklistDetailItemReminderTest {
         assertNull(contentState(vm).itemReminderSheetFor)
     }
 
+    /** A done task never rings, so asking to be reminded of it means it is not done. */
+    @Test
+    fun onSaveItemReminder_onADoneItem_reopensIt() = runTest {
+        val done = itemNoReminder.withChecked(true, 1_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(done))
+        val vm = createViewModel()
+        val triggerAt = System.currentTimeMillis() + 3_600_000L
+
+        vm.onIntent(ChecklistDetailIntent.OnSaveItemReminder(done.id, triggerAt, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false))
+
+        assertEquals(itemNoReminder.withReminderAt(triggerAt), repository.lastUpdatedFill?.items?.single())
+    }
+
     @Test
     fun onSaveItemReminder_recurring_persistsAndSchedules() = runTest {
         val vm = createViewModel()

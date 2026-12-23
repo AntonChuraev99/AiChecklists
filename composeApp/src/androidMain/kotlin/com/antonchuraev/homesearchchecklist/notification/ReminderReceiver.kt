@@ -91,19 +91,31 @@ class ReminderReceiver : BroadcastReceiver() {
                 val koin = GlobalContext.getOrNull() ?: return@launch
                 val repository: ChecklistRepository = koin.get()
 
-                val checklist = repository.getChecklistById(checklistId) ?: return@launch
-                val defaultFill = repository.getDefaultFillOneShot(checklistId)
-                val uncheckedCount = defaultFill?.items?.count { !it.checked } ?: 0
+                // The non-local returns below leave the lock as well.
+                val (checklist, uncheckedCount) = repeatsLock.withLock {
+                    val checklist = repository.getChecklistById(checklistId) ?: return@launch
+                    // Removed on another device: the sync that brought this could not cancel the alarm.
+                    val dueAt = checklist.reminderAt ?: return@launch
+                    if (dueIsAhead(dueAt, System.currentTimeMillis())) {
+                        koin.get<ChecklistReminderScheduler>().scheduleReminder(checklistId, dueAt)
+                        koin.logRingIgnored("list $checklistId", dueAt)
+                        return@launch
+                    }
+                    val defaultFill = repository.getDefaultFillOneShot(checklistId)
+                    val uncheckedCount = defaultFill?.items?.count { !it.checked } ?: 0
 
-                // One-shot: clear reminderAt after firing. Local-only clear — background bookkeeping
-                // must not mark the row dirty over a newer cloud edit.
-                repository.clearFiredReminder(checklistId)
+                    // One-shot: clear reminderAt after firing. Local-only clear — background bookkeeping
+                    // must not mark the row dirty over a newer cloud edit.
+                    repository.clearFiredReminder(checklistId)
+                    checklist to uncheckedCount
+                }
 
                 if (koin.shouldPostReminder("checklist one-shot", checklistId)) {
                     showNotification(
                         context, checklistId, checklist.name, uncheckedCount,
                         checklist.reminderFullScreen
                     )
+                    takeDownIfGone(context, repository, ReminderScheduler.reminderRequestCode(checklistId), checklistId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -132,7 +144,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                     val now = System.currentTimeMillis()
                     val dueAt = checklist.repeatNextAt
-                    if (dueAt != null && repeatIsAhead(dueAt, now)) {
+                    if (dueAt != null && dueIsAhead(dueAt, now)) {
                         koin.get<ChecklistReminderScheduler>().scheduleRepeat(checklistId, dueAt)
                         koin.logRingIgnored("list $checklistId", dueAt)
                         return@launch
@@ -188,6 +200,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         context, checklistId, checklist.name, uncheckedCount,
                         checklist.reminderFullScreen
                     )
+                    takeDownIfGone(context, repository, ReminderScheduler.reminderRequestCode(checklistId), checklistId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -206,29 +219,42 @@ class ReminderReceiver : BroadcastReceiver() {
                 val koin = GlobalContext.getOrNull() ?: return@launch
                 val repository: ChecklistRepository = koin.get()
 
-                val fill = repository.getFillById(fillId) ?: return@launch
-                val item = fill.items.find { it.id == itemId } ?: return@launch
-
-                // Guard: skip notification if item already completed or its reminder was removed
-                if (!item.shouldNotifyOneShot()) return@launch
-
-                // The task keeps its date, so there is usually nothing to write (it cannot re-fire:
-                // rescheduling skips past times). Only a folder's reminder is cleared, local-only:
-                // updateFill would mark the parent PENDING_UPLOAD, and the next sync would push this
-                // stale fill over a newer cloud edit (e.g. "Done" tapped in Telegram).
-                val checklist = repository.getChecklistById(checklistId)
-                val updatedItem = item.afterOneShotFired(isFolder = checklist.hasFolderRow(item))
-                if (updatedItem != item) {
-                    val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
-                    repository.updateFillLocalOnlyFromAlarm(fill.copy(items = updatedItems))
+                val (checklist, item) = repeatsLock.withLock {
+                    // Gone: its tasks ring no more.
+                    val checklist = repository.getChecklistById(checklistId) ?: return@launch
+                    val now = System.currentTimeMillis()
+                    var rung: ChecklistFillItem? = null
+                    // The task keeps its date, so there is usually nothing to write (it cannot re-fire:
+                    // rescheduling skips past times). Only a folder's reminder is cleared, local-only:
+                    // updateFill would mark the parent PENDING_UPLOAD, and the next sync would push this
+                    // stale fill over a newer cloud edit (e.g. "Done" tapped in Telegram).
+                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { item ->
+                        // Guard: no notification if the item is completed, or its reminder was removed or moved
+                        if (item.shouldNotifyOneShot() && item.reminderAt?.let { dueIsAhead(it, now) } != true) {
+                            rung = item
+                            item.afterOneShotFired(isFolder = checklist.hasFolderRow(item))
+                        } else {
+                            item
+                        }
+                    } ?: return@launch
+                    val item = rung
+                    if (item == null) {
+                        val dueAt = stored.reminderAt
+                        if (!stored.checked && dueAt != null) {
+                            if (stored.alarmEnabled) koin.get<ChecklistReminderScheduler>().scheduleItemReminder(checklistId, fillId, itemId, dueAt)
+                            koin.logRingIgnored("item $itemId", dueAt)
+                        }
+                        return@launch
+                    }
+                    checklist to item
                 }
 
                 if (koin.shouldPostReminder("item one-shot", checklistId)) {
-                    val checklistName = checklist?.name ?: context.getString(R.string.app_name)
                     showItemNotification(
-                        context, checklistId, fillId, itemId, checklistName, item.text,
+                        context, checklistId, fillId, itemId, checklist.name, item.text,
                         item.reminderFullScreen
                     )
+                    takeDownIfGone(context, repository, ReminderScheduler.itemReminderRequestCode(fillId, itemId), checklistId, fillId, itemId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -251,31 +277,30 @@ class ReminderReceiver : BroadcastReceiver() {
                 val scheduler: ChecklistReminderScheduler = koin.get()
 
                 val (checklist, item) = repeatsLock.withLock {
-                    val fill = repository.getFillById(fillId) ?: return@launch
-                    val item = fill.items.find { it.id == itemId } ?: return@launch
-
-                    // Guard: skip notification if item already completed
-                    if (item.checked) return@launch
-
-                    if (item.repeatRule == null) return@launch
+                    // Gone: its tasks ring no more.
+                    val checklist = repository.getChecklistById(checklistId) ?: return@launch
                     val now = System.currentTimeMillis()
-                    val dueAt = item.repeatNextAt
-                    if (dueAt != null && repeatIsAhead(dueAt, now)) {
-                        if (item.alarmEnabled) scheduler.scheduleItemRepeat(checklistId, fillId, itemId, dueAt)
-                        koin.logRingIgnored("item $itemId", dueAt)
+                    var rung: ChecklistFillItem? = null
+                    // Local-only write — see handleItemOneShot.
+                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { item ->
+                        // Guard: no notification if the item is completed, or its repeat was removed or moved
+                        if (item.checked || item.repeatRule == null || item.repeatNextAt?.let { dueIsAhead(it, now) } == true) {
+                            item
+                        } else {
+                            rung = item
+                            // Next occurrence, or a plain dated task when the series ended.
+                            item.afterRepeatPassed(nowMillis = now, isFolder = checklist.hasFolderRow(item))
+                        }
+                    } ?: return@launch
+                    val nextOccurrence = stored.repeatNextAt
+                    val item = rung
+                    if (item == null) {
+                        if (!stored.checked && stored.repeatRule != null && nextOccurrence != null) {
+                            if (stored.alarmEnabled) scheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextOccurrence)
+                            koin.logRingIgnored("item $itemId", nextOccurrence)
+                        }
                         return@launch
                     }
-                    // Next occurrence, or a plain dated task when the series ended.
-                    val checklist = repository.getChecklistById(checklistId)
-                    val updatedItem = item.afterRepeatPassed(
-                        nowMillis = now,
-                        isFolder = checklist.hasFolderRow(item),
-                    )
-                    val nextOccurrence = updatedItem.repeatNextAt
-
-                    // Local-only write — see handleItemOneShot.
-                    val updatedItems = fill.items.map { if (it.id == itemId) updatedItem else it }
-                    repository.updateFillLocalOnlyFromAlarm(fill.copy(items = updatedItems))
 
                     // Reschedule next occurrence if schedule continues
                     if (nextOccurrence != null) {
@@ -285,11 +310,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (koin.shouldPostReminder("item repeat", checklistId)) {
-                    val checklistName = checklist?.name ?: context.getString(R.string.app_name)
                     showItemNotification(
-                        context, checklistId, fillId, itemId, checklistName, item.text,
+                        context, checklistId, fillId, itemId, checklist.name, item.text,
                         item.reminderFullScreen
                     )
+                    takeDownIfGone(context, repository, ReminderScheduler.itemReminderRequestCode(fillId, itemId), checklistId, fillId, itemId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -320,7 +345,24 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     private fun Koin.logRingIgnored(what: String, dueAtMillis: Long) {
-        getOrNull<AppLogger>()?.info(LOG_TAG_REMINDERS, "repeat not due yet, ring ignored (handled already or moved by a sync): $what, due at $dueAtMillis")
+        getOrNull<AppLogger>()?.info(LOG_TAG_REMINDERS, "not due yet, ring ignored (handled already or moved by a sync): $what, due at $dueAtMillis")
+    }
+
+    /**
+     * A tick or a deletion written after the ring was read and before its notification was up: [takeDownGoneReminders]
+     * has looked too early for it, and may not look again.
+     */
+    private suspend fun takeDownIfGone(
+        context: Context,
+        repository: ChecklistRepository,
+        notificationId: Int,
+        checklistId: Long,
+        fillId: Long? = null,
+        itemId: String? = null,
+    ) {
+        val stands = repository.getChecklistById(checklistId) != null &&
+            (fillId == null || repository.getFillById(fillId)?.takeUnless { it.isDeleted }?.items?.any { it.id == itemId && !it.checked } == true)
+        if (!stands) context.getSystemService(NotificationManager::class.java).cancel(notificationId)
     }
 
     private fun showItemNotification(

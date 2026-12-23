@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
             saved = savedInstanceState?.getString(STATE_WIDGET_TAP),
             fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
             checklistId = DeskWidgetIntents.checklistIdOf(intent),
+            fillId = DeskWidgetIntents.fillIdOf(intent),
         )
 
         // Check for deep link in launch intent (cold start from notification)
@@ -321,6 +322,8 @@ class MainActivity : ComponentActivity() {
                     // `widget_opened` for a list is already reported by OpenChecklistAction.
                     openChecklist = { appNavigator.navigateToChecklistDetail(it) },
                     onChecklistGone = ::onWidgetChecklistGone,
+                    fillExists = ::widgetFillExists,
+                    openFill = { appNavigator.navigateToFillDetail(it) },
                 )
             }
 
@@ -397,6 +400,16 @@ class MainActivity : ComponentActivity() {
             if (it is CancellationException) throw it
             logger.error(WIDGET_TAG, "looking up list $checklistId of a widget failed: ${it.message}", it)
             true
+        }
+    }
+
+    /** When this cannot be found out, the list opens: it is there. */
+    private suspend fun widgetFillExists(fillId: Long, checklistId: Long): Boolean {
+        val lists: WidgetRepository = GlobalContext.getOrNull()?.getOrNull() ?: return false
+        return runCatching { lists.fillBelongsTo(fillId, checklistId) }.getOrElse {
+            if (it is CancellationException) throw it
+            logger.error(WIDGET_TAG, "looking up fill $fillId of a widget failed: ${it.message}", it)
+            false
         }
     }
 
@@ -520,7 +533,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch { openAnalysisResult(jobId) }
         }
         // Warm start from a launcher widget: a screen or a list.
-        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent))
+        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent), DeskWidgetIntents.fillIdOf(intent))
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)

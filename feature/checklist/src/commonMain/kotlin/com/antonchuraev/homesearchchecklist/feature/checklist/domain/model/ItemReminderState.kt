@@ -66,8 +66,17 @@ fun ChecklistFillItem.afterTick(checked: Boolean, nowMillis: Long): ChecklistFil
 }
 
 /**
- * The item in a new round of its list: undone. A done item starts it without its old reminder, or a
- * date from the previous round would come back as overdue; an undone item keeps its own.
+ * The item in a new round of its list: undone. A done item starts it without the date it had in the
+ * previous round, or that would come back as overdue; a date still ahead and a repeat stay, the repeat
+ * moving on if it has passed ([afterTick]). An undone item keeps all of its own.
  */
-fun ChecklistFillItem.afterRoundReset(nowMillis: Long): ChecklistFillItem =
-    if (checked) withReminderCleared().withChecked(false, nowMillis) else this
+fun ChecklistFillItem.afterRoundReset(nowMillis: Long): ChecklistFillItem {
+    if (!checked) return this
+    val undone = afterTick(checked = false, nowMillis)
+    val dateAhead = undone.reminderAt?.takeIf { it > nowMillis }
+    return when {
+        undone.repeatRule != null && undone.repeatNextAt != null -> undone.withReminderAt(dateAhead)
+        dateAhead != null -> undone
+        else -> undone.withReminderCleared()
+    }
+}

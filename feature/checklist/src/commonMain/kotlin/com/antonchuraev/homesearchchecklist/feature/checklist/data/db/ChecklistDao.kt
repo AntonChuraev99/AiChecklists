@@ -114,6 +114,10 @@ interface ChecklistDao {
     @Query("UPDATE checklists SET isDeleted = 1, syncStatus = 2, updatedAt = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: Long, updatedAt: Long)
 
+    /** Lists the user has deleted whose rows, and fills, are still here until a sync removes them. */
+    @Query("SELECT id FROM checklists WHERE isDeleted = 1")
+    suspend fun getDeletedIds(): List<Long>
+
     /**
      * Marks a checklist dirty (PENDING_UPLOAD) and bumps its updatedAt without touching
      * any content. Used when a child fill changes in a way that must propagate through
@@ -160,7 +164,7 @@ interface ChecklistDao {
     @Query("UPDATE checklists SET reminderFullScreen = :fullScreen WHERE id = :id")
     suspend fun updateReminderFullScreen(id: Long, fullScreen: Boolean)
 
-    @Query("SELECT COUNT(*) FROM checklists WHERE reminderAt IS NOT NULL AND reminderAt > :nowMillis")
+    @Query("SELECT COUNT(*) FROM checklists WHERE isDeleted = 0 AND reminderAt IS NOT NULL AND reminderAt > :nowMillis")
     suspend fun countActiveReminders(nowMillis: Long): Int
 
     @Query("SELECT id, name, reminderAt FROM checklists WHERE reminderAt IS NOT NULL AND reminderAt > :nowMillis")

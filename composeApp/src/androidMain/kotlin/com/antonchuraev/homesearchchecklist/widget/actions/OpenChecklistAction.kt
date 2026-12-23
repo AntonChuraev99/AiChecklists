@@ -18,6 +18,9 @@ class OpenChecklistAction : ActionCallback {
 
     companion object {
         val CHECKLIST_ID_KEY = ActionParameters.Key<Long>("checklist_id")
+
+        /** Only when the widget shows a named fill of the list and not its default one. */
+        val FILL_ID_KEY = ActionParameters.Key<Long>("fill_id")
     }
 
     override suspend fun onAction(
@@ -42,6 +45,6 @@ class OpenChecklistAction : ActionCallback {
             )
         }
 
-        context.startActivity(DeskWidgetIntents.openChecklist(context, checklistId))
+        context.startActivity(DeskWidgetIntents.openChecklist(context, checklistId, parameters[FILL_ID_KEY]))
     }
 }

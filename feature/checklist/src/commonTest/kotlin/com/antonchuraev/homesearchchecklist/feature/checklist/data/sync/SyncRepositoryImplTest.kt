@@ -1313,6 +1313,7 @@ class SyncRepositoryImplTest {
         override suspend fun getAllOrderedByPosition(): List<ChecklistEntity> = emptyList()
         override suspend fun updateReminder(id: Long, reminderAt: Long?) {}
         override suspend fun updateReminderFullScreen(id: Long, fullScreen: Boolean) {}
+        override suspend fun getDeletedIds(): List<Long> = checklists.filter { it.isDeleted }.map { it.id }
         override suspend fun countActiveReminders(nowMillis: Long): Int = 0
         override suspend fun getActiveReminders(nowMillis: Long): List<ChecklistReminderInfo> = emptyList()
         override suspend fun setRepeatSchedule(id: Long, repeatRuleJson: String?, timeMinutes: Int?, nextAt: Long?) {}

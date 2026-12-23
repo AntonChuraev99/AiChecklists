@@ -684,6 +684,24 @@ class ChecklistRepositoryImplTest {
         assertEquals(100L, parent.updatedAt)
     }
 
+    /** The caller has read the fill before; whatever was written since stays. */
+    @Test
+    fun updateItemLocalOnlyFromAlarm_changesThatItemOnly_andDoesNotMarkAnythingForSync() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Groceries", items = emptyList()).toEntityRow())
+        val milk = ChecklistFillItem(text = "Milk", checked = false).withReminderAt(TONIGHT)
+        val bread = ChecklistFillItem(text = "Bread", checked = false).withChecked(true, TONIGHT)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(milk, bread)))
+        val before = fillDao.fills.single()
+
+        val changed = newRepo().updateItemLocalOnlyFromAlarm(10L, milk.id) { it.withReminderAt(null) }
+
+        assertEquals(milk.withReminderAt(null), changed)
+        assertEquals(before.copy(items = listOf(milk.withReminderAt(null), bread)), fillDao.fills.single())
+        assertEquals(SyncStatus.SYNCED.value, checklistDao.checklists.single().syncStatus)
+        assertEquals(null, newRepo().updateItemLocalOnlyFromAlarm(10L, "gone") { it })
+        assertEquals(null, newRepo().updateItemLocalOnlyFromAlarm(99L, milk.id) { it })
+    }
+
     // ─── System under test factory + fakes ───────────────────────────────────
 
     private val checklistDao = FakeChecklistDao()
@@ -810,6 +828,7 @@ class ChecklistRepositoryImplTest {
         override suspend fun getAllActive(): List<ChecklistEntity> = checklists.filter { !it.isDeleted }
         override suspend fun updateReminder(id: Long, reminderAt: Long?) {}
         override suspend fun updateReminderFullScreen(id: Long, fullScreen: Boolean) {}
+        override suspend fun getDeletedIds(): List<Long> = checklists.filter { it.isDeleted }.map { it.id }
         override suspend fun countActiveReminders(nowMillis: Long): Int = 0
         override suspend fun getActiveReminders(nowMillis: Long): List<ChecklistReminderInfo> = emptyList()
         override suspend fun setRepeatSchedule(id: Long, repeatRuleJson: String?, timeMinutes: Int?, nextAt: Long?) {}

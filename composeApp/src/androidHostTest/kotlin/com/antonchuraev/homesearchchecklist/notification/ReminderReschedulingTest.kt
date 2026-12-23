@@ -73,6 +73,7 @@ class ReminderReschedulingTest {
             "getChecklistById" -> list
             "getDefaultFillOneShot", "getFillById" -> fill
             "updateFillLocalOnlyFromAlarm" -> { fill = args[0] as ChecklistFill; writes++; Unit }
+            "updateItemLocalOnlyFromAlarm" -> changeItem(args[1] as String, args[2])
             // As ChecklistRepositoryImpl picks them.
             "getAllItemRemindersForRescheduling" -> fill.items.filter { it.hasActiveReminder && it.alarmEnabled && !it.checked }.map {
                 ItemReminderInfo(1L, 11L, it.id, it.reminderAt, it.repeatRule, it.repeatNextAt, it.repeatOccurrenceCount)
@@ -81,6 +82,14 @@ class ReminderReschedulingTest {
         }
     } as ChecklistRepository
     private val scheduler = ReminderScheduler(context, repository)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun changeItem(id: String, change: Any?): ChecklistFillItem? {
+        val old = fill.items.find { it.id == id } ?: return null
+        val new = (change as (ChecklistFillItem) -> ChecklistFillItem)(old)
+        if (new != old) { fill = fill.copy(items = fill.items.map { if (it.id == id) new else it }); writes++ }
+        return new
+    }
 
     private fun repeats(due: (Long) -> Boolean) =
         listOfNotNull(list.repeatNextAt?.takeIf { list.repeatRule != null && due(it) }?.let { ChecklistRepeatInfo(1L, "Home", it, list.repeatRule, list.repeatOccurrenceCount) })

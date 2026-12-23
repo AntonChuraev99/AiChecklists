@@ -143,8 +143,12 @@ fun ReminderSheetContent(
     if (state.isLocked) {
         LockedReminderContent(
             onUpgradeClick = callbacks.onUpgradeClick,
-            // A date that already rang does not lift the free limit, but it must stay removable.
-            onRemoveReminder = callbacks.onRemoveReminder.takeIf { state.currentReminder != null },
+            // A date that already rang and a series that ran out do not lift the free limit, but what
+            // is stored must stay removable.
+            hasReminder = state.currentReminder != null,
+            hasRepeat = state.currentRepeatRule != null,
+            onRemoveReminder = callbacks.onRemoveReminder,
+            onRemoveRepeat = callbacks.onRemoveRepeat,
         )
     } else {
         Column(
@@ -213,7 +217,10 @@ fun ReminderSheetContent(
 @Composable
 private fun LockedReminderContent(
     onUpgradeClick: () -> Unit,
-    onRemoveReminder: (() -> Unit)? = null,
+    hasReminder: Boolean,
+    hasRepeat: Boolean,
+    onRemoveReminder: () -> Unit,
+    onRemoveRepeat: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -251,10 +258,16 @@ private fun LockedReminderContent(
             onClick = onUpgradeClick,
             modifier = Modifier.fillMaxWidth()
         )
-        if (onRemoveReminder != null) {
+        // One button: on a task "Remove reminder" clears the repeat as well.
+        if (hasReminder) {
             AppButtonText(
                 text = stringResource(Res.string.reminder_remove),
                 onClick = onRemoveReminder
+            )
+        } else if (hasRepeat) {
+            AppButtonText(
+                text = stringResource(Res.string.reminder_remove_repeat),
+                onClick = onRemoveRepeat
             )
         }
     }

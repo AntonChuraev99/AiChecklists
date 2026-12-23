@@ -21,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.RegistrationData
@@ -179,7 +180,12 @@ private class FakeChecklistRepository(
     override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {
         checklistState.value = checklistState.value.map { if (it.id == checklistId) it.copy(reminderAt = reminderAt) else it }
     }
-    override suspend fun countActiveReminders(): Int = unsupported("countActiveReminders")
+    // What the real repository counts: reminders of lists and of tasks that can still ring.
+    override suspend fun countActiveReminders(): Int {
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        return checklistState.value.count { (it.reminderAt ?: 0L) > now } +
+            fillState.value.filter { it.isDefault }.sumOf { fill -> fill.items.count { it.isReminderActive(now) } }
+    }
     override suspend fun getActiveReminders() = unsupported("getActiveReminders")
     override suspend fun getAllItemRemindersForRescheduling() = unsupported("getAllItemRemindersForRescheduling")
     override suspend fun setRepeatSchedule(
@@ -280,12 +286,16 @@ private object DefaultsRemoteConfig : RemoteConfigProvider {
  * `ConfigurableRemoteConfigProvider` in feature/create's test source set (that one is `internal` to
  * its module, so it cannot be imported here).
  */
-private class ConfigurableRemoteConfig(private val maxChecklistsFree: Long) : RemoteConfigProvider {
+private class ConfigurableRemoteConfig(
+    private val maxChecklistsFree: Long = 5L,
+    private val maxRemindersFree: Long? = null,
+) : RemoteConfigProvider {
     override suspend fun fetchAndActivate(): Boolean = true
     override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
     override fun getString(key: String, defaultValue: String): String = defaultValue
     override fun getLong(key: String, defaultValue: Long): Long = when (key) {
         RemoteConfigKeys.MAX_CHECKLISTS_FREE -> maxChecklistsFree
+        RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE -> maxRemindersFree ?: defaultValue
         else -> defaultValue
     }
 }
@@ -684,6 +694,78 @@ class ToolCallDispatcherImplTest {
 
             assertEquals(if (notificationsOn) 0 else 1, asked)
         }
+    }
+
+    /** Two tasks that already ring and one that does not have a reminder yet. */
+    private fun twoActiveRemindersRepo() = shoppingRepo(
+        fillItems = listOf(
+            fillItem("fill_1", "Молоко"),
+            fillItem("fill_2", "Хлеб").withReminderAt(FAR_AHEAD + 1),
+            fillItem("fill_3", "Яйца").withReminderAt(FAR_AHEAD + 2),
+            // Neither can ring any more, so neither takes a place.
+            fillItem("fill_4", "Сыр").withReminderAt(LONG_AGO),
+            fillItem("fill_5", "Чай", checked = true).withReminderAt(FAR_AHEAD + 3),
+        ),
+    )
+
+    @Test
+    fun setItemReminder_freeUserAtTheServedLimit_isRefusedAndChangesNothing() = runTest {
+        val repo = twoActiveRemindersRepo()
+        val before = repo.fill(11L)
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(
+            repo,
+            premium = false,
+            remoteConfig = ConfigurableRemoteConfig(maxRemindersFree = 2L),
+            scheduler = scheduler,
+        ).dispatch(setReminder(FAR_AHEAD))
+
+        assertEquals<DispatchOutcome>(DispatchOutcome.RequiresPremium, outcome)
+        assertEquals(before, repo.fill(11L))
+        assertEquals(emptyMap(), scheduler.armed)
+    }
+
+    /** The second served value: a number compiled into the client would fail one of the two. */
+    @Test
+    fun setItemReminder_freeUserBelowARaisedLimit_isSet() = runTest {
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(
+            twoActiveRemindersRepo(),
+            premium = false,
+            remoteConfig = ConfigurableRemoteConfig(maxRemindersFree = 3L),
+            scheduler = scheduler,
+        ).dispatch(setReminder(FAR_AHEAD))
+
+        assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals(mapOf("item 1/11/fill_1" to FAR_AHEAD), scheduler.armed)
+    }
+
+    /** A new time for a task that already rings takes no extra place. */
+    @Test
+    fun setItemReminder_freeUserAtTheLimit_canStillChangeAnActiveReminder() = runTest {
+        val repo = twoActiveRemindersRepo()
+
+        val outcome = buildDispatcher(
+            repo,
+            premium = false,
+            remoteConfig = ConfigurableRemoteConfig(maxRemindersFree = 2L),
+        ).dispatch(ToolCall.SetItemReminder(checklistHint = "Покупки", itemText = "Хлеб", at = FAR_AHEAD))
+
+        assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals(FAR_AHEAD, repo.fill(11L).items.first { it.id == "fill_2" }.reminderAt)
+    }
+
+    @Test
+    fun setItemReminder_premiumUserHasNoLimit() = runTest {
+        val outcome = buildDispatcher(
+            twoActiveRemindersRepo(),
+            premium = true,
+            remoteConfig = ConfigurableRemoteConfig(maxRemindersFree = 2L),
+        ).dispatch(setReminder(FAR_AHEAD))
+
+        assertIs<DispatchOutcome.Success>(outcome)
     }
 
     private fun moveDay(from: Long, to: Long) =
