@@ -50,10 +50,10 @@ Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it
 
 - **The owner accepted the tiles and the launcher widgets on the phone** (2026-12-23). Do not change them without a new request.
 - **The Home header is rebuilt** (iteration 45, `68c72faa`): the owner picked variant A, the expanding switch. Spec: `docs/designs/home-header-2026-12-23/DESIGN_SPEC.md`. It replaces the Inbox header variants of 2026-12-10.
-- **The owner's Pixel 9 holds the build of `70e5050c`** (installed 2026-12-23, data kept): iteration 46.
+- **The owner's Pixel 9 holds the build of `4681fa0c`** (installed 2026-12-23, data kept): iteration 47, with the AI widget and the hints.
 - **Waits for the owner:** ten taps on the switch for the frame measurement; the store frame; the shape of the Today arc; the questions of 2026-12-10; when to merge.
 - **Not checked on a device:** everything of iterations 45 and 46 except the switch animation, which the owner liked. Also TalkBack, wide screens, a right-to-left language, a repeat after a real reboot.
-- **Next:** build and check the AI widget and the hints. The server deploy and any paid model call only with the owner's yes.
+- **Next:** the owner tries the AI widget and the hints on the phone. The server is deployed (iteration 47).
 
 ## Где остановились — 2026-12-22
 
@@ -807,5 +807,17 @@ The owner's words: the animation is great, but it lags on the tap; a swipe shoul
 - **Overdue starts on the next local day everywhere.** Two cases of `DueLabelFormatterTest` pinned the old label and were changed.
 - **Independent review** (two agents): nothing critical, the finds are fixed. What is left is in `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
 - **Not measured yet:** the frames on the phone after the change.
+
+### Итерация 47 — 2026-12-23 — feature-expert, compose-expert, android-platform-expert, general-purpose, main: the AI widget (`84bffa55`, `4681fa0c`), the hints (`84bffa55`), the server is live (`5e9fcfc2`) → composeApp 1110/0, feature/home 1763/0, feature/checklist 422/0, wasmJs and assembleDebug OK; installed on the owner's Pixel 9
+
+The owner's words: "let us build our own widget and the store frame right now", then "yes, deploy" for the server.
+
+- **What it does:** the person describes a widget in words, the server returns a recipe (values from a fixed list, never code or a picture), the app fills it with its own data. Building costs 20 credits, a change in words 3. Credits are not returned if a built widget is thrown away (owner's decision), and are returned if the build failed or was cancelled before it was ready.
+- **Two ways in** on the widgets screen: a place among the tiles and a line above the Gisti field. The finished widget can go to the phone's home screen.
+- **Hints:** `switch`, `add`, `phone`, a line above the panel, one offer a day.
+- **Deployed:** `desk_widget` (revision `desk-widget-00002-way`) and `get_credits_info` (new field `ai_widget_edit_cost`), a TTL on `ai_widget_requests`. Other functions were not touched. Server switch: `ai_widget_enabled` in `remote_config/current`.
+- **Two defects only the live server showed.** Firestore answers `Aborted` when one person sends several requests at once: the commit now tries again. The usage line never reached Cloud Logging, because `LOG_EXECUTION_ID=true` leaves the root logger at WARNING: it is printed as one JSON line now.
+- **A trap for the next build:** after a build was stopped for lack of memory, Kotlin failed with "FqNames can't be derived from DirtyData". It is a broken incremental cache, not the code: `-Pkotlin.incremental=false` once.
+- **Not in the first version:** dictation, a "to the phone's screen" button right after "Keep", "the widget is ready" on other screens. On Android 7-8.1 the AI kind shows in the system widget list. The Hindi strings wait for a native speaker.
 
 ## Выводы
