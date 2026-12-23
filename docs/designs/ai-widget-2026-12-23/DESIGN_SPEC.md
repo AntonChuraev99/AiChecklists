@@ -1,7 +1,7 @@
 # DESIGN_SPEC: your own widget, built with AI
 
 **Date:** 2026-12-23
-**Status:** design ready, waiting for the owner's choice of the entry (§2) and the answers in §15.
+**Status:** the entry is chosen (owner, 2026-12-23): E1 and E3 together, §2. Still open: §15.
 **Replaces:** `home-desk-2026-11-27/DESIGN_SPEC.md` §4 (AI widget shell) and the "Build with AI" row of §5.3. Those were written before R6.
 **Follows:** `home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md` (one ground, one phrase, one object that carries data, one cream sheet), `home-header-2026-12-23/DESIGN_SPEC.md` (variant A of the switch).
 **Behaviour contract:** `FEATURE_SPEC.md` in this folder, by the feature owner. Names there: `countdown · done · progress · left · active_days`. Where the two differ in behaviour, that file wins.
@@ -15,7 +15,7 @@
 
 ## 1. The idea in five lines
 
-1. The desk ends with an empty place that has loose paper shapes in it: "Your own widget".
+1. Two ways in: a row above Ask Gisti, "Create your own widget", and an empty place at the end of the desk, "Your own widget".
 2. The user says what to see. Examples are real tiles; a tap puts their words into the field.
 3. **The widget is built in that very place on the desk**, not on a separate screen. The shapes keep arranging themselves into different objects while the AI works.
 4. The answer arrives: colour floods the tile, the shapes become the object, and the object fills with the user's own data, piece by piece.
@@ -23,7 +23,24 @@
 
 The model never draws. It picks from closed sets (§4). Everything visible is drawn by the app, so an AI widget cannot look worse than a built-in one.
 
-## 2. Entry: three variants
+## 2. Entry
+
+**Chosen by the owner on 2026-12-23: E1 and E3 together.** Both open the same Describe sheet. The loose paper shapes did not read as "a widget"; pictures replace them.
+
+**Row above Ask Gisti (E3, as chosen).** Not a chip but a full row, so that it is clear that AI makes the widget:
+
+- Inside the bottom plate, above the field. Widgets view only, never in the List view.
+- Picture 52dp · title `labelLarge` semibold "Create your own widget" · line `bodySmall` `onSurfaceVariant` "Describe it, AI builds it" · a chevron. The whole row is one button, at least 60dp high; no fill of its own.
+- Picture: a pink speech bubble with two lines, a yellow spark, a blue widget with a ring and a tick growing out of it. Words become a widget.
+- Hidden in Edit Home and while a build, a question, a failure or a draft is on the desk, and when own widgets are not available (`aiWidgetAvailable`).
+- **The plate is taller now.** The snackbar, the pin offer, the hint and the bottom padding of the desk take the plate's measured height, not a constant. The prototype covered the row with "Widget added" before this rule.
+
+**Place on the desk (E1).** As below, with a picture instead of the shapes, height of the cell minus 16dp. Recommended: three finished widgets as a fan with a green plus. Two other pictures wait for the owner's word: a pencil that draws a widget, a wand with a plant.
+
+**Pictures** were made with an image generator and are flat: a few solid shapes from the tile palette. Ship them as vectors redrawn from those pictures, not as bitmaps: they stay sharp at every size and have no background to cut out. No words in them.
+
+The variants as they were offered:
+
 
 | Id | What | For | Against |
 |---|---|---|---|
@@ -53,7 +70,8 @@ Desk (existing vertical scroll, header scrolls with it)
   └ bottom padding = height of the bottom slot + 16dp
 
 Bottom slot
-├ Entry, Building, Question, Failed, Can't → Ask Gisti plate and navigation, untouched
+├ Entry → the row "Create your own widget", Ask Gisti, navigation
+├ Building, Question, Failed, Can't → Ask Gisti plate and navigation, no row
 └ Draft → BottomChromeOverrideEffect(BottomChrome.Replace(DraftBar))
 
 Sheets
@@ -259,6 +277,8 @@ Strings go to `strings.xml` in all three languages. HI needs a native check. "20
 |---|---|---|---|
 | Entry title, sheet title | Your own widget | Свой виджет | अपना विजेट |
 | Entry line | Describe it in words | Опишите словами | शब्दों में बताएं |
+| Row title | Create your own widget | Создать свой виджет | अपना विजेट बनाएं |
+| Row line | Describe it, AI builds it | Опишите, ИИ соберёт | आप बताएं, AI बनाएगा |
 | Sheet line | I'll use data from your lists. | Данные возьму из ваших списков. | डेटा आपकी सूचियों से लूँगा। |
 | Placeholder | For example: how many books I read | Например: сколько книг я прочитал | जैसे: मैंने कितनी किताबें पढ़ीं |
 | Empty error | Say what to show, or pick an example. | Напишите, что показать, или выберите пример. | लिखें कि क्या दिखाना है, या उदाहरण चुनें। |
@@ -288,7 +308,7 @@ No text on these screens is written by the model except the tile's label. "кр�
 
 ## 12. Accessibility
 
-- Entry: one button, "Your own widget. Describe it in words." Shapes are not read.
+- Entry: one button, "Your own widget. Describe it in words." The row above Ask Gisti: one button, "Create your own widget. Describe it, AI builds it." Pictures are not read.
 - Examples: buttons named by their wish text, `selected` state. The tile's inner semantics are cleared.
 - Building tile: one node, "Building your widget", indeterminate progress, **no live region for the steps**. The result is announced once: "Draft ready. Books this year, 14 books."
 - Focus after the reveal moves to "Keep this widget?". After Keep or Discard it returns to the tile or the entry.
@@ -340,7 +360,7 @@ Found on the frames and fixed: three buttons wrapped on the failure tile (now tw
 
 ## 15. Decisions for the owner
 
-1. Entry: E1, E2 or E3. Recommended: E1.
+1. ~~Entry~~: answered, E1 and E3 (§2). Open: the picture for the place on the desk. Recommended: the fan with a plus.
 2. Discard returns the 20 credits of a build that was not kept. Recommended: always. Settled earlier and drawn that way: a words edit costs 3 before and after "Keep"; ground, object and size are free.
 
 ## 16. Screenshot matrix for the build

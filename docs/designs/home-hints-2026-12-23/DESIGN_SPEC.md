@@ -1,7 +1,7 @@
 # DESIGN_SPEC: hints when the app opens
 
 **Date:** 2026-12-23
-**Status:** design ready, waiting for the owner's choice of the format (§2).
+**Status:** the format is chosen (owner, 2026-12-23): H1, the row above the bottom plate.
 **Related:** `home-header-2026-12-23/DESIGN_SPEC.md` (the switch), `ai-widget-2026-12-23/DESIGN_SPEC.md` (own widget), the Telegram banner rules in `TelegramPromoRules.kt`, the one-per-install widget offer in `WidgetOfferGate`.
 
 - Platform: Android (Compose Multiplatform). Not on the web.
@@ -22,13 +22,15 @@ Point the user at four things, one at a time:
 | `phone` | a widget on the phone's home screen | opens the existing export of Today |
 | `ai` | describing an own widget | opens the describe sheet |
 
+The `ai` hint is **not built in the first version**: the row "Create your own widget" above Ask Gisti is always there in the Widgets view and says the same (`ai-widget-2026-12-23/DESIGN_SPEC.md` §2). The hint would stand right on top of it.
+
 A hint **does the thing**, it does not explain where the button is. Whoever taps it has already learnt.
 
 ## 2. Three formats
 
 | Id | What | For | Against |
 |---|---|---|---|
-| **H1, recommended** | A row above the bottom plate: small picture, one line, one text button, a close icon. For `switch` the switch itself opens slightly and closes once | The place already belongs to short messages (the snackbar, the pin offer). Nothing moves, the header and the first tasks stay free, the same in both views | The eye gets to the switch only by its motion |
+| **H1, chosen** | A row above the bottom plate: small picture, one line, one text button, a close icon. For `switch` the switch itself opens slightly and closes once | The place already belongs to short messages (the snackbar, the pin offer). Nothing moves, the header and the first tasks stay free, the same in both views | The eye gets to the switch only by its motion |
 | H2 | A dark bubble with a tail at the control | Exact address | Covers tasks. Someone with a task has to close it first. Needs re-aiming on scroll, rotation and font change |
 | H3 | A cream tile at the top | Calm, in the style of the desk | Pushes everything down: the usual place of tasks moves, a tap may land on the wrong thing |
 
@@ -111,6 +113,7 @@ Reserved bottom slot (the place of DeskSnackbarHost and DeskPinOffer)
 ```
 
 - Order in the slot: snackbar, then pin offer, then hint. When a snackbar comes, the hint waits and returns after it.
+- The row stands 12dp above the plate's **measured** height: in the Widgets view the plate is taller, it holds the entry of the AI widget.
 - The page's bottom padding grows by the row's height, as it does for the snackbar, so the last tile or task can always be scrolled above it.
 - List view: the same component in the same place above the plate. The List has no such slot for a card today, only for the snackbar.
 

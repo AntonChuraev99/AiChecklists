@@ -1,8 +1,8 @@
 # AI widget on the Home desk — FEATURE_SPEC (v1)
 
-**Status:** Planned
+**Status:** In Progress
 
-Spec only, written 2026-12-23 from the code of branch `worktree-home-widgets-concepts`. No code exists yet. The look and the wording of screens belong to `DESIGN_SPEC.md` in this folder; both specs use the same narrow contract. Where they still differ is listed in §7.5. The desk itself is specified in `docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md` ("desk spec" below).
+Spec only, written 2026-12-23 from the code of branch `worktree-home-widgets-concepts`. The server function is written and not deployed; the shared contract is `firebase-functions/contracts/desk_ai_recipe_v1.{schema,cases}.json`. The look and the wording of screens belong to `DESIGN_SPEC.md` in this folder; both specs use the same narrow contract. How the two were settled is in §7.5. The desk itself is specified in `docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md` ("desk spec" below).
 
 A person describes a widget in words. The AI returns a **recipe**, never code and never data. The device evaluates the recipe over the person's own lists, so the widget stays live with no further AI calls.
 
@@ -239,18 +239,21 @@ The same rules run on the server (before the answer is accepted) and on the clie
 7. `progress` with `source = all_lists`.
 8. `active_days` with the period `any` or `today`.
 9. A date that does not exist, lies in the past, or lies more than 10 years away.
+10. `source = list` with neither a list alias nor a new list name (`list_missing`).
+11. `needs_date` on a measure other than `countdown` (`needs_date_not_allowed`).
+12. A recipe over 2 KB (`too_large`).
 
 **Soft** — repaired in place, logged:
 
 1. Title: control characters, line breaks and links removed; longer than 28 characters → cut at a word. The model is asked for 14.
 2. `calendar` on anything but `countdown`, or another object on `countdown` → the measure's default object.
 3. A period on a measure that ignores it → `any`.
-4. A sheet that does not fit (`month` without `active_days`) → `rows`.
+4. A sheet that does not fit → `rows`. `week` fits `done` and `active_days`, `month` only `active_days`.
 5. An unknown key → ignored.
 
 Default objects: `countdown` calendar · `done` jar · `progress` roller · `left` basket · `active_days` plant.
 
-Whole recipe: at most 2 KB.
+The codes, the order of the text cleaning and every edge are in the `notes` and cases of the contract file. Both validators run it.
 
 ### 3.4 Unknown version
 
@@ -275,6 +278,7 @@ Evaluated by one pure function on the device's clock and time zone.
 **Limits to state plainly:**
 
 - Items ticked before `completedAt` existed have no date. "Books read this year" starts from the update; older ticks are not guessed.
+- The example strip therefore has five wishes. "Days I exercised this month" on one repeating item would show one day, so it waits for a tick history.
 - `completedAt` lives on the item, not in a history. One repeating "Workout" item counts once, however many times it was ticked. Three items (Mon, Wed, Fri) count properly.
 - Resetting a list for a new round clears its ticks, and the number drops with them.
 
@@ -300,16 +304,20 @@ One new `DeskTileKind.AiWidget`. Storage uses what `desk_tile` already has:
 
 **Older builds** meet an unknown kind: they skip it with a warning and push it back verbatim. This already works and is tested for unknown kinds.
 
-What has to change in `DeskRepository`:
+What changes in `DeskRepository`:
 
 - `DeskPlacement` gains `recipe: DeskAiRecipe? = null`.
 - Reading an `AiWidget` row decodes `ai`; a failure gives `recipe = null`, which renders "Update Gisti".
 - Writing replaces `ai` only when the recipe itself was changed. A move or resize leaves the stored key as it is; otherwise it would erase a newer recipe, or an object this build does not know. This is the one data-loss trap here, and it gets its own test.
+- Inside `ai` only the changed fields are replaced, so a new colour does not erase an object or a field of a newer build.
 - The kind's sizes are Square and Large, so `legalSize`, the resize handle and the accessibility actions need no new rule.
+
+**And in `DeskSyncRepository`:** after a successful push it writes the pushed object back to `raw_json`. A recipe has no column of its own, so an edit made while the push was in flight would be lost there. The write-back now skips a row whose `raw_json` changed meanwhile; the next push sends it.
 
 ### 4.2 The draft
 
 - One JSON value in DataStore, `desk_ai_draft`: phase, `request_id`, the exact request body, the alias map, the recipe, the previous version, the wallet's user id, the tile being edited, and queued discards.
+- `core/datastore` keeps it as an opaque string (`DeskAiDraftStore`); the JSON form belongs to the feature.
 - Not synced. A draft belongs to the device it was made on.
 - The body holds list names and task titles. It is deleted on Keep, Discard and account change.
 - Room is written only on Keep, as the ordinary Add op.
@@ -372,7 +380,7 @@ DeskAiEvaluator.evaluate(recipe, binding, lists, completed, now, timeZone): Desk
 }
 ```
 
-- `edit` adds `recipe`, the current version, with aliases in place of ids.
+- `edit` adds `recipe`, the current version, with aliases in place of ids, and next to it `list` (the alias of the bound list) or `new_list` (the proposed name of a draft). The recipe does not name its list, so the client always sends one of the two unless the source is `all_lists`; the server accepts a request without them.
 - `discard` takes only `user_id` and the `request_id` of the build.
 
 **Answers**
@@ -387,7 +395,9 @@ DeskAiEvaluator.evaluate(recipe, binding, lists, completed, now, timeZone): Desk
 | 400 `invalid_request` | — | never charged |
 | 402 + `reason` | the existing body | never charged |
 | 409 `in_progress` + `retry_after_ms` | — | unchanged |
+| 409 `busy` + `retry_after_ms` | another request of this wallet is running | unchanged |
 | 410 `discarded` | — | unchanged |
+| 500 `internal` | `credits_charged: null` | **unknown**: repeat with the same `request_id`, say nothing about credits |
 | 502 `model_failed` / `invalid_output` | `refunded` | returned | <!-- docs-leak-scan: reviewed — HTTP status of an API contract -->
 | 503 `disabled` | — | never charged |
 
@@ -397,6 +407,7 @@ Every answer carries `ai_credits` and `credits_charged`. The client shows "credi
 
 - Build = `ai_action_cost` from Firestore `remote_config/current`, the price of any AI action. No second key that could drift.
 - Edit = a new key `ai_widget_edit_cost`, default 3.
+- `get_credits_info` returns it as `ai_widget_edit_cost`.
 - The client reads both through `get_credits_info` / `CreditsConfigProvider`. No number in client code or in strings. Unknown price → the text without a number.
 
 ### 6.3 Exactly one charge
@@ -473,7 +484,8 @@ A set of at least 60 wishes in EN, RU and HI: the five in §1, impossible ones, 
 - **The empty desk** offers it beside "Add widget".
 - While a draft exists the same item says "Building your widget…" or "Your widget is ready".
 - **Gallery:** the "Build with AI" row opens the same Input.
-- Its place and look are the design spec's: variant E1, a dashed place at the end of the desk, is recommended there and fits this contract. The draft and the building state take the same place. They are drawn by the desk and are not placements.
+- **Above Ask Gisti** (owner, 2026-12-23): a row "Create your own widget" in the Widgets view opens the same Input. Hidden in edit mode and while a draft exists.
+- Its place and look are the design spec's (§2 there): the owner chose the dashed place at the end of the desk together with that row. The draft and the building state take the same place. They are drawn by the desk and are not placements.
 
 ### 7.2 Tile menu
 
@@ -485,8 +497,8 @@ Changing a kept tile makes a draft over it. Keep replaces the recipe as one undo
 
 - `DeskScreenState.Content` gains `aiWidgetAvailable: Boolean = false` and `aiStudio: DeskAiStudioUi? = null`.
 - `DeskAiStudioUi(open, phase, editingTileId, buildCost, editCost)`; `phase` is a sealed type with the states of §2.2.
-- Intents: `OpenAiStudio(entry, tileId?)` · `CloseAiStudio` · `AiPromptChanged` · `AiCreate` · `AiEdit(text)` · `AiPickList` · `AiPickDate` · `AiRestyle(size, accent, object)` · `AiKeep` · `AiDiscard` · `AiRetry` · `AiUpgrade`.
-- `DeskOpKind` gains `AiAdd` and `AiChange`; `DeskOpSource` gains `Ai`; `DeskMessage` gains the texts of §2.3.
+- One intent, `DeskIntent.Ai(action: DeskAiAction)`, as with the item sheet: `Open(entry, tileId?)` · `Close` · `PromptChanged` · `PickExample` · `Create` · `Edit(text)` · `OpenLists` / `PickList` / `CloseLists` · `PickDate` · `Restyle(size, accent, object)` · `Keep` · `Discard` · `Retry` · `EditRequest` · `Upgrade`.
+- `DeskOpKind` gains `AiAdd` and `AiChange`; `DeskOpSource` gains `Ai`. The texts of §2.3 join `DeskMessage` together with their strings.
 - Logic goes into its own `DeskAiStudioController`, not into the already large `DeskViewModel`. The ViewModel wires it.
 - **No credits:** the existing `OutOfCreditsBanner` from the design system. Its state resolver is `internal` to the chat module today; it moves next to the banner so both callers share one rule. Paywall source `desk_ai_widget`.
 
@@ -503,7 +515,9 @@ Changing a kept tile makes a draft over it. Keep replaces the recipe as one undo
 
 The wish, titles and list names never go into an event.
 
-### 7.5 Where the design spec has to follow this one
+### 7.5 Where the design spec followed this one
+
+Reconciled: `DESIGN_SPEC.md` already has the right-hand column. Kept for the reasons.
 
 | Design spec | This spec | Why |
 |---|---|---|
@@ -514,15 +528,15 @@ The wish, titles and list names never go into an event.
 
 ## 8. Work split
 
-**Step 0 — contract, one commit, `@feature-expert`.** Everything else waits for it: `DeskTileKind.AiWidget`, recipe types, `DeskAiContent`, the screen contract, and compiling stubs in every `when` over the kind (tiles, gallery, Glance content, the receiver map). The map is read with `getValue`, so a missing kind crashes.
+**Step 0 — contract, one commit, `@feature-expert`.** Everything else waits for it: `DeskTileKind.AiWidget`, the recipe with its codec and answer validator, storage in `raw_json`, `DeskAiContent`, the screen contract, the ports (`DeskAiWidgetApi`, `DeskAiDraftStore`, `DeskAiEvaluator`), and compiling stubs in every `when` over the kind. Two maps by kind are read with `getValue`, where a missing kind crashes: the gallery lists `DeskTileKind.catalog`, which leaves the AI widget out, and the pin request asks `DeskWidgetKinds.hasReceiver` first.
 
 After step 0 the zones run in parallel and do not overlap:
 
 | Zone | Owner | Files |
 |---|---|---|
-| **Server** | general-purpose agent with a brief | `firebase-functions/`: new `desk_widget_logic.py` (validation, request decisions), `desk_widget_models.py` (two providers), the handler in `main.py`, the edit price in `get_credits_info`, `prompts_private*.py`, `requirements.txt`, `deploy.sh`, `contracts/desk_ai_recipe_v1.{schema,cases}.json`, tests |
+| **Server** (done, not deployed) | general-purpose agent with a brief | `firebase-functions/`: new `desk_widget_logic.py` (validation, request decisions), `desk_widget_models.py` (two providers), the handler in `main.py`, the edit price in `get_credits_info`, `prompts_private*.py`, `requirements.txt`, `deploy.sh`, `contracts/desk_ai_recipe_v1.{schema,cases}.json`, tests |
 | **Core** | `@core-expert` | `core/datastore`: the draft store · `core/common`: events · `feature/user`: the edit price in the credits config · the banner resolver moved to `core/designsystem` |
-| **Feature** | `@feature-expert` | `feature/home/.../desk/ai/**` (validator, evaluator, controller, API client), `DeskRepository`, `DeskDerivation`, `DeskViewModel`, `DeskRoute`, Koin, `feature/home/build.gradle.kts` |
+| **Feature** | `@feature-expert` | `feature/home/.../desk/ai/**` (evaluator, controller, API client, draft codec), `DeskRepository`, `DeskDerivation`, `DeskViewModel`, `DeskRoute`, Koin, `feature/home/build.gradle.kts` |
 | **UI** | `@compose-expert` | `feature/home/.../desk/ui/**` (new `ui/ai/`), the seven objects, `strings.xml` in three languages — the only owner of that file |
 | **Phone** | `@android-platform-expert` | `composeApp/src/androidMain/.../widget/**`, provider XML, the manifest |
 
@@ -555,10 +569,9 @@ Checked by pictures and on the emulator, not by unit tests: all states × sizes 
 Recommendation: **always**, for a build that was not kept.
 
 - *Cost.* A discarded draft costs little; the abuse estimate is kept out of this public file.
-- *"Once per session" does not hold.* The server does not know what a session is, so a restarted app resets it. Enforcing it needs a counter, which the owner has ruled out.
+- *"Once per session" does not hold.* The server does not know what a session is, and enforcing it needs a counter, which the owner has ruled out.
 - *What it buys.* A new user has five builds in total. Paying for a draft they disliked would end the feature for them.
 - *Protection instead:* one running build per wallet, the off switch, and a budget alert.
-- *Side effect to accept:* discarding and describing again is free, while an edit costs 3.
 
 **2. Is an edit in words 3 credits also before Keep?** The design spec proposes free changes until Keep and 20 for a kept widget.
 Recommendation: 3 everywhere, as settled, and not returned if the person dislikes the result: the previous version comes back. Colour, object and size stay free, which covers most small changes.
