@@ -109,13 +109,13 @@ val homeFeatureModule = module {
                     userLimits = get<GetUserLimitsUseCase>().invoke(),
                 ),
                 waitsForVisit = true,
-                // `available` stays false until the sheet that takes the words exists.
                 ai = get<LanguageRepository>().let { languages ->
                     DeskAiDeps(
                         api = get(),
                         drafts = get(),
                         wallet = DeskAiWalletImpl(users = get(), credits = get(), logger = get()),
                         language = { deskAiLanguage(languages) },
+                        available = true,
                     )
                 },
                 hints = get(),
