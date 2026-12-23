@@ -12,6 +12,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.DeskLandingItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskLayoutSnapshot
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncEvent
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplate
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplateCatalog
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
@@ -49,8 +50,23 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintId
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.ChecklistSource
+import com.antonchuraev.homesearchchecklist.core.common.api.CreatedListKind
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiDraftWidget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRequestData
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.aiCompletedSince
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.deskAiStudioUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
@@ -115,6 +131,8 @@ class DeskViewModel(
         val completed: List<DeskTask>,
         val boundFills: Map<Long, ChecklistFill>,
         val firstTickDone: Boolean,
+        /** Ticks as far back as the AI widgets on the desk and in the making count them. */
+        val aiCompleted: List<DeskTask> = emptyList(),
     )
 
     private val _ui = MutableStateFlow(Ui())
@@ -196,6 +214,38 @@ class DeskViewModel(
             target to ui
         }
 
+    // ─── AI widget (ai-widget FEATURE_SPEC §2) ──────────────────────────────
+
+    /** The op that put the last AI widget on the desk: its Undo gives the draft back. */
+    private var aiKeepOp: Long? = null
+
+    /** null while making AI widgets is not available here. */
+    private val ai: DeskAiStudioController? = deps.ai?.takeIf { it.available }?.let { aiDeps ->
+        DeskAiStudioController(
+            scope = viewModelScope,
+            deps = aiDeps,
+            host = AiHost(),
+            analytics = analytics,
+            logger = logger,
+            clock = clock,
+            savedState = deps.savedState,
+        )
+    }
+
+    private val aiStateFlow: Flow<DeskAiStudioState?> = ai?.state ?: flowOf(null)
+
+    /** The completions the AI widgets need, with the instant they start at; null = no widget counts any. */
+    private fun aiCompletions(layouts: Flow<DeskLayout>): Flow<Pair<Long?, List<CompletedFillItem>>> {
+        val recipes: Flow<List<DeskAiRecipe>> = combine(layouts, aiStateFlow) { layout, studio ->
+            layout.placements.mapNotNull { it.recipe } + listOfNotNull(studio?.draft?.widget?.recipe)
+        }.distinctUntilChanged()
+        return combine(recipes, _now.map { startOfDay(it) }.distinctUntilChanged()) { all, day ->
+            all.mapNotNull { aiCompletedSince(it, day, timeZone()) }.minOrNull()
+        }.distinctUntilChanged().flatMapLatest { since ->
+            if (since == null) flowOf(null to emptyList()) else completedItems.observeItemsCompletedSince(since).map { since to it }
+        }
+    }
+
     private val listsFlow: Flow<List<DeskListData>> =checklistRepository.checklists.flatMapLatest { lists ->
         if (lists.isEmpty()) {
             flowOf(emptyList())
@@ -234,6 +284,8 @@ class DeskViewModel(
                 boundFills = bound,
                 firstTickDone = firstTick,
             )
+        }.combine(aiCompletions(layoutFlow)) { data, (since, stream) ->
+            if (since == null) data else data.copy(aiCompleted = completedTasks(data.lists, stream, since, inboxTitle))
         }.map<Data, Data?> { it }
             .catch { e ->
                 logger.error(TAG, "desk data stream failed: ${e.message}", e)
@@ -252,32 +304,32 @@ class DeskViewModel(
         dataFlow.onEach { if (it != null) lastData = it }.onStart { emit(lastData ?: LOADING) },
         _now,
         _density,
-        combine(_ui, itemSheetUiFlow) { ui, sheetUi -> ui to sheetUi },
+        combine(_ui, itemSheetUiFlow, aiStateFlow) { ui, sheetUi, studio -> Triple(ui, sheetUi, studio) },
         _templates,
-    ) { data, now, density, (ui, sheetUi), templates ->
+    ) { data, now, density, (ui, sheetUi, studio), templates ->
         when {
             data == null || ui.seedFailed -> DeskScreenState.Error()
             data === LOADING || !data.layout.seeded -> DeskScreenState.Loading(showSkeleton = ui.skeletonDue)
             else -> {
-                val view = buildDeskView(
-                    DeskViewInput(
-                        placements = data.layout.placements,
-                        briefEnabled = data.layout.briefEnabled,
-                        pullSettled = data.layout.pullSettled,
-                        density = density,
-                        lists = data.lists,
-                        completed = data.completed,
-                        boundFills = data.boundFills,
-                        templates = templates,
-                        nowMillis = now,
-                        timeZone = timeZone(),
-                        firstTickDone = data.firstTickDone,
-                        inboxTitle = inboxTitle,
-                        ghost = ui.ghost,
-                        materializing = ui.materializing,
-                        editing = ui.editMode != null,
-                    ),
+                val input = DeskViewInput(
+                    placements = data.layout.placements,
+                    briefEnabled = data.layout.briefEnabled,
+                    pullSettled = data.layout.pullSettled,
+                    density = density,
+                    lists = data.lists,
+                    completed = data.completed,
+                    boundFills = data.boundFills,
+                    templates = templates,
+                    nowMillis = now,
+                    timeZone = timeZone(),
+                    firstTickDone = data.firstTickDone,
+                    inboxTitle = inboxTitle,
+                    ghost = ui.ghost,
+                    materializing = ui.materializing,
+                    editing = ui.editMode != null,
+                    aiCompleted = data.aiCompleted,
                 )
+                val view = buildDeskView(input)
                 latestView = view
                 DeskScreenState.Content(
                     todayEpochDay = view.todayEpochDay,
@@ -300,6 +352,8 @@ class DeskViewModel(
                     highlightItemId = ui.highlightItemId,
                     ghost = ui.ghost,
                     nowMillis = now,
+                    aiWidgetAvailable = studio != null,
+                    aiStudio = studio?.let { deskAiStudioUi(it, input) },
                 )
             }
         }
@@ -428,21 +482,16 @@ class DeskViewModel(
             DeskIntent.PinOfferAccepted -> {
                 trackPinOffer(AnalyticsEvents.Widget.PROMO_ACCEPTED)
                 _ui.update { it.copy(pinOffer = false) }
-                val today = latestView?.pack?.tiles?.firstOrNull { it.placement.kind == DeskTileKind.Today }?.placement
-                if (today != null) {
-                    requestExport(today.id)
-                } else {
-                    // The Today tile left the desk while the offer was up: nothing to pin, say how.
-                    logger.warning(TAG, "pin offer accepted with no Today tile on the desk")
-                    emit(DeskSideEffect.ShowExportManual)
-                }
+                exportToday()
             }
+            DeskIntent.ExportToday -> exportToday()
             DeskIntent.PinOfferDismissed -> {
                 trackPinOffer(AnalyticsEvents.Widget.PROMO_DISMISSED)
                 _ui.update { it.copy(pinOffer = false) }
             }
             // No screen sends it while Content.aiWidgetAvailable is false. The class only: an action carries the user's words.
-            is DeskIntent.Ai -> logger.warning(TAG, "${intent.action::class.simpleName} before the AI widget is available")
+            is DeskIntent.Ai ->
+                ai?.onAction(intent.action) ?: logger.warning(TAG, "${intent.action::class.simpleName} before the AI widget is available")
         }
     }
 
@@ -457,6 +506,7 @@ class DeskViewModel(
             else -> requested
         }
         visitsInThisViewModel++
+        ai?.onDeskShown()
         _now.value = clock()
         tickerJob?.cancel()
         tickerJob = viewModelScope.launch {
@@ -491,6 +541,7 @@ class DeskViewModel(
         ghostJob?.cancel()
         _ui.update { it.copy(ghost = null, snackbar = null, revealTileId = null, highlightItemId = null) }
         undo = null
+        ai?.onDeskHidden()
     }
 
     // ─── Seed + Morning brief ───────────────────────────────────────────────
@@ -747,7 +798,8 @@ class DeskViewModel(
         }
         analytics.event(
             AnalyticsEvents.Desk.EXPORT_REQUESTED,
-            mapOf(AnalyticsEvents.Desk.PARAM_KIND to placement.kind.name, AnalyticsEvents.Desk.PARAM_SIZE to placement.kind.defaultSize.name),
+            mapOf(AnalyticsEvents.Desk.PARAM_KIND to placement.kind.name, AnalyticsEvents.Desk.PARAM_SIZE to placement.kind.defaultSize.name) +
+                aiMeasure(placement.recipe),
         )
         if (!deps.widgetPinner.isPinSupported()) {
             exportResult(tileId, DeskExportOutcome.Unsupported)
@@ -779,7 +831,26 @@ class DeskViewModel(
         }
     }
 
+    private fun exportToday() {
+        val today = latestView?.pack?.tiles?.firstOrNull { it.placement.kind == DeskTileKind.Today }?.placement
+        if (today != null) {
+            requestExport(today.id)
+        } else {
+            // The Today tile left the desk while the offer was up: nothing to pin, say how.
+            logger.warning(TAG, "export of Today asked for with no Today tile on the desk")
+            emit(DeskSideEffect.ShowExportManual)
+        }
+    }
+
+    /** The hint about it has nothing left to say. */
+    private fun hintDone(id: HomeHintId) {
+        val hints = deps.hints ?: return
+        viewModelScope.launch { hints.done(id) }
+    }
+
     private fun exportResult(tileId: Long, outcome: DeskExportOutcome) {
+        // A launcher that refuses will refuse again: only a dialog the user closed leaves the matter open.
+        if (outcome != DeskExportOutcome.Cancelled) hintDone(HomeHintId.Phone)
         val placement = latestLayout?.placements?.firstOrNull { it.id == tileId }
         analytics.event(
             AnalyticsEvents.Desk.EXPORT_RESULT,
@@ -787,7 +858,7 @@ class DeskViewModel(
                 AnalyticsEvents.Desk.PARAM_KIND to (placement?.kind?.name ?: "unknown"),
                 AnalyticsEvents.Desk.PARAM_SIZE to (placement?.kind?.defaultSize?.name ?: "unknown"),
                 AnalyticsEvents.Desk.PARAM_OUTCOME to outcome.name.lowercase(),
-            ),
+            ) + aiMeasure(placement?.recipe),
         )
         when (outcome) {
             DeskExportOutcome.Pinned -> emit(DeskSideEffect.ShowMessage(DeskMessage.PinnedToHomeScreen))
@@ -801,6 +872,8 @@ class DeskViewModel(
     private suspend fun offerPinAfterFirstTick() {
         val gate = deps.widgetOfferGate ?: return
         if (!deps.exportSupported) return
+        // The day is asked for only when there is an offer to make.
+        if (gate.isShown() || deps.hints?.claim(HomeOffer.WidgetOffer) == false) return
         if (gate.tryClaim()) _ui.update { it.copy(pinOffer = true) }
     }
 
@@ -880,8 +953,7 @@ class DeskViewModel(
     }
 
     private fun addTileBound(kind: DeskTileKind, size: DeskTileSize, binding: DeskTileBinding, source: DeskOpSource) {
-        val visible = latestLayout?.let { l -> l.placements.count { l.briefEnabled || it.briefSlot == null } } ?: 0
-        if (visible >= DESK_MAX_TILES) {
+        if (isHomeFull()) {
             emit(DeskSideEffect.ShowMessage(DeskMessage.HomeFull))
             return
         }
@@ -895,7 +967,13 @@ class DeskViewModel(
                     AnalyticsEvents.Desk.PARAM_SOURCE to source.wire(),
                 ),
             )
+            hintDone(HomeHintId.Add)
         }
+    }
+
+    private fun isHomeFull(): Boolean {
+        val visible = latestLayout?.let { l -> l.placements.count { l.briefEnabled || it.briefSlot == null } } ?: 0
+        return visible >= DESK_MAX_TILES
     }
 
     private fun removeTile(tileId: Long, source: DeskOpSource) {
@@ -918,7 +996,7 @@ class DeskViewModel(
                     AnalyticsEvents.Desk.PARAM_SIZE to tile.size.name,
                     AnalyticsEvents.Desk.PARAM_SOURCE to source.wire(),
                     AnalyticsEvents.Desk.PARAM_WAS_EXAMPLE to (tile.binding is DeskTileBinding.Example),
-                ),
+                ) + aiMeasure(tile.recipe),
             )
             _ui.update { ui ->
                 ui.copy(editMode = ui.editMode?.let { if (it.selectedTileId == tileId) it.copy(selectedTileId = null) else it })
@@ -931,9 +1009,9 @@ class DeskViewModel(
         // A retired size (Next reminder Wide, from an older layout or a stale request) lands on its
         // successor instead of being dropped; a size the kind never had is still refused.
         val size = tile?.kind?.retiredSizeSuccessor(requested) ?: requested
-        if (tile == null || size !in tile.kind.sizes || size == tile.size) {
+        if (tile == null || size !in tile.resizeSizes || size == tile.size) {
             logger.warning(TAG, "resize ignored: tile=$tileId size=$size (current ${tile?.size})")
-            if (tile == null) emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
+            if (tile == null || tile.resizeSizes.isEmpty()) emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
             return
         }
         val oldRect = latestView?.pack?.tiles?.firstOrNull { it.placement.id == tileId }?.cells
@@ -945,7 +1023,7 @@ class DeskViewModel(
                     AnalyticsEvents.Desk.PARAM_FROM_SIZE to tile.size.name,
                     AnalyticsEvents.Desk.PARAM_TO_SIZE to size.name,
                     AnalyticsEvents.Desk.PARAM_SOURCE to source.wire(),
-                ),
+                ) + aiMeasure(tile.recipe),
             )
             val freed = oldRect?.let { freedCells(it, size) }
             ghostJob?.cancel()
@@ -979,7 +1057,7 @@ class DeskViewModel(
                     AnalyticsEvents.Desk.PARAM_FROM_INDEX to fromIndex,
                     AnalyticsEvents.Desk.PARAM_TO_INDEX to next.indexOfFirst { it.id == tileId },
                     AnalyticsEvents.Desk.PARAM_SOURCE to source.wire(),
-                ),
+                ) + aiMeasure(tile.recipe),
             )
         }
     }
@@ -995,27 +1073,35 @@ class DeskViewModel(
         transform: (List<DeskPlacement>) -> List<DeskPlacement>?,
         afterPersist: (List<DeskPlacement>) -> Unit,
     ) {
-        viewModelScope.launch {
-            opMutex.withLock {
-                val current = latestLayout?.placements ?: deskRepository.observeLayout().first().placements
-                val next = transform(current) ?: return@withLock
-                try {
-                    val snapshot = deskRepository.snapshot()
-                    val newIds = deskRepository.applyPlacements(next)
-                    val opId = ++opCounter
-                    undo = opId to UndoAction.Raw(snapshot)
-                    editOpCount++
-                    // Only an op that created a tile has something to reveal; any other op clears it.
-                    val reveal = newIds.firstOrNull().takeIf { kind == DeskOpKind.Add || kind == DeskOpKind.AddPreset }
-                    _ui.update { it.copy(snackbar = DeskSnackbar(opId = opId, kind = kind, subject = subject), revealTileId = reveal) }
-                    afterPersist(next)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.error(TAG, "desk op $kind failed: ${e.message}", e)
-                    emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
-                }
-            }
+        viewModelScope.launch { applyOp(kind, subject, transform) { next, _ -> afterPersist(next) } }
+    }
+
+    /** The body of [runOp], for a caller that has to know the end of it. False = nothing was written. */
+    private suspend fun applyOp(
+        kind: DeskOpKind,
+        subject: String?,
+        transform: (List<DeskPlacement>) -> List<DeskPlacement>?,
+        afterPersist: (next: List<DeskPlacement>, opId: Long) -> Unit,
+    ): Boolean = opMutex.withLock {
+        val current = latestLayout?.placements ?: deskRepository.observeLayout().first().placements
+        val next = transform(current) ?: return@withLock false
+        try {
+            val snapshot = deskRepository.snapshot()
+            val newIds = deskRepository.applyPlacements(next)
+            val opId = ++opCounter
+            undo = opId to UndoAction.Raw(snapshot)
+            editOpCount++
+            // Only an op that created a tile has something to reveal; any other op clears it.
+            val reveal = newIds.firstOrNull().takeIf { kind == DeskOpKind.Add || kind == DeskOpKind.AddPreset || kind == DeskOpKind.AiAdd }
+            _ui.update { it.copy(snackbar = DeskSnackbar(opId = opId, kind = kind, subject = subject), revealTileId = reveal) }
+            afterPersist(next, opId)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "desk op $kind failed: ${e.message}", e)
+            emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
+            false
         }
     }
 
@@ -1033,7 +1119,10 @@ class DeskViewModel(
             opMutex.withLock {
                 try {
                     when (val action = pending.second) {
-                        is UndoAction.Raw -> deskRepository.restore(action.snapshot)
+                        is UndoAction.Raw -> {
+                            deskRepository.restore(action.snapshot)
+                            if (opId == aiKeepOp) ai?.onKeepUndone()
+                        }
                         // Restores the hand-edited layout as a NEW edit, so it wins over the account's.
                         is UndoAction.Account -> deps.syncEvents?.restore(action.snapshot)
                             ?: error("no sync relay to restore the local layout")
@@ -1219,6 +1308,74 @@ class DeskViewModel(
         openItemSheet(DeskItemSheetTarget(checklistId, fillId, itemId), openReminder = false)
     }
 
+    // ─── AI widget ──────────────────────────────────────────────────────────
+
+    /** The desk as the studio works on it. */
+    private inner class AiHost : DeskAiStudioHost {
+        override suspend fun requestData() = DeskAiRequestData(
+            lists = latestLists.ifEmpty { listsFlow.first() },
+            inboxTitle = inboxTitle,
+            nowMillis = clock(),
+            timeZone = timeZone(),
+        )
+
+        override suspend fun placements(): List<DeskPlacement> =
+            latestLayout?.placements ?: deskRepository.observeLayout().first().placements
+
+        override fun placement(tileId: Long): DeskPlacement? = latestLayout?.placements?.firstOrNull { it.id == tileId }
+
+        override fun isHomeFull(): Boolean = this@DeskViewModel.isHomeFull()
+
+        override suspend fun canCreateList(): Boolean = deps.canCreateChecklist?.invoke() ?: true
+
+        override suspend fun createList(name: String): Long {
+            val id = checklistRepository.addChecklist(
+                Checklist(name = name, items = emptyList(), separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED),
+            )
+            analytics.event(
+                AnalyticsEvents.Checklist.CREATED,
+                mapOf(
+                    AnalyticsParams.SOURCE to ChecklistSource.DESK_AI_WIDGET.wire,
+                    AnalyticsParams.ITEM_COUNT to 0,
+                    AnalyticsParams.LIST_KIND to CreatedListKind.STANDARD.wire,
+                ),
+            )
+            return id
+        }
+
+        override suspend fun keep(widget: DeskAiDraftWidget, tileId: Long?): Boolean = applyOp(
+            kind = if (tileId == null) DeskOpKind.AiAdd else DeskOpKind.AiChange,
+            subject = widget.recipe.title,
+            transform = { current ->
+                if (current.any { it.id == tileId }) {
+                    current.map { if (it.id == tileId) it.copy(recipe = widget.recipe, binding = widget.binding, size = widget.size) else it }
+                } else {
+                    addTile(current, DeskTileKind.AiWidget, widget.size, widget.binding, widget.recipe)
+                }
+            },
+        ) { _, opId ->
+            aiKeepOp = opId
+            if (tileId != null) return@applyOp // `ai_widget_kept` with replaced = true tells about a change
+            analytics.event(
+                AnalyticsEvents.Desk.TILE_ADDED,
+                mapOf(
+                    AnalyticsEvents.Desk.PARAM_KIND to DeskTileKind.AiWidget.name,
+                    AnalyticsEvents.Desk.PARAM_SIZE to widget.size.name,
+                    AnalyticsEvents.Desk.PARAM_SOURCE to DeskOpSource.Ai.wire(),
+                ) + aiMeasure(widget.recipe),
+            )
+            hintDone(HomeHintId.Add)
+        }
+
+        override fun show(message: DeskMessage) = emit(DeskSideEffect.ShowMessage(message))
+        override fun openListLimit() = emit(DeskSideEffect.OpenChecklistLimit)
+        override fun openPaywall() = emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_AI_WIDGET))
+    }
+
+    /** What an AI widget counts, next to its kind in the `desk_*` events; empty for the other kinds. */
+    private fun aiMeasure(recipe: DeskAiRecipe?): Map<String, Any> =
+        recipe?.let { mapOf(AnalyticsEvents.AiWidget.PARAM_MEASURE to it.measure.wire) }.orEmpty()
+
     // ─── Helpers ────────────────────────────────────────────────────────────
 
     private fun listTitle(binding: DeskTileBinding): String? = (binding as? DeskTileBinding.Checklist)?.let { b ->
@@ -1264,6 +1421,9 @@ class DeskViewModel(
 
         /** Paywall attribution for the reminder sheet's "Upgrade" opened from the desk. */
         const val PAYWALL_SOURCE_ITEM_REMINDER = "desk_item_reminder_limit"
+
+        /** ... and for "Upgrade" where an AI widget found no credits. */
+        const val PAYWALL_SOURCE_AI_WIDGET = "desk_ai_widget"
 
         /** The first desk visit of the process is a cold start; later ones keep their own source. */
         var processColdStartSeen = false

@@ -1,6 +1,8 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,7 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 /**
  * The one motion of the Home tab: header switch, titles and both pages are all computed from it
@@ -47,11 +51,13 @@ internal class HomeViewMotion(initial: HomePane) {
     var restingDesk: Boolean? by mutableStateOf(initial.desk)
         private set
 
-    val leftEdge: Float get() = left.value
-    val rightEdge: Float get() = right.value
-    fun piece(index: Int): Float = pieces[index].value
+    // What the switch is drawn from: the springs plus the nod.
+    val leftEdge: Float get() = left.value + nodShift
+    val rightEdge: Float get() = right.value + nodShift
+    fun piece(index: Int): Float = pieces[index].value + nodShift
+    val switchProgress: Float get() = ((leftEdge + rightEdge) / 2f).coerceIn(0f, 1f)
 
-    /** Mean of the two edges; overshoots a little, see [clampedProgress]. */
+    /** Mean of the two edges, without the nod: the pages and the titles do not take part in it. Overshoots a little, see [clampedProgress]. */
     val progress: Float get() = (left.value + right.value) / 2f
     val clampedProgress: Float get() = progress.coerceIn(0f, 1f)
     val revealAlpha: Float get() = reveal.value
@@ -82,6 +88,7 @@ internal class HomeViewMotion(initial: HomePane) {
     fun go(to: HomePane, reduced: Boolean, scope: CoroutineScope) {
         val from = target
         if (from == to) return
+        dropNod(scope)
         target = to
         val current = ++generation
         val goal = to.springTarget()
@@ -118,6 +125,56 @@ internal class HomeViewMotion(initial: HomePane) {
         restingDesk = desk
     }
 
+    // ── The nod ───────────────────────────────────────────────────────────────
+
+    private var nodShift by mutableFloatStateOf(0f)
+    private var nodJob: Job? = null
+    private var nodRun = 0
+    private var nodding = false
+
+    /**
+     * The switch leans towards the other view and comes back, once (DESIGN_SPEC home-hints-2026-12-23 §12). Only
+     * the switch: neither page is moved, faded, shown or recomposed. Does nothing while the views are moving.
+     */
+    fun nod(scope: CoroutineScope) {
+        if (restingDesk == null) return
+        val reach = if (target.desk) -NOD_REACH else NOD_REACH
+        nodding = true
+        runNod(scope) {
+            animate(0f, 1f, animationSpec = tween(NOD_MILLIS, easing = LinearEasing)) { t, _ ->
+                nodShift = reach * sin(PI.toFloat() * t)
+            }
+        }
+    }
+
+    /** A finger on the switch: the nod is over, the thumb waits where it is for what the finger wants. */
+    fun holdNod() {
+        if (!nodding) return
+        nodRun++
+        nodJob?.cancel()
+    }
+
+    /** What is left of the nod melts away, under the springs if they go now: the thumb never jumps back. */
+    fun dropNod(scope: CoroutineScope) {
+        if (!nodding) return
+        nodding = false
+        runNod(scope) { animate(nodShift, 0f, animationSpec = AppMotion.effectsSlow) { shift, _ -> nodShift = shift } }
+    }
+
+    private fun runNod(scope: CoroutineScope, block: suspend () -> Unit) {
+        val own = ++nodRun
+        nodJob?.cancel()
+        nodJob = scope.launch { block() }.also { job ->
+            // Also when the scope is dead or dies half way: the thumb must not stay aside.
+            job.invokeOnCompletion {
+                if (own == nodRun) {
+                    nodding = false
+                    nodShift = 0f
+                }
+            }
+        }
+    }
+
     // ── The finger ────────────────────────────────────────────────────────────
 
     /**
@@ -128,6 +185,7 @@ internal class HomeViewMotion(initial: HomePane) {
 
     /** The widgets follow the finger to [pull], see [pulled]. */
     fun dragTo(pull: Float, scope: CoroutineScope) {
+        dropNod(scope)
         generation++
         restingDesk = null
         scope.launch {
@@ -192,6 +250,10 @@ internal class HomeViewMotion(initial: HomePane) {
 
         /** A hard fling must not throw the switch thumb out of its track. */
         private const val MAX_RELEASE_SPEED = 8f
+
+        /** Further than this the word on the switch disappears and the control reads as broken. */
+        const val NOD_REACH = 0.24f
+        const val NOD_MILLIS = 900
     }
 }
 

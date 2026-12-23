@@ -152,6 +152,7 @@ class HomeHeaderScene {
             timeZone = DeskFixtures.Tz,
             skeletonDelayMillis = 0L,
             scroll = scroll,
+            header = host,
         )
     }
 

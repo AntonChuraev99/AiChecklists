@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
  *
  * @param countsBeforeStatusCheck false = the host may load before anyone sees it: the banner counts as shown
  *   only from the first [onStatusCheck] (the screen's ON_RESUME) on.
+ * @param onShown the banner is on screen; called on every check that finds it there.
  */
 class NotificationsBannerController(
     private val scope: CoroutineScope,
@@ -42,6 +43,7 @@ class NotificationsBannerController(
     private val analytics: AnalyticsTracker,
     private val onTurnedOn: () -> Unit,
     countsBeforeStatusCheck: Boolean = true,
+    private val onShown: suspend () -> Unit = {},
 ) {
     private val _banner = MutableStateFlow<NotificationsBannerUi?>(null)
     val banner: StateFlow<NotificationsBannerUi?> = _banner.asStateFlow()
@@ -87,6 +89,7 @@ class NotificationsBannerController(
         } else {
             null
         }
+        if (visible && onScreen) onShown()
         if (visible && onScreen && session.claimShownEvent(screen)) {
             analytics.event(AnalyticsEvents.NotificationsBanner.SHOWN, mapOf(AnalyticsParams.SCREEN to screen))
         }

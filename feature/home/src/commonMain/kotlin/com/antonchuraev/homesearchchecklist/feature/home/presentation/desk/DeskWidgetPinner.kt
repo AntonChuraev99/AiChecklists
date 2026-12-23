@@ -30,6 +30,9 @@ interface DeskWidgetPinner {
      * Never throws except for `CancellationException`.
      */
     suspend fun requestPin(spec: DeskExportSpec): DeskExportOutcome
+
+    /** Any widget of ours is on the home screen already, however it got there. */
+    suspend fun hasPlacedWidget(): Boolean = false
 }
 
 /** Platforms without launcher widgets (web, iOS): every request is [DeskExportOutcome.Unsupported]. */

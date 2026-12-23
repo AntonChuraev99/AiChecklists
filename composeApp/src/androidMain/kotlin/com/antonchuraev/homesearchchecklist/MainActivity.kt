@@ -4,6 +4,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -54,6 +57,8 @@ import com.antonchuraev.homesearchchecklist.telegram.TelegramConfig
 import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
@@ -67,6 +72,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import org.koin.android.ext.android.inject
@@ -81,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private val logger: AppLogger by inject()
     private val pendingGalleryDeepLink: PendingGalleryDeepLink by inject()
     private val pendingTelegramLink: PendingTelegramLink by inject()
+    private val homeLaunchSession: HomeLaunchSession by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
@@ -205,6 +213,7 @@ class MainActivity : ComponentActivity() {
         // Cold-start push tap: emit push_opened once. Guarded on savedInstanceState == null so a
         // config-change recreate (which re-delivers the same launch intent) never double-counts.
         if (savedInstanceState == null) {
+            noteLaunchSource(intent)
             emitPushOpenedIfPresent(intent)
         }
 
@@ -231,6 +240,7 @@ class MainActivity : ComponentActivity() {
             submitTelegramLinkIfPresent(intent)
         }
 
+        watchAccessibilityTouches()
         setContent {
             // Reactive edge-to-edge: switch status bar icon style when app theme changes
             val themeRepository: ThemeRepository = koinInject()
@@ -424,7 +434,8 @@ class MainActivity : ComponentActivity() {
     private fun startDeskWidgetSync() {
         val koin = GlobalContext.getOrNull() ?: return
         val repository: WidgetRepository = koin.getOrNull() ?: return
-        DeskWidgetSync.start(applicationContext, repository, koin.get<LanguageRepository>().language, logger)
+        val tiles = koin.getOrNull<DeskRepository>()?.observeLayout()?.map { it.placements } ?: emptyFlow()
+        DeskWidgetSync.start(applicationContext, repository, koin.get<LanguageRepository>().language, logger, tiles)
     }
 
     private fun flushPendingWidgetTicks() {
@@ -515,6 +526,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        noteLaunchSource(intent)
         // A push deep-link reuses ACTION_OPEN_CHECKLIST for navigation, so distinguish it from a
         // LOCAL reminder tap — otherwise one push tap would inflate reminder_notification_tapped too.
         val isPush = PushAnalytics.isPushIntent(intent)
@@ -603,6 +615,35 @@ class MainActivity : ComponentActivity() {
         val token = uri.getQueryParameter(TelegramConfig.TG_LINK_QUERY_PARAM)?.trim()
             ?.takeIf { it.isNotEmpty() } ?: return
         pendingTelegramLink.submit(token)
+    }
+
+    /**
+     * Anything but the icon or recents: a notification, a widget, a share, a link. The Home hints stay away then.
+     * A push drawn by the system itself opens the app with the launcher's own intent, hence the second check.
+     */
+    private fun noteLaunchSource(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val fromIcon = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        if (!fromIcon || PushAnalytics.isPushIntent(intent)) homeLaunchSession.onExternalLaunch()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        homeLaunchSession.onUserTouch()
+    }
+
+    /** With a screen reader on, the finger never reaches [onUserInteraction]: its focus and clicks stand for touches. */
+    private fun watchAccessibilityTouches() {
+        val delegate = object : View.AccessibilityDelegate() {
+            override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean {
+                when (event.eventType) {
+                    AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED -> homeLaunchSession.onAccessibilityFocus()
+                    AccessibilityEvent.TYPE_VIEW_CLICKED -> homeLaunchSession.onUserTouch()
+                }
+                return super.onRequestSendAccessibilityEvent(host, child, event)
+            }
+        }
+        findViewById<View>(android.R.id.content).setAccessibilityDelegate(delegate)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

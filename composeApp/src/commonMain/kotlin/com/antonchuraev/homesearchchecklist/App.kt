@@ -29,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
 import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,6 +61,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeC
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
@@ -327,6 +330,7 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchReque
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCapabilities
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallAction
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallRoute
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallUiState
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.formatCallClock
 import aichecklists.core.designsystem.generated.resources.voice_call_snackbar_call_ended
@@ -932,6 +936,12 @@ fun App() {
             LifecycleEventEffect(Lifecycle.Event.ON_START) { notificationsBannerSession.onForeground() }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notificationsBannerSession.onBackground() }
 
+            // The Home hints' own session, and the one offer per day they share with every other offer.
+            val homeLaunchSession: HomeLaunchSession = koinInject()
+            val homeHintJournal: HomeHintJournal = koinInject()
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { homeLaunchSession.onForeground() }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { homeLaunchSession.onBackground() }
+
             // Hero typed input / chip → the flagship "turn anything into a checklist with AI"
             // flow: route to the Analyze screen with the topic prefilled and autoAnalyze = true,
             // so Gemini GENERATES the checklist items and the user lands on the result preview
@@ -1337,6 +1347,8 @@ fun App() {
             // Voice call: one ViewModel for the whole app (Activity-scoped), so a call survives every
             // navigation below the overlay; its entry gate reads the platform and the client flag.
             val voiceCallViewModel: VoiceCallViewModel = koinViewModel()
+            // Not `by`: read only inside HomeTabRoute's `covered`, never in this body.
+            val voiceCallState = voiceCallViewModel.uiState.collectAsState()
             val voiceCapabilities: VoiceCapabilities = koinInject()
             val remoteConfigProvider: RemoteConfigProvider = koinInject()
             val isDebugBuild: Boolean = koinInject(named("isDebugBuild"))
@@ -2669,6 +2681,11 @@ fun App() {
                             v2CreateDockOpen = true
                         },
                         captureDockOpen = v2CreateDockOpen,
+                        covered = {
+                            v2ChatDockOpen || v2ChatDockClosing || voiceCallState.value != VoiceCallUiState.Closed ||
+                                csatState.showBottomSheet || showWidgetInstruction
+                        },
+                        appSnackbar = snackbarHostState,
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
                         inbox = { sharedHeader, transientList, captureRequest ->
@@ -3189,6 +3206,7 @@ fun App() {
                 activationCoordinator.reminderOptInRequests.collect { checklistId ->
                     activationReminderTarget = activationCoordinator.reminderOptInTarget.value
                         ?: ReminderTarget.Checklist(checklistId)
+                    homeHintJournal.mark(HomeOffer.ReminderOptIn)
                 }
             }
             ReminderPermissionHost()
@@ -3226,6 +3244,9 @@ fun App() {
                 if (activationReminderTarget != null) return@LaunchedEffect
                 // Check-and-mark in one step, shared with the desk's first-tick offer: whichever
                 // trigger claims first shows; the other never fires (FEATURE_SPEC §10.1).
+                // One offer per day on Home. This runs before Home has loaded, so the day is asked for here too;
+                // the promo comes back at a later start of the app.
+                if (!homeHintJournal.claim(HomeOffer.WidgetOffer)) return@LaunchedEffect
                 if (!widgetOfferGate.tryClaim()) return@LaunchedEffect
                 widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN, WIDGET_PROMO_VARIANT)
                 showWidgetPromo = true

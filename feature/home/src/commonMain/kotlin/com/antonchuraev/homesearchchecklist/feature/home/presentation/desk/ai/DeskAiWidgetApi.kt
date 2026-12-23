@@ -68,12 +68,19 @@ sealed interface DeskAiReply {
 sealed interface DeskAiDiscardReply {
     data class Done(val refunded: Boolean, val receipt: DeskAiReceipt) : DeskAiDiscardReply
 
+    /** The request had been finished before the cancel came: it is paid, and this is its answer. */
+    data class AlreadyDone(val answer: JsonObject, val receipt: DeskAiReceipt) : DeskAiDiscardReply
+
+    /** 400, a defect of the client: sending it again cannot help. */
+    data object Refused : DeskAiDiscardReply
+
     /** Not delivered: keep it queued. */
     data object NotDelivered : DeskAiDiscardReply
 }
 
 /** Implementations never throw except for `CancellationException`, and log every failure through `AppLogger`. */
 interface DeskAiWidgetApi {
+    /** Repeats the same body by itself a few times before it answers [DeskAiReply.Unknown]. */
     suspend fun send(job: DeskAiJob): DeskAiReply
 
     /** [userId] is the wallet that paid for [requestId], which may not be the one signed in now. */

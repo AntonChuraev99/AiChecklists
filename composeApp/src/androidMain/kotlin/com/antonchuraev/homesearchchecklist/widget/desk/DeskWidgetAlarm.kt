@@ -38,8 +38,8 @@ object DeskWidgetAlarm {
     /** The kinds that show the time of day. */
     internal val TIMED = listOf(DeskTileKind.Today, DeskTileKind.NextReminder)
 
-    /** The kinds that say "today", "yesterday" or "overdue". */
-    internal val DATED = TIMED + DeskTileKind.Checklist + DeskTileKind.WeekAhead
+    /** The kinds that say "today", "yesterday" or "overdue", or count by days. */
+    internal val DATED = TIMED + DeskTileKind.Checklist + DeskTileKind.WeekAhead + DeskTileKind.AiWidget
 
     internal const val PERIOD_MILLIS = AlarmManager.INTERVAL_FIFTEEN_MINUTES
 

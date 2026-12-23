@@ -3,6 +3,8 @@ package com.antonchuraev.homesearchchecklist.widget.desk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiSource
 
 /** Kinds that show ONE list and so need a binding (DESIGN_SPEC §3.3–3.4). The rest read global data. */
 val DeskTileKind.isPerList: Boolean
@@ -15,6 +17,9 @@ sealed interface DeskWidgetTarget {
 
     /** One list; [fillId] `null` = its default fill. */
     data class List(val checklistId: Long, val fillId: Long?) : DeskWidgetTarget
+
+    /** An AI widget: its recipe over every list, or over the one that [binding] names. */
+    data class Ai(val recipe: DeskAiRecipe, val binding: DeskTileBinding) : DeskWidgetTarget
 
     /**
      * The bound list is gone → "Removed from Gisti · Choose another" (FEATURE_SPEC §10), and the caller
@@ -40,8 +45,8 @@ interface DeskWidgetBindingLookup {
 
 /**
  * The recipe a widget runs on: the one stored in its Glance state, else — for a widget the launcher
- * picker placed without one — the provider's own kind at its default size. A per-list kind without a
- * stored recipe has nothing to default to, so it stays `null` (→ [DeskWidgetTarget.NeedsChoice]).
+ * picker placed without one — the provider's own kind at its default size. A per-list kind and an AI widget
+ * without a stored recipe have nothing to default to, so it stays `null` (→ [DeskWidgetTarget.NeedsChoice]).
  *
  * A stored recipe whose kind disagrees with the provider (a provider re-pointed between releases) is
  * ignored: the provider decides what the launcher reserved space for.
@@ -49,7 +54,7 @@ interface DeskWidgetBindingLookup {
 fun effectiveDeskSpec(stored: DeskExportSpec?, providerKind: DeskTileKind?): DeskExportSpec? {
     if (stored != null && (providerKind == null || stored.kind == providerKind)) return stored
     val kind = providerKind ?: return null
-    if (kind.isPerList) return null
+    if (kind.isPerList || kind == DeskTileKind.AiWidget) return null
     return DeskExportSpec(kind = kind, size = kind.defaultSize, binding = DeskTileBinding.None, sourceTileId = null)
 }
 
@@ -60,21 +65,34 @@ fun effectiveDeskSpec(stored: DeskExportSpec?, providerKind: DeskTileKind?): Des
  * - a list that was deleted → [DeskWidgetTarget.Removed];
  * - a synced binding resolves through its cloud id, and a cloud id with no local list is Removed too;
  * - no binding / an Example binding → [DeskWidgetTarget.NeedsChoice].
+ *
+ * An AI widget over one list follows the same rules. One whose recipe this build cannot read has nothing to resolve.
  */
 suspend fun resolveDeskWidgetTarget(spec: DeskExportSpec?, lookup: DeskWidgetBindingLookup): DeskWidgetTarget {
     if (spec == null) return DeskWidgetTarget.NeedsChoice
+    val recipe = spec.recipe
+    if (spec.kind == DeskTileKind.AiWidget && recipe != null) {
+        if (recipe.source == DeskAiSource.AllLists) return DeskWidgetTarget.Ai(recipe, DeskTileBinding.None)
+        val list = resolveBinding(spec.binding, lookup)
+        return if (list is DeskWidgetTarget.List) DeskWidgetTarget.Ai(recipe, DeskTileBinding.Checklist(list.checklistId, list.fillId)) else list
+    }
     if (!spec.kind.isPerList) return DeskWidgetTarget.Global
-    return when (val binding = spec.binding) {
+    return resolveBinding(spec.binding, lookup)
+}
+
+private suspend fun resolveBinding(binding: DeskTileBinding, lookup: DeskWidgetBindingLookup): DeskWidgetTarget =
+    when (binding) {
         DeskTileBinding.None, is DeskTileBinding.Example -> DeskWidgetTarget.NeedsChoice
         is DeskTileBinding.Checklist -> resolveLocal(binding.checklistId, binding.fillId, lookup)
         is DeskTileBinding.PendingChecklist -> {
             val checklistId = lookup.checklistIdByCloudId(binding.checklistCloudId)
-                ?: return DeskWidgetTarget.Removed("no local list for cloudId ${binding.checklistCloudId}")
-            val fillId = binding.fillCloudId?.let { lookup.fillIdByCloudId(it) }
-            resolveLocal(checklistId, fillId, lookup)
+            if (checklistId == null) {
+                DeskWidgetTarget.Removed("no local list for cloudId ${binding.checklistCloudId}")
+            } else {
+                resolveLocal(checklistId, binding.fillCloudId?.let { lookup.fillIdByCloudId(it) }, lookup)
+            }
         }
     }
-}
 
 private suspend fun resolveLocal(checklistId: Long, fillId: Long?, lookup: DeskWidgetBindingLookup): DeskWidgetTarget {
     if (!lookup.checklistExists(checklistId)) return DeskWidgetTarget.Removed("checklist $checklistId deleted")

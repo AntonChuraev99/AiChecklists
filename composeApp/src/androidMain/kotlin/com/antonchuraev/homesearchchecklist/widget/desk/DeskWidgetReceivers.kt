@@ -91,6 +91,7 @@ class DeskProgressWidgetReceiver : DeskWidgetReceiver()
 class DeskWeekAheadWidgetReceiver : DeskTimedWidgetReceiver()
 class DeskQuickCaptureWidgetReceiver : DeskWidgetReceiver()
 class DeskProjectsWidgetReceiver : DeskWidgetReceiver()
+class DeskAiWidgetReceiver : DeskTimedWidgetReceiver()
 
 /** Desk kind ⇄ launcher provider. The only place the mapping lives. */
 object DeskWidgetKinds {
@@ -103,6 +104,7 @@ object DeskWidgetKinds {
         DeskTileKind.WeekAhead to DeskWeekAheadWidgetReceiver::class.java,
         DeskTileKind.QuickCapture to DeskQuickCaptureWidgetReceiver::class.java,
         DeskTileKind.Projects to DeskProjectsWidgetReceiver::class.java,
+        DeskTileKind.AiWidget to DeskAiWidgetReceiver::class.java,
     )
 
     /** False for a kind the desk has and the launcher does not: such a tile cannot be pinned. */

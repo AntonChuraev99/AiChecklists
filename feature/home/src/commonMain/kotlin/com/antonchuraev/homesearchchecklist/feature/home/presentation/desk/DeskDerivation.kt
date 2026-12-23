@@ -48,6 +48,8 @@ data class DeskViewInput(
     val packer: DeskPacker = FirstFitDeskPacker,
     /** Edit Home: the brief collapses into one locked row, so the user's tiles pack on their own. */
     val editing: Boolean = false,
+    /** Like [completed], but reaching back as far as the AI widgets count (`aiCompletedSince`). */
+    val aiCompleted: List<DeskTask> = emptyList(),
 )
 
 @Immutable
@@ -82,7 +84,7 @@ fun pendingTasks(lists: List<DeskListData>, inboxTitle: String): List<DeskTask> 
  * open and done, or neither. So a default fill, where [pendingTasks] come from, answers for its done items too; the
  * stream is read only for the other fills. One item, one source.
  */
-internal fun completedTasks(lists: List<DeskListData>, stream: List<CompletedFillItem>, sinceMillis: Long, inboxTitle: String): List<DeskTask> {
+fun completedTasks(lists: List<DeskListData>, stream: List<CompletedFillItem>, sinceMillis: Long, inboxTitle: String): List<DeskTask> {
     val defaultFills = lists.mapNotNullTo(HashSet()) { it.defaultFill?.id }
     val titles = lists.associate { it.checklist.id to it.checklist.deskTitle(inboxTitle) }
     val own = lists.flatMap { data ->
@@ -239,6 +241,13 @@ fun removeTile(placements: List<DeskPlacement>, tileId: Long): List<DeskPlacemen
 
 fun resizeTile(placements: List<DeskPlacement>, tileId: Long, size: DeskTileSize): List<DeskPlacement> =
     placements.map { if (it.id == tileId && size in it.kind.sizes) it.copy(size = size) else it }
+
+/**
+ * The sizes to offer. None for an AI widget this build cannot read: its recipe may be made for sizes this build does
+ * not know. The view model refuses them; [resizeTile] itself does not look at the recipe.
+ */
+val DeskPlacement.resizeSizes: List<DeskTileSize>
+    get() = if (kind == DeskTileKind.AiWidget && recipe == null) emptyList() else kind.sizes
 
 /**
  * Moves a user tile to the position the tile with `order == toOrder` holds now; brief tiles never
@@ -441,7 +450,7 @@ private fun tileContent(
             ),
         )
     }
-    DeskTileKind.AiWidget -> aiTileContent(p)
+    DeskTileKind.AiWidget -> aiTileContent(p, input)
 }
 
 /**

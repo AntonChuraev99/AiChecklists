@@ -31,6 +31,8 @@
     <string name="desk_widget_name_week_ahead">Week ahead</string>
     <string name="desk_widget_name_quick_capture">Quick capture</string>
     <string name="desk_widget_name_projects">Projects</string>
+    <string name="desk_widget_name_ai">Your own widget</string>
+    <string name="desk_widget_desc_ai">Counts what you asked for, from your own lists</string>
     <string name="desk_widget_desc_today">What is due today, with a tick for each</string>
     <string name="desk_widget_desc_next_reminder">Your next reminder and when it is due</string>
     <string name="desk_widget_desc_checklist">One list, tick items right from your home screen</string>
@@ -92,6 +94,29 @@
     <plurals name="desk_widget_projects_count">
         <item quantity="one">%1$d project</item>
         <item quantity="other">%1$d projects</item>
+    </plurals>
+    <!-- Your own widget. Wording = the desk tile (desk_ai_* in core/designsystem). -->
+    <string name="desk_widget_ai_update">Update Gisti</string>
+    <string name="desk_widget_ai_update_short">Update</string>
+    <string name="desk_widget_ai_none_yet">None yet</string>
+    <string name="desk_widget_ai_no_date">No date yet</string>
+    <string name="desk_widget_ai_today">Today</string>
+    <string name="desk_widget_ai_done">Done</string>
+    <string name="desk_widget_ai_done_count">%1$d done</string>
+    <string name="desk_widget_ai_to_buy">%1$d to buy</string>
+    <string name="desk_widget_ai_pick">Choose your widget</string>
+    <string name="desk_widget_ai_pick_empty">Make your own widget in Gisti first, then add it here.</string>
+    <plurals name="desk_widget_ai_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="desk_widget_ai_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="desk_widget_ai_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
     </plurals>
     <string name="desk_widget_projects_all_done">All done</string>
     <plurals name="desk_widget_projects_finished">

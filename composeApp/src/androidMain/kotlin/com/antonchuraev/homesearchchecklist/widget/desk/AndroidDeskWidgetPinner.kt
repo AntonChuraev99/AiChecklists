@@ -67,6 +67,17 @@ class AndroidDeskWidgetPinner(
             .getOrDefault(false)
     }
 
+    override suspend fun hasPlacedWidget(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.installedProviders.any { info ->
+                info.provider.packageName == context.packageName && manager.getAppWidgetIds(info.provider).isNotEmpty()
+            }
+        }
+            .onFailure { logger.error(TAG, "placed widgets not read, assuming there is one: ${it.message}", it) }
+            .getOrDefault(true)
+    }
+
     override suspend fun requestPin(spec: DeskExportSpec): DeskExportOutcome {
         if (!isPinSupported()) return DeskExportOutcome.Unsupported
         if (!DeskWidgetKinds.hasReceiver(spec.kind)) {

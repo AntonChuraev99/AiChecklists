@@ -366,8 +366,9 @@ internal fun buildRegisterPushTokenRequest(
 )
 
 /**
- * Decodes a `get_credits_info` 2xx body. Both numbers must be present and positive — a body
- * without them is a failure (the caller keeps its last good config), never a client default.
+ * Decodes a `get_credits_info` 2xx body. Cost and cap must be present and positive — a body
+ * without them is a failure (the caller keeps its last good config), never a client default. The edit price of
+ * an AI widget is only shown, so without it the rest of the config is still good.
  */
 internal fun decodeCreditsConfig(raw: String): CreditsConfig {
     val body = userApiJson.decodeFromString(CreditsInfoResponseDto.serializer(), raw)
@@ -378,7 +379,11 @@ internal fun decodeCreditsConfig(raw: String): CreditsConfig {
             "get_credits_info returned no config (action_cost=$cost, premium_daily_credits_cap=$cap): ${body.error}",
         )
     }
-    return CreditsConfig(actionCost = cost, premiumDailyCreditsCap = cap)
+    return CreditsConfig(
+        actionCost = cost,
+        premiumDailyCreditsCap = cap,
+        aiWidgetEditCost = body.config.aiWidgetEditCost?.takeIf { it > 0 },
+    )
 }
 
 @Serializable
@@ -397,6 +402,7 @@ private data class CreditsInfoResponseDto(
 private data class CreditsConfigDto(
     @SerialName("action_cost") val actionCost: Int? = null,
     @SerialName("premium_daily_credits_cap") val premiumDailyCreditsCap: Int? = null,
+    @SerialName("ai_widget_edit_cost") val aiWidgetEditCost: Int? = null,
 )
 
 @Serializable

@@ -8,6 +8,8 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepo
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewResolveReason
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintId
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,9 @@ enum class HomeViewSwitchEntry(val wire: String) {
     /** A horizontal swipe on the desk, back to the list. */
     DeskSwipe("desk_swipe"),
     Settings("settings"),
+
+    /** The button of the hint about the views. */
+    Hint("hint"),
 }
 
 /**
@@ -34,12 +39,14 @@ enum class HomeViewSwitchEntry(val wire: String) {
  * @param deskSupported the platform gate. The desk ships on Android only in this branch (owner
  *   decision 13): elsewhere [view] is pinned to [HomeView.Inbox], nothing is written and no switch is
  *   offered, so the web keeps today's Home.
+ * @param hints told the install's group and every switch; null = no hints wired.
  */
 class HomeViewHolder(
     private val prefs: HomeViewPrefsRepository,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
     val deskSupported: Boolean,
+    private val hints: HomeHintJournal? = null,
 ) : HomeViewStartup {
 
     private val _view = MutableStateFlow<HomeView?>(if (deskSupported) null else HomeView.Inbox)
@@ -81,6 +88,7 @@ class HomeViewHolder(
                 )
             }
             analytics.setUserProperties(mapOf(USER_PROPERTY_HOME_VIEW to view.storageKey))
+            hints?.fixGroup(newInstall = resolution.reason == HomeViewResolveReason.NewInstall)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -144,6 +152,7 @@ class HomeViewHolder(
         )
         analytics.setUserProperties(mapOf(USER_PROPERTY_HOME_VIEW to target.storageKey))
         open?.invoke()
+        if (from != target) hints?.done(HomeHintId.Switch)
         return true
     }
 

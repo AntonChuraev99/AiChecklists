@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePor
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEvent
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiDeps
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import kotlinx.coroutines.flow.Flow
 
@@ -28,6 +30,8 @@ import kotlinx.coroutines.flow.Flow
  * @property itemSheet the shared item sheet's ports (attachments, calendar, limits).
  * @property waitsForVisit true = the ViewModel may be created before anyone opens the desk (the Home tab
  *   builds the page ahead): one-time news ([landing], `RestoredFromAccount`) is taken only while it is visible.
+ * @property ai making AI widgets; null, or not [DeskAiDeps.available] = no entry shows. Kept ones are drawn either way.
+ * @property hints told what the user did on the desk; also holds the one offer per day the pin offer obeys.
  */
 class DeskViewModelDeps(
     val widgetPinner: DeskWidgetPinner = UnsupportedDeskWidgetPinner,
@@ -40,6 +44,8 @@ class DeskViewModelDeps(
     val landing: DeskOnboardingLanding? = null,
     val itemSheet: DeskItemSheetDeps = DeskItemSheetDeps(),
     val waitsForVisit: Boolean = false,
+    val ai: DeskAiDeps? = null,
+    val hints: HomeHintJournal? = null,
 )
 
 /**

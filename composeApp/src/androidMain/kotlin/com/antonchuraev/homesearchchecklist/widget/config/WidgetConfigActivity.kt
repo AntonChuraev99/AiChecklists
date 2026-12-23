@@ -32,8 +32,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
@@ -54,8 +56,11 @@ import com.antonchuraev.homesearchchecklist.widget.data.pickerItemCount
 import com.antonchuraev.homesearchchecklist.widget.postWidgetToast
 import com.antonchuraev.homesearchchecklist.widget.runWidgetUpdateGuarded
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiSource
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskGlanceWidget
 import com.antonchuraev.homesearchchecklist.widget.desk.updateDeskWidgets
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetKinds
@@ -68,6 +73,9 @@ import com.antonchuraev.homesearchchecklist.widget.desk.writeDeskSpec
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.appwidget.state.getAppWidgetState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -116,6 +124,10 @@ class WidgetConfigActivity : ComponentActivity() {
         // picks its list on the screen below.
         deskKind = DeskWidgetKinds.kindOf(this, appWidgetId)
         deskKind?.let { kind ->
+            if (kind == DeskTileKind.AiWidget) {
+                lifecycleScope.launch { configureAiWidget(adopt = savedInstanceState == null) }
+                return
+            }
             if (!kind.isPerList) {
                 lifecycleScope.launch { completeDeskWidget(kind, binding = null, source = DeskWidgetSource.LauncherPicker) }
                 return
@@ -245,6 +257,89 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 
     /**
+     * An AI widget: one pinned from the desk brings its recipe; one placed over a list chooses another list and keeps
+     * the recipe (its list was deleted); any other chooses among the widgets kept in the app.
+     */
+    private suspend fun configureAiWidget(adopt: Boolean) {
+        val kind = DeskTileKind.AiWidget
+        val pinned = if (adopt) DeskWidgetSpecCodec.decode(takeInFlightPendingPin(stateManager, kind, logger)) else null
+        if (pinned != null) {
+            finishDeskWidget(pinned, DeskWidgetSource.DeskExport)
+            return
+        }
+        val existing = storedDeskSpec(kind)
+        val recipe = existing?.recipe
+        when {
+            existing == null -> showAiWidgets()
+            // Newer than this build: it says "Update Gisti" and must come through this door untouched.
+            recipe == null -> {
+                setResult(Activity.RESULT_OK, Intent().apply { putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId) })
+                postWidgetToast(applicationContext, R.string.desk_widget_ai_update)
+                finish()
+            }
+            recipe.source == DeskAiSource.List -> showConfigScreen()
+            else -> showAiWidgets()
+        }
+    }
+
+    private fun showAiWidgets() {
+        setContent { AppTheme { AiWidgetsScreen() } }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AiWidgetsScreen() {
+        val kept by remember {
+            val desk: DeskRepository? = GlobalContext.getOrNull()?.getOrNull()
+            (desk?.observeLayout() ?: flowOf(null))
+                .map { layout -> layout?.placements.orEmpty().filter { it.kind == DeskTileKind.AiWidget && it.recipe != null } }
+                .catch { e ->
+                    logger?.error(TAG, "own widgets not read: ${e.message}", e)
+                    emit(emptyList())
+                }
+        }.collectAsState(initial = null)
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(androidx.compose.ui.res.stringResource(R.string.desk_widget_ai_pick)) },
+                    navigationIcon = {
+                        IconButton(onClick = { finish() }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.cancel))
+                        }
+                    },
+                )
+            },
+        ) { paddingValues ->
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                if (kept?.isEmpty() == true) {
+                    item {
+                        Text(
+                            text = androidx.compose.ui.res.stringResource(R.string.desk_widget_ai_pick_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        )
+                    }
+                }
+                items(kept.orEmpty()) { tile ->
+                    Text(
+                        text = tile.recipe?.title.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable { onAiWidgetSelected(tile) }.padding(16.dp),
+                    )
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+
+    private fun onAiWidgetSelected(tile: DeskPlacement) {
+        lifecycleScope.launch {
+            finishDeskWidget(DeskExportSpec(tile.kind, tile.size, tile.binding, sourceTileId = tile.id, recipe = tile.recipe), DeskWidgetSource.LauncherPicker)
+        }
+    }
+
+    /**
      * Some launchers run the configure activity for a widget pinned from the app. The desk already
      * parked its recipe; adopt it silently instead of asking the user to choose the list twice.
      */
@@ -261,11 +356,24 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 
     /**
-     * Stores a desk recipe for [kind] — [binding] `null` for global kinds — keeping the size and source
-     * tile of a recipe the widget already had (re-choosing a list after "Removed from Gisti").
+     * Stores a desk recipe for [kind] — [binding] `null` for global kinds — keeping the size, the source
+     * tile and the AI recipe the widget already had (re-choosing a list after "Removed from Gisti").
      */
     private suspend fun completeDeskWidget(kind: DeskTileKind, binding: DeskTileBinding?, source: DeskWidgetSource) {
-        val existing = runCatching {
+        val existing = storedDeskSpec(kind)
+        val spec = DeskExportSpec(
+            kind = kind,
+            size = existing?.size ?: kind.defaultSize,
+            binding = binding ?: DeskTileBinding.None,
+            sourceTileId = existing?.sourceTileId,
+            recipe = existing?.recipe,
+        )
+        finishDeskWidget(spec, source)
+    }
+
+    /** What the widget already has, or null for a new one. */
+    private suspend fun storedDeskSpec(kind: DeskTileKind): DeskExportSpec? =
+        runCatching {
             val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
             DeskWidgetSpecCodec.decode(
                 DeskGlanceWidget().getAppWidgetState<Preferences>(this, glanceId)[DeskGlanceWidget.SPEC_KEY],
@@ -275,14 +383,6 @@ class WidgetConfigActivity : ComponentActivity() {
             // Fallback below (default size, no source tile) is fine; still worth knowing why.
             logger?.warning(TAG, "existing desk spec read failed for $appWidgetId: ${it.message}")
         }.getOrNull()?.takeIf { it.kind == kind }
-        val spec = DeskExportSpec(
-            kind = kind,
-            size = existing?.size ?: kind.defaultSize,
-            binding = binding ?: DeskTileBinding.None,
-            sourceTileId = existing?.sourceTileId,
-        )
-        finishDeskWidget(spec, source)
-    }
 
     private suspend fun finishDeskWidget(spec: DeskExportSpec, source: DeskWidgetSource) {
         val saved = runCatching {

@@ -22,7 +22,8 @@ sealed interface DeskAiContent {
      * @property sourceTitle the list's display name; null = all lists.
      * @property checklistId the list a tap opens; null = all lists, or a list that does not exist yet.
      * @property sourceIsEmpty the source has no items at all: "None yet", not "All done".
-     * @property isComplete everything is ticked, or the goal is reached. False for an empty source and a countdown.
+     * @property isComplete everything is ticked, the goal is reached, or nothing is left to do in the period. A
+     *   countdown: its task is ticked. False for an empty source.
      */
     @Immutable
     data class Ready(
@@ -96,6 +97,7 @@ sealed interface DeskAiSourceData {
  * @property completed ticked items with a `completedAt`, in every fill of the source, since the start of the
  *   recipe's period at least. `completedTasks` of the desk derivation builds them.
  * @property inboxTitle the Inbox's localized name.
+ * @property lists every live list: a countdown may name a task of another list than the one the widget shows.
  */
 data class DeskAiInput(
     val source: DeskAiSourceData,
@@ -103,6 +105,7 @@ data class DeskAiInput(
     val nowMillis: Long,
     val timeZone: TimeZone,
     val inboxTitle: String,
+    val lists: List<DeskListData> = emptyList(),
 )
 
 /** The only place that counts for an AI widget. Pure: no clock, no storage, no text. */

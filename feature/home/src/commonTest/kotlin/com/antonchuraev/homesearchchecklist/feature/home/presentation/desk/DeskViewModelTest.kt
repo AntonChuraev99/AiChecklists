@@ -17,6 +17,16 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attac
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiDeps
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiPhase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiReceipt
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiReply
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioControllerTest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiWidgetApi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.answer
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
@@ -703,6 +713,81 @@ class DeskViewModelTest {
         assertEquals(listOf("Socks"), day.doneToday.map { it.item.text })
     }
 
+    // ── AI widget: the wiring to the studio (its own table is DeskAiStudioControllerTest) ────────────
+
+    @Test
+    fun aiWidget_isMadeKeptAndShown_andUndoGivesTheDraftBack() = runTest(dispatcher) {
+        val api = DeskAiStudioControllerTest.FakeApi()
+        api.replies += DeskAiReply.Answered(answer("left", "basket"), DeskAiReceipt())
+        val h = harness(this, listOf(tile(1, "Projects", "Small", 0)), seed = inboxWith(ChecklistFillItem(text = "Socks", checked = false)), ai = aiDeps(api, available = true))
+        suspend fun ai(action: DeskAiAction) {
+            h.vm.sendIntent(DeskIntent.Ai(action))
+            runCurrent()
+        }
+        fun content() = h.vm.screenState.value as DeskScreenState.Content
+
+        onScreen(h) {
+            assertTrue(content().aiWidgetAvailable)
+            ai(DeskAiAction.Open(DeskAiEntry.AskRow))
+            ai(DeskAiAction.PromptChanged("what is left"))
+            ai(DeskAiAction.Create)
+            val draft = (content().aiStudio?.phase as DeskAiPhase.Draft).draft
+            assertEquals(1, (draft.tile.content as DeskAiContent.Ready).number)
+
+            val before = h.layout()
+            ai(DeskAiAction.Keep)
+            val kept = h.layout().last()
+            assertEquals(DeskTileKind.AiWidget to draft.tile.recipe, kept.kind to kept.recipe)
+            assertEquals(DeskOpKind.AiAdd, content().snackbar?.kind)
+            assertEquals(kept.id, content().revealTileId)
+            assertEquals(draft.tile, (content().tiles.getValue(kept.id) as DeskTileContent.Ready).data, "the desk shows what the draft showed")
+
+            h.vm.sendIntent(DeskIntent.Undo(content().snackbar!!.opId))
+            runCurrent()
+            assertEquals(before, h.layout())
+            assertEquals(draft, (content().aiStudio?.phase as DeskAiPhase.Draft).draft)
+        }
+    }
+
+    @Test
+    fun aiWidget_notAvailable_asksNobody() = runTest(dispatcher) {
+        val api = DeskAiStudioControllerTest.FakeApi()
+        val h = harness(this, listOf(tile(1, "Projects", "Small", 0)), ai = aiDeps(api, available = false))
+        onScreen(h) {
+            h.vm.sendIntent(DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.Desk)))
+            runCurrent()
+            val content = h.vm.screenState.value as DeskScreenState.Content
+            assertEquals(false to null, content.aiWidgetAvailable to content.aiStudio)
+            assertTrue(api.log.isEmpty())
+        }
+    }
+
+    @Test
+    fun aiWidgetThisBuildCannotRead_isNotResized_andTheUserIsTold() = runTest(dispatcher) {
+        val h = harness(this, listOf(tile(1, "AiWidget", "Square", 0)))
+        val effects = h.collectEffects(this)
+        h.vm.sendIntent(DeskIntent.ResizeTile(1, DeskTileSize.Large, DeskOpSource.entries.first()))
+        runCurrent()
+        assertEquals(DeskTileSize.Square, h.layout().single().size)
+        assertEquals(listOf<DeskSideEffect>(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed)), effects)
+    }
+
+    /** runCurrent, and a stop at any end: the minute clock of a visible desk never lets the scheduler go idle. */
+    private suspend fun TestScope.onScreen(h: Harness, block: suspend () -> Unit) {
+        h.vm.sendIntent(DeskIntent.Started(DeskVisitSource.entries.first()))
+        runCurrent()
+        try {
+            block()
+        } finally {
+            h.vm.sendIntent(DeskIntent.Stopped)
+            runCurrent()
+        }
+    }
+
+    private fun aiDeps(api: DeskAiWidgetApi, available: Boolean) = DeskAiDeps(
+        api, DeskAiStudioControllerTest.FakeStore(), DeskAiStudioControllerTest.FakeWallet(), language = { "en" }, available = available,
+    )
+
     // ── harness ──────────────────────────────────────────────────────────────
 
     private class Harness(
@@ -746,6 +831,7 @@ class DeskViewModelTest {
         seed: Pair<Checklist, ChecklistFill>? = null,
         keepSubscribed: Boolean = true,
         completed: Flow<List<CompletedFillItem>> = flowOf(emptyList()),
+        ai: DeskAiDeps? = null,
     ): Harness {
         val dao = FakeDeskDao()
         if (tiles.isNotEmpty()) dao.insertTiles(tiles)
@@ -778,6 +864,7 @@ class DeskViewModelTest {
                 canCreateChecklist = { canCreate },
                 savedState = savedState,
                 landing = landing,
+                ai = ai,
             ),
             resolveInboxTitle = { "Inbox" },
         )

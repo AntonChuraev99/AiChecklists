@@ -28,6 +28,8 @@
     <string name="desk_widget_name_week_ahead">आने वाला हफ़्ता</string>
     <string name="desk_widget_name_quick_capture">झटपट बनाएँ</string>
     <string name="desk_widget_name_projects">प्रोजेक्ट</string>
+    <string name="desk_widget_name_ai">अपना विजेट</string>
+    <string name="desk_widget_desc_ai">आपकी सूचियों से वही गिनता है जो आपने कहा</string>
     <string name="desk_widget_desc_today">आज क्या करना है, हर आइटम पर टिक के साथ</string>
     <string name="desk_widget_desc_next_reminder">आपका अगला रिमाइंडर और उसका समय</string>
     <string name="desk_widget_desc_checklist">एक सूची, होम स्क्रीन से ही आइटम टिक करें</string>
@@ -87,6 +89,29 @@
     <plurals name="desk_widget_projects_count">
         <item quantity="one">%1$d प्रोजेक्ट</item>
         <item quantity="other">%1$d प्रोजेक्ट</item>
+    </plurals>
+    <!-- Your own widget. Wording = the desk tile (desk_ai_* in core/designsystem). -->
+    <string name="desk_widget_ai_update">Gisti अपडेट करें</string>
+    <string name="desk_widget_ai_update_short">अपडेट</string>
+    <string name="desk_widget_ai_none_yet">अभी कुछ नहीं</string>
+    <string name="desk_widget_ai_no_date">अभी तारीख नहीं</string>
+    <string name="desk_widget_ai_today">आज</string>
+    <string name="desk_widget_ai_done">हो गया</string>
+    <string name="desk_widget_ai_done_count">%1$d पूरे</string>
+    <string name="desk_widget_ai_to_buy">%1$d खरीदने हैं</string>
+    <string name="desk_widget_ai_pick">अपना विजेट चुनें</string>
+    <string name="desk_widget_ai_pick_empty">पहले Gisti में अपना विजेट बनाएँ, फिर उसे यहाँ जोड़ें।</string>
+    <plurals name="desk_widget_ai_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
+    <plurals name="desk_widget_ai_days_ago">
+        <item quantity="one">%1$d दिन पहले</item>
+        <item quantity="other">%1$d दिन पहले</item>
+    </plurals>
+    <plurals name="desk_widget_ai_books">
+        <item quantity="one">%1$d किताब</item>
+        <item quantity="other">%1$d किताबें</item>
     </plurals>
     <string name="desk_widget_projects_all_done">सब पूरा</string>
     <plurals name="desk_widget_projects_finished">

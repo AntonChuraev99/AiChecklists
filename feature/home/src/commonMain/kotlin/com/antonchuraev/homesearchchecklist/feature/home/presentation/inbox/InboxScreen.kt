@@ -121,6 +121,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.Ho
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeListCountLine
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AnimatedNotificationsOffBanner
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -394,6 +396,8 @@ fun InboxScreen(
         menuOpen = content?.listMenuOpen == true,
         nowMillis = content?.nowMillis,
         onIntent = onIntent,
+        busy = content?.leavesNoRoomForHint() == true,
+        snackbar = snackbarHostState,
     )
     if (sharedHeader != null) SideEffect { sharedHeader.list = header }
     var ownDateMoved by remember { mutableStateOf(false) }
@@ -418,6 +422,9 @@ fun InboxScreen(
     // nav bar (AppScaffold), so [dockReservePx] — which includes that band — would count it twice.
     val dockPageReservePx = remember { mutableIntStateOf(0) }
     val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
+    // The same for the hint above the plate. Never both: the dock ends the hint.
+    val hintReservePx = remember { mutableIntStateOf(0) }
+    val readHintReserve: () -> Int = { hintReservePx.intValue }
 
     // Tap-outside-to-dismiss reads the latest callback without restarting its gesture detector.
     val dismissDock by rememberUpdatedState(onCreateDockDismiss)
@@ -616,7 +623,7 @@ fun InboxScreen(
                             // chrome then), so its gap would strand the list above chrome that is not on
                             // screen; the dock's own reach is added in the list's measure pass instead.
                             contentBottomPadding = if (createDockOpen) 0.dp else contentBottomPadding,
-                            dockReservePx = if (captureDockRenders) readDockPageReserve else NoDockReserve,
+                            dockReservePx = if (captureDockRenders) readDockPageReserve else readHintReserve,
                             showAddTaskRow = showAddTaskRow,
                             showAiSourceRow = showAiSourceRow,
                             onIntent = onIntent,
@@ -628,6 +635,23 @@ fun InboxScreen(
                     }
                 }
             }
+        }
+
+        // Only under the Home tab's shared header: the borrowed list and the web have no hints.
+        if (sharedHeader != null) {
+            HomeHintSlot(
+                header = sharedHeader,
+                view = HomeView.Inbox,
+                reservePx = hintReservePx,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // What the shell's plate has not consumed of the system's bottom inset (rail widths).
+                    .aboveCaptureDock(NoDockReserve)
+                    .adaptiveContentWidth()
+                    .fillMaxWidth()
+                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+                    .padding(bottom = HomeHintGap),
+            )
         }
 
         // The dim: ONE full-window tile over the whole page (status-bar zone, header, chips, list),

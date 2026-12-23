@@ -95,6 +95,13 @@ data class InboxCustomPickerUi(
     val timeInPast: Boolean = false,
 )
 
+/** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
+internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
+    sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
+        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || renameDraft != null ||
+        deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
+        notificationsBanner != null || telegramPromoVisible
+
 sealed interface InboxScreenState : State {
 
     data object Loading : InboxScreenState

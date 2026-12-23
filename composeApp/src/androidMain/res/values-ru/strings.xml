@@ -28,6 +28,8 @@
     <string name="desk_widget_name_week_ahead">Неделя вперёд</string>
     <string name="desk_widget_name_quick_capture">Быстрое создание</string>
     <string name="desk_widget_name_projects">Проекты</string>
+    <string name="desk_widget_name_ai">Свой виджет</string>
+    <string name="desk_widget_desc_ai">Считает то, что вы попросили, по вашим спискам</string>
     <string name="desk_widget_desc_today">Что на сегодня, с отметкой для каждого пункта</string>
     <string name="desk_widget_desc_next_reminder">Ближайшее напоминание и его время</string>
     <string name="desk_widget_desc_checklist">Один список, отмечайте пункты прямо с рабочего стола</string>
@@ -93,6 +95,35 @@
         <item quantity="few">%1$d проекта</item>
         <item quantity="many">%1$d проектов</item>
         <item quantity="other">%1$d проекта</item>
+    </plurals>
+    <!-- Your own widget. Wording = the desk tile (desk_ai_* in core/designsystem). -->
+    <string name="desk_widget_ai_update">Обновите Gisti</string>
+    <string name="desk_widget_ai_update_short">Обновить</string>
+    <string name="desk_widget_ai_none_yet">Пока пусто</string>
+    <string name="desk_widget_ai_no_date">Нет даты</string>
+    <string name="desk_widget_ai_today">Сегодня</string>
+    <string name="desk_widget_ai_done">Готово</string>
+    <string name="desk_widget_ai_done_count">Сделано: %1$d</string>
+    <string name="desk_widget_ai_to_buy">Купить: %1$d</string>
+    <string name="desk_widget_ai_pick">Выберите свой виджет</string>
+    <string name="desk_widget_ai_pick_empty">Сначала создайте свой виджет в Gisti, потом добавьте его здесь.</string>
+    <plurals name="desk_widget_ai_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="desk_widget_ai_days_ago">
+        <item quantity="one">%1$d день назад</item>
+        <item quantity="few">%1$d дня назад</item>
+        <item quantity="many">%1$d дней назад</item>
+        <item quantity="other">%1$d дня назад</item>
+    </plurals>
+    <plurals name="desk_widget_ai_books">
+        <item quantity="one">%1$d книга</item>
+        <item quantity="few">%1$d книги</item>
+        <item quantity="many">%1$d книг</item>
+        <item quantity="other">%1$d книги</item>
     </plurals>
     <string name="desk_widget_projects_all_done">Всё готово</string>
     <plurals name="desk_widget_projects_finished">

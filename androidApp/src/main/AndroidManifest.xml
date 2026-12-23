@@ -364,6 +364,19 @@
                 android:resource="@xml/desk_widget_projects_info" />
         </receiver>
 
+        <!-- Your own widget: placed from the desk only (hide_from_picker in its provider XML). -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskAiWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_ai">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_ai_info" />
+        </receiver>
+
         <!-- Redraws the Today and Next reminder widgets every 15 minutes and all with a date after midnight.
              Reached only through DeskWidgetAlarm's own explicit PendingIntents, so not exported. -->
         <receiver

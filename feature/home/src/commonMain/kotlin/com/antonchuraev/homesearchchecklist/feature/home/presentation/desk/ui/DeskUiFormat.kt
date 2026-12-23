@@ -64,8 +64,7 @@ internal fun DeskTileKind.kindLabelRes(): StringResource = when (this) {
     DeskTileKind.WeekAhead -> Res.string.desk_kind_week
     DeskTileKind.QuickCapture -> Res.string.desk_kind_capture
     DeskTileKind.Projects -> Res.string.desk_kind_projects
-    // Stand-in until the UI zone adds the widget's own name to strings.xml.
-    DeskTileKind.AiWidget -> Res.string.desk_kind_progress
+    DeskTileKind.AiWidget -> Res.string.desk_ai_place_title
 }
 
 internal fun DeskTileKind.galleryDescriptionRes(): StringResource = when (this) {
@@ -77,7 +76,7 @@ internal fun DeskTileKind.galleryDescriptionRes(): StringResource = when (this) 
     DeskTileKind.QuickCapture -> Res.string.desk_gallery_desc_capture
     DeskTileKind.Projects -> Res.string.desk_gallery_desc_projects
     // Never shown: the gallery lists DeskTileKind.catalog.
-    DeskTileKind.AiWidget -> Res.string.desk_gallery_desc_progress
+    DeskTileKind.AiWidget -> Res.string.desk_ai_row_line
 }
 
 @Composable
@@ -195,9 +194,10 @@ internal fun DeskSnackbar.message(): String {
             if (s != null) stringResource(Res.string.desk_snack_added, s) else stringResource(Res.string.desk_snack_added_generic)
         DeskOpKind.Remove ->
             if (s != null) stringResource(Res.string.desk_snack_removed, s) else stringResource(Res.string.desk_snack_removed_generic)
-        // AiChange has no line of its own yet and nothing makes one: the UI zone adds "changed" to strings.xml.
-        DeskOpKind.Resize, DeskOpKind.AiChange ->
+        DeskOpKind.Resize ->
             if (s != null) stringResource(Res.string.desk_snack_resized, s) else stringResource(Res.string.desk_snack_resized_generic)
+        DeskOpKind.AiChange ->
+            if (s != null) stringResource(Res.string.desk_snack_changed, s) else stringResource(Res.string.desk_snack_changed_generic)
         DeskOpKind.Move -> stringResource(Res.string.desk_snack_moved)
         DeskOpKind.ResetToDefault -> stringResource(Res.string.desk_snack_reset)
         DeskOpKind.ItemAdded ->
@@ -232,7 +232,7 @@ internal fun weekdayAbbrRes(isoDay: Int): StringResource = when (isoDay) {
     else -> Res.string.reminder_weekday_abbr_sun
 }
 
-private fun monthAbbrRes(month: Int): StringResource = when (month) {
+internal fun monthAbbrRes(month: Int): StringResource = when (month) {
     1 -> Res.string.month_abbr_jan
     2 -> Res.string.month_abbr_feb
     3 -> Res.string.month_abbr_mar

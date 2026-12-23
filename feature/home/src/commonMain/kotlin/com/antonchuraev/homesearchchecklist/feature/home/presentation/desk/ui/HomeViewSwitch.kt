@@ -4,6 +4,8 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.desk_view_home
 import aichecklists.core.designsystem.generated.resources.desk_view_list
 import aichecklists.core.designsystem.generated.resources.desk_view_toggle_a11y
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -11,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -24,6 +27,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -63,6 +68,7 @@ internal fun HomeViewSwitch(
     onSelect: (HomeView) -> Unit,
     modifier: Modifier = Modifier,
 ) = CappedFontScale(LABEL_FONT_SCALE_CAP) {
+    val scope = rememberCoroutineScope()
     val groupLabel = stringResource(Res.string.desk_view_toggle_a11y)
     val listLabel = stringResource(Res.string.desk_view_list)
     val deskLabel = stringResource(Res.string.desk_view_home)
@@ -88,6 +94,19 @@ internal fun HomeViewSwitch(
         modifier = modifier
             .semantics { contentDescription = groupLabel }
             .selectableGroup()
+            .pointerInput(motion) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    motion.holdNod()
+                    try {
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        motion.dropNod(scope)
+                    }
+                }
+            }
             .drawWithCache {
                 val clip = Path()
                 onDrawBehind { drawSwitch(motion, words, colors, clip) }
@@ -169,7 +188,7 @@ private fun DrawScope.drawSwitch(motion: HomeViewMotion, words: List<TextLayoutR
 
     // Words roll with the thumb and trail the last piece, so no piece ever crosses a word.
     if (open > closed + one) {
-        val p = motion.clampedProgress
+        val p = motion.switchProgress
         val left = if (rtl) size.width - x1 else x0
         clip.rewind()
         clip.addRoundRect(RoundRect(Rect(left, inset, left + x1 - x0, inset + thumbHeight), CornerRadius(thumbHeight / 2f)))

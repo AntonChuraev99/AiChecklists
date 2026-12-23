@@ -184,7 +184,7 @@ suspend fun reportWidgetAdded(
                     AnalyticsEvents.Desk.PARAM_SOURCE to source.value,
                     AnalyticsEvents.Desk.PARAM_KIND to spec.kind.name,
                     AnalyticsEvents.Desk.PARAM_SIZE to spec.size.name,
-                ),
+                ) + spec.recipe?.let { mapOf(AnalyticsEvents.AiWidget.PARAM_MEASURE to it.measure.wire) }.orEmpty(),
             )
         }
     }.logDeskFailure(logger, "widget_added report failed")

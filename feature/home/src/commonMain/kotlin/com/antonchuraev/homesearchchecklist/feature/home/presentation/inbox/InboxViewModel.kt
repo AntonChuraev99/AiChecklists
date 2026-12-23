@@ -86,8 +86,11 @@ import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissi
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramReminderLink
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOfferDay
 import com.antonchuraev.homesearchchecklist.core.datastore.api.TelegramPromoCounters
 import com.antonchuraev.homesearchchecklist.core.datastore.api.TelegramPromoPrefsRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.TG_PROMO_AUTO_REST_SEEN_DAYS
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.TelegramPromoDecision
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.TelegramPromoInput
@@ -181,6 +184,8 @@ class InboxViewModel(
     private val telegramLink: TelegramReminderLink? = null,
     private val hintsRepository: HintsRepository? = null,
     private val telegramPromoPrefs: TelegramPromoPrefsRepository? = null,
+    // One offer per day on Home, shared with the hints. Null in tests = every banner by its own rules only.
+    private val homeHints: HomeHintJournal? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -329,6 +334,7 @@ class InboxViewModel(
             onTurnedOn = { emitMessage(Res.string.notif_granted_snackbar) },
             // The Home tab builds this screen ahead of its first visit.
             countsBeforeStatusCheck = false,
+            onShown = { homeHints?.mark(HomeOffer.NotificationsBanner) },
         ).also { it.start(reminderVariant = { false }) }
     }
     private val notificationsBannerFlow: StateFlow<NotificationsBannerUi?> =
@@ -397,10 +403,11 @@ class InboxViewModel(
                     telegramPromoDismissedThisSession,
                     _now,
                     telegramPromoSlotOnScreen,
-                ) { banner, dismissed, now, onScreen ->
-                    PromoUiInputs(banner != null, dismissed, now, onScreen)
+                    homeHints?.offers ?: flowOf(HomeOfferDay()),
+                ) { banner, dismissed, now, onScreen, offers ->
+                    PromoUiInputs(banner != null, dismissed, now, onScreen, offers)
                 },
-            ) { link, retired, counters, (inbox, selected, _), (notificationsVisible, dismissed, now, onScreen) ->
+            ) { link, retired, counters, (inbox, selected, _), (notificationsVisible, dismissed, now, onScreen, offers) ->
                 val today = epochDayAt(now)
                 val decision = if (inbox == null) {
                     TelegramPromoDecision.Hide // Loading / no Inbox row: the banner has no slot
@@ -418,6 +425,7 @@ class InboxViewModel(
                             dismissedThisSession = dismissed,
                             cycleSeenDays = counters.cycleSeenDays,
                             seenToday = counters.lastSeenDay == today,
+                            otherOfferToday = !offers.allows(HomeOffer.Telegram, today),
                         )
                     )
                 }
@@ -436,6 +444,7 @@ class InboxViewModel(
         val dismissed: Boolean,
         val nowMs: Long,
         val slotOnScreen: Boolean,
+        val offers: HomeOfferDay,
     )
 
     private fun epochDayAt(nowMs: Long): Long =
@@ -457,7 +466,10 @@ class InboxViewModel(
                 ),
             )
         }
-        step.countSeenDay?.let { day -> prefs.update { it.afterSeenOn(day) } }
+        step.countSeenDay?.let { day ->
+            homeHints?.mark(HomeOffer.Telegram)
+            prefs.update { it.afterSeenOn(day) }
+        }
         if (step.closeCycle) {
             // Idempotent against a re-evaluation racing the write: close only the cycle evaluated.
             val after = prefs.update { stored ->

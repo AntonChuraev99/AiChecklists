@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,6 +102,11 @@ fun DeskRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     var exportManualVisible by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    val ownSheetOpen = settingsOpen || exportManualVisible
+    SideEffect {
+        header?.desk?.ownSheetOpen = ownSheetOpen
+        header?.desk?.snackbar = snackbarHostState
+    }
     val latestOnAddItem by rememberUpdatedState(onAddItem)
     val latestOnOpenProjects by rememberUpdatedState(onOpenProjects)
 
@@ -220,6 +226,7 @@ fun DeskRoute(
             actions = actions,
             local = local,
             scroll = scroll,
+            header = header,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },
             itemSheet = { DeskItemSheet(state as? DeskScreenState.Content, viewModel::sendIntent) },

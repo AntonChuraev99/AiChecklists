@@ -166,7 +166,7 @@ internal fun DeskTile(
             is DeskTileData.WeekAhead -> DeskWeekTile(data, size, env, modifier)
             DeskTileData.QuickCapture -> DeskCaptureTile(size, env, modifier)
             is DeskTileData.Projects -> DeskProjectsTile(data, size, env, modifier)
-            is DeskTileData.Ai -> DeskAiTile(data, modifier)
+            is DeskTileData.Ai -> DeskAiTile(data, size, env, modifier, tileId)
         }
     }
 }
@@ -231,7 +231,7 @@ internal fun DeskSkeletonTile(kind: DeskTileKind, size: DeskTileSize, delayMilli
 
 /** A tile with nothing of its own to show: what happened, that nothing is lost, and the one way out. */
 @Composable
-private fun DeskMessageTile(
+internal fun DeskMessageTile(
     kind: DeskTileKind,
     colors: AppTileColors,
     size: DeskTileSize,

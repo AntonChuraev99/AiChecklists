@@ -545,6 +545,9 @@ sealed interface DeskIntent : Intent {
     data object PinOfferAccepted : DeskIntent
     data object PinOfferDismissed : DeskIntent
 
+    /** Pin the Today tile to the phone, asked for from outside the grid (the hint about it). */
+    data object ExportToday : DeskIntent
+
     /** Everything about making and changing an AI widget ([DeskScreenState.Content.aiStudio]). */
     data class Ai(val action: DeskAiAction) : DeskIntent
 }

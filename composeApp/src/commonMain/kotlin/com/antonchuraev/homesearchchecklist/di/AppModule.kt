@@ -46,7 +46,10 @@ import org.koin.dsl.module
 import org.koin.dsl.bind
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingLanding
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 
 val appModule = module {
@@ -96,8 +99,19 @@ val appModule = module {
     // branch (owner decision 13): isWidgetSupported() is the existing platform gate, false on web and
     // iOS, where the holder pins the Inbox and writes nothing. Splash resolves it via HomeViewStartup.
     single {
-        HomeViewHolder(prefs = get(), analytics = get(), logger = get(), deskSupported = isWidgetSupported())
+        HomeViewHolder(prefs = get(), analytics = get(), logger = get(), deskSupported = isWidgetSupported(), hints = get())
     } bind HomeViewStartup::class
+    // Home hints: what was shown, closed and done, and the one offer per day. Same platform gate as the desk.
+    single {
+        HomeHintJournal(
+            hints = get(),
+            logger = get(),
+            enabled = isWidgetSupported(),
+            nowMs = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+        )
+    }
+    // How the app was opened. Fed by App.kt (foreground, background) and MainActivity (intents, touches).
+    single { HomeLaunchSession { kotlin.time.Clock.System.now().toEpochMilliseconds() } }
     // Onboarding Q2 → desk landing hand-off (in-process; both sides see only core/common).
     single { DeskOnboardingLanding() }
     single { CsatManager(get()) }
@@ -122,7 +136,10 @@ val appModule = module {
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }
     // CsatViewModel as singleton — accessed from App.kt and DebugScreen
-    single { CsatViewModel(get(), get(), get()) }
+    single {
+        val hints = get<HomeHintJournal>()
+        CsatViewModel(get(), get(), get(), claimRatingOffer = { hints.claim(HomeOffer.Rating) })
+    }
 }
 
 expect fun platformModule(): Module

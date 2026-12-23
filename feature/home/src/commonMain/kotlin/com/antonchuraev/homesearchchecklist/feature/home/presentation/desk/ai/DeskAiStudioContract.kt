@@ -15,6 +15,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
  * @property editingTileId the kept tile being changed; null = a new widget.
  * @property buildCost, [editCost], [balance] served numbers. null = not loaded: show the text without a number.
  * @property listChoices non-null while the user picks a list; includes the Inbox last.
+ * @property notice one snackbar about the widget being made; the screen answers with
+ *   [DeskAiAction.NoticeDismissed] once it is gone.
  */
 @Immutable
 data class DeskAiStudioUi(
@@ -25,7 +27,29 @@ data class DeskAiStudioUi(
     val editCost: Int? = null,
     val balance: Int? = null,
     val listChoices: List<DeskListChoice>? = null,
+    val notice: DeskAiNotice? = null,
 )
+
+/** @property id a new one each time, so the same line shows again. */
+@Immutable
+data class DeskAiNotice(val id: Long, val kind: DeskAiNoticeKind)
+
+@Immutable
+sealed interface DeskAiNoticeKind {
+    /** A ready draft was put away. The only one with a button: Undo sends [DeskAiAction.RestoreDraft]. */
+    data object Dropped : DeskAiNoticeKind
+
+    /** A build was cancelled. [creditsReturned] null = the server did not say so, so neither does the line. */
+    data class Cancelled(val creditsReturned: Int?) : DeskAiNoticeKind
+
+    // The change in words did not happen; the version before it is on screen.
+    data object EditEmpty : DeskAiNoticeKind
+    data object EditNoCredits : DeskAiNoticeKind
+    data class EditCannot(val reason: DeskAiCannotReason) : DeskAiNoticeKind
+
+    /** After [DeskAiFailure.Offline] the same words, or [DeskAiAction.Retry], ask for the same change again. */
+    data class EditFailed(val cause: DeskAiFailure) : DeskAiNoticeKind
+}
 
 @Immutable
 sealed interface DeskAiPhase {
@@ -74,6 +98,7 @@ data class DeskAiDraftUi(
     val canKeep: Boolean = true,
 )
 
+/** [TooLong]: the text was cut to the limit. [Offline]: nothing was sent, so Create simply tries again. */
 enum class DeskAiInputProblem { Empty, TooLong, Offline }
 
 enum class DeskAiFailure {
@@ -90,14 +115,14 @@ enum class DeskAiFailure {
 /** The example chips. Days exercised in a month is not here until ticks of a repeating item are kept. */
 enum class DeskAiExample { Trip, Books, Workouts, Groceries, Renovation }
 
-/** Where the user came from: `ai_widget_opened.entry`. */
-enum class DeskAiEntry { Desk, EmptyDesk, Gallery, TileMenu }
+/** Where the user came from: `ai_widget_opened.entry`. [AskRow] is the row above "Ask Gisti", [Desk] the place after the tiles. */
+enum class DeskAiEntry { AskRow, Desk, EmptyDesk, Gallery, TileMenu }
 
 sealed interface DeskAiAction {
     /** With [tileId] it starts a change of that kept tile. A saved draft always comes first. */
     data class Open(val entry: DeskAiEntry, val tileId: Long? = null) : DeskAiAction
 
-    /** Back or swipe down. The work and the draft stay. */
+    /** Back or swipe down. The work and the draft stay; a failure that was seen does not. */
     data object Close : DeskAiAction
 
     data class PromptChanged(val text: String) : DeskAiAction
@@ -123,6 +148,10 @@ sealed interface DeskAiAction {
 
     /** Also "Cancel" while building or editing. */
     data object Discard : DeskAiAction
+
+    /** Undo of [DeskAiNoticeKind.Dropped]. */
+    data object RestoreDraft : DeskAiAction
+    data class NoticeDismissed(val id: Long) : DeskAiAction
 
     data object Retry : DeskAiAction
 

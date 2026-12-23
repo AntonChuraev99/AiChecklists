@@ -105,8 +105,8 @@ class DeskAiEntryInShellTest(private val lang: String, private val fontScale: Fl
 
                 composeRule.onNodeWithTag(PLACE).performClick()
                 composeRule.onNodeWithTag(ROW).performClick()
-                val open = DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.Desk))
-                assertEquals(listOf(open, open), sent.filterIsInstance<DeskIntent.Ai>())
+                val opened = listOf(DeskAiEntry.Desk, DeskAiEntry.AskRow).map { DeskIntent.Ai(DeskAiAction.Open(it)) }
+                assertEquals(opened, sent.filterIsInstance<DeskIntent.Ai>())
 
                 composeRule.runOnUiThread { desk = desk().copy(snackbar = DeskSnackbar(opId = 1, kind = DeskOpKind.Remove, subject = "Projects")) }
                 composeRule.waitForIdle()
@@ -168,7 +168,9 @@ class DeskAiEntryInShellTest(private val lang: String, private val fontScale: Fl
         if (texts.size != 2) return listOf("$tag: ${texts.size} texts")
         return texts.map { it.layout() }.flatMap { l ->
             val said = l.layoutInput.text.text
-            val lost = l.hasVisualOverflow || l.getLineEnd(l.lineCount - 1) < said.length
+            // Not hasVisualOverflow: it is also true for a text narrower than the room it was measured in.
+            val lost = l.didOverflowHeight || l.getLineEnd(l.lineCount - 1) < said.length || l.isLineEllipsized(l.lineCount - 1) ||
+                (0 until l.lineCount).any { l.getLineRight(it) > l.size.width + 1 }
             val broken = (0 until l.lineCount - 1).map(l::getLineEnd).any { said[it - 1].isLetterOrDigit() && said[it].isLetterOrDigit() }
             listOfNotNull("'$said' is cut".takeIf { lost }, "'$said' breaks a word".takeIf { broken })
         }

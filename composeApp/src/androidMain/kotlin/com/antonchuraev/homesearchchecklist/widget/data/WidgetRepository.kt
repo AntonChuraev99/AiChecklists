@@ -7,8 +7,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskListData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.leafItems
@@ -62,11 +65,14 @@ internal fun pickerItemCount(checklist: Checklist, kind: DeskTileKind?): Int =
 /**
  * Repository for widget data access — the classic checklist widget and the desk launcher widgets.
  * CRITICAL: Always read progress from ChecklistFill, NOT from Checklist template!
+ *
+ * @param completedItems the ticks of named fills, read by AI widgets only; without it they count default fills alone.
  */
 class WidgetRepository(
     private val checklistDao: ChecklistDao,
     private val fillDao: ChecklistFillDao,
     private val reminderScheduler: ChecklistReminderScheduler,
+    private val completedItems: CompletedItemsRepository? = null,
 ) : DeskWidgetBindingLookup {
 
     /**
@@ -191,6 +197,29 @@ class WidgetRepository(
             )
         }
     }
+
+    /** Every list with its default fill, the Inbox included: what an AI widget is counted over. */
+    fun observeDeskLists(): Flow<List<DeskListData>> = combine(
+        checklistDao.observeChecklists(),
+        fillDao.observeAllDefaultFills(),
+    ) { checklists, fills ->
+        val fillByList = fills.filterNot { it.isDeleted }.associateBy { it.checklistId }
+        checklists.map { DeskListData(it.toDomain(), fillByList[it.id]?.toDomain()) }
+    }
+
+    /** The fill [fillId] of a list by its id; empty when there is none, or none is asked for. */
+    fun observeNamedFill(checklistId: Long?, fillId: Long?): Flow<Map<Long, ChecklistFill>> =
+        if (checklistId == null || fillId == null) {
+            flowOf(emptyMap())
+        } else {
+            fillDao.observeFillsByChecklistId(checklistId).map { fills ->
+                fills.filter { it.id == fillId && !it.isDeleted }.associate { it.id to it.toDomain() }
+            }
+        }
+
+    /** What was ticked since [sinceMillis] in any list and fill. */
+    fun observeCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> =
+        completedItems?.observeItemsCompletedSince(sinceMillis) ?: flowOf(emptyList())
 
     // ─── DeskWidgetBindingLookup ───
 

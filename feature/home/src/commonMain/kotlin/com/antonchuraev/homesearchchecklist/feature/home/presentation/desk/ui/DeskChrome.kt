@@ -22,8 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddToHomeScreen
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
@@ -63,11 +63,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonTonal
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHint
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintId
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -231,12 +232,30 @@ internal fun DeskSnackbarHost(
     onDismissed: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val message = snackbar.message()
-    val undo = stringResource(Res.string.undo)
+    DeskSnackbarRow(
+        id = snackbar.opId,
+        message = snackbar.message(),
+        action = if (snackbar.undoable) stringResource(Res.string.undo) else null,
+        onAction = { onUndo(snackbar.opId) },
+        onDismissed = onDismissed,
+        modifier = modifier,
+    )
+}
+
+/** One line in the reserved bottom space for [SNACKBAR_TIMEOUT_MS]; [onDismissed] gets the [id] that ran out. */
+@Composable
+internal fun DeskSnackbarRow(
+    id: Long,
+    message: String,
+    action: String?,
+    onAction: () -> Unit,
+    onDismissed: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val dismissed by rememberUpdatedState(onDismissed)
-    LaunchedEffect(snackbar.opId) {
+    LaunchedEffect(id) {
         delay(SNACKBAR_TIMEOUT_MS)
-        dismissed(snackbar.opId)
+        dismissed(id)
     }
     // Drawn by hand: both M3 Snackbar overloads laid "Undo" over the message start on the CMP canvas
     // (seen on the desk-new frame), so the row owns its own measure — message weighted, action trailing.
@@ -258,9 +277,9 @@ internal fun DeskSnackbarHost(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
-        if (snackbar.undoable) {
-            androidx.compose.material3.TextButton(onClick = { onUndo(snackbar.opId) }) {
-                Text(undo, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inversePrimary)
+        if (action != null) {
+            androidx.compose.material3.TextButton(onClick = onAction) {
+                Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inversePrimary)
             }
         }
     }
@@ -271,25 +290,15 @@ internal fun DeskSnackbarHost(
 internal fun DeskPinOffer(onAccept: () -> Unit, onDismiss: () -> Unit, onShown: () -> Unit, modifier: Modifier = Modifier) {
     val shown by rememberUpdatedState(onShown)
     LaunchedEffect(Unit) { shown() }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(AppSurface.card())
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-            .padding(start = 16.dp, end = 4.dp)
-            .heightIn(min = 56.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.AddToHomeScreen, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(Res.string.desk_pin_offer), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        AppButtonText(stringResource(Res.string.desk_pin_add), onAccept)
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Outlined.Close, stringResource(Res.string.desk_pin_dismiss_a11y), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+    HomeHint(
+        art = HomeHintId.Phone,
+        text = stringResource(Res.string.desk_pin_offer),
+        action = stringResource(Res.string.desk_pin_add),
+        closeLabel = stringResource(Res.string.desk_pin_dismiss_a11y),
+        onAction = onAccept,
+        onClose = onDismiss,
+        modifier = modifier,
+    )
 }
 
 private const val SNACKBAR_TIMEOUT_MS = 10_000L
@@ -304,6 +313,8 @@ internal class DeskTileMenuModel(
     val showExport: Boolean,
     val showVoice: Boolean,
     val showEditHome: Boolean,
+    /** An AI widget whose recipe this build can read. */
+    val showChange: Boolean = false,
 )
 
 /**
@@ -324,6 +335,7 @@ internal fun DeskTileMenuOverlay(
     onEditHome: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onChange: () -> Unit = {},
 ) {
     var resizeOpen by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
@@ -342,6 +354,7 @@ internal fun DeskTileMenuOverlay(
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                         .padding(vertical = 4.dp),
                 ) {
+                    if (model.showChange) MenuItem(Icons.Outlined.Edit, stringResource(Res.string.desk_ai_menu_change), onClick = onChange)
                     if (model.showExport) MenuItem(Icons.Outlined.AddToHomeScreen, stringResource(Res.string.desk_menu_export), onClick = onExport)
                     if (model.sizes.size > 1) {
                         MenuItem(

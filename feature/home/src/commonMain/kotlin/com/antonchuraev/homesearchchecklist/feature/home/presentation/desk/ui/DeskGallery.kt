@@ -119,6 +119,8 @@ internal fun DeskGalleryContent(
     modifier: Modifier = Modifier,
     /** The desk's packed placements: the preview shows the size the new tile will RENDER at there. */
     visible: List<DeskPlacement> = emptyList(),
+    /** The way in to an own widget, above the ready-made ones; null = not available. */
+    ownWidget: (@Composable () -> Unit)? = null,
 ) {
     val samples = rememberDeskSamples(env.timeZone, env.rememberToday())
     // Around the Column: the scroll that reads the spec is in its modifier.
@@ -136,6 +138,10 @@ internal fun DeskGalleryContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 16.dp),
             )
+            if (ownWidget != null) {
+                ownWidget()
+                Spacer(Modifier.height(20.dp))
+            }
             val sampleOf = { kind: DeskTileKind ->
                 val own = previewContent(kind) as? DeskTileContent.Ready
                 if (own != null) own to env else samples.content(kind) to samples.env

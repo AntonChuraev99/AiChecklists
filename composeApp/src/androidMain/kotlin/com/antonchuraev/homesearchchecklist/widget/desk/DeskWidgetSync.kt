@@ -1,14 +1,19 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.updateAll
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPlacement
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.widget.ChecklistWidget
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -16,10 +21,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.datetime.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -40,10 +48,27 @@ object DeskWidgetSync {
     /** How long a burst of writes (a sync pull, a multi-item edit) is let settle before one refresh. */
     private const val SETTLE_MILLIS = 1_500L
 
-    @OptIn(FlowPreview::class)
-    fun start(context: Context, repository: WidgetRepository, languages: Flow<AppLanguage>, logger: AppLogger?) {
+    /** @param tiles the desk's own tiles: a placed AI widget follows the one it was made from. */
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+    fun start(context: Context, repository: WidgetRepository, languages: Flow<AppLanguage>, logger: AppLogger?, tiles: Flow<List<DeskPlacement>> = emptyFlow()) {
         if (!started.compareAndSet(false, true)) return
         val appContext = context.applicationContext
+
+        val aiTiles = tiles.map { all -> all.filter { it.kind == DeskTileKind.AiWidget } }.distinctUntilChanged()
+        aiTiles
+            .onEach { followTiles(appContext, it, logger) }
+            .catch { e -> logger?.error(DeskGlanceWidget.TAG, "own widgets no longer follow their tiles: ${e.message}", e) }
+            .launchIn(scope)
+        // The lists below hold default fills only, and an AI widget counts the ticks of every fill.
+        val ticks = aiTiles
+            .map { kept ->
+                kept.isNotEmpty() || runCatching { DeskWidgetAlarm.placed(appContext, listOf(DeskTileKind.AiWidget)).isNotEmpty() }
+                    .logDeskFailure(logger, "placed own widgets not read").getOrDefault(false)
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { counted ->
+                if (counted) repository.observeCompletedSince(dayStartMillis(System.currentTimeMillis(), TimeZone.currentSystemDefault())) else emptyFlow()
+            }
 
         val language = languages.distinctUntilChanged().drop(1).onEach {
             runCatching { ChecklistWidget().updateAll(appContext) }.logDeskFailure(logger, "classic widget language refresh failed")
@@ -52,6 +77,7 @@ object DeskWidgetSync {
             language.map { it.hashCode() },
             repository.observeDeskTasks().map { it.hashCode() }.distinctUntilChanged().drop(1),
             repository.observeProjectSummaries().map { it.hashCode() }.distinctUntilChanged().drop(1),
+            ticks.map { it.hashCode() }.distinctUntilChanged().drop(1),
         )
             .debounce(SETTLE_MILLIS)
             .onEach {
@@ -65,5 +91,19 @@ object DeskWidgetSync {
             }
             .catch { e -> logger?.error(DeskGlanceWidget.TAG, "desk widget sync stopped: ${e.message}", e) }
             .launchIn(scope)
+    }
+
+    /** Gives every placed AI widget the recipe its tile has now ([updatedDeskSpec]) and draws the changed ones. */
+    private suspend fun followTiles(context: Context, tiles: List<DeskPlacement>, logger: AppLogger?) {
+        runCatching {
+            val manager = GlanceAppWidgetManager(context)
+            val changed = DeskWidgetAlarm.placed(context, listOf(DeskTileKind.AiWidget)).map { manager.getGlanceIdBy(it) }.filter { id ->
+                val spec = DeskWidgetSpecCodec.decode(DeskGlanceWidget().getAppWidgetState<Preferences>(context, id)[DeskGlanceWidget.SPEC_KEY])
+                val next = spec?.let { updatedDeskSpec(it, tiles) }
+                if (next != null) writeDeskSpec(context, id, next)
+                next != null
+            }
+            if (changed.isNotEmpty()) updateDeskWidgets(context, *changed.toTypedArray())
+        }.logDeskFailure(logger, "own widgets did not follow their tiles")
     }
 }

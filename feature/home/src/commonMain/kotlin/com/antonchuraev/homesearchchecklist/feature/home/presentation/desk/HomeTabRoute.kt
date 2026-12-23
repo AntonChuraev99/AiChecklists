@@ -15,6 +15,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.Ho
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.homeHeaderWidth
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintEffect
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintNod
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -79,6 +83,9 @@ import kotlin.math.abs
  *   the desk; `captureRequest` is the desk add flow running now (its day + a per-start id; null =
  *   none) — the host passes it to `InboxRoute(captureRequest = …)` so the dock arrives with that
  *   day's chip on, on EVERY start of the flow ([HomeViewHolder.captureRequest]).
+ * @param covered something of the host's own is over Home: the chat, a call, a sheet. No hint appears then, and
+ *   one on screen goes. Read outside composition.
+ * @param appSnackbar the host's snackbar, which may show over Home.
  */
 @Composable
 fun HomeTabRoute(
@@ -86,6 +93,8 @@ fun HomeTabRoute(
     onAddItem: (DeskHeroDay?) -> Unit,
     captureDockOpen: Boolean,
     onOpenProjects: () -> Unit,
+    covered: () -> Boolean = { false },
+    appSnackbar: SnackbarHostState? = null,
     holder: HomeViewHolder = koinInject(),
 ) {
     val viewState = holder.view.collectAsStateWithLifecycle()
@@ -104,6 +113,7 @@ fun HomeTabRoute(
     val page = if (view == null) null else if (transient) HomeView.Inbox else shownView
     LaunchedEffect(holder, page) { page?.let(holder::onPageOpened) }
     val header = remember { HomeHeaderHost() }
+    SideEffect { header.snackbars = listOfNotNull(snackbarHostState, appSnackbar) }
     val withData = if (holder.deskSupported) rememberPagesWithData() else emptySet()
     fun select(target: HomeView, entry: HomeViewSwitchEntry) {
         // A tap on the header while it fades out under the borrowed list: Back owns that view.
@@ -114,6 +124,23 @@ fun HomeTabRoute(
             val saved = pick.pick(target, entry) { snapshotFlow { viewState.value }.first { it == holder.view.value } }
             if (!saved) snackbarHostState.showSnackbar(getString(Res.string.desk_msg_save_failed))
         }
+    }
+
+    if (holder.deskSupported) {
+        HomeHintTab(
+            header = header,
+            view = page,
+            engaged = { transient || latestCaptureDockOpen || covered() },
+            onEffect = { effect ->
+                when (effect) {
+                    is HomeHintEffect.SwitchTo -> select(effect.view, HomeViewSwitchEntry.Hint)
+                    // The hints about tiles show on the desk only, so it is there.
+                    HomeHintEffect.OpenGallery ->
+                        header.desk?.let { it.local = it.local.copy(galleryOpen = true, galleryKind = null, menuTileId = null) }
+                    HomeHintEffect.ExportToday -> header.desk?.onIntent?.invoke(DeskIntent.ExportToday)
+                }
+            },
+        )
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -221,6 +248,7 @@ internal fun HomeSharedHeader(
     onSelect: (HomeView) -> Unit,
     creditsSource: String? = if (selected == HomeView.Desk) CreditsChipSource.V2_DESK else CreditsChipSource.V2_INBOX,
 ) {
+    HomeHintNod(host, motion)
     if (selected == HomeView.Desk && host.desk?.editing == true) return
     Box(Modifier.statusBarsPadding().fillMaxWidth().height(HomeHeaderHeight).clipToBounds()) {
         HomeHeader(

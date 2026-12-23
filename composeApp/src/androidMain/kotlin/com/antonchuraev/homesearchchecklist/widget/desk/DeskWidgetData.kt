@@ -1,11 +1,16 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDayMark
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeroDay
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskListData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodaySummary
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskDayBuckets
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskTodaySummary
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.nextReminderCandidates
@@ -30,6 +35,21 @@ sealed interface DeskWidgetData {
     /** One list — Checklist, Progress. [list] `notFound` = the list was deleted after the widget resolved. */
     data class OneList(val list: ChecklistWidgetData) : DeskWidgetData
 
+    /**
+     * An AI widget: what its [recipe] is counted over when it is drawn.
+     *
+     * @property lists every list; a countdown may name a task of any of them.
+     * @property boundFills the named fill of [binding], by its id.
+     * @property completed the ticks since the start of the recipe's period, in every fill.
+     */
+    data class Ai(
+        val recipe: DeskAiRecipe,
+        val binding: DeskTileBinding,
+        val lists: List<DeskListData>,
+        val boundFills: Map<Long, ChecklistFill> = emptyMap(),
+        val completed: List<CompletedFillItem> = emptyList(),
+    ) : DeskWidgetData
+
     /** Quick capture and the message states: nothing to load. */
     data object Static : DeskWidgetData
 }
@@ -40,6 +60,7 @@ fun WidgetRepository.observeDeskWidgetData(kind: DeskTileKind, target: DeskWidge
         null -> flowOf(null)
         DeskWidgetTarget.NeedsChoice, is DeskWidgetTarget.Removed -> flowOf(DeskWidgetData.Static)
         is DeskWidgetTarget.List -> observeChecklistWithFill(target.checklistId, target.fillId).map { DeskWidgetData.OneList(it) }
+        is DeskWidgetTarget.Ai -> observeAiData(target.recipe, target.binding)
         DeskWidgetTarget.Global -> when (kind) {
             DeskTileKind.Today, DeskTileKind.NextReminder, DeskTileKind.WeekAhead ->
                 observeDeskTasks().map { DeskWidgetData.Tasks(it) }

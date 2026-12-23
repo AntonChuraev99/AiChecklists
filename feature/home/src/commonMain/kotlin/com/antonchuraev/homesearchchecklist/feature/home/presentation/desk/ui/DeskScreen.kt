@@ -3,6 +3,8 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 import aichecklists.core.designsystem.generated.resources.*
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +42,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -83,6 +86,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
 import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideEffect
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
@@ -102,16 +106,40 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DESK_SKELETON_DELAY_MILLIS
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiNoticeKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiPhase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.resizeSizes
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiBar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiDatePicker
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiDescribeContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiDraftCover
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiGalleryCard
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiListsContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiPlace
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.DeskAiStage
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.colors
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.describing
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.dimsDesk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.message
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.onStage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.shownDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsBar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.withDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.heightPx
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -130,6 +158,10 @@ data class DeskLocalUi(
     val gallerySize: DeskTileSize = DeskTileKind.Today.defaultSize,
     val exportTileId: Long? = null,
     val draggingTileId: Long? = null,
+    /** The Change panel of an AI widget's draft is open in its bar. */
+    val aiChanging: Boolean = false,
+    /** The calendar for a countdown without a day. */
+    val aiDatePicker: Boolean = false,
 )
 
 /**
@@ -141,6 +173,7 @@ data class DeskLocalUi(
  * @param itemSheet the shared `ItemDetailsSheet` over [DeskScreenState.Content.itemSheet]; its item
  *   actions are hosted by step 4's shared holder, so the Route supplies the composable.
  * @param local the UI-local state, held by the caller: the shared Home header opens the gallery too.
+ * @param header see [DeskContent].
  */
 @Composable
 fun DeskScreen(
@@ -154,8 +187,14 @@ fun DeskScreen(
     itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
     local: MutableState<DeskLocalUi> = remember { mutableStateOf(DeskLocalUi()) },
     scroll: ScrollState = rememberScrollState(),
+    header: HomeHeaderHost? = null,
 ) {
     var local by local
+    // Back on a draft folds its Change panel, then puts the bar away; the draft stays on the desk.
+    val draftBar = (state as? DeskScreenState.Content)?.let { it.editMode == null && it.aiStudio?.showsBar == true } == true
+    PageBackHandler(enabled = draftBar) {
+        if (local.aiChanging) local = local.copy(aiChanging = false) else onIntent(DeskIntent.Ai(DeskAiAction.Close))
+    }
     // Back closes the open tile menu first; the Route's handler (edit mode) sits below this one.
     PageBackHandler(enabled = local.menuTileId != null) { local = local.copy(menuTileId = null) }
     // Minute ticker for the countdowns ("In 25 min"); the ViewModel's own tick recomputes the data.
@@ -190,6 +229,7 @@ fun DeskScreen(
         itemSheet = itemSheet,
         wallClock = ::currentTimeMillis,
         scroll = scroll,
+        header = header,
     )
 }
 
@@ -203,6 +243,7 @@ fun DeskScreen(
  *   [DeskScreenState.Content.nowMillis] wins when set.
  * @param highlightItemId preview override of [DeskScreenState.Content.highlightItemId].
  * @param wallClock the running clock of the last hour's countdown; null = it stands at [nowMillis].
+ * @param header brings the hint to draw above the bottom plate; null = never one.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -224,10 +265,13 @@ fun DeskContent(
     highlightItemId: String? = null,
     wallClock: (() -> Long)? = null,
     scroll: ScrollState = rememberScrollState(),
+    header: HomeHeaderHost? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
     val rowUnit = deskRowUnit(density)
+    // A kept AI widget that is being changed is drawn as its draft, in its own place.
+    val state = remember(state, density) { (state as? DeskScreenState.Content)?.withDraft(density) ?: state }
     val compact = windowSizeClass == AppWindowSizeClass.Compact
     val content = state as? DeskScreenState.Content
     val editMode = content?.editMode
@@ -250,7 +294,16 @@ fun DeskContent(
     // The scroll viewport in the root box's coordinates (below the status bar and, in Edit Home, the pinned top bar).
     var viewportRect by remember { mutableStateOf<Rect?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    // The place at the end of the desk where an AI widget is being made, not clipped either.
+    var stageExtent by remember { mutableStateOf<Rect?>(null) }
+    var rootHeightPx by remember { mutableIntStateOf(0) }
+    // Asks for the scroll to the widget being made when nothing in the state changed (the gallery's card).
+    var stageCalls by remember { mutableIntStateOf(0) }
     var snackbarHeightPx by remember { mutableStateOf(0) }
+    val hintReservePx = remember { mutableIntStateOf(0) }
+    val studio = content?.aiStudio
+    val anySnackbar = content?.snackbar != null || studio?.notice != null
+    val slotGap = if (!anySnackbar && content?.pinOffer == true) HomeHintGap else 8.dp
     // Measured WITH its navigation-bar spacer: while the inline bar shows, it already holds the bottom
     // inset, so nothing below adds `navigationBars` again (Medium/Expanded edit mode).
     var inlineBarHeightPx by remember { mutableStateOf(0) }
@@ -277,23 +330,51 @@ fun DeskContent(
     val aiEntry = content?.showsAiEntry() == true
     val aiFrom by rememberUpdatedState(if (content?.isEmpty == true) DeskAiEntry.EmptyDesk else DeskAiEntry.Desk)
     val openAi = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(aiFrom))) } }
+    val openAiFromRow = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.AskRow))) } }
+    val onAi = remember { { action: DeskAiAction -> latestOnIntent(DeskIntent.Ai(action)) } }
     // One instance for good: the shell compares it by identity.
-    val aiRow = remember<@Composable () -> Unit> { { DeskAiRow(onClick = openAi) } }
+    val aiRow = remember<@Composable () -> Unit> { { DeskAiRow(onClick = openAiFromRow) } }
+    // The bar of a draft, in the same slot and for the same reason one instance.
+    val aiStage = !editing && studio?.onStage == true
+    val aiBarShown = !editing && studio?.showsBar == true
+    val latestStudio by rememberUpdatedState(studio)
+    val latestLocal by rememberUpdatedState(local)
+    val latestLocalChange by rememberUpdatedState(onLocalChange)
+    val pickAiDate = remember { { latestLocalChange(latestLocal.copy(aiDatePicker = true)) } }
+    val aiBar = remember<@Composable () -> Unit> {
+        {
+            latestStudio?.let { shown ->
+                DeskAiBar(
+                    studio = shown,
+                    changing = latestLocal.aiChanging,
+                    onChanging = { latestLocalChange(latestLocal.copy(aiChanging = it)) },
+                    onAction = onAi,
+                    onPickDate = pickAiDate,
+                )
+            }
+        }
+    }
+    // The next draft starts from its question again.
+    LaunchedEffect(aiBarShown) {
+        if (!aiBarShown && latestLocal.aiChanging) latestLocalChange(latestLocal.copy(aiChanging = false))
+    }
     WhilePageShown {
         BottomChromeOverrideEffect(
             when {
                 !compact -> null
                 editBar != null -> BottomChrome.Replace(editBar)
+                aiBarShown -> BottomChrome.Replace(aiBar)
                 aiEntry -> BottomChrome.Extend(aiRow)
                 else -> null
             },
         )
     }
-    val inlineBar = !compact && editBar != null
+    val inlineBar = !compact && (editBar != null || aiBarShown)
 
     Box(
         modifier
             .fillMaxSize()
+            .onSizeChanged { rootHeightPx = it.height }
             .onGloballyPositioned { rootCoords = it },
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -317,15 +398,34 @@ fun DeskContent(
             // What covers the viewport's bottom: the inline edit bar (nav inset included) or the nav bar.
             val bottomChrome = if (inlineBar) inlineBarHeightPx else navInsets.getBottom(localDensity)
             val margin = with(localDensity) { 8.dp.toPx() }
-            val snack = if (content?.snackbar != null) snackbarHeightPx + margin else 0f
+            val snack = if (anySnackbar) snackbarHeightPx + margin else 0f
             val bottom = minOf(viewport.bottom, rootHeight - bottomChrome - snack) - margin
             val delta = deskRevealScrollDelta(bounds.top, bounds.bottom, viewport.top + margin, bottom)
             if (delta != 0f) {
                 if (reducedMotion) scroll.scrollBy(delta) else scroll.animateScrollBy(delta)
             }
         }
+        // The widget being made comes into view when it changes what it is, and again when its bar or the
+        // keyboard takes room from the page. Left behind on purpose (not open), it stays where it is.
+        val changedTile = studio?.editingTileId?.takeIf { studio.phase.shownDraft != null }
+        val stageKey = studio?.takeIf { !editing && it.open && (it.onStage || changedTile != null) }?.phase?.let { it::class }
+        LaunchedEffect(stageKey, changedTile, stageCalls, rootHeightPx, inlineBarHeightPx) {
+            if (stageKey == null) return@LaunchedEffect
+            val bounds = withTimeoutOrNull(REVEAL_WAIT_MILLIS) {
+                snapshotFlow { if (changedTile != null) tileExtents[changedTile] else stageExtent }.filterNotNull().first()
+                withFrameNanos {}
+                if (changedTile != null) tileExtents[changedTile] else stageExtent
+            } ?: return@LaunchedEffect
+            val viewport = viewportRect ?: return@LaunchedEffect
+            val margin = with(localDensity) { 8.dp.toPx() }
+            val covered = if (inlineBar) inlineBarHeightPx else navInsets.getBottom(localDensity)
+            val delta = deskRevealScrollDelta(bounds.top, bounds.bottom, viewport.top + margin, minOf(viewport.bottom, (rootHeightPx - covered).toFloat()) - margin)
+            if (delta != 0f) {
+                if (reducedMotion) scroll.scrollBy(delta) else scroll.animateScrollBy(delta)
+            }
+        }
         val bottomExtra = with(localDensity) {
-            (if (content?.snackbar != null || content?.pinOffer == true) snackbarHeightPx.toDp() + 8.dp else 0.dp) +
+            (if (anySnackbar || content?.pinOffer == true) snackbarHeightPx.toDp() + slotGap else 0.dp) +
                 (if (inlineBar) inlineBarHeightPx.toDp() else 0.dp)
         }
         Column(
@@ -377,7 +477,7 @@ fun DeskContent(
                     )
                 }
                 is DeskScreenState.Content -> {
-                    if (state.isEmpty && !editing) {
+                    if (state.isEmpty && !editing && !aiStage) {
                         EmptyState(
                             icon = Icons.Outlined.GridView,
                             title = stringResource(Res.string.desk_empty_title),
@@ -401,6 +501,25 @@ fun DeskContent(
                             rootCoords = { rootCoords },
                         )
                     }
+                    if (aiStage && studio != null) {
+                        DeskAiStage(
+                            studio = studio,
+                            rowUnit = rowUnit,
+                            env = env,
+                            onAction = onAi,
+                            onPickDate = pickAiDate,
+                            onOpen = openAi,
+                            modifier = Modifier
+                                .padding(horizontal = DeskPagePadding)
+                                .padding(top = DeskGutter)
+                                .onGloballyPositioned { coords ->
+                                    val root = rootCoords
+                                    if (root != null && root.isAttached && coords.isAttached) {
+                                        stageExtent = root.localBoundingBoxOf(coords, clipBounds = false)
+                                    }
+                                },
+                        )
+                    }
                     if (aiEntry) {
                         DeskAiPlace(
                             rowUnit = rowUnit,
@@ -411,23 +530,51 @@ fun DeskContent(
                 }
             }
             Spacer(Modifier.height(DeskPagePadding + bottomExtra))
+            // The hint waits under a snackbar: the page keeps the room of the taller of the two.
+            val takenPx = with(localDensity) { bottomExtra.roundToPx() }
+            Spacer(Modifier.heightPx { hintReservePx.intValue - takenPx })
             if (!inlineBar) Spacer(Modifier.navigationBarsPadding())
         }
         }
 
         if (content != null) {
-            // Reserved bottom space: the snackbar, else the one-time pin offer.
+            // Reserved bottom space: the snackbar, else the one-time pin offer, else a hint.
             val slotModifier = Modifier
                 .align(Alignment.BottomCenter)
                 .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
                 .fillMaxWidth()
                 .padding(horizontal = DeskPagePadding)
-                .padding(bottom = 8.dp + with(localDensity) { if (inlineBar) inlineBarHeightPx.toDp() else 0.dp })
+                .padding(bottom = slotGap + with(localDensity) { if (inlineBar) inlineBarHeightPx.toDp() else 0.dp })
                 .then(if (inlineBar) Modifier else Modifier.navigationBarsPadding())
                 .onSizeChanged { snackbarHeightPx = it.height }
             val snackbar = content.snackbar
+            val notice = content.aiStudio?.notice
             WhilePageShown {
-                if (snackbar != null) {
+                if (header != null) {
+                    HomeHintSlot(
+                        header = header,
+                        view = HomeView.Desk,
+                        reservePx = hintReservePx,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = DeskMaxContentWidth + DeskPagePadding * 2)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = DeskPagePadding)
+                            .padding(bottom = HomeHintGap),
+                    )
+                }
+                // First of the two: it answers the last tap, and the desk's own line waits for it to go.
+                if (notice != null) {
+                    DeskSnackbarRow(
+                        id = notice.id,
+                        message = notice.kind.message(),
+                        action = if (notice.kind == DeskAiNoticeKind.Dropped) stringResource(Res.string.desk_ai_restore) else null,
+                        onAction = { onAi(DeskAiAction.RestoreDraft) },
+                        onDismissed = { onAi(DeskAiAction.NoticeDismissed(it)) },
+                        modifier = slotModifier,
+                    )
+                } else if (snackbar != null) {
                     DeskSnackbarHost(
                         snackbar = snackbar,
                         onUndo = { onIntent(DeskIntent.Undo(it)) },
@@ -452,7 +599,7 @@ fun DeskContent(
                         .onSizeChanged { inlineBarHeightPx = it.height },
                 ) {
                     Column {
-                        editBar()
+                        (editBar ?: aiBar)()
                         Spacer(Modifier.fillMaxWidth().background(AppSurface.bottomChrome()).navigationBarsPadding())
                     }
                 }
@@ -468,12 +615,13 @@ fun DeskContent(
                 DeskTileMenuOverlay(
                     anchor = anchor,
                     model = DeskTileMenuModel(
-                        sizes = placement.kind.sizes,
+                        sizes = placement.resizeSizes,
                         currentSize = placement.size,
                         isBrief = isBrief,
                         showExport = content.exportSupported,
                         showVoice = content.voiceEditAvailable,
                         showEditHome = !editing,
+                        showChange = !editing && content.aiWidgetAvailable && placement.recipe != null,
                     ),
                     onDismiss = { onLocalChange(local.copy(menuTileId = null)) },
                     onExport = { onLocalChange(local.copy(menuTileId = null, exportTileId = placement.id)) },
@@ -498,10 +646,45 @@ fun DeskContent(
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
+                    onChange = {
+                        // The menu is the question already, so the panel comes up open.
+                        onLocalChange(local.copy(menuTileId = null, aiChanging = true))
+                        onAi(DeskAiAction.Open(DeskAiEntry.TileMenu, placement.id))
+                    },
                 )
             }
 
             WhilePageShown {
+                if (studio?.describing == true) {
+                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.Close) }) {
+                        DeskAiDescribeContent(
+                            studio = studio,
+                            env = env,
+                            onAction = onAi,
+                            onReadyMade = {
+                                onAi(DeskAiAction.Close)
+                                openGallery()
+                            },
+                        )
+                    }
+                }
+                studio?.listChoices?.let { choices ->
+                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.CloseLists) }) {
+                        DeskAiListsContent(choices, onPick = { onAi(DeskAiAction.PickList(it)) })
+                    }
+                }
+                val dated = studio?.phase?.shownDraft
+                if (local.aiDatePicker && (dated != null || studio?.phase is DeskAiPhase.NeedsDate)) {
+                    DeskAiDatePicker(
+                        today = env.rememberToday(),
+                        selected = (dated?.tile?.content as? DeskAiContent.Ready)?.targetEpochDay,
+                        onPick = {
+                            onLocalChange(local.copy(aiDatePicker = false))
+                            onAi(DeskAiAction.PickDate(it))
+                        },
+                        onDismiss = { onLocalChange(local.copy(aiDatePicker = false)) },
+                    )
+                }
                 if (local.galleryOpen) {
                     AdaptiveSheetOrDialog(onDismiss = { onLocalChange(local.copy(galleryOpen = false)) }) {
                         DeskGalleryContent(
@@ -532,6 +715,21 @@ fun DeskContent(
                             },
                             onSeeAllPresets = {},
                             modifier = Modifier.verticalScroll(rememberScrollState()),
+                            ownWidget = if (!content.aiWidgetAvailable || editing) {
+                                null
+                            } else {
+                                {
+                                    DeskAiGalleryCard(
+                                        finishing = !content.showsAiEntry(),
+                                        env = env,
+                                        onClick = {
+                                            onLocalChange(local.copy(galleryOpen = false))
+                                            onAi(DeskAiAction.Open(DeskAiEntry.Gallery))
+                                            stageCalls++
+                                        },
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -603,6 +801,13 @@ private fun DeskBody(
     }
     val reducedMotion = LocalReducedMotion.current
     val dragging = local.draggingTileId
+    val studio = state.aiStudio
+    // Read while drawing: the desk steps back without recomposing.
+    val stepBack = animateFloatAsState(
+        if (!editing && studio?.dimsDesk == true) SteppedBackAlpha else 1f,
+        if (reducedMotion) snap() else AppMotion.effectsDefaultTween(),
+        label = "stepBack",
+    )
     val gutterPx = with(LocalDensity.current) { DeskGutter.toPx() }
     val unitPx = with(LocalDensity.current) { rowUnit.toPx() }
     LookaheadScope {
@@ -615,7 +820,8 @@ private fun DeskBody(
             // The space a shrinking resize freed, held for 2 s (DESIGN_SPEC §5.5) — the contract times it.
             ghost = state.ghost?.cells,
             tags = state.tileTags,
-            handleTileId = editMode?.selectedTileId,
+            // A recipe this build cannot read has no sizes to step through.
+            handleTileId = editMode?.selectedTileId?.takeIf { id -> gridTiles.any { it.placement.id == id && it.placement.resizeSizes.isNotEmpty() } },
             modifier = Modifier.padding(horizontal = DeskPagePadding).padding(top = if (editing) 0.dp else 4.dp),
             handle = { packed -> ResizeHandleTarget(packed, unitPx, gutterPx, onIntent) },
         ) { packed ->
@@ -647,6 +853,7 @@ private fun DeskBody(
                         val s = if (selected || isDragged) 1.02f else 1f
                         scaleX = s
                         scaleY = s
+                        if (studio?.editingTileId != id) alpha = stepBack.value
                         if (isDragged) {
                             translationX = dragOffset.x
                             translationY = dragOffset.y
@@ -718,6 +925,16 @@ private fun DeskBody(
                 androidx.compose.runtime.CompositionLocalProvider(LocalDeskTileEditing provides editing) {
                     DeskTile(packed, rememberSettled(state.tiles[id]), env, Modifier.fillMaxSize())
                 }
+                val draft = studio?.phase?.shownDraft?.takeIf { studio.editingTileId == id }
+                if (draft != null && !editing) {
+                    DeskAiDraftCover(
+                        draft = draft,
+                        open = studio?.open == true,
+                        onOpen = { onIntent(DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.TileMenu, id))) },
+                        onPickDate = { onLocalChange(local.copy(aiDatePicker = true)) },
+                        onOpenLists = { onIntent(DeskIntent.Ai(DeskAiAction.OpenLists)) },
+                    )
+                }
                 if (editing) {
                     // Over the tile, not around it: a disabled `clickable` still consumes the press, so every
                     // button and row the tile draws kept the tap from its container and the tile was never
@@ -738,8 +955,11 @@ private fun DeskBody(
                             .semantics { contentDescription = optionsLabel },
                     ) {
                         // Its own disc of the tile's recess colour: the ⋮ may lie over paper or a folder.
+                        val ai = (state.tiles[id] as? DeskTileContent.Ready)?.data as? DeskTileData.Ai
                         val field = if (state.tiles[id] is DeskTileContent.SourceGone) {
                             AppTilePalette.Graphite
+                        } else if (ai != null) {
+                            ai.recipe?.accent?.colors ?: AppTilePalette.Graphite
                         } else {
                             placement.kind.colors(
                                 (placement.binding as? DeskTileBinding.Checklist)?.checklistId ?: id,
@@ -824,7 +1044,7 @@ private fun rememberRevealPulse(active: Boolean): Float {
 private fun ResizeHandleTarget(packed: DeskPackedTile, unitPx: Float, gutterPx: Float, onIntent: (DeskIntent) -> Unit) {
     val placement = packed.placement
     val label = stringResource(Res.string.desk_edit_resize_a11y, placement.kind.label())
-    val sizes = placement.kind.sizes
+    val sizes = placement.resizeSizes
     Box(
         Modifier
             .size(48.dp)
@@ -878,7 +1098,7 @@ private fun tileCustomActions(
 ): List<CustomAccessibilityAction> {
     val placement = packed.placement
     val isBrief = placement.briefSlot != null
-    val resize = placement.kind.sizes.filter { it != placement.size }.map { size ->
+    val resize = placement.resizeSizes.filter { it != placement.size }.map { size ->
         val label = stringResource(Res.string.desk_a11y_resize_to, size.label())
         CustomAccessibilityAction(label) { onIntent(DeskIntent.ResizeTile(placement.id, size, DeskOpSource.Accessibility)); true }
     }
@@ -933,6 +1153,9 @@ private val LoadingSkeletonPack: List<DeskPackedTile> = listOf(
 )
 
 private const val MILLIS_PER_MINUTE = 60_000L
+
+/** The other tiles while a draft or its question is in front of the user (DESIGN_SPEC ai-widget-2026-12-23 §3). */
+private const val SteppedBackAlpha = 0.42f
 
 /** Between the shared header and the first tile. */
 private val HeaderToTiles = 10.dp

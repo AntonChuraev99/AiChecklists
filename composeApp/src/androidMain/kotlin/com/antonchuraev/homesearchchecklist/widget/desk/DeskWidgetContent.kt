@@ -66,7 +66,12 @@ import kotlin.time.Instant
 // in DeskWidgetWeekProjects.kt, one list's kinds in DeskWidgetLists.kt, Quick capture in DeskWidgetCapture.kt.
 
 /** The message-only states. */
-enum class DeskMessage { Loading, Removed, ChooseList }
+enum class DeskMessage {
+    Loading, Removed, ChooseList,
+
+    /** The widget's recipe is newer than this version of the app. */
+    Update,
+}
 
 /**
  * @param cells the sizes the launcher shows this widget at, see [deskDrawnSize].
@@ -111,8 +116,8 @@ private fun DeskWidgetTile(
                     if (list != null) ChecklistTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
                 DeskTileKind.Progress ->
                     if (list != null) ProgressTile(list, nowMillis) else DeskMessageContent(DeskMessage.Loading, kind)
-                // No provider places one yet (DeskWidgetKinds.hasReceiver): the phone zone adds both.
-                DeskTileKind.AiWidget -> DeskMessageContent(DeskMessage.Loading, kind)
+                DeskTileKind.AiWidget ->
+                    if (data is DeskWidgetData.Ai) AiTile(data, nowMillis) else DeskMessageContent(DeskMessage.Update, kind)
             }
         }
     }
@@ -625,18 +630,20 @@ private fun repeatLabel(rule: ReminderRepeatRule): Int = when (rule.type) {
 
 // ─── Messages ────────────────────────────────────────────────────────────────
 
-/** Loading opens the app; Removed / Choose a list open the list picker (ReconfigureAction). */
+/** Loading and Update open the app; Removed / Choose a list open the list picker (ReconfigureAction). */
 @Composable
 fun DeskMessageContent(message: DeskMessage, kind: DeskTileKind) {
     val context = LocalContext.current
     val frame = rememberFrame()
     val colors = if (message == DeskMessage.Loading) colorsOf(kind) else AppTilePalette.Graphite
-    val action = if (message == DeskMessage.Loading) openApp() else actionRunCallback<ReconfigureAction>()
+    val action = if (message == DeskMessage.Loading || message == DeskMessage.Update) openApp() else actionRunCallback<ReconfigureAction>()
     val (title, button) = when (message) {
         DeskMessage.Loading -> context.getString(R.string.widget_loading) to null
         DeskMessage.Removed -> context.getString(R.string.desk_widget_removed) to context.getString(R.string.desk_widget_choose_another)
         DeskMessage.ChooseList -> null to context.getString(R.string.desk_widget_choose_list)
+        DeskMessage.Update -> null to context.getString(R.string.desk_widget_ai_update)
     }
+    val short = context.getString(if (message == DeskMessage.Update) R.string.desk_widget_ai_update_short else R.string.desk_widget_choose)
     // Where the message and the button do not stand whole one over the other, there is room for the button.
     val line = frame.height == DeskWidgetHeight.Line ||
         (frame.height == DeskWidgetHeight.Low && title != null && button != null &&
@@ -656,7 +663,7 @@ fun DeskMessageContent(message: DeskMessage, kind: DeskTileKind) {
         }
         if (button != null) {
             val gap = if (title == null || line) 0.dp else if (frame.height == DeskWidgetHeight.Low) 4.dp else 8.dp
-            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = gap), contentAlignment = Alignment.Center) { Pill(frame, colors, button, context.getString(R.string.desk_widget_choose)) }
+            Box(modifier = GlanceModifier.fillMaxWidth().padding(top = gap), contentAlignment = Alignment.Center) { Pill(frame, colors, button, short) }
         }
     }
 }

@@ -548,6 +548,69 @@ object AnalyticsEvents {
         const val TRIGGER_EXPORT = "export"
     }
 
+    /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */
+    object HomeHint {
+        /** Three seconds on screen, or answered sooner. Once per appearance. */
+        const val SHOWN = "home_hint_shown"
+        const val TAPPED = "home_hint_tapped"
+        const val DISMISSED = "home_hint_dismissed"
+
+        /** switch | add | phone */
+        const val PARAM_HINT = "hint"
+
+        /** The page it was shown on: desk | inbox */
+        const val PARAM_VIEW = "view"
+
+        /** new | long_time */
+        const val PARAM_GROUP = "group"
+
+        /** On how many different days this hint has been shown, this one included. */
+        const val PARAM_DAY_NUMBER = "day_number"
+    }
+
+    // ─── AI widget on the Home desk (ai-widget FEATURE_SPEC §7.4) ─────────────
+    /** Codes, counts and buckets only: the wish, titles and list names never go into an event. */
+    object AiWidget {
+        /** The text field or a saved draft opens. Params: entry, resumed. */
+        const val OPENED = "ai_widget_opened"
+
+        /** A request was saved and sent, once per request id. Params: action, length_bucket, list_count_bucket. */
+        const val REQUESTED = "ai_widget_requested"
+
+        /** The first end of a request id, whatever it is: widget, needs_date, cannot, no_credits, error, offline, cancelled. */
+        const val RESULT = "ai_widget_result"
+
+        /** The tile is on the desk. Params: measure, object, size, edits, restyled, list_created, replaced. */
+        const val KEPT = "ai_widget_kept"
+
+        /** A draft or a running request was given up for good. Params: phase, edits, refunded. */
+        const val DISCARDED = "ai_widget_discarded"
+
+        const val PARAM_ENTRY = "entry"
+        const val PARAM_RESUMED = "resumed"
+        const val PARAM_ACTION = "action"
+        const val PARAM_LENGTH_BUCKET = "length_bucket"
+        const val PARAM_LIST_COUNT_BUCKET = "list_count_bucket"
+        const val PARAM_OUTCOME = "outcome"
+        const val PARAM_REASON = "reason"
+        const val PARAM_MEASURE = "measure"
+        const val PARAM_OBJECT = "object"
+        const val PARAM_ACCENT = "accent"
+        const val PARAM_SOURCE = "source"
+        const val PARAM_NEW_LIST = "new_list"
+        const val PARAM_MODEL_ID = "model_id"
+        const val PARAM_ATTEMPTS = "attempts"
+        const val PARAM_CREDITS_CHARGED = "credits_charged"
+        const val PARAM_LATENCY_MS = "latency_ms"
+        const val PARAM_SIZE = "size"
+        const val PARAM_EDITS = "edits"
+        const val PARAM_RESTYLED = "restyled"
+        const val PARAM_LIST_CREATED = "list_created"
+        const val PARAM_REPLACED = "replaced"
+        const val PARAM_PHASE = "phase"
+        const val PARAM_REFUNDED = "refunded"
+    }
+
     // ─── AI: Analyze (Photo/PDF/Text/Link/Voice -> checklist) ─────────────────
     object Analyze {
         const val STARTED = "ai_analyze_started"
@@ -1719,6 +1782,9 @@ enum class ChecklistSource(val wire: String) {
 
     /** Onboarding AI-failure box "Save as a plain list": the typed text as a name, tips as items. */
     ONBOARDING_PLAIN("onboarding_plain"),
+
+    /** Keep of an AI widget that proposed a list of its own: an empty list with the proposed name. */
+    DESK_AI_WIDGET("desk_ai_widget"),
     ;
 
     /** True for the creation paths of the onboarding (they must not move day-0 CSAT triggers). */
