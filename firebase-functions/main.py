@@ -10,6 +10,7 @@ Functions:
 5. refill_premium_credits - Daily credits refill for premium users (called by Cloud Scheduler at 12:00 CET)
 6. restore_credits_after_purchase - Instantly restore credits after premium purchase
 7. get_credits_info - Get credits configuration and user's current credits
+8. desk_widget - Turn a wish in words into a home desk widget recipe
 
 All AI calls go through these functions for usage control and monitoring.
 Credits are deducted for all users (including premium). Premium users get daily refill to cap.
@@ -54,6 +55,8 @@ import voice_logic  # local module: voice-call minutes / session / rate-limit de
 import push_promotions  # local module: promo-push audience filter / copy A/B / payload (unit-testable)
 import telegram_link  # local module: Telegram account link tokens / 1:1 link transaction (unit-testable)
 import telegram_reminders  # local module: Telegram reminder index, triggers, claim / snooze (unit-testable)
+import desk_widget_logic  # local module: widget recipe validation / request lifecycle (unit-testable)
+import desk_widget_models  # local module: the two model providers of desk_widget
 
 # Module logger — replaces bare print(); logger.exception() in except blocks emits the
 # traceback to Cloud Logging stderr so real 5xx causes are no longer invisible.
@@ -299,6 +302,12 @@ except ImportError:  # public repo / CI without the private module
         CHAT_COMPLETION_PROMPT_TEMPLATE,
         CHAT_AGENT_SYSTEM_TEMPLATE,
     )
+# On its own: inside the tuple above, a prompts_private.py without this one name would swap EVERY
+# real prompt for a stub and break the whole AI.
+try:
+    from prompts_private import DESK_WIDGET_SYSTEM_PROMPT
+except ImportError:
+    from prompts_private_example import DESK_WIDGET_SYSTEM_PROMPT
 
 # Tri-state result for RevenueCat verification
 VERIFIED = "verified"
@@ -708,6 +717,16 @@ def get_credits_config() -> dict:
         "action_cost": get_remote_config_value("ai_action_cost", DEFAULT_AI_ACTION_COST),
         "premium_daily_credits_cap": get_remote_config_value("premium_daily_credits_cap", DEFAULT_PREMIUM_DAILY_CREDITS_CAP)
     }
+
+
+def get_ai_widget_edit_cost() -> int:
+    """Price of changing a desk widget with words: remote_config/current.ai_widget_edit_cost.
+
+    The one reader for both sides, get_credits_info (what the app shows) and desk_widget (what it
+    charges). A build has no key of its own: it costs ai_action_cost, like any AI action.
+    """
+    default = desk_widget_logic.DEFAULT_EDIT_COST
+    return desk_widget_logic.price(get_remote_config_value("ai_widget_edit_cost", default), default)
 
 
 def get_user_data(user_id: str) -> dict | None:
@@ -2501,6 +2520,7 @@ def get_credits_info(request: Request):
         "success": true,
         "config": {
             "action_cost": number,
+            "ai_widget_edit_cost": number,
             "premium_daily_credits_cap": number,
             "refill_time": "12:00 CET"
         },
@@ -2523,6 +2543,7 @@ def get_credits_info(request: Request):
     return create_success_response({
         "config": {
             "action_cost": config["action_cost"],
+            "ai_widget_edit_cost": get_ai_widget_edit_cost(),
             "premium_daily_credits_cap": config["premium_daily_credits_cap"],
             "refill_time": "12:00 CET"
         },
@@ -4959,6 +4980,220 @@ def voice_session(request: Request):
     except Exception:
         logger.exception("voice_session: %s failed for user=%s", action, user_id[:8])
         return create_error_response("Voice session step failed", 500)
+
+
+# ============================================================================
+# FUNCTION 8: Desk widget from words
+#
+# A thin shell over desk_widget_logic (validation, request lifecycle, answers) and
+# desk_widget_models (Gemini / Claude). Spec: docs/designs/ai-widget-2026-12-23/FEATURE_SPEC.md §6.
+# State lives in server-only collections (firestore.rules denies them to every client):
+#   ai_widget_requests/{user_id}__{request_id}   status, money held, stored answer; TTL on expires_at
+#   ai_widget_running/{user_id}                  the one running request of a wallet
+# Never log the wish, list names, task titles or widget titles.
+# ============================================================================
+
+def _desk_widget_now() -> float:
+    """Server clock (epoch seconds) of leases. A function so tests can drive time."""
+    return time.time()
+
+
+def _desk_widget_commit(user_id: str, request_id: str, planner) -> "desk_widget_logic.Plan":
+    """Read the state, let [planner] decide, write everything it decided, all in ONE transaction.
+
+    The status and the wallet live in the same commit: that, and not a dedup key, is what makes
+    one charge and at most one refund hold under repeats, takeovers and cancels.
+    """
+    requests = db.collection("ai_widget_requests")
+    user_ref = db.collection("users").document(user_id)
+    request_ref = requests.document(f"{user_id}__{request_id}")
+    lock_ref = db.collection("ai_widget_running").document(user_id)
+
+    @firestore.transactional
+    def txn(transaction):
+        # All reads MUST precede all writes inside a Firestore transaction.
+        user = user_ref.get(transaction=transaction)
+        own = request_ref.get(transaction=transaction)
+        lock = lock_ref.get(transaction=transaction)
+        lock_doc = lock.to_dict() if lock.exists else None
+        other_id = (lock_doc or {}).get("request_id")
+        other_ref = other = None
+        if other_id and other_id != request_id:
+            other_ref = requests.document(f"{user_id}__{other_id}")
+            other = other_ref.get(transaction=transaction)
+
+        state = desk_widget_logic.State(
+            user_exists=user.exists,
+            balance=(user.get("ai_credits") or 0) if user.exists else 0,
+            request=own.to_dict() if own.exists else None,
+            lock=lock_doc,
+            other=other.to_dict() if other is not None and other.exists else None,
+        )
+        plan = planner(state)
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        if state.user_exists and plan.balance != state.balance:
+            transaction.update(user_ref, {"ai_credits": plan.balance, "updated_at": now_iso})
+        if plan.request is not None:
+            transaction.set(request_ref, plan.request)
+        if plan.other is not None:
+            transaction.set(other_ref, plan.other)
+        if plan.lock is not None:
+            transaction.set(lock_ref, plan.lock)
+        for refund in plan.refunds:
+            transaction.set(db.collection("credits_refund_log").document(), {
+                "user_id": user_id,
+                "reason": refund.reason,
+                "amount": refund.amount,
+                "refunded_at": now_iso,
+            })
+        return plan
+
+    return txn(db.transaction())
+
+
+def _desk_widget_respond(answer: tuple[int, dict], plan: "desk_widget_logic.Plan | None" = None):
+    """Every answer says what the request holds and, once the wallet was read, the balance."""
+    status, body = answer
+    body = {"credits_charged": 0, **body}
+    if plan is not None:
+        body["ai_credits"] = plan.balance
+    return add_cors_headers(make_response(jsonify(body), status))
+
+
+def _desk_widget_model(user_id: str) -> str:
+    """The model of this function from server Remote Config; any failure means the default."""
+    value = None
+    try:
+        template = _get_rc_server_template()
+        if template is not None:
+            value = template.evaluate({"randomization_id": user_id}).get_string("ai_model_desk_widget")
+    except Exception as e:  # noqa: BLE001 — never let RC break the AI path
+        logger.warning("desk_widget: model param unreadable (%s), using the default", type(e).__name__)
+    return desk_widget_models.resolve_model(value)
+
+
+@functions_framework.http
+def desk_widget(request: Request):
+    """
+    Turn a wish in words into a widget recipe (closed lists only; the app counts and draws).
+
+    Request body:
+    {
+        "action": "build" | "edit" | "discard",
+        "user_id": "string",
+        "request_id": "uuid",              # stable across retries of the same tap
+        # build / edit:
+        "prompt": "string", "locale": "en", "today": "yyyy-MM-dd",
+        "recipe_version": 1, "objects": ["calendar", ...],
+        "lists": [{"id": "l1", "name", "open", "done", "dated"}, ...],
+        "dated_items": [{"id": "i1", "list": "l1", "title", "date"}, ...],
+        # edit only:
+        "recipe": {...}, "list"?: "l1", "new_list"?: "string"
+    }
+
+    200 {"success": true, "outcome": "widget" | "needs_date", "recipe", "list" | "new_list"?}
+    200 {"success": true, "outcome": "cannot", "reason"}                    credits returned
+    200 {"success": true, "refunded": bool}                                 to discard
+    400 invalid_request · 402 + reason (body of credit_error_response)
+    409 in_progress / busy + retry_after_ms · 410 discarded
+    500 internal            state unknown; repeat with the SAME request_id
+    502 model_failed / invalid_output + refunded · 503 disabled
+    Every answer carries credits_charged (what this request holds now) and, once the wallet was
+    read, ai_credits. A repeat with the same request_id never charges again.
+    """
+    entered = time.monotonic()
+    if request.method == "OPTIONS":
+        return cors_preflight_ok()
+
+    try:
+        body = request.get_json(silent=True) if request.method == "POST" else None
+        call = desk_widget_logic.parse_request(body)
+    except desk_widget_logic.InvalidRequest as e:
+        logger.warning("desk_widget: invalid request, field=%s", e.field)
+        return _desk_widget_respond(desk_widget_logic.refusal("invalid_request"))
+
+    lease_id = uuid.uuid4().hex
+    model_id = None
+    try:
+        if call.action == "discard":
+            plan = _desk_widget_commit(
+                call.user_id, call.request_id,
+                lambda state: desk_widget_logic.plan_discard(state, request=call, now=_desk_widget_now()),
+            )
+            _log_desk_widget(call, plan, entered)
+            return _desk_widget_respond(desk_widget_logic.discard_response(plan), plan)
+
+        enabled = desk_widget_logic.is_enabled(get_remote_config_value("ai_widget_enabled", True))
+        if DESK_WIDGET_SYSTEM_PROMPT.startswith("<redacted"):
+            # Deployed without prompts_private.py: refuse instead of charging for nonsense.
+            logger.error("desk_widget: the system prompt is a stub, answering disabled")
+            enabled = False
+        if call.action == "edit":
+            cost = get_ai_widget_edit_cost()
+        else:
+            cost = desk_widget_logic.price(get_credits_config()["action_cost"], DEFAULT_AI_ACTION_COST)
+        plan = _desk_widget_commit(
+            call.user_id, call.request_id,
+            lambda state: desk_widget_logic.plan_arrival(
+                state, request=call, cost=cost, lease_id=lease_id, now=_desk_widget_now(), enabled=enabled,
+            ),
+        )
+        run = None
+        if plan.kind in ("start", "takeover"):
+            try:
+                model_id = _desk_widget_model(call.user_id)
+                run = desk_widget_logic.run_model(
+                    call, DESK_WIDGET_SYSTEM_PROMPT,
+                    desk_widget_models.executor_for(model_id, gemini_client).generate,
+                    deadline=entered + desk_widget_logic.MODEL_DEADLINE_SECONDS, clock=time.monotonic,
+                )
+            except Exception as e:  # noqa: BLE001 — the credits are already taken, so always finish
+                # Type only: the message of an unexpected error may quote the request.
+                logger.error("desk_widget: model run crashed (%s)", type(e).__name__)
+                run = desk_widget_logic.ModelRun(None, desk_widget_logic.ERROR_MODEL_FAILED, ())
+            plan = _desk_widget_commit(
+                call.user_id, call.request_id,
+                lambda state: desk_widget_logic.plan_finish(
+                    state, lease_id=lease_id, run=run, model_id=model_id, now=_desk_widget_now(),
+                ),
+            )
+    except Exception as e:  # noqa: BLE001 — Firestore: nothing is claimed about the credits
+        logger.error("desk_widget: storage step failed action=%s user=%s (%s)",
+                     call.action, call.user_id[:8], type(e).__name__)
+        return _desk_widget_respond((500, {
+            "success": False, "error": "internal", "error_code": "internal", "credits_charged": None,
+        }))
+
+    _log_desk_widget(call, plan, entered, run, model_id)
+    held = (plan.current or {}).get("charged") or 0
+    if plan.kind in ("insufficient", "no_user"):
+        refused = credit_error_response(plan.kind)
+        return _desk_widget_respond((402, refused.get_json()), plan)
+    if plan.kind in ("busy", "disabled", "mismatch"):
+        status, refusal_body = desk_widget_logic.refusal(plan.kind)
+        return _desk_widget_respond((status, {**refusal_body, "credits_charged": held}), plan)
+    if plan.current is None:
+        # The document vanished during the run: only a manual delete can do this.
+        return _desk_widget_respond(desk_widget_logic.refusal("discarded"), plan)
+    return _desk_widget_respond(desk_widget_logic.stored_response(plan.current), plan)
+
+
+def _log_desk_widget(call, plan, entered: float, run=None, model_id: str | None = None) -> None:
+    """One line per request: codes and counts only (never the wish, names or titles)."""
+    doc = plan.current or {}
+    calls = run.calls if run is not None else ()
+    logger.info(
+        "desk_widget: action=%s plan=%s status=%s outcome=%s error=%s model=%s calls=%s violations=%s "
+        "repairs=%s tokens_in=%s tokens_out=%s charged=%s refunds=%s ms=%d user=%s",
+        call.action, plan.kind, doc.get("status"), (doc.get("result") or {}).get("outcome"),
+        doc.get("error"), model_id, [c.status for c in calls], [v for c in calls for v in c.violations],
+        [r for c in calls for r in c.repairs], sum(c.input_tokens or 0 for c in calls),
+        sum(c.output_tokens or 0 for c in calls), doc.get("charged"),
+        [(r.reason, r.amount) for r in plan.refunds], (time.monotonic() - entered) * 1000, call.user_id[:8],
+    )
+    if doc.get("refund_missed"):
+        logger.error("desk_widget: no user document, refund NOT applied user=%s", call.user_id[:8])
 
 
 # ============================================================================
