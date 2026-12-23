@@ -9,11 +9,13 @@ import itertools
 import json
 import logging
 import os
+import subprocess
 import sys
 from unittest.mock import MagicMock
 
 import pytest
 from flask import Flask
+from google.api_core import exceptions as google_exceptions
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -377,6 +379,116 @@ def test_a_storage_failure_claims_nothing_and_the_same_id_recovers(main, model, 
     assert (status, body["credits_charged"], balance(main)) == (200, BUILD_COST, 77)
 
 
+class Contention:
+    """Makes the next [left] transactions fail on their last read. Pauses are recorded, not slept."""
+
+    def __init__(self):
+        self.left, self.error, self.failed = 0, google_exceptions.Aborted("contention"), 0
+        self.pauses, self.meanwhile = [], lambda: None
+
+    def sleep(self, seconds):
+        self.pauses.append(seconds)
+        step, self.meanwhile = self.meanwhile, lambda: None
+        step()
+
+    def start(self, times, result=None):
+        self.left = times
+        return result
+
+
+@pytest.fixture
+def contention(main, monkeypatch):
+    state, read = Contention(), _DocRef.get
+
+    def get(ref, transaction=None):
+        if transaction is not None and ref.key.startswith("ai_widget_running/") and state.left > 0:
+            state.left -= 1
+            state.failed += 1
+            raise state.error
+        return read(ref, transaction)
+
+    monkeypatch.setattr(_DocRef, "get", get)
+    monkeypatch.setattr(main.time, "sleep", state.sleep)
+    return state
+
+
+@pytest.mark.parametrize("step", ["arrival", "finish"])
+def test_contention_is_retried_and_charges_once(main, model, contention, step):
+    if step == "arrival":
+        contention.start(2)
+    else:
+        model.script = [lambda: contention.start(2, answer())]
+    status, body = call(main)
+    assert (status, body.get("outcome"), body["credits_charged"]) == (200, "widget", BUILD_COST)
+    assert (contention.failed, len(contention.pauses), len(model.calls)) == (2, 2, 1)
+    assert (balance(main), refund_log(main)) == (77, [])
+    assert main.db.store["ai_widget_running/u1"]["request_id"] is None
+
+
+def test_contention_while_refunding_refunds_once(main, model, contention):
+    model.script = [models.ModelError("timeout"), lambda: contention.start(2, models.ModelError("timeout"))]
+    status, body = call(main)
+    assert (status, body["error"], body.get("refunded")) == (502, "model_failed", True)
+    assert (balance(main), [entry["amount"] for entry in refund_log(main)]) == (START_BALANCE, [BUILD_COST])
+
+
+def test_a_retry_decides_on_the_state_it_finds(main, model, contention):
+    # A cancel lands between two attempts to store the ready answer: it was first, so it wins.
+    contention.meanwhile = lambda: call(main, "discard")
+    model.script = [lambda: contention.start(1, answer())]
+    status, body = call(main)
+    assert (status, body["error"], body["credits_charged"]) == (410, "discarded", 0)
+    assert (balance(main), len(refund_log(main))) == (START_BALANCE, 1)
+
+    # The credits are spent elsewhere between two attempts to start.
+    contention.meanwhile = lambda: main.db.store["users/u1"].update(ai_credits=1)
+    contention.start(1)
+    assert call(main, request_id="request-2")[0] == 402
+    assert (balance(main), len(model.calls)) == (1, 1)
+
+
+def test_endless_contention_before_the_charge_gives_up(main, model, contention):
+    contention.start(10**6)
+    status, body = call(main)
+    assert (status, body["error"], body["credits_charged"], "ai_credits" in body) == (500, "internal", None, False)
+    assert (balance(main), model.calls) == (START_BALANCE, [])
+    assert 2 <= contention.failed <= 6
+    assert all(pause > 0 for pause in contention.pauses) and sum(contention.pauses) <= logic.COMMIT_RETRY_SECONDS
+
+
+def test_endless_contention_after_the_model_keeps_one_charge(main, model, contention):
+    model.script = [lambda: contention.start(10**6, answer()), answer()]
+    status, body = call(main)
+    assert (status, body["credits_charged"], balance(main)) == (500, None, 77)
+    contention.start(0)
+    main.clock[0] += logic.LEASE_SECONDS + 1
+    status, body = call(main)
+    assert (status, body["credits_charged"], balance(main), refund_log(main)) == (200, BUILD_COST, 77, [])
+
+
+def test_slow_aborts_stop_at_the_time_limit(main, model, contention, monkeypatch):
+    seconds, read = [0.0], _DocRef.get
+
+    def slow(ref, transaction=None):
+        if transaction is not None:
+            seconds[0] += 0.5  # three reads: every attempt takes 1.5 s
+        return read(ref, transaction)
+
+    monkeypatch.setattr(_DocRef, "get", slow)
+    monkeypatch.setattr(main.time, "monotonic", lambda: seconds[0])
+    contention.start(10**6)
+    assert call(main)[0] == 500
+    assert contention.failed == 2
+
+
+@pytest.mark.parametrize("error", [google_exceptions.ServiceUnavailable("down"), ValueError("exhausted")])
+def test_only_contention_is_retried(main, model, contention, error):
+    contention.error = error
+    contention.start(1)
+    assert call(main)[0] == 500
+    assert (contention.failed, contention.pauses, model.calls) == (1, [], [])
+
+
 @pytest.mark.parametrize("served,expected", [
     ("claude-haiku-5-5", "claude-haiku-5-5"), ("", "gemini-3.5-flash-lite"),
     ("gemini-3.5-flash", "gemini-3.5-flash-lite"),  # allowed in the chat, not here
@@ -389,7 +501,7 @@ def test_the_model_comes_from_its_own_parameter(main, model, monkeypatch, served
     assert "claude-haiku-5-5" not in main.MODEL_OVERRIDE_ALLOWLIST
 
 
-def test_logs_and_documents_hold_no_text_of_the_person(main, model, caplog):
+def test_logs_and_documents_hold_no_text_of_the_person(main, model, caplog, capsys):
     caplog.set_level(logging.DEBUG)
     model.script = [f"{WISH} {LIST_NAME}", RuntimeError(f"bad request: {WISH} {TASK}")]
     call(main)
@@ -398,6 +510,7 @@ def test_logs_and_documents_hold_no_text_of_the_person(main, model, caplog):
     call(main, request_id="request-3", raw={"action": "build", "user_id": "u1", "request_id": "request-3", "prompt": [WISH]})
     call(main, "discard", "request-2")
     logged = "\n".join(record.getMessage() + str(record.exc_info or "") for record in caplog.records)
+    logged += "".join(capsys.readouterr())  # the usage line is printed
     assert "violations=['not_json:answer']" in logged
     stored = json.dumps(main.db.store, default=str)
     for text in (WISH, LIST_NAME, TASK):
@@ -405,9 +518,71 @@ def test_logs_and_documents_hold_no_text_of_the_person(main, model, caplog):
     assert TITLE not in logged
 
 
+# Runs in its own process: caplog and pytest's capture install handlers of their own, which is how
+# a usage line that never left the process once passed every test here.
+_SERVE = """
+import sys
+from unittest.mock import MagicMock
+import firebase_admin
+from firebase_admin import firestore
+import functions_framework
+from test_desk_widget_handler import BUILD_COST, LIST_NAME, TASK, WISH, FakeDb, FakeModel, answer, logic
+
+firebase_admin._apps["[DEFAULT]"] = MagicMock()
+firestore.client = lambda: MagicMock()
+firestore.transactional = lambda f: f
+client = functions_framework.create_app("desk_widget", "main.py", "http").test_client()
+main = sys.modules["main"]
+main.db = FakeDb()
+main.db.store["users/u1"] = {"ai_credits": 100}
+main.db.store["remote_config/current"] = {"ai_action_cost": BUILD_COST}
+main._get_rc_server_template = lambda: None
+main.DESK_WIDGET_SYSTEM_PROMPT = "test instructions"
+main.desk_widget_models.executor_for = lambda model_id, gemini: FakeModel(answer())
+body = {
+    "action": "build", "user_id": "u1", "request_id": "request-1", "prompt": WISH, "today": "2026-12-23",
+    "recipe_version": 1, "objects": list(logic.OBJECTS), "lists": [{"id": "l1", "name": LIST_NAME}],
+    "dated_items": [{"id": "i1", "list": "l1", "title": TASK, "date": "2026-12-26"}],
+}
+assert client.post("/", json=body).status_code == 200
+assert client.post("/", json={**body, "prompt": ""}).status_code == 400  # logs a WARNING
+main.db = None
+assert client.post("/", json=body).status_code == 500  # logs an ERROR
+main.logger.info("info line of another function")
+"""
+
+
+@pytest.mark.parametrize("execution_ids", ["true", None])  # "true" is what a gen2 deploy sets
+def test_the_usage_line_leaves_the_process_exactly_once(execution_ids):
+    env = {key: value for key, value in os.environ.items() if key not in ("LOG_EXECUTION_ID", "ENTRY_POINT")}
+    env.update(PYTHONPATH=os.path.join(ROOT, "tests"), PYTHONIOENCODING="utf-8",
+               GEMINI_API_KEY="fake-key", REVENUECAT_API_KEY="sk_fake_key")
+    if execution_ids:
+        env["LOG_EXECUTION_ID"] = execution_ids
+    done = subprocess.run([sys.executable, "-c", _SERVE], cwd=ROOT, env=env, capture_output=True,
+                          encoding="utf-8", timeout=120)
+    output = done.stdout + done.stderr
+    assert done.returncode == 0, output
+
+    usage = [line for line in output.splitlines() if "desk_widget: action=" in line]
+    assert len(usage) == 1, output
+    entry = json.loads(usage[0])
+    assert entry["severity"] == "INFO"
+    for part in ("model=gemini-3.5-flash-lite", "tokens_in=900", "tokens_out=80", f"charged={BUILD_COST}"):
+        assert part in entry["message"]
+    assert ("execution_id" in entry.get("logging.googleapis.com/labels", {})) is bool(execution_ids)
+
+    assert output.count("desk_widget: invalid request, field=prompt") == 1
+    assert output.count("desk_widget: storage step failed") == 1
+    if execution_ids:
+        assert "info line of another function" not in output  # the shared logger stays as quiet as it was
+    for text in (WISH, LIST_NAME, TASK, TITLE):
+        assert text not in output
+
+
 def test_the_deploy_timeout_fits_the_model_budget():
     with open(os.path.join(ROOT, "deploy.sh"), encoding="utf-8") as f:
         block = f.read().split("--entry-point=desk_widget ")[1].split("echo")[0]
     timeout = int(block.split("--timeout=")[1].split("s")[0])
-    assert logic.MODEL_DEADLINE_SECONDS < timeout < logic.LEASE_SECONDS
+    assert logic.MODEL_DEADLINE_SECONDS + logic.COMMIT_RETRY_SECONDS < timeout < logic.LEASE_SECONDS
     assert logic.MAX_MODEL_CALLS * logic.MODEL_CALL_TIMEOUT_SECONDS < logic.MODEL_DEADLINE_SECONDS

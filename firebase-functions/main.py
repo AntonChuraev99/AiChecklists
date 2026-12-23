@@ -22,6 +22,7 @@ import dataclasses
 import json
 import logging
 import os
+import random
 import re
 import threading
 import time
@@ -33,6 +34,7 @@ import firebase_admin
 from firebase_admin import auth as firebase_auth, credentials, firestore, messaging, remote_config
 from flask import Request, jsonify, make_response
 from google import genai
+from google.api_core import exceptions as google_exceptions
 from google.genai import errors as genai_errors
 from google.genai import types
 # Firestore query filters MUST be built with FieldFilter, never positionally:
@@ -5003,6 +5005,11 @@ def _desk_widget_commit(user_id: str, request_id: str, planner) -> "desk_widget_
 
     The status and the wallet live in the same commit: that, and not a dedup key, is what makes
     one charge and at most one refund hold under repeats, takeovers and cancels.
+
+    Contention is retried here: the Firestore client repeats a transaction only when its COMMIT is
+    aborted, an Aborted on a read goes straight to the caller. An aborted transaction wrote
+    nothing, and every attempt reads the state and plans again, so a retry cannot charge or refund
+    twice.
     """
     requests = db.collection("ai_widget_requests")
     user_ref = db.collection("users").document(user_id)
@@ -5049,6 +5056,15 @@ def _desk_widget_commit(user_id: str, request_id: str, planner) -> "desk_widget_
             })
         return plan
 
+    started = time.monotonic()
+    for pause in desk_widget_logic.COMMIT_RETRY_PAUSES:
+        try:
+            return txn(db.transaction())
+        except google_exceptions.Aborted:
+            pause *= random.uniform(0.5, 1.5)
+            if time.monotonic() - started + pause > desk_widget_logic.COMMIT_RETRY_SECONDS:
+                raise
+            time.sleep(pause)
     return txn(db.transaction())
 
 
@@ -5181,18 +5197,26 @@ def desk_widget(request: Request):
 
 
 def _log_desk_widget(call, plan, entered: float, run=None, model_id: str | None = None) -> None:
-    """One line per request: codes and counts only (never the wish, names or titles)."""
+    """One line per request: codes and counts only (never the wish, names or titles).
+
+    Printed, not logger.info: a gen2 deploy sets LOG_EXECUTION_ID, and functions-framework then sets
+    the root logger to WARNING, so INFO of the "gisti" logger is dropped. Raising that level would
+    switch on the INFO lines of every other function. Cloud Logging reads `severity` and `message`
+    from a JSON line on stdout.
+    """
     doc = plan.current or {}
     calls = run.calls if run is not None else ()
-    logger.info(
+    message = (
         "desk_widget: action=%s plan=%s status=%s outcome=%s error=%s model=%s calls=%s violations=%s "
-        "repairs=%s tokens_in=%s tokens_out=%s charged=%s refunds=%s ms=%d user=%s",
+        "repairs=%s tokens_in=%s tokens_out=%s charged=%s refunds=%s ms=%d user=%s"
+    ) % (
         call.action, plan.kind, doc.get("status"), (doc.get("result") or {}).get("outcome"),
         doc.get("error"), model_id, [c.status for c in calls], [v for c in calls for v in c.violations],
         [r for c in calls for r in c.repairs], sum(c.input_tokens or 0 for c in calls),
         sum(c.output_tokens or 0 for c in calls), doc.get("charged"),
         [(r.reason, r.amount) for r in plan.refunds], (time.monotonic() - entered) * 1000, call.user_id[:8],
     )
+    print(json.dumps({"severity": "INFO", "message": message}), flush=True)
     if doc.get("refund_missed"):
         logger.error("desk_widget: no user document, refund NOT applied user=%s", call.user_id[:8])
 

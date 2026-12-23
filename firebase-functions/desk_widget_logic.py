@@ -88,6 +88,11 @@ LEASE_SECONDS = 90
 MAX_TAKEOVERS = 2  # the third one refunds and fails
 RETENTION = timedelta(days=7)
 RETRY_AFTER_MS = 2500
+# Pauses between attempts of one transaction under contention, each spread by +-50%. No attempt
+# starts later than COMMIT_RETRY_SECONDS after the first: storing the answer comes after
+# MODEL_DEADLINE_SECONDS and still has to fit the 60 s function timeout.
+COMMIT_RETRY_PAUSES = (0.1, 0.2, 0.4, 0.8)
+COMMIT_RETRY_SECONDS = 3.0
 
 STATUS_RUNNING = "running"
 STATUS_DONE = "done"
