@@ -28,7 +28,7 @@ Sources of truth:
 
 - **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
 - **The two questions about reminders are closed** (iteration 44): a reminder from the chat rings, and Today shows the task of the Next reminder tile.
-- **The owner's Pixel 9 holds the build of `9b52d642`** (installed 2026-12-22 with the owner's OK, data kept, the process started without a crash). It lacks iteration 44; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
+- **The owner's Pixel 9 holds the build of `0011830d`** (installed 2026-12-23 with the owner's OK, data kept), iteration 44 included; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
 - **Not checked:** a reminder set by a phrase in the AI chat and its permission dialog (tests only), a repeat after a real reboot, the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
 - **Waits for the owner:** the Inbox header and the questions of 2026-12-10.
 
