@@ -1,9 +1,16 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,15 +24,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,10 +47,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -51,6 +65,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonTex
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonTonal
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDeskShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackedTile
@@ -62,6 +77,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.deskPreviewRenderSize
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 /**
  * One preset card of the gallery (§3.9). The catalog itself is not in the contract yet — the host
@@ -81,6 +97,8 @@ data class DeskPresetUi(
 /**
  * Gallery body — "Add a widget": every widget as the live tile itself, two abreast. A tap opens one under
  * its row: what it does, how it looks at each size, and the screen's one filled "Add". Presets follow.
+ *
+ * What opened scrolls itself into view, so [modifier] must bring the vertical scroll.
  *
  * @param selectedKind the opened widget; null = just the grid.
  * @param previewContent the desk's own tile of a kind; without a ready one the sample is shown.
@@ -103,38 +121,72 @@ internal fun DeskGalleryContent(
     visible: List<DeskPlacement> = emptyList(),
 ) {
     val samples = rememberDeskSamples(env.timeZone, env.rememberToday())
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Text(
-            stringResource(Res.string.desk_gallery_title),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-        )
-        Text(
-            stringResource(Res.string.desk_gallery_sub),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 16.dp),
-        )
-        val sampleOf = { kind: DeskTileKind ->
-            val own = previewContent(kind) as? DeskTileContent.Ready
-            if (own != null) own to env else samples.content(kind) to samples.env
-        }
-        galleryRows(kinds).forEach { row ->
-            Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(DeskGutter)) {
-                row.forEach { kind ->
-                    val (content, tileEnv) = sampleOf(kind)
-                    GallerySample(kind, content, tileEnv, selected = kind == selectedKind, { onSelectKind(kind) }, Modifier.weight(1f))
+    // Around the Column: the scroll that reads the spec is in its modifier.
+    RevealSpec {
+        Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(Res.string.desk_gallery_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            )
+            Text(
+                stringResource(Res.string.desk_gallery_sub),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 16.dp),
+            )
+            val sampleOf = { kind: DeskTileKind ->
+                val own = previewContent(kind) as? DeskTileContent.Ready
+                if (own != null) own to env else samples.content(kind) to samples.env
+            }
+            galleryRows(kinds).forEach { row ->
+                Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(DeskGutter)) {
+                    row.forEach { kind ->
+                        val (content, tileEnv) = sampleOf(kind)
+                        GallerySample(kind, content, tileEnv, selected = kind == selectedKind, { onSelectKind(kind) }, Modifier.weight(1f))
+                    }
+                    if (row.size == 1 && gallerySize(row.first()).cols == 2) Spacer(Modifier.weight(1f))
                 }
-                if (row.size == 1 && gallerySize(row.first()).cols == 2) Spacer(Modifier.weight(1f))
+                if (selectedKind != null && selectedKind in row) {
+                    val (content, tileEnv) = sampleOf(selectedKind)
+                    GalleryDetails(selectedKind, selectedSize, content, tileEnv, visible, onSelectSize, onAdd)
+                }
             }
-            if (selectedKind != null && selectedKind in row) {
-                val (content, tileEnv) = sampleOf(selectedKind)
-                GalleryDetails(selectedKind, selectedSize, content, tileEnv, visible, onSelectSize, onAdd)
-            }
+            if (presets.isNotEmpty()) GalleryPresets(presets, samples, onPreset, onSeeAllPresets)
+            Spacer(Modifier.height(24.dp))
         }
-        if (presets.isNotEmpty()) GalleryPresets(presets, samples, onPreset, onSeeAllPresets)
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RevealSpec(content: @Composable () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(reduced) { GalleryRevealSpec(reduced) }, content = content)
+}
+
+/**
+ * How far the sheet scrolls for the widget that opened: not at all when it is whole on the screen, else to its nearer
+ * edge. One taller than the screen shows its foot, where "Add" is, and as much above it as there is room for.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class GalleryRevealSpec(reducedMotion: Boolean) : BringIntoViewSpec {
+    // Deprecated, but still what the scroll runs on, and the only way to have it without motion.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: AnimationSpec<Float> = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow)
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = galleryReveal(offset, size, containerSize)
+}
+
+/** See [GalleryRevealSpec]; [offset] is the top of a block of [size] in a viewport of [container]. */
+internal fun galleryReveal(offset: Float, size: Float, container: Float): Float {
+    val below = offset + size - container
+    return when {
+        size > container -> below
+        offset >= 0f && below <= 0f -> 0f
+        abs(offset) < abs(below) -> offset
+        else -> below
     }
 }
 
@@ -223,16 +275,32 @@ private fun GalleryDetails(
 ) {
     val density = DeskDensity.of(LocalDensity.current.fontScale)
     val shape = AppDeskShapes.Tile
+    val reveal = remember { BringIntoViewRequester() }
+    LaunchedEffect(kind, size) {
+        // By the next frame this block and the one that closed above it are laid out.
+        withFrameNanos {}
+        reveal.bringIntoView()
+    }
     Column(
         Modifier
+            .bringIntoViewRequester(reveal)
             .padding(bottom = 20.dp)
+            .testTag("desk_gallery_details")
             .fillMaxWidth()
             .clip(shape)
             .background(AppSurface.card())
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .padding(16.dp),
     ) {
-        Text(kind.label(), style = MaterialTheme.typography.titleMedium)
+        Text(
+            kind.label(),
+            style = MaterialTheme.typography.titleMedium,
+            // The tap that opened this was on the sample: a screen reader hears what appeared.
+            modifier = Modifier.semantics {
+                heading()
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
         Text(stringResource(kind.galleryDescriptionRes()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         // The size chip stays what the user picked; the preview is what the desk will draw — a Small

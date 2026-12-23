@@ -61,6 +61,8 @@ internal fun QuickCaptureTile() {
     // Squeezed under two columns by two lines the names do not fit on the things.
     val squeezed = narrow && !stacked && things.any { !frame.fits(it.name, MIN_READABLE_SP, (frame.widthDp - 16f) * 0.48f - 13f) }
 
+    val print = if (stacked && frame.height == DeskWidgetHeight.Tall) frame.capturePrint(title, link) else null
+
     when {
         // Too low for the things themselves: three round buttons with their icons.
         frame.height == DeskWidgetHeight.Line || (narrow && low) || squeezed ->
@@ -89,22 +91,44 @@ internal fun QuickCaptureTile() {
                 }
             }
 
+        // Two rows, and wide enough for a snapshot beside the other two: the app's own square tile.
+        print != null -> Field(colors, openApp(), horizontal = 8.dp, top = 8.dp, centered = true) {
+            val w = frame.widthDp - 16f
+            Label(title, print.titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp), maxLines = print.titleLines)
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Snapshot(photo, frame, print.width, print.height)
+                Spacer(GlanceModifier.defaultWeight())
+                Column {
+                    val side = w - 6f - print.width
+                    val each = (maxOf(print.height, minOf(print.room, LINK_MIN_DP * 2 + 6f)) - 6f) / 2
+                    Sheet(pdf, frame, side, each)
+                    Spacer(GlanceModifier.height(6.dp))
+                    ChainLink(link, frame, each, side)
+                }
+            }
+        }
+
         narrow || stacked -> Field(colors, openApp(), horizontal = 8.dp, top = 8.dp, centered = true) {
-            val oneLineSp = frame.fitSp(title, frame.widthDp - 26f, if (narrow) 12.5f else 14f)
+            // By two rows a second line of the title would leave the snapshot a strip.
+            val said = if (stacked && frame.height == DeskWidgetHeight.Tall) oneLine(frame.widthDp - 26f) else title
+            val oneLineSp = frame.fitSp(said, frame.widthDp - 26f, if (narrow) 12.5f else 14f)
             val titleSp = oneLineSp ?: MIN_READABLE_SP
             val titleLines = if (oneLineSp == null) 2 else 1
-            Label(title, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp), maxLines = titleLines)
+            Label(said, titleSp, colors.soft, GlanceModifier.fillMaxWidth().padding(start = 5.dp, bottom = 5.dp), maxLines = titleLines)
             val h = frame.heightDp - 21f - frame.line(titleSp) * titleLines
             val w = frame.widthDp - 16f
             val side = w * 0.48f - 3f
             if (stacked) {
                 // The snapshot across, the sheet and the link under it.
-                val top = (h - 6f) * 0.5f
+                val even = (h - 6f) * 0.5f
+                // Two rows are too low for even halves: the snapshot gets what the two under it can spare.
+                val top = if (frame.height == DeskWidgetHeight.Tall) maxOf(even, minOf(h - 6f - LINK_MIN_DP, (w - PRINT_SIDES_DP) / PRINT_WIDE + PRINT_EDGE_DP + frame.stripDp())) else even
                 val foot = h - 6f - top
                 // They share the width evenly, unless the link's name needs more; the link is round while its half is nearly a square.
                 val half = (w - 6f) / 2
                 val linkHeight = minOf(foot, half)
-                val linkWidth = if (half < linkHeight * 1.25f) maxOf(linkHeight, frame.linkDp(link)) else half
+                // The name may take from its own margins, not from the sheet's last bit of width.
+                val linkWidth = if (half < linkHeight * 1.25f) maxOf(linkHeight, minOf(frame.linkDp(link), w - 6f - SHEET_MIN_DP)) else half
                 val sheet = minOf(half, w - 6f - linkWidth)
                 // Of their own width, not the cell's: a cell wider than what this is composed for would stretch the pictures.
                 Column(modifier = GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -181,6 +205,34 @@ internal fun QuickCaptureTile() {
     }
 }
 
+/** A snapshot of a photo's proportions beside the sheet and the link, under the title; [room] is the height they have. */
+private class CapturePrint(val titleSp: Float, val titleLines: Int, val room: Float, val width: Float, val height: Float)
+
+/** `null` where that snapshot would be a stamp, or would leave much of the height empty: it lies across there. */
+private fun DeskWidgetFrame.capturePrint(title: String, link: CaptureThing): CapturePrint? {
+    val w = widthDp - 16f
+    val width = minOf((w - 6f) * 0.545f, w - 6f - linkDp(link))
+    if (width < PRINT_MIN_DP) return null
+    val oneLineSp = fitSp(title, w - 10f, 14f)
+    val titleSp = oneLineSp ?: MIN_READABLE_SP
+    val titleLines = if (oneLineSp == null) 2 else 1
+    val room = heightDp - 21f - line(titleSp) * titleLines
+    val height = minOf(room, (width - PRINT_SIDES_DP) * PRINT_MAX_RATIO + PRINT_EDGE_DP + stripDp())
+    return CapturePrint(titleSp, titleLines, room, width, height).takeIf { room - height <= PRINT_SPARE_DP }
+}
+
+/** The narrowest snapshot that is still a picture. */
+private const val PRINT_MIN_DP = 60f
+
+/** The paper beside the picture, both sides, and over it. */
+private const val PRINT_SIDES_DP = 12f
+private const val PRINT_EDGE_DP = 6f
+
+/** A print is at most 2:3 upright, and about 5:3 across. */
+private const val PRINT_MAX_RATIO = 1.5f
+private const val PRINT_WIDE = 1.7f
+private const val PRINT_SPARE_DP = 32f
+
 /** A sheet or a snapshot is never a sliver: at most this much taller than wide. */
 private const val THING_MAX_RATIO = 1.3f
 
@@ -189,6 +241,9 @@ private const val CAPTURE_TITLE_DP = 72f
 
 /** The smallest thing to tap. */
 private const val LINK_MIN_DP = 48f
+
+/** The narrowest sheet that is still easy to tap. */
+private const val SHEET_MIN_DP = 40f
 
 @Composable
 private fun ThingLabel(frame: DeskWidgetFrame, thing: CaptureThing, widthDp: Float) =

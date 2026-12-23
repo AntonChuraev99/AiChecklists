@@ -26,6 +26,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.time.Instant
@@ -607,24 +608,45 @@ fun DrawScope.drawDeskSnapshot(labelHeight: Dp = 34.dp) {
     val picture = Path().apply {
         addRoundRect(RoundRect(frame, frame, size.width - frame, h, CornerRadius(6f * u)))
     }
+    val view = deskPhotoView(Rect(frame, frame, size.width - frame, h))
     clipPath(picture) {
-        val w = size.width
-        drawRect(AppTilePalette.PhotoSky, size = Size(w, h))
-        drawCircle(AppTilePalette.Sun, min(w, h) * 0.13f, Offset(w * 0.7f, h * 0.36f))
+        drawRect(AppTilePalette.PhotoSky, size = Size(size.width, h))
+        drawCircle(AppTilePalette.Sun, PhotoSunRadius * view.scale, view.at(PhotoSun))
         drawPath(
             Path().apply {
-                moveTo(0f, h * 0.8f)
-                lineTo(w * 0.34f, h * 0.42f)
-                lineTo(w * 0.62f, h * 0.78f)
-                lineTo(w * 0.78f, h * 0.62f)
-                lineTo(w, h * 0.86f)
-                lineTo(w, h)
-                lineTo(0f, h)
+                moveTo(view.at(PhotoHills.first()).x, h)
+                PhotoHills.forEach { view.at(it).let { p -> lineTo(p.x, p.y) } }
+                lineTo(view.at(PhotoHills.last()).x, h)
                 close()
             },
             AppTilePalette.PhotoHills,
         )
     }
+}
+
+// The landscape is one scene, 1 high and [PhotoSceneWidth] wide: two peaks and the sun in its middle, lower hills
+// to both sides, which only a wide picture shows.
+private const val PhotoSceneWidth = 2.4f
+private const val PhotoSunRadius = 0.13f
+private val PhotoSun = Offset(1.33f, 0.36f)
+private val PhotoHills = listOf(
+    Offset(0f, 0.84f), Offset(0.32f, 0.6f), Offset(0.6f, 0.8f), Offset(1.01f, 0.42f), Offset(1.34f, 0.78f),
+    Offset(1.54f, 0.62f), Offset(1.8f, 0.86f), Offset(2.12f, 0.64f), Offset(2.4f, 0.82f),
+)
+
+/** Where the scene lies in a picture: one [scale] for both axes, so no shape in it is ever stretched. */
+internal class DeskPhotoView(val scale: Float, private val left: Float, private val top: Float) {
+    fun at(point: Offset): Offset = Offset(left + point.x * scale, top + point.y * scale)
+}
+
+/** The scene fills [picture] and is cut evenly where it is larger, as `ContentScale.Crop` does. */
+internal fun deskPhotoView(picture: Rect): DeskPhotoView {
+    val scale = max(picture.width / PhotoSceneWidth, picture.height)
+    return DeskPhotoView(
+        scale,
+        left = picture.left + (picture.width - PhotoSceneWidth * scale) / 2,
+        top = picture.top + (picture.height - scale) / 2,
+    )
 }
 
 /** A sheet of paper with a folded corner and two lines of text; the caller writes its name at the foot. */
