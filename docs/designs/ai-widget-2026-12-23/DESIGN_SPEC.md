@@ -1,7 +1,7 @@
 # DESIGN_SPEC: your own widget, built with AI
 
 **Date:** 2026-12-23
-**Status:** the entry is chosen (owner, 2026-12-23): E1 and E3 together, §2. Still open: §15.
+**Status:** the entry is chosen (owner, 2026-12-23): E1 and E3 together, §2. §15 is answered too.
 **Replaces:** `home-desk-2026-11-27/DESIGN_SPEC.md` §4 (AI widget shell) and the "Build with AI" row of §5.3. Those were written before R6.
 **Follows:** `home-desk-2026-11-27/R6-colour-tiles-proposal-2026-12-21.md` (one ground, one phrase, one object that carries data, one cream sheet), `home-header-2026-12-23/DESIGN_SPEC.md` (variant A of the switch).
 **Behaviour contract:** `FEATURE_SPEC.md` in this folder, by the feature owner. Names there: `countdown · done · progress · left · active_days`. Where the two differ in behaviour, that file wins.
@@ -35,7 +35,7 @@ The model never draws. It picks from closed sets (§4). Everything visible is dr
 - Hidden in Edit Home and while a build, a question, a failure or a draft is on the desk, and when own widgets are not available (`aiWidgetAvailable`).
 - **The plate is taller now.** The snackbar, the pin offer, the hint and the bottom padding of the desk take the plate's measured height, not a constant. The prototype covered the row with "Widget added" before this rule.
 
-**Place on the desk (E1).** As below, with a picture instead of the shapes, height of the cell minus 16dp. Recommended: three finished widgets as a fan with a green plus. Two other pictures wait for the owner's word: a pencil that draws a widget, a wand with a plant.
+**Place on the desk (E1).** As below, with a picture instead of the shapes, height of the cell minus 16dp. The picture, chosen by the owner: three finished widgets as a fan with a green plus.
 
 **Pictures** were made with an image generator and are flat: a few solid shapes from the tile palette. Ship them as vectors redrawn from those pictures, not as bitmaps: they stay sharp at every size and have no background to cut out. No words in them.
 
@@ -360,8 +360,8 @@ Found on the frames and fixed: three buttons wrapped on the failure tile (now tw
 
 ## 15. Decisions for the owner
 
-1. ~~Entry~~: answered, E1 and E3 (§2). Open: the picture for the place on the desk. Recommended: the fan with a plus.
-2. Discard returns the 20 credits of a build that was not kept. Recommended: always. Settled earlier and drawn that way: a words edit costs 3 before and after "Keep"; ground, object and size are free.
+1. ~~Entry~~: answered, E1 and E3 (§2), the fan with a plus on the desk.
+2. Discard returns the 20 credits of a build that was not kept. **Answered on 2026-12-23: yes, always.** Settled earlier and drawn that way: a words edit costs 3 before and after "Keep"; ground, object and size are free.
 
 ## 16. Screenshot matrix for the build
 
