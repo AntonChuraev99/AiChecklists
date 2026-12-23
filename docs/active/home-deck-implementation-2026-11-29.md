@@ -29,7 +29,7 @@ Sources of truth:
 - **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
 - **The two questions about reminders are closed** (iteration 44): a reminder from the chat rings, and Today shows the task of the Next reminder tile.
 - **The owner's Pixel 9 holds the build of `0011830d`** (installed 2026-12-23 with the owner's OK, data kept), iteration 44 included; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
-- **Not checked:** a reminder set by a phrase in the AI chat and its permission dialog (tests only), a repeat after a real reboot, the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
+- **Not checked:** a repeat after a real reboot, the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
 - **Waits for the owner:** the Inbox header and the questions of 2026-12-10.
 
 ## Где остановились — 2026-12-21
@@ -751,6 +751,7 @@ The owner's words: fix the chat alarm, and decide about Today ourselves.
 - **The start and the ring of the same repeat can run at once.** Both take `repeatsLock`; the start leaves a repeat alone while the system still holds its alarm; the receiver ignores a second ring. The two race tests are green, but they were never seen red: before the fix they failed on the test set-up.
 - **`DeskWidgetResizeTest` failed once under load**: it waited 30 ms for Glance. It now waits for Glance itself, through a hidden method, so a Glance update can break it with a clear error.
 - **Emulator check, 2026-12-23** (Android 16, real clock): a daily repeat rings once with the process killed and moves to tomorrow; it survives a force-stop and the loss of the exact alarm permission across its time; a new time replaces the old alarm; Today and Next reminder show the same task at font scale 1.0 and 1.3, the counts add up. After the permission was taken away one late notification came, after the force-stop none. A missed occurrence counts too, so "after N times" probably loses one (not checked).
+- **Check on the owner's Pixel 9, 2026-12-23** (the owner asked for it): a phrase in the AI chat set the reminder, the app asked for the notification permission, and with the process killed one notification came 2 s after the time. Turning on exact alarms made the waiting alarm exact at once. Found: the notification stays after its task is deleted. Older than this branch, in the backlog file above.
 - **Before the release:** `RECURRING_RECOVERED` and `RECURRING_ENDED` can now come from any start of the process. Mark them Inactive in Amplitude, as the other background events.
 
 ## Выводы
