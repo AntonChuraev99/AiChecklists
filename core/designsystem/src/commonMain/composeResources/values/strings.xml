@@ -1879,11 +1879,8 @@
     <!-- A week or more out, and the date half of every label below. %1$s = abbreviated month,
          %2$s = day number. -->
     <string name="due_date">%1$s %2$s</string>
-    <!-- Missed earlier today — the clock time is what identifies it. -->
-    <string name="due_overdue_time">Overdue %1$s</string>
-    <!-- Missed on an earlier day. %1$s is an already-composed date ("Sep 14"). A separate key
-         from due_overdue_time on purpose: a language may need a different preposition before a
-         date than before a clock time, and one shared key would force them to be identical. -->
+    <!-- Missed on an earlier day. %1$s is an already-composed date ("Sep 14"). A task
+         missed earlier today is still "Today". -->
     <string name="due_overdue_day">Overdue %1$s</string>
     <!-- Parked without a concrete date. -->
     <string name="due_someday">Someday</string>
