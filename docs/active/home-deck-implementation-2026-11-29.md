@@ -24,7 +24,9 @@ Sources of truth:
 - Each step still goes through `/task-gate` and gets committed in the branch.
 - Before starting a session: `git fetch origin master` and `git merge origin/master` if the branch fell behind, then rebuild.
 
-## Next stage — planned by the owner on 2026-12-23, not started
+## Next stage — planned and started by the owner on 2026-12-23
+
+**State:** the owner asked for all three the same day. Own widget: `docs/designs/ai-widget-2026-12-23/`, two entries chosen (a row above Ask Gisti, a place after the tiles), the server is written and not deployed, the app side is in work. Hints: `docs/designs/home-hints-2026-12-23/`, variant H1, in work. Store frame: the headline is "Personalized widgets for your day", the picture waits for the owner. A finished AI widget that is not kept does NOT return its credits (owner, 2026-12-23). The list below is the original plan.
 
 The owner asked to write these down and take them next time: «пока все эти пункты не делаем, но записываем в план ветки, возьмем в след раз». Do not start them without the owner's word.
 
@@ -32,7 +34,6 @@ The owner asked to write these down and take them next time: «пока все �
    - Finish the feature that was left out of v1: describe a widget in words, get a tile.
    - The entry sits on the desk itself, not only inside the gallery.
    - Settled earlier: the credit wallet is the only limit, an AI widget costs the same as any AI action, and it exports to the launcher for free like the others. Concept and decisions: `docs/brainstorms/2026-11-27-home-desktop-widgets-concepts.md`.
-   - Open: "one free Discard" (concept doc) against "Discard always refunds" (`docs/designs/home-desk-2026-11-27/DESIGN_SPEC.md` §4). Ask the owner before the generator is built.
    - Not usable as is: `core/genui` lives only in the unmergeable `worktree-main-nav-experiment`.
 2. **Hints when the app opens, to guide the user.**
    - Help a person see what to do first: switch the Home view, add a tile, put a widget on the phone's home screen, create one with AI.
@@ -49,10 +50,10 @@ Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it
 
 - **The owner accepted the tiles and the launcher widgets on the phone** (2026-12-23). Do not change them without a new request.
 - **The Home header is rebuilt** (iteration 45, `68c72faa`): the owner picked variant A, the expanding switch. Spec: `docs/designs/home-header-2026-12-23/DESIGN_SPEC.md`. It replaces the Inbox header variants of 2026-12-10.
-- **The owner's Pixel 9 holds the build of `68c72faa`** (installed 2026-12-23, data kept). It also has the reminder fixes `755e3941` and `798666db`.
-- **Waits for the owner:** the look and the smoothness of the new header on the phone; whether a notification goes away with its task; the questions of 2026-12-10; when to merge.
-- **Not checked on a device:** everything of iteration 45. Also TalkBack, wide screens, a right-to-left language, a repeat after a real reboot.
-- **Next:** the planned stage above, only on the owner's word.
+- **The owner's Pixel 9 holds the build of `70e5050c`** (installed 2026-12-23, data kept): iteration 46.
+- **Waits for the owner:** ten taps on the switch for the frame measurement; the store frame; the shape of the Today arc; the questions of 2026-12-10; when to merge.
+- **Not checked on a device:** everything of iterations 45 and 46 except the switch animation, which the owner liked. Also TalkBack, wide screens, a right-to-left language, a repeat after a real reboot.
+- **Next:** build and check the AI widget and the hints. The server deploy and any paid model call only with the owner's yes.
 
 ## Где остановились — 2026-12-22
 
@@ -794,5 +795,17 @@ The owner's words: the view switch as a one-line text "is not an option", rebuil
 - **A repeat moved on another device fell silent.** A mistake of `7464a296`: a date ahead was taken for a second ring, and the receiver left without setting an alarm. Seen red first, for a list and for a task.
 - **Independent review** (the header, `755e3941`, `7464a296`): Standards 1, Spec 3. Fixed: the silent repeat, the lost tap, the dead `SetHomeView` path. Left: a notification can stay if the task is ticked in the same few milliseconds it rings.
 - **Found, not fixed:** a one-shot reminder moved on another device rings at the old time (`docs/backlog/2026-12-22-task-reminder-review-followups.md`, item 14). While the desk loads, "Add widget" and "Home settings" in ⋮ do nothing visible, and the sheet comes up later; hiding them until then would do.
+
+### Итерация 46 — 2026-12-23 — compose-expert, feature-expert, android-platform-expert, main: the switch without lag and the swipe (`31b64b0d`), Quick capture and the gallery (`8aa42f03`), reminders (`70e5050c`, `30e22319`) → composeApp 1025/0, feature/home 1516/0, feature/checklist 420/0, wasmJs and assembleDebug OK; installed on the owner's Pixel 9
+
+The owner's words: the animation is great, but it lags on the tap; a swipe should lead from the widgets back to the list; the photo in the square Quick capture is stretched; the gallery hides the block that appears after a pick.
+
+- **The lag was a page being built under its own animation.** The tap built the whole other view in the first frames. Both views now stay composed (`HomeViewHolder`), and the hidden one neither draws nor ticks. `HomePaneSwitcherTest` changed with this: the desk starts once, not on every visit.
+- **The swipe works on the widgets only.** On the list a swipe belongs to the projects.
+- **The Quick capture drawings had two scales**, one for each side of the tile. Now they have one, in the app and on the launcher.
+- **Alarms follow the tables** (`FollowReminders.kt`). A sync writes dates and knows no alarms, so callers cannot be relied on. Only what differs from the last look is set or cancelled.
+- **Overdue starts on the next local day everywhere.** Two cases of `DueLabelFormatterTest` pinned the old label and were changed.
+- **Independent review** (two agents): nothing critical, the finds are fixed. What is left is in `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
+- **Not measured yet:** the frames on the phone after the change.
 
 ## Выводы
