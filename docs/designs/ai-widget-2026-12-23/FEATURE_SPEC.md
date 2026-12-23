@@ -347,7 +347,7 @@ DeskAiEvaluator.evaluate(recipe, binding, lists, completed, now, timeZone): Desk
 
 - **Sizes:** a person can resize a placed widget to any step of `DESK_WIDGET_SIZES`, so the tile must draw at all of them, not only at 2×2 and 4×2. A one-row strip shows the title and the phrase without the object.
 - **Provider:** one receiver, 2×2 by default, resizable. A pin request carries no size, so the export sheet shows the 2×2 preview, as for the other kinds.
-- **Launcher's own picker** → the existing configure activity lists the kept AI widgets.
+- **Launcher's own picker** → the existing configure activity lists the kept AI widgets. **As built (2026-12-23):** the kind is hidden from the picker on Android 9+ (`hide_from_picker` in `desk_widget_ai_info.xml`), because the feature can be switched off and a provider cannot read the switch. To decide before the release: `docs/backlog/2026-12-23-ai-widget-followups.md`, item 1.
 - **What a placed widget stores:** a copy of the recipe, as with the other kinds. `DeskWidgetSpecCodec` gets a `v2` line with an encoded recipe; `v1` lines keep decoding, because widgets are already placed on a phone.
 - **After a change of the tile** the app updates placed widgets with the same recipe `id`. Removing the tile leaves the phone widget working.
 - **Data:** the current loaders give open tasks and single lists. Done counts need the completed-items stream for all fills added.
