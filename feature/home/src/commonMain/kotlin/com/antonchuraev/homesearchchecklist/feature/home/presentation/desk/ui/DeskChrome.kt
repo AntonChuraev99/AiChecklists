@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,10 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
@@ -44,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,232 +48,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonTonal
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCreditsChipDefaults
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskHeadline
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
-// ─── Header ─────────────────────────────────────────────────────────────────
+// ─── Overflow menu ──────────────────────────────────────────────────────────
 
-/**
- * The date as the page's title · view toggle · overflow ⋮. How many things are left is on the Today tile;
- * a screen reader still hears it with the title.
- */
+/** The ⋮ of the widgets view, drawn by [HomeHeader]. [onEditHome] null = there is no layout to edit yet. */
 @Composable
-internal fun DeskHeader(
-    dateText: String,
-    headline: DeskHeadline?,
-    onShowList: () -> Unit,
-    onEditHome: (() -> Unit)?,
-    onAddWidget: () -> Unit,
-    onHomeSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val spoken = headline?.let { "$dateText. ${it.text()}" } ?: dateText
-    Row(
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // One line beside the controls: a long date or a large font shrinks it before it is cut.
-        CappedFontScale(1.3f) {
-            val style = MaterialTheme.typography.headlineMedium
-            BasicText(
-                dateText,
-                style = style.copy(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.6f, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-                modifier = Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = spoken
-                    heading()
-                },
-            )
-        }
-        DeskViewToggle(onShowList = onShowList)
-        DeskOverflowMenu(onEditHome, onAddWidget, onHomeSettings)
-    }
-}
-
-/** list ⇄ Home tonal segment, a "View" radio group; Home is the selected one here. */
-@Composable
-private fun DeskViewToggle(onShowList: () -> Unit) {
-    HomeViewToggle(selected = HomeView.Desk, onSelect = { if (it == HomeView.Inbox) onShowList() })
-}
-
-/**
- * The view the list ⇄ Home segment should slide its thumb FROM when it first composes: the Home tab
- * provides it while a mode switch animates (HomeTabRoute), so the incoming header's thumb travels
- * from the old segment instead of appearing on the new one. null = no switch, the thumb starts in
- * place (cold start, rotation, returning from another tab).
- */
-internal val LocalHomeViewToggleEnteringFrom = compositionLocalOf<HomeView?> { null }
-
-/**
- * The list ⇄ Home segment, shared by the desk header and the Inbox header (FEATURE_SPEC §6) so the
- * two surfaces show one control. Tapping the selected segment does nothing.
- *
- * Its track is exactly as tall as the credits chip beside it on the Inbox header
- * ([AppCreditsChipDefaults.visualHeight], 28dp at 1.0×, growing with the font) — owner 2026-12-10:
- * one height, one centre line. The layout box stays 48dp tall and each segment 48dp wide, so the
- * touch targets keep their size; only the drawing is smaller. The selected thumb is drawn, not
- * laid out, so it slides between the segments ([LocalHomeViewToggleEnteringFrom]).
- */
-@Composable
-internal fun HomeViewToggle(selected: HomeView, onSelect: (HomeView) -> Unit, modifier: Modifier = Modifier) {
-    val groupLabel = stringResource(Res.string.desk_view_toggle_a11y)
-    val listLabel = stringResource(Res.string.desk_view_list)
-    val homeLabel = stringResource(Res.string.desk_view_home)
-    val reducedMotion = LocalReducedMotion.current
-    val enteringFrom = LocalHomeViewToggleEnteringFrom.current
-    // 0 = List, 1 = Home. Seeded once: from the view being left when a switch brought this header in.
-    val thumb = remember { Animatable((enteringFrom ?: selected).segmentIndex()) }
-    LaunchedEffect(selected, reducedMotion) {
-        val target = selected.segmentIndex()
-        if (reducedMotion) thumb.snapTo(target) else thumb.animateTo(target, AppMotion.spatialDefault)
-    }
-    val trackHeight = AppCreditsChipDefaults.visualHeight()
-    val thumbHeight = trackHeight - ToggleTrackInset * 2
-    val trackColor = AppSurface.recessed()
-    val thumbColor = AppSurface.card()
-    Row(
-        modifier
-            .height(maxOf(ToggleTouchHeight, trackHeight))
-            .drawBehind {
-                val trackPx = trackHeight.toPx()
-                val top = (size.height - trackPx) / 2f
-                drawRoundRect(trackColor, Offset(0f, top), Size(size.width, trackPx), CornerRadius(trackPx / 2f))
-                val inset = ToggleTrackInset.toPx()
-                val segment = ToggleSegmentWidth.toPx()
-                val thumbPx = thumbHeight.toPx()
-                // Mirrored in RTL: the Row places List on the right there.
-                val slot = if (layoutDirection == LayoutDirection.Rtl) 1f - thumb.value else thumb.value
-                drawRoundRect(
-                    thumbColor,
-                    Offset(inset + slot * segment, top + inset),
-                    Size(segment, thumbPx),
-                    CornerRadius(thumbPx / 2f),
-                )
-            }
-            .padding(horizontal = ToggleTrackInset)
-            .semantics { contentDescription = groupLabel }
-            .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Segment(
-            Icons.AutoMirrored.Outlined.List,
-            listLabel,
-            selected = selected == HomeView.Inbox,
-            ink = 1f - thumb.value,
-            pillHeight = thumbHeight,
-            tag = "desk_view_toggle_list",
-        ) {
-            if (selected != HomeView.Inbox) onSelect(HomeView.Inbox)
-        }
-        Segment(
-            Icons.Outlined.GridView,
-            homeLabel,
-            selected = selected == HomeView.Desk,
-            ink = thumb.value,
-            pillHeight = thumbHeight,
-            tag = "desk_view_toggle_home",
-        ) {
-            if (selected != HomeView.Desk) onSelect(HomeView.Desk)
-        }
-    }
-}
-
-/**
- * One 48dp-wide, full-height (48dp) touch target. The press ripple is clipped to the thumb-sized
- * pill in its middle, so it never paints outside the track.
- *
- * @param ink how much the thumb covers this segment (0..1) — the glyph darkens as the thumb arrives.
- */
-@Composable
-private fun Segment(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    ink: Float,
-    pillHeight: Dp,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    val tint = lerp(
-        MaterialTheme.colorScheme.onSurfaceVariant,
-        MaterialTheme.colorScheme.onSurface,
-        ink.coerceIn(0f, 1f),
-    )
-    Box(
-        Modifier
-            .testTag(tag)
-            .width(ToggleSegmentWidth)
-            .fillMaxHeight()
-            .clip(CenteredPillShape(pillHeight))
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(ToggleIconSize))
-    }
-}
-
-/** A full pill [height] tall, centred vertically in whatever box it clips. */
-private class CenteredPillShape(private val height: Dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val h = with(density) { height.toPx() }.coerceAtMost(size.height)
-        val top = (size.height - h) / 2f
-        return Outline.Rounded(RoundRect(0f, top, size.width, top + h, CornerRadius(h / 2f)))
-    }
-}
-
-private fun HomeView.segmentIndex(): Float = if (this == HomeView.Desk) 1f else 0f
-
-private val ToggleTouchHeight = 48.dp
-private val ToggleSegmentWidth = 48.dp
-private val ToggleTrackInset = 3.dp
-private val ToggleIconSize = 18.dp
-
-@Composable
-private fun DeskOverflowMenu(onEditHome: (() -> Unit)?, onAddWidget: () -> Unit, onHomeSettings: () -> Unit) {
+internal fun DeskOverflowMenu(onEditHome: (() -> Unit)?, onAddWidget: () -> Unit, onHomeSettings: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("desk_more_options")) {

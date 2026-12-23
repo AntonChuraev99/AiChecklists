@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,8 +83,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
 import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideEffect
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
@@ -102,7 +102,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DESK_SKELETON_DELAY_MILLIS
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -131,6 +130,7 @@ data class DeskLocalUi(
  * @param exportManualVisible the `export-manual` sheet, driven by `DeskSideEffect.ShowExportManual`.
  * @param itemSheet the shared `ItemDetailsSheet` over [DeskScreenState.Content.itemSheet]; its item
  *   actions are hosted by step 4's shared holder, so the Route supplies the composable.
+ * @param local the UI-local state, held by the caller: the shared Home header opens the gallery too.
  */
 @Composable
 fun DeskScreen(
@@ -142,8 +142,10 @@ fun DeskScreen(
     exportManualVisible: Boolean = false,
     onExportManualDismiss: () -> Unit = {},
     itemSheet: @Composable (DeskItemSheetTarget) -> Unit = {},
+    local: MutableState<DeskLocalUi> = remember { mutableStateOf(DeskLocalUi()) },
+    scroll: ScrollState = rememberScrollState(),
 ) {
-    var local by remember { mutableStateOf(DeskLocalUi()) }
+    var local by local
     // Back closes the open tile menu first; the Route's handler (edit mode) sits below this one.
     com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler(enabled = local.menuTileId != null) { local = local.copy(menuTileId = null) }
     // Minute ticker for the countdowns ("In 25 min"); the ViewModel's own tick recomputes the data.
@@ -173,11 +175,15 @@ fun DeskScreen(
         onExportManualDismiss = onExportManualDismiss,
         itemSheet = itemSheet,
         wallClock = ::currentTimeMillis,
+        scroll = scroll,
     )
 }
 
 /**
  * Fully stateless desk — previews and screenshot tests drive [local] directly.
+ *
+ * It paints no ground and no header: the Home tab draws both ([HomeHeader] lies over the room left at
+ * the top of [scroll] and moves with it).
  *
  * @param nowMillis the fallback clock (Loading / Error, previews): a Content state's own
  *   [DeskScreenState.Content.nowMillis] wins when set.
@@ -203,6 +209,7 @@ fun DeskContent(
     skeletonDelayMillis: Long = DESK_SKELETON_DELAY_MILLIS,
     highlightItemId: String? = null,
     wallClock: (() -> Long)? = null,
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
@@ -257,13 +264,11 @@ fun DeskContent(
     Box(
         modifier
             .fillMaxSize()
-            .background(AppSurface.ground())
             .onGloballyPositioned { rootCoords = it },
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
         ) {
-        val scroll = rememberScrollState()
         // A tile just added lands at the end of the desk — below the fold and under its own "Added ·
         // Undo" snackbar. Scroll the contract's revealTileId into the visible band above it, once per op.
         val reducedMotion = LocalReducedMotion.current
@@ -318,16 +323,9 @@ fun DeskContent(
                 }
                 .verticalScroll(scroll),
         ) {
+            if (!editing) Spacer(Modifier.height(HomeHeaderHeight + HeaderToTiles))
             when (state) {
                 is DeskScreenState.Loading -> {
-                    DeskHeader(
-                        dateText = deskHeaderDate(epochDayOfMillis(nowMillis, timeZone)),
-                        headline = null,
-                        onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
-                        onEditHome = null,
-                        onAddWidget = openGallery,
-                        onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
-                    )
                     if (state.showSkeleton) {
                         DeskGrid(
                             tiles = LoadingSkeletonPack,
@@ -339,14 +337,6 @@ fun DeskContent(
                     }
                 }
                 is DeskScreenState.Error -> {
-                    DeskHeader(
-                        dateText = deskHeaderDate(epochDayOfMillis(nowMillis, timeZone)),
-                        headline = null,
-                        onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
-                        onEditHome = null,
-                        onAddWidget = openGallery,
-                        onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
-                    )
                     EmptyState(
                         icon = Icons.Outlined.CloudOff,
                         title = stringResource(Res.string.desk_error_title),
@@ -357,16 +347,6 @@ fun DeskContent(
                     )
                 }
                 is DeskScreenState.Content -> {
-                    if (!editing) {
-                        DeskHeader(
-                            dateText = deskHeaderDate(state.todayEpochDay),
-                            headline = state.headline,
-                            onShowList = { onIntent(DeskIntent.SetHomeView(HomeView.Inbox)) },
-                            onEditHome = { onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) },
-                            onAddWidget = openGallery,
-                            onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
-                        )
-                    }
                     if (state.isEmpty && !editing) {
                         EmptyState(
                             icon = Icons.Outlined.GridView,
@@ -911,6 +891,9 @@ private val LoadingSkeletonPack: List<DeskPackedTile> = listOf(
 )
 
 private const val MILLIS_PER_MINUTE = 60_000L
+
+/** Between the shared header and the first tile. */
+private val HeaderToTiles = 10.dp
 
 /** How long the reveal waits for a new tile's first layout before giving up. */
 private const val REVEAL_WAIT_MILLIS = 1_000L

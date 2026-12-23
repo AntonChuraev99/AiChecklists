@@ -47,6 +47,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBack
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskItemActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskLocalUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.stringRes
 import org.jetbrains.compose.resources.getString
@@ -69,15 +70,33 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
  * @param onAddItem "+ Add for today/tomorrow", "Set a reminder" and the like: the shell raises its
  *   capture dock (the desk owns no input of its own yet). The day the item is FOR, null = no date.
  * @param onOpenProjects the Projects tab.
+ * @param header the Home tab's shared header, fed from here; the desk draws none of its own.
  */
 @Composable
 fun DeskRoute(
     onAddItem: (DeskHeroDay?) -> Unit,
     onOpenProjects: () -> Unit,
     modifier: Modifier = Modifier,
+    header: HomeHeaderHost? = null,
     viewModel: DeskViewModel = koinViewModel(),
 ) {
-    val state by viewModel.screenState.collectAsStateWithLifecycle()
+    val screenState = viewModel.screenState.collectAsStateWithLifecycle()
+    val state by screenState
+    val local = remember { mutableStateOf(DeskLocalUi()) }
+    val scroll = rememberScrollState()
+    if (header != null) {
+        val handles = remember(viewModel) { HomeDeskHeader(screenState, local, scroll, viewModel::sendIntent) }
+        DisposableEffect(header, handles) {
+            header.desk = handles
+            onDispose { if (header.desk === handles) header.desk = null }
+        }
+        // The tap that opened the desk came from its header: start where that header is.
+        LaunchedEffect(header.deskToTop) {
+            if (!header.deskToTop) return@LaunchedEffect
+            scroll.scrollTo(0)
+            header.deskToTop = false
+        }
+    }
     val navigator: AppNavigator = koinInject()
     val attachmentOpener: AttachmentOpener = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -115,7 +134,7 @@ fun DeskRoute(
                 DeskSideEffect.OpenChecklistLimit -> navigator.navigateToPaywall(PAYWALL_SOURCE_DESK_EXAMPLE)
                 is DeskSideEffect.ShowMessage -> snackbarHostState.showSnackbar(getString(effect.message.stringRes()))
                 // The shell follows HomeViewHolder; nothing to do here.
-                is DeskSideEffect.OpenInbox, is DeskSideEffect.SwitchHomeView -> Unit
+                is DeskSideEffect.OpenInbox -> Unit
                 // Export wiring lands in milestone B; the menu item is hidden until then.
                 is DeskSideEffect.RequestPinWidget -> exportManualVisible = true
             }
@@ -196,6 +215,8 @@ fun DeskRoute(
             state = state,
             onIntent = viewModel::sendIntent,
             actions = actions,
+            local = local,
+            scroll = scroll,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },
             itemSheet = { DeskItemSheet(state as? DeskScreenState.Content, viewModel::sendIntent) },

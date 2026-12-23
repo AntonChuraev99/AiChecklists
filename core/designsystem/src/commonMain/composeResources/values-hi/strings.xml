@@ -2061,7 +2061,7 @@
     <string name="desk_headline_nothing">कुछ तय नहीं है</string>
     <string name="desk_view_toggle_a11y">व्यू</string>
     <string name="desk_view_list">सूची</string>
-    <string name="desk_view_home">होम</string>
+    <string name="desk_view_home">विजेट</string>
     <string name="desk_overflow_a11y">और विकल्प</string>
     <string name="desk_overflow_edit">होम बदलें</string>
     <string name="desk_overflow_add">विजेट जोड़ें</string>

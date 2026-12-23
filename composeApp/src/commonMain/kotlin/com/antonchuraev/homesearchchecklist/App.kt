@@ -2671,7 +2671,7 @@ fun App() {
                         captureDockOpen = v2CreateDockOpen,
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
-                        inbox = { onShowDesk, transientList, captureRequest ->
+                        inbox = { sharedHeader, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the screen's own capture affordance (the shell's Compact "+"
@@ -2702,7 +2702,9 @@ fun App() {
                             // though InboxRoute defaults to it, so all four tabs read alike here and
                             // the set of surfaces is visible in one place.
                             creditsSource = CreditsChipSource.V2_INBOX,
-                            onShowDesk = onShowDesk,
+                            // The Home tab draws one header over the list and the desk, with its own
+                            // chip per view; null = the Inbox draws it and reports the source above.
+                            sharedHeader = sharedHeader,
                             // "+ Add for today / tomorrow" on the desk: the dock arrives with that
                             // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
                             captureRequest = captureRequest,

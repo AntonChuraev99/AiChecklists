@@ -410,7 +410,6 @@ class DeskViewModel(
             is DeskIntent.PickList -> pickList(intent.checklistId)
             DeskIntent.DismissListPicker -> _ui.update { it.copy(listPicker = null) }
 
-            is DeskIntent.SetHomeView -> setHomeView(intent.view)
             is DeskIntent.SetBriefEnabled -> setBriefEnabled(intent.enabled)
             DeskIntent.OpenHomeSettings -> emit(DeskSideEffect.OpenHomeSettings)
 
@@ -1086,16 +1085,6 @@ class DeskViewModel(
     }
 
     // ─── Settings ───────────────────────────────────────────────────────────
-
-    private fun setHomeView(view: HomeView) {
-        viewModelScope.launch {
-            if (homeView.switchTo(view, HomeViewSwitchEntry.DeskHeader)) {
-                emit(DeskSideEffect.SwitchHomeView(view))
-            } else {
-                emit(DeskSideEffect.ShowMessage(DeskMessage.SaveFailed))
-            }
-        }
-    }
 
     private fun setBriefEnabled(enabled: Boolean) {
         viewModelScope.launch {

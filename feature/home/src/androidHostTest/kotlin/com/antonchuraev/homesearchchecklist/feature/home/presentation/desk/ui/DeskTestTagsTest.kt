@@ -2,7 +2,10 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -32,6 +35,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileData
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeDeskHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeSharedHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -70,6 +78,20 @@ class DeskTestTagsTest {
                             windowSizeClass = AppWindowSizeClass.Compact,
                             timeZone = DeskFixtures.Tz,
                             skeletonDelayMillis = 0L,
+                        )
+                        // The Home tab draws the header over the desk (one header for both views).
+                        val scroll = rememberScrollState()
+                        val host = remember {
+                            HomeHeaderHost().apply {
+                                desk = HomeDeskHeader(mutableStateOf(state), mutableStateOf(DeskLocalUi()), scroll) {}
+                            }
+                        }
+                        HomeSharedHeader(
+                            host = host,
+                            selected = HomeView.Desk,
+                            motion = remember { HomeViewMotion(HomePane(desk = true, transient = false, resolved = true)) },
+                            onSelect = {},
+                            creditsSource = null, // no Koin here
                         )
                     }
                 }

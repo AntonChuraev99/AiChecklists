@@ -2229,7 +2229,7 @@
     <string name="desk_headline_nothing">Nothing planned</string>
     <string name="desk_view_toggle_a11y">View</string>
     <string name="desk_view_list">List</string>
-    <string name="desk_view_home">Home</string>
+    <string name="desk_view_home">Widgets</string>
     <string name="desk_overflow_a11y">More options</string>
     <string name="desk_overflow_edit">Edit Home</string>
     <string name="desk_overflow_add">Add widget</string>

@@ -2092,7 +2092,7 @@
     <string name="desk_headline_nothing">Ничего не запланировано</string>
     <string name="desk_view_toggle_a11y">Вид</string>
     <string name="desk_view_list">Список</string>
-    <string name="desk_view_home">Главная</string>
+    <string name="desk_view_home">Виджеты</string>
     <string name="desk_overflow_a11y">Ещё</string>
     <string name="desk_overflow_edit">Изменить главную</string>
     <string name="desk_overflow_add">Добавить виджет</string>

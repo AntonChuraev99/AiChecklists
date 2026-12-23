@@ -6,20 +6,15 @@ import aichecklists.core.designsystem.generated.resources.capture_dock_ai_entry_
 import aichecklists.core.designsystem.generated.resources.checklist_delete_message
 import aichecklists.core.designsystem.generated.resources.checklist_delete_title
 import aichecklists.core.designsystem.generated.resources.checklist_name_placeholder
-import aichecklists.core.designsystem.generated.resources.checklist_rename
 import aichecklists.core.designsystem.generated.resources.inbox_project_rename_title
 import aichecklists.core.designsystem.generated.resources.delete
-import aichecklists.core.designsystem.generated.resources.inbox_project_delete
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_ai_entry_title
-import aichecklists.core.designsystem.generated.resources.inbox_display_options
 import aichecklists.core.designsystem.generated.resources.inbox_empty_ai_hint
 import aichecklists.core.designsystem.generated.resources.inbox_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_empty_title
 import aichecklists.core.designsystem.generated.resources.inbox_error_retry
-import aichecklists.core.designsystem.generated.resources.inbox_header_date
-import aichecklists.core.designsystem.generated.resources.inbox_list_actions
 import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.inbox_project_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_quick_add_placeholder
@@ -30,35 +25,13 @@ import aichecklists.core.designsystem.generated.resources.inbox_section_upcoming
 import aichecklists.core.designsystem.generated.resources.inbox_task_count
 import aichecklists.core.designsystem.generated.resources.inbox_task_sheet_move
 import aichecklists.core.designsystem.generated.resources.inbox_title
-import aichecklists.core.designsystem.generated.resources.month_abbr_apr
-import aichecklists.core.designsystem.generated.resources.month_abbr_aug
-import aichecklists.core.designsystem.generated.resources.month_abbr_dec
-import aichecklists.core.designsystem.generated.resources.month_abbr_feb
-import aichecklists.core.designsystem.generated.resources.month_abbr_jan
-import aichecklists.core.designsystem.generated.resources.month_abbr_jul
-import aichecklists.core.designsystem.generated.resources.month_abbr_jun
-import aichecklists.core.designsystem.generated.resources.month_abbr_mar
-import aichecklists.core.designsystem.generated.resources.month_abbr_may
-import aichecklists.core.designsystem.generated.resources.month_abbr_nov
-import aichecklists.core.designsystem.generated.resources.month_abbr_oct
-import aichecklists.core.designsystem.generated.resources.month_abbr_sep
 import aichecklists.core.designsystem.generated.resources.save
-import aichecklists.core.designsystem.generated.resources.weekday_friday
-import aichecklists.core.designsystem.generated.resources.weekday_monday
-import aichecklists.core.designsystem.generated.resources.weekday_saturday
-import aichecklists.core.designsystem.generated.resources.weekday_sunday
-import aichecklists.core.designsystem.generated.resources.weekday_thursday
-import aichecklists.core.designsystem.generated.resources.weekday_tuesday
-import aichecklists.core.designsystem.generated.resources.weekday_wednesday
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,38 +39,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.ChecklistRtl
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -109,6 +71,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -125,6 +88,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.pointer.pointerInput
@@ -135,15 +99,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
@@ -151,20 +112,22 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklis
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewToggle
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeListCountLine
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AnimatedNotificationsOffBanner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AiInviteStyle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageChipRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPlanNudge
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PageChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
@@ -190,7 +153,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Dra
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DueRailSection
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
@@ -201,7 +163,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRo
 import com.antonchuraev.homesearchchecklist.desingsystem.illustrations.InboxConvertIllustration
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AddTaskRow
@@ -214,20 +175,15 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.Month
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
-import kotlin.time.Instant
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 
 /**
  * The v2 Inbox tab — quick capture first, triage later.
  *
- * Layout, top to bottom: the page header ([InboxHeader]: date, page title, open count, credits and
- * toolbar actions), the project chips ([AppPageChipRow]), a [HorizontalPager] of task lists,
+ * Layout, top to bottom: the page header ([HomeHeader]: date, credits, menu, page title — usually the
+ * Home tab's shared one), the open count, the project chips ([AppPageChipRow]), a [HorizontalPager] of task lists,
  * and — only while [createDockOpen] — a capture dock over the bottom edge. Because that dock targets
  * whichever page is showing, one control is both "capture into the Inbox" and "quick-add to this
  * project".
@@ -305,11 +261,11 @@ fun InboxScreen(
      */
     creditsSource: String? = null,
     /**
-     * The list ⇄ Home segment (Home Deck, FEATURE_SPEC §6): tapping "Home" calls this. Null draws no
-     * segment — the default, so every existing caller (CONTROL shell, web, previews) keeps today's
-     * header unchanged.
+     * The header the Home tab draws over this screen, with the list ⇄ widgets switch and its own credits
+     * chip ([creditsSource] is unused then). This screen fills it in and leaves room for it. Null (web,
+     * the desk's transient list, previews) = it draws the same header itself, without the switch.
      */
-    onShowDesk: (() -> Unit)? = null,
+    sharedHeader: HomeHeaderHost? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) }
@@ -426,6 +382,20 @@ fun InboxScreen(
     // composable and hoisting the pager state up here would recompose the whole scaffold on every
     // frame of a swipe.
     val currentPage = content?.pages?.getOrNull(content.selectedPage)
+
+    val header = HomeListHeader(
+        // Via checklistDisplayName: the Inbox's stored title is frozen in the language that created it,
+        // so the system Inbox shows the localized name.
+        title = currentPage?.let { checklistDisplayName(it.title, it.isInbox) } ?: stringResource(Res.string.inbox_title),
+        // The system Inbox has no rename/delete, so its menu is display options alone.
+        projectPage = currentPage?.isInbox == false,
+        ready = content != null,
+        menuOpen = content?.listMenuOpen == true,
+        nowMillis = content?.nowMillis,
+        onIntent = onIntent,
+    )
+    if (sharedHeader != null) SideEffect { sharedHeader.list = header }
+    var ownDateMoved by remember { mutableStateOf(false) }
 
     // ── Capture dock: an OVERLAY, never part of this screen's layout ──────────────────────────────
     // The dock is drawn above the scaffold by [CaptureDockOverlay], lifted by its own
@@ -559,10 +529,11 @@ fun InboxScreen(
                 )
             }
         }
-        // No title, no actions: AppScaffold then draws NO top bar (redesign B, spec §3.1). The header
-        // — date, page title, open count, credits chip and toolbar actions — is [InboxHeader] in the
-        // content slot below, composed in EVERY state so the paywall entry survives Loading/Error.
+        // No title, no actions: AppScaffold then draws NO top bar. The header is [HomeHeader], the Home
+        // tab's or this screen's own, present in EVERY state so the paywall entry survives Loading/Error.
         AppScaffold(
+            // Under the dock's dim the shared header lies BELOW this page and has to show through.
+            containerColor = if (sharedHeader != null) Color.Transparent else Color.Unspecified,
             // The snackbar is NOT a scaffold slot here: it is drawn above the dock's scrim and lifted
             // over the dock overlay at the end of the root Box below.
         ) {
@@ -586,43 +557,42 @@ fun InboxScreen(
                     )
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    InboxHeader(
-                        nowMillis = content?.nowMillis,
-                        // Via checklistDisplayName: the Inbox's stored title is frozen in the
-                        // language that created it, so the system Inbox shows the localized name.
-                        title = currentPage?.let { checklistDisplayName(it.title, it.isInbox) }
-                            ?: stringResource(Res.string.inbox_title),
-                        // Open tasks only, matching Todoist: a count that includes finished ones
-                        // answers "how much have I ever put here" instead of "how much is left".
-                        subtitle = currentPage?.let { page ->
-                            val open = page.tasks.count { !it.checked }
-                            pluralStringResource(Res.plurals.inbox_task_count, open, open)
-                        },
-                    ) {
-                        // The credits chip LEADS, and it is composed outside the `content != null`
-                        // guard on purpose: the paywall entry point must survive Loading and Error
-                        // too. This tab is the v2 home, and "I can't find where to open the paywall
-                        // from the home screen" is the report this chip exists to answer.
-                        if (creditsSource != null) {
-                            CreditsToolbarAction(source = creditsSource)
-                        }
-                        if (onShowDesk != null) {
-                            HomeViewToggle(
+                    // Overlaps the header by a hair: the count belongs to the title above it.
+                    Box(Modifier.fillMaxWidth().height(HomeHeaderHeight - CountLineRise)) {
+                        if (sharedHeader == null) {
+                            HomeHeader(
                                 selected = HomeView.Inbox,
-                                onSelect = { if (it == HomeView.Desk) onShowDesk() },
-                                modifier = Modifier.padding(start = AppDimens.SpacingXs),
-                            )
-                        }
-                        if (content != null) {
-                            InboxToolbarActions(
-                                // The system Inbox has no rename/delete, so it gets no overflow at
-                                // all rather than an overflow of disabled rows.
-                                showListMenu = currentPage?.isInbox == false,
-                                listMenuOpen = content.listMenuOpen,
-                                onIntent = onIntent,
+                                list = header,
+                                desk = null,
+                                motion = remember { HomeViewMotion(HomePane(desk = false, transient = false, resolved = true)) },
+                                // Outside any `content != null` guard: the paywall entry point must
+                                // survive Loading and Error too.
+                                creditsSource = creditsSource,
+                                onSelect = null,
+                                onListDateFits = { ownDateMoved = !it },
+                                modifier = Modifier
+                                    .wrapContentHeight(Alignment.Top, unbounded = true)
+                                    .wrapContentWidth(Alignment.CenterHorizontally)
+                                    .adaptiveContentWidth(),
                             )
                         }
                     }
+                    HomeListCountLine(
+                        // Open tasks only, matching Todoist: a count that includes finished ones
+                        // answers "how much have I ever put here" instead of "how much is left".
+                        count = currentPage?.let { page ->
+                            val open = page.tasks.count { !it.checked }
+                            pluralStringResource(Res.plurals.inbox_task_count, open, open)
+                        },
+                        dateMoved = sharedHeader?.listDateMoved ?: ownDateMoved,
+                        nowMillis = content?.nowMillis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .wrapContentWidth(Alignment.CenterHorizontally)
+                            .adaptiveContentWidth()
+                            .fillMaxWidth()
+                            .padding(bottom = AppDimens.SpacingXs),
+                    )
                     // Error BEFORE the null-content branch. A failed load leaves `content` null too,
                     // so testing for null first is exactly how a failure used to render as a spinner
                     // that never resolved — the defect this branch exists to close.
@@ -789,176 +759,6 @@ private fun InboxItemSheetHost(
             }
         },
     )
-}
-
-/**
- * The Inbox page header (redesign B, spec §3.1) — replaces the app bar this screen used to draw.
- *
- * Date overline (`inbox_header_date`, from the screen's ticking clock) · page title in
- * `headlineLarge`, up to two lines · open-task subtitle · the toolbar actions on the trailing edge.
- * Not fixed-height: at fontScale 1.5 the title wraps and the pager simply gets what is left.
- *
- * Capped with the list (`adaptiveContentWidth`) so on a rail / drawer window it lines up with the
- * rows instead of spanning the pane.
- *
- * @param nowMillis the screen's clock; null while Loading/Error, when a remembered wall-clock read
- *   stands in so the header does not jump when the data lands.
- * @param actions emitted into a Row in order — the credits chip, then display options + overflow.
- */
-@Composable
-private fun InboxHeader(
-    nowMillis: Long?,
-    title: String,
-    subtitle: String?,
-    actions: @Composable () -> Unit,
-) {
-    val fallbackNow = remember { currentTimeMillis() }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentWidth(Alignment.CenterHorizontally)
-            .adaptiveContentWidth()
-            .padding(start = AppDimens.ScreenPaddingHorizontal, end = AppDimens.SpacingXs)
-            .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm),
-    ) {
-        Text(
-            text = inboxHeaderDate(nowMillis ?: fallbackNow),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(verticalAlignment = Alignment.Top) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(top = AppDimens.SpacingXs),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    // ONE line, owner decision 2026-11-16 (layout-debug): a two-line headlineLarge
-                    // project name pushed the whole page down. Ellipsis on screen; the full name
-                    // stays in the Text's semantics for a screen reader.
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) { actions() }
-        }
-    }
-}
-
-/** "Friday, Oct 16" in the device time zone, from string resources only (EN / RU / HI order). */
-@Composable
-private fun inboxHeaderDate(nowMillis: Long): String {
-    val date = Instant.fromEpochMilliseconds(nowMillis)
-        .toLocalDateTime(TimeZone.currentSystemDefault())
-        .date
-    val weekday = stringResource(
-        when (date.dayOfWeek) {
-            DayOfWeek.MONDAY -> Res.string.weekday_monday
-            DayOfWeek.TUESDAY -> Res.string.weekday_tuesday
-            DayOfWeek.WEDNESDAY -> Res.string.weekday_wednesday
-            DayOfWeek.THURSDAY -> Res.string.weekday_thursday
-            DayOfWeek.FRIDAY -> Res.string.weekday_friday
-            DayOfWeek.SATURDAY -> Res.string.weekday_saturday
-            DayOfWeek.SUNDAY -> Res.string.weekday_sunday
-        },
-    )
-    val month = stringResource(
-        when (date.month) {
-            Month.JANUARY -> Res.string.month_abbr_jan
-            Month.FEBRUARY -> Res.string.month_abbr_feb
-            Month.MARCH -> Res.string.month_abbr_mar
-            Month.APRIL -> Res.string.month_abbr_apr
-            Month.MAY -> Res.string.month_abbr_may
-            Month.JUNE -> Res.string.month_abbr_jun
-            Month.JULY -> Res.string.month_abbr_jul
-            Month.AUGUST -> Res.string.month_abbr_aug
-            Month.SEPTEMBER -> Res.string.month_abbr_sep
-            Month.OCTOBER -> Res.string.month_abbr_oct
-            Month.NOVEMBER -> Res.string.month_abbr_nov
-            Month.DECEMBER -> Res.string.month_abbr_dec
-        },
-    )
-    return stringResource(Res.string.inbox_header_date, weekday, month, date.day)
-}
-
-/**
- * The two trailing toolbar icons, in Todoist's order: display options first, overflow second.
- *
- * The overflow anchors its menu on its own [Box] rather than on the app bar, so the popup opens under
- * the icon instead of at the bar's top-start corner.
- */
-@Composable
-private fun InboxToolbarActions(
-    showListMenu: Boolean,
-    listMenuOpen: Boolean,
-    onIntent: (InboxIntent) -> Unit,
-) {
-    IconButton(onClick = { onIntent(InboxIntent.OnDisplayOptionsClick) }) {
-        Icon(
-            imageVector = Icons.Outlined.Tune,
-            contentDescription = stringResource(Res.string.inbox_display_options),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    if (showListMenu) {
-        Box {
-            IconButton(onClick = { onIntent(InboxIntent.OnListMenuOpen) }) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(Res.string.inbox_list_actions),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            DropdownMenu(
-                expanded = listMenuOpen,
-                onDismissRequest = { onIntent(InboxIntent.OnListMenuDismiss) },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.inbox_open_project_action)) },
-                    leadingIcon = {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
-                    },
-                    // The id is resolved by the ViewModel from the settled page, so the menu never
-                    // has to carry one that a swipe could have staled.
-                    onClick = { onIntent(InboxIntent.OnOpenCurrentChecklist) },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.checklist_rename)) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                    onClick = { onIntent(InboxIntent.OnRenameChecklistClick) },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(Res.string.inbox_project_delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    onClick = { onIntent(InboxIntent.OnDeleteChecklistClick) },
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -2179,3 +1979,5 @@ private val InboxSkeletonWidthFractions = listOf(0.72f, 0.55f, 0.84f, 0.44f, 0.6
 /** Error glyph. Small: the sentence is the message, the icon only labels its genre. */
 private val InboxErrorIconSize = 20.dp
 
+/** How far the count line sits into the header's bottom edge. */
+private val CountLineRise = 3.dp

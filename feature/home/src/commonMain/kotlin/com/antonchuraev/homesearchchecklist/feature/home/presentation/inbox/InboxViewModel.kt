@@ -597,11 +597,12 @@ class InboxViewModel(
                 isPremium = userLimits?.isPremium == true,
                 maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
                     ?: InboxScreenState.FREE_ATTACHMENTS_FALLBACK,
-                // Forced shut on the Inbox page. The system Inbox cannot be renamed or deleted, so
-                // every entry of this menu would be inert there — and the page can change under an
-                // OPEN menu (a swipe, or a project deleted on another device shifting the pager),
-                // which would otherwise leave a live "Delete checklist" pointed at the Inbox.
-                listMenuOpen = listMenu.menuOpen && current?.isInbox == false,
+                // Opens on EVERY page: display options live in it. The header drops the project's own
+                // items on the Inbox, reading the page from this same state.
+                listMenuOpen = listMenu.menuOpen,
+                // The dialogs stay forced shut on the Inbox: it cannot be renamed or deleted, and the
+                // page can change under an open one (a project deleted on another device shifts the
+                // pager), which would leave a live "Delete checklist" pointed at the Inbox.
                 renameDraft = listMenu.renameDraft.takeIf { current?.isInbox == false },
                 deleteConfirmationOpen = listMenu.deleteConfirmationOpen && current?.isInbox == false,
                 displayOptions = displayOptions,

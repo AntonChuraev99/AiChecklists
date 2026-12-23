@@ -96,13 +96,24 @@ class HomeViewHolder(
     suspend fun switchTo(target: HomeView, entry: HomeViewSwitchEntry): Boolean {
         if (!deskSupported) return false
         val from = _view.value ?: HomeView.Inbox
+        val own = ++lastWrite
+        writing = target
+        afterWrite = null
+        var open: (() -> Unit)? = null
         try {
             prefs.setHomeView(target.storageKey)
+            if (own == lastWrite) open = afterWrite
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.error(TAG, "setHomeView(${target.storageKey}) failed — view unchanged: ${e.message}", e)
             return false
+        } finally {
+            // A write that failed or was cancelled takes the desk's waiting tap with it.
+            if (own == lastWrite) {
+                writing = null
+                afterWrite = null
+            }
         }
         _view.value = target
         closeTransientList()
@@ -115,7 +126,22 @@ class HomeViewHolder(
             ),
         )
         analytics.setUserProperties(mapOf(USER_PROPERTY_HOME_VIEW to target.storageKey))
+        open?.invoke()
         return true
+    }
+
+    /**
+     * The view being written right now. The Home tab shows it at the tap ([HomeViewPick]), so the desk
+     * can be used before [view] says so; what it asked to open waits in [afterWrite].
+     */
+    private var writing: HomeView? = null
+    private var afterWrite: (() -> Unit)? = null
+    private var lastWrite = 0
+
+    /** Runs [open] over the desk: now, or once the switch to it is saved. Dropped when the list is shown. */
+    private fun overDesk(open: () -> Unit) {
+        if ((writing ?: _view.value) != HomeView.Desk) return
+        if (writing != null) afterWrite = open else open()
     }
 
     /**
@@ -146,8 +172,8 @@ class HomeViewHolder(
     val captureRequest: StateFlow<CaptureRequest?> = _captureRequest.asStateFlow()
 
     /** "N more today": the Inbox list on top of the desk, not persisted. Back ends it. */
-    fun openTransientList() {
-        if (_view.value == HomeView.Desk) _transientList.value = true
+    fun openTransientList() = overDesk {
+        _transientList.value = true
         captureDockSeenOpen = null
         setCaptureDay(null)
     }
@@ -171,12 +197,14 @@ class HomeViewHolder(
      * @param dockAlreadyOpen the host's dock flag at the tap. It is shared with the Calendar tab, so
      *   it can already be up; then there is no open transition to wait for.
      * @param day the day the item is FOR ([captureDay]); null = a plain add, no date.
+     * @param onOpened the list is up: raise the dock. Never called without it — the dock lives in that
+     *   list, and its flag alone would only hide the navigation.
      */
-    fun openTransientCapture(dockAlreadyOpen: Boolean, day: CaptureDay? = null) {
-        if (_view.value != HomeView.Desk) return
+    fun openTransientCapture(dockAlreadyOpen: Boolean, day: CaptureDay? = null, onOpened: () -> Unit = {}) = overDesk {
         _transientList.value = true
         captureDockSeenOpen = dockAlreadyOpen
         setCaptureDay(day)
+        onOpened()
     }
 
     /** The host's capture-dock flag, on every change (and on first composition). */

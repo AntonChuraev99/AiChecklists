@@ -4,15 +4,20 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.credits_display
 import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.credits_pro_badge
+import aichecklists.core.designsystem.generated.resources.desk_overflow_a11y
 import aichecklists.core.designsystem.generated.resources.projects_add_checklist
 import aichecklists.core.designsystem.generated.resources.inbox_display_options
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
@@ -21,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
@@ -132,22 +138,26 @@ class V2CreditsChipTest {
     }
 
     /**
-     * Anti-regression, not a nicety: the Inbox top bar already carried display-options and an
-     * overflow, and "put the chip first" is the kind of change that gets made by replacing the
-     * `actions` lambda rather than prepending to it.
+     * Anti-regression, not a nicety: the chip must not cost the Inbox its other actions. Since the
+     * Home header of 2026-12-23 (owner's choice, variant A) display options live inside ⋮, so the
+     * whole way to them is pinned: ⋮ is there after the chip, it opens, and the item works.
      */
     @Test
     fun inboxTab_keepsItsExistingToolbarActions_andPutsTheChipFirst() {
         var chipLabel = ""
         var displayOptions = ""
+        var more = ""
+        var state by mutableStateOf(inboxContent())
+        val intents = mutableListOf<InboxIntent>()
         composeTestRule.setContent {
             chipLabel = stringResource(Res.string.credits_display, 5)
             displayOptions = stringResource(Res.string.inbox_display_options)
+            more = stringResource(Res.string.desk_overflow_a11y)
             AppTheme(darkTheme = false) {
                 InboxScreen(
-                    state = inboxContent(),
+                    state = state,
                     contentBottomPadding = 0.dp,
-                    onIntent = {},
+                    onIntent = { intents += it },
                     snackbarHostState = SnackbarHostState(),
                     swallowRootBack = false,
                     createDockOpen = false,
@@ -158,16 +168,26 @@ class V2CreditsChipTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(displayOptions).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(more).assertIsDisplayed()
 
         val chipLeft = composeTestRule.onNodeWithContentDescription(chipLabel)
             .fetchSemanticsNode().boundsInRoot.left
-        val tuneLeft = composeTestRule.onNodeWithContentDescription(displayOptions)
+        val moreLeft = composeTestRule.onNodeWithContentDescription(more)
             .fetchSemanticsNode().boundsInRoot.left
         assertTrue(
-            chipLeft < tuneLeft,
-            "the credits chip is the leading action; chip left=$chipLeft, Tune left=$tuneLeft",
+            chipLeft < moreLeft,
+            "the credits chip is the leading action; chip left=$chipLeft, more left=$moreLeft",
         )
+
+        intents.clear()
+        composeTestRule.onNodeWithContentDescription(more).performClick()
+        assertEquals(listOf<InboxIntent>(InboxIntent.OnListMenuOpen), intents.toList())
+
+        state = state.copy(listMenuOpen = true)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(displayOptions).assertIsDisplayed()
+        composeTestRule.onNodeWithText(displayOptions).performClick()
+        assertTrue(InboxIntent.OnDisplayOptionsClick in intents, "display options must open; sent: $intents")
     }
 
     /** No source = the control arm's Inbox does not exist, but previews and tests do. */

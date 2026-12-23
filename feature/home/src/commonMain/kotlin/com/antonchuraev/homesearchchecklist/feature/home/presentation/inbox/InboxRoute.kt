@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import androidx.lifecycle.Lifecycle
@@ -88,8 +89,8 @@ fun InboxRoute(
      * exact defect the chip was added to fix ("я даже не могу найти где пейвол открыть с главного").
      */
     creditsSource: String? = CreditsChipSource.V2_INBOX,
-    /** The list ⇄ Home segment in the header (Home Deck); null = no segment (see [InboxScreen]). */
-    onShowDesk: (() -> Unit)? = null,
+    /** The Home tab's shared header; null = this screen draws its own (see [InboxScreen]). */
+    sharedHeader: HomeHeaderHost? = null,
     /**
      * The Home-desk add flow running now ("+ Add for today / tomorrow"): the dock's draft arrives with
      * that day's chip on, on every start of the flow. Null = no desk flow; a seed the user did not
@@ -167,6 +168,6 @@ fun InboxRoute(
         anchorChecklistId = anchorChecklistId,
         onAnchorChecklistChanged = onAnchorChecklistChanged,
         creditsSource = creditsSource,
-        onShowDesk = onShowDesk,
+        sharedHeader = sharedHeader,
     )
 }

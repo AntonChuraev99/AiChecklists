@@ -194,7 +194,10 @@ sealed interface InboxScreenState : State {
         val isPremium: Boolean = false,
         val maxAttachmentsPerItem: Int = FREE_ATTACHMENTS_FALLBACK,
 
-        /** Overflow menu of the CURRENT page's checklist. Never opened on the system Inbox page. */
+        /**
+         * The header's ⋮. Opens on every page: display options always, the current checklist's own
+         * actions (open, rename, delete) only on a project page — never on the system Inbox.
+         */
         val listMenuOpen: Boolean = false,
         /**
          * Non-null while the rename dialog is up; holds the draft text, seeded with the current title.

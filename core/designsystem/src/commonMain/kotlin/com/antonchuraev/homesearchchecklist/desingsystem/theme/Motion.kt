@@ -90,6 +90,24 @@ object AppMotion {
     /** Scrim, highlight, shimmer. */
     val effectsSlow: SpringSpec<Float> = spring(EFFECTS_DAMPING, EFFECTS_SLOW_STIFFNESS)
 
+    // ── View switch (Home header: list ⇄ widgets) ──
+    // Softer than [spatialDefault] on purpose: that one settles before the row → tile folding can be
+    // seen. The threshold is for a 0..1 progress — the default 0.01 would end the motion with a step.
+
+    private const val VIEW_SWITCH_THRESHOLD = 0.001f
+    private const val VIEW_SWITCH_EDGE_DAMPING = 0.80f
+    private const val VIEW_SWITCH_PIECE_DAMPING = 0.76f
+
+    /** The thumb edge that goes first, toward the view being opened. */
+    val viewSwitchLeadingEdge: SpringSpec<Float> = spring(VIEW_SWITCH_EDGE_DAMPING, 430f, VIEW_SWITCH_THRESHOLD)
+
+    /** The edge that follows, so the thumb stretches and then closes up. */
+    val viewSwitchTrailingEdge: SpringSpec<Float> = spring(VIEW_SWITCH_EDGE_DAMPING, 190f, VIEW_SWITCH_THRESHOLD)
+
+    /** The glyph's three pieces, in the order they leave. */
+    val viewSwitchPieces: List<SpringSpec<Float>> =
+        listOf(380f, 290f, 220f).map { spring(VIEW_SWITCH_PIECE_DAMPING, it, VIEW_SWITCH_THRESHOLD) }
+
     // ── Same physics at a non-Float type: Color, Dp, IntSize, IntOffset ──
 
     /** [spatialFast] for a non-`Float` animatable. */

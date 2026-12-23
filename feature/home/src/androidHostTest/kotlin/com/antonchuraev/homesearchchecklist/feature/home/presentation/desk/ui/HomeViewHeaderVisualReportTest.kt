@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -21,6 +22,10 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeSharedHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
@@ -48,11 +53,11 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * The Home tab's two headers stacked — the Inbox header (credits chip · List | Home switch · Tune)
- * above the desk header (date · switch · ⋮) — at the owner's device (375dp, 460dpi) and fontScale
+ * The Home tab's one header in its two views, stacked — over the list (with its count line) and over the
+ * widgets — at the owner's device (375dp, 460dpi) and fontScale
  * 1.0 / 1.3, with a balance and at 0 credits ("Get More Credits", the widest chip).
  *
- * Owner 2026-12-10: the switch and the credits chip must read as ONE height on one centre line.
+ * Since 2026-12-23 the switch sits on the title row, the credits chip on the row above.
  *
  * Not a golden test: forced Record into `build/ux-report/` (same contract as
  * `V2CreditsChipVisualReportTest`).
@@ -118,14 +123,21 @@ class HomeViewHeaderVisualReportTest {
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
                 AppTheme(darkTheme = dark) {
                     Column(Modifier.testTag(SHOT_TAG).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                        Box(Modifier.fillMaxWidth().height(140.dp)) { InboxUnderTest() }
-                        DeskHeader(
-                            dateText = "Thursday, Dec 10",
-                            headline = null,
-                            onShowList = {},
-                            onEditHome = {},
-                            onAddWidget = {},
-                            onHomeSettings = {},
+                        val host = remember { HomeHeaderHost() }
+                        Box(Modifier.fillMaxWidth().height(140.dp)) {
+                            InboxUnderTest(host)
+                            HomeSharedHeader(
+                                host = host,
+                                selected = HomeView.Inbox,
+                                motion = remember { HomeViewMotion(HomePane(desk = false, transient = false, resolved = true)) },
+                                onSelect = {},
+                            )
+                        }
+                        HomeSharedHeader(
+                            host = remember { HomeHeaderHost() },
+                            selected = HomeView.Desk,
+                            motion = remember { HomeViewMotion(HomePane(desk = true, transient = false, resolved = true)) },
+                            onSelect = {},
                         )
                     }
                 }
@@ -139,7 +151,7 @@ class HomeViewHeaderVisualReportTest {
     }
 
     @Composable
-    private fun InboxUnderTest() {
+    private fun InboxUnderTest(host: HomeHeaderHost) {
         InboxScreen(
             state = InboxScreenState.Content(
                 pages = listOf(
@@ -158,7 +170,7 @@ class HomeViewHeaderVisualReportTest {
             createDockOpen = false,
             onCreateDockDismiss = {},
             creditsSource = CreditsChipSource.V2_INBOX,
-            onShowDesk = {},
+            sharedHeader = host,
         )
     }
 

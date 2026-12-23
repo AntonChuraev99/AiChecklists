@@ -514,7 +514,6 @@ sealed interface DeskIntent : Intent {
     data object DismissListPicker : DeskIntent
 
     // Settings
-    data class SetHomeView(val view: HomeView) : DeskIntent
     data class SetBriefEnabled(val enabled: Boolean) : DeskIntent
     data object OpenHomeSettings : DeskIntent
 
@@ -571,7 +570,6 @@ sealed interface DeskSideEffect : SideEffect {
      */
     data object OpenReminderPlanner : DeskSideEffect
     data object OpenHomeSettings : DeskSideEffect
-    data class SwitchHomeView(val view: HomeView) : DeskSideEffect
     data class RequestPinWidget(val spec: DeskExportSpec) : DeskSideEffect
     data object ShowExportManual : DeskSideEffect
 
