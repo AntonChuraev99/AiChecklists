@@ -29,7 +29,7 @@ Sources of truth:
 - **The widgets and tiles are live now** (iterations 42 and 43): the clock hands, the sky by the hour, the countdown, the closed day, the tick under the finger. Committed up to `7464a296`, nothing is pushed.
 - **The two questions about reminders are closed** (iteration 44): a reminder from the chat rings, and Today shows the task of the Next reminder tile.
 - **The owner's Pixel 9 holds the build of `9b52d642`** (installed 2026-12-22 with the owner's OK, data kept, the process started without a crash). It lacks iteration 44; install a newer APK only after a new OK. The owner looks at it next. The two permissions the reminders need, notifications and exact alarms, were off on that phone at the time of the install.
-- **Not checked:** iteration 44 on any device (a reminder from the chat, the permission dialog, a repeat after the phone was off), the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
+- **Not checked:** a reminder set by a phrase in the AI chat and its permission dialog (tests only), a repeat after a real reboot, the widgets by eye on the real phone, TalkBack, Android 7-11, the Hindi strings by a native speaker, a release build with R8.
 - **Waits for the owner:** the Inbox header and the questions of 2026-12-10.
 
 ## Где остановились — 2026-12-21
@@ -739,7 +739,7 @@ The owner asked to check that nothing overlaps, to make the clock and the day ar
 - **Changed test set-up, not the asserts:** `DeskWidgetLiveTest` and `DeskWidgetNewDayTest` now set an exact alarm first, because the permission alone no longer starts the countdown.
 - **Accepted limits:** the countdown can show "-00:01" for about 0.2 s before "Missed", because the redraw comes just after zero. When the permission is taken away Android kills the process, so a running countdown stands until the next start of it.
 
-### Итерация 44 — 2026-12-22 — feature-expert: Today lists the reminder's task (`fea0f1ef`), a chat reminder sets its alarm (`f38d4494`); android-platform-expert: a passed repeat moves on (`7464a296`); main: the done-item cases → composeApp 984/0, feature/home 1390/0, feature/aichat 721/0, feature/checklist 412/0, wasmJs and assembleDebug OK; not checked on a device
+### Итерация 44 — 2026-12-22 — feature-expert: Today lists the reminder's task (`fea0f1ef`), a chat reminder sets its alarm (`f38d4494`); android-platform-expert: a passed repeat moves on (`7464a296`); main: the done-item cases → composeApp 984/0, feature/home 1390/0, feature/aichat 721/0, feature/checklist 412/0, wasmJs and assembleDebug OK; emulator check on 2026-12-23 passed
 
 The owner's words: fix the chat alarm, and decide about Today ourselves.
 
@@ -750,6 +750,7 @@ The owner's words: fix the chat alarm, and decide about Today ourselves.
 - **A repeat fell silent for good if its time passed while it had no alarm** (the phone off, or the exact alarm permission taken away). Only a ring moved the date on. Older than this branch. Now every start of the app, the reboot and the permission change share `rescheduleAllReminders`, which moves a passed repeat to its first occurrence ahead.
 - **The start and the ring of the same repeat can run at once.** Both take `repeatsLock`; the start leaves a repeat alone while the system still holds its alarm; the receiver ignores a second ring. The two race tests are green, but they were never seen red: before the fix they failed on the test set-up.
 - **`DeskWidgetResizeTest` failed once under load**: it waited 30 ms for Glance. It now waits for Glance itself, through a hidden method, so a Glance update can break it with a clear error.
+- **Emulator check, 2026-12-23** (Android 16, real clock): a daily repeat rings once with the process killed and moves to tomorrow; it survives a force-stop and the loss of the exact alarm permission across its time; a new time replaces the old alarm; Today and Next reminder show the same task at font scale 1.0 and 1.3, the counts add up. After the permission was taken away one late notification came, after the force-stop none. A missed occurrence counts too, so "after N times" probably loses one (not checked).
 - **Before the release:** `RECURRING_RECOVERED` and `RECURRING_ENDED` can now come from any start of the process. Mark them Inactive in Amplitude, as the other background events.
 
 ## Выводы
