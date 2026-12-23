@@ -5094,7 +5094,8 @@ def desk_widget(request: Request):
 
     200 {"success": true, "outcome": "widget" | "needs_date", "recipe", "list" | "new_list"?}
     200 {"success": true, "outcome": "cannot", "reason"}                    credits returned
-    200 {"success": true, "refunded": bool}                                 to discard
+    200 {"success": true, "already_done": false, "refunded": bool}   to discard: cancelled
+    200 {"already_done": true, ...the stored answer}                 to discard: it came too late
     400 invalid_request · 402 + reason (body of credit_error_response)
     409 in_progress / busy + retry_after_ms · 410 discarded
     500 internal            state unknown; repeat with the SAME request_id

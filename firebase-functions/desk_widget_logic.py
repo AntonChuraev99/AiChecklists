@@ -986,10 +986,12 @@ def plan_finish(state: State, *, lease_id: str, run: ModelRun, model_id: str, no
 
 
 def plan_discard(state: State, *, request: WidgetRequest, now: float) -> Plan:
-    """The person dropped the draft. kind: discarded (Plan.refunds says whether money moved).
+    """The person cancelled a request. kind: discarded (Plan.refunds says whether money moved).
 
-    A build gives its credits back; an edit keeps its fee (§2.3) but its late result is dropped.
-    An id never seen leaves a marker, so a build that arrives after its own discard cannot charge.
+    Only a build that is still running gives its credits back: the person got nothing. A finished
+    one is paid, kept or not (owner, 2026-12-23), so a cancel that came too late changes nothing
+    and discard_response hands the ready answer over. An edit keeps its fee (§2.3). An id never
+    seen leaves a marker, so a build that arrives after its own discard cannot charge.
     """
     doc = state.request
     if doc is None and not state.user_exists:
@@ -1002,7 +1004,7 @@ def plan_discard(state: State, *, request: WidgetRequest, now: float) -> Plan:
             "created_at": now, "updated_at": now, "expires_at": _expires_at(now),
         }
         return Plan("discarded", state.balance, request=marker, current=marker)
-    if doc["status"] not in (STATUS_RUNNING, STATUS_DONE):
+    if not _running(doc):
         return Plan("discarded", state.balance, current=doc)
     closed, refunds = _close(
         doc, STATUS_DISCARDED, now, refund=doc.get("action") == "build",
@@ -1050,8 +1052,15 @@ def stored_response(doc: dict) -> tuple[int, dict]:
 
 
 def discard_response(plan: Plan) -> tuple[int, dict]:
+    """`already_done` tells the two answers apart: true carries the stored answer of the request,
+    the same body its repeat gets, so the client can show the draft without another call."""
+    doc = plan.current or {}
+    if doc.get("status") == STATUS_DONE:
+        status, body = stored_response(doc)
+        return status, {**body, "already_done": True}
     return 200, {
         "success": True,
         "refunded": bool(plan.refunds),
-        "credits_charged": (plan.current or {}).get("charged") or 0,
+        "credits_charged": doc.get("charged") or 0,
+        "already_done": False,
     }

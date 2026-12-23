@@ -265,15 +265,32 @@ def test_impossible_wish_returns_the_credits(main, model):
     assert len(model.calls) == 1
 
 
-def test_needs_date_is_charged_until_discarded(main, model):
+def test_needs_date_survives_a_late_cancel(main, model):
     recipe = {**answer()["recipe"], "measure": "countdown", "period": "any", "goal": None,
               "object": "calendar", "sheet": "rows"}
     model.script = [answer(outcome="needs_date", recipe=recipe)]
-    body = call(main)[1]
+    status, body = call(main)
     assert (body["outcome"], "target" in body["recipe"], body["credits_charged"]) == ("needs_date", False, BUILD_COST)
-    assert call(main, "discard")[1] == {
-        "success": True, "refunded": True, "credits_charged": 0, "ai_credits": START_BALANCE}
+    assert call(main, "discard") == (status, {**body, "already_done": True})
+
+
+def test_a_late_cancel_returns_the_ready_widget_and_moves_no_money(main, model):
+    status, body = call(main)
+    stored = dict(main.db.store["ai_widget_requests/u1__request-1"])
+    for _ in range(2):
+        assert call(main, "discard") == (status, {**body, "already_done": True})
+    assert (body["refunded"], body["credits_charged"], body["ai_credits"]) == (False, BUILD_COST, 77)
+    assert main.db.store["ai_widget_requests/u1__request-1"] == stored
+    assert (balance(main), refund_log(main), len(model.calls)) == (77, [], 1)
+    assert call(main) == (status, body)
+
+
+def test_a_cancel_in_time_says_so(main, model):
+    seen = []
+    model.script = [lambda: seen.append(call(main, "discard")) or answer()]
     assert call(main)[0] == 410
+    assert seen == [(200, {"success": True, "refunded": True, "credits_charged": 0,
+                           "ai_credits": START_BALANCE, "already_done": False})]
 
 
 def test_a_cancel_during_the_model_call_wins(main, model):

@@ -6,7 +6,7 @@ Spec only, written 2026-12-23 from the code of branch `worktree-home-widgets-con
 
 A person describes a widget in words. The AI returns a **recipe**, never code and never data. The device evaluates the recipe over the person's own lists, so the widget stays live with no further AI calls.
 
-**Settled by the owner:** credits are the only limit · build 20, edit 3 · the generator is Claude Haiku 5.5 on Vertex with one retry · failed builds are refunded · data comes only from the app, never from the internet · R6 look · export to the phone is free · everything stays in this branch.
+**Settled by the owner:** credits are the only limit · build 20, edit 3 · the generator is Claude Haiku 5.5 on Vertex with one retry · failed builds are refunded, a finished one is not, kept or not · data comes only from the app, never from the internet · R6 look · export to the phone is free · everything stays in this branch.
 
 ## 1. The fork: component tree or narrow recipe
 
@@ -89,15 +89,15 @@ The cost of the choice is the second-to-last row: no dashboards. A later recipe 
 | Keep with a proposed new list | — | — | — | the list is created through the ordinary creation path, then the tile is bound to it. Checklist limit reached → the existing limit surface, nothing is created, the draft stays, and an existing list can be chosen | — | — | — |
 | Keep | — | — | — | tile added, snackbar with Undo, scroll to it → Kept | disabled until the edit ends | — | — |
 | Keep twice, fast | — | — | — | one tile: the draft is consumed in the same transaction as the insert | — | — | — |
-| Discard | clears the text, closes | "Cancel": sends `discard`; the server refunds whether or not the answer is ready | as Draft | server `discard` → Closed + "20 credits returned" | cancels the edit, back to the old version; the edit fee is not returned | clears, closes | clears, closes |
-| Discard offline | — | the draft disappears, the `discard` call is queued and retried on the next app start; "Credits will return when you're online" | same | same | — | — | — |
+| Discard | clears the text, closes | "Cancel": sends `discard` → Closed. The message says the credits are back only when the answer does. The answer says `already_done` → the state of that answer (Draft, NeedsDate or Cannot) instead of an empty place | as Draft | local, no server call, no credits return: the draft goes away → Closed + snackbar with **Undo** for a few seconds, which brings it back whole | cancels the edit, back to the old version; the edit fee is not returned. `already_done` → Draft with the new version | clears, closes | clears, closes |
+| Discard offline | — | → Closed; the `discard` call is queued and retried on the next app start. Nothing is promised about credits, because the build may have finished. `already_done` after the restart → the ready draft is back, the entry says "Your widget is ready" | as online: local, nothing is queued | same | — | — | — |
 | Change with words | — | — | — | → Editing | — | "Edit request" → Input with the text | — |
 | Change size, colour or object | — | — | — | free, local, at once | — | — | — |
 | Back, or swipe down | closes, text kept for this visit | closes, the build goes on; the entry shows progress | closes, kept | closes, draft kept | closes, goes on | closes; the state clears after being seen | closes, text kept |
 | Process killed | text restored from `SavedStateHandle` | next desk open resends the saved job with the same id | restored | restored | resends the same id | restored | → Input with the text |
 | Rotation, dark theme, font size | kept | kept | kept | repacked by size | kept | kept | kept |
 | Bound list deleted meanwhile | — | the Draft opens as in the Draft column | same | Draft shows "This list is gone · Choose list"; Keep is off until chosen | same | — | — |
-| Account changes | text kept | the draft is dropped, `discard` is sent for the **old** wallet | same | same | same | cleared | re-checked |
+| Account changes | text kept | the draft is dropped, `discard` is sent for the **old** wallet; a ready answer to it is ignored | the draft is dropped, no server call | same | as Building | cleared | re-checked |
 | IME open | the Create button stays above the keyboard | — | the date picker is a dialog | — | the edit field, same rule | — | — |
 
 **Kept tile**
@@ -117,6 +117,10 @@ The cost of the choice is the second-to-last row: no dashboards. A later recipe 
 | Tick a row | the ordinary `ToggleItem` path |
 
 **Not signed in.** On Android a guest has a server user and a wallet, so a guest can build. Nothing asks for a sign-in. The kept tile stays on this device until sign-in, like the rest of the layout. On web the entry is hidden (`aiWidgetAvailable = false`).
+
+**Discard of a ready draft.** A finished build is paid whether or not it is kept (owner, 2026-12-23), so one stray tap must not cost a build. The draft leaves the screen at once but stays in the store until the snackbar is gone; Undo restores it, and if the process dies before that, the draft is still there on the next open. `discard` is a call for cancelling a running request only.
+
+**A cancel that came too late.** The server had finished before the `discard` arrived, so the request is paid. Nothing is erased: the answer to `discard` carries the ready widget, and the client shows it as the draft, to keep or to drop. This holds for a cancel sent at once and for one that waited in the offline queue. The queue is sent before any new request, so a returning draft never meets a second one.
 
 ### 2.4 When the wish is impossible
 
@@ -316,10 +320,10 @@ What changes in `DeskRepository`:
 
 ### 4.2 The draft
 
-- One JSON value in DataStore, `desk_ai_draft`: phase, `request_id`, the exact request body, the alias map, the recipe, the previous version, the wallet's user id, the tile being edited, and queued discards.
+- One JSON value in DataStore, `desk_ai_draft`: phase, `request_id`, the exact request body, the alias map, the recipe, the previous version, the wallet's user id, the tile being edited, and queued cancels.
 - `core/datastore` keeps it as an opaque string (`DeskAiDraftStore`); the JSON form belongs to the feature.
 - Not synced. A draft belongs to the device it was made on.
-- The body holds list names and task titles. It is deleted on Keep, Discard and account change.
+- The body holds list names and task titles. It is deleted on Keep, on account change, on Discard once the Undo snackbar is gone, and on Cancel once the server has answered. Until then a queued cancel keeps the `request_id` and the alias map: without the map a ready answer could not become a draft.
 - Room is written only on Keep, as the ordinary Add op.
 
 ## 5. Rendering in the app and on the phone
@@ -381,7 +385,7 @@ DeskAiEvaluator.evaluate(recipe, binding, lists, completed, now, timeZone): Desk
 ```
 
 - `edit` adds `recipe`, the current version, with aliases in place of ids, and next to it `list` (the alias of the bound list) or `new_list` (the proposed name of a draft). The recipe does not name its list, so the client always sends one of the two unless the source is `all_lists`; the server accepts a request without them.
-- `discard` takes only `user_id` and the `request_id` of the build.
+- `discard` takes only `user_id` and the `request_id` of the build. The client sends it to cancel a running request; dropping a ready draft is local (§2.3).
 
 **Answers**
 
@@ -389,9 +393,10 @@ DeskAiEvaluator.evaluate(recipe, binding, lists, completed, now, timeZone): Desk
 |---|---|---|
 | 200 `outcome: widget` | recipe, `list` alias | charged |
 | 200 `outcome: widget` + `new_list` | recipe, a proposed list name instead of the alias | charged |
-| 200 `outcome: needs_date` | recipe without the target | charged; Discard returns them |
+| 200 `outcome: needs_date` | recipe without the target | charged |
 | 200 `outcome: cannot` + `reason` | — | returned |
-| 200 to `discard` | `refunded: true / false` | returned | <!-- docs-leak-scan: reviewed — HTTP status of an API contract -->
+| 200 to `discard`, `already_done: true` | the stored answer, the same body a repeat of the request gets | unchanged |
+| 200 to `discard`, `already_done: false` | `refunded: true / false` | returned if a build was running | <!-- docs-leak-scan: reviewed — HTTP status of an API contract -->
 | 400 `invalid_request` | — | never charged |
 | 402 + `reason` | the existing body | never charged |
 | 409 `in_progress` + `retry_after_ms` | — | unchanged |
@@ -426,7 +431,10 @@ So each request has a document `ai_widget_requests/{user_id}__{request_id}`: `st
 | `discarded` | 410 |
 
 - A finishing call writes only if its `lease_id` is still current. A slow old call can neither overwrite nor refund twice.
-- `discard`: `running` or `done` → refund the build and set `discarded`; anything else → `refunded: false`. A build that finishes after that finds its lease gone and stops.
+- `discard` of a `running` build → refund, `discarded`. The call that was working on it finds its lease gone and stops.
+- `discard` of a `done` request came too late and **changes nothing**: the status stays `done`, no refund, no line in `credits_refund_log`. The answer is the stored one plus `already_done: true`; a repeated `discard` gets the same. The transaction decides which of the two was first.
+- In that answer `refunded` belongs to the request itself, as in its repeat: `false` for `widget` and `needs_date`, `true` for `cannot`, whose credits were already back.
+- `discard` of anything else → `refunded: false`. An edit keeps its fee. Failed, invalid, impossible and abandoned builds have returned their credits by themselves.
 - `discard` for an id the server has never seen writes a `discarded` marker, so a late build with that id cannot charge.
 - The document never holds the wish, list names or task titles. `expires_at` is 7 days, removed by a Firestore TTL policy.
 - Refunds also write `credits_refund_log`, like today.
@@ -510,7 +518,7 @@ Changing a kept tile makes a draft over it. Keep replaces the recipe as one undo
 | `ai_widget_requested` | `action`, `length_bucket`, `list_count_bucket` | the job is saved and sent, once per id |
 | `ai_widget_result` | `action`, `outcome`, `reason`, `measure`, `object`, `accent`, `source`, `new_list`, `model_id`, `attempts`, `credits_charged`, `latency_ms`, `resumed` | once per id, on **every** end: widget, choice, cannot, 402, error, offline, cancelled |
 | `ai_widget_kept` | `measure`, `object`, `size`, `edits`, `restyled`, `list_created`, `replaced` | after the write lands |
-| `ai_widget_discarded` | `phase`, `edits`, `refunded` | after the answer, or `refunded = pending` offline |
+| `ai_widget_discarded` | `phase`, `edits`, `refunded` | a ready draft: once the Undo snackbar is gone, `refunded = false`; a cancelled build: after the answer, or `refunded = pending` offline. Not sent on `already_done`: the draft is still there |
 | existing `desk_tile_*`, `desk_export_*`, `widget_added` | `kind = AiWidget`, plus `measure` | as today |
 
 The wish, titles and list names never go into an event.
@@ -553,9 +561,9 @@ After step 0 the zones run in parallel and do not overlap:
 | The same case file accepted and rejected by the server **and** the client validator | `contracts/…cases.json`, pytest + Kotlin host test |
 | Evaluator: each measure × period, midnight, Monday, time zones, legacy ticks without a date, folder mirrors, a deleted list, a deleted target, a goal exceeded | `commonTest` |
 | Repository: a recipe survives save → move → sync round trip; a **newer** recipe survives a move by this build byte for byte | `commonTest` |
-| Controller: double Create = one request; a killed build resends the same id and body; offline keeps the id; double Keep = one tile; Discard offline is queued; a failed edit keeps the old version; Keep with a new list at the checklist limit creates nothing | `commonTest`, fake API |
+| Controller: double Create = one request; a killed build resends the same id and body; offline keeps the id; double Keep = one tile; Discard of a ready draft calls no server, and Undo brings the draft back whole; Cancel offline is queued; Cancel answered `already_done` shows the ready draft, also from the queue after a restart; a failed edit keeps the old version; Keep with a new list at the checklist limit creates nothing | `commonTest`, fake API |
 | Price: two different served prices, never one equal to the default | `commonTest` |
-| Server decisions: the whole table of §6.3, a late finish after takeover, discard before, during and after | pytest, pure functions |
+| Server decisions: the whole table of §6.3, a late finish after takeover, discard before, during (refund) and after (nothing changes, the ready answer comes back) | pytest, pure functions |
 | Server: invalid twice → exactly one refund; two model calls at most | pytest, fake provider |
 | Codec: `v1` lines still decode, `v2` round trip | Android host test |
 
@@ -565,13 +573,11 @@ Checked by pictures and on the emulator, not by unit tests: all states × sizes 
 
 ## 9. Questions for the owner
 
-**1. Does Discard always return the credits, or once per session?**
-Recommendation: **always**, for a build that was not kept.
+**1. Does Discard return the credits?**
+Answered by the owner on 2026-12-23: **no.** A finished build is paid, kept or not. Cancelling a build that is still running returns them, and so does every build that failed by itself.
 
-- *Cost.* A discarded draft costs little; the abuse estimate is kept out of this public file.
-- *"Once per session" does not hold.* The server does not know what a session is, and enforcing it needs a counter, which the owner has ruled out.
-- *What it buys.* A new user has five builds in total. Paying for a draft they disliked would end the feature for them.
-- *Protection instead:* one running build per wallet, the off switch, and a budget alert.
+- The client protects a stray tap with Undo (§2.3), not with a refund.
+- Restyling and choosing another list stay free, and a change in words costs less than a new build, so a draft that is nearly right can be fixed instead of dropped.
 
 **2. Is an edit in words 3 credits also before Keep?** The design spec proposes free changes until Keep and 20 for a kept widget.
 Recommendation: 3 everywhere, as settled, and not returned if the person dislikes the result: the previous version comes back. Colour, object and size stay free, which covers most small changes.

@@ -243,28 +243,55 @@ def test_discard_during_a_takeover():
     assert (w.balance, w.refunds) == (100, {"request-1": [COST]})
 
 
-def test_discard_after_the_build_and_again():
+@pytest.mark.parametrize("result", [WIDGET, {**WIDGET, "outcome": "needs_date"}])
+def test_a_late_cancel_changes_nothing_and_brings_the_ready_answer(result):
+    """A finished build is paid, so a cancel that came too late must not take the widget away."""
     w = Wallet()
     _, lease = w.arrive()
+    w.finish(lease, succeeded(result))
+    document = dict(w.requests["request-1"])
+    status, replay = logic.stored_response(w.arrive()[0].current)
+    for _ in range(2):
+        assert logic.discard_response(w.discard()) == (status, {**replay, "already_done": True})
+        assert (w.requests["request-1"], w.balance, w.refunds) == (document, 80, {})
+    assert (status, replay["outcome"], replay["refunded"], replay["credits_charged"]) == (
+        200, result["outcome"], False, COST)
+    assert logic.stored_response(w.arrive()[0].current) == (status, replay)
+
+
+def test_a_late_cancel_of_an_edit_brings_the_new_version():
+    w = Wallet()
+    _, lease = w.arrive(action="edit", cost=3)
     w.finish(lease)
-    assert logic.discard_response(w.discard())[1]["refunded"] is True
-    assert logic.discard_response(w.discard())[1]["refunded"] is False
-    assert (w.balance, w.refunds) == (100, {"request-1": [COST]})
+    answer = logic.discard_response(w.discard())[1]
+    assert (answer["already_done"], answer["recipe"], answer["credits_charged"]) == (True, WIDGET["recipe"], 3)
+    assert (w.status(), w.balance) == ("done", 97)
 
 
-@pytest.mark.parametrize("run", [broken(), succeeded(CANNOT)])
-def test_discard_after_the_credits_came_back(run):
+def test_discard_after_a_failure_moves_no_money():
     w = Wallet()
     _, lease = w.arrive()
-    w.finish(lease, run)
-    assert logic.discard_response(w.discard())[1]["refunded"] is False
-    assert (w.balance, w.refunds) == (100, {"request-1": [COST]})
+    w.finish(lease, broken())
+    assert logic.discard_response(w.discard())[1] == {
+        "success": True, "refunded": False, "credits_charged": 0, "already_done": False}
+    assert (w.status(), w.balance, w.refunds) == ("failed", 100, {"request-1": [COST]})
+
+
+def test_a_late_cancel_of_an_impossible_wish_brings_the_reason():
+    w = Wallet()
+    _, lease = w.arrive()
+    w.finish(lease, succeeded(CANNOT))
+    answer = logic.discard_response(w.discard())[1]
+    # `refunded` is the build's own refund, as in a repeat of the build; the discard adds none.
+    assert (answer["already_done"], answer["reason"], answer["refunded"]) == (True, "unclear", True)
+    assert (w.status(), w.balance, w.refunds) == ("done", 100, {"request-1": [COST]})
 
 
 def test_discarding_an_edit_keeps_its_fee_but_drops_the_result():
     w = Wallet()
     _, lease = w.arrive(action="edit", cost=3)
-    assert logic.discard_response(w.discard())[1] == {"success": True, "refunded": False, "credits_charged": 3}
+    assert logic.discard_response(w.discard())[1] == {
+        "success": True, "refunded": False, "credits_charged": 3, "already_done": False}
     assert w.finish(lease).kind == "stale"
     assert w.balance == 97
 
@@ -284,7 +311,8 @@ def test_switched_off_builds_nothing_new_but_answers_what_was_paid():
     w.finish(lease)
     assert w.arrive("request-2", enabled=False)[0].kind == "disabled"
     assert w.arrive(enabled=False)[0].kind == "stored"
-    assert logic.discard_response(w.discard())[1]["refunded"] is True
+    assert logic.discard_response(w.discard())[1]["already_done"] is True
+    assert (w.status(), w.balance) == ("done", 80)
 
 
 def test_switched_off_returns_the_credits_of_a_dead_run():

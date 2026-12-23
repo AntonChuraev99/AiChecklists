@@ -180,12 +180,12 @@ They are the example strip of the describe sheet and the acceptance set of this 
 | Draft → Change | the panel replaces the draft bar | returns to the draft bar |
 | Change → Rebuild | the panel closes, **the old tile stays as it was**, the bar says "Changing the widget" with Cancel | leaves the desk, the edit goes on |
 | Draft → Keep | the bar leaves, the Ask Gisti plate returns, snackbar "Widget added · To home screen" | none |
-| Draft → Discard | the tile leaves, the entry returns, snackbar "20 credits are back" | none |
+| Draft → Discard | the tile leaves, the entry returns, snackbar "Widget removed · Undo" | none |
 | Question → date | system date picker (M3 `DatePickerDialog`) → Building | closes the picker, the question stays |
 | Failed / Can't → Edit | Describe with the same words | closes the sheet, the tile stays |
 | Kept tile → "Change widget" | a new line in the tile menu, opens the Change panel | closes the panel |
 
-No confirmation dialogs: Discard returns the build's credits and the words stay in the field. The price of a words edit is not returned; Cancel during an edit brings the old version back.
+No confirmation dialogs. **Discard of a finished draft does not return the credits** (owner, 2026-12-23), so a stray tap must not cost them: the snackbar brings the same draft back with Undo, and the words stay in the field. A build cancelled before its answer, a failed build and "can't" do return them. The price of a words edit is not returned; Cancel during an edit brings the old version back.
 
 "To home screen" appears only if exporting this widget is supported. Otherwise the snackbar has no action.
 
@@ -293,7 +293,7 @@ Strings go to `strings.xml` in all three languages. HI needs a native check. "20
 | Draft question | Keep this widget? | Оставить виджет? | यह विजेट रखें? |
 | Draft source | From your %1$s list | По списку «%1$s» | «%1$s» सूची से |
 | New list | I'll create a %1$s list | Создам список «%1$s» | «%1$s» सूची बना दूँगा |
-| Buttons | Keep · Change · Discard | Оставить · Изменить · Отменить | रखें · बदलें · हटाएं |
+| Buttons | Keep · Change · Discard | Оставить · Изменить · Убрать | रखें · बदलें · हटाएं |
 | Change title | What to change? | Что изменить? | क्या बदलना है? |
 | Change hint | Change instantly | Меняются сразу | तुरंत बदलता है |
 | Change price | %1$d credits, %2$d left after | %1$d кредита, останется %2$d | %1$d क्रेडिट, बाद में %2$d बचेंगे |
@@ -301,7 +301,8 @@ Strings go to `strings.xml` in all three languages. HI needs a native check. "20
 | Lost connection | No connection / I'll check when you're online. Your words are saved. | Нет сети / Проверю, когда сеть появится. Текст сохранён. | इंटरनेट नहीं है / ऑनलाइन होते ही देखूँगा। आपका टेक्स्ट सेव है। |
 | Rebuild | Rebuild | Пересобрать | फिर से बनाएं |
 | Kept | Widget added / To home screen | Виджет добавлен / На телефон | विजेट जुड़ गया / होम स्क्रीन पर |
-| Discarded | %1$d credits are back | %1$d кредитов вернулись | %1$d क्रेडिट वापस आ गए |
+| Discarded | Widget removed · Undo | Виджет убран · Вернуть | विजेट हटाया गया · वापस लाएं |
+| Build cancelled | %1$d credits are back | %1$d кредитов вернулись | %1$d क्रेडिट वापस आ गए |
 | Ready elsewhere | Your widget is ready / Show | Виджет готов / Показать | आपका विजेट तैयार है / दिखाएं |
 
 No text on these screens is written by the model except the tile's label. "кредитов" is a plural resource.
@@ -361,7 +362,7 @@ Found on the frames and fixed: three buttons wrapped on the failure tile (now tw
 ## 15. Decisions for the owner
 
 1. ~~Entry~~: answered, E1 and E3 (§2), the fan with a plus on the desk.
-2. Discard returns the 20 credits of a build that was not kept. **Answered on 2026-12-23: yes, always.** Settled earlier and drawn that way: a words edit costs 3 before and after "Keep"; ground, object and size are free.
+2. Does Discard return the 20 credits of a finished build that was not kept? **Answered on 2026-12-23: no.** Only a build that gave nothing returns them. Settled earlier and drawn that way: a words edit costs 3 before and after "Keep"; ground, object and size are free.
 
 ## 16. Screenshot matrix for the build
 
