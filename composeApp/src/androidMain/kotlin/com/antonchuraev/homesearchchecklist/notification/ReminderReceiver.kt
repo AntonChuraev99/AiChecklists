@@ -10,6 +10,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.TaskStackBuilder
+import androidx.core.os.bundleOf
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.MainActivity
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
@@ -347,6 +348,8 @@ class ReminderReceiver : BroadcastReceiver() {
             .setSmallIcon(R.drawable.ic_checkbox_checked)
             .setContentTitle(checklistName.take(200))
             .setContentText(itemText.take(200))
+            // For takeDownGoneReminders.
+            .addExtras(bundleOf(EXTRA_CHECKLIST_ID to checklistId, EXTRA_FILL_ID to fillId, EXTRA_ITEM_ID to itemId))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)
@@ -437,6 +440,8 @@ class ReminderReceiver : BroadcastReceiver() {
             .setSmallIcon(R.drawable.ic_checkbox_checked)
             .setContentTitle(checklistName.take(200))
             .setContentText(body)
+            // For takeDownGoneReminders.
+            .addExtras(bundleOf(EXTRA_CHECKLIST_ID to checklistId))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
