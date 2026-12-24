@@ -287,7 +287,7 @@ object AnalyticsEvents {
          */
         const val LIMIT_SOURCE_CREATE_PROJECT = "create_project"
 
-        /** Repeat tab opened from the checklist-detail reminder sheet. */
+        /** The checklist-detail reminder sheet: a new repeat, or a new one-off date of a list that repeats. */
         const val LIMIT_SOURCE_CHECKLIST_DETAIL = "detail_recurring_limit"
 
         /** The retention nudge banner on checklist detail, accepted by the user. */

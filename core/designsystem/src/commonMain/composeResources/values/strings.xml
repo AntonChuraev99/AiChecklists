@@ -1121,7 +1121,10 @@
     <string name="paywall_v1_feature_ai_runs_title">300 AI credits every day</string>
     <string name="paywall_v1_feature_ai_runs_body">Refilled daily. Plan a week of trips, recipes, and projects.</string>
     <string name="paywall_v1_feature_unlimited_lists_title">Unlimited checklists</string>
-    <string name="paywall_v1_feature_unlimited_lists_body">No 4-checklist cap. Build as many as you need.</string>
+    <plurals name="paywall_v1_feature_unlimited_lists_body">
+        <item quantity="one">No %1$d-checklist cap. Build as many as you need.</item>
+        <item quantity="other">No %1$d-checklist cap. Build as many as you need.</item>
+    </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">Unlimited fills per checklist</string>
     <string name="paywall_v1_feature_unlimited_fills_body">Reuse the same checklist across trips, sessions, projects.</string>
     <string name="paywall_v1_feature_unlimited_reminders_title">Unlimited recurring reminders</string>
@@ -1155,7 +1158,7 @@
     <string name="paywall_v1_compare_row_ai_requests">AI credits</string>
     <string name="paywall_v1_compare_row_checklists">Checklists</string>
     <string name="paywall_v1_compare_row_fills">Fills / list</string>
-    <string name="paywall_v1_compare_row_recurring_reminders">Recurring reminders</string>
+    <string name="paywall_v1_compare_row_active_reminders">Active reminders</string>
     <string name="paywall_v1_compare_value_free_credits">100 once</string>
     <string name="paywall_v1_compare_value_pro_credits">300/day</string>
     <string name="paywall_v1_compare_value_unlimited">Unlimited</string>

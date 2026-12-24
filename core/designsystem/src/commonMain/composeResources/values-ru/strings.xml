@@ -1072,7 +1072,12 @@
     <string name="paywall_v1_feature_ai_runs_title">300 ИИ-кредитов каждый день</string>
     <string name="paywall_v1_feature_ai_runs_body">Пополняются ежедневно. Планируйте поездки, рецепты и проекты на неделю.</string>
     <string name="paywall_v1_feature_unlimited_lists_title">Безлимитные чек-листы</string>
-    <string name="paywall_v1_feature_unlimited_lists_body">Никакого ограничения в 4 чек-листа. Создавайте столько, сколько нужно.</string>
+    <plurals name="paywall_v1_feature_unlimited_lists_body">
+        <item quantity="one">Никакого ограничения в %1$d чек-лист. Создавайте столько, сколько нужно.</item>
+        <item quantity="few">Никакого ограничения в %1$d чек-листа. Создавайте столько, сколько нужно.</item>
+        <item quantity="many">Никакого ограничения в %1$d чек-листов. Создавайте столько, сколько нужно.</item>
+        <item quantity="other">Никакого ограничения в %1$d чек-листа. Создавайте столько, сколько нужно.</item>
+    </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">Безлимитные заполнения</string>
     <string name="paywall_v1_feature_unlimited_fills_body">Используйте один чек-лист для разных поездок, сессий, проектов.</string>
     <string name="paywall_v1_feature_unlimited_reminders_title">Безлимитные повторяющиеся напоминания</string>
@@ -1103,7 +1108,7 @@
     <string name="paywall_v1_compare_row_ai_requests">ИИ-кредиты</string>
     <string name="paywall_v1_compare_row_checklists">Чек-листы</string>
     <string name="paywall_v1_compare_row_fills">Заполнений / список</string>
-    <string name="paywall_v1_compare_row_recurring_reminders">Повторяющиеся напоминания</string>
+    <string name="paywall_v1_compare_row_active_reminders">Активные напоминания</string>
     <string name="paywall_v1_compare_value_free_credits">100 один раз</string>
     <string name="paywall_v1_compare_value_pro_credits">300/день</string>
     <string name="paywall_v1_compare_value_unlimited">Безлимитно</string>

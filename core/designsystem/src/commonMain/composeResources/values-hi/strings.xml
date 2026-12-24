@@ -1102,7 +1102,10 @@
     <string name="paywall_v1_feature_ai_runs_title">हर दिन 300 AI क्रेडिट</string>
     <string name="paywall_v1_feature_ai_runs_body">रोज़ भरते हैं। एक हफ़्ते की ट्रिप, रेसिपी और प्रोजेक्ट प्लान करें।</string>
     <string name="paywall_v1_feature_unlimited_lists_title">असीमित चेकलिस्ट</string>
-    <string name="paywall_v1_feature_unlimited_lists_body">4-चेकलिस्ट की सीमा नहीं। जितनी चाहें उतनी बनाएं।</string>
+    <plurals name="paywall_v1_feature_unlimited_lists_body">
+        <item quantity="one">%1$d-चेकलिस्ट की सीमा नहीं। जितनी चाहें उतनी बनाएं।</item>
+        <item quantity="other">%1$d-चेकलिस्ट की सीमा नहीं। जितनी चाहें उतनी बनाएं।</item>
+    </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">हर चेकलिस्ट में असीमित फ़िल</string>
     <string name="paywall_v1_feature_unlimited_fills_body">एक ही चेकलिस्ट को कई ट्रिप, सेशन और प्रोजेक्ट में दोबारा इस्तेमाल करें।</string>
     <string name="paywall_v1_feature_unlimited_reminders_title">असीमित बार-बार आने वाले रिमाइंडर</string>
@@ -1136,7 +1139,7 @@
     <string name="paywall_v1_compare_row_ai_requests">AI क्रेडिट</string>
     <string name="paywall_v1_compare_row_checklists">चेकलिस्ट</string>
     <string name="paywall_v1_compare_row_fills">फ़िल / सूची</string>
-    <string name="paywall_v1_compare_row_recurring_reminders">बार-बार आने वाले रिमाइंडर</string>
+    <string name="paywall_v1_compare_row_active_reminders">एक्टिव रिमाइंडर</string>
     <string name="paywall_v1_compare_value_free_credits">100 एक बार</string>
     <string name="paywall_v1_compare_value_pro_credits">300/दिन</string>
     <string name="paywall_v1_compare_value_unlimited">असीमित</string>

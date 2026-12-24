@@ -256,6 +256,23 @@ class PaywallViewModelAnalyticsTest {
         }
     }
 
+    /** Two served values per limit, and different ones, so that the two rows cannot be swapped. */
+    @Test
+    fun paywallNamesTheServedFreeChecklistAndFillLimits() = testScope.runTest {
+        for ((checklists, fills) in listOf(3 to 6, 8 to 9)) {
+            val vm = createHarness(
+                products = listOf(monthlyTrialProduct),
+                rcLongs = mapOf(
+                    RemoteConfigKeys.MAX_CHECKLISTS_FREE to checklists.toLong(),
+                    RemoteConfigKeys.MAX_FILLS_FREE to fills.toLong(),
+                ),
+            ).vm
+
+            val uiState = buildPaywallUiState(vm.screenState.value, savingsLabel = null)
+            assertEquals(checklists to fills, uiState.freeChecklistLimit to uiState.freeFillLimit)
+        }
+    }
+
     // ── Funnel entry: paywall_shown must cover EVERY paywall host ─────────────
 
     @Test

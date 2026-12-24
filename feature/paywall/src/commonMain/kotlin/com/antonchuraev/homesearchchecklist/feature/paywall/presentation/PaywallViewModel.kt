@@ -14,6 +14,8 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeChecklistLimit
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeFillLimit
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.ConversionEventHelper
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.getDeviceCountry
@@ -199,6 +201,8 @@ class PaywallViewModel(
             it.copy(
                 variant = resolvedVariant,
                 selectedPlan = resolvedPlan,
+                freeChecklistLimit = remoteConfigProvider.freeChecklistLimit(),
+                freeFillLimit = remoteConfigProvider.freeFillLimit(),
                 freeReminderLimit = remoteConfigProvider.freeReminderLimit(),
             )
         }

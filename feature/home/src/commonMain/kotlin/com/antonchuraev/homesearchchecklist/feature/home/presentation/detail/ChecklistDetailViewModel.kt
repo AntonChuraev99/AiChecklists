@@ -2327,7 +2327,10 @@ class ChecklistDetailViewModel(
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             val limits = awaitUserLimits()
-            val currentChecklistHasReminder = state.checklist.reminderAt != null
+            // A running repeat counts too: it must stay editable at the limit. A series that ran out does
+            // not. A new one-off date from this sheet is gated in [saveReminder].
+            val currentChecklistHasReminder = state.checklist.reminderAt != null ||
+                (state.checklist.repeatRule != null && state.checklist.repeatNextAt != null)
 
             // Determine default tab: if repeat is active and no one-shot reminder, open on REPEAT tab
             val defaultTab = if (state.checklist.repeatNextAt != null && state.checklist.reminderAt == null) {
@@ -2410,20 +2413,24 @@ class ChecklistDetailViewModel(
             val limits = awaitUserLimits()
             val activeCount = repository.countActiveRepeatSchedules()
             if (!limits.canAddReminder(activeCount)) {
-                // Sourced like every other emitter of this event: three screens raise it, so an
-                // unqualified one cannot say where the quota bit. Same value as the paywall below,
-                // so the limit hit and the paywall it opens join on one string.
-                analyticsTracker.event(
-                    AnalyticsEvents.Reminder.RECURRING_LIMIT_HIT,
-                    mapOf(AnalyticsParams.SOURCE to AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL),
-                )
-                navigator.navigateToPaywall(source = AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL)
+                openPaywallAtReminderLimit()
             } else {
                 updateContentState {
                     it.copy(activeReminderTab = ReminderTab.REPEAT, pendingRepeatConfig = PendingRepeatConfig())
                 }
             }
         }
+    }
+
+    private fun openPaywallAtReminderLimit() {
+        // Sourced like every other emitter of this event: three screens raise it, so an
+        // unqualified one cannot say where the quota bit. Same value as the paywall below,
+        // so the limit hit and the paywall it opens join on one string.
+        analyticsTracker.event(
+            AnalyticsEvents.Reminder.RECURRING_LIMIT_HIT,
+            mapOf(AnalyticsParams.SOURCE to AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL),
+        )
+        navigator.navigateToPaywall(source = AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL)
     }
 
     private fun currentPermissionSource(): String =
@@ -2481,6 +2488,15 @@ class ChecklistDetailViewModel(
     private fun saveReminder(triggerAtMillis: Long) {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
+
+            // Only a new date takes a place under the free limit; moving an existing one is free. The
+            // sheet can be unlocked at the limit for a list that has only a repeat.
+            if (state.checklist.reminderAt == null &&
+                !awaitUserLimits().canAddReminder(repository.countActiveReminders())
+            ) {
+                openPaywallAtReminderLimit()
+                return@launch
+            }
 
             repository.setReminder(state.checklist.id, triggerAtMillis)
             reminderScheduler.scheduleReminder(state.checklist.id, triggerAtMillis)
