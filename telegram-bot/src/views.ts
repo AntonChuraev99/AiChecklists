@@ -148,13 +148,19 @@ export function renderAppView(s: Strings): View {
 }
 
 /** What `/premium` shows for a linked user — decided by `premium_status`. */
-export type PremiumScreen = { kind: "store" } | { kind: "telegram"; untilMs: number } | { kind: "offer" };
+export type PremiumScreen =
+  | { kind: "store" }
+  | { kind: "telegram"; untilMs: number }
+  /** Nothing to sell: a second subscription would charge the same Telegram twice. */
+  | { kind: "other_account"; untilMs: number }
+  | { kind: "offer" };
 
 export function premiumScreen(st: PremiumStatus): PremiumScreen {
   if (st.isPremium && st.source === "telegram" && st.telegramPremiumUntilMs !== null) {
     return { kind: "telegram", untilMs: st.telegramPremiumUntilMs };
   }
   if (st.isPremium) return { kind: "store" }; // store, or premium without a known source — nothing to sell
+  if (st.otherAccountUntilMs !== undefined) return { kind: "other_account", untilMs: st.otherAccountUntilMs };
   return { kind: "offer" };
 }
 
@@ -177,8 +183,15 @@ export function renderPremiumView(
       keyboard: { inline_keyboard: [] },
     };
   }
+  if (screen.kind === "other_account") {
+    return { text: s.premiumOtherAccount(formatDate(screen.untilMs, lang)), keyboard: { inline_keyboard: [] } };
+  }
   const rows: InlineButton[][] = invoiceUrl ? [[{ text: s.btnSubscribe(st.priceStars), url: invoiceUrl }]] : [];
-  return { text: s.premiumOffer(st.priceStars, dailyCap), keyboard: { inline_keyboard: rows } };
+  const offer = s.premiumOffer(st.priceStars, dailyCap);
+  return {
+    text: st.googleEmail ? `${offer}\n\n${s.premiumFor(st.googleEmail)}` : offer,
+    keyboard: { inline_keyboard: rows },
+  };
 }
 
 function navRow(prev: string | null, label: string, next: string | null): InlineButton[] {

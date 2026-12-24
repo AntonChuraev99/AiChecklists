@@ -41,9 +41,11 @@ const down = () => new InternalApiError(503, "unavailable", "premium_status");
 /** A chat whose visible steps land in `log`; `fail` makes the next call of a step throw. */
 class Chat {
   readonly log: string[] = [];
-  readonly fail: { consume?: Error; send?: Error; premium?: Error } = {};
+  readonly fail: { consume?: Error; getLink?: Error; send?: Error; premium?: Error } = {};
   used = false;
   linked = false;
+  /** The account this Telegram is linked to now. */
+  googleUid = "g1";
   private readonly data = new Map<string, unknown>();
 
   private trip(step: keyof Chat["fail"]): void {
@@ -58,12 +60,15 @@ class Chat {
       put: async <T>(k: string, v: T) => void this.data.set(k, v),
     },
     consume: async () => {
-      if (this.used) throw refused(410, "token_used");
       this.trip("consume");
+      if (this.used) throw refused(410, "token_used");
       this.used = this.linked = true;
       return { google_uid: "g1", credit_user_id: "c1" };
     },
-    getLink: async () => (this.linked ? { googleUid: "g1", creditUserId: "c1" } : null),
+    getLink: async () => {
+      this.trip("getLink");
+      return this.linked ? { googleUid: this.googleUid, creditUserId: "c1" } : null;
+    },
     send: async (text) => {
       this.trip("send");
       this.log.push(text);
@@ -120,6 +125,35 @@ describe("linkThenPremium", () => {
     await expect(chat.run(3)).rejects.toThrow("premium_status");
     await chat.run(3, 2);
     expect(chat.log).toEqual(["PREMIUM", "PREMIUM"]);
+  });
+
+  it("a second tap that fails on the account check and is replayed announces nothing", async () => {
+    for (const step of ["consume", "getLink"] as const) {
+      const chat = new Chat();
+      await chat.run(1);
+      chat.log.length = 0;
+      chat.fail[step] = down();
+      await expect(chat.run(2)).rejects.toThrow("premium_status");
+      await chat.run(2, 2);
+      expect(chat.log, step).toEqual(["PREMIUM"]);
+    }
+  });
+
+  it("a token another Telegram spent never sells to the account linked here", async () => {
+    const chat = new Chat();
+    chat.used = chat.linked = true;
+    chat.googleUid = "gX";
+    await chat.run(1);
+    expect(chat.log).toEqual([s.premiumLinkExpired]);
+  });
+
+  it("a second tap after this Telegram moved to another account is refused", async () => {
+    const chat = new Chat();
+    await chat.run(1);
+    chat.log.length = 0;
+    chat.googleUid = "gX";
+    await chat.run(2);
+    expect(chat.log).toEqual([s.premiumLinkExpired]);
   });
 
   it("a token used by another Telegram account is refused here", async () => {

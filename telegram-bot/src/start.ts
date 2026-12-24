@@ -38,6 +38,8 @@ export const PREMIUM_START_KEY = "premiumStart";
 /** The account step of this update is over; only the subscription screen (and the offer) is left. */
 interface PremiumStartMark {
   updateId: number;
+  /** The token this chat itself has spent; it stays in the chat's own storage and is one-time. */
+  token: string;
   /** False when the tap found an account linked earlier: nothing to announce or offer. */
   linkedNow: boolean;
   googleUid: string | null;
@@ -75,10 +77,10 @@ export async function linkThenPremium(
   const stored = await deps.store.get<PremiumStartMark>(PREMIUM_START_KEY);
   let mark = stored?.updateId === updateId ? stored : null;
   if (!mark) {
-    const account = await resolveAccount(deps, s, token, attempt);
+    const account = await resolveAccount(deps, s, token, attempt, stored);
     if (!account) return;
     if (account.linkedNow) await deps.send(s.linked);
-    mark = { updateId, linkedNow: account.linkedNow, googleUid: account.googleUid };
+    mark = { updateId, token, linkedNow: account.linkedNow, googleUid: account.googleUid };
     await deps.store.put(PREMIUM_START_KEY, mark);
     if (account.linkedNow) await deps.trackLinked(account.creditUserId);
   }
@@ -98,6 +100,7 @@ async function resolveAccount(
   s: Strings,
   token: string,
   attempt: number,
+  stored: PremiumStartMark | undefined,
 ): Promise<Account | null> {
   try {
     const r = await deps.consume(token);
@@ -109,14 +112,18 @@ async function resolveAccount(
       return null;
     }
     if (e.status !== 404 && e.status !== 410) throw e;
-    // Only a USED token may lead to the account linked here: an expired one was minted for an account
-    // this chat may not be linked to, and the payment would go to the wrong one.
+    // Only a token spent HERE may lead to the account linked here. Any other one (expired, or used by
+    // another Telegram) was minted for an account this chat may not be linked to, and the payment
+    // would go to the wrong one.
     const link = e.code === "token_used" ? await deps.getLink() : null;
-    if (!link) {
+    const spentHere = stored?.token === token;
+    // With a mark: the same account must still be linked. Without one: a retry whose earlier attempt
+    // used the token, but «connected» never went out.
+    const sells = spentHere ? link?.googleUid === stored.googleUid : attempt > 1;
+    if (!link || !sells) {
       await deps.send(s.premiumLinkExpired);
       return null;
     }
-    // A retry without a mark: an earlier attempt used the token but «connected» never went out.
-    return { linkedNow: attempt > 1, googleUid: link.googleUid, creditUserId: link.creditUserId };
+    return { linkedNow: !spentHere, googleUid: link.googleUid, creditUserId: link.creditUserId };
   }
 }

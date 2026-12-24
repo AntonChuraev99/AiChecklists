@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseRemoteConfig, parseRemoteConfigFields } from "./backend";
-import { LANGS, t } from "./i18n";
+import { formatDate, LANGS, t } from "./i18n";
 import { PLAY_STORE_URL } from "./links";
 import {
   applyPaymentBody,
@@ -15,7 +15,7 @@ import {
   SUBSCRIPTION_PERIOD_SEC,
   type PremiumStatus,
 } from "./payments";
-import { renderAppView, renderPremiumView } from "./views";
+import { premiumScreen, renderAppView, renderPremiumView } from "./views";
 
 const q = (over: Partial<{ currency: string; total_amount: number; invoice_payload: string }> = {}) => ({
   currency: "XTR",
@@ -155,6 +155,36 @@ describe("/premium view", () => {
     expect(v.text).toContain("Android");
     expect(v.text).toContain("web");
     expect(v.keyboard.inline_keyboard).toEqual([[{ text: "Subscribe for 100 ⭐", url: "https://t.me/$invoice" }]]);
+  });
+
+  it("offer: names the Google account that gets Premium, and stays clean without an email", () => {
+    for (const lang of LANGS) {
+      const st = parsePremiumStatus({ linked: true, price_stars: 100, google_email: "ann_b@example.com" }, 100);
+      expect(renderPremiumView(st, 300, t(lang), lang, "https://t.me/$i").text).toContain("ann_b@example.com");
+      // An older server sends no field; a failed read sends null.
+      for (const google_email of [undefined, null, "", 5]) {
+        const bare = parsePremiumStatus({ linked: true, price_stars: 100, google_email }, 100);
+        expect(renderPremiumView(bare, 300, t(lang), lang, "https://t.me/$i").text).toBe(
+          renderPremiumView(offer, 300, t(lang), lang, "https://t.me/$i").text,
+        );
+      }
+    }
+  });
+
+  it("this Telegram already pays for another account: the date and the way out, nothing to buy", () => {
+    const raw = { linked: true, is_premium: false, price_stars: 100, other_account_until_ms: Date.UTC(2026, 11, 19) };
+    const st = parsePremiumStatus(raw, 100);
+    expect(premiumScreen(st).kind).not.toBe("offer"); // chat.ts creates an invoice only for "offer"
+    for (const lang of LANGS) {
+      const v = renderPremiumView(st, 300, t(lang), lang, null);
+      expect(v.text).toContain(formatDate(Date.UTC(2026, 11, 19), lang));
+      expect(v.text).toContain("/premium");
+      expect(v.keyboard.inline_keyboard).toEqual([]);
+    }
+    // Premium on the current account still wins, and a malformed or missing field sells as before.
+    expect(premiumScreen(parsePremiumStatus({ ...raw, is_premium: true, source: "store" }, 100)).kind).toBe("store");
+    expect(premiumScreen(parsePremiumStatus({ ...raw, other_account_until_ms: "x" }, 100)).kind).toBe("offer");
+    expect(premiumScreen(parsePremiumStatus({ ...raw, other_account_until_ms: null }, 100)).kind).toBe("offer");
   });
 
   it("store premium: already active, no invoice", () => {

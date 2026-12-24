@@ -952,6 +952,81 @@ def test_premium_status_store_only_and_revenuecat_unreachable(db):
                              price_stars=100).body["source"] == "store"
 
 
+def _status(db, now=NOW, store=False, tg_id=111):
+    return tl.premium_status(db, now, tg_id, store_premium=_store(store), price_stars=100).body
+
+
+def test_premium_status_names_the_account_that_would_get_premium(db):
+    _linked(db)
+    assert _status(db).get("google_email") is None
+    db.store["users/c1"]["google_email"] = "ann@example.com"
+    assert _status(db)["google_email"] == "ann@example.com"
+    db.store["users/c1"]["google_email"] = ""  # a Google token without an email
+    assert _status(db).get("google_email") is None
+
+
+def _paid_for_c1_then_moved_to_c2(db):
+    """Telegram 111 bought Premium for c1 / g1 and was then linked to c2 / g2."""
+    _linked(db)
+    tl.apply_payment(db, NOW, _payment(), credits_cap=CAP)
+    _account(db, "c2", "g2", is_premium=False)
+    assert _link_via_app(db, "g2", "c2", TG_A)[1].status == 200
+
+
+def test_premium_status_reports_a_running_subscription_for_another_account(db):
+    _linked(db)
+    tl.apply_payment(db, NOW, _payment(), credits_cap=CAP)
+    assert "other_account_until_ms" not in _status(db)  # it pays for the linked account itself
+    _account(db, "c2", "g2", is_premium=False)
+    _link_via_app(db, "g2", "c2", TG_A)
+    moved = _status(db)
+    assert moved["is_premium"] is False
+    assert moved["other_account_until_ms"] == int(EXP_1.timestamp() * 1000)
+    assert "other_account_until_ms" not in _status(db, EXP_1 + timedelta(seconds=1))
+    # Another Telegram user is not affected.
+    _account(db, "c3", "g3")
+    _link_via_app(db, "g3", "c3", TG_B)
+    assert "other_account_until_ms" not in _status(db, tg_id=222)
+
+
+def test_a_long_payment_history_does_not_hide_the_running_subscription(db):
+    _paid_for_c1_then_moved_to_c2(db)
+    old = {**_payment_doc(db, "ch-1"), "telegram_premium_until": NOW - timedelta(days=1)}
+    for i in range(40):
+        db.store[f"telegram_payments/a-{i:02d}"] = dict(old)  # sorts before ch-1
+    assert _status(db)["other_account_until_ms"] == int(EXP_1.timestamp() * 1000)
+
+
+def test_a_refunded_payment_for_another_account_does_not_block(db):
+    _paid_for_c1_then_moved_to_c2(db)
+    tl.revoke_payment(db, NOW, "ch-1", store_premium=_store(False))
+    assert "other_account_until_ms" not in _status(db)
+
+
+@pytest.mark.parametrize("state", ["canceled", "failed"])
+def test_ending_the_other_subscription_after_the_move_unblocks_the_purchase(db, state):
+    # The user follows the bot's advice: the update arrives while 111 is already linked to c2.
+    _paid_for_c1_then_moved_to_c2(db)
+    own = {"charge_id": "ch-other-telegram", "state": "active", "updated_at": NOW}
+    db.store["users/c2"]["telegram_subscription"] = dict(own)
+    out = tl.subscription_update(db, NOW + timedelta(days=1), 111, state)
+    assert out.body == {"updated": True, "subscription_state": state}
+    assert _credit(db, "c1")["telegram_subscription"]["state"] == state
+    assert _credit(db, "c1")["telegram_subscription"]["charge_id"] == "ch-1"
+    assert _credit(db, "c2")["telegram_subscription"] == own  # not this Telegram's subscription
+    assert "other_account_until_ms" not in _status(db, NOW + timedelta(days=1))
+
+
+def test_canceling_while_unlinked_is_remembered_for_the_next_link(db):
+    _linked(db)
+    tl.apply_payment(db, NOW, _payment(), credits_cap=CAP)
+    tl.unlink_by_telegram(db, 111)
+    assert tl.subscription_update(db, NOW, 111, "canceled").body["updated"] is True
+    _account(db, "c2", "g2", is_premium=False)
+    _link_via_app(db, "g2", "c2", TG_A)
+    assert "other_account_until_ms" not in _status(db)
+
+
 def test_subscription_update_records_state_without_touching_premium(db):
     _linked(db)
     tl.apply_payment(db, NOW, _payment(), credits_cap=CAP)
@@ -1050,6 +1125,20 @@ def test_http_apply_payment_and_premium_status(main, monkeypatch):
     assert body == {"success": True, "linked": True, "is_premium": True, "source": "telegram",
                     "telegram_premium_until_ms": int(EXP_1.timestamp() * 1000),
                     "subscription_state": "active", "price_stars": 150}
+
+
+def test_http_premium_status_shows_the_email_and_never_logs_it(main, monkeypatch, caplog):
+    _store_not_verified(main, monkeypatch)
+    _http_link(main)
+    ask = {"action": "premium_status", "telegram_user_id": 111}
+    with caplog.at_level(logging.DEBUG):
+        status, body = _internal_call(main, ask)
+        assert status == 200 and body["linked"] is True and body.get("google_email") is None
+        assert any(r.levelno == logging.WARNING and "google_email" in r.getMessage() for r in caplog.records)
+        main.db.store["users/c1"]["google_email"] = "ann@example.com"
+        status, body = _internal_call(main, ask)
+    assert status == 200 and body["google_email"] == "ann@example.com"
+    assert "ann@example.com" not in caplog.text
 
 
 @pytest.mark.parametrize("price", [150, 275])

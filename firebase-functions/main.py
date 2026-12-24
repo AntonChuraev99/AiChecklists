@@ -5495,7 +5495,10 @@ def telegram_bot_internal(request: Request):
     premium_status {"telegram_user_id"}
         200 -> {"success": true, "linked": bool, "is_premium": bool,
                 "source": "store" | "telegram" | null, "telegram_premium_until_ms": int | null,
-                "subscription_state": "active" | "canceled" | "failed" | null, "price_stars": int}
+                "subscription_state": "active" | "canceled" | "failed" | null, "price_stars": int,
+                # only when linked and not premium:
+                "google_email": str | null,       the account a purchase goes to; never log it
+                "other_account_until_ms"?: int}   this Telegram pays for another Google account
     apply_payment {"telegram_user_id", "telegram_payment_charge_id", "currency": "XTR",
                    "total_amount", "invoice_payload"?, "is_recurring"?, "is_first_recurring"?,
                    "subscription_expiration_date"? (unix seconds)}  — idempotent by charge id
@@ -5589,6 +5592,8 @@ def telegram_bot_internal(request: Request):
                 db, now, data["telegram_user_id"],
                 store_premium=_store_premium_for_bot, price_stars=_telegram_price_stars(),
             )
+            if outcome.body.get("google_email", "") is None:
+                logger.warning("telegram_bot_internal: premium_status has no google_email to show")
         elif action == "apply_payment":
             outcome = telegram_link.apply_payment(
                 db, now, payment, credits_cap=get_credits_config()["premium_daily_credits_cap"],

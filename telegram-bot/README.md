@@ -91,7 +91,11 @@ server (`firebase-functions/telegram_reminders.py`, `reminder_schedule.py`); the
 - `/premium` → `premium_status` (Python). Not linked → link prompt. Store premium → «already active,
   works here too». Telegram premium → until-date and renewal state. Otherwise → perks (the daily AI
   credit cap is read from `remote_config/current`) plus a `createInvoiceLink` button: `XTR`, empty
-  `provider_token`, `subscription_period: 2592000`, payload `premium_month_v1`.
+  `provider_token`, `subscription_period: 2592000`, payload `premium_month_v1`. The offer names the
+  Google account that gets Premium (`google_email`; no line when the server sends none). The email
+  never goes to logs or analytics.
+- `other_account_until_ms` in `premium_status`: this Telegram has a running subscription bought for
+  another Google account → the date and the way out, no invoice. A canceled one does not block.
 - `pre_checkout_query` is answered **in the webhook request, outside the per-chat queue** (Telegram
   needs the answer within 10 s). `ok` only when the payload matches, the currency is `XTR`, the
   amount equals the current `telegram_premium_price_stars` (fresh read) and the Telegram account is
@@ -100,7 +104,8 @@ server (`firebase-functions/telegram_reminders.py`, `reminder_schedule.py`); the
   safe) → «Premium is active until …». If it still fails after 3 attempts → the error is logged and
   the user gets «payment received, premium will appear shortly, /paysupport».
 - `Update.subscription` (Bot API 10.2 `BotSubscriptionUpdated` {user, invoice_payload, state:
-  active|canceled|failed}) → `subscription_update`.
+  active|canceled|failed}) → `subscription_update`. Python writes the state to the account the running
+  subscription was bought for, also after this Telegram was linked to another one.
 - Refund: `TELEGRAM_BOT_TOKEN=… node scripts/refund.mjs <telegram_user_id> <charge_id>` runs
   `refundStarPayment`, then `revoke_payment`. Re-running is safe; `--dry-run` prints the calls.
 
