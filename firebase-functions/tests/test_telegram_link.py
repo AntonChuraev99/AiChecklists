@@ -1052,6 +1052,24 @@ def test_http_apply_payment_and_premium_status(main, monkeypatch):
                     "subscription_state": "active", "price_stars": 150}
 
 
+@pytest.mark.parametrize("price", [150, 275])
+def test_credits_info_shows_the_price_the_invoice_uses(main, monkeypatch, price):
+    _store_not_verified(main, monkeypatch)
+    _http_link(main)
+    main.db.store["remote_config/current"] = {"telegram_premium_price_stars": price}
+    with app.test_request_context():
+        body = main.get_credits_info(_req({"user_id": "c1"})).get_json()
+    # The whole body: apps in production read the other fields.
+    assert body == {"success": True, "user_credits": 20, "config": {
+        "action_cost": main.DEFAULT_AI_ACTION_COST,
+        "ai_widget_edit_cost": main.desk_widget_logic.DEFAULT_EDIT_COST,
+        "premium_daily_credits_cap": main.DEFAULT_PREMIUM_DAILY_CREDITS_CAP,
+        "telegram_premium_price_stars": price,
+        "refill_time": "12:00 CET"}}
+    _, status = _internal_call(main, {"action": "premium_status", "telegram_user_id": 111})
+    assert status["price_stars"] == price
+
+
 def test_http_non_xtr_payment_is_400_and_records_nothing(main):
     _http_link(main)
     status, body = _internal_call(main, _http_payment(currency="USD"))

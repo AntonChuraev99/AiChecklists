@@ -329,7 +329,7 @@ describe('MockGistiStore', () => {
       const store = new MockGistiStore();
       const token = await store.createTelegramLinkToken('premium');
       if (!token.ok) throw new Error('token failed');
-      expect(token.value.deepLink).toContain(`start=${token.value.token}`);
+      expect(token.value.deepLink).toContain(`start=premium_${token.value.token}`);
       expect(await store.claimTelegramLink('expired-abc')).toEqual({ ok: false, reason: 'token_expired' });
       expect(await store.claimTelegramLink('unknown-abc')).toEqual({ ok: false, reason: 'token_unknown' });
       const linked = await store.claimTelegramLink('good-token-1');

@@ -175,14 +175,14 @@
     <string name="web_upgrade_tg_price">%1$d Stars for 30 days</string>
     <string name="web_upgrade_tg_cta">Pay with Telegram Stars</string>
     <string name="web_upgrade_tg_cta_a11y">Pay with Telegram Stars (opens Telegram)</string>
-    <string name="web_upgrade_tg_hint_not_linked">Opens the Gisti bot. Tap Start, then send /premium.</string>
-    <string name="web_upgrade_tg_hint_linked">Opens the Gisti bot. Send /premium there.</string>
+    <string name="web_upgrade_tg_hint_not_linked">Opens the Gisti bot. Tap Start and the invoice arrives right away.</string>
+    <string name="web_upgrade_tg_hint_linked">Tap Start and the invoice arrives right away.</string>
     <string name="web_upgrade_tg_waiting">Finish paying in Telegram. Premium turns on here by itself.</string>
     <string name="web_upgrade_tg_open_again">Open Telegram again</string>
     <string name="web_upgrade_new_tab">(opens in a new tab)</string>
     <string name="web_upgrade_signin_title">Sign in to get Premium</string>
     <string name="web_upgrade_signin_body">Premium belongs to your Google account, so it works here, on Android and in Telegram.</string>
-    <string name="web_upgrade_signin_then">Then pay on Google Play or with Telegram Stars.</string>
+    <string name="web_upgrade_signin_pay_title">After you sign in, pay with</string>
     <string name="web_upgrade_signin_popup_blocked">Allow pop-ups for app.gisti-ai.com, then try again.</string>
     <string name="web_upgrade_paid_toggle">Already paid?</string>
     <string name="web_upgrade_paid_lead">Premium shows up here within a minute of paying. If it hasn't:</string>
@@ -200,7 +200,7 @@
     <string name="web_upgrade_manage_play">Google Play subscriptions</string>
     <string name="web_upgrade_manage_play_sub">If you subscribed on Android</string>
     <string name="web_upgrade_manage_tg">Gisti bot in Telegram</string>
-    <string name="web_upgrade_manage_tg_sub">If you paid with Stars: send /premium</string>
+    <string name="web_upgrade_manage_tg_sub">If you paid with Stars: tap Start to see your subscription</string>
     <string name="web_upgrade_paid_title">Welcome to Premium</string>
     <string name="web_upgrade_paid_on">Premium is on</string>
     <string name="web_upgrade_done">Done</string>

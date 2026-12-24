@@ -12,11 +12,15 @@ import kotlinx.coroutines.flow.StateFlow
  *   (`premium_daily_credits_cap`) — the number the "Become Pro" CTAs promise.
  * @param aiWidgetEditCost Credits one change of an AI widget in words costs (`ai_widget_edit_cost`).
  *   Null = a server that does not send it yet: the text goes without a number.
+ * @param telegramPremiumPriceStars Telegram Stars price of 30 days of Premium
+ *   (`telegram_premium_price_stars`). Null = a server that does not send it yet. For the web only:
+ *   the Android app must not mention Stars (Google Play payments policy).
  */
 data class CreditsConfig(
     val actionCost: Int,
     val premiumDailyCreditsCap: Int,
     val aiWidgetEditCost: Int? = null,
+    val telegramPremiumPriceStars: Int? = null,
 )
 
 /**

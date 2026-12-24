@@ -5,6 +5,8 @@ Google account** as the app: same checklists, same AI-credit wallet. Phase 1 (de
 `docs/archive/telegram-bot-phase1-2026-11-19.md`):
 
 - **Link** — `/start <token>` from the app's deep link, or «Sign in with Google» from the bot.
+  `?start=premium` opens the `/premium` screen, `?start=premium_<token>` links the account first and
+  then opens it (the web upgrade window). Parser and retry rules: `src/start.ts`.
 - **Any message → checklist** — text becomes a checklist line by line for free, or with AI
   (text, photo, voice/audio, `.txt`/`.md`/`.csv` file, link; files up to 14 MB) for
   `ai_action_cost` credits.

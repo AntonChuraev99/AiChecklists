@@ -172,14 +172,14 @@
     <string name="web_upgrade_tg_price">%1$d Stars за 30 дней</string>
     <string name="web_upgrade_tg_cta">Оплатить Telegram Stars</string>
     <string name="web_upgrade_tg_cta_a11y">Оплатить Telegram Stars (откроется Telegram)</string>
-    <string name="web_upgrade_tg_hint_not_linked">Откроется бот Gisti. Нажмите «Запустить» и отправьте /premium.</string>
-    <string name="web_upgrade_tg_hint_linked">Откроется бот Gisti. Отправьте там /premium.</string>
+    <string name="web_upgrade_tg_hint_not_linked">Откроется бот Gisti. Нажмите «Запустить» — счёт придёт сразу.</string>
+    <string name="web_upgrade_tg_hint_linked">Нажмите «Запустить» — счёт придёт сразу.</string>
     <string name="web_upgrade_tg_waiting">Завершите оплату в Telegram. Премиум включится здесь сам.</string>
     <string name="web_upgrade_tg_open_again">Открыть Telegram снова</string>
     <string name="web_upgrade_new_tab">(откроется в новой вкладке)</string>
     <string name="web_upgrade_signin_title">Войдите, чтобы получить Премиум</string>
     <string name="web_upgrade_signin_body">Премиум привязан к аккаунту Google, поэтому работает здесь, на Android и в Telegram.</string>
-    <string name="web_upgrade_signin_then">Затем оплатите в Google Play или Telegram Stars.</string>
+    <string name="web_upgrade_signin_pay_title">После входа можно оплатить</string>
     <string name="web_upgrade_signin_popup_blocked">Разрешите всплывающие окна для app.gisti-ai.com и попробуйте снова.</string>
     <string name="web_upgrade_paid_toggle">Уже оплатили?</string>
     <string name="web_upgrade_paid_lead">Премиум появляется здесь в течение минуты после оплаты. Если не появился:</string>
@@ -197,7 +197,7 @@
     <string name="web_upgrade_manage_play">Подписки Google Play</string>
     <string name="web_upgrade_manage_play_sub">Если подписывались на Android</string>
     <string name="web_upgrade_manage_tg">Бот Gisti в Telegram</string>
-    <string name="web_upgrade_manage_tg_sub">Если платили Stars: отправьте /premium</string>
+    <string name="web_upgrade_manage_tg_sub">Если платили Stars: нажмите «Запустить» — бот покажет подписку</string>
     <string name="web_upgrade_paid_title">Добро пожаловать в Премиум</string>
     <string name="web_upgrade_paid_on">Премиум включён</string>
     <string name="web_upgrade_done">Готово</string>

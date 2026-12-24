@@ -92,6 +92,8 @@ export function contextLine(source: UpgradeSource, usage: UsageDto | undefined, 
 export const PLAY_LISTING_URL = 'https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists';
 /** TelegramConfig.BOT_URL. */
 export const TELEGRAM_BOT_URL = 'https://t.me/gisti_app_bot';
+/** The bot's Premium screen: an invoice for a Free account, the subscription for a Premium one. */
+export const TELEGRAM_PREMIUM_URL = `${TELEGRAM_BOT_URL}?start=premium`;
 /** All Play subscriptions of the signed-in account (the per-SKU link needs the product id). */
 export const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
 
@@ -133,13 +135,14 @@ export const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 /**
  * The Telegram CTA href, always ready before the click (never `window.open` after an `await`):
- * linked → the bot; a live token → its deep link; otherwise the plain bot (the bot then answers an
- * unlinked user with its sign-in link back to the web).
+ * linked → the bot's Premium screen; a live token → its deep link (`start=premium_<token>`, used as
+ * is); otherwise the Premium screen too (the bot answers an unlinked user with its sign-in link back
+ * to the web).
  */
 export function telegramHref(link: TelegramLinkDto | undefined, token: HeldToken | null, now: number): string {
-  if (link?.linked) return TELEGRAM_BOT_URL;
+  if (link?.linked) return TELEGRAM_PREMIUM_URL;
   if (token && token.expiresAt - now > 0) return token.deepLink;
-  return TELEGRAM_BOT_URL;
+  return TELEGRAM_PREMIUM_URL;
 }
 
 /** Milliseconds until the held token must be replaced (0 = now). */

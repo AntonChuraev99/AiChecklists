@@ -85,12 +85,13 @@ describe('route links', () => {
     );
   });
 
-  it('opens the bot for a linked account and the deep link while a token lives', () => {
-    const token = { deepLink: `${TELEGRAM_BOT_URL}?start=abc`, expiresAt: 1_000_000 };
-    expect(telegramHref({ linked: true, username: 'x' }, token, 0)).toBe(TELEGRAM_BOT_URL);
+  it('opens the Premium screen of the bot, or the deep link while a token lives', () => {
+    const premium = 'https://t.me/gisti_app_bot?start=premium';
+    const token = { deepLink: `${TELEGRAM_BOT_URL}?start=premium_abc`, expiresAt: 1_000_000 };
+    expect(telegramHref({ linked: true, username: 'x' }, token, 0)).toBe(premium);
     expect(telegramHref({ linked: false, username: null }, token, 999_999)).toBe(token.deepLink);
-    expect(telegramHref({ linked: false, username: null }, token, 1_000_000)).toBe(TELEGRAM_BOT_URL);
-    expect(telegramHref(undefined, null, 0)).toBe(TELEGRAM_BOT_URL);
+    expect(telegramHref({ linked: false, username: null }, token, 1_000_000)).toBe(premium);
+    expect(telegramHref(undefined, null, 0)).toBe(premium);
   });
 
   it('refreshes the token one minute before it expires', () => {

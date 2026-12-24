@@ -18,7 +18,7 @@ import { Button, Spinner } from '../../ui/primitives';
 import { signInErrorText } from '../signin/signInCopy';
 import {
   PLAY_SUBSCRIPTIONS_URL,
-  TELEGRAM_BOT_URL,
+  TELEGRAM_PREMIUM_URL,
   compareRows,
   contextLine,
   paywallSourceOf,
@@ -309,8 +309,44 @@ function SignedOut({ online }: { online: boolean }) {
           {error}
         </p>
       )}
-      <p className="text-body-small text-on-surface-variant">{t.web_upgrade_signin_then()}</p>
+      <SignedOutPayments />
     </section>
+  );
+}
+
+/**
+ * What a guest will be able to pay with once signed in. Information only: no fill, hover, chevron or
+ * link, so the sign-in button above stays the one action.
+ */
+function SignedOutPayments() {
+  const t = useT();
+  const stars = valueOf(useLimits())?.telegramPremiumPriceStars ?? null;
+  const headingId = useId();
+  const item = 'flex min-w-0 flex-col gap-1 rounded-lg border border-outline-variant px-4 py-3';
+  const name = 'flex min-h-6 items-center gap-2 text-label-large text-on-surface';
+  const price = 'text-body-medium font-semibold text-on-surface tabular-nums';
+  const note = 'text-body-small text-on-surface-variant';
+  return (
+    <div className="flex flex-col gap-2 self-stretch pt-1">
+      <h4 id={headingId} className="text-label-large text-on-surface-variant">
+        {t.web_upgrade_signin_pay_title()}
+      </h4>
+      <ul aria-labelledby={headingId} className="grid gap-3 medium:grid-cols-2">
+        <li className={item}>
+          <p className={name}>{t.web_upgrade_play_title()}</p>
+          <p className={price}>{t.web_upgrade_play_price()}</p>
+          <p className={note}>{t.web_upgrade_play_terms()}</p>
+        </li>
+        <li className={item}>
+          <p className={name}>
+            <TelegramLogo size={24} />
+            {t.web_upgrade_tg_title()}
+          </p>
+          {stars !== null && <p className={price}>{t.web_upgrade_tg_price(stars)}</p>}
+          <p className={note}>{t.web_upgrade_tg_lead()}</p>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -542,7 +578,7 @@ function PremiumState({ email, onClose }: { email: string; onClose: () => void }
   const t = useT();
   const rows: { href: string; title: string; sub: string; icon?: ReactNode }[] = [
     { href: PLAY_SUBSCRIPTIONS_URL, title: t.web_upgrade_manage_play(), sub: t.web_upgrade_manage_play_sub() },
-    { href: TELEGRAM_BOT_URL, title: t.web_upgrade_manage_tg(), sub: t.web_upgrade_manage_tg_sub(), icon: <TelegramLogo size={24} /> },
+    { href: TELEGRAM_PREMIUM_URL, title: t.web_upgrade_manage_tg(), sub: t.web_upgrade_manage_tg_sub(), icon: <TelegramLogo size={24} /> },
   ];
   return (
     <div className="flex flex-col gap-4">

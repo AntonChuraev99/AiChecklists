@@ -13,6 +13,9 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Result of user registration.
@@ -368,7 +371,7 @@ internal fun buildRegisterPushTokenRequest(
 /**
  * Decodes a `get_credits_info` 2xx body. Cost and cap must be present and positive — a body
  * without them is a failure (the caller keeps its last good config), never a client default. The edit price of
- * an AI widget is only shown, so without it the rest of the config is still good.
+ * an AI widget and the Stars price are only shown, so without them the rest of the config is still good.
  */
 internal fun decodeCreditsConfig(raw: String): CreditsConfig {
     val body = userApiJson.decodeFromString(CreditsInfoResponseDto.serializer(), raw)
@@ -383,6 +386,8 @@ internal fun decodeCreditsConfig(raw: String): CreditsConfig {
         actionCost = cost,
         premiumDailyCreditsCap = cap,
         aiWidgetEditCost = body.config.aiWidgetEditCost?.takeIf { it > 0 },
+        telegramPremiumPriceStars =
+            (body.config.telegramPremiumPriceStars as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 },
     )
 }
 
@@ -403,6 +408,8 @@ private data class CreditsConfigDto(
     @SerialName("action_cost") val actionCost: Int? = null,
     @SerialName("premium_daily_credits_cap") val premiumDailyCreditsCap: Int? = null,
     @SerialName("ai_widget_edit_cost") val aiWidgetEditCost: Int? = null,
+    /** Raw JSON: a value of the wrong type must not fail the decoding of the whole config. */
+    @SerialName("telegram_premium_price_stars") val telegramPremiumPriceStars: JsonElement? = null,
 )
 
 @Serializable

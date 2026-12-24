@@ -2536,6 +2536,7 @@ def get_credits_info(request: Request):
             "action_cost": number,
             "ai_widget_edit_cost": number,
             "premium_daily_credits_cap": number,
+            "telegram_premium_price_stars": number,  # Telegram Stars for 30 days of Premium
             "refill_time": "12:00 CET"
         },
         "user_credits": number
@@ -2559,6 +2560,7 @@ def get_credits_info(request: Request):
             "action_cost": config["action_cost"],
             "ai_widget_edit_cost": get_ai_widget_edit_cost(),
             "premium_daily_credits_cap": config["premium_daily_credits_cap"],
+            "telegram_premium_price_stars": _telegram_price_stars(),
             "refill_time": "12:00 CET"
         },
         "user_credits": credits

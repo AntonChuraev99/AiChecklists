@@ -172,14 +172,14 @@
     <string name="web_upgrade_tg_price">30 दिन के लिए %1$d Stars</string>
     <string name="web_upgrade_tg_cta">Telegram Stars से भुगतान करें</string>
     <string name="web_upgrade_tg_cta_a11y">Telegram Stars से भुगतान करें (Telegram खुलेगा)</string>
-    <string name="web_upgrade_tg_hint_not_linked">Gisti बॉट खुलेगा। Start दबाएं, फिर /premium भेजें।</string>
-    <string name="web_upgrade_tg_hint_linked">Gisti बॉट खुलेगा। वहां /premium भेजें।</string>
+    <string name="web_upgrade_tg_hint_not_linked">Gisti बॉट खुलेगा। Start दबाएं — इनवॉइस तुरंत आ जाएगा।</string>
+    <string name="web_upgrade_tg_hint_linked">Start दबाएं — इनवॉइस तुरंत आ जाएगा।</string>
     <string name="web_upgrade_tg_waiting">Telegram में भुगतान पूरा करें। यहां प्रीमियम अपने आप चालू हो जाएगा।</string>
     <string name="web_upgrade_tg_open_again">Telegram फिर से खोलें</string>
     <string name="web_upgrade_new_tab">(नए टैब में खुलेगा)</string>
     <string name="web_upgrade_signin_title">प्रीमियम पाने के लिए साइन इन करें</string>
     <string name="web_upgrade_signin_body">प्रीमियम आपके Google अकाउंट से जुड़ा होता है, इसलिए यह यहां, Android पर और Telegram में काम करता है।</string>
-    <string name="web_upgrade_signin_then">फिर Google Play पर या Telegram Stars से भुगतान करें।</string>
+    <string name="web_upgrade_signin_pay_title">साइन इन के बाद भुगतान के तरीके</string>
     <string name="web_upgrade_signin_popup_blocked">app.gisti-ai.com के लिए पॉप-अप की अनुमति दें, फिर से आज़माएं।</string>
     <string name="web_upgrade_paid_toggle">पहले ही भुगतान कर दिया?</string>
     <string name="web_upgrade_paid_lead">भुगतान के एक मिनट के अंदर प्रीमियम यहां दिख जाता है। अगर न दिखे:</string>
@@ -197,7 +197,7 @@
     <string name="web_upgrade_manage_play">Google Play सब्सक्रिप्शन</string>
     <string name="web_upgrade_manage_play_sub">अगर आपने Android पर सब्सक्राइब किया था</string>
     <string name="web_upgrade_manage_tg">Telegram में Gisti बॉट</string>
-    <string name="web_upgrade_manage_tg_sub">अगर Stars से भुगतान किया था: /premium भेजें</string>
+    <string name="web_upgrade_manage_tg_sub">अगर Stars से भुगतान किया था: Start दबाएं, बॉट सब्सक्रिप्शन दिखाएगा</string>
     <string name="web_upgrade_paid_title">प्रीमियम में आपका स्वागत है</string>
     <string name="web_upgrade_paid_on">प्रीमियम चालू है</string>
     <string name="web_upgrade_done">हो गया</string>

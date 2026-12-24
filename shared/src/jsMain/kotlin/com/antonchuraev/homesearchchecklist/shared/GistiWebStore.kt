@@ -89,6 +89,7 @@ import com.antonchuraev.homesearchchecklist.shared.facade.AnalysisStep
 import com.antonchuraev.homesearchchecklist.shared.facade.runTrackedAnalysis
 import com.antonchuraev.homesearchchecklist.shared.facade.parseRepeatRule
 import com.antonchuraev.homesearchchecklist.shared.facade.storeErrorJson
+import com.antonchuraev.homesearchchecklist.shared.facade.telegramDeepLink
 import com.antonchuraev.homesearchchecklist.shared.facade.workspaceJson
 import com.antonchuraev.homesearchchecklist.shared.ports.AnalyticsPort
 import com.antonchuraev.homesearchchecklist.shared.ports.AuthPort
@@ -329,10 +330,10 @@ class GistiWebStore(
                         put("chatAgentTurn", ChatCreditCost.AGENT_TURN)
                     },
                 )
-                // `initial_credits` and the Telegram Stars price are not exposed by CreditsConfig yet.
+                // `initial_credits` is not exposed by CreditsConfig yet.
                 put("freeStartCredits", JsonNull)
                 put("premiumDailyCreditsCap", config?.premiumDailyCreditsCap)
-                put("telegramPremiumPriceStars", JsonNull)
+                put("telegramPremiumPriceStars", config?.telegramPremiumPriceStars)
             }
         }, onNext, onError)
 
@@ -378,13 +379,13 @@ class GistiWebStore(
             }
         }, onNext, onError)
 
-    /** [purpose] is accepted for the contract; the `telegram_account` CF has no purpose parameter yet. */
-    fun createTelegramLinkToken(@Suppress("UNUSED_PARAMETER") purpose: String): Promise<String> = command {
+    /** [purpose] picks what the bot opens after linking (`telegramDeepLink`); the server token is the same. */
+    fun createTelegramLinkToken(purpose: String): Promise<String> = command {
         val token = authRepository.getIdToken() ?: return@command failJson("sign_in_required")
         when (val result = telegram.createToken(token, userData.getUserData().userId.ifBlank { null })) {
             is TelegramAccountResult.Success -> okJson(buildJsonObject {
                 put("token", result.value.token)
-                put("deepLink", result.value.deepLink)
+                put("deepLink", telegramDeepLink(result.value, purpose))
                 put("expiresInSec", result.value.expiresInSec)
             })
             is TelegramAccountResult.Failure -> telegramFailureJson(result.error)

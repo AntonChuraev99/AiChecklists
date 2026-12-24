@@ -470,10 +470,11 @@ export class MockGistiStore implements GistiStore {
     return this.stream((s) => (s.session.kind === 'google' ? s.telegram : { linked: false, username: null }), onValue, onError);
   }
 
-  createTelegramLinkToken(_purpose: TelegramLinkPurpose): Promise<Result<TelegramLinkTokenDto, TelegramFailure>> {
+  createTelegramLinkToken(purpose: TelegramLinkPurpose): Promise<Result<TelegramLinkTokenDto, TelegramFailure>> {
     if (this.state.session.kind !== 'google') return this.settle({ ok: false as const, reason: 'sign_in_required' as const });
     const token = this.id('tg');
-    return this.settle(okValue({ token, deepLink: `${MOCK_BOT_URL}?start=${token}`, expiresInSec: 600 }));
+    const start = purpose === 'premium' ? `premium_${token}` : token;
+    return this.settle(okValue({ token, deepLink: `${MOCK_BOT_URL}?start=${start}`, expiresInSec: 600 }));
   }
 
   claimTelegramLink(token: string): Promise<Result<TelegramLinkDto, TelegramFailure>> {

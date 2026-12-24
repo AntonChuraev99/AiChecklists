@@ -37,6 +37,8 @@ export interface Strings {
   welcome: string;
   help: string;
   tokenExpired: string;
+  /** The same for a `premium_<token>` link, which comes from the upgrade window. */
+  premiumLinkExpired: string;
   noAccount: string;
   genericError: string;
 
@@ -236,6 +238,9 @@ const EN: Strings = {
     "/reminders — reminders here or on the phone\n" +
     "/paysupport — payment help\n/unlink — disconnect Telegram\n/help — this help",
   tokenExpired: "This link has expired or was already used. Create a new one in the app: menu → Telegram.",
+  premiumLinkExpired:
+    "This link has expired or was already used. Send /premium to open the subscription here, " +
+    "or go back to Gisti and choose Telegram Stars again.",
   noAccount: "Sign in to the Gisti app with Google first, then create a new link: menu → Telegram.",
   genericError: "Something went wrong. Please try again.",
 
@@ -432,6 +437,9 @@ const RU: Strings = {
     "/reminders — напоминания сюда или на телефон\n" +
     "/paysupport — помощь с оплатой\n/unlink — отключить Telegram\n/help — эта справка",
   tokenExpired: "Ссылка устарела или уже использована. Создайте новую в приложении: меню → Telegram.",
+  premiumLinkExpired:
+    "Ссылка устарела или уже использована. Отправьте /premium, чтобы открыть подписку здесь, " +
+    "или вернитесь в Gisti и снова выберите Telegram Stars.",
   noAccount: "Сначала войдите в приложение Gisti через Google, затем создайте новую ссылку: меню → Telegram.",
   genericError: "Что-то пошло не так, попробуйте ещё раз.",
 
@@ -626,6 +634,9 @@ const HI: Strings = {
     "/reminders — रिमाइंडर यहाँ या फ़ोन पर\n" +
     "/paysupport — भुगतान सहायता\n/unlink — Telegram को अलग करें\n/help — यह मदद",
   tokenExpired: "यह लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। ऐप में नया बनाएँ: मेनू → Telegram।",
+  premiumLinkExpired:
+    "यह लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। सब्सक्रिप्शन यहाँ खोलने के लिए /premium भेजें, " +
+    "या Gisti में वापस जाकर Telegram Stars फिर से चुनें।",
   noAccount: "पहले Gisti ऐप में Google से साइन इन करें, फिर नया लिंक बनाएँ: मेनू → Telegram।",
   genericError: "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
 

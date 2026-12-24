@@ -292,12 +292,12 @@ AppDialog  max-w 720 · surface-modal · radius-xl 28 · p-6 (24) · gap-4 (16) 
 **Telegram Stars** — also an `<a target="_blank" rel="noopener noreferrer">` styled as the secondary button,
 never `window.open` after an `await` (popup blockers; same trap as the Compose Telegram screen spec, pitfall 1).
 - **Not linked** (`telegram_account status` → `linked: false`): when the dialog opens, prefetch a token with
-  `create_token`, and refresh it when under 60 s of its 600 s remain. The `href` is the returned `deep_link`
-  (`https://t.me/gisti_app_bot?start=<token>`). The bot links the account on Start. Hint: "Opens the Gisti bot.
-  Tap Start, then send /premium."
-- **Linked:** `href = https://t.me/gisti_app_bot` (`TelegramConfig.BOT_URL`). Hint: "Opens the Gisti bot.
-  Send /premium there."
-- **Token not ready or failed / status unknown:** `href` falls back to the plain bot URL. The bot answers an
+  `create_token` (purpose `premium`), and refresh it when under 60 s of its 600 s remain. The `href` is the
+  returned `deep_link` as it is (`https://t.me/gisti_app_bot?start=premium_<token>`). The bot links the account
+  on Start and sends the invoice. Hint: "Opens the Gisti bot. Tap Start and the invoice arrives right away."
+- **Linked:** `href = https://t.me/gisti_app_bot?start=premium`. Hint: "Tap Start and the invoice arrives right
+  away."
+- **Token not ready or failed / status unknown:** `href` falls back to `?start=premium`. The bot answers an
   unlinked user with its login prompt, which sends a `https://app.gisti-ai.com/?tg_link=<token>` link back to the
   web, and the web claims it after Google sign-in. Nothing blocks the click.
 - After the click, the hint becomes a status line: "Finish paying in Telegram. Premium turns on here by itself."
@@ -324,11 +324,11 @@ Telegram, and the listener may have been cut by a sleeping tab).
 | State | When | What the user sees |
 |---|---|---|
 | **Loading** | session not resolved yet | Title, context line, table with 7 skeleton rows (plate shape). The route section is hidden. No price skeleton is needed: the only price shown is a static, labelled US list price |
-| **Signed out** | `session.kind === 'anonymous'`, or signed in but the Google link failed (`telegram_account` → 409 `no_account`) | Table (Free column without "Your plan" — an anonymous user also has the Free limits) → section "Sign in to get Premium" + body + official `GoogleSignInButton` → hint "Then pay on Google Play or with Telegram Stars." No route cards: both routes need the account first. After sign-in the dialog stays open and re-renders as Free or Premium. Cancelled sign-in: nothing changes. Popup blocked: inline `error` text under the button, "Allow pop-ups for app.gisti-ai.com, then try again." |
+| **Signed out** | `session.kind === 'anonymous'`, or signed in but the Google link failed (`telegram_account` → 409 `no_account`) | Table (Free column without "Your plan" — an anonymous user also has the Free limits) → section "Sign in to get Premium" + body + official `GoogleSignInButton` → subheading "After you sign in, pay with" + a list of two information rows: "Google Play" (price and trial lines of the Play card) and "Telegram Stars" (logo, Stars price when loaded, "Pay in the Gisti bot from any phone or computer."). The rows are not controls (outline only, no fill, hover, chevron or link): sign-in is the one action. Side by side on ≥ 640, stacked below. After sign-in the dialog stays open and re-renders as Free or Premium. Cancelled sign-in: nothing changes. Popup blocked: inline `error` text under the button, "Allow pop-ups for app.gisti-ai.com, then try again." |
 | **Free** | signed in, `isPremium === false` | §6.6.2 |
 | **Free — waiting** | after either CTA was clicked in this dialog session | That card's hint is replaced by its status line (`role="status"`). Both CTAs stay usable |
 | **Paid** | `isPremium` turned `true` while the dialog was open | Content cross-fades to: title "Welcome to Premium" · confirmation block (success-container circle with a check + "Premium is on" + "On ‹email› — here, on Android and in Telegram.") · primary **Done** (closes the dialog; the action the user was blocked on is NOT replayed automatically). Announced through the same `role="status"` |
-| **Premium** | dialog opened by a Premium user (Settings → Plan, or a typed URL) | Title "Gisti Premium" · confirmation block "You have Premium" + email line · section "Manage your subscription" / "Change or cancel it where you paid." · grouped plate with two link rows (56 tall, external icon): "Google Play subscriptions" / "If you subscribed on Android" → `https://play.google.com/store/account/subscriptions` (the all-subscriptions page; the per-subscription link needs `sku=<productId>&package=…`, which the web does not know — developer.android.com "About subscriptions", checked 2026-12-11); "Gisti bot in Telegram" / "If you paid with Stars: send /premium" → `https://t.me/gisti_app_bot` · **Done**. No table, no upsell. When the contract learns the premium source (§6.6.6 Q3), show only the matching row |
+| **Premium** | dialog opened by a Premium user (Settings → Plan, or a typed URL) | Title "Gisti Premium" · confirmation block "You have Premium" + email line · section "Manage your subscription" / "Change or cancel it where you paid." · grouped plate with two link rows (56 tall, external icon): "Google Play subscriptions" / "If you subscribed on Android" → `https://play.google.com/store/account/subscriptions` (the all-subscriptions page; the per-subscription link needs `sku=<productId>&package=…`, which the web does not know — developer.android.com "About subscriptions", checked 2026-12-11); "Gisti bot in Telegram" / "If you paid with Stars: tap Start to see your subscription" → `https://t.me/gisti_app_bot?start=premium` · **Done**. No table, no upsell. When the contract learns the premium source (§6.6.6 Q3), show only the matching row |
 | **Already paid?** (panel, any signed-in Free state) | user expands the disclosure | "Premium shows up here within a minute of paying. If it hasn't:" · bullet "Paid on Google Play: open Gisti on Android and sign in with this Google account." · bullet "Paid in Telegram: send /start to the Gisti bot and connect this Google account." · text button **Check again** → `refreshPlan()`; while running it shows a spinner and the label "Checking…"; result in `role="status"`: Premium → Paid state; still Free → "Still on Free. Check that you paid with this Google account." |
 | **Offline** | `navigator.onLine === false` / store `offline` | Route links stay live (they leave the app). Sign in and Check again are disabled with the reason "You're offline." under them |
 | **Config partial** | credits config not loaded | AI credits row reads "Limited" / "Refilled daily" with no number; other rows from `LimitsDto`. Limits not loaded → skeleton rows, never constants |
@@ -378,14 +378,14 @@ Reused keys: `limit_upgrade` "Upgrade to Premium" (title) · `paywall_terms` "Te
 | `web_upgrade_tg_price` | %1$d Stars for 30 days *(only when the price is loaded, Q2)* |
 | `web_upgrade_tg_cta` | Pay with Telegram Stars |
 | `web_upgrade_tg_cta_a11y` | Pay with Telegram Stars (opens Telegram) |
-| `web_upgrade_tg_hint_not_linked` | Opens the Gisti bot. Tap Start, then send /premium. |
-| `web_upgrade_tg_hint_linked` | Opens the Gisti bot. Send /premium there. |
+| `web_upgrade_tg_hint_not_linked` | Opens the Gisti bot. Tap Start and the invoice arrives right away. |
+| `web_upgrade_tg_hint_linked` | Tap Start and the invoice arrives right away. |
 | `web_upgrade_tg_waiting` | Finish paying in Telegram. Premium turns on here by itself. |
 | `web_upgrade_tg_open_again` | Open Telegram again |
 | `web_upgrade_new_tab` | (opens in a new tab) *(visually hidden suffix of the Play link)* |
 | `web_upgrade_signin_title` | Sign in to get Premium |
 | `web_upgrade_signin_body` | Premium belongs to your Google account, so it works here, on Android and in Telegram. |
-| `web_upgrade_signin_then` | Then pay on Google Play or with Telegram Stars. |
+| `web_upgrade_signin_pay_title` | After you sign in, pay with |
 | `web_upgrade_signin_popup_blocked` | Allow pop-ups for app.gisti-ai.com, then try again. |
 | `web_upgrade_paid_toggle` | Already paid? |
 | `web_upgrade_paid_lead` | Premium shows up here within a minute of paying. If it hasn't: |
@@ -403,7 +403,7 @@ Reused keys: `limit_upgrade` "Upgrade to Premium" (title) · `paywall_terms` "Te
 | `web_upgrade_manage_play` | Google Play subscriptions |
 | `web_upgrade_manage_play_sub` | If you subscribed on Android |
 | `web_upgrade_manage_tg` | Gisti bot in Telegram |
-| `web_upgrade_manage_tg_sub` | If you paid with Stars: send /premium |
+| `web_upgrade_manage_tg_sub` | If you paid with Stars: tap Start to see your subscription |
 | `web_upgrade_paid_title` | Welcome to Premium |
 | `web_upgrade_paid_on` | Premium is on |
 | `web_upgrade_done` | Done |
@@ -416,13 +416,11 @@ Reused keys: `limit_upgrade` "Upgrade to Premium" (title) · `paywall_terms` "Te
 
 #### 6.6.6 Open questions for the owner (with recommendations)
 
-- **Q1 — the bot does not open the offer after a link.** `/start <token>` links and then prints the help text
-  (`telegram-bot/src/chat.ts` `cmdStart`). The user must type `/premium` themselves, so the dialog hint says so.
-  → **Recommend** a token purpose: `create_token {purpose: "premium"}`, and the bot follows a successful link
-  from such a token with the `/premium` view. Small bot + CF change; the hint then shortens to "Tap Start".
-- **Q2 — show the Stars price on the web?** It lives in Firestore `remote_config/current.telegram_premium_price_stars`.
-  → **Recommend yes, when loaded** ("100 Stars for 30 days" — the number comes from config; hidden if not loaded).
-  Stars have no fixed local-currency price, so the web never converts them to dollars. <!-- docs-leak-scan: reviewed — the published default Stars price from the ADR, not sales data -->
+- **Q1 — resolved (2026-12-24).** The bot opens the invoice itself: `?start=premium` for a linked account,
+  `?start=premium_<token>` (from `create_token` with purpose `premium`) links first. Nothing to type.
+- **Q2 — resolved.** The Stars price from `remote_config/current.telegram_premium_price_stars` is shown when
+  loaded (Telegram card and the Signed-out list) and hidden otherwise. Stars have no fixed local-currency
+  price, so the web never converts them.
 - **Q3 — the web cannot tell where Premium came from.** `SessionDto` has only `isPremium`; `premium_status`
   (which knows `source: store | telegram` and the until-date) is bot-internal. → **Recommend** adding
   `premium_source` and `telegram_premium_until_ms` to the app-facing `telegram_account status` (or the credit-doc
