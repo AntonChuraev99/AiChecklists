@@ -67,6 +67,9 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Choi
  *                    spoken form belongs in the caller's contentDescription, not here.
  * @param fillWidth   True when the parent stretched this chip (Column layout): the meta is then
  *                    right-aligned rather than trailing the label.
+ * @param onPlane     The chip sits on the page itself instead of inside a bubble or card: the Default
+ *                    role then takes the raised (white) fill, because `chipFill()` is the page's tone.
+ * @param centered    Centre the label in a stretched chip (the card's full-width confirm button).
  */
 @Composable
 internal fun AiChoiceChip(
@@ -81,6 +84,8 @@ internal fun AiChoiceChip(
     meta: String? = null,
     fillWidth: Boolean = false,
     maxLines: Int = 2,
+    onPlane: Boolean = false,
+    centered: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     // Primary / Default / Destructive are ACCENTS: they carry their own hue and are legible on
@@ -125,7 +130,8 @@ internal fun AiChoiceChip(
     // Add keeps the raised fill + firm ring — no production path emits it (see above).
     val container: Color = when (role) {
         ChoiceRole.Primary -> cs.primary
-        ChoiceRole.Default -> AppChatColors.chipFill()
+        // `chipFill()` is a step off the white bubble; on the page itself the chip is the white thing.
+        ChoiceRole.Default -> if (onPlane) AppChatColors.raised() else AppChatColors.chipFill()
         ChoiceRole.Destructive -> cs.error
         ChoiceRole.Escape -> Color.Transparent
         ChoiceRole.Add -> AppChatColors.raised()
@@ -183,7 +189,7 @@ internal fun AiChoiceChip(
             modifier = Modifier
                 .defaultMinSize(minHeight = 40.dp)
                 .padding(horizontal = horizontalPadding, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isLoading) {

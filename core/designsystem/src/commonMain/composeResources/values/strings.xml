@@ -2670,6 +2670,7 @@
     <string name="empty_have_link">Link to a page</string>
     <string name="empty_have_voice">Say it out loud</string>
     <string name="empty_ask_gisti_list">Let Gisti write the list</string>
+    <string name="empty_ask_gisti_query">Write the items for this checklist, based on its name.</string>
     <plurals name="chat_start_left">
         <item quantity="one">%1$d left today. Where do we start?</item>
         <item quantity="other">%1$d left today. Where do we start?</item>
@@ -2684,4 +2685,16 @@
     <string name="chat_start_list">Write a list for me</string>
     <string name="chat_start_list_reason">A trip, a dinner, a move</string>
     <string name="chat_composer_hint">Ask or add a task</string>
+    <!-- Quiet line above the composer: the list this chat is about. -->
+    <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
+    <!-- design refresh: home -->
+    <string name="empty_or_start_faster">Or start faster</string>
+    <string name="empty_or_pick_undated">Or pick one without a date</string>
+    <string name="next_task_in_hours">In %1$d h</string>
+    <string name="next_task_time_in_hours">%1$s, in %2$d h</string>
+    <string name="next_task_minutes_ago">%1$d min ago</string>
+    <string name="next_task_time_minutes_ago">%1$s, %2$d min ago</string>
+    <string name="next_task_now">Now</string>
+    <string name="my_day_finished">You finished everything</string>
+    <string name="my_day_marked_done">Marked as done</string>
 </resources>

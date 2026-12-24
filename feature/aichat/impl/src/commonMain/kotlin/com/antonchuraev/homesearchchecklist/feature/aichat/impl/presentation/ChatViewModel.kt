@@ -65,6 +65,7 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserD
 import kotlin.concurrent.Volatile
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -260,6 +261,9 @@ class ChatViewModel(
      */
     private var chatOpenedOnce: Boolean = false
 
+    /** Text of the last reasoning prefill (see [ChatScreenIntent.OnPrefillInput.forceAgent]), or null. */
+    private var agentPrefill: String? = null
+
     init {
         // Seed the message list from persisted history so the user sees
         // their previous conversation immediately on re-entry.
@@ -378,6 +382,7 @@ class ChatViewModel(
 
             is ChatScreenIntent.OnPrefillInput -> {
                 // Programmatic prefill from a quick-action chip — set text, no send.
+                agentPrefill = intent.text.trim().takeIf { intent.forceAgent }
                 _screenState.value = _screenState.value.copy(inputText = intent.text)
             }
 
@@ -392,7 +397,10 @@ class ChatViewModel(
                 handleSend(forceAgent = intent.forceAgent)
             }
 
-            ChatScreenIntent.OnSendClick -> handleSend()
+            ChatScreenIntent.OnSendClick -> {
+                val forceAgent = agentPrefill != null && agentPrefill == _screenState.value.inputText.trim()
+                handleSend(forceAgent = forceAgent)
+            }
 
             is ChatScreenIntent.OnChoiceEditChange -> {
                 val current = _screenState.value.pendingChoice ?: return
@@ -559,6 +567,8 @@ class ChatViewModel(
                         messages = emptyList(),
                         showSettingsSheet = false,
                     )
+                    // The start screen is back, and the chat itself may have changed the counts.
+                    refreshStartSummary()
                 }
             }
 
@@ -710,6 +720,7 @@ class ChatViewModel(
                 )
                 logger.debug(TAG, "chat opened: source=${intent.source} surface=${_screenState.value.contextSurface}")
                 chatOpenedOnce = true
+                refreshStartSummary()
                 // The banner is already in state (derived from the cached wallet) — report that the
                 // user SAW it on this open. No event when there is no banner.
                 _screenState.value.outOfCredits?.let { trackOutOfCreditsBannerShown(it, BANNER_REASON_OPEN, intent.source) }
@@ -2591,6 +2602,30 @@ class ChatViewModel(
         // Shared with the voice call's turn gateway — one builder, so the two surfaces can never
         // describe the user's lists differently.
         AgentChecklistsSummary.load(checklistRepository, logger, TAG)
+
+    /**
+     * Counts what is left today and what has no date for the start screen. One read per open, not a
+     * live query: this ViewModel is app-scoped and would otherwise re-scan every list on each edit
+     * for a screen nobody is looking at. A failure keeps the last known numbers and is logged.
+     */
+    private fun refreshStartSummary() {
+        viewModelScope.launch {
+            runCatching {
+                val tz = TimeZone.currentSystemDefault()
+                val endOfToday = Clock.System.now().toLocalDateTime(tz).date
+                    .plus(1, DateTimeUnit.DAY).atStartOfDayIn(tz).toEpochMilliseconds()
+                val lists = checklistRepository.checklists.first()
+                    .mapNotNull { list -> checklistRepository.getDefaultFillOneShot(list.id)?.let { list to it } }
+                // No fill at all = nothing to count from, which is not the same as "nothing due".
+                if (lists.isEmpty()) null else chatStartSummary(lists, endOfToday)
+            }.onSuccess { summary ->
+                _screenState.value = _screenState.value.copy(start = summary)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logger.error(TAG, "refreshStartSummary failed — ${e.message}", e)
+            }
+        }
+    }
 
     // ─── Layer 3 screen snapshot (what checklists_summary structurally cannot carry) ──────
 

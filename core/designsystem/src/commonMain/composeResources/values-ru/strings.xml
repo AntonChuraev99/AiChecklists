@@ -2579,6 +2579,7 @@
     <string name="empty_have_link">Ссылка на страницу</string>
     <string name="empty_have_voice">Сказать голосом</string>
     <string name="empty_ask_gisti_list">Пусть список составит Gisti</string>
+    <string name="empty_ask_gisti_query">Напиши пункты для этого чеклиста по его названию.</string>
     <plurals name="chat_start_left">
         <item quantity="one">На сегодня осталась %1$d задача. С чего начнём?</item>
         <item quantity="few">На сегодня осталось %1$d задачи. С чего начнём?</item>
@@ -2597,4 +2598,16 @@
     <string name="chat_start_list">Составить список за меня</string>
     <string name="chat_start_list_reason">Поездка, ужин, переезд</string>
     <string name="chat_composer_hint">Вопрос или дело</string>
+    <!-- Quiet line above the composer: the list this chat is about. -->
+    <string name="chat_about_list">Про &#171;%1$s&#187;</string>
+    <!-- design refresh: home -->
+    <string name="empty_or_start_faster">Или начните быстрее</string>
+    <string name="empty_or_pick_undated">Или возьмите дело без даты</string>
+    <string name="next_task_in_hours">Через %1$d ч</string>
+    <string name="next_task_time_in_hours">%1$s, через %2$d ч</string>
+    <string name="next_task_minutes_ago">%1$d мин назад</string>
+    <string name="next_task_time_minutes_ago">%1$s, %2$d мин назад</string>
+    <string name="next_task_now">Сейчас</string>
+    <string name="my_day_finished">Вы всё сделали</string>
+    <string name="my_day_marked_done">Отмечено выполненным</string>
 </resources>

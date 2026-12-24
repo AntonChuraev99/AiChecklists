@@ -8,10 +8,8 @@ import aichecklists.core.designsystem.generated.resources.checklist_delete_title
 import aichecklists.core.designsystem.generated.resources.checklist_name_placeholder
 import aichecklists.core.designsystem.generated.resources.inbox_project_rename_title
 import aichecklists.core.designsystem.generated.resources.delete
-import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_ai_entry_title
-import aichecklists.core.designsystem.generated.resources.inbox_empty_ai_hint
 import aichecklists.core.designsystem.generated.resources.inbox_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_empty_title
 import aichecklists.core.designsystem.generated.resources.inbox_error_retry
@@ -22,17 +20,14 @@ import aichecklists.core.designsystem.generated.resources.inbox_section_anytime
 import aichecklists.core.designsystem.generated.resources.inbox_section_overdue
 import aichecklists.core.designsystem.generated.resources.inbox_section_today
 import aichecklists.core.designsystem.generated.resources.inbox_section_upcoming
-import aichecklists.core.designsystem.generated.resources.inbox_task_count
 import aichecklists.core.designsystem.generated.resources.inbox_task_sheet_move
 import aichecklists.core.designsystem.generated.resources.inbox_title
 import aichecklists.core.designsystem.generated.resources.save
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -92,9 +87,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -160,11 +152,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRow
-import com.antonchuraev.homesearchchecklist.desingsystem.illustrations.InboxConvertIllustration
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
@@ -175,12 +163,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import kotlin.math.roundToInt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import aichecklists.core.designsystem.generated.resources.next_task_mark_done
+import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardCompact
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nextTaskColor
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import aichecklists.core.designsystem.generated.resources.inbox_task_count
+import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * The v2 Inbox tab — quick capture first, triage later.
@@ -269,6 +266,8 @@ fun InboxScreen(
      * the desk's transient list, previews) = it draws the same header itself, without the switch.
      */
     sharedHeader: HomeHeaderHost? = null,
+    /** See [InboxRoute]. Null = an empty project offers the first item alone. */
+    projectStart: ProjectStartActions? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     WhilePageShown { LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) } }
@@ -565,8 +564,15 @@ fun InboxScreen(
                     )
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Overlaps the header by a hair: the count belongs to the title above it.
-                    Box(Modifier.fillMaxWidth().height(HomeHeaderHeight - CountLineRise)) {
+                    // The open count lives on the tabs; the line under the title is drawn only when
+                    // the header had no room for the date and moved it here.
+                    val dateMoved = sharedHeader?.listDateMoved ?: ownDateMoved
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            // The line overlaps the header by a hair: it belongs to the title above it.
+                            .height(if (dateMoved) HomeHeaderHeight - CountLineRise else HomeHeaderHeight),
+                    ) {
                         if (sharedHeader == null) {
                             HomeHeader(
                                 selected = HomeView.Inbox,
@@ -585,22 +591,23 @@ fun InboxScreen(
                             )
                         }
                     }
-                    HomeListCountLine(
-                        // Open tasks only, matching Todoist: a count that includes finished ones
-                        // answers "how much have I ever put here" instead of "how much is left".
-                        count = currentPage?.let { page ->
-                            val open = page.tasks.count { !it.checked }
-                            pluralStringResource(Res.plurals.inbox_task_count, open, open)
-                        },
-                        dateMoved = sharedHeader?.listDateMoved ?: ownDateMoved,
-                        nowMillis = content?.nowMillis,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .wrapContentWidth(Alignment.CenterHorizontally)
-                            .adaptiveContentWidth()
-                            .fillMaxWidth()
-                            .padding(bottom = AppDimens.SpacingXs),
-                    )
+                    if (dateMoved) {
+                        HomeListCountLine(
+                            // Open tasks only: how much is left, not how much was ever put here.
+                            count = currentPage?.let { page ->
+                                val open = page.tasks.count { !it.checked }
+                                pluralStringResource(Res.plurals.inbox_task_count, open, open)
+                            },
+                            dateMoved = true,
+                            nowMillis = content?.nowMillis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .wrapContentWidth(Alignment.CenterHorizontally)
+                                .adaptiveContentWidth()
+                                .fillMaxWidth()
+                                .padding(bottom = AppDimens.SpacingXs),
+                        )
+                    }
                     // Error BEFORE the null-content branch. A failed load leaves `content` null too,
                     // so testing for null first is exactly how a failure used to render as a spinner
                     // that never resolved — the defect this branch exists to close.
@@ -631,6 +638,7 @@ fun InboxScreen(
                             anchorChecklistId = anchorChecklistId,
                             onAnchorChecklistChanged = onAnchorChecklistChanged,
                             onPlanDayClick = onPlanDayClick,
+                            projectStart = projectStart,
                         )
                     }
                 }
@@ -866,6 +874,7 @@ private fun InboxContent(
     anchorChecklistId: Long? = null,
     onAnchorChecklistChanged: (Long?) -> Unit = {},
     onPlanDayClick: (() -> Unit)? = null,
+    projectStart: ProjectStartActions? = null,
 ) {
     val scope = rememberCoroutineScope()
     // Notifications-off banner CTA: its dialog answer goes back through onIntent (a reply to a tap).
@@ -1096,6 +1105,7 @@ private fun InboxContent(
                         onPlanDayClick = onPlanDayClick,
                         onIntent = onIntent,
                         listHeader = if (page.isInbox) inboxHeader else notificationsBanner,
+                        projectStart = projectStart,
                     )
                 }
             }
@@ -1160,6 +1170,7 @@ private fun InboxPageList(
     onPlanDayClick: (() -> Unit)?,
     onIntent: (InboxIntent) -> Unit,
     listHeader: @Composable () -> Unit = {},
+    projectStart: ProjectStartActions? = null,
 ) {
     // The screen's horizontal inset, applied PER ITEM instead of once on the list. It used to sit on
     // the LazyColumn's own modifier, and that broke the moment the empty state moved INSIDE the
@@ -1200,33 +1211,18 @@ private fun InboxPageList(
     // up to one scroll-gesture stale.
     val settledNow = rememberSettledNow(nowMillis) { listState.isScrollInProgress || sheetOpen }
 
-    val sections = remember(page.tasks, groupByDate, settledNow) {
-        sectionInboxTasks(tasks = page.tasks, groupByDate = groupByDate, nowMillis = settledNow)
+    // The next-task card reads the same settled clock, and its task is taken out of the sections.
+    val split = remember(page.tasks, settledNow) { splitNextTask(page.tasks, settledNow) }
+    val sections = remember(split, groupByDate, settledNow) {
+        if (split.rest.isEmpty()) {
+            emptyList()
+        } else {
+            sectionInboxTasks(tasks = split.rest, groupByDate = groupByDate, nowMillis = settledNow)
+        }
     }
     val arrivals = rememberSectionArrivals(sections)
 
-    // ONE number from the page: its height, which the empty state is sized against. It has to come
-    // from the page rather than from the list because `fillParentMaxHeight` — the only list-side
-    // option — can set a FIXED height and nothing else, which is the defect below.
-    //
-    // Captured in the page's MEASURE pass and read in the empty item's measure pass — never in
-    // composition. This used to be a BoxWithConstraints, and a SubcomposeLayout re-runs its whole
-    // content lambda every time its constraints change: while the capture dock rides the keyboard
-    // the page height changes on every frame, so the entire LazyColumn call (sections, rows,
-    // arrivals) was recomposed inside `measureAndLayout` once per frame of the keyboard animation
-    // — on a page that is not even empty. Now a height change re-measures one Box, and only when
-    // the empty state is on screen. Same pixels: `(maxHeight * fraction).roundToPx()` is
-    // `(maxHeightPx * fraction).roundToInt()`.
-    val pageHeightPx = remember { mutableIntStateOf(0) }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .layout { measurable, constraints ->
-                if (constraints.hasBoundedHeight) pageHeightPx.intValue = constraints.maxHeight
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-            },
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -1258,106 +1254,64 @@ private fun InboxPageList(
             // their own type, so a header or a banner leaving the viewport is not reused as a row.
             item(key = "notifications_banner", contentType = "notifications_banner") { listHeader() }
 
-            // The empty state is an ITEM of the list rather than a replacement for it, and that is
-            // the whole point: it used to be rendered INSTEAD of the LazyColumn, so an add-task row
-            // that lives inside the list would have been composed nowhere on an empty page — and a
-            // brand-new user, whose Inbox is empty by definition, would have had no visible way to
-            // add anything at all.
+            split.next?.let { next ->
+                item(key = "next_task", contentType = "next_task") {
+                    NextTaskCardCompact(
+                        title = next.item.text,
+                        timeText = next.item.dueAtMillis()?.let { timeWithRelativeText(it, settledNow) }.orEmpty(),
+                        containerColor = nextTaskColor(page.checklistId, page.isInbox),
+                        onClick = { onIntent(InboxIntent.OnTaskDetailsClick(next.fillItemId)) },
+                        onDone = {
+                            onIntent(
+                                InboxIntent.OnTaskCheckedChanged(next.fillItemId, checked = true, fromNextCard = true),
+                            )
+                        },
+                        doneDescription = stringResource(Res.string.next_task_mark_done, next.item.text),
+                        modifier = rowInset
+                            .animateItem(placementSpec = AppMotion.spatialDefaultAs())
+                            .padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
+                    )
+                }
+            }
+
+            // ── The empty page: a start, not a blank ──────────────────────────────────────────────
+            // An ITEM of the list rather than a replacement for it: the banner above and the insets
+            // stay the list's own. Its first row IS the add-task action of an empty page, gated on
+            // `emptyStateHostsAddTask` — the same ONE named condition that withholds the trailing
+            // `"inline_add_task"` row — so a page never carries two add controls, nor none on Compact.
             //
-            // Height-capped instead of filling the viewport: at 100% the row below would sit exactly
-            // one screen down, i.e. off-screen, which is the same defect one scroll further out. At
-            // 60% the illustration still reads as a centred empty state and the row lands just under
-            // it.
-            //
-            // A MINIMUM, not a fixed height. `EmptyState` is an 88dp icon plus two text blocks, so
-            // on a short viewport at fontScale 1.3 in the longest locale it outgrows 60% — and a
-            // fixed box does not clip the overflow, it lets it draw straight over the add-task row
-            // underneath. Lazy items are measured with an unbounded height, so `fillMaxSize()`
-            // inside `EmptyState` resolves to wrap-content here and this Box takes whichever is
-            // taller: the 60% band or the content.
-            // ── The EMPTY INBOX: one card that holds every way to create (concept C, owner 2026-11-16) ──
-            // The illustration, the promise, the four material tiles AND the plain "Add task" row, in
-            // that order, inside ONE card — the owner's correction after picking C: "все виды создания
-            // в одной карточке", no "or" divider. Pinned to the top of the list rather than centred in a
-            // 60% band: the card IS the content, and a band would push the add-task row towards the fold.
-            //
-            // The add-task row inside the card is gated on `emptyStateHostsAddTask` — the same ONE
-            // named condition that withholds the trailing `"inline_add_task"` row below — so the page
-            // never carries two controls named "Add task", nor none on Compact.
-            //
-            // Project pages keep their own `EmptyState` placeholder in the branch further down.
-            if (page.tasks.isEmpty() && page.isInbox) {
-                item(key = "empty_state", contentType = "inbox_empty_state") {
-                    if (showAiSourceRow || emptyStateHostsAddTask) {
-                        InboxEmptyStartCard(
-                            showSources = showAiSourceRow,
-                            onSourceSelect = { kind ->
-                                onIntent(InboxIntent.OnAiSourceTapped(kind, AiEntrySource.INBOX_EMPTY))
-                            },
-                            onAddTask = if (emptyStateHostsAddTask) {
-                                { onIntent(InboxIntent.OnAddTaskRowClick) }
-                            } else {
-                                null
-                            },
-                            modifier = rowInset.padding(top = AppDimens.SpacingSm),
+            // While the capture dock is up it carries both the input and the sources, so the page
+            // stands down to one quiet line: a blank page under the scrim would read as a failed load.
+            if (page.tasks.isEmpty()) {
+                item(key = "empty_state", contentType = "empty_state") {
+                    val onAddTask: (() -> Unit)? =
+                        if (emptyStateHostsAddTask) ({ onIntent(InboxIntent.OnAddTaskRowClick) }) else null
+                    val start = rowInset.padding(top = AppDimens.SpacingSm).testTag(InboxEmptyStartTag)
+                    val projectActions = projectStart?.takeIf { showAiSourceRow && !it.isEmpty }
+                    when {
+                        page.isInbox && showAiSourceRow -> InboxEmptyStart(
+                            onAddTask = onAddTask,
+                            onExample = { onIntent(InboxIntent.OnExampleClick(it)) },
+                            onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.INBOX_EMPTY)) },
+                            modifier = start,
                         )
-                    } else {
-                        // The capture dock is up: it carries both the sources and the input, so the
-                        // card stands down entirely — but a blank page under the scrim would read as a
-                        // failed load, so one quiet line still says what this page is.
-                        Text(
-                            text = stringResource(Res.string.inbox_empty_title),
+                        !page.isInbox && (onAddTask != null || projectActions != null) -> ProjectEmptyStart(
+                            checklistId = page.checklistId,
+                            name = page.title,
+                            onAddItem = onAddTask,
+                            actions = projectActions?.reporting { onIntent(InboxIntent.OnProjectStartTapped(it)) },
+                            modifier = start,
+                        )
+                        else -> Text(
+                            text = stringResource(
+                                if (page.isInbox) Res.string.inbox_empty_title else Res.string.inbox_project_empty_description,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = rowInset
                                 .fillMaxWidth()
                                 .padding(top = AppDimens.SpacingXl),
-                        )
-                    }
-                }
-            }
-
-            if (page.tasks.isEmpty() && !page.isInbox) {
-                item(key = "empty_state", contentType = "project_empty_state") {
-                    // ── The add-task action IS the placeholder's action slot ──────────────────────
-                    // On an empty page the "add task" affordance moved from a separate row under the
-                    // illustration INTO `EmptyState`'s own `action` slot (owner request, 2026-08-17;
-                    // the Calendar page's "Create Checklist" CTA was the named reference). Two things
-                    // this buys: the one thing to do next sits where the eye already is, and the empty
-                    // state stops being a dead-end panel with the action orphaned below it.
-                    //
-                    // Gated on `emptyStateHostsAddTask` — the ONE named condition the trailing row is
-                    // withheld by, declared at the top of this composable. It folds in
-                    // `showAddTaskRow`, not just `page.tasks`: at rail and drawer width the shell keeps
-                    // its own "+", and while the dock is up the dock IS this control expanded. Either
-                    // must silence the button exactly as it silences the row.
-                    //
-                    // Same string as the row (`inbox_add_task_row`) on purpose: it is one action, and
-                    // two spellings of it would read as two features.
-                    val onAddTask: (() -> Unit)? =
-                        if (emptyStateHostsAddTask) ({ onIntent(InboxIntent.OnAddTaskRowClick) }) else null
-                    val addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-                    Box(
-                        // `heightIn(min = pageHeight * fraction)`, resolved in the measure pass —
-                        // see `pageHeightPx` above.
-                        modifier = Modifier.layout { measurable, constraints ->
-                            val minHeight = (pageHeightPx.intValue * InboxEmptyStateHeightFraction)
-                                .roundToInt()
-                                .coerceIn(constraints.minHeight, constraints.maxHeight)
-                            val placeable = measurable.measure(constraints.copy(minHeight = minHeight))
-                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        EmptyState(
-                            icon = Icons.Outlined.ChecklistRtl,
-                            title = page.title,
-                            description = stringResource(
-                                Res.string.inbox_project_empty_description
-                            ),
-                            actionLabel = addTaskLabel,
-                            onAction = onAddTask,
                         )
                     }
                 }
@@ -1536,95 +1490,11 @@ private fun InboxPageList(
  */
 private const val SparseInboxTaskLimit = 2
 
-/**
- * The empty Inbox's start card (concept C "show the transformation", owner 2026-11-16): picture →
- * promise → the four material tiles → the plain "Add task" row, all in ONE card.
- *
- * TalkBack order follows the drawing order: heading, hint, Photo · PDF · Link · Voice, Add task. The
- * illustration is cleared from the tree.
- *
- * @param showSources whether the picture, heading, hint and tiles are drawn. False only while the
- *   capture dock is up (the dock hosts the same doors) — then the card carries just [onAddTask], if any.
- * @param onAddTask the add-task row's action, or null when this page must not carry one (rail/drawer:
- *   the shell's "+" is the door; dock open: the dock IS the row expanded). Decided by the caller's
- *   `emptyStateHostsAddTask`, never here.
- */
-@Composable
-private fun InboxEmptyStartCard(
-    showSources: Boolean,
-    onSourceSelect: (AnalyzeInputKind) -> Unit,
-    onAddTask: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    // The picture is the first thing to go when room runs out: on a short window or at a large font
-    // scale it pushed the add-task row under the bottom bar (320×568 @ 1.3 RU). Words and doors stay.
-    //
-    // Two steps, one per constraint: a short window OR a large font drops the picture; a short window
-    // AND a large font also drops the hint line — at 320×568 @ 1.3 RU the picture alone was not
-    // enough (the 3-line hint still put the row ~60dp under the bar). The heading and the named tiles
-    // carry the same promise without it.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val shortWindow = windowHeight < InboxIllustrationMinWindowHeight
-    val largeFont = LocalDensity.current.fontScale >= InboxIllustrationMaxFontScale
-    val showIllustration = showSources && !shortWindow && !largeFont
-    val showHint = !(shortWindow && largeFont)
-
-    Surface(
-        shape = AppShapeTokens.Group,
-        color = AppSurface.card(),
-        border = BorderStroke(AppDimens.DividerThickness, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag(InboxEmptyStartTag),
-    ) {
-        Column {
-            if (showIllustration) {
-                InboxConvertIllustration(modifier = Modifier.padding(AppDimens.SpacingSm))
-            }
-            Column(modifier = Modifier.padding(AppDimens.SpacingLg)) {
-                if (showSources) {
-                    Text(
-                        text = stringResource(Res.string.inbox_ai_entry_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { heading() },
-                    )
-                    if (showHint) {
-                        Text(
-                            text = stringResource(Res.string.inbox_empty_ai_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = AppDimens.SpacingXxs),
-                        )
-                    }
-                    Spacer(Modifier.height(AppDimens.SpacingMd))
-                    SourceTileRow(onSelect = onSourceSelect)
-                }
-                if (onAddTask != null) {
-                    if (showSources) Spacer(Modifier.height(AppDimens.SpacingMd))
-                    // The SAME row the list ends with on a non-empty page — one action, one look.
-                    AddTaskRow(onClick = onAddTask)
-                }
-            }
-        }
-    }
-}
-
-/** testTag of the empty-Inbox start card (`<screen>_<element>`). */
+/** testTag of an empty page's start content (`<screen>_<element>`). */
 internal const val InboxEmptyStartTag = "inbox_empty_start"
 
 /** The page under the capture dock (header, chips, pager) — the region a dock must never resize. */
 internal const val InboxContentTag = "inbox_content"
-
-/** Below this window height the empty card drops its picture (spec 3C, height degradation). */
-private val InboxIllustrationMinWindowHeight = 640.dp
-
-/** From this font scale up the empty card drops its picture. */
-private const val InboxIllustrationMaxFontScale = 1.3f
 
 /**
  * Holds the section clock steady while the user is working.
@@ -1642,7 +1512,7 @@ private const val InboxIllustrationMaxFontScale = 1.3f
  * changes again, and the regroup would never be applied at all.
  */
 @Composable
-private fun rememberSettledNow(nowMillis: Long, busy: () -> Boolean): Long {
+internal fun rememberSettledNow(nowMillis: Long, busy: () -> Boolean): Long {
     var settled by remember { mutableStateOf(nowMillis) }
     val currentBusy by rememberUpdatedState(busy)
 
@@ -1958,16 +1828,6 @@ private fun InboxErrorState(
         }
     }
 }
-
-/**
- * Share of the pager viewport the empty-state illustration gets while it lives INSIDE the list.
- *
- * Not 1f: the add-task row is composed right after it, and a full-height empty state would push that
- * row exactly one screen down — invisible on open, which is the very defect moving the empty state
- * into the list was meant to fix. 0.6 leaves the illustration comfortably centred in the upper part
- * of the page and the row just below it, on every window this tab renders on.
- */
-private const val InboxEmptyStateHeightFraction = 0.6f
 
 /**
  * How many OPEN undated tasks a page needs before the plan-your-day invitation appears.

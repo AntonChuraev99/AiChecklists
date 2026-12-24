@@ -37,7 +37,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Che
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -610,10 +609,7 @@ internal class ItemSheetController(
         )
     }
 
-    /**
-     * Persists a one-shot and/or repeating reminder onto the fill row AND registers the alarm — the
-     * two halves that must stay together (mirrors `ChecklistDetailViewModel.saveItemReminder`).
-     */
+    /** Writes through the shared [ItemReminderWriter], then closes the reminder sheet. */
     private fun saveItemReminder(
         reminderAt: Long?,
         repeatRule: ReminderRepeatRule?,
@@ -621,55 +617,17 @@ internal class ItemSheetController(
     ) {
         val fullScreen = _state.value.reminder?.fullScreen == true
         withOpenItem("save reminder") { target ->
-            val checklistId = target.checklistId
-            val fillId = target.fill.id
-            val itemId = target.item.id
-
-            // Cancel both kinds first: a one-shot → repeat switch must not leave a stale alarm.
-            if (target.item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
-            }
-
-            // A done task never rings: asking to be reminded of it means it is to be done again.
-            val item = target.item.withChecked(false, atMillis = null)
-            val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-                item
-                    .withRepeatRule(
-                        repeatRule,
-                        repeatTimeOfDayMinutes,
-                        firstRepeatTriggerAt(
-                            timeOfDayMinutes = repeatTimeOfDayMinutes,
-                            now = Clock.System.now(),
-                            timeZone = TimeZone.currentSystemDefault(),
-                        ),
-                    )
-                    .withReminderAt(reminderAt)
-            } else {
-                item.withReminderCleared().withReminderAt(reminderAt)
-            }.withReminderFullScreen(fullScreen)
-
-            repository.updateFill(
-                target.fill.copy(items = target.fill.items.map { if (it.id == itemId) updatedItem else it })
+            ItemReminderWriter(repository, reminderScheduler, analytics).write(
+                checklistId = target.checklistId,
+                fill = target.fill,
+                target = target.item,
+                reminderAt = reminderAt,
+                source = config.analyticsSource,
+                repeatRule = repeatRule,
+                repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+                fullScreen = fullScreen,
             )
-
-            if (reminderAt != null) {
-                reminderScheduler.scheduleItemReminder(checklistId, fillId, itemId, reminderAt)
-            }
-            val nextAt = updatedItem.repeatNextAt
-            if (repeatRule != null && nextAt != null) {
-                reminderScheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextAt)
-            }
-
             _state.update { it.copy(reminder = null, customPicker = null) }
-            analytics.event(
-                AnalyticsEvents.Reminder.ITEM_SET,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    "has_repeat" to (repeatRule != null).toString(),
-                    AnalyticsParams.SOURCE to config.analyticsSource,
-                ),
-            )
         }
     }
 

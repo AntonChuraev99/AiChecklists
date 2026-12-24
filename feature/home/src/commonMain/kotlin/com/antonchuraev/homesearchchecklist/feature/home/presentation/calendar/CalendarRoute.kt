@@ -92,6 +92,8 @@ fun CalendarRoute(
     val calendarState by calendarViewModel.screenState.collectAsStateWithLifecycle()
     val draft by todayViewModel.draft.collectAsStateWithLifecycle()
     val due by todayViewModel.due.collectAsStateWithLifecycle()
+    // The v2 shell's page only: the classic Calendar keeps its Today agenda and starts no clock.
+    val myDay = if (captureEnabled) todayViewModel.myDay.collectAsStateWithLifecycle().value else null
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(todayViewModel) {
@@ -108,6 +110,16 @@ fun CalendarRoute(
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         todayViewModel.sendIntent(TodayIntent.OnOpenCapturedChecklist)
+                    }
+                }
+                is TodaySideEffect.ShowUndoDone -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = effect.text,
+                        actionLabel = effect.actionLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        todayViewModel.sendIntent(TodayIntent.OnUndoDone(effect.task))
                     }
                 }
             }
@@ -151,5 +163,7 @@ fun CalendarRoute(
         onTodayRetry = { todayViewModel.sendIntent(TodayIntent.OnRefresh) },
         creditsSource = creditsSource,
         onCalendarIntent = calendarViewModel::sendIntent,
+        myDay = myDay,
+        onMyDayIntent = todayViewModel::sendIntent,
     )
 }

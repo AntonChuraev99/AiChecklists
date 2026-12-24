@@ -106,6 +106,8 @@ data class ChatScreenState(
      * config) — see [OutOfCreditsBannerState] for the rule. Hidden by the dock in item-create mode.
      */
     val outOfCredits: OutOfCreditsBannerState? = null,
+    /** Numbers for the start screen, refreshed on every open; null → neutral headline. */
+    val start: ChatStartSummary? = null,
 ) : State {
     /** True when the Send button should be active (text entered OR attachments pending). */
     val canSend: Boolean get() = inputText.isNotBlank() || pendingAttachments.isNotEmpty()
@@ -203,7 +205,16 @@ sealed interface ChatScreenIntent : Intent {
      * only in intent/audit clarity (both set [ChatScreenState.inputText]); a distinct intent
      * keeps quick-action prefill traceable and avoids overloading the user-typing path.
      */
-    data class OnPrefillInput(val text: String) : ChatScreenIntent
+    data class OnPrefillInput(
+        val text: String,
+        /**
+         * True for a seed that is a reasoning request (start-screen rows "Fit everything into today",
+         * "Find what can wait"): sent UNCHANGED it goes straight to the agent, like
+         * [OnPrefillAndSend.forceAgent] — the classifier mis-tags such requests as a search
+         * ("Nothing matches"). Once the user edits the text it is an ordinary message.
+         */
+        val forceAgent: Boolean = false,
+    ) : ChatScreenIntent
 
     /**
      * Seed the input with [text] and immediately dispatch it (prefill + Send in one step).

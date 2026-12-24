@@ -137,6 +137,14 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import aichecklists.core.designsystem.generated.resources.my_day_tab
+import androidx.compose.foundation.layout.PaddingValues
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
 
 /** The page under the capture dock (tab row + pager) — the region a dock must never resize. */
 internal const val CalendarContentTag = "calendar_content"
@@ -264,6 +272,9 @@ fun CalendarScreen(
      * v2 hosts pass [CreditsChipSource.V2_CALENDAR]; the control arm passes nothing.
      */
     creditsSource: String? = null,
+    /** The v2 "My day" page. Null (the classic Calendar) = the Today agenda under Material tabs. */
+    myDay: MyDayState? = null,
+    onMyDayIntent: (TodayIntent) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
@@ -428,8 +439,11 @@ fun CalendarScreen(
                 )
             }
         }
+        // v2 only: the title names the page. A derived read, so it changes on a page change, not a frame.
+        val onMyDayPage by remember { derivedStateOf { pagerState.currentPage == 0 } }
         AppScaffold(
-            title = stringResource(Res.string.calendar_title),
+            title = if (myDay != null && onMyDayPage) myDayTitle(myDay) else stringResource(Res.string.calendar_title),
+            startAlignedTitle = myDay != null,
             navigationIcon = if (drawerState != null) {
                 {
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -456,21 +470,11 @@ fun CalendarScreen(
                     .fillMaxSize()
                     .testTag(CalendarContentTag),
             ) {
-                PrimaryTabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.background,
-                ) {
-                    Tab(
-                        selected = pagerState.currentPage == 0,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                        text = { Text(stringResource(Res.string.today_title)) },
-                    )
-                    Tab(
-                        selected = pagerState.currentPage == 1,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                        text = { Text(stringResource(Res.string.calendar_nav_label)) },
-                    )
-                }
+                CalendarTabs(
+                    v2 = myDay != null,
+                    selected = pagerState.currentPage,
+                    onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+                )
                 HorizontalPager(
                     state = pagerState,
                     // Tap-outside-to-dismiss for the capture dock. Without it BACK is the ONLY way out
@@ -514,8 +518,14 @@ fun CalendarScreen(
                         ),
                 ) { page ->
                     when (page) {
-                        0 -> TodayBody(
-                            state = todayState,
+                        0 -> if (myDay is MyDayState.Content) MyDayBody(
+                            content = myDay,
+                            onIntent = onMyDayIntent,
+                            onAddTask = if (captureRowVisible) onAddTaskRowClick else null,
+                            contentBottomPadding = bodyBottomPadding,
+                            dockReservePx = bodyDockReserve,
+                        ) else TodayBody(
+                            state = if (myDay == MyDayState.Loading) TodayScreenState.Loading else todayState,
                             onReminderClick = onTodayReminderClick,
                             onRetry = onTodayRetry,
                             contentBottomPadding = bodyBottomPadding,
@@ -593,7 +603,11 @@ fun CalendarScreen(
                 // inside a gesture; the settled states — the only ones a screenshot or a test observes
                 // — always hold exactly one control.
                 val pageHostsAddTask = when (pagerState.currentPage) {
-                    0 -> todayState.hostsAddTaskAction()
+                    0 -> when (myDay) {
+                        is MyDayState.Content -> myDay.today.isEmpty() && !myDay.allDone
+                        MyDayState.Loading -> false
+                        MyDayState.Failed, null -> todayState.hostsAddTaskAction()
+                    }
                     else -> calendarState.hostsAddTaskAction()
                 }
                 if (captureRowVisible && !pageHostsAddTask) {
@@ -645,6 +659,40 @@ fun CalendarScreen(
     // renders in its own window, so its position in the tree decides nothing visually, but keeping it
     // out of the scrimmed subtree keeps it from ever being dimmed.
     DraftDueSheetHost(draft = draft, due = due, onIntent = onDueIntent)
+}
+
+/** The page switch: the app's own page tabs in the v2 shell, Material tabs in the classic Calendar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarTabs(v2: Boolean, selected: Int, onSelect: (Int) -> Unit) {
+    if (v2) {
+        AppPageTabRow(
+            pages = listOf(
+                PageTab(stringResource(Res.string.my_day_tab)),
+                PageTab(stringResource(Res.string.calendar_nav_label)),
+            ),
+            selectedIndex = selected,
+            onSelect = onSelect,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .adaptiveContentWidth(),
+            contentPadding = PaddingValues(horizontal = AppDimens.ScreenPaddingHorizontal),
+        )
+        return
+    }
+    PrimaryTabRow(selectedTabIndex = selected, containerColor = MaterialTheme.colorScheme.background) {
+        Tab(
+            selected = selected == 0,
+            onClick = { onSelect(0) },
+            text = { Text(stringResource(Res.string.today_title)) },
+        )
+        Tab(
+            selected = selected == 1,
+            onClick = { onSelect(1) },
+            text = { Text(stringResource(Res.string.calendar_nav_label)) },
+        )
+    }
 }
 
 /**

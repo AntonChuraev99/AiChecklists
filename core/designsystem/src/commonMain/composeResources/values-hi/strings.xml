@@ -2504,6 +2504,7 @@
     <string name="empty_have_link">पेज का लिंक</string>
     <string name="empty_have_voice">बोलकर बताएँ</string>
     <string name="empty_ask_gisti_list">Gisti से सूची बनवाएँ</string>
+    <string name="empty_ask_gisti_query">इस चेकलिस्ट के नाम के आधार पर इसके आइटम लिखें।</string>
     <plurals name="chat_start_left">
         <item quantity="one">आज %1$d बाकी है। कहाँ से शुरू करें?</item>
         <item quantity="other">आज %1$d बाकी हैं। कहाँ से शुरू करें?</item>
@@ -2518,4 +2519,16 @@
     <string name="chat_start_list">मेरे लिए सूची लिखें</string>
     <string name="chat_start_list_reason">यात्रा, डिनर, घर बदलना</string>
     <string name="chat_composer_hint">पूछें या टास्क जोड़ें</string>
+    <!-- Quiet line above the composer: the list this chat is about. -->
+    <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
+    <!-- design refresh: home -->
+    <string name="empty_or_start_faster">या जल्दी शुरू करें</string>
+    <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
+    <string name="next_task_in_hours">%1$d घंटे में</string>
+    <string name="next_task_time_in_hours">%1$s, %2$d घंटे में</string>
+    <string name="next_task_minutes_ago">%1$d मिनट पहले</string>
+    <string name="next_task_time_minutes_ago">%1$s, %2$d मिनट पहले</string>
+    <string name="next_task_now">अभी</string>
+    <string name="my_day_finished">आपने सब पूरा कर लिया</string>
+    <string name="my_day_marked_done">पूरा हुआ मार्क किया</string>
 </resources>

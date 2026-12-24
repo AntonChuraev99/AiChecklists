@@ -133,6 +133,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
 
 private const val TAG = "InboxViewModel"
 
@@ -802,6 +803,8 @@ class InboxViewModel(
                 AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
                 mapOf(AnalyticsParams.SOURCE to SOURCE_INLINE_ROW),
             )
+            is InboxIntent.OnExampleClick -> onExampleClick(intent.text)
+            is InboxIntent.OnProjectStartTapped -> analytics.projectStartTapped(intent.kind, SOURCE_PROJECT_EMPTY)
             // Report BEFORE navigating, and unconditionally. The tap is the fact being measured:
             // if navigation later fails or the user backs straight out, "someone reached for
             // Analyze" still has to be true in the data — that is the whole reason the funnel
@@ -817,7 +820,11 @@ class InboxViewModel(
                 )
                 navigator.navigateToAnalyzeWithInput(intent.kind, intent.source)
             }
-            is InboxIntent.OnTaskCheckedChanged -> setTaskChecked(intent.taskId, intent.checked)
+            is InboxIntent.OnTaskCheckedChanged -> setTaskChecked(
+                taskId = intent.taskId,
+                checked = intent.checked,
+                source = if (intent.fromNextCard) SOURCE_NEXT_CARD else SOURCE_INBOX_TAB,
+            )
             // A fresh sheet state, not a copy: every sub-surface (note draft, reminder tab, custom
             // picker) belongs to the PREVIOUS task.
             is InboxIntent.OnTaskDetailsClick -> sheet.open(intent.taskId)
@@ -1206,7 +1213,7 @@ class InboxViewModel(
      * The write itself is [ItemCheckWriter] — shared with the Home desk so the two v2 check surfaces
      * cannot drift (FEATURE_SPEC §11.2 "the same write as Inbox").
      */
-    private fun setTaskChecked(taskId: String, checked: Boolean) {
+    private fun setTaskChecked(taskId: String, checked: Boolean, source: String) {
         val content = screenState.value as? InboxScreenState.Content ?: return
         val page = content.pages.getOrNull(content.selectedPage) ?: return
 
@@ -1217,7 +1224,7 @@ class InboxViewModel(
                     fillId = null,
                     itemId = taskId,
                     checked = checked,
-                    source = SOURCE_INBOX_TAB,
+                    source = source,
                 )
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -1231,6 +1238,21 @@ class InboxViewModel(
 
     /** The shared tick write (see [setTaskChecked]); built from this VM's own collaborators. */
     private val checkWriter = ItemCheckWriter(repository, reminderScheduler, analytics, logger)
+
+    /** The example the draft holds now, so a second example replaces it and the user's own text stays. */
+    private var draftExample: String? = null
+
+    private fun onExampleClick(text: String) {
+        analytics.event(
+            AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
+            mapOf(AnalyticsParams.SOURCE to SOURCE_EMPTY_EXAMPLE),
+        )
+        val draft = _draft.value
+        if (draft.text.isBlank() || draft.text == draftExample) {
+            draftExample = text
+            _draft.value = draft.copy(text = text)
+        }
+    }
 
     /**
      * Triage: pull the task out of the source checklist and append it to [targetChecklistId].
@@ -1559,6 +1581,15 @@ class InboxViewModel(
          * event name, which is where it belongs if a third surface ever appears.
          */
         const val SOURCE_INLINE_ROW = "inline_row"
+
+        /** `nav_create_fab_tapped` from an example row of the empty Inbox. */
+        const val SOURCE_EMPTY_EXAMPLE = "empty_example"
+
+        /** `item_checked` from the next-task card, beside [SOURCE_INBOX_TAB] for a row. */
+        const val SOURCE_NEXT_CARD = "inbox_next_card"
+
+        /** `ai_entry_tapped` from an empty project page. */
+        const val SOURCE_PROJECT_EMPTY = "project_empty"
     }
 }
 

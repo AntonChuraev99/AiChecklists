@@ -306,6 +306,18 @@ sealed interface InboxIntent : Intent {
     data object OnAddTaskRowClick : InboxIntent
 
     /**
+     * One of the "Try one of these" rows of the empty Inbox. The host raises the capture dock, the
+     * ViewModel puts [text] into the draft; nothing is saved until the user taps "Add".
+     */
+    data class OnExampleClick(val text: String) : InboxIntent
+
+    /**
+     * A faster way to fill an empty PROJECT was tapped — analytics only, the host opens the screen.
+     * [kind] is the Analyze source, null for the chat with Gisti.
+     */
+    data class OnProjectStartTapped(val kind: AnalyzeInputKind?) : InboxIntent
+
+    /**
      * A capture-dock chip was tapped (reminder preset or Important).
      *
      * Carries the design-system action verbatim instead of one intent per chip: the chip row is
@@ -352,7 +364,12 @@ sealed interface InboxIntent : Intent {
         val source: AiEntrySource,
     ) : InboxIntent
 
-    data class OnTaskCheckedChanged(val taskId: String, val checked: Boolean) : InboxIntent
+    /** @param fromNextCard the tick came from the next-task card, not from a row (analytics source). */
+    data class OnTaskCheckedChanged(
+        val taskId: String,
+        val checked: Boolean,
+        val fromNextCard: Boolean = false,
+    ) : InboxIntent
 
     /** Right 70% of a task row — opens the item sheet. Per-item actions never live on the row. */
     data class OnTaskDetailsClick(val taskId: String) : InboxIntent

@@ -2,46 +2,38 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.NorthEast
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.chat_empty_subtitle
 import aichecklists.core.designsystem.generated.resources.chat_empty_title
 import aichecklists.core.designsystem.generated.resources.chat_features_case_ask
 import aichecklists.core.designsystem.generated.resources.chat_features_case_create
@@ -52,16 +44,32 @@ import aichecklists.core.designsystem.generated.resources.chat_features_example_
 import aichecklists.core.designsystem.generated.resources.chat_features_example_from_attachment
 import aichecklists.core.designsystem.generated.resources.chat_features_example_reminder
 import aichecklists.core.designsystem.generated.resources.chat_panel_greeting
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import aichecklists.core.designsystem.generated.resources.chat_prompt_triage_inbox
+import aichecklists.core.designsystem.generated.resources.chat_start_clear
+import aichecklists.core.designsystem.generated.resources.chat_start_left
+import aichecklists.core.designsystem.generated.resources.chat_start_list
+import aichecklists.core.designsystem.generated.resources.chat_start_list_reason
+import aichecklists.core.designsystem.generated.resources.chat_start_plan
+import aichecklists.core.designsystem.generated.resources.chat_start_wait
+import aichecklists.core.designsystem.generated.resources.chat_start_wait_reason
+import aichecklists.core.designsystem.generated.resources.empty_have_link
+import aichecklists.core.designsystem.generated.resources.empty_have_photo
+import aichecklists.core.designsystem.generated.resources.empty_have_title
+import aichecklists.core.designsystem.generated.resources.main_create_with_ai_prefill
+import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
+import aichecklists.core.designsystem.generated.resources.main_prompt_new_list
+import aichecklists.core.designsystem.generated.resources.main_prompt_remind
+import aichecklists.core.designsystem.generated.resources.main_prompt_remind_prefill
+import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AttachmentSource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // ---------------------------------------------------------------------------
@@ -72,12 +80,14 @@ import org.jetbrains.compose.resources.stringResource
 // ---------------------------------------------------------------------------
 
 /**
- * Chat body: [ChatEmptyState] while the conversation is empty, [ChatMessageList] once it has
+ * Chat body: [ChatStart] while the conversation is empty, [ChatMessageList] once it has
  * content. Cross-faded so the first send transitions smoothly instead of hard-cutting.
  *
  * "Empty" = no messages AND no pending choice AND not processing — the same predicate the dock uses
  * for its own empty/answer switch. A prefilled composer does NOT count as content, so tapping a
  * suggestion keeps the empty state visible (no flicker) until an actual message is sent.
+ *
+ * @param startActions What the start rows of the second group do; null → the chat's own defaults.
  */
 @Composable
 fun ChatBody(
@@ -87,6 +97,7 @@ fun ChatBody(
     showTodayDivider: Boolean,
     totalItemCount: Int,
     modifier: Modifier = Modifier,
+    startActions: ChatStartActions? = null,
 ) {
     val showEmpty = state.messages.isEmpty() && state.pendingChoice == null && !state.isProcessing
     Crossfade(
@@ -96,9 +107,13 @@ fun ChatBody(
         label = "chat_body_empty_crossfade",
     ) { empty ->
         if (empty) {
-            ChatEmptyState(
-                compact = false,
-                onPrefill = { onIntent(ChatScreenIntent.OnPrefillInput(it)) },
+            ChatStart(
+                summary = state.start,
+                onPrefill = { text, forceAgent -> onIntent(ChatScreenIntent.OnPrefillInput(text, forceAgent)) },
+                actions = startActions ?: ChatStartActions(
+                    onPhoto = { onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image)) },
+                ),
+                canAskAi = state.outOfCredits == null,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -114,22 +129,189 @@ fun ChatBody(
     }
 }
 
-// ---------------------------------------------------------------------------
-// ChatEmptyState — localized greeting + suggestion starters.
-//
-// The localized copy IS the "we speak your language" signal (all strings from Compose Resources) —
-// there is deliberately NO in-chat language badge. Two densities:
-//  - compact=false (FULL): bottom-anchored greeting + one 4-row suggestion group (ChatScreen + full overlay).
-//  - compact=true  (dock expanded body): left-aligned greeting + a scrollable prompt-chip row.
-// Every suggestion PREFILLS the composer (onPrefill) — it never sends.
-// ---------------------------------------------------------------------------
+/**
+ * What the host does for the start rows that need it. A null action has no row, never a dead one;
+ * a null [onLink] / [onRemind] prefills the composer instead.
+ *
+ * @property onNewList opens the manual "new list" screen — the one row that costs no credits.
+ * @property onTriageInbox set only while the chat stands over the Inbox.
+ */
+@Immutable
+data class ChatStartActions(
+    val onPhoto: (() -> Unit)? = null,
+    val onLink: (() -> Unit)? = null,
+    val onRemind: (() -> Unit)? = null,
+    val onNewList: (() -> Unit)? = null,
+    val onTriageInbox: (() -> Unit)? = null,
+)
 
 /**
- * Suggestion-driven empty state for the chat.
+ * Start of the full-height chat (design refresh 2026-12-24 §3): the large cloud, one line about the
+ * user's real day, things to ask, and things the user may already have.
  *
- * @param compact   false = full-screen hero layout; true = the dock's expanded greeting body.
- * @param onPrefill Called with the example/prompt text when a suggestion is tapped. Seeds the
- *                  composer only — the send is a separate deliberate action.
+ * The keyboard takes most of the page (the pill opens the chat with it up): the cloud steps aside, the
+ * line and the first group are what is left on screen, the second group is a scroll away. At fontScale
+ * ≥ [CLOUD_HIDE_FONT_SCALE] the cloud always steps aside.
+ *
+ * @param summary Null → the neutral line, no count is ever made up.
+ * @param onPrefill Text for the composer and whether, sent as is, it must go to the agent.
+ * @param canAskAi False with an empty wallet: every row that would start a paid turn goes, "New list" stays.
+ */
+@Composable
+internal fun ChatStart(
+    summary: ChatStartSummary?,
+    onPrefill: (text: String, forceAgent: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: ChatStartActions = ChatStartActions(),
+    canAskAi: Boolean = true,
+) {
+    val largeFont = LocalDensity.current.fontScale >= CLOUD_HIDE_FONT_SCALE
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopCenter) {
+        val showCloud = !largeFont && maxHeight >= CloudMinHeight
+        Column(
+            modifier = Modifier
+                .adaptiveContentWidth()
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingLg),
+        ) {
+            if (showCloud) {
+                GistiCloud(width = 84.dp, animated = true, modifier = Modifier.padding(start = StartInset, bottom = AppDimens.SpacingLg))
+            }
+            Text(
+                text = when {
+                    summary == null -> stringResource(Res.string.chat_empty_title)
+                    summary.leftToday > 0 ->
+                        pluralStringResource(Res.plurals.chat_start_left, summary.leftToday, summary.leftToday)
+                    else -> stringResource(Res.string.chat_start_clear)
+                },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = StartInset).semantics { heading() },
+            )
+            if (canAskAi) {
+                StartGroup(
+                    rows = askRows(summary?.undated ?: 0, onPrefill, actions),
+                    modifier = Modifier.padding(top = AppDimens.SpacingXl),
+                )
+                Text(
+                    text = stringResource(Res.string.empty_have_title),
+                    style = AppTextStyles.sectionHeader,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .padding(start = StartInset, end = StartInset, top = AppDimens.SpacingXl, bottom = AppDimens.SpacingSm)
+                        .semantics { heading() },
+                )
+                StartGroup(rows = haveRows(onPrefill, actions) + newListRow(actions))
+            } else {
+                StartGroup(rows = newListRow(actions), modifier = Modifier.padding(top = AppDimens.SpacingXl))
+            }
+        }
+    }
+}
+
+private class StartRow(
+    val icon: ImageVector,
+    val text: String,
+    val testTag: String,
+    val supporting: String? = null,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun StartGroup(rows: List<StartRow>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingMd)) {
+        rows.forEachIndexed { index, row ->
+            StartActionRow(
+                icon = row.icon,
+                text = row.text,
+                supporting = row.supporting,
+                onClick = row.onClick,
+                position = groupPositionOf(index, rows.size),
+                modifier = Modifier.testTag(row.testTag),
+            )
+        }
+    }
+}
+
+/** Things to ask. Each prefills the composer; triage, when offered, is the host's one-tap turn. */
+@Composable
+private fun askRows(
+    undated: Int,
+    onPrefill: (text: String, forceAgent: Boolean) -> Unit,
+    actions: ChatStartActions,
+): List<StartRow> {
+    val plan = stringResource(Res.string.chat_start_plan)
+    val wait = stringResource(Res.string.chat_start_wait)
+    val listPrefill = stringResource(Res.string.main_create_with_ai_prefill)
+    return listOfNotNull(
+        actions.onTriageInbox?.let {
+            StartRow(Icons.Outlined.Inbox, stringResource(Res.string.chat_prompt_triage_inbox), "chat_start_triage", onClick = it)
+        },
+        StartRow(Icons.Outlined.Today, plan, "chat_start_plan") { onPrefill(plan, true) },
+        StartRow(
+            icon = Icons.Outlined.Schedule,
+            text = wait,
+            testTag = "chat_start_wait",
+            supporting = if (undated > 0) pluralStringResource(Res.plurals.chat_start_wait_reason, undated, undated) else null,
+        ) { onPrefill(wait, true) },
+        StartRow(
+            icon = Icons.Outlined.Checklist,
+            text = stringResource(Res.string.chat_start_list),
+            testTag = "chat_start_list",
+            supporting = stringResource(Res.string.chat_start_list_reason),
+        ) { onPrefill(listPrefill, false) },
+    )
+}
+
+@Composable
+private fun haveRows(
+    onPrefill: (text: String, forceAgent: Boolean) -> Unit,
+    actions: ChatStartActions,
+): List<StartRow> {
+    val linkPrefill = stringResource(Res.string.main_prompt_link_prefill)
+    val remindPrefill = stringResource(Res.string.main_prompt_remind_prefill)
+    return listOfNotNull(
+        actions.onPhoto?.let {
+            StartRow(Icons.Outlined.PhotoCamera, stringResource(Res.string.empty_have_photo), "chat_start_photo", onClick = it)
+        },
+        StartRow(
+            icon = Icons.Outlined.Link,
+            text = stringResource(Res.string.empty_have_link),
+            testTag = "chat_start_link",
+            onClick = actions.onLink ?: { onPrefill(linkPrefill, false) },
+        ),
+        StartRow(
+            icon = Icons.Outlined.NotificationsNone,
+            text = stringResource(Res.string.main_prompt_remind),
+            testTag = "chat_start_remind",
+            onClick = actions.onRemind ?: { onPrefill(remindPrefill, false) },
+        ),
+    )
+}
+
+@Composable
+private fun newListRow(actions: ChatStartActions): List<StartRow> = listOfNotNull(
+    actions.onNewList?.let {
+        StartRow(Icons.Outlined.Add, stringResource(Res.string.main_prompt_new_list), "chat_start_new_list", onClick = it)
+    },
+)
+
+/** Left edge of the cloud and the line — the text edge of the conversation. */
+private val StartInset = 20.dp
+
+/** Below this the cloud steps aside (keyboard up). */
+private val CloudMinHeight = 440.dp
+
+private const val CLOUD_HIDE_FONT_SCALE = 1.3f
+
+/**
+ * The dock's empty state: a one-line greeting over a scrollable row of suggestion chips. Every chip
+ * PREFILLS the composer ([onPrefill]) — it never sends. The full-height chat starts with [ChatStart].
+ *
+ * @param compact Kept for the docks' call sites; the full-height layout has moved to [ChatStart], so
+ *                false renders that screen without counts.
  */
 @Composable
 fun ChatEmptyState(
@@ -140,84 +322,7 @@ fun ChatEmptyState(
     if (compact) {
         ChatEmptyStateCompact(onPrefill = onPrefill, modifier = modifier)
     } else {
-        ChatEmptyStateFull(onPrefill = onPrefill, modifier = modifier)
-    }
-}
-
-/**
- * Full empty state — redesign B pass 2 (spec §2.1): greeting + ONE grouped container of four
- * suggestions, anchored at the BOTTOM, right above the input it prefills (the eye is already there).
- *
- * The column scrolls: at RU × fontScale 1.5 the headline takes two lines and the group no longer
- * fits a 640dp phone above the input (spec risk 4). At fontScale ≥ 1.3 the 48dp avatar steps aside
- * so the suggestions — the part that does something — keep the room.
- */
-@Composable
-private fun ChatEmptyStateFull(
-    onPrefill: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val showAvatar = LocalDensity.current.fontScale < AVATAR_HIDE_FONT_SCALE
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                // Reverse: scroll 0 is the BOTTOM, so when the content outgrows the viewport the
-                // suggestions beside the input stay in view and the greeting is what scrolls off —
-                // the same anchoring as the reverse-layout message list that replaces this.
-                .verticalScroll(rememberScrollState(), reverseScrolling = true),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    // Fill the viewport so the content can sit at its bottom; grow past it to scroll.
-                    .heightIn(min = viewportHeight)
-                    .widthIn(max = 480.dp)
-                    .adaptiveContentWidth()
-                    .padding(
-                        start = AppDimens.ScreenPaddingHorizontal,
-                        end = AppDimens.ScreenPaddingHorizontal,
-                        top = AppDimens.SpacingMd,
-                        bottom = AppDimens.SpacingMd,
-                    ),
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                if (showAvatar) {
-                    GistiCloud(width = 64.dp)
-                }
-                Text(
-                    text = stringResource(Res.string.chat_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = if (showAvatar) AppDimens.SpacingMd else 0.dp)
-                        .semantics { heading() },
-                )
-                Text(
-                    text = stringResource(Res.string.chat_empty_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = AppDimens.SpacingXs),
-                )
-                Column(modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingLg)) {
-                    val cards = suggestionCards()
-                    cards.forEachIndexed { index, card ->
-                        val text = stringResource(card.exampleRes)
-                        SuggestionRow(
-                            text = text,
-                            spec = card,
-                            position = groupPositionOf(index, cards.size),
-                            onClick = { onPrefill(text) },
-                        )
-                    }
-                }
-            }
-        }
+        ChatStart(summary = null, onPrefill = { text, _ -> onPrefill(text) }, modifier = modifier)
     }
 }
 
@@ -241,116 +346,34 @@ private fun ChatEmptyStateCompact(
                 .fillMaxWidth()
                 .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
         )
-        // Prefill map: chip action -> the example sentence seeded into the composer. Short verb
-        // labels (case_*), longer prefills (example_*). Label != prefill is intentional.
-        val prefillByAction: Map<ChatSuggestionAction, String> = mapOf(
-            ChatSuggestionAction.CREATE to stringResource(Res.string.chat_features_example_create),
-            ChatSuggestionAction.ATTACHMENT to stringResource(Res.string.chat_features_example_from_attachment),
-            ChatSuggestionAction.REMINDER to stringResource(Res.string.chat_features_example_reminder),
-            ChatSuggestionAction.ASK to stringResource(Res.string.chat_features_example_ask),
-        )
-        val chips = listOf(
-            GistiPromptChip("✨", stringResource(Res.string.chat_features_case_create), ChatSuggestionAction.CREATE),
-            GistiPromptChip("📎", stringResource(Res.string.chat_features_case_from_attachment), ChatSuggestionAction.ATTACHMENT),
-            GistiPromptChip("🔔", stringResource(Res.string.chat_features_case_reminder), ChatSuggestionAction.REMINDER),
-            GistiPromptChip("💬", stringResource(Res.string.chat_features_case_ask), ChatSuggestionAction.ASK),
-        )
-        // Edge-to-edge row: no outer horizontal padding here (GistiPromptChips owns its content
-        // padding), so the first/last chip can scroll out from under the screen edge.
-        GistiPromptChips(
-            chips = chips,
-            onChipClick = { action -> prefillByAction[action]?.let(onPrefill) },
-        )
+        SuggestionChips(onPrefill = onPrefill)
     }
 }
 
-/**
- * One suggestion as a segment of the grouped container (the Inbox grammar: `groupSegment`, inset
- * dividers under the text). Tap = prefill the composer, never send.
- *
- * Fill is plane-relative ([AppChatColors.raised]) rather than the group's default `card()`: the same
- * body renders inside the full-screen chat overlay on the bottom chrome.
- */
+/** Create · From a file · Reminder · Ask: short verb labels, longer example sentences as the prefill. */
 @Composable
-private fun SuggestionRow(
-    text: String,
-    spec: SuggestionCardSpec,
-    position: GroupPosition,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .groupSegment(
-                position = position,
-                color = AppChatColors.raised(),
-                dividerInsetStart = SuggestionDividerInset,
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(AppDimens.SpacingMd),
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(SuggestionTileSize)
-                .clip(CircleShape)
-                .background(GistiColors.paletteTint(spec.paletteIndex)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = spec.icon,
-                contentDescription = null,
-                tint = GistiColors.paletteContent(spec.paletteIndex),
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = Icons.Outlined.NorthEast,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-    }
+private fun SuggestionChips(onPrefill: (String) -> Unit) {
+    // Prefill map: chip action -> the example sentence seeded into the composer. Short verb
+    // labels (case_*), longer prefills (example_*). Label != prefill is intentional.
+    val prefillByAction: Map<ChatSuggestionAction, String> = mapOf(
+        ChatSuggestionAction.CREATE to stringResource(Res.string.chat_features_example_create),
+        ChatSuggestionAction.ATTACHMENT to stringResource(Res.string.chat_features_example_from_attachment),
+        ChatSuggestionAction.REMINDER to stringResource(Res.string.chat_features_example_reminder),
+        ChatSuggestionAction.ASK to stringResource(Res.string.chat_features_example_ask),
+    )
+    val chips = listOf(
+        GistiPromptChip("✨", stringResource(Res.string.chat_features_case_create), ChatSuggestionAction.CREATE),
+        GistiPromptChip("📎", stringResource(Res.string.chat_features_case_from_attachment), ChatSuggestionAction.ATTACHMENT),
+        GistiPromptChip("🔔", stringResource(Res.string.chat_features_case_reminder), ChatSuggestionAction.REMINDER),
+        GistiPromptChip("💬", stringResource(Res.string.chat_features_case_ask), ChatSuggestionAction.ASK),
+    )
+    // Edge-to-edge row: no outer horizontal padding here (GistiPromptChips owns its content
+    // padding), so the first/last chip can scroll out from under the screen edge.
+    GistiPromptChips(
+        chips = chips,
+        onChipClick = { action -> prefillByAction[action]?.let(onPrefill) },
+    )
 }
-
-private val SuggestionTileSize = 32.dp
-
-/** Divider starts under the text: 12 padding + 32 tile + 12 gap. */
-private val SuggestionDividerInset = 56.dp
-
-/** At or above this font scale the empty state's 48dp avatar steps aside (spec risk 4). */
-private const val AVATAR_HIDE_FONT_SCALE = 1.3f
 
 /** The four suggestion actions offered in the compact prompt-chip row. */
 private enum class ChatSuggestionAction { CREATE, ATTACHMENT, REMINDER, ASK }
-
-/**
- * A suggestion row definition: leading vector icon, its palette position (0 green · 1 blue · 2 peach
- * · 3 lilac — `GistiColors.paletteTint`) and the example string to prefill.
- */
-private data class SuggestionCardSpec(
-    val icon: ImageVector,
-    val paletteIndex: Int,
-    val exampleRes: org.jetbrains.compose.resources.StringResource,
-)
-
-/**
- * The four FULL-layout suggestions, in scan order. Icons are Material vectors (NOT emoji):
- * Skiko/wasm renders emoji as tofu without LocalEmojiFont, and these rows use plain [Icon]s.
- */
-private fun suggestionCards(): List<SuggestionCardSpec> = listOf(
-    SuggestionCardSpec(Icons.Outlined.Checklist, 0, Res.string.chat_features_example_create),
-    SuggestionCardSpec(Icons.Outlined.AttachFile, 3, Res.string.chat_features_example_from_attachment),
-    SuggestionCardSpec(Icons.Outlined.Notifications, 2, Res.string.chat_features_example_reminder),
-    SuggestionCardSpec(Icons.Outlined.ChatBubbleOutline, 1, Res.string.chat_features_example_ask),
-)

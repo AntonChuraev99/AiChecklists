@@ -102,6 +102,9 @@ sealed interface ProjectsIntent : Intent {
     /** Empty-state CTA and toolbar action — both go to the create flow. */
     data object OnCreateChecklistClick : ProjectsIntent
 
+    /** Empty state: the ready-made lists. */
+    data object OnTemplatesClick : ProjectsIntent
+
     /** Re-subscribes the checklist stream after [ProjectsScreenState.Error]. */
     data object OnRetry : ProjectsIntent
 }

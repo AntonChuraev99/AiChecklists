@@ -130,7 +130,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCapture
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AppChecklistHeaderCard
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
@@ -302,6 +301,13 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDock
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import androidx.compose.foundation.layout.wrapContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBar
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBarStyle
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 
 /** Gap between the blocks of the v2 (redesign B) Standard list: header card → groups → Ask row. */
 private val DetailGroupGap = 12.dp
@@ -364,8 +370,21 @@ fun ChecklistDetailScreen(
      * The v2 chat FAB is hidden on non-tab routes (this screen is one), so without this the detail
      * screen would have no chat entry point at all once the dock is gone. Null in the control arm →
      * zero extra actions, so the toolbar is byte-identical.
+     *
+     * Gets this list (id, name): the chat page says which list it is about.
      */
-    onOpenChat: (() -> Unit)? = null,
+    onOpenChat: ((Long, String) -> Unit)? = null,
+    /** v2 nav arm: the bottom line's cloud. The same chat about this list, without the keyboard. */
+    onCloudClick: ((Long, String) -> Unit)? = null,
+    /**
+     * v2 nav arm: the mic and the voice call on the bottom line. The mic opens the chat about this
+     * list (id, name), already recording. The call is a general one: it gets no list context.
+     * Null = the button is not drawn.
+     */
+    onMicClick: ((Long, String) -> Unit)? = null,
+    onCallClick: ((Long, String) -> Unit)? = null,
+    /** v2 nav arm: the host's faster ways to fill this list while it is empty. */
+    projectStart: ProjectStartActions? = null,
     viewModel: ChecklistDetailViewModel = koinViewModel(
         key = "checklist_detail_${checklistId}_${currentFolderId ?: "root"}"
     ) { parametersOf(checklistId, currentFolderId) }
@@ -413,7 +432,13 @@ fun ChecklistDetailScreen(
                     { action -> cb(currentState.checklist.id, checklistTitle, action) }
                 },
                 useInlineAddRow = useInlineAddRow,
-                onOpenChat = onOpenChat,
+                onOpenChat = onOpenChat?.let { cb -> { cb(currentState.checklist.id, checklistTitle) } },
+                onCloudClick = onCloudClick?.let { cb -> { cb(currentState.checklist.id, checklistTitle) } },
+                onMicClick = onMicClick?.let { cb -> { cb(currentState.checklist.id, checklistTitle) } },
+                onCallClick = onCallClick?.let { cb -> { cb(currentState.checklist.id, checklistTitle) } },
+                projectStart = projectStart?.reporting {
+                    analyticsTracker.projectStartTapped(it, SOURCE_DETAIL_EMPTY)
+                },
             )
         }
     }
@@ -437,6 +462,10 @@ fun ChecklistDetailContent(
     useInlineAddRow: Boolean = false,
     onOpenChat: (() -> Unit)? = null,
     weeklyTodayWeekday: Int? = null,
+    onCloudClick: (() -> Unit)? = onOpenChat,
+    onMicClick: (() -> Unit)? = null,
+    onCallClick: (() -> Unit)? = null,
+    projectStart: ProjectStartActions? = null,
 ) {
     ChecklistDetailContent(
         state = state,
@@ -445,6 +474,10 @@ fun ChecklistDetailContent(
         useInlineAddRow = useInlineAddRow,
         onOpenChat = onOpenChat,
         weeklyTodayWeekday = weeklyTodayWeekday,
+        onCloudClick = onCloudClick,
+        onMicClick = onMicClick,
+        onCallClick = onCallClick,
+        projectStart = projectStart,
     )
 }
 
@@ -593,6 +626,10 @@ private fun ChecklistDetailContent(
     onOpenChat: (() -> Unit)? = null,
     /** See the public [ChecklistDetailContent] overload. Null = device clock. */
     weeklyTodayWeekday: Int? = null,
+    onCloudClick: (() -> Unit)? = null,
+    onMicClick: (() -> Unit)? = null,
+    onCallClick: (() -> Unit)? = null,
+    projectStart: ProjectStartActions? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     // The name every title slot below prints. The system Inbox opens here like any checklist, and
@@ -1135,7 +1172,21 @@ private fun ChecklistDetailContent(
                 pageReservePx = platePageReservePx,
                 bandColor = AppSurface.bottomChrome(),
             ) {
-                DetailCapturePlate(state = state, onIntent = onIntent, onOpen = openPlate)
+                DetailCapturePlate(
+                    state = state,
+                    onIntent = onIntent,
+                    onOpen = openPlate,
+                    listName = state.currentFolderTitle ?: checklistTitle,
+                    // The same chat as the "Ask Gisti about this list" row, without the keyboard.
+                    onCloudClick = onCloudClick?.let { open ->
+                        {
+                            onOpenChatSheet?.invoke()
+                            open()
+                        }
+                    },
+                    onMicClick = onMicClick,
+                    onCallClick = onCallClick,
+                )
             }
         }
     AppScaffold(
@@ -1646,15 +1697,22 @@ private fun ChecklistDetailContent(
                             ) {
                                 CompletionBanner()
                             }
-                            if (isLevelEmpty) {
+                            if (isLevelEmpty && v2Standard) {
+                                ProjectEmptyStart(
+                                    checklistId = state.checklist.id,
+                                    name = checklistTitle,
+                                    onAddItem = openPlate,
+                                    // They fill the LIST, so a folder's own empty level offers none.
+                                    actions = projectStart?.takeIf { state.currentFolderTitle == null },
+                                    modifier = Modifier.padding(top = AppDimens.SpacingLg),
+                                )
+                            } else if (isLevelEmpty) {
                                 ChecklistDetailEmptyState(
                                     // The SAME lambda the resting capture plate runs — see
                                     // [openPlate]. The plate is labelled "Add a task", this button
                                     // keeps "Add task", so the two never share an accessible name.
                                     onAddTaskClick = openPlate,
-                                    modifier = Modifier.padding(
-                                        top = if (v2Standard) AppDimens.SpacingLg else AppDimens.SpacingXxl,
-                                    ),
+                                    modifier = Modifier.padding(top = AppDimens.SpacingXxl),
                                 )
                             }
                         } else {
@@ -1797,7 +1855,10 @@ private fun ChecklistDetailContent(
                 // v2 Standard: "Ask Gisti about this list" — the top-bar sparkle's lambda, moved
                 // verbatim (seed the chat with THIS checklist, then open it), so the chat entry and
                 // its analytics source are unchanged. Hidden in edit mode (reorder, not chat).
-                if (v2Standard && onOpenChat != null && !isEditMode) {
+                // An empty list offers the same door as "Let Gisti write the list", so not twice.
+                val emptyStartAsksGisti =
+                    isLevelEmpty && state.currentFolderTitle == null && projectStart?.onAskGisti != null
+                if (v2Standard && onOpenChat != null && !isEditMode && !emptyStartAsksGisti) {
                     item(key = "ask_about_list", contentType = "ask_about_list") {
                         AppAiInviteRow(
                             title = stringResource(Res.string.detail_ask_about_list),
@@ -4507,9 +4568,9 @@ private val ComposerRemoveOverhang = 4.dp
  * row and the FAB. Mounted in [CaptureDockOverlay], which owns `ime ∪ navigationBars`, so it rides
  * the keyboard with no inset code of its own.
  *
- * - Resting (`!state.itemCreateMode`): ONE button labelled "Add a task" — a pill plus a filled "+"
- *   disc that is part of the same node (no second "Add" node for a screen reader; the empty state's
- *   CTA keeps the distinct "Add task" label). Tap → [onOpen].
+ * - Resting (`!state.itemCreateMode`): the shell's own Ask pill, naming the list it adds to. The text
+ *   opens the capture ([onOpen]); the cloud asks Gisti about the list; the microphone and the call are
+ *   the host's and are drawn only when it wires them.
  * - Active: the shared [QuickCaptureDock] (the Inbox's capture surface), wired to the SAME item-create
  *   intents the inline row used: the chip row (reminder presets, Important, Repeat, Smart-Add token
  *   preview) and the staged-attachment strip above the field, attach in the trailing slot, and
@@ -4524,6 +4585,10 @@ private fun DetailCapturePlate(
     state: ChecklistDetailState.Content,
     onIntent: (ChecklistDetailIntent) -> Unit,
     onOpen: () -> Unit,
+    listName: String,
+    onCloudClick: (() -> Unit)?,
+    onMicClick: (() -> Unit)?,
+    onCallClick: (() -> Unit)?,
 ) {
     if (state.itemCreateMode) {
         // A typed val, not `if` inline in the argument: a lambda produced by an expression branch is
@@ -4578,7 +4643,6 @@ private fun DetailCapturePlate(
         return
     }
 
-    val label = stringResource(Res.string.detail_inline_add_placeholder)
     Surface(
         color = AppSurface.bottomChrome(),
         shape = AppShapeTokens.SheetTop,
@@ -4586,52 +4650,29 @@ private fun DetailCapturePlate(
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        AskGistiBar(
+            placeholder = stringResource(Res.string.nav_ask_pill_add_to, listName),
+            onClick = onOpen,
+            onMicClick = onMicClick,
             modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
                 .adaptiveContentWidth()
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
-                .heightIn(min = 48.dp)
-                // ONE node: `clickable` merges the pill's text into a single button named
-                // "Add a task"; the "+" disc carries no description of its own.
-                .clip(AppShapeTokens.Pill)
-                .clickable(role = Role.Button, onClick = onOpen),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clip(AppShapeTokens.Pill)
-                    .background(AppSurface.bottomChromeRaised())
-                    .border(1.dp, AppChatColors.controlOutline(), AppShapeTokens.Pill)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-        }
+                .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd),
+            micContentDescription = stringResource(Res.string.chat_dock_mic_description),
+            style = AskGistiBarStyle.ChromePill,
+            onCloudClick = onCloudClick,
+            cloudContentDescription = stringResource(Res.string.nav_ask_pill_cloud_description),
+            onCallClick = onCallClick,
+            callContentDescription = stringResource(Res.string.nav_ask_pill_call_description),
+        )
     }
 }
+
+/** `ai_entry_tapped` from an empty list's own screen, beside the Inbox tab's `project_empty`. */
+private const val SOURCE_DETAIL_EMPTY = "detail_empty"
+
 private val WHITESPACE_RUN_REGEX = Regex("""\s+""")
 
 /**

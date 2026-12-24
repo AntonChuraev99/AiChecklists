@@ -60,9 +60,8 @@ enum class ChoiceKind { CreateChecklist, AddItems, Reminder, Batch, PickList, Mo
  * @param role   Visual + semantic role (drives chip color + icon).
  * @param action What happens when the chip is tapped.
  * @param seedId Id of the destination checklist this option stands for, or null when the option is
- *               not a destination or its list could not be resolved. The renderer feeds it to the
- *               same colour seed as checklist avatars (`GistiColors.avatarContent(seedId)`), so the
- *               dot on a "Which list?" row matches that project's colour everywhere else.
+ *               not a destination or its list could not be resolved. A choice whose options carry
+ *               one is drawn as list rows instead of chips.
  */
 data class ChoiceOption(
     val id: String,

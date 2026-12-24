@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.empty_first_row
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
 import androidx.activity.ComponentActivity
@@ -162,7 +163,10 @@ class InboxEmptyStartReportTest {
         var addTaskLabel = ""
         var pillLabel = ""
         composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
+            // An empty page adds through its first row, a page with tasks through the "Add task" row.
+            addTaskLabel = stringResource(
+                if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
+            )
             pillLabel = stringResource(Res.string.nav_ask_pill_label).take(PILL_PREFIX)
             Themed(dark, fontScale) {
                 V2NavigationShell(

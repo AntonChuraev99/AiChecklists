@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.co
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -129,8 +132,10 @@ internal fun AssistantAvatarSlot(showAvatar: Boolean, modifier: Modifier = Modif
  * @param attachedActions Assistant only: the actions of a blank-prompt pending choice that belongs to
  *                  THIS reply (D1 Undo / Move, AI answer options), rendered inside the bubble under
  *                  the divider — build it with [AttachedChoiceActions]. Null → the reply's own chips only.
+ * @param onPage The full-height chat (design refresh 2026-12-24 §3): the assistant's reply is plain text
+ *                  on the page, without bubble or avatar, and its chips sit under it. The docks keep
+ *                  bubbles (false).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatMessageBubble(
     message: ChatMessage,
@@ -145,9 +150,23 @@ fun ChatMessageBubble(
     actionsRevealed: Boolean = false,
     onToggleActions: (() -> Unit)? = null,
     attachedActions: (@Composable () -> Unit)? = null,
+    onPage: Boolean = false,
 ) {
     if (message.role == ChatRole.User) {
-        UserBubble(message = message, modifier = modifier)
+        UserBubble(message = message, modifier = modifier, shape = if (onPage) RoundedCornerShape(24.dp) else UserBubbleShape)
+    } else if (onPage) {
+        AssistantPageMessage(
+            message = message,
+            modifier = modifier,
+            onFeedbackClick = onFeedbackClick,
+            onThumbUpClick = onThumbUpClick,
+            onOpenChecklist = onOpenChecklist,
+            onAskAiFallback = onAskAiFallback,
+            onRetry = onRetry,
+            showActions = isLatestAssistant || actionsRevealed,
+            onToggleActions = if (isLatestAssistant) null else onToggleActions,
+            attachedActions = attachedActions,
+        )
     } else {
         AssistantBubble(
             message = message,
@@ -166,7 +185,7 @@ fun ChatMessageBubble(
 }
 
 @Composable
-private fun UserBubble(message: ChatMessage, modifier: Modifier) {
+private fun UserBubble(message: ChatMessage, modifier: Modifier, shape: Shape) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
@@ -180,7 +199,7 @@ private fun UserBubble(message: ChatMessage, modifier: Modifier) {
             // alignment as well as by tone, so one value is legible on every plane. Light has its own
             // `#D6E4F7` (variant A): `primaryContainer` `#E3F2FD` sat at ΔL* +0.1 on the sand page.
             Surface(
-                shape = UserBubbleShape,
+                shape = shape,
                 color = AppChatColors.userBubble(),
                 modifier = Modifier.widthIn(max = 320.dp),
             ) {
@@ -217,7 +236,6 @@ private fun UserBubble(message: ChatMessage, modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AssistantBubble(
     message: ChatMessage,
@@ -232,7 +250,6 @@ private fun AssistantBubble(
     onToggleActions: (() -> Unit)?,
     attachedActions: (@Composable () -> Unit)?,
 ) {
-    val clipboardManager = LocalClipboardManager.current
     val showRetry = message.retryText != null && onRetry != null
     val hasChips = onOpenChecklist != null || onAskAiFallback != null || showRetry
     val showActionsLabel = stringResource(Res.string.chat_message_show_actions)
@@ -285,47 +302,18 @@ private fun AssistantBubble(
                         HorizontalDivider(thickness = 1.dp, color = AppChatColors.contentOutline())
                     }
                     if (hasChips) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-                            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+                        ReplyChips(
+                            onOpenChecklist = onOpenChecklist,
+                            onAskAiFallback = onAskAiFallback,
+                            onRetry = onRetry.takeIf { showRetry },
+                            onPlane = false,
                             modifier = Modifier.padding(
                                 start = AppDimens.SpacingMd,
                                 end = AppDimens.SpacingMd,
                                 top = 10.dp,
                                 bottom = if (attachedActions != null) 0.dp else AppDimens.SpacingMd,
                             ),
-                        ) {
-                            if (onOpenChecklist != null) {
-                                AiChoiceChip(
-                                    label = stringResource(Res.string.chat_open_checklist),
-                                    role = ChoiceRole.Default,
-                                    onClick = onOpenChecklist,
-                                    leadingIcon = Icons.AutoMirrored.Filled.OpenInNew,
-                                    maxLines = 1,
-                                )
-                            }
-                            // "Ask AI" — Unknown-intent dead-end. Tapping escalates the original text
-                            // to Layer 3 (3 credits), an explicit opt-in — credits are never auto-burned.
-                            if (onAskAiFallback != null) {
-                                AiChoiceChip(
-                                    label = stringResource(Res.string.chat_ask_ai_fallback),
-                                    role = ChoiceRole.Default,
-                                    onClick = onAskAiFallback,
-                                    leadingIcon = Icons.Outlined.AutoAwesome,
-                                    maxLines = 1,
-                                )
-                            }
-                            // "Retry" — recoverable-error reply (offline / service / timeout, F1).
-                            if (showRetry) {
-                                AiChoiceChip(
-                                    label = stringResource(Res.string.chat_retry),
-                                    role = ChoiceRole.Default,
-                                    onClick = onRetry,
-                                    leadingIcon = Icons.Outlined.Refresh,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
+                        )
                     }
                     attachedActions?.invoke()
                 }
@@ -336,48 +324,185 @@ private fun AssistantBubble(
         // opens the feedback sheet. Start-aligned with the bubble text: the avatar slot (36) minus
         // 6dp — offset, not padding, keeps the 44dp targets' own inset doing the rest.
         if (showActions && (onFeedbackClick != null || onThumbUpClick != null)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FeedbackRow(
+                message = message,
+                onThumbUpClick = onThumbUpClick,
+                onFeedbackClick = onFeedbackClick,
+                buttonSize = 44.dp,
                 modifier = Modifier.padding(start = ChatAvatarLayout.Slot - 6.dp),
-            ) {
-                MessageActionButton(
-                    icon = Icons.Outlined.ContentCopy,
-                    contentDescription = stringResource(Res.string.chat_message_copy),
-                    onClick = { clipboardManager.setText(AnnotatedString(message.content)) },
-                )
-                if (onThumbUpClick != null) {
-                    MessageActionButton(
-                        icon = Icons.Outlined.ThumbUp,
-                        contentDescription = stringResource(Res.string.chat_message_thumb_up),
-                        onClick = { onThumbUpClick(message) },
-                    )
-                }
-                if (onFeedbackClick != null) {
-                    MessageActionButton(
-                        icon = Icons.Outlined.ThumbDown,
-                        contentDescription = stringResource(Res.string.chat_message_thumb_down),
-                        onClick = { onFeedbackClick(message) },
-                    )
-                }
-            }
+            )
         }
     }
 }
 
 /**
- * Icon-only button for the action row under assistant bubbles. 44dp tap target (B §2.9, was 32 —
- * a11y), 18dp icon, `onSurfaceVariant` tint.
+ * An assistant reply on the full-height page: the text itself, its chips under it, then Copy and the
+ * thumbs. Same content, callbacks and reveal-on-tap rule as [AssistantBubble].
+ */
+@Composable
+private fun AssistantPageMessage(
+    message: ChatMessage,
+    modifier: Modifier,
+    onFeedbackClick: ((ChatMessage) -> Unit)?,
+    onThumbUpClick: ((ChatMessage) -> Unit)?,
+    onOpenChecklist: (() -> Unit)?,
+    onAskAiFallback: (() -> Unit)?,
+    onRetry: (() -> Unit)?,
+    showActions: Boolean,
+    onToggleActions: (() -> Unit)?,
+    attachedActions: (@Composable () -> Unit)?,
+) {
+    val retry = onRetry.takeIf { message.retryText != null }
+    val showActionsLabel = stringResource(Res.string.chat_message_show_actions)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .then(
+                    if (onToggleActions != null) {
+                        Modifier.clickable(onClickLabel = showActionsLabel, onClick = onToggleActions)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(AppDimens.SpacingSm),
+        ) {
+            SelectionContainer {
+                ChatMarkdownText(
+                    markdown = message.content,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        if (onOpenChecklist != null || onAskAiFallback != null || retry != null) {
+            ReplyChips(
+                onOpenChecklist = onOpenChecklist,
+                onAskAiFallback = onAskAiFallback,
+                onRetry = retry,
+                onPlane = true,
+                modifier = Modifier.padding(horizontal = AppDimens.SpacingSm),
+            )
+        }
+        if (attachedActions != null) {
+            Box(modifier = Modifier.padding(horizontal = AppDimens.SpacingSm)) { attachedActions() }
+        }
+        if (showActions && (onFeedbackClick != null || onThumbUpClick != null)) {
+            FeedbackRow(
+                message = message,
+                onThumbUpClick = onThumbUpClick,
+                onFeedbackClick = onFeedbackClick,
+                buttonSize = 48.dp,
+                // The 18dp glyphs line up with the text: 48dp targets carry 15dp of their own inset, the text 8dp.
+                modifier = Modifier.offset(x = (-7).dp),
+            )
+        }
+    }
+}
+
+/**
+ * Open checklist · Ask AI · Retry. [onPlane] = the chips sit on the page itself, not inside a bubble.
+ * "Ask AI" escalates an unknown intent to Layer 3 (3 credits) — an explicit opt-in, credits are never
+ * auto-burned. "Retry" belongs to a recoverable-error reply (offline / service / timeout).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReplyChips(
+    onOpenChecklist: (() -> Unit)?,
+    onAskAiFallback: (() -> Unit)?,
+    onRetry: (() -> Unit)?,
+    onPlane: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+        modifier = modifier,
+    ) {
+        if (onOpenChecklist != null) {
+            AiChoiceChip(
+                label = stringResource(Res.string.chat_open_checklist),
+                role = ChoiceRole.Default,
+                onClick = onOpenChecklist,
+                leadingIcon = Icons.AutoMirrored.Filled.OpenInNew,
+                maxLines = 1,
+                onPlane = onPlane,
+            )
+        }
+        if (onAskAiFallback != null) {
+            AiChoiceChip(
+                label = stringResource(Res.string.chat_ask_ai_fallback),
+                role = ChoiceRole.Default,
+                onClick = onAskAiFallback,
+                leadingIcon = Icons.Outlined.AutoAwesome,
+                maxLines = 1,
+                onPlane = onPlane,
+            )
+        }
+        if (onRetry != null) {
+            AiChoiceChip(
+                label = stringResource(Res.string.chat_retry),
+                role = ChoiceRole.Default,
+                onClick = onRetry,
+                leadingIcon = Icons.Outlined.Refresh,
+                maxLines = 1,
+                onPlane = onPlane,
+            )
+        }
+    }
+}
+
+/** Copy · ThumbUp · ThumbDown. ThumbUp is fire-and-forget analytics; ThumbDown opens the feedback sheet. */
+@Composable
+private fun FeedbackRow(
+    message: ChatMessage,
+    onThumbUpClick: ((ChatMessage) -> Unit)?,
+    onFeedbackClick: ((ChatMessage) -> Unit)?,
+    buttonSize: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val clipboardManager = LocalClipboardManager.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        MessageActionButton(
+            icon = Icons.Outlined.ContentCopy,
+            contentDescription = stringResource(Res.string.chat_message_copy),
+            onClick = { clipboardManager.setText(AnnotatedString(message.content)) },
+            size = buttonSize,
+        )
+        if (onThumbUpClick != null) {
+            MessageActionButton(
+                icon = Icons.Outlined.ThumbUp,
+                contentDescription = stringResource(Res.string.chat_message_thumb_up),
+                onClick = { onThumbUpClick(message) },
+                size = buttonSize,
+            )
+        }
+        if (onFeedbackClick != null) {
+            MessageActionButton(
+                icon = Icons.Outlined.ThumbDown,
+                contentDescription = stringResource(Res.string.chat_message_thumb_down),
+                onClick = { onFeedbackClick(message) },
+                size = buttonSize,
+            )
+        }
+    }
+}
+
+/**
+ * Icon-only button for the action row under a reply: 18dp icon, `onSurfaceVariant` tint, [size] target
+ * (44dp under a bubble, 48dp on the page).
  */
 @Composable
 private fun MessageActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    size: Dp,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(44.dp),
+        modifier = Modifier.size(size),
     ) {
         Icon(
             imageVector = icon,

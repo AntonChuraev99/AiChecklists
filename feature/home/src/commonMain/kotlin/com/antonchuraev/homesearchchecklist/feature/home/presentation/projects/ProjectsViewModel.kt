@@ -141,6 +141,8 @@ class ProjectsViewModel(
             // there, and the v1 home screen keeps its own routing (MainScreenViewModel).
             ProjectsIntent.OnCreateChecklistClick -> navigator.navigateToCreateChecklistScreen()
 
+            ProjectsIntent.OnTemplatesClick -> navigator.navigateToTemplatesScreen()
+
             ProjectsIntent.OnRetry -> _retryTrigger.update { it + 1 }
         }
     }

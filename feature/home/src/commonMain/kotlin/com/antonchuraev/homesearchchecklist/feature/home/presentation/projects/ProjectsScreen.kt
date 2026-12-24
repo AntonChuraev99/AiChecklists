@@ -8,7 +8,6 @@ import aichecklists.core.designsystem.generated.resources.projects_add_checklist
 import aichecklists.core.designsystem.generated.resources.projects_complete
 import aichecklists.core.designsystem.generated.resources.projects_count
 import aichecklists.core.designsystem.generated.resources.projects_empty_description
-import aichecklists.core.designsystem.generated.resources.projects_empty_title
 import aichecklists.core.designsystem.generated.resources.projects_no_items
 import aichecklists.core.designsystem.generated.resources.projects_progress
 import aichecklists.core.designsystem.generated.resources.projects_reminder_count
@@ -77,6 +76,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import aichecklists.core.designsystem.generated.resources.templates_title
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
 
 /**
  * The v2 "Projects" tab: one card per checklist — progress ring, name, mini-stat badges.
@@ -190,21 +195,36 @@ fun ProjectsScreen(
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
 
-            content.projects.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.ChecklistRtl,
-                title = stringResource(Res.string.projects_empty_title),
-                description = stringResource(Res.string.projects_empty_description),
-                action = {
-                    AppButton(
-                        // The SAME id the "+" in the toolbar uses. Two spellings of one action on
-                        // one screen ("Create Checklist" here, "New checklist" there) is how a tab
-                        // titled Projects ended up naming its object three ways.
-                        text = stringResource(Res.string.projects_add_checklist),
-                        onClick = { onIntent(ProjectsIntent.OnCreateChecklistClick) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                },
-            )
+            content.projects.isEmpty() -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .wrapContentWidth(Alignment.CenterHorizontally)
+                    .adaptiveContentWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+                    .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingXl + contentBottomPadding),
+            ) {
+                Text(
+                    text = stringResource(Res.string.projects_empty_description),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = AppDimens.SpacingLg),
+                )
+                StartActionRow(
+                    icon = Icons.Filled.Add,
+                    // The SAME id the "+" in the toolbar uses: one action, one name.
+                    text = stringResource(Res.string.projects_add_checklist),
+                    onClick = { onIntent(ProjectsIntent.OnCreateChecklistClick) },
+                    position = GroupPosition.Single,
+                )
+                StartActionRow(
+                    icon = Icons.Outlined.ChecklistRtl,
+                    text = stringResource(Res.string.templates_title),
+                    onClick = { onIntent(ProjectsIntent.OnTemplatesClick) },
+                    position = GroupPosition.Single,
+                    modifier = Modifier.padding(top = AppDimens.SpacingMd),
+                )
+            }
 
             else -> LazyColumn(
                 modifier = Modifier

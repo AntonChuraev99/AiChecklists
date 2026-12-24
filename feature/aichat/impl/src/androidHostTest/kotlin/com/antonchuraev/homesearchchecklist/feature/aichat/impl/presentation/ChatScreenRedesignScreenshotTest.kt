@@ -11,6 +11,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_message_copy
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -257,6 +261,38 @@ class ChatScreenRedesignScreenshotTest {
         mockState(english).copy(isProcessing = false, showSettingsSheet = true),
     )
 
+    // ── Start screen with real numbers (design refresh 2026-12-24 §3) ────────
+
+    private val startState = ChatScreenState(creditBalance = 80, start = ChatStartSummary(leftToday = 5, undated = 3))
+
+    @Test fun chat_360x780_start_light() = shoot("w360dp-h780dp", startState)
+
+    @Test fun chat_360x780_start_dark() = shoot("w360dp-h780dp", startState, dark = true)
+
+    @Test fun chat_320x640_start_ru_fontScale13() =
+        shoot("ru-rRU-w320dp-h640dp", startState, fontScale = 1.3f, locale = Locale("ru", "RU"))
+
+    @Test fun chat_412x900_start_hi() =
+        shoot("hi-rIN-w412dp-h900dp", startState, locale = Locale("hi", "IN"))
+
+    /** Nothing due and nothing undated: the "clear" line, no reason under "Find what can wait". */
+    @Test fun start_360x780_inbox() = shootStart("w360dp-h780dp", canAskAi = true)
+
+    @Test fun start_320x900_inbox_ru_fontScale13() =
+        shootStart("ru-rRU-w320dp-h900dp", canAskAi = true, fontScale = 1.3f, locale = Locale("ru", "RU"))
+
+    @Test fun start_360x780_emptyWallet() = shootStart("w360dp-h780dp", canAskAi = false)
+
+    @Test fun chat_360x780_start_clear() =
+        shoot("w360dp-h780dp", startState.copy(start = ChatStartSummary(leftToday = 0, undated = 0)))
+
+    /** What is left of a 360×780 page above the keyboard: the line and the quick actions. */
+    @Test fun chat_360x440_start_aboveKeyboard_draft() =
+        shoot("w360dp-h440dp", startState.copy(inputText = "Move the dentist to Friday and add milk to groceries"))
+
+    @Test fun chat_320x360_start_aboveKeyboard_ru_fontScale13() =
+        shoot("ru-rRU-w320dp-h360dp", startState, fontScale = 1.3f, locale = Locale("ru", "RU"))
+
     // ── Behaviour: feedback row only on the latest reply; a tap reveals it on an older one ──
 
     @Test
@@ -405,6 +441,26 @@ class ChatScreenRedesignScreenshotTest {
         done = "हो गया। पौधों को पानी देना हर शुक्रवार शाम 6:00 बजे दोहराया जाएगा।",
         plan = "वीकेंड ट्रिप के लिए पैकिंग लिस्ट बनाएं",
     )
+
+    /** The start as the app-level page shows it: over the Inbox, with every row, or with an empty wallet. */
+    private fun shootStart(qualifiers: String, canAskAi: Boolean, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH) {
+        setUp(qualifiers, locale, fontScale)
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            AppTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    ChatStart(
+                        summary = ChatStartSummary(leftToday = 5, undated = 3),
+                        onPrefill = { _, _ -> },
+                        actions = ChatStartActions(onPhoto = {}, onNewList = {}, onTriageInbox = {}),
+                        canAskAi = canAskAi,
+                    )
+                }
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(PIN_MS)
+        composeTestRule.onRoot().captureRoboImage()
+    }
 
     /** The mock's B-Chat frame: reply with Open checklist → user → reply → user → typing. */
     private fun mockState(copy: Copy) = ChatScreenState(

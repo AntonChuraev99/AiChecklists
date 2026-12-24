@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Toll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +41,7 @@ import aichecklists.core.designsystem.generated.resources.chat_pricing_sheet_tit
 import aichecklists.core.designsystem.generated.resources.chat_settings_get_more
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -92,22 +92,19 @@ fun AiChatPricingHelpSheet(
             Spacer(modifier = Modifier.height(AppDimens.SpacingMd))
 
             PricingRow(
-                icon = Icons.Outlined.Toll,
-                iconTint = MaterialTheme.colorScheme.tertiary,
+                leading = { PricingIcon(Icons.Outlined.Toll, MaterialTheme.colorScheme.tertiary) },
                 titleRes = Res.string.chat_pricing_layer1_title,
                 detailRes = Res.string.chat_pricing_layer1_detail,
             )
 
             PricingRow(
-                icon = Icons.Outlined.AutoAwesome,
-                iconTint = MaterialTheme.colorScheme.primary,
+                leading = { GistiCloud(width = PricingIconSize) },
                 titleRes = Res.string.chat_pricing_layer2_title,
                 detailRes = Res.string.chat_pricing_layer2_detail,
             )
 
             PricingRow(
-                icon = Icons.Outlined.Psychology,
-                iconTint = MaterialTheme.colorScheme.secondary,
+                leading = { PricingIcon(Icons.Outlined.Psychology, MaterialTheme.colorScheme.secondary) },
                 titleRes = Res.string.chat_pricing_layer3_title,
                 detailRes = Res.string.chat_pricing_layer3_detail,
             )
@@ -152,14 +149,20 @@ fun AiChatPricingHelpSheet(
 // Internal composables
 // ---------------------------------------------------------------------------
 
+private val PricingIconSize = 28.dp
+
+@Composable
+private fun PricingIcon(icon: ImageVector, tint: Color) {
+    Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(PricingIconSize))
+}
+
 /**
  * Single row inside the pricing sheet: icon + title + supporting detail.
  * Alignment is Top so multi-line detail text starts beside the icon top edge.
  */
 @Composable
 private fun PricingRow(
-    icon: ImageVector,
-    iconTint: Color,
+    leading: @Composable () -> Unit,
     titleRes: StringResource,
     detailRes: StringResource,
     modifier: Modifier = Modifier,
@@ -170,12 +173,7 @@ private fun PricingRow(
             .padding(vertical = AppDimens.SpacingMd),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(28.dp),
-        )
+        leading()
 
         Spacer(modifier = Modifier.width(AppDimens.SpacingLg))
 

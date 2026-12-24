@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 
 /**
  * Route composable for the v2 Inbox tab.
@@ -100,6 +101,8 @@ fun InboxRoute(
      * touch is taken back then.
      */
     captureRequest: CaptureRequest? = null,
+    /** The host's faster ways to fill an empty project page; null (or a null action) = not drawn. */
+    projectStart: ProjectStartActions? = null,
     viewModel: InboxViewModel = koinViewModel(),
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
@@ -152,7 +155,7 @@ fun InboxRoute(
     // any recomposition of this route, for a callback that never changes.
     val onIntent = remember(viewModel, onAddTaskRowClick) {
         { intent: InboxIntent ->
-            if (intent is InboxIntent.OnAddTaskRowClick) onAddTaskRowClick()
+            if (intent is InboxIntent.OnAddTaskRowClick || intent is InboxIntent.OnExampleClick) onAddTaskRowClick()
             viewModel.sendIntent(intent)
         }
     }
@@ -175,5 +178,6 @@ fun InboxRoute(
         onAnchorChecklistChanged = onAnchorChecklistChanged,
         creditsSource = creditsSource,
         sharedHeader = sharedHeader,
+        projectStart = projectStart,
     )
 }
