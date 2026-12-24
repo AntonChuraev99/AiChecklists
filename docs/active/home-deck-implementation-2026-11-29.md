@@ -51,7 +51,8 @@ Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it
 - **Owner decisions of 2026-12-24:** the store frame is B (the widgets screen in the app); the Today arc is an even half ellipse; the free reminder limit is 5 everywhere; deleted lists do not count in the limits; the server credit fix is deployed. All are done (iteration 49).
 - **The owner's Pixel 9 holds the build of iteration 49** (installed 2026-12-24 12:59, data kept).
 - **On the day of the release, with the owner's yes at that moment:** Remote Config `max_recurring_reminders_free` 10 → 5 (the served value wins over the code, and it changes the limit for the published versions too); the limit in `firebase-functions/prompts_private.py` + a redeploy of the chat; `landing/index.html` (three places); the store frame B, kept locally in `docs/store-screenshots/widgets-2026-12-24/`.
-- **Two counters stay:** reminders (one-off and on tasks) and repeats of whole lists, up to 5 each. The owner was told; one common counter only on request.
+- **Two counters stay:** reminders (one-off and on tasks) and repeats of whole lists. The list sheet looks at the first one before it opens, so with five reminders on tasks a list repeat cannot be set from it. One common counter only on request.
+- **Finds of the review, offered to the owner, not fixed:** `docs/backlog/2026-12-24-reminder-limit-followups.md`.
 - **Open finds on the phone:** `docs/backlog/2026-12-23-ai-widget-followups.md`, points 8-12.
 - **Waits for the owner:** a look at the build; when to merge.
 
@@ -842,6 +843,8 @@ The owner's words: "let us build our own widget and the store frame right now", 
 - **One free reminder limit.** The task sheet, the list screen and the create screen locked at a literal 1 while the banner named 10; the chat read Remote Config. Now every screen asks `UserLimits?.canAddReminder()`, the chat compares with the same `freeReminderLimit()`, and the banner and the paywall table name the served number.
 - **Deleted lists** that wait for a sync no longer count as repeats or weekly lists (`ChecklistDao`). Red first: both tests failed on the old queries.
 - **Existing tests with a changed contract** ("one active reminder is the limit" became five): `ChecklistDetailReminderGateTest`, `ChecklistDetailItemReminderTest`, `ChecklistDetailItemDetailsSheetTest`, `CreateProjectReminderAndOptionsTest`. The new tests check two served values, 5 and 7.
+- **Checked by hand on the Pixel 9:** the arc on the tile and in the launcher preview of the widget; the reminder sheet of a list opens unlocked. The locked sheet was seen only on a frame.
+- **Diff review of the batch:** nothing blocking.
 - **The Today arc** is half an ellipse with even steps of the angle (`SkyPath`): with even steps of the hour the line was too coarse at the horizon.
 - **Reminder sheet frames recorded again.** A normal test run does not rewrite them: nine Russian frames still showed an English line that was translated earlier.
 
