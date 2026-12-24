@@ -46,7 +46,16 @@ The owner asked to write these down and take them next time: «пока все �
 
 Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it shows the final look).
 
-## Где остановились — 2026-12-23 (start the next session here)
+## Где остановились — 2026-12-24 (start the next session here)
+
+- **Owner decisions of 2026-12-24:** the store frame is B (the widgets screen in the app); the Today arc is an even half ellipse; the free reminder limit is 5 everywhere; deleted lists do not count in the limits; the server credit fix is deployed. All are done (iteration 49).
+- **The owner's Pixel 9 holds the build of iteration 49** (installed 2026-12-24 12:59, data kept).
+- **On the day of the release, with the owner's yes at that moment:** Remote Config `max_recurring_reminders_free` 10 → 5 (the served value wins over the code, and it changes the limit for the published versions too); the limit in `firebase-functions/prompts_private.py` + a redeploy of the chat; `landing/index.html` (three places); the store frame B, kept locally in `docs/store-screenshots/widgets-2026-12-24/`.
+- **Two counters stay:** reminders (one-off and on tasks) and repeats of whole lists, up to 5 each. The owner was told; one common counter only on request.
+- **Open finds on the phone:** `docs/backlog/2026-12-23-ai-widget-followups.md`, points 8-12.
+- **Waits for the owner:** a look at the build; when to merge.
+
+## Где остановились — 2026-12-23
 
 - **The owner accepted the tiles and the launcher widgets on the phone** (2026-12-23). Do not change them without a new request.
 - **The Home header is rebuilt** (iteration 45, `68c72faa`): the owner picked variant A, the expanding switch. Spec: `docs/designs/home-header-2026-12-23/DESIGN_SPEC.md`. It replaces the Inbox header variants of 2026-12-10.
@@ -806,7 +815,7 @@ The owner's words: the animation is great, but it lags on the tap; a swipe shoul
 - **Alarms follow the tables** (`FollowReminders.kt`). A sync writes dates and knows no alarms, so callers cannot be relied on. Only what differs from the last look is set or cancelled.
 - **Overdue starts on the next local day everywhere.** Two cases of `DueLabelFormatterTest` pinned the old label and were changed.
 - **Independent review** (two agents): nothing critical, the finds are fixed. What is left is in `docs/backlog/2026-12-22-task-reminder-review-followups.md`.
-- **Not measured yet:** the frames on the phone after the change.
+- **Measured on the Pixel 9 on 2026-12-24:** one long frame at a tap on the switch, about twenty before the change.
 
 ### Итерация 47 — 2026-12-23 — feature-expert, compose-expert, android-platform-expert, general-purpose, main: the AI widget (`84bffa55`, `4681fa0c`), the hints (`84bffa55`), the server is live (`5e9fcfc2`) → composeApp 1110/0, feature/home 1763/0, feature/checklist 422/0, wasmJs and assembleDebug OK; installed on the owner's Pixel 9
 
@@ -826,6 +835,14 @@ The owner's words: "let us build our own widget and the store frame right now", 
 - **The widget on the phone follows its tile** when another list is chosen on the tile. A list chosen on the phone holds until the tile changes (`DeskWidgetAiData`, `DeskWidgetSync`).
 - **The words in Change survive a rotation**, and a counter shows from 270 characters of 300.
 - **Red first:** the 17 new tests failed on the old code, each for its own defect: 6 in the controller, 4 for the rotation, 3 for the counter, 4 for the phone widget.
-- **Left open:** `docs/backlog/2026-12-23-ai-widget-followups.md`. Not checked by hand on a phone: the four fixes themselves.
+- **Left open:** `docs/backlog/2026-12-23-ai-widget-followups.md`. Checked on the Pixel 9 on 2026-12-24: rotation and cancel work.
+
+### Итерация 49 — 2026-12-24 — general-purpose: the server credit fix (`b1e90471`, deployed); feature-expert: the free limit of 5; main: the even arc → feature/home 1782/0, composeApp 1114/0, feature/checklist 424/0, feature/paywall 115/0, feature/create 68/0, assembleDebug and wasmJs OK; installed on the owner's Pixel 9
+
+- **One free reminder limit.** The task sheet, the list screen and the create screen locked at a literal 1 while the banner named 10; the chat read Remote Config. Now every screen asks `UserLimits?.canAddReminder()`, the chat compares with the same `freeReminderLimit()`, and the banner and the paywall table name the served number.
+- **Deleted lists** that wait for a sync no longer count as repeats or weekly lists (`ChecklistDao`). Red first: both tests failed on the old queries.
+- **Existing tests with a changed contract** ("one active reminder is the limit" became five): `ChecklistDetailReminderGateTest`, `ChecklistDetailItemReminderTest`, `ChecklistDetailItemDetailsSheetTest`, `CreateProjectReminderAndOptionsTest`. The new tests check two served values, 5 and 7.
+- **The Today arc** is half an ellipse with even steps of the angle (`SkyPath`): with even steps of the hour the line was too coarse at the horizon.
+- **Reminder sheet frames recorded again.** A normal test run does not rewrite them: nine Russian frames still showed an English line that was translated earlier.
 
 ## Выводы

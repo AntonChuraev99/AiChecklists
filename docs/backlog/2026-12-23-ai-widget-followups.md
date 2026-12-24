@@ -15,6 +15,14 @@
 6. **The date dialog closes when the phone is turned.** The draft stays.
 7. **A widget placed by the build of 2026-12-23 before the fix** that already shows another list than its tile does not mend itself: change the list of the tile once more, or place the widget again.
 
+## Seen on the Pixel 9 on 2026-12-24, not fixed
+
+8. **The price comes late on the first opening**: the sheet opens without "20 credits", the line appears about two seconds later and pushes the sheet up, and the button works in between. The price is requested only when the sheet opens (`DeskAiStudioController.open`, `DeskAiPrice`).
+9. **White corners under the panel of the draft** on the cream ground.
+10. **Empty drawings in "Change"**: with no data the small pictures of the objects show only the pot or the basket.
+11. **The words stay in the field** after a cancelled change came back finished, though the change is already applied.
+12. **Phone on its side with the keyboard open**: "Rebuild" is below the visible part; the panel scrolls to it.
+
 ## Not in the first version
 
 Dictation in the description, "To the phone's screen" right after Keep, "The widget is ready" on other screens.
