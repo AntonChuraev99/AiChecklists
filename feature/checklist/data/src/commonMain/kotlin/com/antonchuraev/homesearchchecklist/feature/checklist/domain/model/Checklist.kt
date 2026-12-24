@@ -340,6 +340,13 @@ data class ChecklistFillItem private constructor(
         attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
     )
 
+    /** Drop the recurring schedule only: the one-time date and the alarm settings stay. */
+    fun withRepeatCleared() = ChecklistFillItem(
+        text, checked, note, id, weekday, priority,
+        reminderAt, repeatRule = null, repeatTimeOfDayMinutes = null, repeatNextAt = null, repeatOccurrenceCount = 0,
+        attachments, templateItemId, reminderFullScreen, alarmEnabled, completedAt,
+    )
+
     /** Clear all reminder data (both one-shot and repeat) while preserving all other fields */
     fun withReminderCleared() = ChecklistFillItem(
         text, checked, note, id, weekday, priority,

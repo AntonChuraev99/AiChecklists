@@ -170,3 +170,24 @@ internal fun parseRepeatRule(element: JsonElement?): ReminderRepeatRule? {
         resetChecks = obj["resetChecks"]?.jsonPrimitive?.booleanOrNull ?: false,
     )
 }
+
+/** What a task patch does to the reminder. Only [Set] passes the free limit and reopens a done task. */
+internal sealed interface ReminderPatch {
+    /** The patch brings a new time or rule; the half it leaves out keeps its current value. */
+    data class Set(val rule: ReminderRepeatRule?, val reminderAt: Long?) : ReminderPatch
+    /** The patch only takes away, even when the other half stays. */
+    data class Remove(val oneShot: Boolean, val repeat: Boolean) : ReminderPatch
+}
+
+internal fun reminderPatchOf(patch: JsonObject, currentRule: ReminderRepeatRule?, currentReminderAt: Long?): ReminderPatch? {
+    if ("repeatRule" !in patch && "reminderAt" !in patch) return null
+    val newRule = if ("repeatRule" in patch) parseRepeatRule(patch["repeatRule"]) else null
+    val newReminderAt = patch["reminderAt"]?.jsonPrimitive?.longOrNull
+    if (newRule == null && newReminderAt == null) {
+        return ReminderPatch.Remove(oneShot = "reminderAt" in patch, repeat = "repeatRule" in patch)
+    }
+    return ReminderPatch.Set(
+        rule = if ("repeatRule" in patch) newRule else currentRule,
+        reminderAt = if ("reminderAt" in patch) newReminderAt else currentReminderAt,
+    )
+}

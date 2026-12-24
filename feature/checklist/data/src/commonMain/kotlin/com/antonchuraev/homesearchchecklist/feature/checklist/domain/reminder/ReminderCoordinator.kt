@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.armItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -153,6 +154,31 @@ class ReminderCoordinator(
         repository.updateFill(
             fill.copy(items = fill.items.map { if (it.id == itemId) it.withReminderCleared() else it }),
         )
+    }
+
+    /**
+     * Takes away the one-time date ([oneShot]), the repeat ([repeat]) or both. Taking away is not
+     * asking to be reminded: `checked` and `completedAt` stay, and what is left of the reminder is
+     * armed again only for an open, unmuted task and a time still ahead. When nothing is left this is
+     * [removeItemReminder].
+     */
+    suspend fun removeItemReminderParts(
+        checklistId: Long,
+        fill: ChecklistFill,
+        itemId: String,
+        oneShot: Boolean,
+        repeat: Boolean,
+    ) {
+        val item = fill.items.firstOrNull { it.id == itemId }
+        val withoutRepeat = if (repeat) item?.withRepeatCleared() else item
+        val left = if (oneShot) withoutRepeat?.withReminderAt(null) else withoutRepeat
+        if (left == null || (left.reminderAt == null && left.repeatRule == null)) {
+            removeItemReminder(checklistId, fill, itemId)
+            return
+        }
+        disarmItem(checklistId, fill.id, itemId)
+        repository.updateFill(fill.copy(items = fill.items.map { if (it.id == itemId) left else it }))
+        if (!left.checked) scheduler.armItemAlarms(checklistId, fill.id, left, now().toEpochMilliseconds())
     }
 
     /**

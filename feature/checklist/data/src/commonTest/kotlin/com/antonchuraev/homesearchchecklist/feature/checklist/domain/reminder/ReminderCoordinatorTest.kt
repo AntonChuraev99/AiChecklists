@@ -239,6 +239,69 @@ class ReminderCoordinatorTest {
         assertNull(written.repeatNextAt)
     }
 
+    // ── Item: remove one of the two parts ──────────────────────────────────
+
+    private val oneShotAhead = Instant.parse("2026-12-11T10:00:00Z").toEpochMilliseconds()
+
+    private fun dated() = ChecklistFillItem(text = "Both", checked = false)
+        .withRepeatRule(daily, 540, today0900)
+        .withReminderAt(oneShotAhead)
+
+    @Test
+    fun removingTheRepeat_keepsADoneTaskDoneAndItsDate_andArmsNothing() = runTest {
+        val task = dated().withChecked(true, 500L)
+
+        coordinator.removeItemReminderParts(7L, fillOf(task), task.id, oneShot = false, repeat = true)
+
+        val written = repository.lastFill!!.items.single()
+        assertNull(written.repeatRule)
+        assertNull(written.repeatNextAt)
+        assertEquals(oneShotAhead, written.reminderAt)
+        assertEquals(true, written.checked)
+        assertEquals(500L, written.completedAt)
+        assertFalse(log.any { it.startsWith("alarm.schedule") }, "A done task never rings")
+    }
+
+    @Test
+    fun removingTheRepeat_ofAnOpenTask_leavesTheOneShotArmed() = runTest {
+        val task = dated()
+
+        coordinator.removeItemReminderParts(7L, fillOf(task), task.id, oneShot = false, repeat = true)
+
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${task.id})",
+                "alarm.cancelItemRepeat(7,70,${task.id})",
+                "repo.updateFill(70)",
+                "alarm.scheduleItemReminder(7,70,${task.id},$oneShotAhead)",
+            ),
+            log,
+        )
+    }
+
+    @Test
+    fun removingTheDate_keepsTheRepeatArmed() = runTest {
+        val task = dated()
+
+        coordinator.removeItemReminderParts(7L, fillOf(task), task.id, oneShot = true, repeat = false)
+
+        val written = repository.lastFill!!.items.single()
+        assertNull(written.reminderAt)
+        assertEquals(daily, written.repeatRule)
+        assertEquals(today0900, written.repeatNextAt)
+        assertEquals("alarm.scheduleItemRepeat(7,70,${task.id},$today0900)", log.last())
+    }
+
+    @Test
+    fun removingAPartOfAMutedTask_armsNothing() = runTest {
+        val task = dated().withAlarmEnabled(false)
+
+        coordinator.removeItemReminderParts(7L, fillOf(task), task.id, oneShot = false, repeat = true)
+
+        assertEquals(false, repository.lastFill!!.items.single().alarmEnabled)
+        assertFalse(log.any { it.startsWith("alarm.schedule") })
+    }
+
     @Test
     fun disarmItemIfActive_skipsTaskWithoutReminder() {
         coordinator.disarmItemIfActive(7L, 70L, ChecklistFillItem(text = "Plain", checked = false))

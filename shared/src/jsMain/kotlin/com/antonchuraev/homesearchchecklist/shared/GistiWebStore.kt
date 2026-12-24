@@ -61,6 +61,8 @@ import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAcc
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramLinkStatus
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.CreditsConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+import com.antonchuraev.homesearchchecklist.shared.facade.reminderPatchOf
+import com.antonchuraev.homesearchchecklist.shared.facade.ReminderPatch
 import com.antonchuraev.homesearchchecklist.shared.facade.ChatRating
 import com.antonchuraev.homesearchchecklist.shared.facade.NotFoundException
 import com.antonchuraev.homesearchchecklist.shared.facade.chatThreadJson
@@ -216,7 +218,8 @@ class GistiWebStore(
                 combine(lists.map { checklist -> repository.getFillsByChecklistId(checklist.id).map { checklist to it } }) { it.toList() }
             }
         }
-        // The reminder count is the gate's own, so "N of M" on screen and a refusal never disagree.
+        // The reminder count is the gate's own, refreshed by writes only: when a one-time reminder's
+        // moment merely arrives the number here lags, while the gate counts again on every call.
         .map { workspaceJson(it, repository.countActiveReminders()) }
         .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
@@ -481,13 +484,15 @@ class GistiWebStore(
         var fill = fillOf(ref.checklistId, ref.fillId)
         var item = itemOf(fill, ref.itemId)
 
-        if ("repeatRule" in patch || "reminderAt" in patch) {
-            val rule = if ("repeatRule" in patch) parseRepeatRule(patch["repeatRule"]) else item.repeatRule
-            val reminderAt = if ("reminderAt" in patch) patch["reminderAt"]?.jsonPrimitive?.longOrNull else item.reminderAt
-            if (rule == null && reminderAt == null) {
-                // Its own path: setting a reminder reopens a done task, removing one must not.
-                reminders.removeItemReminder(checklist.id, fill, item.id)
-            } else {
+        val reminder = reminderPatchOf(patch, item.repeatRule, item.reminderAt)
+        if (reminder != null) {
+            // Its own path: setting a reminder reopens a done task and counts against the limit,
+            // taking one away (even half of it) does neither.
+            if (reminder is ReminderPatch.Remove) {
+                reminders.removeItemReminderParts(checklist.id, fill, item.id, reminder.oneShot, reminder.repeat)
+            } else if (reminder is ReminderPatch.Set) {
+                val rule = reminder.rule
+                val reminderAt = reminder.reminderAt
                 // One ceiling for one-off and repeating reminders; a new time for an active one is free.
                 if (reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = item.isReminderActive(currentTimeMillis()))) {
                     return@mutation limitJson("free_reminder_limit", reminderGate.freeLimit())

@@ -316,8 +316,7 @@ class ChecklistRepositoryImpl(
         // Items are serialized JSON — not SQL-queryable columns.
         // Counts each item whose reminder can still ring (one-shot ahead OR recurring, not done):
         // a fired date and a done task keep their fields but must not eat the free limit.
-        // Note: checklist-level repeat schedules are NOT included here — they have a
-        // separate gate via countActiveRepeatSchedules() in ChecklistDetailViewModel.
+        // Checklist-level repeat schedules are NOT included: see countActiveRepeatSchedules().
         // A deleted list keeps its fills until a sync removes it; its reminders are gone for the user.
         val deletedListIds = checklistDao.getDeletedIds().toSet()
         val itemReminderCount = fillDao.getAllDefaultFills()

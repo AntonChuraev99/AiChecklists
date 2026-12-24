@@ -151,6 +151,39 @@ describe('MockGistiStore', () => {
       expect(used(store)).toBe(5);
     });
 
+    it('holds the limit at the configured value, not at 5', async () => {
+      const store = new MockGistiStore({ scenario: 'odd_limits' });
+      for (const id of ['in-5', 'in-6', 'gr-1', 'gr-3']) {
+        const ref = id.startsWith('gr') ? { checklistId: 3, fillId: 301, itemId: id } : at(id);
+        expect(await store.updateTask(ref, { reminderAt: later })).toEqual({ ok: true });
+      }
+      expect(used(store)).toBe(9);
+      expect(await store.updateTask(at('in-1'), { reminderAt: later })).toEqual({ ok: false, reason: 'free_reminder_limit', limit: 9 });
+    });
+
+    it.each([
+      ['the repeat', { repeatRule: null }],
+      ['the date', { reminderAt: null }],
+      ['both', { reminderAt: null, repeatRule: null }],
+    ])('removing %s of a done task is never refused and leaves it done', async (_name, patch) => {
+      const store = new MockGistiStore();
+      await store.updateTask(at('in-2'), { repeatRule: daily });
+      await store.setTaskChecked(at('in-2'), true);
+      // Back at the limit while the task is done.
+      expect(await store.updateTask(at('in-5'), { reminderAt: later })).toEqual({ ok: true });
+      expect(used(store)).toBe(5);
+      expect(await store.updateTask(at('in-2'), patch)).toEqual({ ok: true });
+      expect(task(store, at('in-2')).checked).toBe(true);
+    });
+
+    it('keeps the repeat running when only the date is removed', async () => {
+      const store = new MockGistiStore();
+      await store.updateTask(at('in-2'), { repeatRule: daily });
+      const before = task(store, at('in-2')).repeatNextAt;
+      await store.updateTask(at('in-2'), { reminderAt: null });
+      expect(task(store, at('in-2')).repeatNextAt).toBe(before);
+    });
+
     it('reopens a done task when a reminder is set, not when it is removed', async () => {
       const store = new MockGistiStore();
       await store.setTaskChecked(at('in-2'), true);

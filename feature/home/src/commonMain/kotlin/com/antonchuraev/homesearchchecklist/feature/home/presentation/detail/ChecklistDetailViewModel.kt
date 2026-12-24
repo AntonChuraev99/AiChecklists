@@ -93,8 +93,6 @@ class ChecklistDetailViewModel(
     // While the one-time reminder opt-in sheet is pending the banner stays hidden (and unreported):
     // it would sit under the modal sheet asking the same question.
     private val activationCoordinator: ActivationCoordinator = ActivationCoordinator.NoOp,
-    // Shared free-tier rule for the reminder sheet (feature:paywall:data). Koin injects it; defaulted
-    // from [repository] — its only dependency — so hand-built VMs in tests need no wiring.
     // Shared write/arm sequence (feature:checklist:data): every alarm this screen sets or cancels goes
     // through it; [reminderScheduler] keeps only the permission / settings queries. Defaulted from its
     // two collaborators so hand-built test VMs keep asserting on their fake scheduler.

@@ -742,10 +742,8 @@ export class MockGistiStore implements GistiStore {
   updateTask(ref: TaskRef, patch: TaskPatch): Promise<Result<undefined, LimitReason>> {
     return this.guard(() => {
       const current = this.findItem(ref);
-      const setsReminder =
-        ('repeatRule' in patch || 'reminderAt' in patch) &&
-        (('repeatRule' in patch ? patch.repeatRule : current.repeatRule) !== null ||
-          ('reminderAt' in patch ? patch.reminderAt : current.reminderAt) !== null);
+      // Only a new time or rule sets a reminder; a patch that takes away is never refused.
+      const setsReminder = (patch.repeatRule ?? null) !== null || (patch.reminderAt ?? null) !== null;
       // A new time for an active reminder takes no extra place.
       const refused = setsReminder && !this.isReminderActive(current) ? this.reminderLimit() : null;
       if (refused) return refused;
@@ -753,9 +751,8 @@ export class MockGistiStore implements GistiStore {
         this.withItem(ref, (i) => {
           const next = { ...i, ...patch };
           // The Kotlin scheduler derives the next occurrence; the mock anchors it on the reminder.
-          if ('repeatRule' in patch || 'reminderAt' in patch) {
-            next.repeatNextAt = next.repeatRule ? next.reminderAt : null;
-          }
+          if (setsReminder) next.repeatNextAt = next.repeatRule ? next.reminderAt : null;
+          else if (patch.repeatRule === null) next.repeatNextAt = null;
           // Setting a reminder reopens a done task; removing one does not.
           if (setsReminder) next.checked = false;
           return next;

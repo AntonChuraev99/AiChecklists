@@ -33,7 +33,7 @@ fun ChecklistReminderScheduler.cancelItemAlarms(checklistId: Long, fillId: Long,
     cancelItemRepeat(checklistId, fillId, item.id)
 }
 
-private fun ChecklistReminderScheduler.armItemAlarms(
+internal fun ChecklistReminderScheduler.armItemAlarms(
     checklistId: Long,
     fillId: Long,
     item: ChecklistFillItem,

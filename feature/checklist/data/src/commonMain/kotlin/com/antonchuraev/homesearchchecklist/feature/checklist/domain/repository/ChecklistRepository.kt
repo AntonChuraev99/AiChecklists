@@ -143,12 +143,10 @@ interface ChecklistRepository {
      */
     suspend fun setReminderFullScreen(checklistId: Long, fullScreen: Boolean) {}
     /**
-     * Counts active one-shot reminders across both checklist-level and per-item scopes.
-     *
-     * Used by the free-tier gate for one-shot reminders. Per-item recurring schedules
-     * are also included (each item whose reminder can still ring counts as 1).
-     * Checklist-level repeat schedules are counted separately via [countActiveRepeatSchedules]
-     * (they have their own gate in ChecklistDetailViewModel).
+     * Counts what the free-tier reminder limit counts for tasks: items whose reminder can still
+     * ring, one-time and repeating together (a task with both is 1), plus checklist-level one-time
+     * reminders. Checklist-level repeat schedules are not in this number: their screens pass
+     * [countActiveRepeatSchedules] to `ReminderLimitGate` against the same ceiling.
      *
      * Active = checklist [reminderAt] in the future (one-shot)
      *        + items passing `isReminderActive` (not done; one-shot ahead OR a repeat with a next date).

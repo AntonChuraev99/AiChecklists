@@ -446,6 +446,13 @@ Open inputs from 3.1b:
   on v20 with lists, tasks, reminders and the user id intact. Checks: typecheck, 157 Vitest, build,
   Playwright 246 passed / 6 failed: the known `scaffold.spec.ts:18` and five `scaffold.spec.ts:6`
   frames that differ only in time labels, because that test does not freeze the clock.
+- 2026-12-24 — `/task-gate` full, review of the merge resolution (`git show --remerge-diff`): no
+  1.28.0 behaviour lost. Fixed: on the web "Don't repeat" on a completed task went through the
+  limit and reopened the task; removals now go through `ReminderCoordinator.removeItemReminderParts`.
+  Left for the owner: reminders on additional fills and repeats of whole lists stay outside the
+  common count (backlog `2026-12-22-task-reminder-review-followups.md`, items 17 and 18). Android smoke in
+  apksim before that fix: onboarding, Home widgets, the limit, chat, a template, a restart with data
+  kept; no Koin or Room error. The Premium comparison table was not reached (no Play Services).
 - 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
   smoke itself; the branch may be pushed for a preview deploy.
 - 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,

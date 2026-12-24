@@ -70,6 +70,33 @@ class FacadeJsonTest {
         assertEquals("true", items.single().str("checked"))
     }
 
+    private fun patchOf(text: String) = Json.parseToJsonElement(text).jsonObject
+
+    private val weekly = ReminderRepeatRule(type = RepeatType.WEEKLY)
+
+    @Test
+    fun aPatchThatOnlyTakesAwayIsARemovalEvenWhenSomethingStays() {
+        assertEquals(
+            ReminderPatch.Remove(oneShot = false, repeat = true),
+            reminderPatchOf(patchOf("""{"repeatRule":null}"""), weekly, 5_000L),
+        )
+        assertEquals(
+            ReminderPatch.Remove(oneShot = true, repeat = false),
+            reminderPatchOf(patchOf("""{"reminderAt":null}"""), weekly, 5_000L),
+        )
+        assertEquals(
+            ReminderPatch.Remove(oneShot = true, repeat = true),
+            reminderPatchOf(patchOf("""{"reminderAt":null,"repeatRule":null}"""), weekly, 5_000L),
+        )
+    }
+
+    @Test
+    fun aPatchWithANewTimeOrRuleSetsAndKeepsTheOtherHalf() {
+        assertEquals(ReminderPatch.Set(weekly, 9_000L), reminderPatchOf(patchOf("""{"reminderAt":9000}"""), weekly, 5_000L))
+        assertEquals(ReminderPatch.Set(null, 9_000L), reminderPatchOf(patchOf("""{"reminderAt":9000,"repeatRule":null}"""), weekly, 5_000L))
+        assertNull(reminderPatchOf(patchOf("""{"text":"x"}"""), weekly, 5_000L))
+    }
+
     @Test
     fun repeatRuleSurvivesTheRoundTrip() {
         val rule = ReminderRepeatRule(
