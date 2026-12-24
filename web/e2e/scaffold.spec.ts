@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { DEFAULT_MOCK_NOW } from '../src/data/mock/seed';
 
 // Smoke for the 3.3 scaffold: one placeholder route in every matrix cell, plus the routing
 // contracts that a screenshot cannot show (run once, in the 1280-light cell).
 
 test('inbox placeholder renders in the shell', async ({ page }) => {
+  // The mock seeds its dates from the browser clock; pin it so sections and labels are stable.
+  await page.clock.setFixedTime(DEFAULT_MOCK_NOW);
   await page.goto('/inbox');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation')).toBeVisible();
@@ -15,10 +18,51 @@ test.describe('routing contracts', () => {
     test.skip(testInfo.project.name !== '1280-light', 'behaviour, not layout: one cell is enough');
   });
 
-  test('legacy gallery link lands on the template with use=1 and the utm params', async ({ page }) => {
+  // DESIGN_SPEC §1: `?use=1` creates the list right away, so the template URL is only passed through.
+  test('legacy gallery link creates the list from the template, exactly once', async ({ page }) => {
+    const visited: string[] = [];
+    page.on('framenavigated', (frame) => {
+      const url = new URL(frame.url());
+      visited.push(url.pathname + url.search);
+    });
     await page.goto('/?g=create&template=business-trip-checklist&utm_source=gallery&utm_term=123&ref=x');
-    await expect(page).toHaveURL('/templates/business-trip-checklist?use=1&utm_source=gallery&utm_term=123');
-    await expect(page.getByText('business-trip-checklist', { exact: true })).toBeVisible();
+    const main = page.getByRole('main');
+    const lists = main.getByRole('link', { name: /Business Trip Checklist/ });
+
+    await test.step('lands on the new list with the template name and items', async () => {
+      await expect(page).toHaveURL(/\/p\/[^/?]+$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Business Trip Checklist' })).toBeVisible();
+      for (const item of ['Passport', 'Boarding pass', 'Hotel confirmation', 'Laptop and charger', 'Travel adapter']) {
+        await expect(main.getByText(item, { exact: true })).toBeVisible();
+      }
+    });
+
+    await test.step('the redirect kept the utm params and dropped the unknown one', async () => {
+      expect(visited).toContain('/templates/business-trip-checklist?use=1&utm_source=gallery&utm_term=123');
+    });
+
+    await test.step('one list exists, and Back does not create a second', async () => {
+      // In-app navigation only: the mock store lives in memory and a full load would reset it.
+      await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+      await expect(page).toHaveURL('/projects');
+      await expect(lists).toHaveCount(1);
+      await page.goBack();
+      await page.goBack();
+      await expect(page).toHaveURL('/templates/business-trip-checklist');
+      await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+      await expect(lists).toHaveCount(1);
+    });
+
+    await test.step('a reload does not create it again', async () => {
+      await page.goBack();
+      await expect(page).toHaveURL('/templates/business-trip-checklist');
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 1, name: 'Business Trip Checklist' })).toBeVisible();
+      // A re-run of the auto-create would leave this URL; the fresh mock store must stay without the list.
+      await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+      await expect(page).toHaveURL('/projects');
+      await expect(lists).toHaveCount(0);
+    });
   });
 
   test('a cold /create load opens the dialog over Inbox and keeps the masked URL', async ({ page }) => {

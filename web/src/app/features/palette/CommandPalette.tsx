@@ -136,7 +136,7 @@ function PaletteBody({ onClose, onNewProject }: { onClose: () => void; onNewProj
           value={query}
           onValueChange={setQuery}
           placeholder={t.web_palette_placeholder()}
-          className="min-h-14 min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
+          className="min-h-14 min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant max-medium:placeholder:text-body-medium"
         />
         <Dialog.Close className="min-h-9 cursor-pointer rounded-sm px-2 text-label-medium text-on-surface-variant hover:bg-state-hover medium:hidden">
           {t.web_dialog_close()}

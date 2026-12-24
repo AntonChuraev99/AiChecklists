@@ -2,7 +2,8 @@
 <!--
   Web-only UI copy for the React web app (web/). Read by web/scripts/gen-i18n.mjs together with
   strings.xml; a key defined in both files fails the generator. Reuse an app key from strings.xml
-  before adding one here. EN only for now: other locales fall back to EN until translated.
+  before adding one here. Every key is translated in values-ru/ and values-hi/ (checked by
+  web/scripts/gen-i18n.test.ts).
   Apostrophes and quotes are written literally (Compose Resources, not AAPT).
 -->
 <resources>

@@ -43,7 +43,8 @@ export function BottomPlate() {
             className="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-pill px-2 text-left text-body-large text-on-surface-variant"
           >
             <SparkleTile size={24} round />
-            <span className="truncate">{t.nav_ask_pill_label()}</span>
+            {/* Two lines, not an ellipsis: RU is wider than the pill on a phone. */}
+            <span className="line-clamp-2 min-w-0 leading-5">{t.nav_ask_pill_label()}</span>
           </button>
           <button
             type="button"

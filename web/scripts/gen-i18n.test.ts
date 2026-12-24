@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+
+const RES_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../core/designsystem/src/commonMain/composeResources');
 import {
   buildI18n,
   compileText,
@@ -155,6 +160,27 @@ describe('buildI18n', () => {
 
   it('rejects a key that is not a valid identifier', () => {
     expect(() => buildI18n({ en: parseStringsXml(xml('<string name="bad-key">x</string>')) })).toThrow(/identifier/);
+  });
+});
+
+describe('web copy on disk (strings_web.xml)', () => {
+  const read = (dir: string, file: string) => parseStringsXml(readFileSync(resolve(RES_DIR, dir, file), 'utf8'));
+  const shape = (text: string) => [...placeholdersOf(text)].sort(([a], [b]) => a - b);
+  const en = read('values', 'strings_web.xml');
+
+  it.each(['values-ru', 'values-hi'])('%s has the same keys and placeholders as EN', (dir) => {
+    const translated = read(dir, 'strings_web.xml');
+    expect([...translated.strings.keys()].sort()).toEqual([...en.strings.keys()].sort());
+    expect([...translated.plurals.keys()].sort()).toEqual([...en.plurals.keys()].sort());
+    for (const [key, text] of en.strings) {
+      expect(shape(translated.strings.get(key)!), key).toEqual(shape(text));
+    }
+  });
+
+  // The web_* keys kept in the app table are web-only too, so they follow the same rule.
+  it.each(['values-ru', 'values-hi'])('%s translates every web_* key of strings.xml', (dir) => {
+    const webKeys = (folder: string) => [...read(folder, 'strings.xml').strings.keys()].filter((k) => k.startsWith('web_')).sort();
+    expect(webKeys(dir)).toEqual(webKeys('values'));
   });
 });
 

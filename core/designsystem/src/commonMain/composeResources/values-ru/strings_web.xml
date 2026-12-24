@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Russian copy for values/strings_web.xml (React web app). Same keys and placeholders; counts are
+  worded so that no noun has to agree with the number. Apostrophes and quotes are written literally.
+-->
+<resources>
+    <!-- Shell -->
+    <string name="web_search_or_ask">Найти или спросить…</string>
+    <string name="web_offline_banner">Нет сети. Изменения сохраняются на этом устройстве и синхронизируются, когда связь вернётся.</string>
+    <string name="web_plan_free">Бесплатный тариф</string>
+    <string name="web_plan_premium">Премиум</string>
+    <string name="web_upgrade_unlimited">Безлимит в Премиум</string>
+    <string name="web_account_guest">Вход не выполнен</string>
+    <string name="web_updates_unread">Есть новое</string>
+    <string name="web_updates_new">Новое</string>
+
+    <!-- Lists and rows -->
+    <string name="web_add">Добавить</string>
+    <string name="web_task_text_required">Сначала введите задачу.</string>
+    <string name="web_task_completed">Задача выполнена</string>
+    <string name="web_loading">Загрузка…</string>
+    <string name="web_retry_body">Проверьте соединение и попробуйте снова.</string>
+    <string name="web_shortcuts_hint">Нажмите ?, чтобы увидеть горячие клавиши</string>
+
+    <!-- Task details -->
+    <string name="web_task_not_found">Этой задачи больше нет. Возможно, её удалили на другом устройстве.</string>
+    <string name="web_note_placeholder">Подробности, ссылки — что угодно</string>
+    <string name="web_attachments_counter">%1$d из %2$d · бесплатно</string>
+    <string name="web_attachments_drop">Перетащите файлы сюда, чтобы прикрепить</string>
+    <string name="web_attachments_limit">Лимит вложений на задачу на бесплатном тарифе: %1$d.</string>
+    <string name="web_attachment_open">Открыть %1$s</string>
+    <string name="web_repeat_needs_reminder">Сначала установите напоминание, потом выберите повтор.</string>
+    <string name="web_item_limit">Список заполнен: максимум задач — %1$d.</string>
+    <string name="web_ask_about_task">Спросить Gisti об этой задаче</string>
+    <string name="web_task_moved_to">Перенесено в «%1$s»</string>
+
+    <!-- Project -->
+    <string name="web_fill_switch">Сменить заполнение</string>
+    <string name="web_fill_name_required">Назовите заполнение</string>
+    <string name="web_copied">Скопировано в буфер обмена</string>
+
+    <!-- Projects -->
+    <string name="web_projects_view">Раскладка</string>
+    <string name="web_projects_grid">Сетка</string>
+    <string name="web_projects_list">Список</string>
+
+    <!-- Create with AI -->
+    <string name="web_create_subtitle">Превратите фото, файл, ссылку или пару слов в чек-лист.</string>
+    <string name="web_create_hint_photo">Записи, чеки, маркерные доски</string>
+    <string name="web_create_hint_pdf">Планы, инструкции, анкеты</string>
+    <string name="web_create_hint_file">Text, Markdown, CSV</string>
+    <string name="web_create_hint_link">Статьи, рецепты, любые страницы</string>
+    <string name="web_create_hint_text">Вставьте или напишите что угодно</string>
+    <string name="web_create_hint_voice">Скажите, что нужно сделать</string>
+    <string name="web_create_link_help">Gisti прочитает страницу и выделит шаги.</string>
+    <string name="web_create_focus_label">На что обратить внимание</string>
+    <string name="web_optional">(необязательно)</string>
+    <string name="web_create_focus_placeholder">например, только ингредиенты</string>
+    <string name="web_create_drop">Перетащите сюда файл или выберите его</string>
+    <string name="web_create_selected">Выбрано: %1$d</string>
+    <string name="web_create_save_to">Сохранить в</string>
+    <string name="web_create_dest_inbox">Добавить во Входящие</string>
+    <string name="web_create_cost">Кредиты ИИ: спишется %1$d · осталось %2$d</string>
+    <string name="web_create_template_instead">Начать с шаблона</string>
+    <string name="web_create_progress_uploading">Загружаем…</string>
+    <string name="web_create_progress_reading">Читаем содержимое…</string>
+    <string name="web_create_progress_building">Составляем чек-лист…</string>
+    <string name="web_create_signin_cta">Войти через Google</string>
+
+    <!-- Keyboard -->
+    <string name="web_shortcuts_title">Горячие клавиши</string>
+    <string name="web_shortcut_go">Перейти во Входящие, Сегодня, Календарь или Проекты</string>
+    <string name="web_shortcut_move">Переход между задачами</string>
+    <string name="web_shortcut_open">Открыть задачу</string>
+    <string name="web_shortcut_complete">Выполнить задачу</string>
+    <string name="web_shortcut_close">Закрыть панель или окно</string>
+    <string name="web_shortcut_help">Показать этот список</string>
+    <string name="web_shortcuts_off">Одиночные клавиши отключены. Включите их в настройках.</string>
+    <string name="web_shortcut_then">затем</string>
+
+    <!-- Command palette -->
+    <string name="web_palette_label">Поиск и команды</string>
+    <string name="web_palette_placeholder">Списки, задачи или вопрос Gisti</string>
+    <string name="web_palette_group_actions">Действия</string>
+    <string name="web_palette_group_go">Перейти</string>
+    <string name="web_palette_group_tasks">Задачи</string>
+    <string name="web_palette_ask">Спросить Gisti: %1$s</string>
+    <string name="web_palette_empty">Ничего не найдено. Попробуйте другие слова.</string>
+
+    <!-- Chat -->
+    <string name="web_chat_new">Новый чат</string>
+    <string name="web_chat_stop">Стоп</string>
+    <string name="web_chat_answer_coming">Ответ уже в пути и всё равно придёт.</string>
+    <string name="web_chat_offline">Нет сети. Ассистенту нужно подключение.</string>
+    <string name="web_chat_context_task">О задаче: %1$s</string>
+    <string name="web_chat_context_remove">Убрать задачу из сообщения</string>
+
+    <!-- Calendar -->
+    <string name="web_calendar_view">Вид календаря</string>
+    <string name="web_calendar_week">Неделя</string>
+    <string name="web_calendar_month">Месяц</string>
+    <string name="web_calendar_prev_month">Предыдущий месяц</string>
+    <string name="web_calendar_next_month">Следующий месяц</string>
+    <string name="web_calendar_more">Ещё %1$d</string>
+    <string name="web_calendar_day_empty">Ничего не запланировано</string>
+    <string name="web_calendar_premium_title">Календарь входит в Премиум</string>
+    <string name="web_calendar_premium_body">Все напоминания из всех списков по неделям или по месяцам.</string>
+
+    <!-- Templates -->
+    <string name="web_templates_all">Все</string>
+    <string name="web_templates_categories">Категории</string>
+    <string name="web_template_not_found">Этот шаблон больше недоступен.</string>
+
+    <!-- Settings -->
+    <string name="web_settings_plan">Тариф</string>
+    <string name="web_settings_see_plans">Посмотреть тарифы</string>
+    <string name="web_settings_manage_plan">Управлять тарифом</string>
+    <string name="web_settings_signed_in_as">Вы вошли как %1$s</string>
+    <string name="web_settings_guest_body">Войдите через Google, чтобы списки были на всех устройствах и работал ИИ.</string>
+    <string name="web_settings_appearance">Оформление</string>
+    <string name="web_settings_keyboard">Одиночные горячие клавиши</string>
+    <string name="web_settings_keyboard_body">J, K, X, G и ? работают без клавиш-модификаторов. Отключите их, если они мешают программе чтения с экрана или голосовому управлению.</string>
+    <string name="web_settings_show_shortcuts">Все горячие клавиши</string>
+    <string name="web_settings_telegram_linked">Подключено: %1$s</string>
+    <string name="web_settings_telegram_not_linked">Не подключено</string>
+    <string name="web_settings_legal">Документы</string>
+
+    <!-- Sign in -->
+    <string name="web_signin_title">Вход в Gisti</string>
+    <string name="web_signin_body">Войдите в аккаунт Google, чтобы списки синхронизировались с приложением для Android и Telegram.</string>
+    <string name="web_signin_keeps_local">Всё, что вы уже добавили в этом браузере, останется и перейдёт в ваш аккаунт.</string>
+    <string name="web_signin_signed_in">Вход выполнен</string>
+    <string name="web_signin_continue">Перейти во Входящие</string>
+    <string name="web_signin_link_failed">Не удалось подключить аккаунт Google. Попробуйте снова.</string>
+    <string name="web_signin_back">Назад в Gisti</string>
+
+    <!-- Upgrade -->
+    <string name="web_upgrade_context_checklists">Чек-листы на бесплатном тарифе: использовано %1$d из %2$d.</string>
+    <string name="web_upgrade_context_fills">Заполнения этого чек-листа на бесплатном тарифе: %1$d из %2$d.</string>
+    <string name="web_upgrade_context_reminders">Активные напоминания на бесплатном тарифе: %1$d из %2$d.</string>
+    <string name="web_upgrade_context_weekly">Еженедельные чек-листы на бесплатном тарифе: %1$d из %2$d.</string>
+    <string name="web_upgrade_context_attachments">Вложения в этой задаче на бесплатном тарифе: %1$d из %2$d.</string>
+    <string name="web_upgrade_context_credits">Бесплатные кредиты ИИ закончились.</string>
+    <string name="web_upgrade_table_caption">Сравнение бесплатного тарифа и Премиум</string>
+    <string name="web_upgrade_col_feature">Возможность</string>
+    <string name="web_upgrade_col_free">Бесплатно</string>
+    <string name="web_upgrade_col_premium">Премиум</string>
+    <string name="web_upgrade_your_plan">Ваш тариф</string>
+    <string name="web_upgrade_row_checklists">Чек-листы</string>
+    <string name="web_upgrade_row_fills">Заполнения на чек-лист</string>
+    <string name="web_upgrade_row_weekly">Еженедельные чек-листы</string>
+    <string name="web_upgrade_row_attachments">Вложения на задачу</string>
+    <string name="web_upgrade_row_calendar">Календарь</string>
+    <string name="web_upgrade_row_credits">Кредиты ИИ</string>
+    <string name="web_upgrade_value_unlimited">Без лимита</string>
+    <string name="web_upgrade_value_included">Есть</string>
+    <string name="web_upgrade_value_not_included">Нет</string>
+    <string name="web_upgrade_credits_free">%1$d на старте</string>
+    <string name="web_upgrade_credits_free_unknown">Ограниченно</string>
+    <string name="web_upgrade_credits_premium">Каждый день пополняются до %1$d</string>
+    <string name="web_upgrade_credits_premium_unknown">Пополняются ежедневно</string>
+    <string name="web_upgrade_pay_title">Выберите способ оплаты</string>
+    <string name="web_upgrade_pay_sub">Один Премиум для веба, Android и Telegram на аккаунте %1$s.</string>
+    <string name="web_upgrade_play_title">Google Play</string>
+    <string name="web_upgrade_play_price">$1,99 в месяц в США. Цену для вашей страны Google Play покажет до оплаты.</string>
+    <string name="web_upgrade_play_terms">Новым подписчикам — 3 дня бесплатно. Войдите в Gisti на Android с тем же аккаунтом Google.</string>
+    <string name="web_upgrade_play_badge_alt">Доступно в Google Play</string>
+    <string name="web_upgrade_play_waiting">Завершите покупку на телефоне Android. Премиум включится здесь, когда в Gisti на Android выполнен вход в этот аккаунт Google.</string>
+    <string name="web_upgrade_tg_title">Telegram Stars</string>
+    <string name="web_upgrade_tg_lead">Платите в боте Gisti с любого телефона или компьютера.</string>
+    <string name="web_upgrade_tg_terms">Подписка на 30 дней продлевается, пока вы не отмените её в Telegram. Без пробного периода.</string>
+    <string name="web_upgrade_tg_price">%1$d Stars за 30 дней</string>
+    <string name="web_upgrade_tg_cta">Оплатить Telegram Stars</string>
+    <string name="web_upgrade_tg_cta_a11y">Оплатить Telegram Stars (откроется Telegram)</string>
+    <string name="web_upgrade_tg_hint_not_linked">Откроется бот Gisti. Нажмите «Запустить» и отправьте /premium.</string>
+    <string name="web_upgrade_tg_hint_linked">Откроется бот Gisti. Отправьте там /premium.</string>
+    <string name="web_upgrade_tg_waiting">Завершите оплату в Telegram. Премиум включится здесь сам.</string>
+    <string name="web_upgrade_tg_open_again">Открыть Telegram снова</string>
+    <string name="web_upgrade_new_tab">(откроется в новой вкладке)</string>
+    <string name="web_upgrade_signin_title">Войдите, чтобы получить Премиум</string>
+    <string name="web_upgrade_signin_body">Премиум привязан к аккаунту Google, поэтому работает здесь, на Android и в Telegram.</string>
+    <string name="web_upgrade_signin_then">Затем оплатите в Google Play или Telegram Stars.</string>
+    <string name="web_upgrade_signin_popup_blocked">Разрешите всплывающие окна для app.gisti-ai.com и попробуйте снова.</string>
+    <string name="web_upgrade_paid_toggle">Уже оплатили?</string>
+    <string name="web_upgrade_paid_lead">Премиум появляется здесь в течение минуты после оплаты. Если не появился:</string>
+    <string name="web_upgrade_paid_play">Оплата в Google Play: откройте Gisti на Android и войдите в этот аккаунт Google.</string>
+    <string name="web_upgrade_paid_tg">Оплата в Telegram: отправьте /start боту Gisti и подключите этот аккаунт Google.</string>
+    <string name="web_upgrade_check_again">Проверить ещё раз</string>
+    <string name="web_upgrade_checking">Проверяем…</string>
+    <string name="web_upgrade_still_free">Тариф всё ещё бесплатный. Убедитесь, что платили с этого аккаунта Google.</string>
+    <string name="web_upgrade_offline">Нет сети.</string>
+    <string name="web_upgrade_premium_title">Gisti Премиум</string>
+    <string name="web_upgrade_premium_have">У вас Премиум</string>
+    <string name="web_upgrade_premium_where">Аккаунт %1$s — здесь, на Android и в Telegram.</string>
+    <string name="web_upgrade_manage_title">Управление подпиской</string>
+    <string name="web_upgrade_manage_sub">Изменить или отменить её можно там, где вы платили.</string>
+    <string name="web_upgrade_manage_play">Подписки Google Play</string>
+    <string name="web_upgrade_manage_play_sub">Если подписывались на Android</string>
+    <string name="web_upgrade_manage_tg">Бот Gisti в Telegram</string>
+    <string name="web_upgrade_manage_tg_sub">Если платили Stars: отправьте /premium</string>
+    <string name="web_upgrade_paid_title">Добро пожаловать в Премиум</string>
+    <string name="web_upgrade_paid_on">Премиум включён</string>
+    <string name="web_upgrade_done">Готово</string>
+</resources>
