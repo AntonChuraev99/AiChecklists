@@ -219,23 +219,16 @@ function CreateBody({ source, onClose }: { source: CreateSource; onClose: () => 
                 onClick={() => openCreate(s)}
                 onKeyDown={(e) => onTabKey(e, index)}
                 className={cx(
-                  'flex shrink-0 cursor-pointer items-center gap-3 rounded-md p-2 text-left transition-colors duration-(--dur-fast) disabled:cursor-default',
-                  selected ? 'bg-primary-container text-on-primary-container' : 'text-on-surface hover:bg-state-hover',
+                  'flex shrink-0 cursor-pointer items-center gap-3 rounded-button p-2 text-left text-on-surface transition-colors duration-(--dur-fast) disabled:cursor-default',
+                  selected ? 'bg-fill-quiet-strong' : 'hover:bg-state-hover',
                 )}
               >
-                <span
-                  className={cx(
-                    'grid size-9 shrink-0 place-items-center rounded-sm',
-                    selected ? 'bg-primary text-on-primary' : 'bg-surface-recessed text-on-surface-variant',
-                  )}
-                >
+                <span className={cx('grid size-7 shrink-0 place-items-center', selected ? 'text-primary' : 'text-on-surface-variant')}>
                   <Icon size={20} />
                 </span>
                 <span className="min-w-0 pr-2 medium:pr-0">
                   <span className="block text-label-large">{sourceLabel(t, s)}</span>
-                  <span className={cx('hidden text-body-small medium:block', selected ? 'text-on-primary-container/80' : 'text-on-surface-variant')}>
-                    {sourceHint(t, s)}
-                  </span>
+                  <span className="hidden text-body-small text-on-surface-variant medium:block">{sourceHint(t, s)}</span>
                 </span>
               </button>
             );
@@ -260,7 +253,7 @@ function CreateBody({ source, onClose }: { source: CreateSource; onClose: () => 
 
           <fieldset className="flex flex-col gap-2" disabled={running}>
             <legend className="mb-2 text-title-small text-on-surface">{t.web_create_save_to()}</legend>
-            <div className="inline-flex w-fit rounded-pill bg-surface-recessed p-1">
+            <div className="inline-flex w-fit rounded-md bg-surface-recessed p-1">
               {(
                 [
                   ['new_checklist', t.main_create_checklist_action()],
@@ -270,7 +263,7 @@ function CreateBody({ source, onClose }: { source: CreateSource; onClose: () => 
                 <label
                   key={value}
                   className={cx(
-                    'cursor-pointer rounded-pill px-4 py-2 text-label-large has-focus-visible:outline-2 has-focus-visible:outline-focus-ring-color',
+                    'cursor-pointer rounded-sm px-4 py-2 text-label-large has-focus-visible:outline-2 has-focus-visible:outline-focus-ring-color',
                     destination === value ? 'bg-surface-card text-on-surface shadow-[0_1px_2px_rgb(0_0_0/0.12)]' : 'text-on-surface-variant',
                   )}
                 >

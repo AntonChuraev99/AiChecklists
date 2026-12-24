@@ -50,7 +50,7 @@ export function ProjectsPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div role="radiogroup" aria-label={t.web_projects_view()} className="flex rounded-pill bg-surface-recessed p-1">
+          <div role="radiogroup" aria-label={t.web_projects_view()} className="flex rounded-md bg-surface-recessed p-1">
             {(['grid', 'list'] as const).map((v) => (
               <button
                 key={v}
@@ -59,7 +59,7 @@ export function ProjectsPage() {
                 aria-checked={layout === v}
                 onClick={() => setLayout(v)}
                 className={cx(
-                  'min-h-8 cursor-pointer rounded-pill px-3 text-label-large pointer-coarse:min-h-10',
+                  'min-h-10 cursor-pointer rounded-sm px-3 text-label-large',
                   layout === v ? 'bg-surface-card text-on-surface shadow-[0_0_0_1px_var(--outline-variant)]' : 'text-on-surface-variant hover:text-on-surface',
                 )}
               >
@@ -135,7 +135,7 @@ function ProjectCard({ list }: { list: ChecklistSummaryDto }) {
           <span className="tabular-nums">{meta.progress}</span>
           {meta.reminder && (
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <BellIcon size={13} />
+              <BellIcon size={14} />
               {meta.reminder}
             </span>
           )}
@@ -156,7 +156,7 @@ function ProjectListRow({ list }: { list: ChecklistSummaryDto }) {
           <span className="tabular-nums">{meta.progress}</span>
           {meta.reminder && (
             <span className="inline-flex items-center gap-1 tabular-nums">
-              <BellIcon size={13} />
+              <BellIcon size={14} />
               {meta.reminder}
             </span>
           )}

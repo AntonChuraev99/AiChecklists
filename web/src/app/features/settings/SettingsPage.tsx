@@ -39,7 +39,7 @@ const LANGUAGES: { pref: LocalePref & LanguagePref; label: (t: Messages) => stri
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={`settings-${id}`} aria-labelledby={`settings-${id}-title`} className="scroll-mt-20">
-      <h2 id={`settings-${id}-title`} className="mb-2 ml-1 text-title-small text-on-surface-variant">
+      <h2 id={`settings-${id}-title`} className="mb-2 ml-1 text-section text-on-surface">
         {title}
       </h2>
       <div className="overflow-hidden rounded-group border border-outline-variant bg-surface-card [&>*+*]:border-t [&>*+*]:border-outline-variant">
@@ -55,7 +55,7 @@ function Row({ children, className }: { children: ReactNode; className?: string 
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-[14px] bg-surface-recessed p-1">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1 rounded-md bg-surface-recessed p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -64,7 +64,7 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-9 cursor-pointer rounded-[10px] px-3 text-label-large pointer-coarse:min-h-11',
+            'min-h-10 cursor-pointer rounded-sm px-3 text-label-large pointer-coarse:min-h-11',
             value === o.value ? 'bg-surface-card text-on-surface shadow-[0_0_0_1px_var(--outline-variant)]' : 'text-on-surface-variant hover:text-on-surface',
           )}
         >
@@ -243,7 +243,7 @@ export function SettingsPage() {
               href={TELEGRAM_BOT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3 text-label-large text-primary shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-button bg-fill-quiet px-4 text-label-large text-on-surface hover:bg-fill-quiet-strong"
             >
               {t.telegram_open_bot_cta()}
               <ExternalIcon size={16} />
@@ -261,7 +261,7 @@ export function SettingsPage() {
               href={MCP_GUIDE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3 text-label-large text-primary shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-button bg-fill-quiet px-4 text-label-large text-on-surface hover:bg-fill-quiet-strong"
             >
               {t.mcp_cta_guide()}
               <ExternalIcon size={16} />

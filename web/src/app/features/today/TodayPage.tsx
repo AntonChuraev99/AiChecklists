@@ -14,7 +14,7 @@ import { useStore } from '../../providers/StoreProvider';
 import { useOverlays } from '../../routing/overlays';
 import { TodayIcon } from '../../ui/icons';
 import { errorMessage } from '../../ui/notices';
-import { Button, EmptyState, GroupPlate, InlineNotice, SectionHeader, SkeletonPlate } from '../../ui/primitives';
+import { Button, EmptyState, InlineNotice, SectionHeader, Sheet, SkeletonPlate, TaskList } from '../../ui/primitives';
 import { TaskDetailsPanel } from '../details/TaskDetailsPanel';
 import { TaskRow, intlLocaleOf } from '../tasks/TaskRow';
 import { useTaskCompletion } from '../tasks/useTaskCompletion';
@@ -77,6 +77,7 @@ export function TodayPage() {
         )}
         {empty && (
           <EmptyState
+            art="/art/today.webp"
             icon={<TodayIcon size={40} />}
             title={allDone ? t.today_all_done_title() : t.today_empty_state_title()}
             body={allDone ? t.today_all_done_description() : t.today_empty_state_description_no_capture()}
@@ -93,30 +94,34 @@ export function TodayPage() {
             )}
           </EmptyState>
         )}
-        {sections.map((section) => {
-          const tasks = visible(section.tasks);
-          if (tasks.length === 0) return null;
-          return (
-            <section key={section.id} aria-labelledby={section.id}>
-              <SectionHeader id={section.id} title={section.title} count={tasks.filter((x) => !x.checked).length} tone={section.tone} />
-              <GroupPlate>
-                {tasks.map((task) => (
-                  <TaskRow
-                    key={`${task.checklistId}-${task.id}`}
-                    task={task}
-                    checked={completion.isChecked(task)}
-                    leaving={completion.isLeaving(task)}
-                    selected={task.id === taskId}
-                    link={{ to: '/today/t/$taskId', params: { taskId: task.id } }}
-                    now={now}
-                    onToggle={() => completion.toggle(task)}
-                    showList
-                  />
-                ))}
-              </GroupPlate>
-            </section>
-          );
-        })}
+        {today.status === 'ready' && !empty && (
+          <Sheet>
+            {sections.map((section) => {
+              const tasks = visible(section.tasks);
+              if (tasks.length === 0) return null;
+              return (
+                <section key={section.id} aria-labelledby={section.id}>
+                  <SectionHeader id={section.id} title={section.title} count={tasks.filter((x) => !x.checked).length} tone={section.tone} />
+                  <TaskList>
+                    {tasks.map((task) => (
+                      <TaskRow
+                        key={`${task.checklistId}-${task.id}`}
+                        task={task}
+                        checked={completion.isChecked(task)}
+                        leaving={completion.isLeaving(task)}
+                        selected={task.id === taskId}
+                        link={{ to: '/today/t/$taskId', params: { taskId: task.id } }}
+                        now={now}
+                        onToggle={() => completion.toggle(task)}
+                        showList
+                      />
+                    ))}
+                  </TaskList>
+                </section>
+              );
+            })}
+          </Sheet>
+        )}
       </div>
     </PageLayout>
   );

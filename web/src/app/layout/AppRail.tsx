@@ -31,7 +31,7 @@ export function AppRail() {
   return (
     <nav
       aria-label={t.web_nav_main_label()}
-      className="sticky top-0 flex h-dvh w-(--rail-w) shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-docked-seam bg-nav-chrome py-3"
+      className="sticky top-0 flex h-dvh w-(--rail-w) shrink-0 flex-col items-center gap-3 overflow-y-auto bg-nav-chrome py-3"
     >
       {PRIMARY_NAV.slice(0, 3).map((entry) => (
         <RailItem key={entry.to} entry={entry} badge={entry.to === '/inbox' ? inbox?.openCount : undefined} />

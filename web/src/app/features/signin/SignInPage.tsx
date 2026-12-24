@@ -72,7 +72,7 @@ export function SignInPage() {
           </>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-4">
-          <Link to="/inbox" className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-pill px-2 text-label-large text-primary hover:bg-state-hover">
+          <Link to="/inbox" className="-ml-2 inline-flex min-h-10 items-center gap-1 rounded-button px-2 text-label-large text-primary hover:bg-state-hover">
             <ChevronRightIcon size={18} className="rotate-180" />
             {t.web_signin_back()}
           </Link>

@@ -17,7 +17,7 @@ import { cx } from '../../ui/cx';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, FolderIcon, MoreIcon, PlusIcon, ShareIcon } from '../../ui/icons';
 import { menuItemClass, menuLabelClass, menuPopupClass, menuSeparatorClass } from '../../ui/menu';
 import { LimitNotice, errorMessage } from '../../ui/notices';
-import { Button, CountChip, EmptyState, GroupPlate, IconButton, InlineNotice, ListAvatar, Progress, SkeletonPlate } from '../../ui/primitives';
+import { Button, CountChip, EmptyState, IconButton, InlineNotice, ListAvatar, Progress, SkeletonPlate, TaskList } from '../../ui/primitives';
 import { useToast } from '../../ui/Toast';
 import { TaskDetailsPanel } from '../details/TaskDetailsPanel';
 import { InlineAddTask } from '../tasks/InlineAddTask';
@@ -151,61 +151,64 @@ export function ProjectPage() {
     <PageLayout panel={panel}>
       <ProjectHeader view={view} />
       <div className="mt-5">
-        <InlineAddTask checklistId={view.checklist.id} fillId={view.fill.id} />
-      </div>
+        <InlineAddTask checklistId={view.checklist.id} fillId={view.fill.id}>
+          {view.tasks.length === 0 && (
+            <EmptyState icon={<FolderIcon size={40} />} title={view.checklist.name} body={t.inbox_project_empty_description()} />
+          )}
 
-      <div className="mt-6 flex flex-col gap-6">
-        {view.tasks.length === 0 && (
-          <EmptyState icon={<FolderIcon size={40} />} title={view.checklist.name} body={t.inbox_project_empty_description()} />
-        )}
+          {groups.folders.map(({ folder, tasks, openCount }) => {
+            const isCollapsed = collapsed[folder.id] === true;
+            const regionId = `folder-${folder.id}`;
+            return (
+              <section key={folder.id} aria-labelledby={`${regionId}-h`}>
+                <h2 id={`${regionId}-h`} className="mx-3 mt-1">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    aria-controls={regionId}
+                    onClick={() => setCollapsed((c) => ({ ...c, [folder.id]: !isCollapsed }))}
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-button px-2 text-left text-section text-on-surface hover:bg-state-hover"
+                  >
+                    {isCollapsed ? <ChevronRightIcon size={18} className="text-on-surface-variant" /> : <ChevronDownIcon size={18} className="text-on-surface-variant" />}
+                    <FolderIcon size={18} className="text-on-surface-variant" />
+                    <span className="min-w-0 flex-1 truncate">{folder.text}</span>
+                    <CountChip count={openCount} />
+                  </button>
+                </h2>
+                <div id={regionId} hidden={isCollapsed}>
+                  {tasks.length > 0 ? <TaskList>{rows(tasks)}</TaskList> : null}
+                </div>
+              </section>
+            );
+          })}
 
-        {groups.folders.map(({ folder, tasks, openCount }) => {
-          const isCollapsed = collapsed[folder.id] === true;
-          const regionId = `folder-${folder.id}`;
-          return (
-            <section key={folder.id} aria-labelledby={`${regionId}-h`}>
-              <h2 id={`${regionId}-h`} className="mb-2">
+          {/* Without the line these tasks would read as the last folder's. */}
+          {groups.loose.length > 0 && (
+            <div className={groups.folders.length > 0 ? 'border-t border-outline-variant pt-2' : undefined}>
+              <TaskList label={view.checklist.name}>{rows(groups.loose)}</TaskList>
+            </div>
+          )}
+
+          {groups.completed.length > 0 && (
+            <section aria-labelledby="completed-h">
+              <h2 id="completed-h" className="mx-3">
                 <button
                   type="button"
-                  aria-expanded={!isCollapsed}
-                  aria-controls={regionId}
-                  onClick={() => setCollapsed((c) => ({ ...c, [folder.id]: !isCollapsed }))}
-                  className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-sm px-1 text-left text-title-small text-on-surface-variant hover:text-on-surface"
+                  aria-expanded={completedOpen}
+                  aria-controls="completed-region"
+                  onClick={() => setCompletedOpen((o) => !o)}
+                  className="flex min-h-10 cursor-pointer items-center gap-2 rounded-button px-2 text-section text-on-surface-variant hover:bg-state-hover"
                 >
-                  {isCollapsed ? <ChevronRightIcon size={18} /> : <ChevronDownIcon size={18} />}
-                  <FolderIcon size={18} />
-                  <span className="min-w-0 flex-1 truncate">{folder.text}</span>
-                  <CountChip count={openCount} />
+                  {completedOpen ? <ChevronDownIcon size={18} /> : <ChevronRightIcon size={18} />}
+                  {t.completed_count(groups.completed.length)}
                 </button>
               </h2>
-              <div id={regionId} hidden={isCollapsed}>
-                {tasks.length > 0 ? <GroupPlate>{rows(tasks)}</GroupPlate> : null}
+              <div id="completed-region" hidden={!completedOpen}>
+                <TaskList>{rows(groups.completed)}</TaskList>
               </div>
             </section>
-          );
-        })}
-
-        {groups.loose.length > 0 && <GroupPlate label={view.checklist.name}>{rows(groups.loose)}</GroupPlate>}
-
-        {groups.completed.length > 0 && (
-          <section aria-labelledby="completed-h">
-            <h2 id="completed-h" className="mb-2">
-              <button
-                type="button"
-                aria-expanded={completedOpen}
-                aria-controls="completed-region"
-                onClick={() => setCompletedOpen((o) => !o)}
-                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-sm px-1 text-title-small text-on-surface-variant hover:text-on-surface"
-              >
-                {completedOpen ? <ChevronDownIcon size={18} /> : <ChevronRightIcon size={18} />}
-                {t.completed_count(groups.completed.length)}
-              </button>
-            </h2>
-            <div id="completed-region" hidden={!completedOpen}>
-              <GroupPlate>{rows(groups.completed)}</GroupPlate>
-            </div>
-          </section>
-        )}
+          )}
+        </InlineAddTask>
       </div>
     </PageLayout>
   );
@@ -311,7 +314,7 @@ function ProjectHeader({ view }: { view: ProjectViewDto }) {
         <Menu.Root>
           <Menu.Trigger
             aria-label={t.web_fill_switch()}
-            className="inline-flex h-9 max-w-full cursor-pointer items-center gap-2 rounded-pill px-3 text-label-large text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover"
+            className="inline-flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-button bg-fill-quiet px-3 text-label-large text-on-surface hover:bg-fill-quiet-strong"
           >
             <span className="truncate">{fill.isDefault ? checklist.name : fill.name}</span>
             <ChevronDownIcon size={16} />

@@ -1,13 +1,14 @@
-// TaskRow (DESIGN_SPEC §5): round checkbox (own target) · title + meta line as ONE link to the
-// details · star when important. The link is the row's tab stop for J/K; the checkbox is the X
-// target. Selected (details open) = state-selected + a 2px primary leading bar.
+// TaskRow (DESIGN_SPEC §5): checkbox (own target) · title + meta line as ONE link to the details ·
+// star when important. The link is the row's tab stop for J/K; the checkbox is the X target. The row
+// is inset on its Sheet; selected (details open) = the state-selected fill.
 import { Link } from '@tanstack/react-router';
 import type { TaskDto } from '../../../data/contract';
+import { paletteIndex } from '../../../data/derive';
 import { formatDueLabel, formatRepeatRule, taskDueAt } from '../../lib/dates';
 import { useLocale } from '../../providers/LocaleProvider';
 import { cx } from '../../ui/cx';
-import { BellIcon, NoteIcon, PaperclipIcon, RepeatIcon, StarIcon } from '../../ui/icons';
-import { paletteDot, RoundCheckbox } from '../../ui/primitives';
+import { NoteIcon, RepeatIcon, StarIcon } from '../../ui/icons';
+import { ListMark, RoundCheckbox } from '../../ui/primitives';
 
 /** Where a row's link goes — the screen's own task route, so the URL is shareable (§1). */
 export type TaskLink =
@@ -26,7 +27,6 @@ export function TaskRow({
   now,
   onToggle,
   showList,
-  listPalette,
 }: {
   task: TaskDto;
   checked: boolean;
@@ -36,7 +36,6 @@ export function TaskRow({
   now: number;
   onToggle: () => void;
   showList?: boolean;
-  listPalette?: number;
 }) {
   const { t, locale } = useLocale();
   const due = taskDueAt(task);
@@ -50,14 +49,10 @@ export function TaskRow({
     <li data-task-row="" className="task-collapse" data-leaving={leaving ? '' : undefined}>
       <div
         className={cx(
-          'relative flex items-start gap-1 py-1 pr-3 pl-1.5 transition-colors duration-(--dur-fast)',
+          'mx-2 flex items-start gap-1 rounded-button py-1 pr-3 pl-1.5 transition-colors duration-(--dur-fast)',
           selected ? 'bg-state-selected' : 'hover:bg-state-hover',
         )}
       >
-        {selected && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-pill bg-primary" />}
-        {task.priority > 0 && !selected && (
-          <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-r-pill bg-priority-indicator" />
-        )}
         <RoundCheckbox checked={checked} onToggle={onToggle} label={task.text} />
         <Link
           {...link}
@@ -68,7 +63,7 @@ export function TaskRow({
           <span
             className={cx(
               'block text-body-large break-words',
-              checked ? 'text-text-faint line-through decoration-1' : 'text-on-surface',
+              checked ? 'text-on-surface-variant line-through decoration-1' : 'text-on-surface',
             )}
           >
             {task.text}
@@ -76,20 +71,16 @@ export function TaskRow({
           {hasMeta && (
             <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-body-small text-on-surface-variant">
               {due !== null && (
-                <span className={cx('inline-flex items-center gap-1 tabular-nums', overdue && 'text-error')}>
-                  <BellIcon size={13} />
-                  {formatDueLabel(due, { locale: intlLocale, now })}
-                </span>
+                <span className={cx('tabular-nums', overdue && 'text-error')}>{formatDueLabel(due, { locale: intlLocale, now })}</span>
               )}
               {repeat && (
                 <span className="inline-flex items-center gap-1">
-                  <RepeatIcon size={13} />
+                  <RepeatIcon size={14} />
                   {repeat}
                 </span>
               )}
               {attachments > 0 && (
-                <span className="inline-flex items-center gap-1">
-                  <PaperclipIcon size={13} />
+                <span>
                   {attachments === 1
                     ? t.detail_item_sheet_subtitle_attachment_count_one(1)
                     : t.detail_item_sheet_subtitle_attachment_count_other(attachments)}
@@ -97,13 +88,13 @@ export function TaskRow({
               )}
               {task.note && (
                 <span className="inline-flex min-w-0 items-center gap-1">
-                  <NoteIcon size={13} className="shrink-0" />
+                  <NoteIcon size={14} className="shrink-0" />
                   <span className="max-w-[24ch] truncate">{task.note}</span>
                 </span>
               )}
               {showList && (
                 <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={cx('size-2 rounded-pill', paletteDot(listPalette ?? 0))} />
+                  <ListMark size={8} paletteIndex={paletteIndex(task.checklistId)} />
                   {task.checklistName}
                 </span>
               )}

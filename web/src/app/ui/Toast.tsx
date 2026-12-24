@@ -98,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   dismiss(item.id);
                 }}
                 className={cx(
-                  'min-h-10 shrink-0 cursor-pointer rounded-pill px-3 text-label-large hover:bg-state-hover',
+                  'min-h-10 shrink-0 cursor-pointer rounded-button px-3 text-label-large hover:bg-state-hover',
                   item.tone === 'error' ? 'text-on-error-container' : 'text-inverse-primary',
                 )}
               >

@@ -1,14 +1,16 @@
 // Small DS pieces (bundle.css `g-*` → React): Kbd, ListAvatar, Progress, RoundCheckbox, Switch,
-// AssistantMark, GroupPlate, SectionHeader, InlineNotice, Skeleton, EmptyState.
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+// AssistantMark, Sheet, TaskList, GroupPlate, SectionHeader, InlineNotice, Skeleton, EmptyState.
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cx } from './cx';
-import { AlertIcon, ChatIcon, CheckIcon } from './icons';
+import { AlertIcon, ChatIcon } from './icons';
 
-export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+/** `plain` = no chip, the colour of the control it sits in (top bar). */
+export function Kbd({ children, className, plain }: { children: ReactNode; className?: string; plain?: boolean }) {
   return (
     <kbd
       className={cx(
-        'rounded-xs bg-surface-recessed px-1.5 py-0.5 font-sans text-label-small text-on-surface-variant',
+        'rounded-xs py-0.5 font-sans text-label-small',
+        plain ? 'px-0.5' : 'bg-surface-recessed px-1.5 text-on-surface-variant',
         className,
       )}
     >
@@ -38,10 +40,27 @@ export function paletteDot(index: number): string {
   return DOTS[((index % DOTS.length) + DOTS.length) % DOTS.length]!;
 }
 
-/** GistiAvatarTile: pastel tint + monogram, palette index from the contract. */
+/** The marker of a list: the app icon's tilted tile in the list colour. */
+export function ListMark({ paletteIndex, size = 12 }: { paletteIndex: number; size?: 8 | 12 }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('shrink-0 -rotate-9', size === 12 ? 'size-3 rounded-[4px]' : 'size-2 rounded-[2.5px]', paletteDot(paletteIndex))}
+    />
+  );
+}
+
+/** A list's tile: at 20 the bare marker, larger = GistiAvatarTile (pastel tint + monogram). */
 export function ListAvatar({ name, paletteIndex, size = 24 }: { name: string; paletteIndex: number; size?: 20 | 24 | 40 }) {
+  if (size === 20) {
+    return (
+      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center">
+        <ListMark paletteIndex={paletteIndex} />
+      </span>
+    );
+  }
   const monogram = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '';
-  const box = size === 40 ? 'size-10 rounded-sm text-title-medium' : size === 24 ? 'size-6 rounded-[7px] text-label-medium' : 'size-5 rounded-[6px] text-label-small';
+  const box = size === 40 ? 'size-10 rounded-sm text-title-medium' : 'size-6 rounded-[7px] text-label-medium';
   return (
     <span aria-hidden="true" className={cx('grid shrink-0 place-items-center font-bold', box, TINTS[paletteIndex % TINTS.length])}>
       {monogram}
@@ -65,9 +84,33 @@ export function Progress({ value, max, label, className }: { value: number; max:
   );
 }
 
+/** The launcher tile as a checkbox, 22 grid. */
+function CheckTile({ checked, size }: { checked: boolean; size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 22 22" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {checked ? (
+        <>
+          <rect x="2.2" y="2.2" width="17.6" height="17.6" rx="4.8" className="fill-primary" />
+          <path d="M6.8 11.2l3 3 5.6-6.3" strokeWidth="2.1" className="stroke-on-primary" />
+        </>
+      ) : (
+        <rect
+          x="3"
+          y="3"
+          width="16"
+          height="16"
+          rx="4"
+          strokeWidth="1.75"
+          className="stroke-outline transition-colors duration-(--dur-fast) group-hover/check:stroke-primary"
+        />
+      )}
+    </svg>
+  );
+}
+
 /**
- * Round checkbox with its own 40px target (48 on touch). A real checkbox role, labelled by the
- * caller with the task title.
+ * Task checkbox (a rounded square) with its own 40px target (48 on touch). A real checkbox role,
+ * labelled by the caller with the task title.
  */
 export function RoundCheckbox({
   checked,
@@ -90,17 +133,9 @@ export function RoundCheckbox({
       aria-label={label}
       onClick={onToggle}
       data-task-check=""
-      className={cx('group/check grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill pointer-coarse:size-12', className)}
+      className={cx('group/check grid size-10 shrink-0 cursor-pointer place-items-center rounded-sm pointer-coarse:size-12', className)}
     >
-      <span
-        className={cx(
-          'grid place-items-center rounded-pill border-2 transition-colors duration-(--dur-fast)',
-          size === 22 ? 'size-[22px]' : 'size-5',
-          checked ? 'border-primary bg-primary text-on-primary' : 'border-outline group-hover/check:border-primary',
-        )}
-      >
-        {checked && <CheckIcon size={size === 22 ? 14 : 13} />}
-      </span>
+      <CheckTile checked={checked} size={size + 2} />
     </button>
   );
 }
@@ -139,7 +174,26 @@ export function AssistantMark() {
   );
 }
 
-/** One grouped plate (B anatomy): radius 24, hairline, inset dividers between rows. */
+/**
+ * One sheet of paper: every section of a task screen sits on the same plate, without lines between
+ * tasks. `joined` = it continues the "Add a task" row above it (InlineAddTask).
+ */
+export function Sheet({ children, joined }: { children: ReactNode; joined?: boolean }) {
+  return (
+    <div className={cx('flex flex-col gap-2 border border-outline-variant bg-surface-card py-2', joined ? 'rounded-b-lg border-t-0' : 'rounded-lg')}>{children}</div>
+  );
+}
+
+/** Task rows on a Sheet. */
+export function TaskList({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <ul aria-label={label} className="m-0 list-none p-0">
+      {children}
+    </ul>
+  );
+}
+
+/** One grouped plate for rows that are not tasks: hairline, dividers between rows. */
 export function GroupPlate({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
   return (
     <ul
@@ -154,24 +208,17 @@ export function GroupPlate({ children, label, className }: { children: ReactNode
   );
 }
 
-export function CountChip({ count, tone = 'neutral' }: { count: number; tone?: 'neutral' | 'error' }) {
-  return (
-    <span
-      className={cx(
-        'inline-block min-w-5 rounded-pill px-[7px] text-center text-label-medium leading-5 tabular-nums',
-        tone === 'error' ? 'bg-error-container text-on-error-container' : 'bg-surface-recessed text-on-surface-variant',
-      )}
-    >
-      {count > 99 ? '99+' : count}
-    </span>
-  );
+/** The count beside a heading: plain text in the heading's colour. */
+export function CountChip({ count }: { count: number }) {
+  return <span className="font-normal tabular-nums">{count > 99 ? '99+' : count}</span>;
 }
 
+/** Heading of a section on a Sheet, in line with the task text column's edge. */
 export function SectionHeader({ id, title, count, tone = 'neutral' }: { id: string; title: string; count: number; tone?: 'neutral' | 'error' }) {
   return (
-    <h2 id={id} className={cx('mb-2 ml-1 flex items-center gap-2 text-title-small', tone === 'error' ? 'text-error' : 'text-on-surface-variant')}>
+    <h2 id={id} className={cx('mx-5 mt-3 mb-1 flex items-center gap-2 text-section', tone === 'error' ? 'text-error' : 'text-on-surface')}>
       {title}
-      <CountChip count={count} tone={tone} />
+      <CountChip count={count} />
     </h2>
   );
 }
@@ -212,13 +259,13 @@ export function InlineNotice({
   );
 }
 
-/** Skeleton rows in the plate shape (DESIGN_SPEC §7 loading). */
+/** Skeleton rows on one sheet (DESIGN_SPEC §7 loading). */
 export function SkeletonPlate({ rows = 3, label }: { rows?: number; label: string }) {
   return (
-    <div role="status" aria-label={label} className="overflow-hidden rounded-group border border-outline-variant bg-surface-card">
+    <div role="status" aria-label={label} className="overflow-hidden rounded-lg border border-outline-variant bg-surface-card py-2">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className={cx('flex items-center gap-3 px-4 py-4', i > 0 && 'border-t border-outline-variant')}>
-          <span className="size-5 shrink-0 animate-pulse rounded-pill bg-surface-container-high motion-reduce:animate-none" />
+        <div key={i} className="flex items-center gap-3 px-6 py-4">
+          <span className="size-[18px] shrink-0 animate-pulse rounded-[5px] bg-surface-container-high motion-reduce:animate-none" />
           <span
             className="h-3.5 animate-pulse rounded-pill bg-surface-container-high motion-reduce:animate-none"
             style={{ width: `${[62, 44, 70][i % 3]}%` }}
@@ -229,12 +276,21 @@ export function SkeletonPlate({ rows = 3, label }: { rows?: number; label: strin
   );
 }
 
-export function EmptyState({ icon, title, body, children }: { icon: ReactNode; title: string; body?: string; children?: ReactNode }) {
+/**
+ * `art` is a 560 × 420 illustration for the light theme. The icon stands in for it in the dark theme
+ * and when the picture fails; `lazy` keeps the hidden picture from being fetched in dark.
+ */
+export function EmptyState({ icon, art, title, body, children }: { icon: ReactNode; art?: string; title: string; body?: string; children?: ReactNode }) {
+  const [artFailed, setArtFailed] = useState(false);
+  const showArt = art !== undefined && !artFailed;
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
-      <span className="grid size-22 place-items-center rounded-pill bg-primary-container/50 text-primary">{icon}</span>
+      {showArt && (
+        <img src={art} alt="" width={280} height={210} loading="lazy" onError={() => setArtFailed(true)} className="-mb-2 h-auto max-w-full dark:hidden" />
+      )}
+      <span className={cx('text-on-surface-variant', showArt && 'hidden dark:block')}>{icon}</span>
       <h2 className="mt-6 text-title-large text-on-surface">{title}</h2>
-      {body && <p className="mt-2 max-w-(--measure) text-body-medium text-on-surface-variant">{body}</p>}
+      {body && <p className="mt-2 max-w-(--measure) text-body-medium text-balance text-on-surface-variant">{body}</p>}
       {children && <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>}
     </div>
   );
@@ -243,14 +299,14 @@ export function EmptyState({ icon, title, body, children }: { icon: ReactNode; t
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'danger-text' | 'hero';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-on-primary hover:brightness-110 rounded-button px-5 min-h-10',
-  secondary: 'text-on-surface shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover rounded-button px-4 min-h-10',
-  outline: 'text-on-surface shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover rounded-pill px-3 min-h-9',
-  text: 'text-primary hover:bg-state-hover rounded-pill px-3 min-h-10',
-  'danger-text': 'text-error hover:bg-state-hover rounded-pill px-3 min-h-10',
+  primary: 'bg-primary text-on-primary enabled:hover:brightness-110 rounded-button px-5 min-h-10',
+  secondary: 'bg-fill-quiet text-on-surface enabled:hover:bg-fill-quiet-strong rounded-button px-4 min-h-10',
+  outline: 'bg-fill-quiet text-on-surface enabled:hover:bg-fill-quiet-strong rounded-button px-3 min-h-10',
+  text: 'text-primary enabled:hover:bg-state-hover rounded-button px-3 min-h-10',
+  'danger-text': 'text-error enabled:hover:bg-state-hover rounded-button px-3 min-h-10',
   // The one large call to action of a dialog.
   hero:
-    'bg-primary text-on-primary hover:brightness-110 rounded-[18px] px-6 min-h-13 text-[18px] leading-6 font-bold disabled:bg-surface-variant disabled:text-on-surface-variant',
+    'bg-primary text-on-primary enabled:hover:brightness-110 rounded-md px-6 min-h-13 text-[18px] leading-6 font-bold disabled:bg-surface-variant disabled:text-on-surface-variant',
 };
 
 export function Button({

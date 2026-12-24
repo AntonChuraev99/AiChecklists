@@ -17,7 +17,7 @@ import { useOverlays } from '../../routing/overlays';
 import { cx } from '../../ui/cx';
 import { CalendarIcon, ChevronRightIcon } from '../../ui/icons';
 import { errorMessage } from '../../ui/notices';
-import { Button, EmptyState, GroupPlate, IconButton, InlineNotice, SkeletonPlate } from '../../ui/primitives';
+import { Button, EmptyState, IconButton, InlineNotice, Sheet, SkeletonPlate, TaskList } from '../../ui/primitives';
 import { TaskDetailsPanel } from '../details/TaskDetailsPanel';
 import { TaskRow, intlLocaleOf } from '../tasks/TaskRow';
 import { useTaskCompletion } from '../tasks/useTaskCompletion';
@@ -121,7 +121,7 @@ function CalendarView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label={t.web_calendar_view()} className="flex rounded-pill bg-surface-recessed p-1">
+          <div role="radiogroup" aria-label={t.web_calendar_view()} className="flex rounded-md bg-surface-recessed p-1">
             {(['week', 'month'] as const).map((v) => (
               <button
                 key={v}
@@ -130,7 +130,7 @@ function CalendarView() {
                 aria-checked={view === v}
                 onClick={() => go({ view: v })}
                 className={cx(
-                  'min-h-8 cursor-pointer rounded-pill px-3 text-label-large pointer-coarse:min-h-10',
+                  'min-h-10 cursor-pointer rounded-sm px-3 text-label-large',
                   view === v ? 'bg-surface-card text-on-surface shadow-[0_0_0_1px_var(--outline-variant)]' : 'text-on-surface-variant hover:text-on-surface',
                 )}
               >
@@ -196,22 +196,24 @@ function CalendarView() {
       )}
 
       {entries.status === 'ready' && view === 'week' && !wide && (
-        <div className="flex flex-col gap-5">
-          {!anyInRange && <EmptyState icon={<CalendarIcon size={40} />} title={t.calendar_empty_title()} body={t.calendar_empty_description()} />}
-          {anyInRange &&
-            weekDays(anchor).map((d) => {
+        anyInRange ? (
+          <Sheet>
+            {weekDays(anchor).map((d) => {
               const list = rowsFor(d.key);
               if (list.length === 0) return null;
               return (
                 <section key={d.key} aria-labelledby={`cal-${d.key}`}>
-                  <h2 id={`cal-${d.key}`} className={cx('mb-2 ml-1 text-title-small', d.key === todayKey ? 'text-primary' : 'text-on-surface-variant')}>
+                  <h2 id={`cal-${d.key}`} className={cx('mx-5 mt-3 mb-1 text-section', d.key === todayKey ? 'text-primary' : 'text-on-surface')}>
                     {dayHeading(d)}
                   </h2>
-                  <GroupPlate>{list.map(entryRow)}</GroupPlate>
+                  <TaskList>{list.map(entryRow)}</TaskList>
                 </section>
               );
             })}
-        </div>
+          </Sheet>
+        ) : (
+          <EmptyState icon={<CalendarIcon size={40} />} title={t.calendar_empty_title()} body={t.calendar_empty_description()} />
+        )
       )}
 
       {entries.status === 'ready' && view === 'month' && (
@@ -233,13 +235,15 @@ function CalendarView() {
 
       {entries.status === 'ready' && view === 'month' && (
         <section aria-labelledby="cal-picked" className="mt-6">
-          <h2 id="cal-picked" className="mb-2 ml-1 text-title-small text-on-surface-variant">
+          <h2 id="cal-picked" className="mb-2 ml-1 text-section text-on-surface">
             {dayHeading({ key: anchorKey, start: anchor.getTime(), date: anchor.getDate(), inMonth: true })}
           </h2>
           {rowsFor(anchorKey).length === 0 ? (
             <p className="ml-1 text-body-medium text-on-surface-variant">{t.web_calendar_day_empty()}</p>
           ) : (
-            <GroupPlate>{rowsFor(anchorKey).map(entryRow)}</GroupPlate>
+            <Sheet>
+              <TaskList>{rowsFor(anchorKey).map(entryRow)}</TaskList>
+            </Sheet>
           )}
         </section>
       )}
@@ -274,11 +278,10 @@ function EntryChip({
       className={cx(
         'flex w-full min-w-0 cursor-pointer flex-col rounded-md border px-2 py-1.5 text-left transition-colors duration-(--dur-fast)',
         selected ? 'border-primary bg-state-selected' : 'border-outline-variant bg-surface-card hover:bg-state-hover',
-        entry.task.checked && 'opacity-60',
       )}
     >
       <span className="text-label-medium text-on-surface-variant tabular-nums">{time}</span>
-      <span className={cx('line-clamp-2 text-body-medium break-words text-on-surface', entry.task.checked && 'line-through')}>{entry.task.text}</span>
+      <span className={cx('line-clamp-2 text-body-medium break-words', entry.task.checked ? 'text-on-surface-variant line-through' : 'text-on-surface')}>{entry.task.text}</span>
     </button>
   );
 }
@@ -365,8 +368,8 @@ function MonthGrid({
                           aria-current={entry.task.id === taskId ? 'true' : undefined}
                           className={cx(
                             'flex min-w-0 cursor-pointer items-baseline gap-1 rounded-xs px-1 text-left text-label-medium hover:bg-state-hover',
-                            entry.task.id === taskId ? 'bg-primary-container text-on-primary-container' : 'text-on-surface',
-                            entry.task.checked && 'line-through opacity-60',
+                            entry.task.id === taskId && 'bg-primary-container',
+                            entry.task.checked ? 'text-on-surface-variant line-through' : entry.task.id === taskId ? 'text-on-primary-container' : 'text-on-surface',
                           )}
                         >
                           <span className="shrink-0 text-on-surface-variant tabular-nums">{formatTime(entry.at, { locale: intl, now })}</span>

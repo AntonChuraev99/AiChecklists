@@ -293,8 +293,8 @@ export function seedState(now: number): MockState {
           ],
           options: [
             { id: 'create', label: 'Create checklist', meta: null, role: 'Primary', seedId: null },
-            { id: 'inbox', label: 'Add to Inbox instead', meta: null, role: 'Default', seedId: 101 },
-            { id: 'trip', label: 'Add to Business Trip', meta: '9', role: 'Default', seedId: 201 },
+            { id: 'inbox', label: 'Add to Inbox instead', meta: null, role: 'Default', seedId: 1 },
+            { id: 'trip', label: 'Add to Business Trip', meta: '9', role: 'Default', seedId: 2 },
             { id: 'edit', label: 'Edit list', meta: null, role: 'Default', seedId: null },
             { id: 'shorter', label: 'Make it shorter', meta: null, role: 'Add', seedId: null },
             { id: 'weekly', label: 'Plan it across the week', meta: null, role: 'Add', seedId: null },

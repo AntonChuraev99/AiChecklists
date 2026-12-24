@@ -70,7 +70,7 @@ export function TemplatesPage() {
         </Button>
       </header>
 
-      <label className="mb-3 flex min-h-11 items-center gap-2 rounded-pill bg-surface-recessed px-4 outline-primary has-[input:focus-visible]:outline-2">
+      <label className="mb-3 flex min-h-11 items-center gap-2 rounded-button bg-surface-recessed px-4 outline-primary has-[input:focus-visible]:outline-2">
         <SearchIcon size={18} className="shrink-0 text-on-surface-variant" />
         <span className="sr-only">{t.templates_search_placeholder()}</span>
         <input
@@ -92,7 +92,7 @@ export function TemplatesPage() {
               aria-checked={category === c.id}
               onClick={() => setCategory(c.id)}
               className={cx(
-                'min-h-9 shrink-0 cursor-pointer rounded-pill px-3.5 text-label-large whitespace-nowrap pointer-coarse:min-h-11',
+                'min-h-10 shrink-0 cursor-pointer rounded-pill px-3.5 text-label-large whitespace-nowrap pointer-coarse:min-h-12',
                 category === c.id ? 'bg-primary text-on-primary' : 'text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover',
               )}
             >
@@ -116,6 +116,7 @@ export function TemplatesPage() {
       )}
       {catalog.status === 'ready' && shown.length === 0 && (
         <EmptyState
+          art="/art/search.webp"
           icon={<TemplatesIcon size={40} />}
           title={query ? t.templates_no_results() : t.templates_empty_title()}
           body={query ? t.templates_no_results_description() : t.templates_empty_description()}
@@ -214,7 +215,7 @@ export function TemplatePage() {
 
   return (
     <PageLayout>
-      <Link to="/templates" className="-ml-2 mb-3 inline-flex min-h-10 items-center gap-1 rounded-pill px-2 text-label-large text-primary hover:bg-state-hover">
+      <Link to="/templates" className="-ml-2 mb-3 inline-flex min-h-10 items-center gap-1 rounded-button px-2 text-label-large text-primary hover:bg-state-hover">
         <ChevronRightIcon size={18} className="rotate-180" />
         {t.templates_title()}
       </Link>
@@ -256,13 +257,13 @@ export function TemplatePage() {
           </div>
           {problem}
           <section aria-labelledby="tpl-items">
-            <h2 id="tpl-items" className="mb-2 ml-1 text-title-small text-on-surface-variant">
+            <h2 id="tpl-items" className="mb-2 ml-1 text-section text-on-surface">
               {t.templates_preview_items(template.items.length)}
             </h2>
-            <ul className="overflow-hidden rounded-group border border-outline-variant bg-surface-card [&>li+li]:border-t [&>li+li]:border-outline-variant">
+            <ul className="rounded-lg border border-outline-variant bg-surface-card py-2">
               {template.items.slice(0, PREVIEW_ITEMS).map((item, i) => (
-                <li key={i} className="flex items-start gap-3 px-4 py-3 text-body-large text-on-surface">
-                  <span aria-hidden="true" className="mt-1 size-4 shrink-0 rounded-pill border-2 border-outline" />
+                <li key={i} className="flex items-start gap-3 px-5 py-2.5 text-body-large text-on-surface">
+                  <span aria-hidden="true" className="mt-1 size-4 shrink-0 rounded-[4px] border-[1.75px] border-outline" />
                   <span className="min-w-0 break-words">{item}</span>
                 </li>
               ))}

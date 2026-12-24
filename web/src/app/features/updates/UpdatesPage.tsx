@@ -44,7 +44,7 @@ export function UpdatesPage() {
         <div className="flex flex-col gap-8">
           {updates.value.map((group) => (
             <section key={group.version} aria-labelledby={`v-${group.version}`}>
-              <h2 id={`v-${group.version}`} className="mb-3 ml-1 flex items-center gap-2 text-title-small text-on-surface-variant">
+              <h2 id={`v-${group.version}`} className="mb-3 ml-1 flex items-center gap-2 text-section text-on-surface">
                 {t.update_feed_version_header(group.version)}
                 {group.unread && <span className="rounded-pill bg-primary px-2 text-label-small text-on-primary">{t.web_updates_new()}</span>}
               </h2>
@@ -85,7 +85,7 @@ function PostCard({ post }: { post: UpdatePostDto }) {
                   href={action!.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3 text-label-large text-primary shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-button bg-fill-quiet px-4 text-label-large text-on-surface hover:bg-fill-quiet-strong"
                 >
                   {label}
                   <ExternalIcon size={16} />

@@ -1,5 +1,6 @@
-// InlineAddTask (DESIGN_SPEC §5/§6.7): one dashed field, Enter adds and keeps focus for the next
-// task, Q focuses it from anywhere. Empty input, a plan limit or a failure are said inline.
+// InlineAddTask (DESIGN_SPEC §5/§6.7): the top row of the task sheet; `children` is the rest of that
+// sheet. Enter adds and keeps focus for the next task, Q focuses it from anywhere. Empty input, a
+// plan limit or a failure are said between the row and the sheet, which part while the text is there.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ChecklistId, FillId, ItemId, LimitReason } from '../../../data/contract';
 import { useShell } from '../../layout/ShellContext';
@@ -9,7 +10,7 @@ import { useStore } from '../../providers/StoreProvider';
 import { cx } from '../../ui/cx';
 import { PlusIcon } from '../../ui/icons';
 import { LimitNotice, errorMessage } from '../../ui/notices';
-import { Kbd, Spinner } from '../../ui/primitives';
+import { Kbd, Sheet, Spinner } from '../../ui/primitives';
 
 export function InlineAddTask({
   checklistId,
@@ -17,6 +18,7 @@ export function InlineAddTask({
   folderId = null,
   onAdded,
   quickAddTarget = true,
+  children,
 }: {
   checklistId: ChecklistId;
   fillId: FillId | null;
@@ -24,6 +26,7 @@ export function InlineAddTask({
   onAdded?: (id: ItemId) => void;
   /** Whether the Q shortcut focuses this field (one per screen). */
   quickAddTarget?: boolean;
+  children: ReactNode;
 }) {
   const t = useT();
   const store = useStore();
@@ -46,7 +49,7 @@ export function InlineAddTask({
   if (problem?.kind === 'limit') message = <LimitNotice limit={problem.limit} />;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col">
       <form
         onSubmit={async (event) => {
           event.preventDefault();
@@ -71,8 +74,11 @@ export function InlineAddTask({
           input.current?.focus();
         }}
         className={cx(
-          'flex min-h-13 items-center gap-2 rounded-md border-[1.5px] border-dashed bg-surface-card/60 pr-2 pl-4 transition-colors duration-(--dur-fast) focus-within:border-solid focus-within:border-primary focus-within:bg-surface-card',
-          problem?.kind === 'empty' || problem?.kind === 'error' ? 'border-error' : 'border-outline',
+          'flex min-h-13 items-center gap-2 border bg-surface-card pr-2 pl-4 transition-colors duration-(--dur-fast)',
+          message ? 'rounded-lg' : 'rounded-t-lg',
+          problem?.kind === 'empty' || problem?.kind === 'error'
+            ? 'border-error focus-within:shadow-[inset_0_0_0_1px_var(--error)]'
+            : 'border-outline-variant focus-within:border-primary focus-within:shadow-[inset_0_0_0_1px_var(--primary)]',
         )}
       >
         <PlusIcon size={20} className="shrink-0 text-primary" />
@@ -105,7 +111,7 @@ export function InlineAddTask({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-button bg-primary px-4 text-label-large text-on-primary"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-button bg-primary px-4 text-label-large text-on-primary"
           >
             {busy && <Spinner />}
             {t.web_add()}
@@ -114,7 +120,10 @@ export function InlineAddTask({
           quickAddTarget && <Kbd className="mr-2 hidden pointer-fine:inline">{KEY_HINT.quickAdd}</Kbd>
         )}
       </form>
-      <div aria-live="polite">{message}</div>
+      <div aria-live="polite" className={message ? cx('py-3', problem?.kind !== 'limit' && 'px-5') : undefined}>
+        {message}
+      </div>
+      <Sheet joined={!message}>{children}</Sheet>
     </div>
   );
 }

@@ -376,7 +376,7 @@ function FreeRoutes({
 
   const card = 'flex min-w-0 flex-col gap-2 rounded-lg border border-outline-variant bg-surface-card p-4';
   const linkClass =
-    'inline-flex min-h-12 items-center gap-2 self-start rounded-button px-4 text-label-large text-primary shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover';
+    'inline-flex min-h-12 items-center gap-2 self-start rounded-button bg-fill-quiet px-4 text-label-large text-on-surface hover:bg-fill-quiet-strong';
 
   return (
     <>
@@ -498,7 +498,7 @@ function AlreadyPaid({ online, onAnnounce, isPremiumNow }: { online: boolean; on
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="-mx-3 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-pill px-3 text-label-large text-primary hover:bg-state-hover pointer-coarse:min-h-12"
+        className="-mx-3 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-button px-3 text-label-large text-primary hover:bg-state-hover pointer-coarse:min-h-12"
       >
         {t.web_upgrade_paid_toggle()}
         <ChevronDownIcon size={16} className={cx('transition-transform duration-(--dur-fast) motion-reduce:transition-none', open && 'rotate-180')} />

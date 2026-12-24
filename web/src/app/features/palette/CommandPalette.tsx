@@ -169,10 +169,10 @@ function PaletteBody({ onClose, onNewProject }: { onClose: () => void; onNewProj
                 className={itemClass}
               >
                 <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center">
-                  <span className={task.checked ? 'size-3.5 rounded-pill bg-outline' : 'size-3.5 rounded-pill border-2 border-outline'} />
+                  <span className={task.checked ? 'size-3.5 rounded-[4px] bg-outline' : 'size-3.5 rounded-[4px] border-[1.75px] border-outline'} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={task.checked ? 'block truncate text-text-faint line-through' : 'block truncate'}>{task.text}</span>
+                  <span className={task.checked ? 'block truncate text-on-surface-variant line-through' : 'block truncate'}>{task.text}</span>
                   <span className="flex items-center gap-1 text-body-small text-on-surface-variant">
                     <FolderIcon size={12} />
                     <span className="truncate">{task.checklistName}</span>

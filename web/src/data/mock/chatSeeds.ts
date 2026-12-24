@@ -90,9 +90,9 @@ export function chatSeed(state: MockChatState, base: ChatMessageDto[], now: Epoc
             kind: 'PickList',
             objectRows: [{ kind: 'Item', emphasis: 'Primary', value: 'Oat milk' }],
             options: [
-              { id: 'l-3', label: 'Weekly groceries', meta: '3', role: 'Default', seedId: 301 },
-              { id: 'l-1', label: 'Inbox', meta: null, role: 'Default', seedId: 101 },
-              { id: 'l-2', label: 'Business Trip', meta: '9', role: 'Default', seedId: 201 },
+              { id: 'l-3', label: 'Weekly groceries', meta: '3', role: 'Default', seedId: 3 },
+              { id: 'l-1', label: 'Inbox', meta: null, role: 'Default', seedId: 1 },
+              { id: 'l-2', label: 'Business Trip', meta: '9', role: 'Default', seedId: 2 },
             ],
             escape: { id: 'cancel', label: 'Cancel', meta: null, role: 'Escape', seedId: null },
             showMemoryToggle: true,

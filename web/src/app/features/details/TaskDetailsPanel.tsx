@@ -23,7 +23,7 @@ import { useNow } from '../../lib/useNow';
 import { useLocale } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
 import { cx } from '../../ui/cx';
-import { BellIcon, ChatIcon, ExternalIcon, FileIcon, ImageIcon, PaperclipIcon, PlusIcon, RepeatIcon, StarIcon, TrashIcon } from '../../ui/icons';
+import { BellIcon, ChatIcon, ExternalIcon, FileIcon, ImageIcon, PlusIcon, RepeatIcon, StarIcon, TrashIcon } from '../../ui/icons';
 import { LimitNotice, errorMessage } from '../../ui/notices';
 import { InlineNotice, ListAvatar, RoundCheckbox, SkeletonPlate, Spinner, Switch } from '../../ui/primitives';
 import { SidePanel } from '../../ui/SidePanel';
@@ -176,7 +176,7 @@ function DetailsBody({ task, folders, onGone }: { task: TaskDto; folders: Folder
       <NoteEditor task={task} patch={patch} labelId={`${ids}-note`} />
       <LinkRows task={task} />
 
-      <div className="overflow-hidden rounded-md bg-surface-recessed [&>*+*]:border-t [&>*+*]:border-outline-variant">
+      <div className="overflow-hidden rounded-md border border-outline-variant [&>*+*]:border-t [&>*+*]:border-outline-variant">
         <ReminderEditor
           task={task}
           now={now}
@@ -308,8 +308,8 @@ function TitleEditor({ task, patch }: { task: TaskDto; patch: (p: TaskPatch) => 
             }
           }}
           className={cx(
-            'mt-1 min-w-0 flex-1 resize-none rounded-xs bg-transparent px-1 py-1 text-title-large text-on-surface outline-none focus-visible:bg-surface-card focus-visible:outline-2',
-            task.checked && 'text-text-faint line-through',
+            'mt-1 min-w-0 flex-1 resize-none rounded-xs bg-transparent px-1 py-1 text-title-large outline-none focus-visible:bg-surface-card focus-visible:outline-2',
+            task.checked ? 'text-on-surface-variant line-through' : 'text-on-surface',
           )}
         />
       </div>
@@ -401,7 +401,7 @@ function ReminderEditor({
   };
 
   const chip =
-    'inline-flex h-8 cursor-pointer items-center rounded-pill px-3 text-label-medium text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover';
+    'inline-flex min-h-10 cursor-pointer items-center rounded-button px-3 text-label-medium text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover';
 
   return (
     <div className="flex flex-col gap-2 px-4 py-3">
@@ -442,7 +442,7 @@ function ReminderEditor({
               setPast(false);
               void patch({ reminderAt: null, repeatRule: null }, 'reminder');
             }}
-            className="inline-flex h-10 cursor-pointer items-center rounded-pill px-3 text-label-large text-primary hover:bg-state-hover"
+            className="inline-flex h-10 cursor-pointer items-center rounded-button px-3 text-label-large text-primary hover:bg-state-hover"
           >
             {t.reminder_remove()}
           </button>
@@ -613,7 +613,7 @@ function Attachments({ task, isPremium, max }: { task: TaskDto; isPremium: boole
             type="button"
             onClick={() => input.current?.click()}
             disabled={busy}
-            className="grid size-18 cursor-pointer place-items-center rounded-sm border-[1.5px] border-dashed border-outline text-on-surface-variant hover:bg-state-hover"
+            className="grid size-18 cursor-pointer place-items-center rounded-sm border border-outline-variant text-on-surface-variant hover:bg-state-hover"
           >
             <span className="flex flex-col items-center gap-1 text-label-small">
               {busy ? <Spinner /> : <PlusIcon size={20} />}
@@ -634,10 +634,7 @@ function Attachments({ task, isPremium, max }: { task: TaskDto; isPremium: boole
         />
       </div>
       {!full && (
-        <p className="flex items-center gap-1.5 text-body-small text-on-surface-variant pointer-coarse:hidden">
-          <PaperclipIcon size={13} />
-          {t.web_attachments_drop()}
-        </p>
+        <p className="text-body-small text-on-surface-variant pointer-coarse:hidden">{t.web_attachments_drop()}</p>
       )}
       {full && !notice && <LimitNotice limit={{ ok: false, reason: 'free_attachment_limit', limit: max }} />}
       {notice}

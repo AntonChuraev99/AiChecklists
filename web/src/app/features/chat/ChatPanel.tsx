@@ -1,5 +1,5 @@
-// AI chat (DESIGN_SPEC §6.9, §7): header (AssistantMark · Gisti · New chat · ✕) → thread with user and
-// assistant bubbles, choice cards with action chips in the bubble, feedback on the latest answer →
+// AI chat (DESIGN_SPEC §6.9, §7): header (AssistantMark · Gisti · New chat · ✕) → thread: the
+// user's bubbles, answers as plain text, a proposal as one card with its actions, feedback on the latest answer →
 // out-of-credits banner → composer (context chip, attachments, credits, Enter sends). Lives in the
 // shell's right slot: docked ≥ 1024, a drawer on medium, a full-screen sheet on compact.
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -13,7 +13,7 @@ import { useStore } from '../../providers/StoreProvider';
 import { useOverlays } from '../../routing/overlays';
 import { cx } from '../../ui/cx';
 import { AlertIcon, BellIcon, ChevronRightIcon, CloseIcon, CreditsIcon, FileIcon, FolderIcon, PaperclipIcon, PlusIcon, SendIcon, ThumbDownIcon, ThumbUpIcon } from '../../ui/icons';
-import { AssistantMark, Button, IconButton, InlineNotice, paletteDot, SkeletonPlate, Spinner } from '../../ui/primitives';
+import { AssistantMark, Button, IconButton, InlineNotice, ListMark, SkeletonPlate, Spinner } from '../../ui/primitives';
 import { SidePanel } from '../../ui/SidePanel';
 import { useToast } from '../../ui/Toast';
 import { errorMessage } from '../../ui/notices';
@@ -219,7 +219,7 @@ export function ChatPanel({ open, docked, onClose }: { open: boolean; docked: bo
           />
         ))}
         {errorBubble && (
-          <li className="flex max-w-[92%] items-start gap-2 self-start rounded-lg rounded-tl-xs border border-outline-variant bg-error-container px-3 py-2.5 text-on-error-container">
+          <li className="flex max-w-[92%] items-start gap-2 self-start rounded-md bg-error-container px-3 py-2.5 text-on-error-container">
             <AlertIcon size={18} className="mt-0.5 shrink-0" />
             <div className="min-w-0">
               <p className="text-body-medium">{errorBubble.text}</p>
@@ -234,7 +234,7 @@ export function ChatPanel({ open, docked, onClose }: { open: boolean; docked: bo
           </li>
         )}
         {processing && (
-          <li className="self-start rounded-lg rounded-tl-xs border border-outline-variant bg-surface-card px-4 py-3">
+          <li className="self-start py-2">
             <span className="sr-only">{t.chat_typing_indicator_a11y()}</span>
             <span aria-hidden="true" className="flex gap-1">
               {[0, 1, 2].map((i) => (
@@ -308,7 +308,7 @@ function Message({
       <li className="flex max-w-[85%] flex-col items-end gap-1.5 self-end">
         {message.attachments.length > 0 && <AttachmentChips names={message.attachments.map((a) => a.fileName)} />}
         {message.content && (
-          <p className="rounded-[18px] rounded-br-xs bg-user-bubble px-3.5 py-2 text-body-large whitespace-pre-wrap text-on-user-bubble [overflow-wrap:anywhere]">
+          <p className="rounded-lg rounded-br-xs bg-user-bubble px-3.5 py-2 text-body-large whitespace-pre-wrap text-on-user-bubble [overflow-wrap:anywhere]">
             {message.content}
           </p>
         )}
@@ -316,7 +316,7 @@ function Message({
     );
   }
   return (
-    <li className="flex max-w-[92%] flex-col gap-2 self-start rounded-lg rounded-tl-xs border border-outline-variant bg-surface-card px-3.5 py-2.5 text-on-surface">
+    <li className="flex flex-col gap-2 text-on-surface">
       {message.content && <p className="text-body-large whitespace-pre-wrap [overflow-wrap:anywhere]">{message.content}</p>}
       {message.attachments.length > 0 && <AttachmentChips names={message.attachments.map((a) => a.fileName)} />}
       {message.choice && <ChoiceCard message={message} executing={executing} />}
@@ -326,7 +326,7 @@ function Message({
             <Link
               to="/p/$id"
               params={{ id: String(message.linkedChecklistId) }}
-              className="inline-flex min-h-9 items-center rounded-pill px-3 text-label-large text-primary shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover"
+              className="inline-flex min-h-10 items-center rounded-button bg-fill-quiet px-3.5 text-label-large text-on-surface hover:bg-fill-quiet-strong pointer-coarse:min-h-12"
             >
               {t.chat_open_checklist()}
             </Link>
@@ -369,11 +369,11 @@ const ROW_TONE: Record<RowTone, string> = {
 };
 
 const CHIP_TONE: Record<ChipTone, string> = {
-  primary: 'bg-primary text-on-primary hover:brightness-110',
-  default: 'text-on-surface shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover',
-  danger: 'text-error shadow-[inset_0_0_0_1px_var(--error)] hover:bg-state-hover',
-  add: 'bg-surface-recessed text-on-surface hover:bg-state-hover',
-  ghost: 'text-on-surface-variant hover:bg-state-hover',
+  primary: 'bg-primary px-3.5 text-on-primary hover:brightness-110',
+  default: 'bg-fill-quiet px-3.5 text-on-surface hover:bg-fill-quiet-strong',
+  danger: 'px-3.5 text-error shadow-[inset_0_0_0_1px_var(--error)] hover:bg-state-hover',
+  add: 'px-2.5 text-on-surface hover:bg-state-hover',
+  ghost: 'px-2.5 text-on-surface-variant hover:bg-state-hover',
 };
 
 function ChoiceCard({ message, executing }: { message: ChatMessageDto; executing: string | null }) {
@@ -396,7 +396,7 @@ function ChoiceCard({ message, executing }: { message: ChatMessageDto; executing
   };
 
   return (
-    <div role="group" aria-labelledby={promptId} className="flex flex-col gap-2 rounded-md bg-surface-recessed p-3">
+    <div role="group" aria-labelledby={promptId} className="flex flex-col gap-2 rounded-lg bg-surface p-4">
       <p id={promptId} className="text-title-small text-on-surface">
         {choice.prompt}
       </p>
@@ -451,16 +451,14 @@ function ChoiceCard({ message, executing }: { message: ChatMessageDto; executing
                 aria-busy={state === 'running' || undefined}
                 onClick={() => void choose(option)}
                 className={cx(
-                  'inline-flex min-h-9 max-w-full cursor-pointer items-center gap-1.5 rounded-pill px-3.5 text-label-large transition-opacity duration-(--dur-fast) disabled:cursor-default pointer-coarse:min-h-12',
+                  'inline-flex min-h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-button text-label-large transition-opacity duration-(--dur-fast) disabled:cursor-default pointer-coarse:min-h-12',
                   CHIP_TONE[chipTone(option.role)],
                   state === 'dimmed' && 'opacity-(--opacity-disabled)',
                 )}
               >
                 {state === 'running' && <Spinner className="size-4" />}
                 {option.role === 'Add' && state !== 'running' && <PlusIcon size={14} />}
-                {option.seedId !== null && (
-                  <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-pill', paletteDot(paletteIndex(option.seedId)))} />
-                )}
+                {option.seedId !== null && <ListMark size={8} paletteIndex={paletteIndex(option.seedId)} />}
                 <span className="truncate">{chipLabel(option, executing, choice, t.chat_choice_executing_default())}</span>
                 {option.meta && state !== 'running' && <span className="text-label-medium opacity-80 tabular-nums">{option.meta}</span>}
               </button>
@@ -552,7 +550,7 @@ function EditField({ choice }: { choice: ChatChoiceDto }) {
         <button
           type="button"
           onClick={() => void save()}
-          className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-pill bg-primary px-3.5 text-label-large text-on-primary hover:brightness-110 pointer-coarse:min-h-12"
+          className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center rounded-button bg-primary px-3.5 text-label-large text-on-primary hover:brightness-110 pointer-coarse:min-h-12"
         >
           {t.chat_choice_save()}
         </button>
@@ -590,7 +588,7 @@ function Feedback({ message }: { message: ChatMessageDto }) {
       aria-pressed={message.feedback === rating}
       onClick={() => void rate(rating)}
       className={cx(
-        'grid size-8 cursor-pointer place-items-center rounded-pill hover:bg-state-hover pointer-coarse:size-12',
+        'grid size-10 cursor-pointer place-items-center rounded-button hover:bg-state-hover pointer-coarse:size-12',
         message.feedback === rating ? 'text-primary' : 'text-on-surface-variant',
       )}
     >
@@ -598,7 +596,7 @@ function Feedback({ message }: { message: ChatMessageDto }) {
     </button>
   );
   return (
-    <div className="-mb-1 -ml-1.5 flex gap-0.5">
+    <div className="-mt-1 -ml-[11px] flex">
       {thumb('up', t.chat_message_thumb_up(), ThumbUpIcon)}
       {thumb('down', t.chat_message_thumb_down(), ThumbDownIcon)}
     </div>
@@ -735,11 +733,11 @@ function Composer({
       )}
       <div
         className={cx(
-          'flex items-end gap-1 rounded-[24px] bg-surface-recessed p-1 outline-primary has-[textarea:focus-visible]:outline-2',
+          'flex items-end gap-1 rounded-lg border border-outline bg-surface-card p-1 outline-primary has-[textarea:focus-visible]:outline-2',
           disabled && 'opacity-(--opacity-disabled)',
         )}
       >
-        <IconButton label={t.chat_attach_file_action()} disabled={disabled} onClick={() => fileInput.current?.click()} className="rounded-pill">
+        <IconButton label={t.chat_attach_file_action()} disabled={disabled} onClick={() => fileInput.current?.click()} className="!rounded-pill">
           <PaperclipIcon size={20} />
         </IconButton>
         <input
@@ -772,11 +770,11 @@ function Composer({
           className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-body-large text-on-surface outline-none [field-sizing:content] placeholder:text-on-surface-variant"
         />
         {stoppable ? (
-          <IconButton label={t.web_chat_stop()} onClick={onStop} className="rounded-pill !bg-on-surface !text-surface hover:!bg-on-surface/90">
+          <IconButton label={t.web_chat_stop()} onClick={onStop} className="!rounded-pill !bg-on-surface !text-surface hover:!bg-on-surface/90">
             <span aria-hidden="true" className="size-3 rounded-[3px] bg-current" />
           </IconButton>
         ) : (
-          <IconButton label={t.chat_send_action()} disabled={disabled} onClick={onSend} className="rounded-pill !bg-primary !text-on-primary hover:brightness-110">
+          <IconButton label={t.chat_send_action()} disabled={disabled} onClick={onSend} className="!rounded-pill !bg-primary !text-on-primary hover:brightness-110">
             <SendIcon size={20} />
           </IconButton>
         )}

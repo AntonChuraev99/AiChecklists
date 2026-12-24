@@ -502,3 +502,6 @@ Open inputs from 3.1b:
   [`2026-12-24-web-react-missing-analytics-events`](../backlog/2026-12-24-web-react-missing-analytics-events.md).
 - 2026-12-24 — core-expert: the Create with AI and Upgrade funnels. The remaining missing events do
   not block the rollout.
+- 2026-12-24 — react-ui-expert: refresh variant B with illustrations (owner's choice) on every
+  screen; the main agent fixed the list ids in the mock chat and the hover of disabled buttons.
+  Playwright 252 passed. Not checked: Safari, Firefox, a real phone.

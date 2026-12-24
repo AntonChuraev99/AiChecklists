@@ -1,5 +1,5 @@
 // Inbox (DESIGN_SPEC §6.7): H1 + open count + Display, InlineAddTask, then Overdue / Today /
-// Upcoming / Anytime plates. /inbox/t/$taskId opens the details panel beside the list.
+// Upcoming / Anytime on one sheet under it. /inbox/t/$taskId opens the details panel beside the list.
 import { Menu } from '@base-ui/react/menu';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
@@ -16,7 +16,7 @@ import { useOverlays } from '../../routing/overlays';
 import { CheckIcon, DisplayIcon, InboxIcon } from '../../ui/icons';
 import { menuItemClass, menuLabelClass, menuPopupClass, menuSeparatorClass } from '../../ui/menu';
 import { errorMessage } from '../../ui/notices';
-import { Button, EmptyState, GroupPlate, InlineNotice, SectionHeader, SkeletonPlate } from '../../ui/primitives';
+import { Button, EmptyState, InlineNotice, SectionHeader, SkeletonPlate, TaskList } from '../../ui/primitives';
 import { useToast } from '../../ui/Toast';
 import { TaskDetailsPanel } from '../details/TaskDetailsPanel';
 import { InlineAddTask } from '../tasks/InlineAddTask';
@@ -50,7 +50,7 @@ function DisplayMenu({ display }: { display: InboxDisplay }) {
   const check = (on: boolean) => <span className="grid size-5 place-items-center text-primary">{on && <CheckIcon size={16} />}</span>;
   return (
     <Menu.Root>
-      <Menu.Trigger className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-pill px-3 text-label-large text-on-surface-variant hover:bg-state-hover data-[popup-open]:bg-state-selected">
+      <Menu.Trigger className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-button px-3 text-label-large text-on-surface-variant hover:bg-state-hover data-[popup-open]:bg-state-selected">
         <DisplayIcon size={18} />
         {t.inbox_display_title()}
       </Menu.Trigger>
@@ -154,86 +154,75 @@ export function InboxPage() {
         <DisplayMenu display={display} />
       </header>
 
-      {inbox.status === 'ready' && (
-        <InlineAddTask
-          checklistId={inbox.value.inboxChecklistId}
-          fillId={null}
-          onAdded={() => undefined}
+      {inbox.status === 'loading' && <SkeletonPlate rows={6} label={t.web_loading()} />}
+
+      {inbox.status === 'error' && (
+        <InlineNotice
+          tone="error"
+          title={errorMessage(t, inbox.error, t.inbox_open_failed())}
+          action={
+            <Button variant="text" onClick={retry}>
+              {t.inbox_error_retry()}
+            </Button>
+          }
         />
       )}
 
-      <div className="mt-6 flex flex-col gap-6">
-        {inbox.status === 'loading' && (
-          <>
-            <SkeletonPlate rows={2} label={t.web_loading()} />
-            <SkeletonPlate rows={3} label={t.web_loading()} />
-          </>
-        )}
-
-        {inbox.status === 'error' && (
-          <InlineNotice
-            tone="error"
-            title={errorMessage(t, inbox.error, t.inbox_open_failed())}
-            action={
-              <Button variant="text" onClick={retry}>
-                {t.inbox_error_retry()}
+      {inbox.status === 'ready' && (
+        <InlineAddTask checklistId={inbox.value.inboxChecklistId} fillId={null} onAdded={() => undefined}>
+          {sections.every((s) => s.tasks.length === 0) && (
+            <EmptyState art="/art/inbox.webp" icon={<InboxIcon size={40} />} title={t.inbox_empty_title()} body={t.inbox_empty_description()}>
+              <Button variant="secondary" onClick={() => openCreate('photo')}>
+                {t.main_create_with_ai_action()}
               </Button>
-            }
-          />
-        )}
+              <Button variant="text" onClick={() => shell.setChatOpen(true)}>
+                {t.plan_nudge_title()}
+              </Button>
+            </EmptyState>
+          )}
 
-        {inbox.status === 'ready' && sections.every((s) => s.tasks.length === 0) && (
-          <EmptyState icon={<InboxIcon size={40} />} title={t.inbox_empty_title()} body={t.inbox_empty_description()}>
-            <Button variant="secondary" onClick={() => openCreate('photo')}>
-              {t.main_create_with_ai_action()}
-            </Button>
-            <Button variant="text" onClick={() => shell.setChatOpen(true)}>
-              {t.plan_nudge_title()}
-            </Button>
-          </EmptyState>
-        )}
-
-        {sections.map((section) => {
-          if (section.tasks.length === 0) return null;
-          const headingId = section.kind ? `inbox-${section.kind.toLowerCase()}` : undefined;
-          return (
-            <section key={section.kind ?? 'all'} aria-labelledby={headingId} aria-label={headingId ? undefined : t.inbox_title()}>
-              {section.kind && headingId && (
-                <SectionHeader
-                  id={headingId}
-                  title={sectionTitle(t, section.kind)}
-                  count={section.openCount}
-                  tone={section.kind === 'OVERDUE' ? 'error' : 'neutral'}
-                />
-              )}
-              <GroupPlate>
-                {section.tasks.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    checked={completion.isChecked(task)}
-                    leaving={completion.isLeaving(task)}
-                    selected={task.id === taskId}
-                    link={{ to: '/inbox/t/$taskId', params: { taskId: task.id } }}
-                    now={now}
-                    onToggle={() => completion.toggle(task)}
+          {sections.map((section) => {
+            if (section.tasks.length === 0) return null;
+            const headingId = section.kind ? `inbox-${section.kind.toLowerCase()}` : undefined;
+            return (
+              <section key={section.kind ?? 'all'} aria-labelledby={headingId} aria-label={headingId ? undefined : t.inbox_title()}>
+                {section.kind && headingId && (
+                  <SectionHeader
+                    id={headingId}
+                    title={sectionTitle(t, section.kind)}
+                    count={section.openCount}
+                    tone={section.kind === 'OVERDUE' ? 'error' : 'neutral'}
                   />
-                ))}
-              </GroupPlate>
-            </section>
-          );
-        })}
+                )}
+                <TaskList>
+                  {section.tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      checked={completion.isChecked(task)}
+                      leaving={completion.isLeaving(task)}
+                      selected={task.id === taskId}
+                      link={{ to: '/inbox/t/$taskId', params: { taskId: task.id } }}
+                      now={now}
+                      onToggle={() => completion.toggle(task)}
+                    />
+                  ))}
+                </TaskList>
+              </section>
+            );
+          })}
 
-        {inbox.status === 'ready' && settings?.keyboardShortcuts !== false && (
-          <button
-            type="button"
-            onClick={shell.openShortcuts}
-            className="hidden self-center text-body-small text-on-surface-variant hover:text-on-surface pointer-fine:block"
-          >
-            {t.web_shortcuts_hint()}
-          </button>
-        )}
-      </div>
+          {settings?.keyboardShortcuts !== false && (
+            <button
+              type="button"
+              onClick={shell.openShortcuts}
+              className="hidden min-h-10 cursor-pointer self-center px-3 text-body-small text-on-surface-variant hover:text-on-surface pointer-fine:block"
+            >
+              {t.web_shortcuts_hint()}
+            </button>
+          )}
+        </InlineAddTask>
+      )}
     </PageLayout>
   );
 }
