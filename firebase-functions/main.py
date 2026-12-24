@@ -1669,6 +1669,9 @@ def analyze_and_fill_checklist(request: Request):
         # Same split as the chat endpoints: the legacy text stays verbatim for old clients, the
         # machine-readable `reason` says whether the wallet is empty or there is no user at all.
         return credit_error_response(reserve_action, f"Not enough credits. Need {cost}. {suffix}")
+    # Refund only what THIS call deducted, as chat_agent does: a replay deducted nothing, so refunding it
+    # would return credits charged by the earlier call and roll back its dedup doc.
+    reserved_here = reserve_action == "reserve"
 
     # Build prompt
     checklist_items = "\n".join([
@@ -1703,11 +1706,13 @@ def analyze_and_fill_checklist(request: Request):
         result = parse_gemini_json(response.text)
     except json.JSONDecodeError as e:
         logger.exception("analyze_and_fill_checklist: parse failed for user=%s", user_id[:8])
-        refund_credits(user_id, cost, "gemini_parse_error", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "gemini_parse_error", request_id)
         return create_error_response("Failed to parse AI response", 500)
     except Exception as e:
         logger.exception("analyze_and_fill_checklist: gemini call failed for user=%s", user_id[:8])
-        refund_credits(user_id, cost, "gemini_error", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "gemini_error", request_id)
         return create_error_response("AI processing failed. Please try again.", 500)
     exp_meta["model_id"] = answered_by
 
@@ -1718,7 +1723,8 @@ def analyze_and_fill_checklist(request: Request):
             "analyze_and_fill_checklist: empty result (input_type=%s, model=%s) — refunding, user=%s",
             input_type, answered_by, user_id[:8],
         )
-        refund_credits(user_id, cost, "nothing_found", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "nothing_found", request_id)
         return create_error_response(NOTHING_FOUND_MESSAGE, 422, "nothing_found")
 
     # Increment usage stats
@@ -1826,6 +1832,9 @@ def generate_checklist(request: Request):
         # Same split as the chat endpoints: the legacy text stays verbatim for old clients, the
         # machine-readable `reason` says whether the wallet is empty or there is no user at all.
         return credit_error_response(reserve_action, f"Not enough credits. Need {cost}. {suffix}")
+    # Refund only what THIS call deducted, as chat_agent does: a replay deducted nothing, so refunding it
+    # would return credits charged by the earlier call and roll back its dedup doc.
+    reserved_here = reserve_action == "reserve"
 
     # Build prompt
     if input_type == "image_base64":
@@ -1884,11 +1893,13 @@ def generate_checklist(request: Request):
                 )
     except json.JSONDecodeError as e:
         logger.exception("generate_checklist: parse failed for user=%s", user_id[:8])
-        refund_credits(user_id, cost, "gemini_parse_error", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "gemini_parse_error", request_id)
         return create_error_response("Failed to parse AI response", 500)
     except Exception as e:
         logger.exception("generate_checklist: gemini call failed for user=%s", user_id[:8])
-        refund_credits(user_id, cost, "gemini_error", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "gemini_error", request_id)
         return create_error_response("AI processing failed. Please try again.", 500)
     exp_meta["model_id"] = answered_by
 
@@ -1900,7 +1911,8 @@ def generate_checklist(request: Request):
             "generate_checklist: empty result (input_type=%s, model=%s) — refunding, user=%s",
             input_type, answered_by, user_id[:8],
         )
-        refund_credits(user_id, cost, "nothing_found", request_id)
+        if reserved_here:
+            refund_credits(user_id, cost, "nothing_found", request_id)
         return create_error_response(NOTHING_FOUND_MESSAGE, 422, "nothing_found")
 
     # Increment usage stats
