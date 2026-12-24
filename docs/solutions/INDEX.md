@@ -6,6 +6,7 @@ _Last updated: 2026-12-11_
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-24 | decision | redesign, GistiCloud, AppPageTabRow, next-task, my-day, empty-state, ask-pill, chat-page | [Design refresh: cloud, text tabs, next task, one-page chat](../decisions/2026-12-24-design-refresh-cloud-one-page-chat.md) |
 | 2026-12-11 | pattern | migration, upgrade, compileSdk, minorApiLevel, binaryenArguments, Robolectric, RevenueCat 4 | [Kotlin 2.5 / CMP 1.13 / AGP 9.5 dependency upgrade — traps](kotlin-25-cmp-113-deps-upgrade-2026-12-11.md) |
 | 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
 | 2026-12-11 | feature | audio, gemini-live, voice-call, firebase-ai-logic, app-check, api-key-restrictions | [Gemini Live voice call: what must exist outside the code](gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md) |

@@ -33,4 +33,41 @@ endpoints, no prompt changes, no changes to limits or credits.
 
 ## Лог итераций
 
+### Итерация 1 - 2026-12-24 - compose-expert: foundation (cloud, page tabs, next-task card, empty-sheet blocks, Ask pill) -> done, `971458df`
+
+- The attach "+" left the Ask pill; it stays in the chat composer. Analytics no longer gets `source = pill_attach`.
+- Palette has six project fills, not four: rose and amber were added.
+- Release follow-up: the server feature catalog still names the bar "Ask Gisti or add a task". Update the wording and
+  redeploy the functions that read it together with the release.
+
+### Итерация 2 - 2026-12-24 - feature-expert: Inbox, My day, project page and empty screens -> done
+
+- `NextTask.kt` picks the task, `MyDay.kt` plans the day, `ItemReminderWriter.kt` is the one reminder write shared by
+  the item sheet and My day. The classic Today screen keeps its own look.
+- Two empty-page tests of `InboxAddTaskRowTest` were replaced: the first row is now the only way to add on an empty page.
+- The proposal to wire the project's "Photo" row to Analyze was wrong: that path only ticks existing items, so an empty
+  project would have been charged for nothing. The row was dropped, see the backlog entry linked below.
+
+### Итерация 3 - 2026-12-24 - compose-expert: AI chat as one page -> done
+
+- `ChatComposerCard` is the composer, `ChatStartSummary` feeds the start screen with real counts, credits moved to the header.
+- "Fit everything into today" and "Find what can wait" only fill the composer; sent unchanged they go to the agent.
+
+### Итерация 4 - 2026-12-24 - main agent: joined Home and chat in `App.kt` -> done
+
+- An empty project opens the chat with that project as its context, by voice or with a ready request.
+- "Today" on an undated task stays today even after 23:00 (`keepWithinToday`).
+- `InboxEmptyStartReportTest` looks for the first row on an empty page and for the "Add task" row on a filled one; the
+  contract (one add control, above the bottom line) did not change.
+- Not built: photo into an existing project, `docs/backlog/2026-12-24-file-into-existing-project.md`.
+
+### Итерация 5 - 2026-12-24 - compose-expert: diff review findings -> done
+
+- The chat page names the list it is about, above the composer (`chat_about_list`). The label had been lost with the dock.
+- The project's cloud opens the chat without the keyboard and reports `source = detail_cloud`.
+- The start screen no longer counts folders as tasks; regression test `foldersCountNowhere`.
+- Not fixed: `docs/backlog/2026-12-24-done-today-misses-auto-deleted.md`.
+
+### Start
+
 - 2026-12-24: prototype accepted by the owner ("not bad overall, finish it and move to implementation").
