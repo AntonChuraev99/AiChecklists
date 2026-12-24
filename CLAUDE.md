@@ -19,7 +19,7 @@ Guidance for Claude Code in this repo. Keep this file **≤200 lines** (Anthropi
 **Product:** the AI Chat Assistant is the flagship interaction layer; secondary AI flows (Create/Fill) turn content into checklists. UI languages: EN · RU · HI.
 **→ Start here for anything product-shaped: `docs/PRODUCT.md`** — positioning, competitors, business model, live A/B, decisions-not-to-reopen, current metrics, open forks. Feature-level detail (per-feature UX, parity matrix, version history): `docs/product-features.md`. Both gitignored.
 
-**Business model:** Free (5 checklists, 5 fills each, 10 recurring reminders, 1 weekly, 3 attachments/item) · Premium $1.99/mo (unlimited + Calendar + Weekly) · 3-day trial · entitlement `"AiChecklists Pro"`, premium = `revenueCat || firestore`.
+**Business model:** Free (5 checklists, 5 fills each, 5 reminders, 1 weekly, 3 attachments/item) · Premium $1.99/mo (unlimited + Calendar + Weekly) · 3-day trial · entitlement `"AiChecklists Pro"`, premium = `revenueCat || firestore`.
 ⚠️ **Credits are the ONLY AI gate — there is no daily request cap (owner decision 2026-11-26: «никакой логики лимитов, всё через кредиты»).** 100 lifetime credits at 20/action = **5 AI generations ever**, no Free refill, 0 on web until Google sign-in; Premium refills to `premium_daily_credits_cap` at 12:00 CET (Firestore `remote_config/current`, not Firebase RC). An empty wallet = HTTP 402 → the chat's out-of-credits banner / Analyze's "Become Pro" CTA; never reintroduce a 429 request counter (the old `ai_daily_limit_*` keys are gone).
 
 ## Repository Visibility & Security
@@ -155,7 +155,7 @@ All dependency versions live in `gradle/libs.versions.toml` — the single sourc
 | AI credits | 100 once | refill to 300/day | Firestore `remote_config/current` (not RC) | <!-- docs-leak-scan: reviewed — published Free/Premium limits, visible in-app -->
 | Max checklists | 5 | unlimited | `:82` |
 | Max fills/checklist | 5 | unlimited | `:83` |
-| Recurring reminders | 10 | unlimited | `:84` |
+| Active reminders (one-off and recurring) | 5 | unlimited | `:84` |
 | Weekly checklists | 1 | unlimited | `:85` |
 | Attachments per item | 3 | unlimited | `:86` |
 | Items per checklist | 100 | 100 | `:70` |

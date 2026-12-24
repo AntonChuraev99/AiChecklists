@@ -10,6 +10,8 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
@@ -105,7 +107,8 @@ class ChecklistDetailReminderGateTest {
     }
 
     private fun TestScope.createViewModel(
-        paywallRepository: PaywallRepository = FakePaywallRepository()
+        paywallRepository: PaywallRepository = FakePaywallRepository(),
+        maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
     ): ChecklistDetailViewModel {
         val datastore = AppDatastore(
             PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
@@ -118,7 +121,7 @@ class ChecklistDetailReminderGateTest {
             repository = repository,
             navigator = navigator,
             getUserLimitsUseCase = GetUserLimitsUseCase(
-                FakeRemoteConfigProvider(),
+                FakeRemoteConfigProvider(maxRemindersFree),
                 repository,
                 paywallRepository,
                 FakeUserDataRepository()
@@ -141,7 +144,7 @@ class ChecklistDetailReminderGateTest {
 
     @Test
     fun onReminderClick_freeUserAtLimit_opensLockedSheet_doesNotNavigatePaywall() = runTest {
-        repository.activeRemindersCount = 1
+        repository.activeRemindersCount = 5
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
 
         vm.onIntent(ChecklistDetailIntent.OnReminderClick)
@@ -155,7 +158,7 @@ class ChecklistDetailReminderGateTest {
     fun onReminderClick_freeUserAtLimit_butChecklistAlreadyHasReminder_opensSheetUnlocked() = runTest {
         // Free user is at limit, but this specific checklist already has a reminder —
         // editing an existing reminder must be allowed without locked banner.
-        repository.activeRemindersCount = 1
+        repository.activeRemindersCount = 5
         repository.storedChecklist = checklistWithReminder
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
 
@@ -189,11 +192,24 @@ class ChecklistDetailReminderGateTest {
         assertFalse(contentState(vm).reminderSheetLocked)
     }
 
+    /** Two served values, so that a number written in the code cannot pass. */
+    @Test
+    fun onReminderClick_locksOnlyAtTheServedLimit() = runTest {
+        for (limit in listOf(5, 7)) {
+            val vm = createViewModel(maxRemindersFree = limit.toLong())
+            for (active in 0..limit) {
+                repository.activeRemindersCount = active
+                vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+                assertEquals(active == limit, contentState(vm).reminderSheetLocked, "limit $limit, active $active")
+            }
+        }
+    }
+
     // ── OnReminderUpgradeClick ────────────────────────────────────────────
 
     @Test
     fun onReminderUpgradeClick_navigatesPaywall_andClosesLockedSheet() = runTest {
-        repository.activeRemindersCount = 1
+        repository.activeRemindersCount = 5
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
         vm.onIntent(ChecklistDetailIntent.OnReminderClick)
         assertTrue(contentState(vm).reminderSheetLocked)
@@ -209,7 +225,7 @@ class ChecklistDetailReminderGateTest {
 
     @Test
     fun onDismissReminderUI_whenLocked_clearsLockFlag() = runTest {
-        repository.activeRemindersCount = 1
+        repository.activeRemindersCount = 5
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
         vm.onIntent(ChecklistDetailIntent.OnReminderClick)
         assertTrue(contentState(vm).reminderSheetLocked)
@@ -326,11 +342,12 @@ class ChecklistDetailReminderGateTest {
         override fun navigateToAddToChecklistPicker(text: String, purpose: com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose) {}
     }
 
-    private class FakeRemoteConfigProvider : RemoteConfigProvider {
+    private class FakeRemoteConfigProvider(private val maxRemindersFree: Long) : RemoteConfigProvider {
         override suspend fun fetchAndActivate(): Boolean = true
         override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
         override fun getString(key: String, defaultValue: String): String = defaultValue
-        override fun getLong(key: String, defaultValue: Long): Long = defaultValue
+        override fun getLong(key: String, defaultValue: Long): Long =
+            if (key == RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE) maxRemindersFree else defaultValue
     }
 
     private class FakePaywallRepository(

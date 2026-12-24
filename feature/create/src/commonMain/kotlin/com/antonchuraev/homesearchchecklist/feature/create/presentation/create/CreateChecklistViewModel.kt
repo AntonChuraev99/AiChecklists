@@ -21,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Pendin
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateWeeklyChecklistUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
@@ -46,17 +47,6 @@ private const val LOG_TAG = "CreateProject"
 private const val PAYWALL_SOURCE_CHECKLIST_LIMIT = "checklist_limit"
 private const val PAYWALL_SOURCE_WEEKLY_LIMIT = "weekly_limit"
 private const val PAYWALL_SOURCE_RECURRING_LIMIT = "create_recurring_limit"
-
-/**
- * Free-tier ceiling for checklist-level ONE-SHOT reminders.
- *
- * Not from [UserLimits]: no Remote Config key describes this ceiling anywhere in the app — the
- * checklist-detail flow enforces the same "one free one-shot reminder" rule with the same literal.
- * Duplicating it here keeps both entry points gating identically, which is the property that
- * matters; unifying them belongs in `UserLimits` and is tracked in the round report, not solved by
- * inventing a second, different policy on this screen.
- */
-private const val FREE_ONE_SHOT_REMINDER_LIMIT = 1
 
 /** Fallback time of day for a staged repeat whose config never reached the time picker. */
 private const val DEFAULT_REPEAT_MINUTES = 9 * 60
@@ -163,6 +153,7 @@ class CreateChecklistViewModel(
                         // actually serving. A constant here is the `FREE_CHECKLIST_LIMIT = 4` bug.
                         maxChecklists = limits.maxChecklists,
                         canCreateWeekly = limits.canCreateWeeklyChecklist,
+                        freeReminderLimit = limits.maxRecurringReminders.takeUnless { limits.isPremium },
                     )
                 }
             }
@@ -348,7 +339,7 @@ class CreateChecklistViewModel(
     // ── Reminder: staged, never persisted while the form is open ────────────────────────────────
 
     /**
-     * Opens the shared reminder sheet, locked when the free one-shot quota is already spent.
+     * Opens the shared reminder sheet, locked when the free reminder limit is already reached.
      *
      * The lock is decided BEFORE the sheet appears, not when Save is tapped: the sheet's own locked
      * banner explains the ceiling and offers the upgrade, whereas a refusal at save time would be a
@@ -356,9 +347,8 @@ class CreateChecklistViewModel(
      */
     private fun onReminderClick() {
         viewModelScope.launch {
-            val isPremium = latestLimits?.isPremium ?: false
             val locked = try {
-                !isPremium && checklistRepository.countActiveReminders() >= FREE_ONE_SHOT_REMINDER_LIMIT
+                !latestLimits.canAddReminder(checklistRepository.countActiveReminders())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -395,7 +385,6 @@ class CreateChecklistViewModel(
             return
         }
         viewModelScope.launch {
-            val limits = latestLimits
             val activeCount = try {
                 checklistRepository.countActiveRepeatSchedules()
             } catch (e: CancellationException) {
@@ -404,10 +393,7 @@ class CreateChecklistViewModel(
                 logger.error(LOG_TAG, "active repeat count failed: ${e.message}", e)
                 0
             }
-            // limits == null only while the first emission is in flight — don't block, mirroring
-            // GetUserLimitsUseCase's "never falsely gate" intent.
-            val canCreate = limits?.canCreateRecurringReminder(activeCount) ?: true
-            if (!canCreate) {
+            if (!latestLimits.canAddReminder(activeCount)) {
                 // Sourced, unlike the checklist-detail emit sites of the same event: an unqualified
                 // `recurring_limit_hit` cannot say WHERE the quota bit, so the create screen's share
                 // of it was invisible.

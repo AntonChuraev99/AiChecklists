@@ -160,7 +160,7 @@ internal fun ItemSheetHost(
                 repeatRuleSummary = reminder.repeatRuleSummary,
                 pendingRepeatConfig = reminder.pendingRepeatConfig,
                 showEndConditionPicker = reminder.showEndConditionPicker,
-                isLocked = reminder.locked,
+                lockedAtLimit = reminder.lockedAtLimit,
                 showFullScreenOption = true,
                 fullScreenEnabled = reminder.fullScreen,
             ).withDelivery(delivery),

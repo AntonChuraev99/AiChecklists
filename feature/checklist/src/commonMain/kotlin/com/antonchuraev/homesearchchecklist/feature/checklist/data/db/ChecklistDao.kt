@@ -196,7 +196,7 @@ interface ChecklistDao {
     """)
     suspend fun clearRepeatSchedule(id: Long)
 
-    @Query("SELECT COUNT(*) FROM checklists WHERE repeatRule IS NOT NULL AND repeatNextAt IS NOT NULL")
+    @Query("SELECT COUNT(*) FROM checklists WHERE isDeleted = 0 AND repeatRule IS NOT NULL AND repeatNextAt IS NOT NULL")
     suspend fun countActiveRepeatSchedules(): Int
 
     @Query("""
@@ -219,9 +219,9 @@ interface ChecklistDao {
 
     // ─── Weekly mode ───
 
-    @Query("SELECT COUNT(*) FROM checklists WHERE viewMode = 'Weekly'")
+    @Query("SELECT COUNT(*) FROM checklists WHERE isDeleted = 0 AND viewMode = 'Weekly'")
     suspend fun getWeeklyChecklistCount(): Int
 
-    @Query("SELECT COUNT(*) FROM checklists WHERE viewMode = 'Weekly'")
+    @Query("SELECT COUNT(*) FROM checklists WHERE isDeleted = 0 AND viewMode = 'Weekly'")
     fun observeWeeklyChecklistCount(): Flow<Int>
 }

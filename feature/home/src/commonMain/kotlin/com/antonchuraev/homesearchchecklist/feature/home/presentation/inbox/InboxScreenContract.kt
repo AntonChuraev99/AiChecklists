@@ -73,13 +73,15 @@ data class InboxPage(
  */
 data class InboxItemReminderUi(
     val tab: ReminderTab = ReminderTab.ONCE,
-    /** Free-tier gate: renders the locked upgrade banner instead of the tab content. */
-    val locked: Boolean = false,
+    /** Free-tier gate: the limit the user reached, named in the locked upgrade banner. Null = not locked. */
+    val lockedAtLimit: Int? = null,
     val fullScreen: Boolean = false,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
     val repeatRuleSummary: String? = null,
     val showEndConditionPicker: Boolean = false,
-)
+) {
+    val locked: Boolean get() = lockedAtLimit != null
+}
 
 /**
  * Non-null while the custom date+time picker is up (opened from the reminder sheet's "Pick date").

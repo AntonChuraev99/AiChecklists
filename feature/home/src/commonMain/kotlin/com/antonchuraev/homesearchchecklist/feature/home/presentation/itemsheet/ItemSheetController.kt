@@ -40,6 +40,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -514,8 +515,8 @@ internal class ItemSheetController(
     // ── Reminder / repeat ────────────────────────────────────────────────────────────────────
 
     /**
-     * Opens the shared reminder sheet, running the same two gates the detail screen runs — including
-     * its hardcoded "one active reminder" free ceiling (a pre-existing v1 mirror; one gate for all).
+     * Opens the shared reminder sheet, running the same two gates the detail screen runs: the free
+     * reminder limit and the notification permission.
      */
     private fun openReminderSheet() {
         val row = openRow()
@@ -525,20 +526,22 @@ internal class ItemSheetController(
         }
         scope.launch {
             val item = row.item
-            val isPremium = userLimits()?.isPremium == true
-            val atLimit = runCatching {
-                !isPremium && !item.isReminderActive(Clock.System.now().toEpochMilliseconds()) &&
-                    repository.countActiveReminders() >= FREE_ACTIVE_REMINDERS
+            val limits = userLimits()
+            val lockedAtLimit = runCatching {
+                limits?.maxRecurringReminders?.takeUnless {
+                    item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
+                        limits.canAddReminder(repository.countActiveReminders())
+                }
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 // Open UNLOCKED rather than lock a paying behaviour behind a read error.
                 logger.error(tag, "reminder gate: countActiveReminders failed: ${e.message}", e)
-                false
+                null
             }
 
-            if (atLimit) {
+            if (lockedAtLimit != null) {
                 _state.update {
-                    it.copy(reminder = InboxItemReminderUi(locked = true, fullScreen = item.reminderFullScreen))
+                    it.copy(reminder = InboxItemReminderUi(lockedAtLimit = lockedAtLimit, fullScreen = item.reminderFullScreen))
                 }
                 return@launch
             }
@@ -915,13 +918,5 @@ internal class ItemSheetController(
         scope.launch {
             onOpenAttachment(resolveAttachmentLocalPath(attachment.path, attachment.storagePath), attachment.mimeType)
         }
-    }
-
-    private companion object {
-        /**
-         * Free-tier ceiling on rows carrying an active reminder — deliberately the same hardcoded 1 as
-         * `ChecklistDetailViewModel.handleItemReminderClick`: one sheet must not gate differently by host.
-         */
-        const val FREE_ACTIVE_REMINDERS = 1
     }
 }

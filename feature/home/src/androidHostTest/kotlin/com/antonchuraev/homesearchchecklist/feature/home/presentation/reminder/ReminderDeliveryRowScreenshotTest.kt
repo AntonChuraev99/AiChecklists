@@ -111,7 +111,7 @@ class ReminderDeliveryRowScreenshotTest(
                             ReminderSheetContent(
                                 state = ReminderSheetState(
                                     activeTab = fixture.tab,
-                                    isLocked = fixture.locked,
+                                    lockedAtLimit = 5.takeIf { fixture.locked },
                                     currentReminder = fixture.currentReminder,
                                     pendingRepeatConfig = PendingRepeatConfig(),
                                     showFullScreenOption = fixture.fullScreen,

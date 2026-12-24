@@ -15,7 +15,7 @@ project: Checklists
 
 Found by reading the code of `4f843cb7` and `bdc7f4ae` on 2026-12-22. None was reproduced on a device.
 
-**2026-12-23:** everything the app alone can fix is fixed in `70e5050c` and `30e22319`. Left: the server halves of 4 and 10, the limit question of 12, and the finds at the end.
+**2026-12-23:** everything the app alone can fix is fixed in `70e5050c` and `30e22319`. Left: the server halves of 4 and 10. **2026-12-24:** the owner answered 12 (five free reminders everywhere) and 15 (deleted lists do not count); both are done.
 
 ## Worth taking first
 
@@ -37,12 +37,12 @@ Found by reading the code of `4f843cb7` and `bdc7f4ae` on 2026-12-22. None was r
 10. Open, server (`reminder_schedule.py`, `telegram_reminders.py`). Ticking and unticking within minutes of the due time can send one extra Telegram message, because the server entry is built anew. The occurrence count of a repeat can restart in the same way.
 11. Fixed in `70e5050c`. `handleItemRepeat` reads the fill and writes it back, so a tick made in between can be lost (older).
 
-12. Fixed in `70e5050c`, but the chat and the reminder sheets now count the free limit differently: the owner decides which one is right. The chat does not check the free limit of reminders, and after a permanent refusal of notifications it says nothing: that needs a new line of copy.
+12. Fixed in `70e5050c`; since 2026-12-24 the chat and the reminder sheets share one free limit of 5. The chat does not check the free limit of reminders, and after a permanent refusal of notifications it says nothing: that needs a new line of copy.
 13. Fixed in `70e5050c`. A cold start for an app function that moves a task's reminder can set the old time again: the start may have read the task just before the change (`ReminderRescheduling.kt`). A window of milliseconds. The dispatcher would have to share the lock of the start and the receiver.
 
 ## Found on 2026-12-23, not fixed
 
-15. Deleted lists that wait for a sync still count in two free limits: repeats (`countActiveRepeatSchedules`) and weekly lists (`getWeeklyChecklistCount`). The reminder limit had the same mistake and is fixed.
+15. Fixed on 2026-12-24. Deleted lists that wait for a sync still counted in two free limits: repeats (`countActiveRepeatSchedules`) and weekly lists (`getWeeklyChecklistCount`). The reminder limit had the same mistake and is fixed.
 16. Moving reminders in the chat does not check the free limit. Left on purpose: a move adds no reminder.
 
 ## Not a defect

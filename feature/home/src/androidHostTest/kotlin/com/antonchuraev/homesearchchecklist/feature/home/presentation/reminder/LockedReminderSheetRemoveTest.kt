@@ -40,7 +40,7 @@ class LockedReminderSheetRemoveTest {
             AppTheme(darkTheme = false) {
                 ReminderSheetContent(
                     state = ReminderSheetState(
-                        isLocked = true,
+                        lockedAtLimit = 5,
                         currentReminder = currentReminder,
                         currentRepeatRule = currentRepeatRule,
                     ),

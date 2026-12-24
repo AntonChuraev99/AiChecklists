@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ChecklistSource
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AttachmentSource
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
@@ -415,11 +416,7 @@ class ToolCallDispatcherImpl(
     private suspend fun freeReminderCeilingReached(item: ChecklistFillItem, nowMillis: Long): Boolean {
         if (userDataRepository.getUserData().isPremium) return false
         if (item.isReminderActive(nowMillis)) return false
-        val maxRemindersFree = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE,
-            RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
-        ).toInt()
-        return checklistRepository.countActiveReminders() >= maxRemindersFree
+        return checklistRepository.countActiveReminders() >= remoteConfigProvider.freeReminderLimit()
     }
 
     private suspend fun handleSetItemReminder(toolCall: ToolCall.SetItemReminder): DispatchOutcome {

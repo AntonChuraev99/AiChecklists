@@ -38,6 +38,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildR
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
@@ -1398,16 +1399,15 @@ class ChecklistDetailViewModel(
 
     /**
      * Open the repeat-config sheet for the item-create Repeat chip. Reuses the existing repeat
-     * machinery (REPEAT tab + the `pendingRepeatConfig` intents). Free users are gated to a single
-     * recurring reminder: if the new item would be a second one (and none is staged yet), the sheet
-     * shows the locked-paywall banner instead of the config.
+     * machinery (REPEAT tab + the `pendingRepeatConfig` intents). A free user at the
+     * reminder limit (with no repeat staged yet) gets the locked-paywall banner instead of the config.
      */
     private fun openItemCreateRepeatSheet() {
         viewModelScope.launch {
-            val isPremium = awaitUserLimits()?.isPremium ?: false
+            val limits = awaitUserLimits()
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            val atLimit = !isPremium && state.itemCreateRepeat == null &&
-                repository.countActiveReminders() >= 1
+            val atLimit = state.itemCreateRepeat == null &&
+                !limits.canAddReminder(repository.countActiveReminders())
             val seed = state.itemCreateRepeat ?: PendingRepeatConfig()
             updateContentState {
                 it.copy(
@@ -2326,7 +2326,7 @@ class ChecklistDetailViewModel(
     private fun handleReminderClick() {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            val isPremium = awaitUserLimits()?.isPremium ?: false
+            val limits = awaitUserLimits()
             val currentChecklistHasReminder = state.checklist.reminderAt != null
 
             // Determine default tab: if repeat is active and no one-shot reminder, open on REPEAT tab
@@ -2336,8 +2336,8 @@ class ChecklistDetailViewModel(
                 ReminderTab.ONCE
             }
 
-            val isAtLimit = !isPremium && !currentChecklistHasReminder &&
-                    repository.countActiveReminders() >= 1
+            val isAtLimit = !currentChecklistHasReminder &&
+                    !limits.canAddReminder(repository.countActiveReminders())
 
             if (isAtLimit) {
                 // Show locked banner inside the sheet — skip notification permission check
@@ -2409,10 +2409,7 @@ class ChecklistDetailViewModel(
             // New repeat schedule — check free user limit (RC-driven via UserLimits).
             val limits = awaitUserLimits()
             val activeCount = repository.countActiveRepeatSchedules()
-            // limits == null only on a rare 2s RC/DataStore stall — don't block, let the user proceed
-            // (mirrors awaitUserLimits' intent of never falsely flipping a user to the gated path).
-            val canCreate = limits?.canCreateRecurringReminder(activeCount) ?: true
-            if (!canCreate) {
+            if (!limits.canAddReminder(activeCount)) {
                 // Sourced like every other emitter of this event: three screens raise it, so an
                 // unqualified one cannot say where the quota bit. Same value as the paywall below,
                 // so the limit hit and the paywall it opens join on one string.
@@ -2641,8 +2638,7 @@ class ChecklistDetailViewModel(
             )
             val limits = awaitUserLimits()
             val activeCount = repository.countActiveRepeatSchedules()
-            val canCreate = limits?.canCreateRecurringReminder(activeCount) ?: true
-            if (!canCreate) {
+            if (!limits.canAddReminder(activeCount)) {
                 // Its own value, not the detail sheet's: the nudge is a different act (we asked,
                 // the user said yes, the ceiling refused) and folding it into the sheet's source
                 // would hide the one path where the refusal follows OUR prompt.
@@ -3087,14 +3083,14 @@ class ChecklistDetailViewModel(
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             val item = state.defaultFill?.items?.firstOrNull { it.id == itemId } ?: return@launch
-            val isPremium = awaitUserLimits()?.isPremium ?: false
+            val limits = awaitUserLimits()
 
             // Close item details sheet before opening reminder sheet (Approach A)
             updateContentState { it.copy(itemDetailsSheetFor = null) }
 
             // Free-tier gate: only for new reminders (item has none that can still ring)
-            val isAtLimit = !isPremium && !item.isReminderActive(currentTimeMillis()) &&
-                    repository.countActiveReminders() >= 1
+            val isAtLimit = !item.isReminderActive(currentTimeMillis()) &&
+                    !limits.canAddReminder(repository.countActiveReminders())
 
             if (isAtLimit) {
                 // Show locked banner inside the sheet — skip notification permission check

@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser
@@ -34,10 +35,7 @@ class GetUserLimitsUseCase(
             RemoteConfigDefaults.MAX_WEEKLY_CHECKLISTS_FREE
         ).toInt()
 
-        val maxRecurringRemindersFree = remoteConfigProvider.getLong(
-            RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE,
-            RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE
-        ).toInt()
+        val maxRecurringRemindersFree = remoteConfigProvider.freeReminderLimit()
 
         val maxAttachmentsPerItemFree = remoteConfigProvider.getLong(
             RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE,

@@ -84,6 +84,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -140,8 +141,9 @@ fun ReminderSheetContent(
             )
         }
     }
-    if (state.isLocked) {
+    if (state.lockedAtLimit != null) {
         LockedReminderContent(
+            freeLimit = state.lockedAtLimit,
             onUpgradeClick = callbacks.onUpgradeClick,
             // A date that already rang and a series that ran out do not lift the free limit, but what
             // is stored must stay removable.
@@ -216,6 +218,7 @@ fun ReminderSheetContent(
 
 @Composable
 private fun LockedReminderContent(
+    freeLimit: Int,
     onUpgradeClick: () -> Unit,
     hasReminder: Boolean,
     hasRepeat: Boolean,
@@ -246,7 +249,7 @@ private fun LockedReminderContent(
         )
         Spacer(modifier = Modifier.height(AppDimens.SpacingSm))
         Text(
-            text = stringResource(Res.string.reminder_paywall_locked_message),
+            text = pluralStringResource(Res.plurals.reminder_paywall_locked_message, freeLimit, freeLimit),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

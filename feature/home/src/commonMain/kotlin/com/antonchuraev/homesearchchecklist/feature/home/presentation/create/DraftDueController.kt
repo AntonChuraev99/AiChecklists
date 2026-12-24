@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.DuePresetId
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -49,7 +50,7 @@ import org.jetbrains.compose.resources.StringResource
  *   object rather than a premium flag on purpose: the free ceiling is a Remote Config value, and a
  *   caller that only receives `isPremium` has no choice but to hardcode the number beside it.
  *   Null (limits not loaded yet, or the read failed) means the gate opens UNLOCKED.
- * @param countActiveReminders how many recurring reminders are already armed. Suspend and fallible;
+ * @param countActiveReminders how many reminders are already armed. Suspend and fallible;
  *   a failure opens the sheet UNLOCKED rather than locking paid behaviour behind a read error.
  * @param onUpgradeClick the locked banner's CTA. Navigation belongs to the host's navigator.
  * @param onMessage user-visible failure text. A [StringResource], never a literal — the host resolves
@@ -265,32 +266,26 @@ class DraftDueController(
     private fun openRepeatSheet() {
         scope.launch {
             val staged = draft.value.repeat
-            val atLimit = runCatching {
+            val lockedAtLimit = runCatching {
                 // The ceiling comes from Remote Config through `UserLimits`, never from a constant
-                // here. A local number is the drift this project has already paid for: the served
-                // value is an order of magnitude looser than the `1` a hand-written gate would
-                // guess, so a hardcoded copy silently makes a NEW surface the strictest one in the
-                // app. `canCreateRecurringReminder` is the same helper the detail screen and the
-                // create screen already call — one rule, three call sites, no fourth spelling.
-                //
-                // Null limits (not loaded yet) fall through to `true` = allowed, matching those
-                // call sites: never lock paid-for behaviour on a value that has not arrived.
+                // here: a local number drifts from the served one. `canAddReminder` is the gate every
+                // other screen calls.
                 val current = limits()
-                val allowed = current?.canCreateRecurringReminder(countActiveReminders()) ?: true
-                staged == null && !allowed
+                current?.maxRecurringReminders
+                    ?.takeUnless { staged != null || current.canAddReminder(countActiveReminders()) }
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 // Open UNLOCKED rather than lock paid behaviour behind a read error — and say why the
                 // gate could not be evaluated, because a wrongly-locked sheet is otherwise silent.
                 logger.error(tag, "repeat gate: countActiveReminders failed: ${e.message}", e)
-                false
+                null
             }
             _state.update {
                 it.copy(
                     sheet = DraftDueSheetUi(
                         tab = ReminderTab.REPEAT,
-                        locked = atLimit,
-                        repeatConfig = if (atLimit) null else staged ?: PendingRepeatConfig(),
+                        lockedAtLimit = lockedAtLimit,
+                        repeatConfig = if (lockedAtLimit != null) null else staged ?: PendingRepeatConfig(),
                     ),
                 )
             }

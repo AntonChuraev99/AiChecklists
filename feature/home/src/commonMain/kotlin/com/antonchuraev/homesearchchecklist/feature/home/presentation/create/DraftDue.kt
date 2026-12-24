@@ -44,16 +44,19 @@ data class DraftDueUiState(
 data class DraftDueSheetUi(
     val tab: ReminderTab = ReminderTab.ONCE,
     /**
-     * Free-tier gate: renders the locked upgrade banner instead of the tab content.
+     * Free-tier gate: the limit the user reached, named in the locked upgrade banner that replaces the
+     * tab content. Null = not locked.
      *
      * Evaluated when the REPEAT tab is opened, exactly where `ChecklistDetailViewModel` evaluates it
      * for the same chip — the rail, its presets and expanding the grid never reach a paywall, because
      * a due date is free and only the recurring NOTIFICATION is not.
      */
-    val locked: Boolean = false,
+    val lockedAtLimit: Int? = null,
     val repeatConfig: PendingRepeatConfig? = null,
     val endConditionPickerOpen: Boolean = false,
-)
+) {
+    val locked: Boolean get() = lockedAtLimit != null
+}
 
 /**
  * Non-null while the custom date+time picker is up.

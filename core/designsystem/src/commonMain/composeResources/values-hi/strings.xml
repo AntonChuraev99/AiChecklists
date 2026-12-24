@@ -1192,7 +1192,10 @@
     <string name="weekly_paywall_locked_message">फ्री यूज़र 1 साप्ताहिक चेकलिस्ट रख सकते हैं। असीमित साप्ताहिक चेकलिस्ट के लिए प्रीमियम में अपग्रेड करें।</string>
     <string name="weekly_overdue_section_title">बकाया</string>
     <string name="reminder_paywall_locked_title">प्रीमियम फ़ीचर</string>
-    <string name="reminder_paywall_locked_message">फ्री यूज़र 10 एक्टिव रिमाइंडर रख सकते हैं। चेकलिस्ट और आइटम पर असीमित रिमाइंडर के लिए प्रीमियम में अपग्रेड करें।</string>
+    <plurals name="reminder_paywall_locked_message">
+        <item quantity="one">फ्री यूज़र %1$d एक्टिव रिमाइंडर रख सकते हैं। चेकलिस्ट और आइटम पर असीमित रिमाइंडर के लिए प्रीमियम में अपग्रेड करें।</item>
+        <item quantity="other">फ्री यूज़र %1$d एक्टिव रिमाइंडर रख सकते हैं। चेकलिस्ट और आइटम पर असीमित रिमाइंडर के लिए प्रीमियम में अपग्रेड करें।</item>
+    </plurals>
     <string name="reminder_paywall_locked_cta">Pro बनें</string>
 
     <!-- Today Screen -->

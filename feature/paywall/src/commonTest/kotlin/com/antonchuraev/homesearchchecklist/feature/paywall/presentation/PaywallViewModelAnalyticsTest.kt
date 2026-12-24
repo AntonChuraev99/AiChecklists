@@ -158,6 +158,7 @@ class PaywallViewModelAnalyticsTest {
         purchaseDelayMs: Long = 0L,
         // Raw `paywall_config` RC value. "" = the shipped client default (RC absent / fetch failed).
         paywallConfigJson: String = "",
+        rcLongs: Map<String, Long> = emptyMap(),
         // Id RevenueCat reports back on the DELIVERED offering — deliberately settable apart from
         // the configured one, so a test can tell "what we asked for" from "what we got".
         deliveredOfferingId: String = "default",
@@ -185,6 +186,7 @@ class PaywallViewModelAnalyticsTest {
         val userRepo = FakeUserDataRepository()
         val remoteConfig = FakeRemoteConfigProvider(
             strings = mapOf(RemoteConfigKeys.PAYWALL_CONFIG to paywallConfigJson),
+            longs = rcLongs,
         )
         val paywallConfigUseCase = GetPaywallConfigUseCase(remoteConfig)
         val getOfferings = GetOfferingsUseCase(paywallRepo, paywallConfigUseCase)
@@ -240,6 +242,19 @@ class PaywallViewModelAnalyticsTest {
 
     private fun loadedOffering(): Result<PaywallOffering?> =
         Result.success(PaywallOffering(id = "default", products = listOf(monthlyTrialProduct)))
+
+    /** Two served values, so that a number written in the code cannot pass. */
+    @Test
+    fun compareTableNamesTheServedFreeReminderLimit() = testScope.runTest {
+        for (limit in listOf(5, 7)) {
+            val vm = createHarness(
+                products = listOf(monthlyTrialProduct),
+                rcLongs = mapOf(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE to limit.toLong()),
+            ).vm
+
+            assertEquals(limit, buildPaywallUiState(vm.screenState.value, savingsLabel = null).freeReminderLimit)
+        }
+    }
 
     // ── Funnel entry: paywall_shown must cover EVERY paywall host ─────────────
 
@@ -942,12 +957,13 @@ class PaywallViewModelAnalyticsTest {
         // Only the keys a test pins; everything else falls back to the client default, which is
         // what a real install sees before/without a successful fetch.
         private val strings: Map<String, String> = emptyMap(),
+        private val longs: Map<String, Long> = emptyMap(),
     ) : RemoteConfigProvider {
         override suspend fun fetchAndActivate(): Boolean = true
         override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
         override fun getString(key: String, defaultValue: String): String =
             strings[key] ?: defaultValue
-        override fun getLong(key: String, defaultValue: Long): Long = defaultValue
+        override fun getLong(key: String, defaultValue: Long): Long = longs[key] ?: defaultValue
     }
 
     private class FakeAppNavigator : AppNavigator {

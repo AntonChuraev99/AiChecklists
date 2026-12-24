@@ -11,6 +11,10 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.RoomChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.test.AfterTest
@@ -19,8 +23,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The free limit through real SQL. Deleting a list only flags its row until a sync removes it, and
- * without an account that never happens, so its reminders must stop counting at once.
+ * The free limits through real SQL. Deleting a list only flags its row until a sync removes it, and
+ * without an account that never happens, so it must stop counting at once.
  */
 class DeletedListReminderLimitTest {
 
@@ -73,6 +77,36 @@ class DeletedListReminderLimitTest {
 
         assertEquals(1, repository.countActiveReminders())
     }
+
+    @Test
+    fun countActiveRepeatSchedules_leavesOutADeletedList() = runTest {
+        repeatDaily(addList("Kept"))
+        val deleted = addList("Deleted")
+        repeatDaily(deleted)
+        assertEquals(2, repository.countActiveRepeatSchedules(), "both lists are alive")
+
+        delete(deleted)
+
+        assertEquals(1, repository.countActiveRepeatSchedules())
+    }
+
+    @Test
+    fun weeklyChecklistCount_leavesOutADeletedList() = runTest {
+        addWeekly("Kept")
+        val deleted = addWeekly("Deleted")
+        assertEquals(2 to 2, repository.getWeeklyChecklistCount() to repository.weeklyChecklistCount.first(), "both lists are alive")
+
+        delete(deleted)
+
+        assertEquals(1, repository.getWeeklyChecklistCount(), "one-off read")
+        assertEquals(1, repository.weeklyChecklistCount.first(), "the flow the free limit reads")
+    }
+
+    private suspend fun addWeekly(name: String): Long =
+        repository.addChecklist(Checklist(id = 0L, name = name, items = emptyList(), viewMode = ChecklistViewMode.Weekly))
+
+    private suspend fun repeatDaily(checklistId: Long) =
+        repository.setRepeatSchedule(checklistId, ReminderRepeatRule(type = RepeatType.DAILY), 540, FAR_AHEAD)
 
     private suspend fun addList(name: String, vararg tasks: String): Long =
         repository.addChecklist(Checklist(id = 0L, name = name, items = tasks.map { ChecklistItem(text = it, checked = false) }))
