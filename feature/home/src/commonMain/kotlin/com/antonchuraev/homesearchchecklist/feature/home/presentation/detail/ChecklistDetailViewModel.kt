@@ -2330,8 +2330,8 @@ class ChecklistDetailViewModel(
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             val limits = awaitUserLimits()
             // A running repeat counts too: it must stay editable at the limit. A series that ran out does
-            // not. A new one-off date from this sheet is gated in [saveReminder].
-            val currentChecklistHasReminder = state.checklist.reminderAt != null ||
+            // not, nor does a date that passed. A new one-off date from this sheet is gated in [saveReminder].
+            val currentChecklistHasReminder = state.checklist.hasDateAhead() ||
                 (state.checklist.repeatRule != null && state.checklist.repeatNextAt != null)
 
             // Determine default tab: if repeat is active and no one-shot reminder, open on REPEAT tab
@@ -2423,6 +2423,9 @@ class ChecklistDetailViewModel(
         }
     }
 
+    /** The same rule as the limit's count: a date that passed (the phone was off) stays stored, holds no place. */
+    private fun Checklist.hasDateAhead(): Boolean = reminderAt?.let { it > currentTimeMillis() } == true
+
     /** Whether the free limit has a place for one more reminder. A count that was not read locks nobody out. */
     private suspend fun canAddReminder(limits: UserLimits?): Boolean = runCatching {
         limits.canAddReminder(repository.countRemindersUnderFreeLimit())
@@ -2501,9 +2504,7 @@ class ChecklistDetailViewModel(
 
             // Only a new date takes a place under the free limit; moving an existing one is free. The
             // sheet can be unlocked at the limit for a list that has only a repeat.
-            if (state.checklist.reminderAt == null &&
-                !canAddReminder(awaitUserLimits())
-            ) {
+            if (!state.checklist.hasDateAhead() && !canAddReminder(awaitUserLimits())) {
                 openPaywallAtReminderLimit()
                 return@launch
             }

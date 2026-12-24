@@ -296,6 +296,31 @@ class ChecklistDetailReminderGateTest {
         assertNull(navigator.lastPaywallSource)
     }
 
+    /** A date that rang while the phone was off stays stored but holds no place, so a new one needs a place. */
+    @Test
+    fun pastOneOffDate_freeUserAtLimit_opensLockedSheet() = runTest {
+        repository.activeRemindersCount = 5
+        repository.storedChecklist = checklistNoReminder.copy(reminderAt = System.currentTimeMillis() - 3_600_000L)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+
+        assertTrue(contentState(vm).reminderSheetLocked)
+    }
+
+    /** The sheet can be open already when the stored date passes, so the save asks for itself. */
+    @Test
+    fun pastOneOffDate_freeUserAtLimit_isNotMovedAhead_andOpensPaywall() = runTest {
+        repository.activeRemindersCount = 5
+        repository.storedChecklist = checklistNoReminder.copy(reminderAt = System.currentTimeMillis() - 3_600_000L)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderPresetSelected(System.currentTimeMillis() + 7_200_000L))
+
+        assertNull(repository.savedReminderAt)
+        assertEquals(AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL, navigator.lastPaywallSource)
+    }
+
     // ── One limit for dates and repeats ──
 
     /** The list has a date, so its sheet opens; the places are taken by reminders of tasks, not by repeats. */
