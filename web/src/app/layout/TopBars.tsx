@@ -45,13 +45,12 @@ export function AppTopBar() {
           aria-pressed={shell.chatOpen}
           aria-keyshortcuts="A"
           className={cx(
-            'flex h-10 cursor-pointer items-center gap-2 rounded-button px-3 text-label-large whitespace-nowrap transition-[background-color,filter] duration-(--dur-fast)',
+            'flex h-10 cursor-pointer items-center gap-2 rounded-button px-3 text-label-large whitespace-nowrap medium:px-4 transition-[background-color,filter] duration-(--dur-fast)',
             shell.chatOpen ? 'bg-primary-container text-on-surface hover:brightness-97' : 'bg-primary text-on-primary hover:brightness-110',
           )}
         >
           <ChatIcon size={20} className={shell.chatOpen ? 'text-primary' : undefined} />
           <span className="hidden medium:inline">{t.nav_chat_fab_content_description()}</span>
-          <Kbd plain className="hidden expanded:inline">{KEY_HINT.ask}</Kbd>
         </button>
       </div>
     </header>
