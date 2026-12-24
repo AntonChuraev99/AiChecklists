@@ -1,10 +1,11 @@
-import { Outlet, useNavigate, useSearch } from '@tanstack/react-router';
+import { Outlet, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useSession, valueOf } from '../data/hooks';
 import { UpgradeDialog } from '../features/upgrade/UpgradeDialog';
 import { CreateDialog } from '../overlays/CreateDialog';
 import { useT } from '../providers/LocaleProvider';
 import { useStore } from '../providers/StoreProvider';
+import { screenOf } from '../routing/screenViews';
 import { readPendingTgLink, tgLinkStep, writePendingTgLink } from '../routing/telegramLink';
 import { useToast } from '../ui/Toast';
 
@@ -57,6 +58,23 @@ function TelegramLinkClaimer({ fromUrl }: { fromUrl: string | undefined }) {
   return null;
 }
 
+/** One `screen_view` per screen change; a task panel, a dialog or a query change is not one. */
+function ScreenViewTracker() {
+  const store = useStore();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const reported = useRef<string | null>(null);
+
+  useEffect(() => {
+    const screen = screenOf(pathname);
+    // The ref outlives StrictMode's double effect. A path that is no screen keeps the last one.
+    if (!screen || screen.key === reported.current) return;
+    reported.current = screen.key;
+    store.screenView(screen.name);
+  }, [pathname, store]);
+
+  return null;
+}
+
 export function RootLayout() {
   const { create, upgrade, tg_link } = useSearch({ strict: false });
   return (
@@ -65,6 +83,7 @@ export function RootLayout() {
       <CreateDialog source={create ?? null} />
       <UpgradeDialog source={upgrade ?? null} />
       <TelegramLinkClaimer fromUrl={tg_link} />
+      <ScreenViewTracker />
     </>
   );
 }

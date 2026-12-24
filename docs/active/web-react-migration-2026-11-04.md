@@ -488,3 +488,16 @@ Open inputs from 3.1b:
   `0e131bf6`. 3.2a/b started with core-expert.
 - 2026-11-18 — owner paused the run: both agents stopped (3.2 had written nothing yet); the web
   scaffold committed as a WIP checkpoint; resume point in "Next session — resume here".
+- 2026-12-24 — react-ui-expert: RU and HI strings for the web app (`2a45f558`), with a key and
+  placeholder parity test. The gallery link creates the list right away (owner left it to us, §1).
+- 2026-12-24 — icons redrawn (`3087ed13`): one set, no sparkles or gradients; white labels fixed
+  (`theme-reset.css` drops Tailwind's `white`). Spec and three layout variants by design-expert:
+  `docs/designs/web-react-2026-11-04/REFRESH_2026-12-24.md`; the layout waits for the owner's choice.
+- 2026-12-24 — **release blocker found:** the React app sends no `screen_view`, no
+  `checklist_created` and no gallery funnel (`utm_*`), and a gallery link drops the item notes the
+  wasm app kept. core-expert started on it. The owner has not approved the rollout yet.
+- 2026-12-24 — core-expert: `screen_view`, `checklist_created` and the gallery funnel through the
+  shared `handleGalleryDeepLink`; the main agent fixed the limit check on a cold start and the late
+  redirect. Checked on the real store: both funnel outcomes and the item notes. Still missing events:
+  [`2026-12-24-web-react-missing-analytics-events`](../backlog/2026-12-24-web-react-missing-analytics-events.md);
+  the AI and upgrade funnels there block the rollout.

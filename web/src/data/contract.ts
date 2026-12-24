@@ -650,8 +650,16 @@ export interface GistiStore {
   // Templates and Create with AI
   /** Bundled catalogue. backed by: TemplatesRepositoryImpl */
   getTemplates(): Promise<Result<{ categories: TemplateCategoryDto[]; templates: TemplateDto[] }>>;
-  /** Template preview and `?use=1`. backed by: CreateChecklistFromGalleryTemplateUseCase */
+  /** "Use Template" on the preview (the bundled catalogue). backed by: CreateChecklistFromTemplateUseCase */
   useTemplate(templateId: string): Promise<Result<ChecklistId, LimitReason | { ok: false; reason: 'template_not_found' }>>;
+  /**
+   * One arrival from the SEO gallery link (`?use=1`): the gallery funnel + the list with its item
+   * notes from `gallery_templates/{slug}`. Call once per arrival. backed by: handleGalleryDeepLink
+   */
+  openGalleryTemplate(
+    slug: string,
+    utm: Readonly<Partial<Record<string, string>>>,
+  ): Promise<Result<ChecklistId, LimitReason | { ok: false; reason: 'template_not_found' }>>;
   /** Six-source Create with AI; `onProgress` drives the aria-live status. backed by: AnalyzeRepository + GeminiAiAnalyzer CF */
   createWithAi(
     input: CreateInput,
@@ -700,4 +708,10 @@ export interface GistiStore {
   subscribeSettings(onValue: (settings: SettingsDto) => void, onError: OnError): Unsubscribe;
   /** backed by: the same repositories' setters (writes propagate failure, see InboxDisplayPrefsRepository) */
   updateSettings(patch: Partial<SettingsDto>): Promise<Result>;
+
+  // Analytics of the UI (events of commands are sent by the store itself)
+  /** The UI moved to another screen; `name` as in the app's AnalyticsScreens. backed by: AnalyticsTracker.screenView */
+  screenView(name: string): void;
+  /** The chat panel became visible, once per opening. backed by: ChatSessionController.chatOpened */
+  chatOpened(): void;
 }

@@ -1,12 +1,14 @@
 // Templates (DESIGN_SPEC §6.8b): search, category chips and a card grid; /templates/$slug is the
 // preview with "Use Template". `?use=1` (the SEO gallery / legacy deep link) creates the list once
-// on arrival, then drops the flag from the URL so Back or a reload does not create a second copy.
+// on arrival through the gallery funnel, then drops the flag (and the utm params) from the URL so
+// Back or a reload does not create a second copy.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LimitReason, StoreError, TemplateCategoryDto, TemplateDto } from '../../../data/contract';
 import { PageLayout } from '../../layout/PageLayout';
 import { useT } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
+import { pickUtm } from '../../routing/legacyDeepLink';
 import { useOverlays } from '../../routing/overlays';
 import { cx } from '../../ui/cx';
 import { ChevronRightIcon, CreateIcon, SearchIcon, TemplatesIcon } from '../../ui/icons';
@@ -165,15 +167,25 @@ export function TemplatePage() {
   const [catalog, retry] = useCatalog();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);
+  const [notFound, setNotFound] = useState(false);
   const autoUsed = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const template = catalog.status === 'ready' ? catalog.value.templates.find((tpl) => tpl.id === slug) : undefined;
 
-  const use = async () => {
-    if (!template) return;
+  const open = async (create: () => ReturnType<typeof store.useTemplate>) => {
     setBusy(true);
     setProblem(null);
-    const result = await store.useTemplate(template.id);
+    setNotFound(false);
+    const result = await create();
+    // The user left while the list was being created: it is in the sidebar, do not pull them back.
+    if (!mounted.current) return;
     setBusy(false);
     if (result.ok) {
       void navigate({ to: '/p/$id', params: { id: String(result.value) } });
@@ -182,6 +194,7 @@ export function TemplatePage() {
     if (result.reason === 'error') {
       setProblem(<InlineNotice tone="error" title={errorMessage(t, result.error, t.error_create_checklist_failed())} />);
     } else if (result.reason === 'template_not_found') {
+      setNotFound(true);
       setProblem(<InlineNotice tone="error" title={t.web_template_not_found()} />);
     } else {
       setProblem(<LimitNotice limit={result as LimitReason} />);
@@ -189,13 +202,15 @@ export function TemplatePage() {
   };
 
   // ?use=1: once per arrival (StrictMode-safe), then drop the flag so a reload does not repeat it.
+  // It does not wait for the bundled catalogue: an unknown slug is an arrival too.
   useEffect(() => {
-    if (!search.use || !template || autoUsed.current) return;
+    if (!search.use || autoUsed.current) return;
     autoUsed.current = true;
+    const utm = pickUtm(search);
     void navigate({ to: '/templates/$slug', params: { slug }, search: {}, replace: true });
-    void use();
+    void open(() => store.openGalleryTemplate(slug, utm));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search.use, template, slug]);
+  }, [search.use, slug]);
 
   return (
     <PageLayout>
@@ -215,6 +230,8 @@ export function TemplatePage() {
           }
         />
       )}
+      {/* A gallery arrival can fail where there is no preview to show it under; "not found" is said below. */}
+      {!template && !(notFound && catalog.status === 'ready') && problem}
       {catalog.status === 'ready' && !template && (
         <EmptyState icon={<TemplatesIcon size={40} />} title={t.web_template_not_found()}>
           <Button variant="secondary" onClick={() => void navigate({ to: '/templates' })}>
@@ -232,7 +249,7 @@ export function TemplatePage() {
             </div>
           </header>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void use()}>
+            <Button variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => template && void open(() => store.useTemplate(template.id))}>
               {busy && <Spinner />}
               {busy ? t.template_preview_creating() : t.template_preview_create_button(template.items.length)}
             </Button>

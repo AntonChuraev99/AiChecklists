@@ -5,6 +5,7 @@
 import { Outlet, useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConnectivity, useSettings, valueOf } from '../data/hooks';
+import { useStore } from '../providers/StoreProvider';
 import { interpretKey, isTextField, type ShortcutAction } from '../keyboard/shortcuts';
 import { ShortcutsDialog } from '../keyboard/ShortcutsDialog';
 import { CommandPalette } from '../features/palette/CommandPalette';
@@ -80,6 +81,14 @@ export function AppShell() {
   );
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const chatDocked = chatOpen && wideEnough;
+
+  // Reported here, not by the panel: the panel stays mounted while closed and remounts on dock ↔ drawer.
+  const store = useStore();
+  const chatWasOpen = useRef(false);
+  useEffect(() => {
+    if (chatOpen && !chatWasOpen.current) store.chatOpened();
+    chatWasOpen.current = chatOpen;
+  }, [chatOpen, store]);
 
   const shell = useMemo<ShellApi>(
     () => ({

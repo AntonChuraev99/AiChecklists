@@ -3,7 +3,13 @@
 package com.antonchuraev.homesearchchecklist.shared
 
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.ChecklistSource
+import com.antonchuraev.homesearchchecklist.core.common.api.CreateFormVariant
+import com.antonchuraev.homesearchchecklist.core.common.api.CreatedListKind
 import com.antonchuraev.homesearchchecklist.core.common.api.WebStagedBytes
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
@@ -19,6 +25,7 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigPr
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeChecklistLimit
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeFillLimit
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
+import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatSurface
@@ -33,6 +40,7 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.Ai
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
@@ -44,6 +52,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
+import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.FillLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
@@ -70,6 +79,7 @@ import com.antonchuraev.homesearchchecklist.shared.facade.errorResultJson
 import com.antonchuraev.homesearchchecklist.shared.facade.failJson
 import com.antonchuraev.homesearchchecklist.shared.facade.limitJson
 import com.antonchuraev.homesearchchecklist.shared.facade.okJson
+import com.antonchuraev.homesearchchecklist.shared.facade.openGalleryArrival
 import com.antonchuraev.homesearchchecklist.shared.facade.parseRepeatRule
 import com.antonchuraev.homesearchchecklist.shared.facade.storeErrorJson
 import com.antonchuraev.homesearchchecklist.shared.facade.workspaceJson
@@ -171,6 +181,7 @@ class GistiWebStore(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val logger: AppLogger = koin.get()
+    private val tracker: AnalyticsTracker = koin.get()
     private val repository: ChecklistRepository = koin.get()
     private val reminders: ReminderCoordinator = koin.get()
     private val session: SessionCoordinator = koin.get()
@@ -185,6 +196,9 @@ class GistiWebStore(
     private val actionCost: AiActionCostProvider = koin.get()
     private val authRepository: GoogleAuthRepository = koin.get()
     private val templatesRepository: TemplatesRepository = koin.get()
+    private val templateCreator: StarterChecklistCreator = koin.get()
+    private val createFromGallery: CreateChecklistFromGalleryTemplateUseCase = koin.get()
+    private val pendingGalleryDeepLink: PendingGalleryDeepLink = koin.get()
     private val analyze: AnalyzeRepository = koin.get()
     private val updates: UpdateFeedRepository = koin.get()
     private val themeRepository: ThemeRepository = koin.get()
@@ -199,7 +213,6 @@ class GistiWebStore(
     private val chat: ChatSessionController = koin.get { parametersOf(scope) }
     private val chatRatings = MutableStateFlow<Map<String, ChatRating>>(emptyMap())
     private var pendingRefusal: CompletableDeferred<Unit>? = null
-    private var chatOpened = false
 
     private val writeLock = Mutex()
     private val undoActions = HashMap<String, suspend () -> Unit>()
@@ -390,6 +403,15 @@ class GistiWebStore(
         }
         val id = repository.addChecklist(
             Checklist(name = name.trim(), items = emptyList(), separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED),
+        )
+        // The same event as the app's "New project" form (CreateChecklistViewModel.createProject).
+        trackChecklistCreated(
+            source = ChecklistSource.MANUAL,
+            itemCount = 0,
+            extra = mapOf(
+                AnalyticsParams.FORM_VARIANT to CreateFormVariant.V2.wire,
+                AnalyticsParams.LIST_KIND to CreatedListKind.STANDARD.wire,
+            ),
         )
         okJson(JsonPrimitive(id))
     }
@@ -634,14 +656,39 @@ class GistiWebStore(
     fun useTemplate(templateId: String): Promise<String> = mutation {
         val template = templatesRepository.getTemplateById(templateId) ?: return@mutation failJson("template_not_found")
         if (checklistGate.isFreeCeilingReached(isPremium())) return@mutation limitJson("free_checklist_limit", checklistGate.freeLimit())
-        val id = repository.addChecklist(
-            Checklist(
-                name = template.name,
-                items = template.items.map { ChecklistItem(text = it, checked = false) },
-                separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED,
-            ),
-        )
+        // The app's "Use": the same list, `checklist_created` and `template_used`.
+        val id = templateCreator.createFromTemplate(template.id) ?: return@mutation failJson("template_not_found")
         okJson(JsonPrimitive(id))
+    }
+
+    /**
+     * Arrival from the SEO gallery link: the shared funnel and create-as-is from
+     * `gallery_templates/{slug}` (item notes included). [utmJson]: a JSON object of `utm_*`.
+     * Not under [writeLock]: it waits on the network and only writes a list of its own.
+     */
+    fun openGalleryTemplate(slug: String, utmJson: String): Promise<String> = command {
+        openGalleryArrival(
+            slug = slug,
+            utmJson = utmJson,
+            pending = pendingGalleryDeepLink,
+            analytics = tracker,
+            logger = logger,
+            isCeilingReached = { checklistGate.isFreeCeilingReached(isPremium()) },
+            freeLimit = { checklistGate.freeLimit() },
+            create = { createFromGallery(it) },
+        )
+    }
+
+    // ─── Analytics of the web UI ──────────────────────────────────────────────────────────────
+
+    /** The UI moved to another screen; [name] as in the app's `AnalyticsScreens`. */
+    fun screenView(name: String) {
+        tracker.screenView(name)
+    }
+
+    /** The chat became visible (`screen_view: chat` + `ai_chat_opened`); call once per opening. */
+    fun chatOpened() {
+        chat.chatOpened(source = "web")
     }
 
     /**
@@ -700,6 +747,11 @@ class GistiWebStore(
         } else {
             val name = result.suggestedName?.takeIf { it.isNotBlank() } ?: ports.strings.text("default_checklist_name", emptyArray())
             val created = analyze.createChecklistFromResult(name, result).getOrThrow()
+            trackChecklistCreated(
+                source = ChecklistSource.AI,
+                itemCount = result.suggestedItems.size,
+                extra = mapOf("has_folders" to result.hasFolders),
+            )
             okJson(JsonPrimitive(created.id))
         }
     }
@@ -736,13 +788,8 @@ class GistiWebStore(
 
     // ─── AI chat ──────────────────────────────────────────────────────────────────────────────
 
-    fun subscribeChat(onNext: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
-        if (!chatOpened) {
-            chatOpened = true
-            chat.chatOpened(source = "web")
-        }
-        return stream(combine(chat.state, chatRatings) { state, ratings -> chatThreadJson(state, ratings) }, onNext, onError)
-    }
+    fun subscribeChat(onNext: (String) -> Unit, onError: (String) -> Unit): () -> Unit =
+        stream(combine(chat.state, chatRatings) { state, ratings -> chatThreadJson(state, ratings) }, onNext, onError)
 
     /**
      * Sends a turn. Resolves once the turn is TAKEN: `sent` / `sent_attachments_only`, or `refused`
@@ -958,7 +1005,18 @@ class GistiWebStore(
     }
 
 
-    private fun isPremium(): Boolean = session.session.value.isPremium
+    /**
+     * The stored user first: `session` is a cold-started share that still holds its initial Free value
+     * right after boot, and a gallery link asks for the limit exactly then.
+     */
+    private suspend fun isPremium(): Boolean = userData.getUserData().isPremium || session.session.value.isPremium
+
+    private fun trackChecklistCreated(source: ChecklistSource, itemCount: Int, extra: Map<String, Any>) {
+        tracker.event(
+            AnalyticsEvents.Checklist.CREATED,
+            mapOf<String, Any>(AnalyticsParams.SOURCE to source.wire, AnalyticsParams.ITEM_COUNT to itemCount) + extra,
+        )
+    }
 
     private fun maxItemsPerChecklist(): Int =
         remoteConfigProvider.getLong(RemoteConfigKeys.MAX_CHECKLIST_ITEMS, RemoteConfigDefaults.MAX_CHECKLIST_ITEMS).toInt()

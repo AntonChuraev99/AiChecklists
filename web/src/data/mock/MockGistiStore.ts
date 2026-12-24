@@ -189,6 +189,9 @@ export class MockGistiStore implements GistiStore {
   private readonly chatFailure: MockStoreOptions['chatFailure'];
   /** Count of `refreshPlan` calls — tests assert the dialog's visibility refresh. */
   refreshPlanCalls = 0;
+  /** What the UI reported to analytics, for tests and e2e (`window.__gistiMock`). */
+  readonly screenViews: string[] = [];
+  chatOpenCount = 0;
 
   constructor(options: MockStoreOptions = {}) {
     this.now = options.now ?? (() => DEFAULT_MOCK_NOW);
@@ -864,6 +867,20 @@ export class MockGistiStore implements GistiStore {
       await this.addTask({ checklistId: created.value, fillId: fill.id, text });
     }
     return created;
+  }
+
+  openGalleryTemplate(
+    slug: string,
+  ): Promise<Result<ChecklistId, LimitReason | { ok: false; reason: 'template_not_found' }>> {
+    return this.useTemplate(slug);
+  }
+
+  screenView(name: string): void {
+    this.screenViews.push(name);
+  }
+
+  chatOpened(): void {
+    this.chatOpenCount += 1;
   }
 
   async createWithAi(

@@ -416,6 +416,14 @@ export class KotlinGistiStore implements GistiStore {
     return this.call(this.kotlin.useTemplate(templateId));
   }
 
+  openGalleryTemplate(
+    slug: string,
+    utm: Readonly<Partial<Record<string, string>>>,
+  ): Promise<Result<ChecklistId, LimitReason | { ok: false; reason: 'template_not_found' }>> {
+    // The link is a cold load: the user and the plan are known only after boot.
+    return this.call(this.ready.then(() => this.kotlin.openGalleryTemplate(slug, JSON.stringify(utm))));
+  }
+
   async createWithAi(
     input: CreateInput,
     destination: CreateDestination,
@@ -524,5 +532,15 @@ export class KotlinGistiStore implements GistiStore {
 
   updateSettings(patch: Partial<SettingsDto>): Promise<Result> {
     return this.call(this.kotlin.updateSettings(JSON.stringify(patch)));
+  }
+
+  // ── analytics ──────────────────────────────────────────────────────────────────────────────
+
+  screenView(name: string): void {
+    this.kotlin.screenView(name);
+  }
+
+  chatOpened(): void {
+    this.kotlin.chatOpened();
   }
 }
