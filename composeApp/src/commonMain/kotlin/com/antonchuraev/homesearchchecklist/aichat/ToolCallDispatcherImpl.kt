@@ -32,6 +32,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
@@ -416,7 +417,7 @@ class ToolCallDispatcherImpl(
     private suspend fun freeReminderCeilingReached(item: ChecklistFillItem, nowMillis: Long): Boolean {
         if (userDataRepository.getUserData().isPremium) return false
         if (item.isReminderActive(nowMillis)) return false
-        return checklistRepository.countActiveReminders() >= remoteConfigProvider.freeReminderLimit()
+        return checklistRepository.countRemindersUnderFreeLimit() >= remoteConfigProvider.freeReminderLimit()
     }
 
     private suspend fun handleSetItemReminder(toolCall: ToolCall.SetItemReminder): DispatchOutcome {

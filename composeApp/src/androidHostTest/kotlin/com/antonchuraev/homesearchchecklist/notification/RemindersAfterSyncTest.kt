@@ -93,6 +93,7 @@ class RemindersAfterSyncTest {
             "observeChecklistById" -> listWrites.map { lists[args[0]] }
             "getById" -> active.find { it.id == args[0] }.also { afterListRead.run() }
             "getAllActive" -> active
+            "getDeletedIds" -> lists.values.filter { it.isDeleted }.map { it.id }
             "getActiveReminders" -> active.filter { (it.reminderAt ?: 0L) > args[0] as Long }.map { ChecklistReminderInfo(it.id, it.name, it.reminderAt!!) }
             "getActiveRepeatSchedules" -> active.repeats { it > args[0] as Long }
             "getPastDueRepeatSchedules" -> active.repeats { it <= args[0] as Long }
@@ -110,7 +111,9 @@ class RemindersAfterSyncTest {
             "observeFillsByChecklistId" -> rowWrites.map { rows.values.filter { it.checklistId == args[0] } }
             "getById" -> rows[args[0]]
             "getAllDefaultFills" -> rows.values.filter { it.isDefault }.also { afterFillsRead.run() }
+            "getAllLiveFills" -> rows.values.filterNot { it.isDeleted }.also { afterFillsRead.run() }
             "getDefaultFillByChecklistId" -> rows.values.find { it.checklistId == args[0] && it.isDefault }
+            "deleteById" -> { rows.remove(args[0]); rowWrites.value++; Unit }
             "insert" -> (args[0] as ChecklistFillEntity).let { rows[it.id] = it; rowWrites.value++; it.id }
             else -> error("ChecklistFillDao.${method.name}")
         }
@@ -194,6 +197,31 @@ class RemindersAfterSyncTest {
         assertEquals(listOf(3, 4).map { now + it * HOUR }, alarms())
 
         syncList { it.copy(isDeleted = true) }
+        settle()
+        assertEquals(emptyList(), alarms())
+    }
+
+    /** The start sets what is there already; what comes later only [followReminders] can set. */
+    @Test
+    fun tasksOfAnAdditionalFillHaveTheirAlarmsToo() {
+        val passport = task("Passport").withReminderAt(now + 3 * HOUR)
+        syncOtherFill(passport)
+        follow()
+        assertEquals(listOf(now + 3 * HOUR), alarms(), "after the start")
+
+        val tickets = task("Tickets").withRepeatRule(DAILY, 0, now + 4 * HOUR)
+        syncOtherFill(passport.withReminderAt(now + HOUR), tickets)
+        settle()
+        assertEquals(listOf(1, 4).map { now + it * HOUR }, alarms(), "moved and added")
+    }
+
+    @Test
+    fun aDeletedAdditionalFillHasNoAlarms() {
+        syncOtherFill(task("Passport").withReminderAt(now + 3 * HOUR), task("Tickets").withRepeatRule(DAILY, 0, now + 4 * HOUR))
+        follow()
+        assertEquals(listOf(3, 4).map { now + it * HOUR }, alarms())
+
+        runBlocking { repository.deleteFill(checkNotNull(repository.getFillById(OTHER_FILL))) }
         settle()
         assertEquals(emptyList(), alarms())
     }
@@ -378,6 +406,11 @@ class RemindersAfterSyncTest {
         rowWrites.value++
     }
 
+    private fun syncOtherFill(vararg items: ChecklistFillItem) {
+        rows[OTHER_FILL] = ChecklistFillEntity(id = OTHER_FILL, checklistId = LIST, name = "June", coverImagePath = null, items = items.toList(), createdAt = 0L, isDefault = false)
+        rowWrites.value++
+    }
+
     private fun syncList(change: (ChecklistEntity) -> ChecklistEntity) = write(LIST, change)
 
     private fun tick(item: ChecklistFillItem) {
@@ -419,6 +452,7 @@ class RemindersAfterSyncTest {
     private companion object {
         const val LIST = 1L
         const val FILL = 11L
+        const val OTHER_FILL = 12L
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
         const val DAY = 24 * HOUR

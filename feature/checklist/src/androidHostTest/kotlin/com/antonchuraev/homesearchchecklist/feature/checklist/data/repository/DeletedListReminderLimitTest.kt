@@ -10,10 +10,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDatabaseConstructor
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.RoomChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -100,6 +103,95 @@ class DeletedListReminderLimitTest {
 
         assertEquals(1, repository.getWeeklyChecklistCount(), "one-off read")
         assertEquals(1, repository.weeklyChecklistCount.first(), "the flow the free limit reads")
+    }
+
+    // ─── One free limit for every reminder ───
+
+    @Test
+    fun freeLimit_countsTheTasksOfAnAdditionalFill() = runTest {
+        val list = addList("Trip", "passport")
+        remindAboutEveryTask(list)
+        addNamedFill(list, "tickets", "visa")
+
+        assertEquals(3, repository.countRemindersUnderFreeLimit())
+    }
+
+    @Test
+    fun freeLimit_countsRepeatsOfListsWithEverythingElse() = runTest {
+        val both = addList("Date and repeat")
+        repository.setReminder(both, FAR_AHEAD)
+        repeatDaily(both)
+        assertEquals(2, repository.countRemindersUnderFreeLimit(), "a date and a repeat of one list take two places")
+
+        repeatDaily(addList("Repeat only"))
+        remindAboutEveryTask(addList("Tasks", "milk"))
+        assertEquals(4, repository.countRemindersUnderFreeLimit())
+    }
+
+    @Test
+    fun freeLimit_leavesOutDeletedFillsAndLists() = runTest {
+        val list = addList("Trip", "passport")
+        remindAboutEveryTask(list)
+        val removed = addNamedFill(list, "tickets")
+        val flagged = addNamedFill(list, "visa")
+        val deletedList = addList("Deleted")
+        repeatDaily(deletedList)
+        addNamedFill(deletedList, "eggs")
+        assertEquals(5, repository.countRemindersUnderFreeLimit(), "all are alive")
+
+        repository.deleteFill(checkNotNull(repository.getFillById(removed)))
+        flagDeleted(flagged)
+        delete(deletedList)
+
+        assertEquals(1, repository.countRemindersUnderFreeLimit())
+    }
+
+    // ─── What gets an alarm after a reboot ───
+
+    @Test
+    fun itemRemindersForRescheduling_includeAdditionalFills_butNothingDeleted() = runTest {
+        val list = addList("Trip", "passport")
+        remindAboutEveryTask(list)
+        val kept = addNamedFill(list, "tickets")
+        flagDeleted(addNamedFill(list, "visa"))
+        val deletedList = addList("Deleted", "bread")
+        remindAboutEveryTask(deletedList)
+        addNamedFill(deletedList, "eggs")
+        delete(deletedList)
+
+        val default = checkNotNull(repository.getDefaultFillOneShot(list)).id
+        assertEquals(setOf(default, kept), repository.getAllItemRemindersForRescheduling().map { it.fillId }.toSet())
+    }
+
+    @Test
+    fun listRemindersForRescheduling_leaveOutADeletedList() = runTest {
+        val kept = addList("Kept")
+        val deleted = addList("Deleted")
+        for (list in listOf(kept, deleted)) {
+            repository.setReminder(list, FAR_AHEAD)
+            repeatDaily(list)
+        }
+        delete(deleted)
+
+        assertEquals(listOf(kept), repository.getActiveReminders().map { it.id }, "dates")
+        assertEquals(listOf(kept), repository.getActiveRepeatSchedules().map { it.id }, "repeats ahead")
+        assertEquals(listOf(kept), repository.getPastDueRepeatSchedules(FAR_AHEAD).map { it.id }, "passed repeats")
+    }
+
+    /** An additional fill whose tasks all have a reminder ahead. */
+    private suspend fun addNamedFill(checklistId: Long, vararg tasks: String): Long = repository.addFill(
+        ChecklistFill(
+            checklistId = checklistId,
+            name = "June",
+            items = tasks.map { ChecklistFillItem(text = it, checked = false).withReminderAt(FAR_AHEAD) },
+            createdAt = 0L,
+            isDefault = false,
+        ),
+    )
+
+    private suspend fun flagDeleted(fillId: Long) {
+        val fills = db.checklistFillDao()
+        fills.insert(checkNotNull(fills.getById(fillId)).copy(isDeleted = true))
     }
 
     private suspend fun addWeekly(name: String): Long =

@@ -197,7 +197,8 @@ private class FakeChecklistRepository(
     override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) = unsupported("advanceRepeatSchedule")
     override suspend fun clearRepeatSchedule(checklistId: Long) = unsupported("clearRepeatSchedule")
     override suspend fun resetDefaultFillChecks(checklistId: Long) = unsupported("resetDefaultFillChecks")
-    override suspend fun countActiveRepeatSchedules(): Int = unsupported("countActiveRepeatSchedules")
+    var repeatingLists = 0
+    override suspend fun countActiveRepeatSchedules(): Int = repeatingLists
     override suspend fun getActiveRepeatSchedules() = unsupported("getActiveRepeatSchedules")
     override suspend fun getPastDueRepeatSchedules(nowMillis: Long) = unsupported("getPastDueRepeatSchedules")
     override suspend fun getTotalAdditionalFillCount(): Int = unsupported("getTotalAdditionalFillCount")
@@ -740,6 +741,20 @@ class ToolCallDispatcherImplTest {
 
         assertIs<DispatchOutcome.Success>(outcome)
         assertEquals(mapOf("item 1/11/fill_1" to FAR_AHEAD), scheduler.armed)
+    }
+
+    /** Two tasks ring and a whole list repeats: three places. */
+    @Test
+    fun setItemReminder_theRepeatOfAListTakesAPlaceToo() = runTest {
+        for ((limit, refused) in listOf(3L to true, 4L to false)) {
+            val outcome = buildDispatcher(
+                twoActiveRemindersRepo().apply { repeatingLists = 1 },
+                premium = false,
+                remoteConfig = ConfigurableRemoteConfig(maxRemindersFree = limit),
+            ).dispatch(setReminder(FAR_AHEAD))
+
+            assertEquals(refused, outcome == DispatchOutcome.RequiresPremium, "limit $limit, got $outcome")
+        }
     }
 
     /** A new time for a task that already rings takes no extra place. */

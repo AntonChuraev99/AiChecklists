@@ -48,6 +48,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -254,7 +255,7 @@ class InboxViewModel(
         tag = TAG,
         draft = _draft,
         limits = { _userLimits.value },
-        countActiveReminders = { repository.countActiveReminders() },
+        countActiveReminders = { repository.countRemindersUnderFreeLimit() },
         onUpgradeClick = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_DOCK_REPEAT) },
         onMessage = ::emitMessage,
     )
