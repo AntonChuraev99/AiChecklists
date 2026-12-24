@@ -5,9 +5,9 @@ import { KEY_HINT } from '../keyboard/shortcuts';
 import { useT } from '../providers/LocaleProvider';
 import { useOverlays } from '../routing/overlays';
 import { cx } from '../ui/cx';
-import { SearchIcon, SparkleIcon } from '../ui/icons';
+import { ChatIcon, CreditsIcon, SearchIcon } from '../ui/icons';
 import { LogoMark } from '../ui/LogoMark';
-import { Button, IconButton, Kbd, SparkleTile } from '../ui/primitives';
+import { Button, IconButton, Kbd } from '../ui/primitives';
 import { AccountButton } from './AccountButton';
 import { useShell } from './ShellContext';
 
@@ -31,7 +31,7 @@ export function AppTopBar() {
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {session && (
           <span className="hidden items-center gap-1.5 rounded-pill bg-surface-recessed px-3 py-1.5 text-label-medium text-on-surface-variant tabular-nums expanded:inline-flex">
-            <SparkleIcon size={14} className="text-primary" />
+            <CreditsIcon size={16} />
             {t.credits_display(session.aiCredits)}
           </span>
         )}
@@ -44,11 +44,11 @@ export function AppTopBar() {
           aria-pressed={shell.chatOpen}
           aria-keyshortcuts="A"
           className={cx(
-            'flex h-10 cursor-pointer items-center gap-2 rounded-pill pr-3 pl-1.5 text-label-large text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover',
+            'flex h-10 cursor-pointer items-center gap-2 rounded-pill px-3 text-label-large text-on-surface shadow-[inset_0_0_0_1px_var(--outline-variant)] hover:bg-state-hover',
             shell.chatOpen && 'bg-state-selected',
           )}
         >
-          <SparkleTile size={28} round />
+          <ChatIcon size={20} className="text-primary" />
           <span className="hidden medium:inline">{t.nav_chat_fab_content_description()}</span>
           <Kbd className="hidden expanded:inline">{KEY_HINT.ask}</Kbd>
         </button>

@@ -7,6 +7,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { useRef, type ReactNode } from 'react';
 import { useT } from '../providers/LocaleProvider';
 import { cx } from '../ui/cx';
+import { CloseIcon } from '../ui/icons';
 
 export function AppDialog({
   open,
@@ -56,9 +57,7 @@ export function AppDialog({
               aria-label={t.web_dialog_close()}
               className="-m-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-on-surface-variant hover:bg-state-hover pointer-coarse:size-12"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <CloseIcon size={20} />
             </Dialog.Close>
           </div>
           {children}

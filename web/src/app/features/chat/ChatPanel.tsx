@@ -1,4 +1,4 @@
-// AI chat (DESIGN_SPEC §6.9, §7): header (SparkleTile · Gisti · New chat · ✕) → thread with user and
+// AI chat (DESIGN_SPEC §6.9, §7): header (AssistantMark · Gisti · New chat · ✕) → thread with user and
 // assistant bubbles, choice cards with action chips in the bubble, feedback on the latest answer →
 // out-of-credits banner → composer (context chip, attachments, credits, Enter sends). Lives in the
 // shell's right slot: docked ≥ 1024, a drawer on medium, a full-screen sheet on compact.
@@ -12,8 +12,8 @@ import { useLocale } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
 import { useOverlays } from '../../routing/overlays';
 import { cx } from '../../ui/cx';
-import { AlertIcon, BellIcon, CloseIcon, FileIcon, FolderIcon, PaperclipIcon, PlusIcon, SparkleIcon } from '../../ui/icons';
-import { Button, IconButton, InlineNotice, paletteDot, SkeletonPlate, SparkleTile, Spinner } from '../../ui/primitives';
+import { AlertIcon, BellIcon, ChevronRightIcon, CloseIcon, CreditsIcon, FileIcon, FolderIcon, PaperclipIcon, PlusIcon, SendIcon, ThumbDownIcon, ThumbUpIcon } from '../../ui/icons';
+import { AssistantMark, Button, IconButton, InlineNotice, paletteDot, SkeletonPlate, Spinner } from '../../ui/primitives';
 import { SidePanel } from '../../ui/SidePanel';
 import { useToast } from '../../ui/Toast';
 import { errorMessage } from '../../ui/notices';
@@ -142,7 +142,7 @@ export function ChatPanel({ open, docked, onClose }: { open: boolean; docked: bo
 
   const header = (
     <div className="flex items-center gap-2">
-      <SparkleTile size={28} round />
+      <AssistantMark />
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-title-medium text-on-surface">{t.chat_header_title()}</h2>
         <p className="truncate text-body-small text-on-surface-variant">{t.chat_header_subtitle()}</p>
@@ -277,8 +277,8 @@ function Starters({ onPick }: { onPick: (text: string) => void }) {
               onClick={() => onPick(text)}
               className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-body-medium text-on-surface hover:bg-state-hover"
             >
-              <SparkleIcon size={16} className="shrink-0 text-primary" />
-              {text}
+              <span className="min-w-0 flex-1">{text}</span>
+              <ChevronRightIcon size={16} className="shrink-0 text-on-surface-variant" />
             </button>
           </li>
         ))}
@@ -582,7 +582,7 @@ function Feedback({ message }: { message: ChatMessageDto }) {
     if (!result.ok) toast.show({ message: errorMessage(t, result.error, t.chat_generic_error()), tone: 'error' });
     else if (rating === 'up') toast.show({ message: t.chat_thumb_up_thanks() });
   };
-  const thumb = (rating: 'up' | 'down', label: string, path: ReactNode) => (
+  const thumb = (rating: 'up' | 'down', label: string, Icon: typeof ThumbUpIcon) => (
     <button
       type="button"
       aria-label={label}
@@ -594,15 +594,13 @@ function Feedback({ message }: { message: ChatMessageDto }) {
         message.feedback === rating ? 'text-primary' : 'text-on-surface-variant',
       )}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill={message.feedback === rating ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-        {path}
-      </svg>
+      <Icon size={18} filled={message.feedback === rating} />
     </button>
   );
   return (
     <div className="-mb-1 -ml-1.5 flex gap-0.5">
-      {thumb('up', t.chat_message_thumb_up(), <path d="M7 10v11H3V10h4zm0 0 4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7" />)}
-      {thumb('down', t.chat_message_thumb_down(), <path d="M17 14V3h4v11h-4zm0 0-4 8a3 3 0 0 1-3-3v-4H4.5a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.9 3H17" />)}
+      {thumb('up', t.chat_message_thumb_up(), ThumbUpIcon)}
+      {thumb('down', t.chat_message_thumb_down(), ThumbDownIcon)}
     </div>
   );
 }
@@ -779,9 +777,7 @@ function Composer({
           </IconButton>
         ) : (
           <IconButton label={t.chat_send_action()} disabled={disabled} onClick={onSend} className="rounded-pill !bg-primary !text-on-primary hover:brightness-110">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 19V5M5 12l7-7 7 7" />
-            </svg>
+            <SendIcon size={20} />
           </IconButton>
         )}
       </div>
@@ -791,7 +787,7 @@ function Composer({
         </p>
         {credits !== null && (
           <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
-            <SparkleIcon size={12} className="text-primary" />
+            <CreditsIcon size={14} />
             {t.credits_display(credits)}
           </span>
         )}

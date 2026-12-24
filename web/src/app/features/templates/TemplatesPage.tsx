@@ -9,7 +9,7 @@ import { useT } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
 import { useOverlays } from '../../routing/overlays';
 import { cx } from '../../ui/cx';
-import { ChevronRightIcon, SearchIcon, SparkleIcon, TemplatesIcon } from '../../ui/icons';
+import { ChevronRightIcon, CreateIcon, SearchIcon, TemplatesIcon } from '../../ui/icons';
 import { LimitNotice, errorMessage } from '../../ui/notices';
 import { Button, EmptyState, InlineNotice, ListAvatar, SkeletonPlate, Spinner } from '../../ui/primitives';
 import { rank } from '../palette/paletteSearch';
@@ -63,7 +63,7 @@ export function TemplatesPage() {
           <p className="mt-1 text-body-medium text-on-surface-variant">{t.templates_section_title()}</p>
         </div>
         <Button variant="secondary" onClick={() => openCreate('text')}>
-          <SparkleIcon size={18} className="text-primary" />
+          <CreateIcon size={18} />
           {t.templates_create_with_ai()}
         </Button>
       </header>

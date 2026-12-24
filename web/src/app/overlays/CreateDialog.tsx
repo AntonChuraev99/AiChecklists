@@ -12,7 +12,7 @@ import { useLocale } from '../providers/LocaleProvider';
 import { useStore } from '../providers/StoreProvider';
 import { useOverlays } from '../routing/overlays';
 import { cx } from '../ui/cx';
-import { FileIcon, ImageIcon, LinkIcon, MicIcon, TextIcon, TrashIcon } from '../ui/icons';
+import { FileIcon, ImageIcon, LinkIcon, MicIcon, PdfIcon, TextIcon, TrashIcon } from '../ui/icons';
 import { LimitNotice } from '../ui/notices';
 import { Button, InlineNotice, Spinner } from '../ui/primitives';
 import { useToast } from '../ui/Toast';
@@ -54,7 +54,7 @@ function sourceHint(t: Messages, source: CreateSource): string {
 
 const SOURCE_ICON: Record<CreateSource, (p: { size?: number }) => ReactNode> = {
   photo: ImageIcon,
-  pdf: FileIcon,
+  pdf: PdfIcon,
   file: FileIcon,
   link: LinkIcon,
   text: TextIcon,
@@ -323,7 +323,7 @@ function CreateBody({ source, onClose }: { source: CreateSource; onClose: () => 
           >
             {t.cancel()}
           </Button>
-          <Button variant="gradient" disabled={running || preflight !== null} onClick={() => void submit()}>
+          <Button variant="hero" disabled={running || preflight !== null} onClick={() => void submit()}>
             {running && <Spinner />}
             {t.main_empty_cta()}
           </Button>

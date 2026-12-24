@@ -46,7 +46,7 @@ export function GoogleSignInButton({
       type="button"
       aria-busy={busy || undefined}
       className={cx(
-        'inline-flex h-12 cursor-pointer items-center gap-3 rounded-pill border border-[#747775] bg-white px-4 text-[14px] leading-5 font-medium text-[#1F1F1F] transition-[background-color] duration-(--dur-fast) hover:bg-[#F2F2F2] disabled:cursor-default disabled:opacity-(--opacity-disabled)',
+        'inline-flex h-12 cursor-pointer items-center gap-3 rounded-pill border border-[#747775] bg-[#FFFFFF] px-4 text-[14px] leading-5 font-medium text-[#1F1F1F] transition-[background-color] duration-(--dur-fast) hover:bg-[#F2F2F2] disabled:cursor-default disabled:opacity-(--opacity-disabled)',
         'dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#202124]',
         className,
       )}

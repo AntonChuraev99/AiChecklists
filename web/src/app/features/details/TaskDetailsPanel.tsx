@@ -23,9 +23,9 @@ import { useNow } from '../../lib/useNow';
 import { useLocale } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
 import { cx } from '../../ui/cx';
-import { BellIcon, ExternalIcon, FileIcon, ImageIcon, PaperclipIcon, PlusIcon, RepeatIcon, StarIcon, TrashIcon } from '../../ui/icons';
+import { BellIcon, ChatIcon, ExternalIcon, FileIcon, ImageIcon, PaperclipIcon, PlusIcon, RepeatIcon, StarIcon, TrashIcon } from '../../ui/icons';
 import { LimitNotice, errorMessage } from '../../ui/notices';
-import { InlineNotice, ListAvatar, RoundCheckbox, SkeletonPlate, SparkleTile, Spinner, Switch } from '../../ui/primitives';
+import { InlineNotice, ListAvatar, RoundCheckbox, SkeletonPlate, Spinner, Switch } from '../../ui/primitives';
 import { SidePanel } from '../../ui/SidePanel';
 import { useToast } from '../../ui/Toast';
 import { intlLocaleOf } from '../tasks/TaskRow';
@@ -205,7 +205,7 @@ function DetailsBody({ task, folders, onGone }: { task: TaskDto; folders: Folder
           }}
           className="flex min-h-12 cursor-pointer items-center gap-3 rounded-sm px-2 text-left text-label-large text-on-surface hover:bg-state-hover"
         >
-          <SparkleTile size={24} round />
+          <ChatIcon size={20} className="text-on-surface-variant" />
           {t.web_ask_about_task()}
         </button>
         <button

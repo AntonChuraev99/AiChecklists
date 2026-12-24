@@ -8,8 +8,7 @@ import { useChecklists, valueOf } from '../data/hooks';
 import { useT } from '../providers/LocaleProvider';
 import { useOverlays } from '../routing/overlays';
 import { cx } from '../ui/cx';
-import { CalendarIcon, CloseIcon, FolderIcon, InboxIcon, MicIcon, OverviewIcon, PaperclipIcon } from '../ui/icons';
-import { SparkleTile } from '../ui/primitives';
+import { CalendarIcon, ChatIcon, CloseIcon, FolderIcon, InboxIcon, MicIcon, OverviewIcon, PaperclipIcon } from '../ui/icons';
 import { SidebarContent } from './AppSidebar';
 import { useShell } from './ShellContext';
 
@@ -42,7 +41,7 @@ export function BottomPlate() {
             onClick={() => shell.setChatOpen(true)}
             className="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-pill px-2 text-left text-body-large text-on-surface-variant"
           >
-            <SparkleTile size={24} round />
+            <ChatIcon size={20} className="shrink-0 text-primary" />
             {/* Two lines, not an ellipsis: RU is wider than the pill on a phone. */}
             <span className="line-clamp-2 min-w-0 leading-5">{t.nav_ask_pill_label()}</span>
           </button>

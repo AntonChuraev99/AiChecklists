@@ -13,7 +13,7 @@ import { useShell } from '../../layout/ShellContext';
 import { useLocale } from '../../providers/LocaleProvider';
 import { useStore } from '../../providers/StoreProvider';
 import { useOverlays } from '../../routing/overlays';
-import { FolderIcon, PlusIcon, SearchIcon, SparkleIcon } from '../../ui/icons';
+import { ChatIcon, CreateIcon, FolderIcon, PlusIcon, SearchIcon } from '../../ui/icons';
 import { ListAvatar } from '../../ui/primitives';
 import { NewProjectDialog } from '../project/NewProjectDialog';
 import { rank, taskQuery } from './paletteSearch';
@@ -97,9 +97,9 @@ function PaletteBody({ onClose, onNewProject }: { onClose: () => void; onNewProj
   );
   const actions: Row[] = useMemo(
     () => [
-      { id: 'act-create', label: t.main_create_with_ai_action(), keywords: ['ai', 'photo', 'pdf'], icon: <SparkleIcon size={18} className="text-primary" />, run: () => openCreate('photo') },
+      { id: 'act-create', label: t.main_create_with_ai_action(), keywords: ['ai', 'photo', 'pdf'], icon: <CreateIcon size={18} />, run: () => openCreate('photo') },
       { id: 'act-project', label: t.projects_add_checklist(), keywords: ['list', 'new'], icon: <PlusIcon size={18} />, run: onNewProject },
-      { id: 'act-chat', label: t.nav_chat_fab_content_description(), keywords: ['chat', 'ai'], icon: <SparkleIcon size={18} />, run: () => shell.setChatOpen(true) },
+      { id: 'act-chat', label: t.nav_chat_fab_content_description(), keywords: ['chat', 'ai'], icon: <ChatIcon size={18} />, run: () => shell.setChatOpen(true) },
     ],
     [t, openCreate, onNewProject, shell],
   );
@@ -186,7 +186,7 @@ function PaletteBody({ onClose, onNewProject }: { onClose: () => void; onNewProj
           <Command.Group heading={t.nav_chat_fab_content_description()} className={groupClass}>
             <Command.Item value="ask" onSelect={() => done(() => shell.askGisti({ draft: text, send: true }))} className={itemClass}>
               <span className="grid size-6 shrink-0 place-items-center text-primary">
-                <SparkleIcon size={18} />
+                <ChatIcon size={18} />
               </span>
               <span className="min-w-0 flex-1 truncate">{t.web_palette_ask(text)}</span>
             </Command.Item>

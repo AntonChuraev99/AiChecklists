@@ -1,8 +1,8 @@
 // Small DS pieces (bundle.css `g-*` → React): Kbd, ListAvatar, Progress, RoundCheckbox, Switch,
-// SparkleTile, GroupPlate, SectionHeader, InlineNotice, Skeleton, EmptyState.
+// AssistantMark, GroupPlate, SectionHeader, InlineNotice, Skeleton, EmptyState.
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cx } from './cx';
-import { AlertIcon, CheckIcon, SparkleIcon } from './icons';
+import { AlertIcon, ChatIcon, CheckIcon } from './icons';
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -130,18 +130,11 @@ export function Switch({ checked, onChange, labelledBy, disabled }: { checked: b
   );
 }
 
-/** The view's one AI-gradient element (g-sparkle + g-ai-grad). */
-export function SparkleTile({ round, size = 28 }: { round?: boolean; size?: 24 | 28 | 36 }) {
+/** The assistant's avatar in the chat header: a flat brand tile, no gradient and no sparkle. */
+export function AssistantMark() {
   return (
-    <span
-      aria-hidden="true"
-      className={cx(
-        'grid shrink-0 place-items-center bg-linear-135 from-ai-start to-ai-end text-white',
-        round ? 'rounded-pill' : 'rounded-[9px]',
-        size === 36 ? 'size-9' : size === 28 ? 'size-7' : 'size-6',
-      )}
-    >
-      <SparkleIcon size={size === 36 ? 20 : 17} />
+    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary text-on-primary">
+      <ChatIcon size={20} />
     </span>
   );
 }
@@ -247,7 +240,7 @@ export function EmptyState({ icon, title, body, children }: { icon: ReactNode; t
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'danger-text' | 'gradient';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'danger-text' | 'hero';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-on-primary hover:brightness-110 rounded-button px-5 min-h-10',
@@ -255,9 +248,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
   outline: 'text-on-surface shadow-[inset_0_0_0_1px_var(--outline)] hover:bg-state-hover rounded-pill px-3 min-h-9',
   text: 'text-primary hover:bg-state-hover rounded-pill px-3 min-h-10',
   'danger-text': 'text-error hover:bg-state-hover rounded-pill px-3 min-h-10',
-  // D7: the gradient start is pinned to the primary fill and the label is 18px bold (large text).
-  gradient:
-    'bg-linear-135 from-ai-button-start to-ai-end text-white rounded-[18px] px-6 min-h-13 text-[18px] leading-6 font-bold disabled:bg-none disabled:bg-surface-variant disabled:text-on-surface-variant',
+  // The one large call to action of a dialog.
+  hero:
+    'bg-primary text-on-primary hover:brightness-110 rounded-[18px] px-6 min-h-13 text-[18px] leading-6 font-bold disabled:bg-surface-variant disabled:text-on-surface-variant',
 };
 
 export function Button({
@@ -272,7 +265,7 @@ export function Button({
       type={type}
       className={cx(
         'inline-flex cursor-pointer items-center justify-center gap-2 text-label-large whitespace-nowrap transition-[background-color,filter] duration-(--dur-fast) disabled:cursor-default',
-        variant !== 'gradient' && 'disabled:opacity-(--opacity-disabled)',
+        variant !== 'hero' && 'disabled:opacity-(--opacity-disabled)',
         VARIANTS[variant],
         className,
       )}
