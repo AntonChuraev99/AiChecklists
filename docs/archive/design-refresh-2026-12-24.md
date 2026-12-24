@@ -1,6 +1,6 @@
 # Design refresh: Inbox, Calendar, dock, AI chat
 
-**Статус:** In Progress
+**Статус:** Done
 
 Owner request (2026-12-24): refresh the design on top of the current one, not from scratch, then implement it.
 Prototype and design system live in Claude Design (private links in project memory). Local reference for
@@ -30,6 +30,16 @@ implementers, not tracked: `docs/designs/design-refresh-2026-12-24/shots/*.png` 
 
 Android + shared Compose code. wasm web is out (paused by the owner until the React move). No new server
 endpoints, no prompt changes, no changes to limits or credits.
+
+## Выводы
+
+- Built as planned; the decision record is `docs/decisions/2026-12-24-design-refresh-cloud-one-page-chat.md`.
+- When a dock becomes a page, list every parameter the dock received: the context label was lost silently, no test failed.
+- An entry that "opens the same thing" still differs by keyboard, list and analytics source. Pass them explicitly.
+- Every count of tasks must leave out folder rows; the rule now lives in three places (Inbox, My day, chat start).
+- Checked by tests and screenshots, plus a clean start of the debug APK in a simulator. Gestures, keyboard motion and
+  voice need a phone.
+- With the release: update the bottom line's name in the server feature catalog and redeploy the functions that read it.
 
 ## Лог итераций
 
