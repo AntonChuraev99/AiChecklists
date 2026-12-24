@@ -499,5 +499,6 @@ Open inputs from 3.1b:
 - 2026-12-24 — core-expert: `screen_view`, `checklist_created` and the gallery funnel through the
   shared `handleGalleryDeepLink`; the main agent fixed the limit check on a cold start and the late
   redirect. Checked on the real store: both funnel outcomes and the item notes. Still missing events:
-  [`2026-12-24-web-react-missing-analytics-events`](../backlog/2026-12-24-web-react-missing-analytics-events.md);
-  the AI and upgrade funnels there block the rollout.
+  [`2026-12-24-web-react-missing-analytics-events`](../backlog/2026-12-24-web-react-missing-analytics-events.md).
+- 2026-12-24 — core-expert: the Create with AI and Upgrade funnels. The remaining missing events do
+  not block the rollout.

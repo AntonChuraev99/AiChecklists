@@ -115,8 +115,11 @@ export const UPGRADE_SOURCES = [
   'limit_weekly',
   'limit_attachments',
   'insufficient_credits',
+  /** The same refusal inside Create with AI. */
+  'create_credits',
   'settings',
   'calendar',
+  'update_feed',
   'direct',
 ] as const;
 export type UpgradeSource = (typeof UPGRADE_SOURCES)[number];
@@ -712,6 +715,12 @@ export interface GistiStore {
   // Analytics of the UI (events of commands are sent by the store itself)
   /** The UI moved to another screen; `name` as in the app's AnalyticsScreens. backed by: AnalyticsTracker.screenView */
   screenView(name: string): void;
+  /** The Upgrade offer became visible, once per opening. `source` as in the app's `paywall_shown`. */
+  upgradeShown(source: string): void;
+  /** The offer that was shown is closed. */
+  upgradeClosed(): void;
+  /** The user left for Google Play from the offer. */
+  upgradePlayClicked(): void;
   /** The chat panel became visible, once per opening. backed by: ChatSessionController.chatOpened */
   chatOpened(): void;
 }

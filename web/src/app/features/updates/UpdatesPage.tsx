@@ -97,7 +97,7 @@ function PostCard({ post }: { post: UpdatePostDto }) {
               if (a.kind === 'route') void navigate({ to: a.to });
               else if (a.kind === 'chat') shell.setChatOpen(true);
               else if (a.kind === 'create') openCreate(a.source);
-              else if (a.kind === 'upgrade') openUpgrade('direct');
+              else if (a.kind === 'upgrade') openUpgrade('update_feed');
             };
             return (
               <Button key={label} variant="secondary" onClick={run}>

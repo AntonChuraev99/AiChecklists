@@ -192,6 +192,8 @@ export class MockGistiStore implements GistiStore {
   /** What the UI reported to analytics, for tests and e2e (`window.__gistiMock`). */
   readonly screenViews: string[] = [];
   chatOpenCount = 0;
+  /** `shown:<source>` / `closed` / `play`, in order. */
+  readonly upgradeEvents: string[] = [];
 
   constructor(options: MockStoreOptions = {}) {
     this.now = options.now ?? (() => DEFAULT_MOCK_NOW);
@@ -877,6 +879,18 @@ export class MockGistiStore implements GistiStore {
 
   screenView(name: string): void {
     this.screenViews.push(name);
+  }
+
+  upgradeShown(source: string): void {
+    this.upgradeEvents.push(`shown:${source}`);
+  }
+
+  upgradeClosed(): void {
+    this.upgradeEvents.push('closed');
+  }
+
+  upgradePlayClicked(): void {
+    this.upgradeEvents.push('play');
   }
 
   chatOpened(): void {

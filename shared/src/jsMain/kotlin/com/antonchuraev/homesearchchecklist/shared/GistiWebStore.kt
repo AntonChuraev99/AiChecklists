@@ -3,8 +3,10 @@
 package com.antonchuraev.homesearchchecklist.shared
 
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.ChecklistSource
@@ -32,12 +34,15 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Chat
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCreditCost
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionController
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionEvent
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiAnalyzeError
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeResult
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.InputDataType
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.PreparedAnalyzeInput
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.normalizeAnalyzeUrl
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
+import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeEventParams
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
@@ -80,6 +85,8 @@ import com.antonchuraev.homesearchchecklist.shared.facade.failJson
 import com.antonchuraev.homesearchchecklist.shared.facade.limitJson
 import com.antonchuraev.homesearchchecklist.shared.facade.okJson
 import com.antonchuraev.homesearchchecklist.shared.facade.openGalleryArrival
+import com.antonchuraev.homesearchchecklist.shared.facade.AnalysisStep
+import com.antonchuraev.homesearchchecklist.shared.facade.runTrackedAnalysis
 import com.antonchuraev.homesearchchecklist.shared.facade.parseRepeatRule
 import com.antonchuraev.homesearchchecklist.shared.facade.storeErrorJson
 import com.antonchuraev.homesearchchecklist.shared.facade.workspaceJson
@@ -182,6 +189,7 @@ class GistiWebStore(
 
     private val logger: AppLogger = koin.get()
     private val tracker: AnalyticsTracker = koin.get()
+    private val experimentTracker: AiModelExperimentTracker? = koin.getOrNull()
     private val repository: ChecklistRepository = koin.get()
     private val reminders: ReminderCoordinator = koin.get()
     private val session: SessionCoordinator = koin.get()
@@ -686,6 +694,24 @@ class GistiWebStore(
         tracker.screenView(name)
     }
 
+    /** The Upgrade offer became visible: the events of the app's web "install the app" paywall. */
+    fun upgradeShown(source: String) {
+        tracker.screenView(AnalyticsScreens.PAYWALL_WEB_INSTALL)
+        tracker.event(
+            AnalyticsEvents.Paywall.SHOWN,
+            mapOf(AnalyticsParams.SOURCE to source, AnalyticsParams.SURFACE to AnalyticsEvents.Paywall.SURFACE_WEB_INSTALL),
+        )
+    }
+
+    fun upgradeClosed() {
+        tracker.event("paywall_web_install_closed", emptyMap())
+    }
+
+    /** The user left for Google Play from the offer. */
+    fun upgradePlayClicked() {
+        tracker.event("paywall_web_install_android_clicked", mapOf("destination" to "google_play"))
+    }
+
     /** The chat became visible (`screen_view: chat` + `ai_chat_opened`); call once per opening. */
     fun chatOpened() {
         chat.chatOpened(source = "web")
@@ -725,36 +751,84 @@ class GistiWebStore(
         if (!toInbox && checklistGate.isFreeCeilingReached(isPremium())) {
             return limitJson("free_checklist_limit", checklistGate.freeLimit())
         }
-        val input: PreparedAnalyzeInput = when (kind) {
-            "text" -> PreparedAnalyzeInput.Text(text.orEmpty().trim().ifEmpty { return failJson("nothing_found") })
-            "link" -> PreparedAnalyzeInput.Url(normalizeAnalyzeUrl(text.orEmpty()) ?: return failJson("invalid_url"))
-            "photo" -> PreparedAnalyzeInput.Image(upload?.bytes ?: return failJson("unsupported_file"))
-            "pdf" -> PreparedAnalyzeInput.Pdf(upload?.bytes ?: return failJson("unsupported_file"), upload.fileName)
-            "file" -> PreparedAnalyzeInput.Text(upload?.bytes?.decodeToString()?.trim()?.ifEmpty { null } ?: return failJson("unsupported_file"))
-            "voice" -> PreparedAnalyzeInput.Audio(upload?.bytes ?: return failJson("unsupported_file"))
+        // An empty file is refused here, before the funnel starts, as the app refuses it unsent.
+        val bytes = upload?.bytes?.takeIf { it.isNotEmpty() }
+        val inputType: InputDataType
+        val input: PreparedAnalyzeInput
+        when (kind) {
+            "text" -> {
+                inputType = InputDataType.RAW_TEXT
+                input = PreparedAnalyzeInput.Text(text.orEmpty().trim().ifEmpty { return failJson("nothing_found") })
+            }
+            "link" -> {
+                inputType = InputDataType.WEB_LINK
+                input = PreparedAnalyzeInput.Url(normalizeAnalyzeUrl(text.orEmpty()) ?: return failJson("invalid_url"))
+            }
+            "photo" -> {
+                inputType = InputDataType.PHOTO
+                input = PreparedAnalyzeInput.Image(bytes ?: return failJson("unsupported_file"))
+            }
+            "pdf" -> {
+                inputType = InputDataType.PDF
+                input = PreparedAnalyzeInput.Pdf(bytes ?: return failJson("unsupported_file"), upload?.fileName.orEmpty())
+            }
+            "file" -> {
+                inputType = InputDataType.TEXT_FILE
+                input = PreparedAnalyzeInput.Text(bytes?.decodeToString()?.trim()?.ifEmpty { null } ?: return failJson("unsupported_file"))
+            }
+            "voice" -> {
+                inputType = InputDataType.VOICE
+                input = PreparedAnalyzeInput.Audio(bytes ?: return failJson("unsupported_file"))
+            }
             else -> return failJson("unsupported_file")
         }
-        onProgress("reading")
+        return runTrackedAnalysis(inputType.name.lowercase(), tracker, logger, ::appState) {
+            onProgress("reading")
+            analyzeForCreate(input, kind, toInbox, onProgress)
+        }
+    }
+
+    private suspend fun analyzeForCreate(
+        input: PreparedAnalyzeInput,
+        kind: String,
+        toInbox: Boolean,
+        onProgress: (String) -> Unit,
+    ): AnalysisStep {
         val analyzed = catchingCancellable { analyze.analyzePrepared(input, null, null).getOrThrow() }
         val result: AnalyzeResult = analyzed.getOrElse { error ->
             logger.error(TAG, "createWithAi($kind) failed: ${error.message}", error)
-            return createFailureJson(AiFailureReason.classify(error), kind)
+            val reason = AiFailureReason.classify(error)
+            return AnalysisStep.Failed(reason, error, createFailureJson(reason, kind))
         }
-        if (result.suggestedItems.none { it.type == ChecklistNodeType.ITEM }) return failJson("nothing_found")
+        experimentTracker?.report(result.modelVariant, result.modelId, result.aiFlow)
+        if (result.suggestedItems.none { it.type == ChecklistNodeType.ITEM }) {
+            return AnalysisStep.Failed(AiFailureReason.NOTHING_FOUND, AiAnalyzeError.NothingFound, failJson("nothing_found"))
+        }
         onProgress("building")
-        return if (toInbox) {
-            okJson(JsonPrimitive(writeLock.withLock { appendToInbox(result) }))
-        } else {
-            val name = result.suggestedName?.takeIf { it.isNotBlank() } ?: ports.strings.text("default_checklist_name", emptyArray())
-            val created = analyze.createChecklistFromResult(name, result).getOrThrow()
-            trackChecklistCreated(
-                source = ChecklistSource.AI,
-                itemCount = result.suggestedItems.size,
-                extra = mapOf("has_folders" to result.hasFolders),
-            )
-            okJson(JsonPrimitive(created.id))
+        return AnalysisStep.Analyzed(result) {
+            if (toInbox) {
+                okJson(JsonPrimitive(writeLock.withLock { appendToInbox(result) }))
+            } else {
+                val name = result.suggestedName?.takeIf { it.isNotBlank() }
+                    ?: ports.strings.text("default_checklist_name", emptyArray())
+                val created = analyze.createChecklistFromResult(name, result).getOrThrow()
+                trackChecklistCreated(
+                    source = ChecklistSource.AI,
+                    itemCount = result.suggestedItems.size,
+                    extra = mapOf("has_folders" to result.hasFolders),
+                )
+                okJson(JsonPrimitive(created.id))
+            }
         }
     }
+
+    /** `app_state` of the analyze events, by the tab's visibility (the wasm app's foreground rule). */
+    private fun appState(): String =
+        if (js("typeof document === 'undefined' || document.visibilityState === 'visible'") as Boolean) {
+            AnalyzeEventParams.APP_STATE_FOREGROUND
+        } else {
+            AnalyzeEventParams.APP_STATE_BACKGROUND
+        }
 
     private suspend fun createFailureJson(reason: AiFailureReason, kind: String): JsonObject = when (reason) {
         AiFailureReason.CREDIT_GATE ->

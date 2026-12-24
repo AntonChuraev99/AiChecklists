@@ -301,7 +301,7 @@ function CreateBody({ source, onClose }: { source: CreateSource; onClose: () => 
           </p>
         )}
         {!progress && shown && (
-          <ProblemNotice problem={shown} onRetry={() => void submit()} onUpgrade={() => openUpgrade('insufficient_credits')} />
+          <ProblemNotice problem={shown} onRetry={() => void submit()} onUpgrade={() => openUpgrade('create_credits')} />
         )}
       </div>
 

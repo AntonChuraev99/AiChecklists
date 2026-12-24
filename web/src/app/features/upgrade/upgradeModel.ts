@@ -69,7 +69,7 @@ export type ContextLine =
  * `limit of limit`; the others use the live usage, capped at the limit.
  */
 export function contextLine(source: UpgradeSource, usage: UsageDto | undefined, limits: LimitsDto | undefined): ContextLine | null {
-  if (source === 'insufficient_credits') return { key: 'credits' };
+  if (source === 'insufficient_credits' || source === 'create_credits') return { key: 'credits' };
   if (!limits) return null;
   const capped = (used: number | undefined, limit: number) => ({ used: Math.min(used ?? limit, limit), limit });
   switch (source) {
@@ -94,6 +94,27 @@ export const PLAY_LISTING_URL = 'https://play.google.com/store/apps/details?id=c
 export const TELEGRAM_BOT_URL = 'https://t.me/gisti_app_bot';
 /** All Play subscriptions of the signed-in account (the per-SKU link needs the product id). */
 export const PLAY_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
+
+/**
+ * `paywall_shown.source`: the app's value for the same entry, so one series spans both. Entries the
+ * app does not have keep the web's own name; a typed URL is the app's "unknown".
+ */
+const PAYWALL_SOURCE: Record<UpgradeSource, string> = {
+  limit_checklists: 'checklist_limit',
+  limit_fills: 'detail_fill_limit',
+  limit_reminders: 'detail_item_reminder_limit',
+  limit_weekly: 'weekly_limit',
+  insufficient_credits: 'chat_insufficient_credits',
+  create_credits: 'analyze_insufficient_credits',
+  update_feed: 'update_feed',
+  direct: 'unknown',
+  limit_attachments: 'limit_attachments',
+  plan_card: 'plan_card',
+  settings: 'settings',
+  calendar: 'calendar',
+};
+
+export const paywallSourceOf = (source: UpgradeSource): string => PAYWALL_SOURCE[source];
 
 /** Play link with the install referrer in the gallery / bot shape (§6.6.3). */
 export function playUrl(source: UpgradeSource): string {

@@ -21,6 +21,7 @@ import {
   TELEGRAM_BOT_URL,
   compareRows,
   contextLine,
+  paywallSourceOf,
   playUrl,
   resolveUpgradeView,
   telegramHref,
@@ -38,11 +39,32 @@ export function UpgradeDialog({ source }: { source: UpgradeSource | null }) {
   const open = source !== null;
   // The title follows the state; it is read inside the body, so the body reports it up.
   const [title, setTitle] = useState(t.limit_upgrade());
+  useUpgradeAnalytics(source);
   return (
     <AppDialog open={open} onClose={close} title={title} fullOnCompact titleId={titleId}>
       {open && <UpgradeBody source={source} onClose={close} onTitle={setTitle} titleId={titleId} />}
     </AppDialog>
   );
+}
+
+/**
+ * One `shown` per opening and one `closed` for it. A Premium account sees "manage", not an offer, so
+ * it reports nothing. The ref outlives StrictMode's double effect and a change of `source`.
+ */
+function useUpgradeAnalytics(source: UpgradeSource | null) {
+  const store = useStore();
+  const isPremium = valueOf(useSession())?.isPremium;
+  const opening = useRef<'none' | 'shown' | 'premium'>('none');
+  useEffect(() => {
+    if (source === null) {
+      if (opening.current === 'shown') store.upgradeClosed();
+      opening.current = 'none';
+      return;
+    }
+    if (opening.current !== 'none' || isPremium === undefined) return;
+    opening.current = isPremium ? 'premium' : 'shown';
+    if (!isPremium) store.upgradeShown(paywallSourceOf(source));
+  }, [source, isPremium, store]);
 }
 
 function titleOf(t: Messages, view: UpgradeView): string {
@@ -344,6 +366,7 @@ function FreeRoutes({
   isPremiumNow: () => boolean;
 }) {
   const t = useT();
+  const store = useStore();
   const limits = valueOf(useLimits());
   const notLinked = linked !== undefined && !linked.linked;
   const token = useHeldToken(notLinked, onNoAccount);
@@ -381,6 +404,7 @@ function FreeRoutes({
                 rel="noopener noreferrer"
                 data-play-badge-slot=""
                 onClick={() => {
+                  store.upgradePlayClicked();
                   setWaiting((w) => ({ ...w, play: true }));
                   onAnnounce(t.web_upgrade_play_waiting());
                 }}

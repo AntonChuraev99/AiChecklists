@@ -540,6 +540,18 @@ export class KotlinGistiStore implements GistiStore {
     this.kotlin.screenView(name);
   }
 
+  upgradeShown(source: string): void {
+    this.kotlin.upgradeShown(source);
+  }
+
+  upgradeClosed(): void {
+    this.kotlin.upgradeClosed();
+  }
+
+  upgradePlayClicked(): void {
+    this.kotlin.upgradePlayClicked();
+  }
+
   chatOpened(): void {
     this.kotlin.chatOpened();
   }
