@@ -154,10 +154,13 @@ class MilestoneReviewTrigger(
      * Observes analytics events; for each [Action.Fire] waits out its delay, re-checks eligibility and
      * calls [onRequest], which returns whether a review request was actually sent (the host refuses
      * while the CSAT sheet is up or another review is outstanding). Only a sent request is marked.
+     *
+     * @param claimOffer false = no offers of ours any more today; the milestone stays for its next occurrence.
      */
     fun startObserving(
         scope: CoroutineScope,
         analyticsTracker: AnalyticsTracker,
+        claimOffer: suspend () -> Boolean = { true },
         onRequest: (ReviewMilestone) -> Boolean,
     ) {
         val observable = analyticsTracker as? ObservableAnalyticsTracker ?: return
@@ -176,7 +179,7 @@ class MilestoneReviewTrigger(
                         if (pending?.isActive == true) return@collect
                         pending = scope.launch {
                             delay(action.delayMs)
-                            if (isEligible(action.milestone) && onRequest(action.milestone)) {
+                            if (isEligible(action.milestone) && claimOffer() && onRequest(action.milestone)) {
                                 // The request is already out — a cancel arriving now must not skip
                                 // the flag, or the same milestone would ask again next session.
                                 withContext(NonCancellable) { markSent(action.milestone) }

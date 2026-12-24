@@ -52,9 +52,9 @@ class InboxSectionsTest {
     @Test
     fun allTasksOverdue_stillProducesOneUnheadedRun() {
         val tasks = listOf(
-            dueAt("a", NOW - 1.hours),
-            dueAt("b", NOW - 2.hours),
-            dueAt("c", NOW - 3.hours),
+            dueAt("a", NOW - 24.hours),
+            dueAt("b", NOW - 48.hours),
+            dueAt("c", NOW - 72.hours),
         )
 
         val sections = sectionInboxTasks(tasks = tasks, groupByDate = true, nowMillis = NOW, timeZone = ZONE)
@@ -92,7 +92,7 @@ class InboxSectionsTest {
     @Test
     fun twoNonEmptyGroups_drawHeadings() {
         val sections = sectionInboxTasks(
-            tasks = listOf(undated("a"), dueAt("b", NOW - 1.hours)),
+            tasks = listOf(undated("a"), dueAt("b", NOW - 24.hours)),
             groupByDate = true,
             nowMillis = NOW,
             timeZone = ZONE,
@@ -112,7 +112,7 @@ class InboxSectionsTest {
         val sections = sectionInboxTasks(
             tasks = listOf(
                 undated("anytime"),
-                dueAt("overdue", NOW - 1.hours),
+                dueAt("overdue", NOW - 24.hours),
                 dueAt("today", NOW + 2.hours),
                 dueAt("upcoming", NOW + 30.hours),
             ),
@@ -135,21 +135,49 @@ class InboxSectionsTest {
     }
 
     /**
-     * A time earlier TODAY is overdue, not "today".
+     * A time earlier TODAY is still today; the task is overdue from the next day on, as on Home.
      *
-     * The two rules overlap by construction — 09:00 is both in the past and in the current day — and
-     * the past wins, matching the chip the row already draws for itself.
+     * The boundary is the local midnight: 12 hours back is 00:00 of the current day, one more hour is
+     * 23:00 of the previous one.
      */
     @Test
-    fun aTimeEarlierTodayIsOverdueRatherThanToday() {
+    fun aTimeEarlierTodayIsTodayAndYesterdayIsOverdue() {
         val sections = sectionInboxTasks(
-            tasks = listOf(dueAt("missed", NOW - 1.hours), dueAt("later", NOW + 1.hours)),
+            tasks = listOf(
+                dueAt("missed", NOW - 1.hours),
+                dueAt("midnight", NOW - 12.hours),
+                dueAt("yesterday", NOW - 13.hours),
+            ),
             groupByDate = true,
             nowMillis = NOW,
             timeZone = ZONE,
         )
 
-        assertEquals(listOf(InboxSectionKind.OVERDUE, InboxSectionKind.TODAY), sections.map { it.header })
+        assertEquals<Map<InboxSectionKind?, List<String>>>(
+            mapOf(
+                InboxSectionKind.OVERDUE to listOf("yesterday"),
+                InboxSectionKind.TODAY to listOf("midnight", "missed"),
+            ),
+            sections.associate { section -> section.header to section.tasks.map { it.text } },
+        )
+    }
+
+    /** A done task keeps its date for an untick, but it is neither overdue nor due today. */
+    @Test
+    fun aDoneTaskIsNeverFiledByItsDate() {
+        val done = listOf(NOW - 1.hours, NOW + 1.hours).map { at ->
+            InboxTask(item = ChecklistFillItem(text = "done", checked = true).withReminderAt(at))
+        }
+
+        val sections = sectionInboxTasks(
+            tasks = done + dueAt("overdue", NOW - 24.hours),
+            groupByDate = true,
+            nowMillis = NOW,
+            timeZone = ZONE,
+        )
+
+        assertEquals(listOf(InboxSectionKind.OVERDUE, InboxSectionKind.ANYTIME), sections.map { it.header })
+        assertEquals(done, sections.last().tasks)
     }
 
     /**
@@ -219,9 +247,9 @@ class InboxSectionsTest {
     fun datedGroupsSortAscendingByTime() {
         val sections = sectionInboxTasks(
             tasks = listOf(
-                dueAt("recent", NOW - 1.hours),
-                dueAt("ancient", NOW - 40.hours),
-                dueAt("older", NOW - 5.hours),
+                dueAt("recent", NOW - 24.hours),
+                dueAt("ancient", NOW - 72.hours),
+                dueAt("older", NOW - 48.hours),
                 undated("anytime"),
             ),
             groupByDate = true,

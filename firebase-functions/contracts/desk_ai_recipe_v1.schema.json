@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Desk AI recipe v1: the answer of desk_widget",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "widget",
+        "needs_date",
+        "cannot"
+      ]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "outside_data",
+            "not_supported",
+            "unclear"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "recipe": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "measure": {
+              "type": "string",
+              "enum": [
+                "countdown",
+                "done",
+                "progress",
+                "left",
+                "active_days"
+              ]
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "any",
+                "today",
+                "week",
+                "month",
+                "year"
+              ]
+            },
+            "goal": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "item"
+                      ]
+                    },
+                    "itemId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "itemId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "date"
+                      ]
+                    },
+                    "isoDate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "isoDate"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "next_due"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "accent": {
+              "type": "string",
+              "enum": [
+                "blue",
+                "green",
+                "peach",
+                "lilac",
+                "pink",
+                "amber",
+                "graphite"
+              ]
+            },
+            "object": {
+              "type": "string",
+              "enum": [
+                "calendar",
+                "shelf",
+                "barbell",
+                "basket",
+                "roller",
+                "plant",
+                "jar"
+              ]
+            },
+            "sheet": {
+              "type": "string",
+              "enum": [
+                "rows",
+                "week",
+                "month"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "list",
+                "all_lists"
+              ]
+            }
+          },
+          "required": [
+            "v",
+            "title",
+            "measure",
+            "accent",
+            "object",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "list": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "new_list": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "outcome"
+  ],
+  "additionalProperties": false
+}

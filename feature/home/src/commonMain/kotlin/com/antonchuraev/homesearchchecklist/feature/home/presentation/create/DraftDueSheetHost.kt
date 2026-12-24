@@ -50,7 +50,7 @@ fun DraftDueSheetHost(
                 repeatRuleSummary = draft.repeat?.let { resolveRepeatSummaryLabel(it) },
                 pendingRepeatConfig = sheet.repeatConfig,
                 showEndConditionPicker = sheet.endConditionPickerOpen,
-                isLocked = sheet.locked,
+                lockedAtLimit = sheet.lockedAtLimit,
             ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(DraftDueIntent.OnSheetTabSelected(it)) },

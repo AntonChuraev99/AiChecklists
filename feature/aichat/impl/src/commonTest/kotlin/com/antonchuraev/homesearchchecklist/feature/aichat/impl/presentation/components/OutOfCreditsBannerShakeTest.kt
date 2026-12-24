@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components
 
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.shakeOffsetDp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

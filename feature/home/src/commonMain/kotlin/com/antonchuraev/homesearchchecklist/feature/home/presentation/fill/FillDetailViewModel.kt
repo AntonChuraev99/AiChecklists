@@ -6,8 +6,11 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -21,7 +24,8 @@ class FillDetailViewModel(
     private val fillId: Long,
     private val repository: ChecklistRepository,
     private val navigator: AppNavigator,
-    private val analyticsTracker: AnalyticsTracker
+    private val analyticsTracker: AnalyticsTracker,
+    private val reminderScheduler: ChecklistReminderScheduler,
 ) : AppViewModel<FillDetailState, FillDetailIntent, Nothing>() {
 
     private val _screenState = MutableStateFlow<FillDetailState>(FillDetailState.Loading)
@@ -118,7 +122,13 @@ class FillDetailViewModel(
         if (state is FillDetailState.Content) {
             val updatedItems = state.fill.items.toMutableList()
             if (itemIndex in updatedItems.indices) {
-                updatedItems[itemIndex] = updatedItems[itemIndex].withChecked(checked)
+                updatedItems[itemIndex] = reminderScheduler.applyItemCheck(
+                    checklistId = state.fill.checklistId,
+                    fillId = fillId,
+                    item = updatedItems[itemIndex],
+                    checked = checked,
+                    nowMillis = currentTimeMillis(),
+                )
                 val updatedFill = state.fill.copy(items = updatedItems)
                 _screenState.value = state.copy(fill = updatedFill)
 

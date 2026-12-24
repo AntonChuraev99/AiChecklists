@@ -2,6 +2,7 @@ functions-framework==3.*
 firebase-functions>=0.5.0
 google-cloud-firestore==2.*
 google-genai==2.*
+anthropic[vertex]==2.*
 firebase-admin==6.*
 flask==3.*
 requests==2.*

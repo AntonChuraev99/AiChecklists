@@ -84,6 +84,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -140,9 +141,16 @@ fun ReminderSheetContent(
             )
         }
     }
-    if (state.isLocked) {
+    if (state.lockedAtLimit != null) {
         LockedReminderContent(
-            onUpgradeClick = callbacks.onUpgradeClick
+            freeLimit = state.lockedAtLimit,
+            onUpgradeClick = callbacks.onUpgradeClick,
+            // A date that already rang and a series that ran out do not lift the free limit, but what
+            // is stored must stay removable.
+            hasReminder = state.currentReminder != null,
+            hasRepeat = state.currentRepeatRule != null,
+            onRemoveReminder = callbacks.onRemoveReminder,
+            onRemoveRepeat = callbacks.onRemoveRepeat,
         )
     } else {
         Column(
@@ -210,7 +218,12 @@ fun ReminderSheetContent(
 
 @Composable
 private fun LockedReminderContent(
+    freeLimit: Int,
     onUpgradeClick: () -> Unit,
+    hasReminder: Boolean,
+    hasRepeat: Boolean,
+    onRemoveReminder: () -> Unit,
+    onRemoveRepeat: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -236,7 +249,7 @@ private fun LockedReminderContent(
         )
         Spacer(modifier = Modifier.height(AppDimens.SpacingSm))
         Text(
-            text = stringResource(Res.string.reminder_paywall_locked_message),
+            text = pluralStringResource(Res.plurals.reminder_paywall_locked_message, freeLimit, freeLimit),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -248,6 +261,18 @@ private fun LockedReminderContent(
             onClick = onUpgradeClick,
             modifier = Modifier.fillMaxWidth()
         )
+        // One button: on a task "Remove reminder" clears the repeat as well.
+        if (hasReminder) {
+            AppButtonText(
+                text = stringResource(Res.string.reminder_remove),
+                onClick = onRemoveReminder
+            )
+        } else if (hasRepeat) {
+            AppButtonText(
+                text = stringResource(Res.string.reminder_remove_repeat),
+                onClick = onRemoveRepeat
+            )
+        }
     }
 }
 

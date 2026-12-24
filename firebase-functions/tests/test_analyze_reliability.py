@@ -413,3 +413,41 @@ def test_empty_result_is_refunded_and_reported_as_nothing_found(monkeypatch, mai
     assert body == {"success": False, "error": NOTHING_FOUND_MESSAGE, "error_code": "nothing_found"}
     h.refund.assert_called_once_with(USER_ID, COST, "nothing_found", REQUEST_ID)
     h.increment_usage.assert_not_called()
+
+
+# ---------------------------------------------------------------------------------------------
+# Defect 5 (2026-12-24) - a replay deducted nothing, so its failure must refund nothing. Refunding it
+# returns credits charged by the earlier call and deletes that call's dedup doc: racing retries of one
+# request could each refund and mint credits.
+# ---------------------------------------------------------------------------------------------
+
+FAILURES = {
+    "gemini_error": [RuntimeError("boom")] * 2,
+    "parse_error": [_reply("not json")] * 2,
+    "nothing_found": [_reply("{}")] * 2,
+}
+
+
+@pytest.mark.parametrize("handler_name", HANDLERS)
+@pytest.mark.parametrize("failure", FAILURES)
+def test_a_failed_replay_refunds_nothing(monkeypatch, main_module, handler_name, failure):
+    h = Harness(monkeypatch, main_module, list(FAILURES[failure]))
+    h.reserve.return_value = ("replay", BALANCE_AFTER_RESERVE)
+
+    status, body = h.post(handler_name, input_type="text", input_data="Passport is packed")
+
+    assert status >= 400, body
+    h.refund.assert_not_called()
+
+
+@pytest.mark.parametrize("handler_name", HANDLERS)
+@pytest.mark.parametrize("failure", FAILURES)
+def test_a_failed_first_call_refunds_its_own_charge_once(monkeypatch, main_module, handler_name, failure):
+    h = Harness(monkeypatch, main_module, list(FAILURES[failure]))
+
+    status, body = h.post(handler_name, input_type="text", input_data="Passport is packed")
+
+    assert status >= 400, body
+    h.refund.assert_called_once()
+    user_id, amount, _reason, request_id = h.refund.call_args.args
+    assert (user_id, amount, request_id) == (USER_ID, COST, REQUEST_ID)

@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.di
 
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentCloudStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -8,12 +9,20 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.AgentTrans
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChatHistoryDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskDao
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.RoomChecklistTransactionRunner
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.CompletedItemsRepositoryImpl
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskInitialSyncGate
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskSyncRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialUploadGate
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.RoomDeskBindingResolver
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.SyncRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
@@ -53,6 +62,29 @@ val checklistFeatureModule = module {
             authRepository = get<GoogleAuthRepository>(),
             initialUploadGate = get<InitialUploadGate>(),
             attachmentCloudStorage = get<AttachmentCloudStoragePort>(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            logger = get<AppLogger>(),
+        )
+    }
+
+    // ─── Home desk (FEATURE_SPEC §5) ───
+    single<DeskDao> { getChecklistDatabase(get<AttachmentStoragePort>()).deskDao() }
+    // The desk's edit ops (feature/home DeskRepository) write tiles + desk_state in one transaction.
+    single<ChecklistTransactionRunner> { RoomChecklistTransactionRunner(getChecklistDatabase(get<AttachmentStoragePort>())) }
+    single<CompletedItemsRepository> { CompletedItemsRepositoryImpl(deskDao = get(), logger = get()) }
+    // Started on first resolution (its init subscribes to auth, like SyncRepositoryImpl); the desk's
+    // repository resolves it. DeskInitialSyncGate is bound in :composeApp (DataStore-backed).
+    single {
+        val db = getChecklistDatabase(get<AttachmentStoragePort>())
+        DeskSyncRepository(
+            deskDao = db.deskDao(),
+            bindingResolver = RoomDeskBindingResolver(db.checklistDao(), db.checklistFillDao(), get()),
+            firestore = get<FirestoreSyncDataSource>(),
+            authRepository = get<GoogleAuthRepository>(),
+            initialSyncGate = get<DeskInitialSyncGate>(),
+            transactionRunner = RoomChecklistTransactionRunner(db),
+            checklistSyncState = get<SyncRepository>().syncState,
+            analytics = get<AnalyticsTracker>(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             logger = get<AppLogger>(),
         )

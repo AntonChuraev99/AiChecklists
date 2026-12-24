@@ -283,13 +283,142 @@
                 android:resource="@xml/checklist_widget_info" />
         </receiver>
 
+        <!-- Home Deck launcher widgets (FEATURE_SPEC §10): one receiver per desk kind = one entry in
+             the launcher's widget picker; all run DeskGlanceWidget. Per-list kinds (Checklist,
+             Progress) configure through WidgetConfigActivity. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskTodayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_today_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskNextReminderWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_next_reminder">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_next_reminder_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskChecklistWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_checklist">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_checklist_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskProgressWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_progress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_progress_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWeekAheadWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_week_ahead">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_week_ahead_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskQuickCaptureWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_quick_capture">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_quick_capture_info" />
+        </receiver>
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskProjectsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_projects">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_projects_info" />
+        </receiver>
+
+        <!-- Your own widget: placed from the desk only (hide_from_picker in its provider XML). -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskAiWidgetReceiver"
+            android:exported="true"
+            android:label="@string/desk_widget_name_ai">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desk_widget_ai_info" />
+        </receiver>
+
+        <!-- Redraws the Today and Next reminder widgets every 15 minutes and all with a date after midnight.
+             Reached only through DeskWidgetAlarm's own explicit PendingIntents, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarmReceiver"
+            android:exported="false" />
+
+        <!-- A checkbox of a desk widget was tapped (DeskWidgetTick.kt). Reached only through our own
+             explicit PendingIntent, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTickReceiver"
+            android:exported="false" />
+
+        <!-- The clock or the time zone was set: the widgets' "today" may be another day. Off until
+             DeskWidgetAlarm turns it on with the first widget that has a date. Both broadcasts are exempt
+             from the limits on manifest receivers and come from the system, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetClockChangeReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Pin success callback of a desk export (requestPinAppWidget successCallback). Reached
+             only through our own explicit PendingIntent, so not exported. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.widget.desk.DeskPinCallbackReceiver"
+            android:exported="false" />
+
         <!-- Keeps the platform LIGHT theme on purpose — do NOT switch this to @style/Theme.Gisti.
              This screen renders AppTheme { } with the default darkTheme = false, i.e. it is
              always light regardless of the system night setting. A night-aware window background
-             would put a dark backdrop behind permanently light content. -->
+             would put a dark backdrop behind permanently light content.
+             Empty taskAffinity: opened from a placed widget ("choose another list", NEW_TASK) it
+             returns to the home screen, not to the app. -->
         <activity
             android:name="com.antonchuraev.homesearchchecklist.widget.config.WidgetConfigActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
@@ -299,10 +428,13 @@
         <!-- Invisible activity that toggles a checklist item from the widget. Used via
              actionStartActivity to avoid the Glance LazyColumn list-adapter trampoline
              crash (Crashlytics babbf348). Transparent + no history/recents so the user
-             only ever sees the widget update. -->
+             only ever sees the widget update. The empty taskAffinity keeps it out of the app's
+             own task: launched from a widget (NEW_TASK) it would otherwise bring that task, with
+             the whole app, over the home screen. -->
         <activity
             android:name="com.antonchuraev.homesearchchecklist.widget.ToggleItemActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

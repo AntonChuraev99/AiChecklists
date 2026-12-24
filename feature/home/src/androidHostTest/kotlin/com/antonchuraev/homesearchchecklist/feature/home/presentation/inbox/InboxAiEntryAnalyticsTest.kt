@@ -223,14 +223,14 @@ class InboxAiEntryAnalyticsTest {
         )
     }
 
-    // ─── Fakes ────────────────────────────────────────────────────────────────
+    // ─── Fakes (shared with InboxListMenuTest) ─────────────────────────────────
 
     /** Recognises nothing: these tests are about the AI doors, not about Smart-Add. */
-    private object NoOpSmartDateParser : SmartDateParser {
+    internal object NoOpSmartDateParser : SmartDateParser {
         override fun parse(input: String, now: Long, timeZone: TimeZone): ParsedDateToken? = null
     }
 
-    private object NoOpAnalytics : AnalyticsTracker {
+    internal object NoOpAnalytics : AnalyticsTracker {
         override fun setUserId(userId: String) = Unit
         override fun setUserProperties(properties: Map<String, Any>) = Unit
         override fun screenView(name: String) = Unit
@@ -248,7 +248,7 @@ class InboxAiEntryAnalyticsTest {
         }
     }
 
-    private class FakeNavigator : AppNavigator {
+    internal open class FakeNavigator : AppNavigator {
         /** (material, door) pairs handed to Analyze — the other half of an `ai_entry_tapped`. */
         val analyzeEntries = mutableListOf<Pair<AnalyzeInputKind, AiEntrySource>>()
 
@@ -300,8 +300,9 @@ class InboxAiEntryAnalyticsTest {
         override fun navigateToAddToChecklistPicker(text: String, purpose: AddToChecklistPurpose) {}
     }
 
-    private class FakeChecklistRepository : ChecklistRepository {
-        override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
+    internal class FakeChecklistRepository(
+        override val checklists: Flow<List<Checklist>> = flowOf(emptyList()),
+    ) : ChecklistRepository {
         override val weeklyChecklistCount: Flow<Int> = flowOf(0)
         override suspend fun addChecklist(checklist: Checklist): Long = 1L
         override suspend fun updateChecklist(checklist: Checklist) {}
@@ -349,7 +350,7 @@ class InboxAiEntryAnalyticsTest {
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
     }
 
-    private class FakePaywallRepository : PaywallRepository {
+    internal class FakePaywallRepository : PaywallRepository {
         override val subscriptionStatus: Flow<SubscriptionStatus> = flowOf(SubscriptionStatus.FREE)
         override suspend fun getOfferings(offeringId: String): Result<PaywallOffering?> = Result.success(null)
         override suspend fun purchase(packageId: String): PurchaseResult = PurchaseResult.Cancelled
@@ -361,7 +362,7 @@ class InboxAiEntryAnalyticsTest {
         override suspend fun logOut(): Result<SubscriptionStatus> = Result.success(SubscriptionStatus.FREE)
     }
 
-    private class FakeUserDataRepository : UserDataRepository {
+    internal class FakeUserDataRepository : UserDataRepository {
         private val data = UserData(userId = "test", isPremium = false)
         override fun getUserDataFlow(): StateFlow<UserData> = MutableStateFlow(data)
         override suspend fun getUserData(): UserData = data
@@ -376,14 +377,14 @@ class InboxAiEntryAnalyticsTest {
         override suspend fun getFirstLaunchAtMillis(): Long = 0L
     }
 
-    private class FakeRemoteConfigProvider : RemoteConfigProvider {
+    internal class FakeRemoteConfigProvider : RemoteConfigProvider {
         override suspend fun fetchAndActivate(): Boolean = true
         override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
         override fun getString(key: String, defaultValue: String): String = defaultValue
         override fun getLong(key: String, defaultValue: Long): Long = defaultValue
     }
 
-    private class FakeDisplayPrefs : InboxDisplayPrefsRepository {
+    internal class FakeDisplayPrefs : InboxDisplayPrefsRepository {
         override fun observeDisplayOptions(): Flow<InboxDisplayOptions> = flowOf(InboxDisplayOptions())
         override fun observePlanNudgeDismissedAt(): Flow<Long> = flowOf(0L)
         override suspend fun setLayout(layout: InboxLayout) {}
@@ -393,7 +394,7 @@ class InboxAiEntryAnalyticsTest {
         override suspend fun setPlanNudgeDismissedAt(atMillis: Long) {}
     }
 
-    private class NoOpScheduler : ChecklistReminderScheduler {
+    internal class NoOpScheduler : ChecklistReminderScheduler {
         override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) {}
         override fun cancelReminder(checklistId: Long) {}
         override suspend fun rescheduleAllActiveReminders() {}
@@ -406,7 +407,7 @@ class InboxAiEntryAnalyticsTest {
         override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {}
     }
 
-    private class NoOpAttachmentStorage : AttachmentStoragePort {
+    internal class NoOpAttachmentStorage : AttachmentStoragePort {
         override suspend fun storeAttachment(
             sourcePath: String,
             fillId: Long,
@@ -421,7 +422,7 @@ class InboxAiEntryAnalyticsTest {
         override suspend fun sizeOf(path: String): Long = 0L
     }
 
-    private class NoOpCalendarEventLauncher : CalendarEventLauncher {
+    internal class NoOpCalendarEventLauncher : CalendarEventLauncher {
         override fun addEvent(event: CalendarEvent): Boolean = true
     }
 }

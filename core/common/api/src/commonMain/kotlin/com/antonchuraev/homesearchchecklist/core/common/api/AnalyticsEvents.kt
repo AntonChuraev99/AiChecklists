@@ -287,7 +287,7 @@ object AnalyticsEvents {
          */
         const val LIMIT_SOURCE_CREATE_PROJECT = "create_project"
 
-        /** Repeat tab opened from the checklist-detail reminder sheet. */
+        /** The checklist-detail reminder sheet: a new repeat, or a new one-off date of a list that repeats. */
         const val LIMIT_SOURCE_CHECKLIST_DETAIL = "detail_recurring_limit"
 
         /** The retention nudge banner on checklist detail, accepted by the user. */
@@ -435,6 +435,180 @@ object AnalyticsEvents {
 
         /** User dismissed the widget promo sheet (feedback on every action — no silent exit). */
         const val PROMO_DISMISSED = "widget_promo_dismissed"
+
+        /**
+         * Which trigger raised the ONE widget offer of this install (Home Deck FEATURE_SPEC §10.1):
+         * the existing promo after the second checklist, or the desk offer after the first tick.
+         * Rides on every PROMO_* event so the funnel stays one series.
+         */
+        const val PARAM_VARIANT = "variant"
+        const val VARIANT_SECOND_CHECKLIST = "second_checklist"
+        const val VARIANT_DESK_FIRST_TICK = "desk_first_tick"
+
+        /** `widget_added.source`: where a placed desk widget came from (FEATURE_SPEC §12). */
+        const val SOURCE_DESK_EXPORT = "desk_export"
+        const val SOURCE_LAUNCHER_PICKER = "launcher_picker"
+
+        /** `surface` of a launcher tick on `item_checked` / `item_unchecked` (one series with the app). */
+        const val SURFACE_WIDGET = "widget"
+
+        /** When a launcher tick happened (epoch ms): the event is sent later, at the next app start. */
+        const val PARAM_OCCURRED_AT = "occurred_at_ms"
+    }
+
+    /**
+     * Home Deck — the widget desk (FEATURE_SPEC §12, `docs/designs/home-desk-2026-11-27/`). Every event
+     * fires AFTER its write lands, never on intent. Item ticks on the desk reuse [Item.CHECKED] /
+     * [Item.UNCHECKED] plus [PARAM_SURFACE] = one of the `SURFACE_DESK_*` values, not new events.
+     */
+    object Desk {
+        /** Desk shown (once per visit). Params: source, tile_count, brief_enabled, hero_day. */
+        const val VIEWED = "desk_viewed"
+
+        /** The list ⇄ Home default resolved once per install. Params: view, reason. */
+        const val HOME_VIEW_RESOLVED = "home_view_resolved"
+
+        /** The user switched list ⇄ Home and the write landed. Params: from, to, entry. */
+        const val HOME_VIEW_SWITCHED = "home_view_switched"
+
+        const val TILE_ADDED = "desk_tile_added"
+        const val TILE_REMOVED = "desk_tile_removed"
+        const val TILE_RESIZED = "desk_tile_resized"
+        const val TILE_MOVED = "desk_tile_moved"
+        const val OP_UNDONE = "desk_op_undone"
+        const val EDIT_ENTERED = "desk_edit_entered"
+        const val EDIT_EXITED = "desk_edit_exited"
+        const val LAYOUT_RESET = "desk_layout_reset"
+        const val BRIEF_TOGGLED = "desk_brief_toggled"
+        const val OVERFLOW_OPENED = "desk_overflow_opened"
+        const val CAPTURE_TAPPED = "desk_capture_tapped"
+        const val EXPORT_OPENED = "desk_export_opened"
+        const val EXPORT_REQUESTED = "desk_export_requested"
+        const val EXPORT_RESULT = "desk_export_result"
+        const val EXAMPLE_MATERIALIZED = "desk_example_materialized"
+        const val EXAMPLE_BLOCKED = "desk_example_blocked"
+
+        /** A layout sync replace or first-sign-in reconcile discarded one side. Param: outcome. */
+        const val SYNC_CONFLICT = "desk_sync_conflict"
+
+        // ── Params ──
+        const val PARAM_SOURCE = "source"
+        const val PARAM_TILE_COUNT = "tile_count"
+        const val PARAM_BRIEF_ENABLED = "brief_enabled"
+        const val PARAM_HERO_DAY = "hero_day"
+        const val PARAM_VIEW = "view"
+        const val PARAM_REASON = "reason"
+        const val PARAM_FROM = "from"
+        const val PARAM_TO = "to"
+        const val PARAM_ENTRY = "entry"
+        const val PARAM_KIND = "kind"
+        const val PARAM_SIZE = "size"
+        const val PARAM_FROM_SIZE = "from_size"
+        const val PARAM_TO_SIZE = "to_size"
+        const val PARAM_FROM_INDEX = "from_index"
+        const val PARAM_TO_INDEX = "to_index"
+        const val PARAM_PRESET_ID = "preset_id"
+        const val PARAM_WAS_EXAMPLE = "was_example"
+        const val PARAM_OP = "op"
+        const val PARAM_OP_COUNT = "op_count"
+        const val PARAM_ENABLED = "enabled"
+        const val PARAM_COUNT = "count"
+        const val PARAM_OUTCOME = "outcome"
+        const val PARAM_TEMPLATE_ID = "template_id"
+        const val PARAM_TRIGGER = "trigger"
+        const val PARAM_SURFACE = "surface"
+
+        // ── home_view_resolved.reason ──
+        const val REASON_NEW_INSTALL = "new_install"
+        const val REASON_EXISTING = "existing"
+
+        // ── desk_layout_reset.reason / desk_example_blocked.reason ──
+        const val REASON_CORRUPT = "corrupt"
+        const val REASON_FREE_LIMIT = "free_limit"
+        const val REASON_ERROR = "error"
+
+        // ── item_checked / item_unchecked surface ──
+        const val SURFACE_DESK_TODAY = "desk_today"
+        const val SURFACE_DESK_CHECKLIST = "desk_checklist"
+        const val SURFACE_DESK_REMINDER = "desk_reminder"
+        const val SURFACE_DESK_WEEK = "desk_week"
+
+        // ── desk_sync_conflict.outcome ──
+        const val SYNC_OUTCOME_REMOTE_APPLIED = "remote_applied"
+        const val SYNC_OUTCOME_LOCAL_KEPT = "local_kept"
+        const val SYNC_OUTCOME_RESTORED_FROM_ACCOUNT = "restored_from_account"
+        const val SYNC_OUTCOME_RESTORE_UNDONE = "restore_undone"
+
+        // ── desk_example_* trigger ──
+        const val TRIGGER_OPEN = "open"
+        const val TRIGGER_TICK = "tick"
+        const val TRIGGER_ADD_ITEM = "add_item"
+
+        /** "Add to home screen" on a virtual Example: the list is created first so the launcher gets it. */
+        const val TRIGGER_EXPORT = "export"
+    }
+
+    /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */
+    object HomeHint {
+        /** Three seconds on screen, or answered sooner. Once per appearance. */
+        const val SHOWN = "home_hint_shown"
+        const val TAPPED = "home_hint_tapped"
+        const val DISMISSED = "home_hint_dismissed"
+
+        /** switch | add | phone */
+        const val PARAM_HINT = "hint"
+
+        /** The page it was shown on: desk | inbox */
+        const val PARAM_VIEW = "view"
+
+        /** new | long_time */
+        const val PARAM_GROUP = "group"
+
+        /** On how many different days this hint has been shown, this one included. */
+        const val PARAM_DAY_NUMBER = "day_number"
+    }
+
+    // ─── AI widget on the Home desk (ai-widget FEATURE_SPEC §7.4) ─────────────
+    /** Codes, counts and buckets only: the wish, titles and list names never go into an event. */
+    object AiWidget {
+        /** The text field or a saved draft opens. Params: entry, resumed. */
+        const val OPENED = "ai_widget_opened"
+
+        /** A request was saved and sent, once per request id. Params: action, length_bucket, list_count_bucket. */
+        const val REQUESTED = "ai_widget_requested"
+
+        /** The first end of a request id, whatever it is: widget, needs_date, cannot, no_credits, error, offline, cancelled. */
+        const val RESULT = "ai_widget_result"
+
+        /** The tile is on the desk. Params: measure, object, size, edits, restyled, list_created, replaced. */
+        const val KEPT = "ai_widget_kept"
+
+        /** A draft or a running request was given up for good. Params: phase, edits, refunded. */
+        const val DISCARDED = "ai_widget_discarded"
+
+        const val PARAM_ENTRY = "entry"
+        const val PARAM_RESUMED = "resumed"
+        const val PARAM_ACTION = "action"
+        const val PARAM_LENGTH_BUCKET = "length_bucket"
+        const val PARAM_LIST_COUNT_BUCKET = "list_count_bucket"
+        const val PARAM_OUTCOME = "outcome"
+        const val PARAM_REASON = "reason"
+        const val PARAM_MEASURE = "measure"
+        const val PARAM_OBJECT = "object"
+        const val PARAM_ACCENT = "accent"
+        const val PARAM_SOURCE = "source"
+        const val PARAM_NEW_LIST = "new_list"
+        const val PARAM_MODEL_ID = "model_id"
+        const val PARAM_ATTEMPTS = "attempts"
+        const val PARAM_CREDITS_CHARGED = "credits_charged"
+        const val PARAM_LATENCY_MS = "latency_ms"
+        const val PARAM_SIZE = "size"
+        const val PARAM_EDITS = "edits"
+        const val PARAM_RESTYLED = "restyled"
+        const val PARAM_LIST_CREATED = "list_created"
+        const val PARAM_REPLACED = "replaced"
+        const val PARAM_PHASE = "phase"
+        const val PARAM_REFUNDED = "refunded"
     }
 
     // ─── AI: Analyze (Photo/PDF/Text/Link/Voice -> checklist) ─────────────────
@@ -1608,6 +1782,9 @@ enum class ChecklistSource(val wire: String) {
 
     /** Onboarding AI-failure box "Save as a plain list": the typed text as a name, tips as items. */
     ONBOARDING_PLAIN("onboarding_plain"),
+
+    /** Keep of an AI widget that proposed a list of its own: an empty list with the proposed name. */
+    DESK_AI_WIDGET("desk_ai_widget"),
     ;
 
     /** True for the creation paths of the onboarding (they must not move day-0 CSAT triggers). */

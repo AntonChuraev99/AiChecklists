@@ -26,8 +26,8 @@ data class ProjectRow(
      */
     val totalCount: Int,
     /**
-     * How many of the SAME leaf rows [openCount] counts carry an active reminder (one-shot OR
-     * recurring) — `ChecklistFillItem.hasActiveReminder`.
+     * How many of the SAME leaf rows [openCount] counts carry a reminder that can still ring
+     * (one-shot OR recurring) — `ChecklistFillItem.isReminderActive`.
      *
      * Counted over the identical filtered set on purpose: the three numbers the card prints side by
      * side have to describe one set of rows, or the card becomes three opinions about one checklist

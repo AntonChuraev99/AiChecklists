@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dial of the "Next reminder" launcher widget, see DeskWidgetClock.kt: the face with the reminder's mark, and
+     over it the system's clock, which runs by itself. The time is said in words beside it: TalkBack skips both. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/desk_widget_clock"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="noHideDescendants">
+
+    <ImageView
+        android:id="@+id/desk_widget_clock_face"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <AnalogClock
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/desk_clock_dial"
+        android:hand_hour="@drawable/desk_clock_hour"
+        android:hand_minute="@drawable/desk_clock_minute"
+        android:importantForAccessibility="no" />
+
+</FrameLayout>

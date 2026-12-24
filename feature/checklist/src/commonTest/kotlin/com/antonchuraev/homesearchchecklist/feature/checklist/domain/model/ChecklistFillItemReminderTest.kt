@@ -278,7 +278,7 @@ class ChecklistFillItemReminderTest {
         val item = ChecklistFillItem(text = "Task", checked = false)
             .withReminderAt(12345L)
             .withRepeatRule(rule, 480, 99L)
-        val toggled = item.withChecked(true)
+        val toggled = item.withChecked(true, atMillis = 1_000L)
 
         assertEquals(12345L, toggled.reminderAt)
         assertEquals(rule, toggled.repeatRule)

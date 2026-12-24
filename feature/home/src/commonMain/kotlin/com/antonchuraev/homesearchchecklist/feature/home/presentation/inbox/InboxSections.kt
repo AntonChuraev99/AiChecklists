@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import androidx.compose.runtime.Immutable
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -12,10 +13,10 @@ import kotlin.time.Instant
  * separate sort of its own.
  */
 enum class InboxSectionKind {
-    /** The moment has passed: the reminder, or the next occurrence of a repeat, is behind `now`. */
+    /** Due on an earlier local day. The same rule as on Home: a task is late from the next day on. */
     OVERDUE,
 
-    /** Due later in the current local day. */
+    /** Due in the current local day, whether its time has passed or not. */
     TODAY,
 
     /** Due after the end of the current local day. */
@@ -85,7 +86,7 @@ fun sectionInboxTasks(
     if (!groupByDate || tasks.isEmpty()) return flat
 
     val today = epochDayOf(nowMillis, timeZone)
-    val buckets = tasks.groupBy { it.sectionKind(nowMillis, today, timeZone) }
+    val buckets = tasks.groupBy { it.sectionKind(today, timeZone) }
 
     // Counted over the KINDS, never over "are there dated tasks" — see the KDoc.
     val present = InboxSectionKind.entries.filter { !buckets[it].isNullOrEmpty() }
@@ -103,30 +104,37 @@ fun sectionInboxTasks(
 /** Whether the task carries neither a one-shot reminder nor a repeat rule. */
 fun InboxTask.isUndated(): Boolean = item.reminderAt == null && item.repeatRule == null
 
+private fun InboxTask.dueAtMillis(): Long? = item.dueAtMillis()
+
 /**
- * The instant this task is due, or `null` when it is undated.
+ * The instant this item is due, or `null` when it is undated (or a repeat whose next occurrence is
+ * not computed).
  *
  * A repeat rule outranks a one-shot timestamp when both are set, matching `resolveDueLabel` — the
  * row's own chip describes the rule, so the row must be filed under the rule's next occurrence or
  * the chip and the heading above it would disagree.
+ *
+ * `internal`, not private: the Home desk's Today tile files items by the SAME rule
+ * (`deskDayBuckets`), so "due today" means one thing on the Inbox and on Home.
  */
-private fun InboxTask.dueAtMillis(): Long? =
-    if (item.repeatRule != null) item.repeatNextAt else item.reminderAt
+internal fun ChecklistFillItem.dueAtMillis(): Long? =
+    if (repeatRule != null) repeatNextAt else reminderAt
 
 private fun InboxTask.sectionKind(
-    nowMillis: Long,
     todayEpochDay: Long,
     timeZone: TimeZone,
 ): InboxSectionKind {
-    if (isUndated()) return InboxSectionKind.ANYTIME
+    // A done task keeps its date for an untick, but is not overdue or due today any more.
+    if (checked || isUndated()) return InboxSectionKind.ANYTIME
     // A repeating task whose series has run out (or whose next occurrence has not been computed
     // yet) has a rule but no date. It is NOT undated — the user did schedule it — so it stays out
     // of Anytime and files under Upcoming, which is also the colour its chip already shows.
     val due = dueAtMillis() ?: return InboxSectionKind.UPCOMING
 
+    val dueDay = epochDayOf(due, timeZone)
     return when {
-        due < nowMillis -> InboxSectionKind.OVERDUE
-        epochDayOf(due, timeZone) == todayEpochDay -> InboxSectionKind.TODAY
+        dueDay < todayEpochDay -> InboxSectionKind.OVERDUE
+        dueDay == todayEpochDay -> InboxSectionKind.TODAY
         else -> InboxSectionKind.UPCOMING
     }
 }
@@ -136,8 +144,9 @@ private fun InboxTask.sectionKind(
  *
  * Compared as day numbers rather than against a computed midnight so the boundary cannot be off by
  * the DST hour, and so a task at 23:59 and one at 00:01 land on the days a person would name.
+ * `internal` for the same reason as [dueAtMillis].
  */
-private fun epochDayOf(millis: Long, timeZone: TimeZone): Long =
+internal fun epochDayOf(millis: Long, timeZone: TimeZone): Long =
     Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).date.toEpochDays()
 
 /** Below this many non-empty groups the list renders unheaded. See [sectionInboxTasks]. */

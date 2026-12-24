@@ -1,0 +1,746 @@
+{
+  "contract": "desk_ai_recipe_v1",
+  "notes": [
+    "One case breaks one rule. `rule` points to FEATURE_SPEC.md section 3.3; `size` is the 2 KB limit; `binding` covers list / new_list, which sit next to the recipe.",
+    "`input` is the answer as JSON; `input_text` is raw text that is not JSON. `context` of a case replaces the top-level `context`.",
+    "`expect.answer` is the canonical answer: null and absent mean the same, `period` and `sheet` are always present, `goal`, `target`, `list` and `new_list` only when set. Compare decoded objects, not text.",
+    "`expect.repairs` and `expect.violations` are sets of codes; the order is not part of the contract.",
+    "Title cleaning, in this order: every control character (Unicode category Cc), U+2028 and U+2029 become a space; U+200B, U+200E, U+200F, U+202A-U+202E, U+2066-U+2069, U+FEFF and unpaired surrogates are removed (U+200C and U+200D stay); every run of Unicode spaces (category Zs) becomes one space; links are removed (scheme://... and www.... up to the next space); spaces are collapsed again and trimmed.",
+    "Title length is counted in Unicode code points. Over 28: when the character after the 28th is a space, keep 28; otherwise cut at the last space inside the first 28; without a space cut at 28. A new list name is cleaned the same way except that links stay, with a limit of 60.",
+    "A date is exactly yyyy-MM-dd with ASCII digits. Today is allowed. Too far means later than the same month and day ten years after today, compared as year, month, day.",
+    "The 2 KB limit is the size of the recipe object as compact UTF-8 JSON.",
+    "`v` is checked here although the server adds it to the model's answer itself."
+  ],
+  "context": {"today": "2026-12-23", "recipe_version": 1, "objects": ["calendar", "shelf", "barbell", "basket", "roller", "plant", "jar"], "lists": ["l1", "l2", "l3"], "dated_items": ["i1", "i2"]},
+  "cases": [
+    {
+      "name": "done with a goal",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "countdown to a dated task",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "countdown to a task of another list than the bound one",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i2"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l3", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i2"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l3"}}
+    },
+    {
+      "name": "countdown to a date, new list proposed",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2027-06-14"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": null, "new_list": "Italy trip"},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "date", "isoDate": "2027-06-14"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "new_list": "Italy trip"}}
+    },
+    {
+      "name": "countdown to the nearest due date of all lists",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Next deadline", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "next_due"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "all_lists"}, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Next deadline", "measure": "countdown", "period": "any", "target": {"type": "next_due"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "all_lists"}}}
+    },
+    {
+      "name": "progress of one list",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "goal": null, "target": null, "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "left today in all lists",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "goal": null, "target": null, "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}}}
+    },
+    {
+      "name": "active days with the month sheet",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "month", "goal": null, "target": null, "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "month", "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "active days with the week sheet",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "year", "goal": null, "target": null, "accent": "green", "object": "plant", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "year", "accent": "green", "object": "plant", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "needs_date: countdown without a target",
+      "rule": "valid",
+      "input": {"outcome": "needs_date", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": null, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "needs_date", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "cannot: outside_data",
+      "rule": "valid",
+      "input": {"outcome": "cannot", "reason": "outside_data", "recipe": null, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "cannot", "reason": "outside_data"}}
+    },
+    {
+      "name": "cannot: not_supported",
+      "rule": "valid",
+      "input": {"outcome": "cannot", "reason": "not_supported", "recipe": null, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "cannot", "reason": "not_supported"}}
+    },
+    {
+      "name": "cannot: unclear",
+      "rule": "valid",
+      "input": {"outcome": "cannot", "reason": "unclear", "recipe": null, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "cannot", "reason": "unclear"}}
+    },
+    {
+      "name": "absent period and sheet take the defaults",
+      "rule": "valid",
+      "input": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "accent": "pink", "object": "barbell", "source": "list"}, "list": "l1"},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "any", "accent": "pink", "object": "barbell", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "null period and sheet take the defaults",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": null, "goal": null, "target": null, "accent": "pink", "object": "barbell", "sheet": null, "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "any", "accent": "pink", "object": "barbell", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "title in Russian",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Тренировки", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Тренировки", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "title in Hindi keeps its joiners",
+      "rule": "valid",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "क्\u200dष व्यायाम", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "क्\u200dष व्यायाम", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "not JSON",
+      "rule": "hard 1",
+      "input_text": "Here is your widget: {",
+      "expect": {"accepted": false, "violations": ["not_json"]}
+    },
+    {
+      "name": "the answer is not an object",
+      "rule": "hard 1",
+      "input": ["widget"],
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "no outcome",
+      "rule": "hard 1",
+      "input": {"reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "unknown outcome",
+      "rule": "hard 1",
+      "input": {"outcome": "maybe", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "widget without a recipe",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": null, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "recipe is not an object",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": "done", "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "cannot without a reason",
+      "rule": "hard 1",
+      "input": {"outcome": "cannot", "reason": null, "recipe": null, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "cannot with an unknown reason",
+      "rule": "hard 1",
+      "input": {"outcome": "cannot", "reason": "tired", "recipe": null, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "missing v",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "missing title",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "missing measure",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "period": "week", "goal": null, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "missing accent",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "missing object",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "missing source",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "null title",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": null, "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "title is a number",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": 7, "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "measure is a list",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": ["done"], "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "version is a string",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": "1", "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "version is a boolean",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": true, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "goal is a string",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": "4", "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "goal is a fraction",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4.5, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "goal is a boolean",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": true, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "target is a string",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": "i1", "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "target without a type",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "item target without an id",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "date target without a date",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["missing_field"]}
+    },
+    {
+      "name": "date target with a number",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": 20270614}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "unknown target type",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "event"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown measure",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "sparkline", "period": "week", "goal": null, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown period",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "sparkline", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown accent",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "sparkline", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown object",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "sparkline", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown sheet",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "sparkline", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "unknown source",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "sparkline"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "enum values are case sensitive",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "Pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "an object the client cannot draw",
+      "rule": "hard 1",
+      "context": {"today": "2026-12-23", "recipe_version": 1, "objects": ["calendar", "basket", "roller", "plant", "jar"], "lists": ["l1", "l2", "l3"], "dated_items": ["i1", "i2"]},
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_value"]}
+    },
+    {
+      "name": "source list with neither an alias nor a new name",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": null, "new_list": null},
+      "expect": {"accepted": false, "violations": ["list_missing"]}
+    },
+    {
+      "name": "a blank new list name",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": null, "new_list": " \n "},
+      "expect": {"accepted": false, "violations": ["list_missing"]}
+    },
+    {
+      "name": "list is a number",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": 1, "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "new_list is an object",
+      "rule": "hard 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": null, "new_list": {"name": "Gym"}},
+      "expect": {"accepted": false, "violations": ["wrong_type"]}
+    },
+    {
+      "name": "newer version",
+      "rule": "hard 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 2, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_version"]}
+    },
+    {
+      "name": "version zero",
+      "rule": "hard 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 0, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["wrong_version"]}
+    },
+    {
+      "name": "unknown list alias",
+      "rule": "hard 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l9", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_alias"]}
+    },
+    {
+      "name": "a real name instead of an alias",
+      "rule": "hard 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "Gym", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_alias"]}
+    },
+    {
+      "name": "unknown task alias",
+      "rule": "hard 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i9"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_alias"]}
+    },
+    {
+      "name": "a list alias where a task is expected",
+      "rule": "hard 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "l1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["unknown_alias"]}
+    },
+    {
+      "name": "empty title",
+      "rule": "hard 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["empty_title"]}
+    },
+    {
+      "name": "title of spaces and line breaks",
+      "rule": "hard 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": " \n\t\u00a0 ", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["empty_title"]}
+    },
+    {
+      "name": "title is only a link",
+      "rule": "hard 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "https://example.com/a?b=1", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["empty_title"]}
+    },
+    {
+      "name": "title of invisible characters",
+      "rule": "hard 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "\u200b\u202e\ufeff", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["empty_title"]}
+    },
+    {
+      "name": "countdown without a target",
+      "rule": "hard 5",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": null, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["target_missing"]}
+    },
+    {
+      "name": "target on another measure",
+      "rule": "hard 5",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": {"type": "item", "itemId": "i1"}, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["target_not_allowed"]}
+    },
+    {
+      "name": "needs_date with a target",
+      "rule": "hard 5",
+      "input": {"outcome": "needs_date", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["target_not_allowed"]}
+    },
+    {
+      "name": "needs_date on another measure",
+      "rule": "hard 5",
+      "input": {"outcome": "needs_date", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["needs_date_not_allowed"]}
+    },
+    {
+      "name": "goal zero",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 0, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_out_of_range"]}
+    },
+    {
+      "name": "goal negative",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": -3, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_out_of_range"]}
+    },
+    {
+      "name": "goal 1000",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 1000, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_out_of_range"]}
+    },
+    {
+      "name": "goal 1 is allowed",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 1, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 1, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "goal 999 is allowed",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 999, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 999, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "goal on progress",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "goal": 5, "target": null, "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_not_allowed"]}
+    },
+    {
+      "name": "goal on left",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "goal": 5, "target": null, "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}, "list": null, "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_not_allowed"]}
+    },
+    {
+      "name": "goal on active_days",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "month", "goal": 5, "target": null, "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_not_allowed"]}
+    },
+    {
+      "name": "goal on countdown",
+      "rule": "hard 6",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": 5, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["goal_not_allowed"]}
+    },
+    {
+      "name": "progress over all lists",
+      "rule": "hard 7",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "goal": null, "target": null, "accent": "amber", "object": "roller", "sheet": "rows", "source": "all_lists"}, "list": null, "new_list": null},
+      "expect": {"accepted": false, "violations": ["progress_needs_list"]}
+    },
+    {
+      "name": "active days with any period",
+      "rule": "hard 8",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "any", "goal": null, "target": null, "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["active_days_needs_period"]}
+    },
+    {
+      "name": "active days without a period",
+      "rule": "hard 8",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "goal": null, "target": null, "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["active_days_needs_period"]}
+    },
+    {
+      "name": "active days today",
+      "rule": "hard 8",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "today", "goal": null, "target": null, "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["active_days_needs_period"]}
+    },
+    {
+      "name": "a day that does not exist",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2027-02-30"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_invalid"]}
+    },
+    {
+      "name": "29 February of a common year",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2027-02-29"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_invalid"]}
+    },
+    {
+      "name": "a date with a time",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2027-06-14T00:00:00Z"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_invalid"]}
+    },
+    {
+      "name": "a date in another order",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "14.06.2027"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_invalid"]}
+    },
+    {
+      "name": "a date without leading zeros",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2027-6-4"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_invalid"]}
+    },
+    {
+      "name": "yesterday",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2026-12-22"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_past"]}
+    },
+    {
+      "name": "today is allowed",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2026-12-23"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "date", "isoDate": "2026-12-23"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "exactly ten years ahead is allowed",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2036-12-23"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "date", "isoDate": "2036-12-23"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "ten years and a day ahead",
+      "rule": "hard 9",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2036-12-24"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_too_far"]}
+    },
+    {
+      "name": "ten years from 29 February end on 28 February",
+      "rule": "hard 9",
+      "context": {"today": "2028-02-29", "recipe_version": 1, "objects": ["calendar", "shelf", "barbell", "basket", "roller", "plant", "jar"], "lists": ["l1", "l2", "l3"], "dated_items": ["i1", "i2"]},
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2038-02-28"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "date", "isoDate": "2038-02-28"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "the day after ten years from 29 February",
+      "rule": "hard 9",
+      "context": {"today": "2028-02-29", "recipe_version": 1, "objects": ["calendar", "shelf", "barbell", "basket", "roller", "plant", "jar"], "lists": ["l1", "l2", "l3"], "dated_items": ["i1", "i2"]},
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "date", "isoDate": "2038-03-01"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["date_too_far"]}
+    },
+    {
+      "name": "recipe over 2 KB",
+      "rule": "size",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list", "comment": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": false, "violations": ["too_large"]}
+    },
+    {
+      "name": "line breaks and tabs in the title",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": " Morning\n\tworkouts\u2028now ", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cleaned"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Morning workouts now", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "invisible characters in the title",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Work\u200bouts\u202e", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cleaned"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a link in the title",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Books https://example.com/x read", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cleaned"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Books read", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a www link in the title",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Books www.example.com", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cleaned"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Books", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a title of 28 characters stays",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Abcdefghi abcdefghi abcdefgh", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Abcdefghi abcdefghi abcdefgh", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a title of 29 characters is cut at a word",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Abcdefghi abcdefghi abcdefghi", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cut"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Abcdefghi abcdefghi", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a word that ends at character 28 stays",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Abcdefghi abcdefghi abcdefgh ijk", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cut"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Abcdefghi abcdefghi abcdefgh", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "one long word is cut at 28",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["title_cut"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaa", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "length counts characters, not UTF-16 units",
+      "rule": "soft 1",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": [], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋🏋", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "done with the wrong object",
+      "rule": "soft 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "calendar", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["object_replaced"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "jar", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "progress with the wrong object",
+      "rule": "soft 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "goal": null, "target": null, "accent": "amber", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["object_replaced"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "left with the wrong object",
+      "rule": "soft 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "goal": null, "target": null, "accent": "graphite", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["object_replaced"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "accent": "graphite", "object": "basket", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "active_days with the wrong object",
+      "rule": "soft 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "month", "goal": null, "target": null, "accent": "green", "object": "calendar", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["object_replaced"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Exercise", "measure": "active_days", "period": "month", "accent": "green", "object": "plant", "sheet": "month", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "countdown with the wrong object",
+      "rule": "soft 2",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "shelf", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["object_replaced"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a period on countdown",
+      "rule": "soft 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "month", "goal": null, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["period_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a period on progress",
+      "rule": "soft 3",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "week", "goal": null, "target": null, "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["period_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "month sheet without active days",
+      "rule": "soft 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "month", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["sheet_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "week sheet on a countdown",
+      "rule": "soft 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["sheet_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "week sheet on progress",
+      "rule": "soft 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "goal": null, "target": null, "accent": "amber", "object": "roller", "sheet": "week", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["sheet_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Renovation", "measure": "progress", "period": "any", "accent": "amber", "object": "roller", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "week sheet on left",
+      "rule": "soft 4",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "goal": null, "target": null, "accent": "graphite", "object": "jar", "sheet": "week", "source": "all_lists"}, "list": null, "new_list": null},
+      "expect": {"accepted": true, "repairs": ["sheet_reset"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}}}
+    },
+    {
+      "name": "unknown key in the recipe",
+      "rule": "soft 5",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list", "font": "serif", "id": "w_1"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["unknown_key"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "unknown key in the target",
+      "rule": "soft 5",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "goal": null, "target": {"type": "item", "itemId": "i1", "isoDate": "2027-01-01"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["unknown_key"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Trip starts in", "measure": "countdown", "period": "any", "target": {"type": "item", "itemId": "i1"}, "accent": "blue", "object": "calendar", "sheet": "rows", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "an alias wins over a new list name",
+      "rule": "binding",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1", "new_list": "Gym"},
+      "expect": {"accepted": true, "repairs": ["new_list_dropped"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": "l1"}}
+    },
+    {
+      "name": "a list next to all_lists is dropped",
+      "rule": "binding",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "goal": null, "target": null, "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}, "list": "l1", "new_list": null},
+      "expect": {"accepted": true, "repairs": ["list_dropped"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Today", "measure": "left", "period": "today", "accent": "graphite", "object": "jar", "sheet": "rows", "source": "all_lists"}}}
+    },
+    {
+      "name": "a new list name is cleaned",
+      "rule": "binding",
+      "input": {"outcome": "widget", "reason": null, "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "target": null, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "list": null, "new_list": " My\n books "},
+      "expect": {"accepted": true, "repairs": ["new_list_cleaned"], "answer": {"outcome": "widget", "recipe": {"v": 1, "title": "Workouts", "measure": "done", "period": "week", "goal": 4, "accent": "pink", "object": "barbell", "sheet": "week", "source": "list"}, "new_list": "My books"}}
+    }
+  ]
+}

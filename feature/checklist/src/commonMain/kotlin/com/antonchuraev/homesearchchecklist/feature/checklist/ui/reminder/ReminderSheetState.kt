@@ -33,7 +33,7 @@ data class PendingRepeatConfig(
  * State for the shared [ReminderSheet] composable.
  *
  * When [isLocked] is true the sheet renders a locked-paywall banner instead of the normal
- * tab content. The caller is responsible for setting this flag; the sheet itself only
+ * tab content. The caller sets [lockedAtLimit]; the sheet itself only
  * displays UI and calls back through [ReminderSheetCallbacks.onUpgradeClick] /
  * [ReminderSheetCallbacks.onDismiss].
  */
@@ -53,8 +53,8 @@ data class ReminderSheetState(
     val repeatRuleSummary: String? = null,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
     val showEndConditionPicker: Boolean = false,
-    /** When true, hides tab content and shows the premium-upgrade locked banner. */
-    val isLocked: Boolean = false,
+    /** The free reminder limit the user has reached, named in the locked banner. Null = not locked. */
+    val lockedAtLimit: Int? = null,
     /**
      * When true, renders the "full-screen reminder" toggle row inside the tab content (alarm-style
      * delivery over the lock screen). Only enabled by the per-item reminder call-site; default false
@@ -68,7 +68,9 @@ data class ReminderSheetState(
      * branch). Null = no row — the default, so every caller that does not wire it is unchanged.
      */
     val delivery: ReminderDeliveryRowUi? = null,
-)
+) {
+    val isLocked: Boolean get() = lockedAtLimit != null
+}
 
 /**
  * Callbacks for the shared [ReminderSheet] composable.

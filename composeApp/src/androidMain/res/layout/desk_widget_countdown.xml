@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "in 24:59" of the Next reminder widget (DeskWidgetCountdown.kt). The frame carries what TalkBack says. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/desk_widget_countdown_frame"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+
+    <Chronometer
+        android:id="@+id/desk_widget_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif"
+        android:fontFeatureSettings="tnum"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:textStyle="bold" />
+</FrameLayout>

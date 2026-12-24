@@ -114,6 +114,26 @@ class AppNavigatorImplTest {
         )
     }
 
+    /** Two quick taps on one task of a widget, or on one notification. */
+    @Test
+    fun theSameListOrFillTwice_isOneScreen() {
+        val nav = AppNavigatorImpl()
+        nav.navigateToMainScreen()
+        repeat(2) { nav.navigateToChecklistDetail(checklistId = 7L) }
+        repeat(2) { nav.navigateToFillDetail(fillId = 12L) }
+        nav.navigateToChecklistDetail(checklistId = 7L)
+        assertEquals(
+            listOf<NavKey>(
+                AppNavRoute.Splash,
+                AppNavRoute.Main,
+                AppNavRoute.ChecklistDetail(7L),
+                AppNavRoute.FillDetail(12L),
+                AppNavRoute.ChecklistDetail(7L),
+            ),
+            nav.backStack.toList(),
+        )
+    }
+
     // ---------------------------------------------------------------------------
     // Test 6: navigateToSubscriptionStatus pops ALL Paywall entries
     // ---------------------------------------------------------------------------

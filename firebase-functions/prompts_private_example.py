@@ -18,3 +18,5 @@ FEATURE_CATALOG_EN = """<redacted proprietary prompt — provide prompts_private
 CHAT_COMPLETION_PROMPT_TEMPLATE = """<redacted proprietary prompt — provide prompts_private.py>"""
 
 CHAT_AGENT_SYSTEM_TEMPLATE = """<redacted proprietary prompt — provide prompts_private.py>"""
+
+DESK_WIDGET_SYSTEM_PROMPT = """<redacted proprietary prompt — provide prompts_private.py>"""

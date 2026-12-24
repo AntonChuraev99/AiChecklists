@@ -426,7 +426,7 @@ class ChecklistDetailRepeatRuleTest {
 
     @Test
     fun onRepeatRuleClick_freeUser_withExistingRecurring_navigatesToPaywall() = runTest {
-        repository.repeatScheduleCount = 10 // Already at limit (free RC default = 10)
+        repository.repeatScheduleCount = 10 // Over the free limit
         val navigator = FakeAppNavigator()
         val vm = createViewModel(navigator = navigator)
         vm.onIntent(ChecklistDetailIntent.OnReminderClick)

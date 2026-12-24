@@ -10,10 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
  * @param actionCost Credits one Analyze run costs (`action_cost`).
  * @param premiumDailyCreditsCap What a Premium balance refills to every day
  *   (`premium_daily_credits_cap`) — the number the "Become Pro" CTAs promise.
+ * @param aiWidgetEditCost Credits one change of an AI widget in words costs (`ai_widget_edit_cost`).
+ *   Null = a server that does not send it yet: the text goes without a number.
  */
 data class CreditsConfig(
     val actionCost: Int,
     val premiumDailyCreditsCap: Int,
+    val aiWidgetEditCost: Int? = null,
 )
 
 /**

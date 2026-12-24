@@ -54,7 +54,7 @@ upsell; Guest (web, not Google-linked) → the host's sign-in.
 
 ## Hard rule — feature catalog coverage
 
-Any user-facing feature shipped in the app MUST be added to **both** `FEATURE_CATALOG_RU` and `FEATURE_CATALOG_EN` in the same release, **before** redeploying `chat_completion`. Without an entry the model replies "I can't help with that" to how-to questions about the feature — a UX bug, not a limitation. Full enforcement guide (catalog rules, deploy steps, format-test, anti-patterns): `docs/guidelines/ai-chat-feature-coverage.md`. <!-- docs-leak-scan: reviewed — constant NAMES only, no prompt body -->
+Any user-facing feature shipped in the app MUST be added to **both** `FEATURE_CATALOG_RU` and `FEATURE_CATALOG_EN` in the same release, **before** redeploying the three functions that read it: `chat_agent`, `voice_session` and `chat_completion`. Without an entry the model replies "I can't help with that" to how-to questions about the feature — a UX bug, not a limitation. Full enforcement guide (catalog rules, deploy steps, format-test, anti-patterns): `docs/guidelines/ai-chat-feature-coverage.md`. <!-- docs-leak-scan: reviewed — constant NAMES only, no prompt body -->
 
 ## Hard rule — fix bad chat answers test-first (TDD)
 

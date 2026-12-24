@@ -51,6 +51,16 @@ _Updated: 2026-07-02 · App version: 1.17.7 · ASO audit revision · **copy revi
 > cache, cleared by `git update-index --refresh`. **That proves doc == git HEAD, not doc == console**
 > — whether the 2026-07-02 copy below was ever pasted into Play Console remains unverified.
 
+> ### Screenshot set for 1.28 — prepared 2026-12-24, NOT in the console yet
+>
+> Goes live together with the 1.28.0 release, after the owner's yes. The order is chosen by the owner:
+> 1 "Just tell Gisti what you need" · 2 **"Personalized widgets for your day"** (new, replaces
+> "Your lists follow you") · 3 "Any content → checklist" · 4 "Inbox, Projects, Overview" (retaken with
+> the new header) · 5 "AI fills your list from a photo" · 6 "Reminders that repeat" · 7 "Plan your week,
+> day by day" · 8 "81 templates, or ask AI". Frames 1 and 3-8 come from `StoreListingFramesScreenshotTest`.
+> The PNG files are local only: `docs/store-screenshots/widgets-2026-12-24/set/` (gitignored).
+> After the upload change this heading to the date of the upload.
+
 **Changes vs live listing (ASO audit 2026-07-02):**
 - Short description: added `checklist` + `to-do list` keywords (the live version had neither — the second-highest-weight indexed field carried no primary keyword).
 - Full description: live was 1395/4000 chars — expanded to ~3300 (Play indexes all 4000; unused chars are wasted keyword slots). Kept the live version's tone, added long-tail keywords (grocery list, packing list, photo to checklist, weekly planner, to-do list) + a keyword paragraph before the CTA.

@@ -302,6 +302,9 @@ class CaptureDockShoulderTest {
     private fun InboxUnderTest() {
         InboxScreen(
             state = InboxScreenState.Content(
+                // Pinned: the header draws this date, and a long one ("Monday, Dec 21") reaches the
+                // column [dockTopEdge] scans, so the probe failed on some days of the year only.
+                nowMillis = ShortHeaderDateMillis,
                 pages = listOf(
                     InboxPage(
                         checklistId = 1L,
@@ -363,6 +366,9 @@ class CaptureDockShoulderTest {
 
         /** 1dp == 1px at 160dpi, which is what lets the offsets below be written as plain numbers. */
         const val SampleX = 2
+
+        /** Friday, May 1 2026, 12:00 UTC: a header label that ends left of the scanned column. */
+        const val ShortHeaderDateMillis = 1_777_636_800_000L
 
         /** Rows above the wedge's bottom edge to sample: clear of the arc's anti-aliasing. */
         const val InsideWedge = 3

@@ -12,13 +12,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBanner
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerCard
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.ChatSurfaceTone
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalChatSurfaceTone
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.OutOfCreditsBannerState
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test

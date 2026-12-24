@@ -1,11 +1,12 @@
-package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
+package com.antonchuraev.homesearchchecklist.desingsystem.components.credits
 
 /**
  * The out-of-credits banner pinned above the AI chat input (both surfaces: the full-screen
- * [ChatScreen] and the v2 shell dock in `App.kt`). Replaces the refusal bubble with a "Become Pro"
- * CTA — a refused turn no longer writes an assistant message at all; this banner IS the answer.
+ * `ChatScreen` and the v2 shell dock in `App.kt`), and the one-row notice on the Home desk
+ * ([OutOfCreditsBannerStyle.Inline]). Replaces the refusal bubble with a "Become Pro" CTA — a
+ * refused turn no longer writes an assistant message at all; this banner IS the answer.
  *
- * Exposed as [ChatScreenState.outOfCredits]; null = the wallet is not known to be empty, render
+ * Exposed as `ChatScreenState.outOfCredits`; null = the wallet is not known to be empty, render
  * nothing. Derived in the ViewModel, never latched in the UI:
  *
  *  - **empty** = `(registered && creditBalance <= 0) || refusal latch`. The refusal latch is the
@@ -20,6 +21,9 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
  * Numbers come from the server credits config (`get_credits_info` → `premium_daily_credits_cap`,
  * via `CreditsConfigProvider`), never a literal and never Firebase RC `ai_daily_limit_premium`.
  * Null = config not fetched yet / fetch failed → the copy without a number, never a made-up one.
+ *
+ * Pure UI state: lives in the design system so any surface can draw it; the chat wiring (CTA intent,
+ * analytics variant) stays in `feature/aichat`.
  */
 sealed interface OutOfCreditsBannerState {
 
@@ -52,11 +56,3 @@ sealed interface OutOfCreditsBannerState {
      */
     data object Guest : OutOfCreditsBannerState
 }
-
-/** Analytics `variant` of the banner (`ai_chat_out_of_credits_banner_shown` / `_cta_tapped`). */
-val OutOfCreditsBannerState.analyticsVariant: String
-    get() = when (this) {
-        is OutOfCreditsBannerState.Free -> "free"
-        is OutOfCreditsBannerState.Premium -> "premium"
-        OutOfCreditsBannerState.Guest -> "guest"
-    }

@@ -7,7 +7,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 
 /**
- * Recovers repeat schedules that were missed while the device was off.
+ * Recovers repeat schedules that were missed while they had no alarm: the device was off, or the exact
+ * alarm permission was taken away and the process killed.
  *
  * AlarmManager alarms are lost on reboot. For one-shot reminders,
  * [ChecklistReminderScheduler.rescheduleAllActiveReminders] handles rescheduling
@@ -16,6 +17,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
  *
  * This use case finds all past-due repeat schedules and advances them
  * to the next future occurrence using [computeNextOccurrence].
+ *
+ * One whose alarm may still ring is not advanced here: its alarm is set again for the time that has
+ * passed, so that it rings now, and whoever handles the ring advances it.
  */
 class RecoverRecurringRemindersUseCase(
     private val repository: ChecklistRepository,
@@ -27,6 +31,10 @@ class RecoverRecurringRemindersUseCase(
 
         pastDue.forEach { info ->
             val rule = info.repeatRule ?: return@forEach
+            if (scheduler.mayHaveRepeatAlarm(info.id)) {
+                scheduler.scheduleRepeat(info.id, info.repeatNextAt)
+                return@forEach
+            }
 
             val nextMillis = rule.computeNextOccurrence(
                 currentTriggerMillis = info.repeatNextAt,
@@ -43,7 +51,8 @@ class RecoverRecurringRemindersUseCase(
                 )
                 scheduler.scheduleRepeat(info.id, nextMillis)
 
-                analyticsTracker?.event(AnalyticsEvents.Reminder.RECURRING_RECOVERED, mapOf(
+                // Out-of-session: this runs on every start of the process, with nobody looking.
+                analyticsTracker?.eventOutOfSession(AnalyticsEvents.Reminder.RECURRING_RECOVERED, mapOf(
                     "checklist_id" to info.id.toString(),
                     "skipped_occurrences" to (newCount - info.repeatOccurrenceCount).toString(),
                     "next_at" to nextMillis.toString()
@@ -52,7 +61,7 @@ class RecoverRecurringRemindersUseCase(
                 // End condition reached while device was off
                 repository.clearFinishedRepeatSchedule(info.id)
 
-                analyticsTracker?.event(AnalyticsEvents.Reminder.RECURRING_ENDED, mapOf(
+                analyticsTracker?.eventOutOfSession(AnalyticsEvents.Reminder.RECURRING_ENDED, mapOf(
                     "checklist_id" to info.id.toString(),
                     "end_reason" to rule.endCondition::class.simpleName.orEmpty(),
                     "total_occurrences" to info.repeatOccurrenceCount.toString()

@@ -167,6 +167,50 @@ fun AppButtonSecondary(
     }
 }
 
+/**
+ * The tonal, second-rank action that still reads as "do this" — `primaryContainer` fill,
+ * `onPrimaryContainer` content (Home Deck DESIGN_SPEC §2: "Change by voice", edit-bar "Add widget",
+ * one filled-blue button per screen). Same sizing contract as [AppButton]: 48dp floor, label wraps to
+ * two lines rather than shrinking.
+ */
+@Composable
+fun AppButtonTonal(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    shape: Shape = AppShapeTokens.Button,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = AppDimens.ButtonHeight),
+        enabled = enabled,
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 fun AppButtonText(
     text: String,

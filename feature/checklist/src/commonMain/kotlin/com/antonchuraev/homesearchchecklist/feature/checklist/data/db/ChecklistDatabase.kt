@@ -179,14 +179,45 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
     }
 }
 
+// Home desk (FEATURE_SPEC §5.1): two NEW tables, `desk_tile` and `desk_state`. The DDL is a verbatim
+// copy of what Room generates for [DeskTileEntity] / [DeskStateEntity] (see schemas/20.json) — the
+// same discipline as MIGRATION_17_18, for the same reason: under
+// `fallbackToDestructiveMigration(dropAllTables = false)` a migration that drifts from the generated
+// schema does not crash, Room silently recreates the tables. `ChecklistDatabaseMigrationTest` checks
+// the result against the exported schema.
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(DESK_TILE_CREATE_SQL)
+        connection.execSQL(DESK_TILE_KEY_INDEX_SQL)
+        connection.execSQL(DESK_STATE_CREATE_SQL)
+    }
+}
+
+internal const val DESK_TILE_CREATE_SQL: String =
+    "CREATE TABLE IF NOT EXISTS `desk_tile` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+        "`tile_key` TEXT NOT NULL, `kind` TEXT NOT NULL, `size` TEXT NOT NULL, " +
+        "`raw_json` TEXT NOT NULL DEFAULT '{}', `position` INTEGER NOT NULL, `brief_slot` INTEGER, " +
+        "`binding_type` TEXT NOT NULL, `checklist_id` INTEGER, `fill_id` INTEGER, " +
+        "`checklist_cloud_id` TEXT, `fill_cloud_id` TEXT, `template_id` TEXT, `created_at` INTEGER NOT NULL)"
+
+internal const val DESK_TILE_KEY_INDEX_SQL: String =
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_desk_tile_tile_key` ON `desk_tile` (`tile_key`)"
+
+internal const val DESK_STATE_CREATE_SQL: String =
+    "CREATE TABLE IF NOT EXISTS `desk_state` (`id` INTEGER NOT NULL, `user_id` TEXT, " +
+        "`updated_at` INTEGER NOT NULL, `sync_status` INTEGER NOT NULL, `brief_enabled` INTEGER NOT NULL, " +
+        "`edited_since_seed` INTEGER NOT NULL, `last_remote_updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+
 @Database(
     entities = [
         ChecklistEntity::class,
         ChecklistFillEntity::class,
         ChatHistoryEntry::class,
         AgentTranscriptEntity::class,
+        DeskTileEntity::class,
+        DeskStateEntity::class,
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @ColumnTypeConverters(ChecklistItemConverters::class, ReminderConverters::class)
@@ -196,13 +227,14 @@ abstract class ChecklistDatabase : RoomDatabase() {
     abstract fun checklistFillDao(): ChecklistFillDao
     abstract fun chatHistoryDao(): ChatHistoryDao
     abstract fun agentTranscriptDao(): AgentTranscriptDao
+    abstract fun deskDao(): DeskDao
 
     companion object {
         fun getRoomDatabase(
             builder: Builder<ChecklistDatabase>
         ): ChecklistDatabase {
             return builder
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
                 .fallbackToDestructiveMigration(dropAllTables = false)
                 .setQueryCoroutineContext(Dispatchers.Default)
                 .build()

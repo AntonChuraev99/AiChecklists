@@ -1,0 +1,922 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
+
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.attachment_deleted_snackbar
+import aichecklists.core.designsystem.generated.resources.attachment_load_error
+import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
+import aichecklists.core.designsystem.generated.resources.attachment_size_too_large_snackbar
+import aichecklists.core.designsystem.generated.resources.calendar_app_not_found
+import aichecklists.core.designsystem.generated.resources.inbox_reminder_permission_denied
+import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
+import aichecklists.core.designsystem.generated.resources.inbox_task_delete_failed
+import aichecklists.core.designsystem.generated.resources.inbox_task_deleted_message
+import aichecklists.core.designsystem.generated.resources.inbox_task_update_failed
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.buildCalendarEvent
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.StringResource
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/**
+ * The stored row an item sheet points at, as its host currently holds it.
+ *
+ * @property fillId the fill the item lives in; `null` = the checklist's DEFAULT fill (the Inbox pager
+ *   only ever shows default fills). The desk passes the real id: a bound tile can show another fill.
+ */
+internal data class ItemSheetRow(
+    val checklistId: Long,
+    val fillId: Long?,
+    val item: ChecklistFillItem,
+)
+
+/**
+ * Per-host wiring of the shared sheet: log tag, analytics and paywall attribution.
+ *
+ * @property analyticsSource `source` on `item_reminder_set` / `_removed`, `item_text_edited`,
+ *   `add_to_calendar` and `attachment_added`.
+ * @property permissionSource `source` on `notification_permission_requested` / `_result`.
+ * @property deletedEvent fired after a successful delete; `null` = the host has no delete event.
+ */
+internal class ItemSheetHostConfig(
+    val tag: String,
+    val analyticsSource: String,
+    val permissionSource: String,
+    val deletedEvent: String?,
+)
+
+/**
+ * Everything about the open item sheet and the surfaces it raises, held as ONE value.
+ *
+ * The v1 sheet opens five more surfaces (reminder, note, custom picker, permission sheet, attachment
+ * viewer) and every one of them is meaningless while no sheet is open. Sibling flows would make
+ * "reminder tab selected with no sheet" representable and reachable through any missed transition.
+ */
+internal data class ItemSheetState(
+    val taskId: String? = null,
+    val movePickerOpen: Boolean = false,
+    val textEditing: Boolean = false,
+    val textDraft: String = "",
+    val noteDraft: String? = null,
+    val reminder: InboxItemReminderUi? = null,
+    val customPicker: InboxCustomPickerUi? = null,
+    val notificationPermissionOpen: Boolean = false,
+    val attachmentViewerFor: String? = null,
+    val pendingAttachmentTaskId: String? = null,
+    val triggerImagePicker: Boolean = false,
+    val triggerFilePicker: Boolean = false,
+) {
+    /** The host-facing projection; [item] and [limits] come from the host's own data. */
+    fun toUi(item: ChecklistFillItem?, limits: UserLimits?): ItemSheetUi = ItemSheetUi(
+        item = item,
+        textEditing = textEditing,
+        textDraft = textDraft,
+        noteDraft = noteDraft,
+        reminder = reminder,
+        customPicker = customPicker,
+        notificationPermissionOpen = notificationPermissionOpen,
+        attachmentViewerFor = attachmentViewerFor,
+        triggerImagePicker = triggerImagePicker,
+        triggerFilePicker = triggerFilePicker,
+        pendingAttachmentTaskId = pendingAttachmentTaskId,
+        movePickerOpen = movePickerOpen,
+        canAddAttachment = item == null || canAddAttachment(item.attachments.size, limits),
+    )
+}
+
+/**
+ * Whether one more attachment fits on an item that already has [currentCount]. Before the first
+ * `UserLimits` emission the same static free-tier default the detail screen falls back to applies,
+ * so no two sheets can disagree on that first frame.
+ */
+internal fun canAddAttachment(currentCount: Int, limits: UserLimits?): Boolean =
+    limits?.canAddAttachment(currentCount)
+        ?: (currentCount < ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM)
+
+/**
+ * The shared holder behind the v1 [ItemDetailsSheet] — one implementation for every host (the v2
+ * Inbox, the Home desk), so a fix to a reminder, a note or an attachment lands everywhere at once.
+ *
+ * Lives in its owner's `viewModelScope` ([scope]); it is not a ViewModel. The host supplies how a row
+ * is found ([rows], synchronous: the calendar export must run inside the tap on the web) and where
+ * messages, the external viewer and the paywall go.
+ *
+ * Writes follow the checklist domain rules: reminder, note and attachment fields are FILL-only; the
+ * rename and the delete touch BOTH the fill and the template (rule `checklist-domain`).
+ */
+internal class ItemSheetController(
+    private val scope: CoroutineScope,
+    private val repository: ChecklistRepository,
+    private val reminderScheduler: ChecklistReminderScheduler,
+    private val analytics: AnalyticsTracker,
+    private val logger: AppLogger,
+    private val attachmentStorage: AttachmentStoragePort,
+    private val calendarEventLauncher: CalendarEventLauncher,
+    private val config: ItemSheetHostConfig,
+    private val userLimits: () -> UserLimits?,
+    private val rows: (itemId: String) -> ItemSheetRow?,
+    private val onMessage: (StringResource) -> Unit,
+    private val onOpenAttachment: suspend (path: String, mimeType: String?) -> Unit,
+    private val onUpgradeClick: () -> Unit,
+    private val onPermissionGranted: () -> Unit = {},
+) {
+    private val tag get() = config.tag
+
+    private val _state = MutableStateFlow(ItemSheetState())
+    val state: StateFlow<ItemSheetState> = _state.asStateFlow()
+
+    /**
+     * Ids this sheet is deleting right now. A host that watches its rows for "deleted elsewhere" reads
+     * it, so the sheet's own delete is answered once ("deleted"), not twice ("deleted" + "gone").
+     */
+    private val removing = HashSet<String>()
+
+    fun isRemoving(itemId: String): Boolean = itemId in removing
+
+    /** A fresh state, not a copy: every sub-surface belongs to the PREVIOUS item. */
+    fun open(itemId: String) {
+        _state.value = ItemSheetState(taskId = itemId)
+    }
+
+    fun close() {
+        _state.value = ItemSheetState()
+    }
+
+    fun setMovePickerOpen(open: Boolean) {
+        _state.update { it.copy(movePickerOpen = open) }
+    }
+
+    fun onAction(action: ItemSheetAction) {
+        when (action) {
+            ItemSheetAction.Dismiss -> close()
+            ItemSheetAction.TextEditStart -> startTextEdit()
+            is ItemSheetAction.TextDraftChanged -> _state.update { it.copy(textDraft = action.text) }
+            ItemSheetAction.TextEditConfirm -> confirmTextEdit()
+            ItemSheetAction.NoteClick -> openNoteDialog()
+            is ItemSheetAction.NoteDraftChanged -> _state.update { it.copy(noteDraft = action.text) }
+            ItemSheetAction.NoteSave -> saveNote()
+            ItemSheetAction.NoteDismiss -> _state.update { it.copy(noteDraft = null) }
+            ItemSheetAction.TogglePriority -> togglePriority()
+            ItemSheetAction.Delete -> delete()
+
+            ItemSheetAction.ReminderClick -> openReminderSheet()
+            is ItemSheetAction.ReminderTabSelected -> selectReminderTab(action.tab)
+            is ItemSheetAction.ReminderPresetSelected -> {
+                // A preset resolved before the sheet opened can be in the past by the time it is
+                // tapped, and AlarmManager fires a past trigger immediately.
+                if (action.triggerAtMillis <= Clock.System.now().toEpochMilliseconds()) {
+                    logger.warning(tag, "reminder preset ${action.triggerAtMillis} is in the past — ignored")
+                    onMessage(Res.string.inbox_reminder_time_in_past)
+                } else {
+                    saveItemReminder(action.triggerAtMillis, repeatRule = null, repeatTimeOfDayMinutes = null)
+                }
+            }
+            ItemSheetAction.ReminderRemove, ItemSheetAction.RepeatRemove -> removeItemReminder()
+            ItemSheetAction.ReminderSheetDismiss -> _state.update { it.copy(reminder = null) }
+            is ItemSheetAction.ReminderFullScreenToggled -> _state.update {
+                it.copy(reminder = it.reminder?.copy(fullScreen = action.enabled))
+            }
+            ItemSheetAction.ReminderAddToCalendar -> addToCalendar()
+            ItemSheetAction.ReminderUpgradeClick -> {
+                close()
+                onUpgradeClick()
+            }
+            is ItemSheetAction.RepeatTypeSelected -> selectRepeatType(action.type)
+            is ItemSheetAction.SmartPresetSelected -> updateRepeatConfig { action.config }
+            is ItemSheetAction.RepeatIntervalChanged -> updateRepeatConfig {
+                it.copy(interval = action.interval.coerceIn(1, 99), isCustom = true)
+            }
+            is ItemSheetAction.WeekDayToggled -> updateRepeatConfig { config ->
+                val days = config.weekDays.toMutableSet()
+                if (!days.add(action.dayNumber)) days.remove(action.dayNumber)
+                config.copy(weekDays = days, isCustom = true)
+            }
+            is ItemSheetAction.ResetChecksToggled -> updateRepeatConfig { it.copy(resetChecks = action.enabled) }
+            is ItemSheetAction.RepeatTimeChanged -> updateRepeatConfig {
+                it.copy(timeHour = action.hour, timeMinute = action.minute)
+            }
+            ItemSheetAction.EndConditionClick -> _state.update {
+                it.copy(reminder = it.reminder?.copy(showEndConditionPicker = true))
+            }
+            is ItemSheetAction.EndConditionSelected -> {
+                updateRepeatConfig { it.copy(endCondition = action.condition) }
+                _state.update { it.copy(reminder = it.reminder?.copy(showEndConditionPicker = false)) }
+            }
+            ItemSheetAction.EndConditionDismiss -> _state.update {
+                it.copy(reminder = it.reminder?.copy(showEndConditionPicker = false))
+            }
+            ItemSheetAction.RepeatSave -> saveRepeatSchedule()
+
+            ItemSheetAction.CustomDateRequested -> openCustomPicker()
+            is ItemSheetAction.CustomDateSelected -> selectCustomDate(action.dateMillis)
+            is ItemSheetAction.CustomTimeChanged -> updateCustomTimeInPast(action.hour, action.minute)
+            is ItemSheetAction.CustomTimeSelected -> commitCustomDateTime(action.hour, action.minute)
+            ItemSheetAction.CustomPickerDismiss -> _state.update { it.copy(customPicker = null) }
+
+            ItemSheetAction.NotificationPermissionRequested ->
+                analytics.notificationPermissionRequested(config.permissionSource)
+            is ItemSheetAction.NotificationPermissionResult -> {
+                if (!action.settingsHandoff) {
+                    analytics.notificationPermissionResult(
+                        source = config.permissionSource,
+                        granted = action.granted,
+                        permanentlyDenied = action.permanentlyDenied,
+                    )
+                }
+                if (action.granted) onPermissionGranted()
+                _state.update { it.copy(notificationPermissionOpen = false) }
+                if (!action.granted) {
+                    // Without the permission every alarm is posted and dropped: say the bell will not ring.
+                    logger.warning(tag, "notification permission denied — item reminders will not be shown")
+                    onMessage(Res.string.inbox_reminder_permission_denied)
+                }
+            }
+            ItemSheetAction.NotificationPermissionSkip -> {
+                _state.update { it.copy(notificationPermissionOpen = false) }
+                onMessage(Res.string.inbox_reminder_permission_denied)
+            }
+
+            ItemSheetAction.AddImageAttachment -> requestAttachment(isImage = true)
+            ItemSheetAction.AddFileAttachment -> requestAttachment(isImage = false)
+            ItemSheetAction.ImagePickerLaunched -> _state.update { it.copy(triggerImagePicker = false) }
+            ItemSheetAction.FilePickerLaunched -> _state.update { it.copy(triggerFilePicker = false) }
+            is ItemSheetAction.AttachmentPicked -> storePickedAttachment(action)
+            is ItemSheetAction.AttachmentClick -> _state.update { it.copy(attachmentViewerFor = action.attachmentId) }
+            ItemSheetAction.AttachmentViewerClose -> _state.update { it.copy(attachmentViewerFor = null) }
+            is ItemSheetAction.AttachmentDelete -> deleteAttachment(action.attachmentId)
+            is ItemSheetAction.AttachmentOpenExternally -> openAttachmentExternally(action.attachmentId)
+        }
+    }
+
+    // ── Row resolution ───────────────────────────────────────────────────────────────────────
+
+    /** The stored row behind the open sheet, resolved down to the fill item. */
+    private data class Target(
+        val checklistId: Long,
+        val checklist: Checklist,
+        val fill: ChecklistFill,
+        val item: ChecklistFillItem,
+    )
+
+    /** The open sheet's row as the host currently holds it — no repository round trip. */
+    private fun openRow(): ItemSheetRow? = _state.value.taskId?.let(rows)
+
+    private suspend fun loadFill(row: ItemSheetRow): ChecklistFill =
+        if (row.fillId != null) {
+            repository.getFillById(row.fillId) ?: error("Fill ${row.fillId} not found")
+        } else {
+            repository.getDefaultFillByChecklistId(row.checklistId).first()
+                ?: error("No default fill for checklist ${row.checklistId}")
+        }
+
+    /**
+     * Runs [block] against the stored row behind the open sheet, inside ONE coroutine. Every failure
+     * reports: no sheet / no row are logged, and anything the user would read as "my tap did nothing"
+     * also emits the update-failed message. [action] names the caller in the log line only.
+     */
+    private fun withOpenItem(action: String, block: suspend (Target) -> Unit) {
+        val taskId = _state.value.taskId
+        if (taskId == null) {
+            logger.warning(tag, "$action skipped: no item sheet open")
+            return
+        }
+        val row = rows(taskId)
+        if (row == null) {
+            logger.warning(tag, "$action skipped: task $taskId is on no page")
+            onMessage(Res.string.inbox_task_update_failed)
+            return
+        }
+
+        scope.launch {
+            runCatching {
+                val checklist = repository.getChecklistById(row.checklistId)
+                    ?: error("Checklist ${row.checklistId} not found")
+                val fill = loadFill(row)
+                val item = fill.items.firstOrNull { it.id == taskId }
+                    ?: error("Task $taskId not found in fill ${fill.id}")
+                block(Target(row.checklistId, checklist, fill, item))
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logger.error(tag, "$action failed for task $taskId: ${e.message}", e)
+                onMessage(Res.string.inbox_task_update_failed)
+            }
+        }
+    }
+
+    // ── Delete / priority ────────────────────────────────────────────────────────────────────
+
+    /**
+     * Deletes the item from BOTH the fill and the template when the fill is the DEFAULT one (a
+     * fill-only delete there resurrects it on the next edit-screen save); an extra fill's delete is
+     * fill-only. Its alarms are cancelled first, so nothing rings for a deleted item.
+     */
+    private fun delete() {
+        val taskId = _state.value.taskId
+        val row = taskId?.let(rows)
+        if (taskId == null || row == null) {
+            logger.warning(tag, "delete skipped: taskId=$taskId row=${row?.checklistId}")
+            onMessage(Res.string.inbox_task_delete_failed)
+            return
+        }
+        removing += taskId
+        scope.launch {
+            runCatching {
+                val checklist = repository.getChecklistById(row.checklistId)
+                    ?: error("Checklist ${row.checklistId} not found")
+                val fill = loadFill(row)
+                val target = fill.items.firstOrNull { it.id == taskId }
+                    ?: error("Task $taskId not found in fill ${fill.id}")
+
+                if (target.hasActiveReminder) {
+                    reminderScheduler.cancelItemReminder(row.checklistId, fill.id, taskId)
+                    reminderScheduler.cancelItemRepeat(row.checklistId, fill.id, taskId)
+                }
+                repository.updateFill(fill.copy(items = fill.items.filterNot { it.id == taskId }))
+                // Only the DEFAULT fill mirrors the template. An extra fill is a session of its own
+                // (FillDetailViewModel writes fill-only): removing its row from the template would
+                // drop the item from every future fill.
+                if (fill.isDefault) {
+                    val removedTemplateId = target.templateItemId
+                        ?: checklist.items.firstOrNull { !it.isFolder && it.text == target.text }?.id
+                    repository.updateChecklistTemplate(
+                        checklist.copy(items = checklist.items.filterNot { it.id == removedTemplateId })
+                    )
+                }
+            }.onSuccess {
+                close()
+                config.deletedEvent?.let { analytics.event(it) }
+                onMessage(Res.string.inbox_task_deleted_message)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logger.error(tag, "delete of task $taskId failed: ${e.message}", e)
+                close()
+                onMessage(Res.string.inbox_task_delete_failed)
+            }
+            removing -= taskId
+        }
+    }
+
+    /**
+     * Default fill: [ChecklistRepository.togglePriority], which dual-writes fill+template. Extra fill:
+     * fill-only (a thrown write reaches [withOpenItem]'s update-failed message). The sheet
+     * stays OPEN so the star flips under the user's finger, as on the detail screen.
+     */
+    private fun togglePriority() {
+        withOpenItem("importance toggle") { target ->
+            if (!target.fill.isDefault) {
+                // repository.togglePriority also marks the TEMPLATE whatever the fill; an extra fill is
+                // a session of its own, so its star is fill-only (as FillDetailViewModel writes).
+                val priority = if (target.item.priority == 0) 1 else 0
+                repository.updateFill(
+                    target.fill.copy(
+                        items = target.fill.items.map { if (it.id == target.item.id) it.withPriority(priority) else it },
+                    )
+                )
+                return@withOpenItem
+            }
+            // togglePriority returns a Result instead of throwing; its failure must still be said.
+            repository.togglePriority(target.fill.id, target.item.id).onFailure { e ->
+                logger.error(tag, "importance toggle failed for task ${target.item.id}: ${e.message}", e)
+                onMessage(Res.string.inbox_task_update_failed)
+            }
+        }
+    }
+
+    // ── Inline rename ────────────────────────────────────────────────────────────────────────
+
+    private fun startTextEdit() {
+        val row = openRow()
+        if (row == null) {
+            logger.warning(tag, "text edit skipped: no row behind the open sheet")
+            return
+        }
+        _state.update { it.copy(textEditing = true, textDraft = row.item.text) }
+    }
+
+    /**
+     * Commits the rename to BOTH halves of the pair (default fill; an extra fill is fill-only). Fires twice by design (Save AND blur), so the
+     * `textEditing` check is a double-fire guard, not a user-facing skip.
+     */
+    private fun confirmTextEdit() {
+        val sheet = _state.value
+        if (!sheet.textEditing) {
+            logger.debug(tag, "rename confirm ignored: edit mode already closed (Save + blur both fired)")
+            return
+        }
+        val newText = sheet.textDraft.trim()
+        val current = openRow()
+        // Blank or unchanged: the headline snapping back to the stored text is the feedback.
+        if (newText.isEmpty() || current == null || current.item.text == newText) {
+            _state.update { it.copy(textEditing = false, textDraft = "") }
+            return
+        }
+
+        _state.update { it.copy(textEditing = false, textDraft = "") }
+        withOpenItem("rename task") { target ->
+            val oldText = target.item.text
+            repository.updateFill(
+                target.fill.copy(
+                    items = target.fill.items.map { item ->
+                        if (item.id == target.item.id) item.withText(newText) else item
+                    },
+                )
+            )
+            // Template only for the DEFAULT fill (its mirror); an extra fill's rename is fill-only.
+            if (target.fill.isDefault) {
+                // The stable link first — the TEXT is what changes; the old text is the legacy fallback.
+                val templateItems = target.checklist.items.map { templateItem ->
+                    val matches = target.item.templateItemId?.let { templateItem.id == it }
+                        ?: (templateItem.text == oldText && !templateItem.isFolder)
+                    if (matches) templateItem.withText(newText) else templateItem
+                }
+                repository.updateChecklistTemplate(target.checklist.copy(items = templateItems))
+            }
+            // Literal: `item_text_edited` has no constant; the detail screen emits the same literal.
+            analytics.event(
+                "item_text_edited",
+                mapOf(
+                    AnalyticsParams.CHECKLIST_ID to target.checklistId.toString(),
+                    AnalyticsParams.SOURCE to config.analyticsSource,
+                ),
+            )
+        }
+    }
+
+    // ── Note ─────────────────────────────────────────────────────────────────────────────────
+
+    private fun openNoteDialog() {
+        val row = openRow()
+        if (row == null) {
+            logger.warning(tag, "note skipped: no row behind the open sheet")
+            return
+        }
+        _state.update { it.copy(noteDraft = row.item.note.orEmpty()) }
+    }
+
+    /** Notes are FILL-only data (the template carries no note). */
+    private fun saveNote() {
+        val draft = _state.value.noteDraft
+        if (draft == null) {
+            logger.warning(tag, "note save skipped: dialog is not open")
+            return
+        }
+        _state.update { it.copy(noteDraft = null) }
+        withOpenItem("save note") { target ->
+            repository.updateFill(
+                target.fill.copy(
+                    items = target.fill.items.map { item ->
+                        if (item.id == target.item.id) item.withNote(draft.takeIf { it.isNotBlank() }) else item
+                    },
+                )
+            )
+        }
+    }
+
+    // ── Reminder / repeat ────────────────────────────────────────────────────────────────────
+
+    /**
+     * Opens the shared reminder sheet, running the same two gates the detail screen runs: the free
+     * reminder limit and the notification permission.
+     */
+    private fun openReminderSheet() {
+        val row = openRow()
+        if (row == null) {
+            logger.warning(tag, "reminder skipped: no row behind the open sheet")
+            return
+        }
+        scope.launch {
+            val item = row.item
+            val limits = userLimits()
+            val lockedAtLimit = runCatching {
+                limits?.maxRecurringReminders?.takeUnless {
+                    item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
+                        limits.canAddReminder(repository.countActiveReminders())
+                }
+            }.getOrElse { e ->
+                if (e is CancellationException) throw e
+                // Open UNLOCKED rather than lock a paying behaviour behind a read error.
+                logger.error(tag, "reminder gate: countActiveReminders failed: ${e.message}", e)
+                null
+            }
+
+            if (lockedAtLimit != null) {
+                _state.update {
+                    it.copy(reminder = InboxItemReminderUi(lockedAtLimit = lockedAtLimit, fullScreen = item.reminderFullScreen))
+                }
+                return@launch
+            }
+
+            val tab = if (item.repeatRule != null && item.reminderAt == null) ReminderTab.REPEAT else ReminderTab.ONCE
+            _state.update {
+                it.copy(
+                    reminder = InboxItemReminderUi(
+                        tab = tab,
+                        fullScreen = item.reminderFullScreen,
+                        pendingRepeatConfig = repeatConfigOf(item),
+                        repeatRuleSummary = repeatConfigOf(item)?.let(::buildRepeatSummary),
+                    ),
+                    // Android 13+: an alarm scheduled without the permission is posted and dropped.
+                    notificationPermissionOpen = !reminderScheduler.hasNotificationPermission(),
+                )
+            }
+        }
+    }
+
+    private fun selectReminderTab(tab: ReminderTab) {
+        val item = openRow()?.item
+        _state.update { sheet ->
+            val reminder = sheet.reminder ?: return@update sheet
+            sheet.copy(
+                reminder = reminder.copy(
+                    tab = tab,
+                    // Seed the repeat editor from the stored rule once; an edited config is kept.
+                    pendingRepeatConfig = if (tab == ReminderTab.REPEAT) {
+                        reminder.pendingRepeatConfig ?: item?.let(::repeatConfigOf) ?: PendingRepeatConfig()
+                    } else {
+                        reminder.pendingRepeatConfig
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun selectRepeatType(type: RepeatType) = updateRepeatConfig {
+        // A type switch drops the interval and weekdays of the previous type (no invisible rule).
+        it.copy(type = type, isCustom = false, interval = 1, weekDays = emptySet())
+    }
+
+    private inline fun updateRepeatConfig(update: (PendingRepeatConfig) -> PendingRepeatConfig) {
+        _state.update { sheet ->
+            val reminder = sheet.reminder ?: return@update sheet
+            sheet.copy(
+                reminder = reminder.copy(
+                    pendingRepeatConfig = update(reminder.pendingRepeatConfig ?: PendingRepeatConfig()),
+                ),
+            )
+        }
+    }
+
+    private fun saveRepeatSchedule() {
+        val config = _state.value.reminder?.pendingRepeatConfig
+        if (config == null) {
+            logger.warning(tag, "repeat save skipped: no pending config")
+            onMessage(Res.string.inbox_task_update_failed)
+            return
+        }
+        saveItemReminder(
+            reminderAt = null,
+            repeatRule = config.toRule(),
+            repeatTimeOfDayMinutes = config.timeHour * 60 + config.timeMinute,
+        )
+    }
+
+    /**
+     * Persists a one-shot and/or repeating reminder onto the fill row AND registers the alarm — the
+     * two halves that must stay together (mirrors `ChecklistDetailViewModel.saveItemReminder`).
+     */
+    private fun saveItemReminder(
+        reminderAt: Long?,
+        repeatRule: ReminderRepeatRule?,
+        repeatTimeOfDayMinutes: Int?,
+    ) {
+        val fullScreen = _state.value.reminder?.fullScreen == true
+        withOpenItem("save reminder") { target ->
+            val checklistId = target.checklistId
+            val fillId = target.fill.id
+            val itemId = target.item.id
+
+            // Cancel both kinds first: a one-shot → repeat switch must not leave a stale alarm.
+            if (target.item.hasActiveReminder) {
+                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
+                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
+            }
+
+            // A done task never rings: asking to be reminded of it means it is to be done again.
+            val item = target.item.withChecked(false, atMillis = null)
+            val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
+                item
+                    .withRepeatRule(
+                        repeatRule,
+                        repeatTimeOfDayMinutes,
+                        firstRepeatTriggerAt(
+                            timeOfDayMinutes = repeatTimeOfDayMinutes,
+                            now = Clock.System.now(),
+                            timeZone = TimeZone.currentSystemDefault(),
+                        ),
+                    )
+                    .withReminderAt(reminderAt)
+            } else {
+                item.withReminderCleared().withReminderAt(reminderAt)
+            }.withReminderFullScreen(fullScreen)
+
+            repository.updateFill(
+                target.fill.copy(items = target.fill.items.map { if (it.id == itemId) updatedItem else it })
+            )
+
+            if (reminderAt != null) {
+                reminderScheduler.scheduleItemReminder(checklistId, fillId, itemId, reminderAt)
+            }
+            val nextAt = updatedItem.repeatNextAt
+            if (repeatRule != null && nextAt != null) {
+                reminderScheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextAt)
+            }
+
+            _state.update { it.copy(reminder = null, customPicker = null) }
+            analytics.event(
+                AnalyticsEvents.Reminder.ITEM_SET,
+                mapOf(
+                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
+                    "has_repeat" to (repeatRule != null).toString(),
+                    AnalyticsParams.SOURCE to config.analyticsSource,
+                ),
+            )
+        }
+    }
+
+    private fun removeItemReminder() {
+        withOpenItem("remove reminder") { target ->
+            // Both, regardless of which was active: a row can hold a one-shot and a repeat at once.
+            reminderScheduler.cancelItemReminder(target.checklistId, target.fill.id, target.item.id)
+            reminderScheduler.cancelItemRepeat(target.checklistId, target.fill.id, target.item.id)
+            repository.updateFill(
+                target.fill.copy(
+                    items = target.fill.items.map { item ->
+                        if (item.id == target.item.id) item.withReminderCleared() else item
+                    },
+                )
+            )
+            _state.update { it.copy(reminder = null, customPicker = null) }
+            analytics.event(
+                AnalyticsEvents.Reminder.ITEM_REMOVED,
+                mapOf(
+                    AnalyticsParams.CHECKLIST_ID to target.checklistId.toString(),
+                    AnalyticsParams.SOURCE to config.analyticsSource,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Exports the open item's reminder to the device calendar. SYNCHRONOUS on purpose: on web the
+     * launcher is `window.open`, which the browser blocks outside the click's own call stack.
+     */
+    private fun addToCalendar() {
+        val item = openRow()?.item
+        if (item == null) {
+            logger.warning(tag, "calendar export skipped: no row behind the open sheet")
+            onMessage(Res.string.inbox_task_update_failed)
+            return
+        }
+        val launched = calendarEventLauncher.addEvent(
+            buildCalendarEvent(
+                title = item.text,
+                startMillis = item.reminderAt ?: item.repeatNextAt,
+                rule = item.repeatRule,
+            )
+        )
+        if (!launched) {
+            logger.warning(tag, "calendar export: no handler for the insert-event intent")
+            onMessage(Res.string.calendar_app_not_found)
+        } else {
+            analytics.event(
+                "add_to_calendar",
+                mapOf(
+                    "recurring" to (item.repeatRule != null).toString(),
+                    "has_time" to ((item.reminderAt ?: item.repeatNextAt) != null).toString(),
+                    "level" to "item",
+                    AnalyticsParams.SOURCE to config.analyticsSource,
+                ),
+            )
+        }
+    }
+
+    // ── Custom date + time picker ────────────────────────────────────────────────────────────
+
+    private fun openCustomPicker() {
+        val tz = TimeZone.currentSystemDefault()
+        val today = Clock.System.now().toLocalDateTime(tz).date
+        // The Material date picker works in UTC millis: "today" is UTC midnight.
+        val todayUtcMidnight = LocalDateTime(today, LocalTime(0, 0))
+            .toInstant(TimeZone.UTC).toEpochMilliseconds()
+        // [reminder] is KEPT while the picker is up, so the full-screen toggle survives and dismissing
+        // the picker returns to the reminder sheet.
+        _state.update { it.copy(customPicker = InboxCustomPickerUi(minDateMillis = todayUtcMidnight)) }
+    }
+
+    private fun selectCustomDate(dateMillis: Long) {
+        val tz = TimeZone.currentSystemDefault()
+        val nowLocal = Clock.System.now().toLocalDateTime(tz)
+        val selectedDate = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.UTC).date
+        // Today pre-selects the next full hour; any other day starts at 09:00.
+        val initialHour = if (selectedDate == nowLocal.date) (nowLocal.hour + 1).coerceAtMost(23) else 9
+        _state.update {
+            it.copy(
+                customPicker = it.customPicker?.copy(
+                    dateMillis = dateMillis,
+                    initialHour = initialHour,
+                    timeInPast = false,
+                ),
+            )
+        }
+    }
+
+    private fun updateCustomTimeInPast(hour: Int, minute: Int) {
+        val dateMillis = _state.value.customPicker?.dateMillis
+        if (dateMillis == null) {
+            logger.warning(tag, "custom time changed with no date chosen — in-past hint skipped")
+            return
+        }
+        val tz = TimeZone.currentSystemDefault()
+        val nowLocal = Clock.System.now().toLocalDateTime(tz)
+        val selectedDate = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.UTC).date
+        val inPast = selectedDate == nowLocal.date && LocalTime(hour, minute) <= nowLocal.time
+        _state.update { it.copy(customPicker = it.customPicker?.copy(timeInPast = inPast)) }
+    }
+
+    private fun commitCustomDateTime(hour: Int, minute: Int) {
+        val dateMillis = _state.value.customPicker?.dateMillis
+        if (dateMillis == null) {
+            logger.warning(tag, "custom reminder skipped: no date chosen")
+            onMessage(Res.string.inbox_task_update_failed)
+            return
+        }
+        val date = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.UTC).date
+        val triggerAt = LocalDateTime(date, LocalTime(hour, minute))
+            .toInstant(TimeZone.currentSystemDefault())
+            .toEpochMilliseconds()
+        if (triggerAt <= Clock.System.now().toEpochMilliseconds()) {
+            logger.warning(tag, "custom reminder $triggerAt is in the past — not scheduled")
+            onMessage(Res.string.inbox_reminder_time_in_past)
+            return
+        }
+        _state.update { it.copy(customPicker = null) }
+        saveItemReminder(triggerAt, repeatRule = null, repeatTimeOfDayMinutes = null)
+    }
+
+    // ── Attachments ──────────────────────────────────────────────────────────────────────────
+
+    /** Quota check, then hand off to the platform picker through a one-shot trigger flag. */
+    private fun requestAttachment(isImage: Boolean) {
+        val row = openRow()
+        if (row == null) {
+            logger.warning(tag, "attach skipped: no row behind the open sheet")
+            return
+        }
+        val limits = userLimits()
+        if (!canAddAttachment(row.item.attachments.size, limits)) {
+            logger.warning(
+                tag,
+                "attach blocked by quota (have=${row.item.attachments.size}, " +
+                    "max=${limits?.maxAttachmentsPerItem}, premium=${limits?.isPremium})",
+            )
+            onMessage(Res.string.attachment_premium_limit_reached_snackbar)
+            return
+        }
+        _state.update {
+            it.copy(
+                pendingAttachmentTaskId = row.item.id,
+                triggerImagePicker = isImage,
+                triggerFilePicker = !isImage,
+            )
+        }
+    }
+
+    /**
+     * Copies the picked file into app storage and attaches it to the row it was picked FOR
+     * (`action.taskId`, not the open sheet — the sheet may be gone by the time the picker returns).
+     */
+    private fun storePickedAttachment(action: ItemSheetAction.AttachmentPicked) {
+        val row = rows(action.taskId)
+        if (row == null) {
+            logger.warning(tag, "attachment dropped: task ${action.taskId} is on no page")
+            onMessage(Res.string.attachment_load_error)
+            return
+        }
+
+        // Cleared HERE: every early exit below would skip a trailing clear, and a stale pending id
+        // makes the NEXT picker result land on the previous row.
+        _state.update { it.copy(pendingAttachmentTaskId = null) }
+
+        scope.launch {
+            runCatching {
+                val fill = loadFill(row)
+                val attachmentId = Attachment.generateId()
+                val storedPath = attachmentStorage.storeAttachment(
+                    sourcePath = action.sourcePath,
+                    fillId = fill.id,
+                    itemId = action.taskId,
+                    attachmentId = attachmentId,
+                    originalFileName = action.fileName,
+                )
+                if (storedPath == null) {
+                    logger.warning(tag, "attachment ${action.fileName}: storeAttachment returned null")
+                    onMessage(Res.string.attachment_load_error)
+                    return@launch
+                }
+
+                val sizeBytes = attachmentStorage.sizeOf(storedPath)
+                if (sizeBytes > ChecklistDetailViewModel.MAX_ATTACHMENT_SIZE_BYTES) {
+                    // Delete the copy: it would consume the quota of a file the user is told was rejected.
+                    attachmentStorage.deleteAttachment(storedPath)
+                    logger.warning(tag, "attachment ${action.fileName}: $sizeBytes bytes over the limit")
+                    onMessage(Res.string.attachment_size_too_large_snackbar)
+                    return@launch
+                }
+
+                val (width, height) = attachmentStorage.probeImage(storedPath, action.mimeType)
+                repository.addAttachment(
+                    fill.id,
+                    action.taskId,
+                    Attachment(
+                        id = attachmentId,
+                        path = storedPath,
+                        fileName = action.fileName,
+                        mimeType = action.mimeType,
+                        sizeBytes = sizeBytes,
+                        createdAt = currentTimeMillis(),
+                        width = width,
+                        height = height,
+                    ),
+                )
+                // review-rules:allow-observed-event — `attachment_added` is NOT in CsatManager's
+                // observed set, so it cannot shift CSAT survey eligibility.
+                analytics.event(
+                    AnalyticsEvents.Attachment.ADDED,
+                    mapOf<String, Any>(
+                        AnalyticsParams.SOURCE to config.analyticsSource,
+                        AnalyticsParams.MIME_TYPE to (action.mimeType ?: "unknown"),
+                        AnalyticsParams.SIZE_BYTES to sizeBytes,
+                    ),
+                )
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logger.error(tag, "attachment ${action.fileName} failed: ${e.message}", e)
+                onMessage(Res.string.attachment_load_error)
+            }
+        }
+    }
+
+    private fun deleteAttachment(attachmentId: String) {
+        withOpenItem("delete attachment") { target ->
+            // Close the viewer BEFORE the write when this was the last file, so it cannot flash empty.
+            if (target.item.attachments.size <= 1) {
+                _state.update { it.copy(attachmentViewerFor = null) }
+            }
+            repository.removeAttachment(target.fill.id, target.item.id, attachmentId)
+            onMessage(Res.string.attachment_deleted_snackbar)
+        }
+    }
+
+    /** Hands a stored attachment to the platform viewer, resolved to the path THIS platform reads. */
+    private fun openAttachmentExternally(attachmentId: String) {
+        val attachment = openRow()?.item?.attachments?.firstOrNull { it.id == attachmentId }
+        if (attachment == null) {
+            logger.warning(tag, "open-externally skipped: attachment $attachmentId not on the open row")
+            onMessage(Res.string.attachment_load_error)
+            return
+        }
+        scope.launch {
+            onOpenAttachment(resolveAttachmentLocalPath(attachment.path, attachment.storagePath), attachment.mimeType)
+        }
+    }
+}

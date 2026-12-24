@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The empty ring of a live checkbox; 12dp stand before it: the widest start of a row, see LiveCheck. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp"
+    android:height="22dp"
+    android:viewportWidth="34"
+    android:viewportHeight="22">
+    <path
+        android:name="ring"
+        android:pathData="M23,1.2a9.8,9.8 0,1 0,0 19.6a9.8,9.8 0,1 0,0 -19.6"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF" />
+</vector>

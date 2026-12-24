@@ -155,6 +155,9 @@ class SoftTactileComponentsScreenshotTest(private val frame: Frame) {
 
     @Test fun headerCard() = shoot("headerCard") { HeaderCardShowcase(it) }
 
+    /** Home desk All-done ring (DESIGN_SPEC home-desk §2/§3.3): `completeColor = success`. */
+    @Test fun progressRingSuccess() = shoot("progressRingSuccess") { ProgressRingSuccessShowcase() }
+
     @Test fun aiInviteRow() = shoot("aiInviteRow") { AiInviteRowShowcase(it) }
 
     @Test fun softIconButton() = shoot("softIconButton") { SoftIconButtonShowcase() }
@@ -384,6 +387,17 @@ private fun ProgressRingShowcase() {
         AppProgressRing(checked = 4, total = 6)
         AppProgressRing(checked = 6, total = 6)
         AppProgressRing(checked = 37, total = 120)
+    }
+}
+
+/** Default (`tertiary`) beside `GistiColors.success`, complete and in progress (progress stays primary). */
+@Composable
+private fun ProgressRingSuccessShowcase() {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppProgressRing(checked = 6, total = 6)
+        AppProgressRing(checked = 6, total = 6, completeColor = GistiColors.success)
+        AppProgressRing(checked = 4, total = 6, completeColor = GistiColors.success)
+        AppProgressRing(checked = 120, total = 120, completeColor = GistiColors.success)
     }
 }
 

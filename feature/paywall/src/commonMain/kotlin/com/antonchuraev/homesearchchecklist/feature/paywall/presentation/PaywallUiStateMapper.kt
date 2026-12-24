@@ -66,6 +66,9 @@ internal fun buildPaywallUiState(
     return PaywallUiState(
         selectedPlan = state.selectedPlan,
         variant = state.variant,
+        freeChecklistLimit = state.freeChecklistLimit,
+        freeFillLimit = state.freeFillLimit,
+        freeReminderLimit = state.freeReminderLimit,
         yearlyPrice = yearlyProduct?.priceString
             ?: unknownPrice(catalogPending, defaults.yearlyPrice),
         yearlyMonthly = yearlyProduct

@@ -68,7 +68,8 @@ actual fun platformModule(): Module = module {
     single(named("isDebugBuild")) { AppBuildConfig.isDebug }
 
     // Firestore sync data source — Android implementation using the Firebase Android SDK.
-    single<FirestoreSyncDataSource> { AndroidFirestoreSyncDataSource() }
+    // get() = the AppLogger single above (desk listener errors / malformed desk docs are logged here).
+    single<FirestoreSyncDataSource> { AndroidFirestoreSyncDataSource(logger = get()) }
 
     // FCM token + activity tracking — registers users/{user_id}.fcmToken / lastActiveAt for the
     // re-engagement campaign via the register_push_token Cloud Function (Admin SDK; the credit doc

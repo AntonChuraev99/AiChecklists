@@ -37,7 +37,8 @@ Owner, 2026-11-26: «никакой логики лимитов, всё чере
 
 - `firebase-functions/main.py`
 - `feature/aichat/impl/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/aichat/impl/presentation/OutOfCreditsBannerResolver.kt`
-- `feature/aichat/impl/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/aichat/impl/presentation/components/OutOfCreditsBanner.kt`
+- `core/designsystem/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/desingsystem/components/credits/OutOfCreditsBanner.kt` (moved from feature/aichat 2026-11-29; chat CTA wiring stays in `feature/aichat/impl/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/aichat/impl/presentation/components/OutOfCreditsBannerCta.kt`)
+- `core/designsystem/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/desingsystem/components/credits/OutOfCreditsBannerState.kt`
 - `core/designsystem/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/desingsystem/components/NoticeBannerLayout.kt`
 - `feature/analyze/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/analyze/domain/model/AiFailureReason.kt`
 - `.claude/rules/ai-chat.md`

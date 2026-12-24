@@ -2,7 +2,11 @@ package com.antonchuraev.homesearchchecklist.desingsystem.containers
 
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** The default cap of [adaptiveContentWidth], for a layout that has to compute with it. */
+val AdaptiveContentMaxWidth: Dp = 720.dp
 
 /**
  * Constrains content to a max width and centers it inside parent. Use on

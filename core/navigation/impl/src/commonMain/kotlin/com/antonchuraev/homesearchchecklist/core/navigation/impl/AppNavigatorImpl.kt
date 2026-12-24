@@ -129,11 +129,8 @@ class AppNavigatorImpl : AppNavigator {
         clearBackStack: Boolean,
     ) {
         val route = AppNavRoute.ChecklistDetail(checklistId, focusItemId)
-        if (clearBackStack) {
-            popToRootThenPush(route)
-        } else {
-            backStack.add(route)
-        }
+        // Single top: two quick taps on one task of a launcher widget come here twice.
+        if (clearBackStack) popToRootThenPush(route) else pushLaunchSingleTop(route)
     }
 
     override fun navigateToFolder(checklistId: Long, folderId: String) {
@@ -143,11 +140,7 @@ class AppNavigatorImpl : AppNavigator {
 
     override fun navigateToFillDetail(fillId: Long, clearBackStack: Boolean) {
         val route = AppNavRoute.FillDetail(fillId)
-        if (clearBackStack) {
-            popToRootThenPush(route)
-        } else {
-            backStack.add(route)
-        }
+        if (clearBackStack) popToRootThenPush(route) else pushLaunchSingleTop(route)
     }
 
     override fun navigateToFillsList(checklistId: Long) = push(AppNavRoute.FillsList(checklistId))

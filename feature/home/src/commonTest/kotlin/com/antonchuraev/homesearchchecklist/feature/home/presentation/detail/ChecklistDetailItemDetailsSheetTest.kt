@@ -320,7 +320,7 @@ class ChecklistDetailItemDetailsSheetTest {
 
     @Test
     fun onItemReminderClick_freeTierGate_opensLockedSheetWhenComingFromDetails() = runTest {
-        repository.activeRemindersCount = 1
+        repository.activeRemindersCount = 5
         val vm = createViewModel(paywallRepository = FakePaywallRepository(SubscriptionStatus.FREE))
 
         // Open details sheet, then tap reminder from it

@@ -105,12 +105,10 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -127,11 +125,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppAiInviteR
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSoftIconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChromeScrim
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockTopUnmeasured
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.captureDockScrimColor
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AppChecklistHeaderCard
@@ -142,6 +137,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.isReminderMissed
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
@@ -206,7 +204,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -239,8 +236,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiI
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipStyle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiItemCreatePromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
-import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppItemMetaChip
@@ -252,7 +247,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveCont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.util.asWholeUrl
 import com.antonchuraev.homesearchchecklist.desingsystem.util.displayDomain
-import com.antonchuraev.homesearchchecklist.desingsystem.util.extractUrls
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.rememberLinkifiedText
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
@@ -291,7 +285,6 @@ import org.jetbrains.compose.resources.stringResource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.common.api.PlatformCapabilities
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
 import kotlin.time.Clock
@@ -300,12 +293,21 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.*
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.ui.platform.testTag
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /** Gap between the blocks of the v2 (redesign B) Standard list: header card → groups → Ask row. */
 private val DetailGroupGap = 12.dp
+
+/** The page under the capture plate (header card, list) — the region the plate must never resize. */
+internal const val DetailContentTag = "detail_content"
 
 @Composable
 fun ChecklistDetailScreen(
@@ -633,9 +635,17 @@ private fun ChecklistDetailContent(
     // swaps into the still-open-but-closing dock and flashes for the animation's duration (the "second
     // Back briefly opens the chat" artefact). Deferring the exit to the settle makes every collapse path
     // (Back AND grabber-drag) seamless: the chat frame only appears once the dock is already hidden at Peek.
+    //
+    // The FIRST run is not a collapse: the dock state is new at Peek while the ViewModel may still be in
+    // item-create (rotation). It must not wipe the draft (emulator QA, 2026-12-21): v2 has no dock, so the
+    // plate just stays open; the classic dock is back at Peek, so the mode is dismissed — the draft is
+    // kept and returns on the next "+".
+    var dockSettledBefore by remember { mutableStateOf(false) }
     LaunchedEffect(dockState.settledValue) {
-        if (dockState.settledValue == DockAnchor.Peek && state.itemCreateMode) {
-            onIntent(ChecklistDetailIntent.OnDockItemCreateClosed)
+        val entering = !dockSettledBefore
+        dockSettledBefore = true
+        if (!useInlineAddRow && dockState.settledValue == DockAnchor.Peek && state.itemCreateMode) {
+            onIntent(if (entering) ChecklistDetailIntent.OnItemCreateDismissed else ChecklistDetailIntent.OnDockItemCreateClosed)
         }
     }
     // Auto-collapse on any route change (App bumps the signal). animateTo needs anchors → NaN-guard.
@@ -1085,24 +1095,49 @@ private fun ChecklistDetailContent(
         totalCount - checkedCount
     }
 
-    // ── v2 capture plate scrim tiles (same three-tile scheme as the Inbox's capture dock) ──────────
-    // Held as UNDELEGATED state and read only inside [CaptureChromeScrim]'s layout lambda: the dock
-    // rides the ime inset, so reading them here would recompose the whole screen once per keyboard
-    // frame (`windowinsets-hoist-widens-recomposition-scope`).
+    // ── v2 capture plate: an OVERLAY over this screen (same host shape as the Inbox's dock) ────────
+    // The plate — resting pill and open dock alike — is drawn above the scaffold by
+    // [CaptureDockOverlay], never in its `bottomBar`: a Scaffold sizes its content as
+    // `window − bottomBar`, so opening the plate into the tall dock (and the keyboard under it)
+    // shrank the list under it (owner, 2026-12-10). [plateReservePx] is the overlay's reach from the
+    // window's bottom edge; it moves with the keyboard and is read only in the list's measure pass and
+    // the snackbar's placement, never in composition (`windowinsets-hoist-widens-recomposition-scope`).
     val plateOpen = v2Standard && !isEditMode && state.itemCreateMode
-    val plateContentTopPx = remember { mutableFloatStateOf(0f) }
-    val plateDockTopPx = remember(plateOpen) { mutableFloatStateOf(CaptureDockTopUnmeasured) }
-    val plateScrimColor = captureDockScrimColor()
+    val plateReservePx = remember { mutableIntStateOf(0) }
+    val readPlateReserve: () -> Int = { plateReservePx.intValue }
+    // The plate body alone: what the LIST reserves. The v2 Standard page sits in AppScaffold with
+    // contentExtendsBehindNavBar = false, so it already ends above the keyboard and the nav bar, and
+    // [plateReservePx] — which includes that band — would count it twice.
+    val platePageReservePx = remember { mutableIntStateOf(0) }
+    val readPlatePageReserve: () -> Int = { platePageReservePx.intValue }
     // Tap outside the active plate closes it, like the Inbox dock's scrim. The VM keeps the draft on
     // dismiss and restores it on the next open, so a typed task is never lost here.
     val dismissPlate: () -> Unit = {
         chatFocusManager.clearFocus()
         onIntent(ChecklistDetailIntent.OnItemCreateDismissed)
     }
+    // Read by the dismiss detector, whose pointerInput key stays Unit so a recomposition mid-press
+    // does not restart the gesture.
+    val latestDismissPlate by rememberUpdatedState(dismissPlate)
 
     // Root Box wraps the AppScaffold so the top-bar scrim can be a sibling ABOVE the scaffold chrome.
     // Bottom sheets / dialogs stay OUTSIDE this Box (below) so they are never dimmed and float on top.
     Box(modifier = Modifier.fillMaxSize()) {
+        // The v2 capture plate overlay, CALLED first so it is measured before the list and the list
+        // reads this frame's reserve; it draws above the scaffold, the scrims and the snackbar through
+        // its own zIndex (see [CaptureDockOverlay]).
+        if (v2Standard && !isEditMode) {
+            // The plate is bottom chrome, so the system-nav band under it is the same surface, not a
+            // page-coloured strip (owner, layout-debug 2026-11-16) — both plate states paint
+            // `bottomChrome`. Edit mode has no plate.
+            CaptureDockOverlay(
+                reservePx = plateReservePx,
+                pageReservePx = platePageReservePx,
+                bandColor = AppSurface.bottomChrome(),
+            ) {
+                DetailCapturePlate(state = state, onIntent = onIntent, onOpen = openPlate)
+            }
+        }
     AppScaffold(
         // v2 Standard (redesign B): the name lives in the header card at the top of the list; the bar
         // shows it only once that card has scrolled away. v2 Weekly keeps the name + open-task count
@@ -1144,27 +1179,15 @@ private fun ChecklistDetailContent(
         scrollBehavior = scrollBehavior,
         // Content extends behind the navbar so the glass dock's blurred backdrop covers the navbar
         // zone (matches MainScreen); the dock carries its own navigationBarsPadding.
-        // v2 Standard: no dock — the capture plate is the bottomBar slot, which then owns
-        // ime ∪ navigationBars (as on the Inbox), so the content must stop above it.
+        // v2 Standard: no dock and no bottomBar — the capture plate is an overlay in the root Box.
+        // contentExtendsBehindNavBar stays false, so the empty bottomBar slot is still padded by
+        // `ime ∪ navigationBars`: the content ends above the nav bar / keyboard, and the list
+        // reserves only the plate body ([platePageReservePx]).
         contentExtendsBehindNavBar = !v2Standard,
-        // The capture plate is a bottom-chrome surface, so the system-nav zone under it is the same
-        // surface — not a page-coloured strip (owner, layout-debug 2026-11-16). Both plate states
-        // paint `bottomChrome` (resting Surface, and QuickCaptureDock via gistiDockColor()); edit
-        // mode has no plate, so the zone stays the page.
-        bottomBarInsetColor = if (v2Standard && !isEditMode) AppSurface.bottomChrome() else Color.Unspecified,
-        bottomBar = {
-            if (v2Standard && !isEditMode) {
-                DetailCapturePlate(
-                    state = state,
-                    onIntent = onIntent,
-                    onOpen = openPlate,
-                    dockModifier = Modifier
-                        .onGloballyPositioned { plateDockTopPx.floatValue = it.positionInRoot().y }
-                        .background(plateScrimColor),
-                )
-            }
-        },
         snackbarHost = {
+            // v2 Standard draws its snackbar in the root Box instead, lifted over the plate overlay
+            // (and drawn above the plate's scrim, so it is never dimmed).
+            if (!v2Standard) {
             // Lift the snackbar to sit ABOVE the floating chat dock (the measured dockHeightPx already
             // includes the dock's ime + navbar insets). When the dock is hidden (edit mode / no chat
             // content) fall back to a plain imePadding so the snackbar still clears the keyboard.
@@ -1175,14 +1198,13 @@ private fun ChecklistDetailContent(
                     dockShown -> Modifier.padding(
                         bottom = with(LocalDensity.current) { dockHeightPx.toDp() } + AppDimens.SpacingSm
                     )
-                    // v2 Standard: the scaffold already lifts the host above the bottomBar plate.
-                    v2Standard -> Modifier
                     // v2 Weekly: content extends behind the navbar, so clear it (and the keyboard).
                     useInlineAddRow -> Modifier
                         .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                     else -> Modifier.imePadding()
                 },
             )
+            }
         },
         actions = {
             if (isEditMode) {
@@ -1357,15 +1379,15 @@ private fun ChecklistDetailContent(
                 // list already handled) — otherwise the last items stay hidden under the expanded dock.
                 // The difference stays ~constant while the keyboard animates (the dock carries the
                 // ime inside its own height), so this branch does not recompose per keyboard frame.
+                v2Standard -> AppDimens.SpacingLg
                 imeVisible && (itemCreateMode || dockExpanded) ->
                     (dockHeight - imeBottom).coerceAtLeast(0.dp) + AppDimens.SpacingXxl
                 // IME open (plain chat over the list): the list's Modifier.imePadding() already shrinks
                 // the viewport above the keyboard (restoring the pre-dock adjustResize "content lifts"
                 // behaviour), so the contentPadding only needs breathing room here — adding imeBottom
                 // too would double-count and push the last item too far up.
-                // v2 Standard: the plate is a scaffold slot, the content already ends above it (and
-                // above the keyboard) — just breathing room under the last block.
-                v2Standard -> AppDimens.SpacingLg
+                // (v2 Standard is answered first, above: breathing room under the last block, with
+                // the plate overlay's reach added by the list in its measure pass — [readPlateReserve].)
                 imeVisible -> AppDimens.SpacingSm
                 showDock -> dockHeight + AppDimens.SpacingXxl
                 // v2 Weekly and edit mode land here (no dock; content runs behind the navbar).
@@ -1396,13 +1418,13 @@ private fun ChecklistDetailContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .testTag(DetailContentTag)
                     // Report where the scaffold content starts in the root (= status bar + top app bar
                     // height). The top-bar scrim in the root Box uses this as its exact height so the two
                     // scrims tile without a seam. Recomputes on any layout change (size-class flip etc.).
                     .onGloballyPositioned {
                         val top = it.positionInRoot().y
                         contentTopPx = top
-                        plateContentTopPx.floatValue = top
                     },
             ) {
               Box(
@@ -1415,6 +1437,21 @@ private fun ChecklistDetailContent(
                       // an extra layer on every scrolled frame for nobody. Keyed on the parameter, not
                       // on `showDock`, so edit mode / the keyboard never swap the node chain mid-use.
                       .then(if (chatDockContent != null) Modifier.hazeSource(hazeState) else Modifier)
+                      // v2 Standard capture plate — tap-outside-to-dismiss, on this ANCESTOR of the
+                      // list rather than as a layer over it: a tap on the dimmed list closes the
+                      // plate, a drag still scrolls it (and the keyboard stays). The layer over the
+                      // list starved it of the drag and turned every slow swipe into a dismissal
+                      // (emulator QA 2026-12-10) — see [detectCaptureDockDismissTap]. The dim is the
+                      // full-window [CaptureDockScrim] in the root Box.
+                      .then(
+                          if (plateOpen) {
+                              Modifier.pointerInput(Unit) {
+                                  detectCaptureDockDismissTap { latestDismissPlate() }
+                              }
+                          } else {
+                              Modifier
+                          }
+                      )
               ) {
                 when (state.checklist.viewMode) {
                 ChecklistViewMode.Weekly -> {
@@ -1522,9 +1559,10 @@ private fun ChecklistDetailContent(
                     // Shrink the list above the keyboard. Under enableEdgeToEdge the window no longer
                     // resizes on IME, so without this the keyboard overlaps the last item and the
                     // inline add-input (the regression after the chat-dock floating-overlay rework).
-                    // v2 Standard: the capture plate in the bottomBar slot already carries the ime
-                    // inset and the scaffold shortens the content by it — a second imePadding here
-                    // would reserve the keyboard twice.
+                    // v2 Standard: AppScaffold already ends the content above the keyboard (its
+                    // bottomBar slot is padded by ime ∪ navigationBars) and the list reserves only
+                    // the plate body (platePageReservePx) — an imePadding here would count the
+                    // keyboard a second time.
                     .then(if (v2Standard) Modifier else Modifier.imePadding())
                     .adaptiveContentWidth()
                     .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
@@ -1533,7 +1571,11 @@ private fun ChecklistDetailContent(
                 verticalArrangement = Arrangement.spacedBy(if (v2Standard) 0.dp else AppDimens.SpacingSm),
                 // Bottom contentPadding clears the floating dock (IME lift is handled by imePadding
                 // above) — this is the "empty space" between the last item and the floating dock.
-                contentPadding = PaddingValues(bottom = listBottomPadding),
+                contentPadding = if (v2Standard) {
+                    rememberDockReservePadding(bottom = listBottomPadding, reservePx = readPlatePageReserve)
+                } else {
+                    PaddingValues(bottom = listBottomPadding)
+                },
             ) {
                 // Progress header. At a folder level the header shows the folder name (the
                 // checklist name still lives in the top app bar); the progress bar reflects only
@@ -1843,23 +1885,6 @@ private fun ChecklistDetailContent(
                 } // end when (state.checklist.viewMode)
               } // end hazeSource Box (live backdrop captured by the dock)
 
-              // v2 Standard capture plate — CONTENT scrim + tap-outside, in one node (the Inbox's
-              // tile 2). `matchParentSize` binds it to the content slot, which the scaffold lays out
-              // above the plate, so the plate, the snackbar and the system-nav strip stay bright.
-              // `detectTapGestures`, NOT `clickable`: a drag falls through to the list, only a real
-              // tap dismisses (see [dismissPlate]).
-              if (plateOpen) {
-                  Box(
-                      modifier = Modifier
-                          .matchParentSize()
-                          .background(plateScrimColor)
-                          // Keyed on the draft's blankness: the lambda reads it, and a Unit key would
-                          // keep the first composition's closure forever.
-                          .pointerInput(state.pendingItemInput.isBlank()) {
-                              detectTapGestures(onTap = { dismissPlate() })
-                          },
-                  )
-              }
               // Item-create CONTENT scrim — dims the list while item-create mode is active. A sibling
               // drawn AFTER the list content but BEFORE the navbar strip + dock below: it covers the
               // scrolling content, then the navbar strip and the dock draw ON TOP and stay bright (the
@@ -2034,18 +2059,30 @@ private fun ChecklistDetailContent(
             )
         }
 
-        // v2 Standard capture plate — the chrome tile (status bar + app bar), capped at the plate's
-        // own top edge (see [captureScrimBottomPx]). No pointer input: the bar's actions stay pressable.
-        CaptureChromeScrim(
-            visible = plateOpen,
-            color = plateScrimColor,
-            contentTopPx = { plateContentTopPx.floatValue },
-            dockTopPx = { plateDockTopPx.floatValue },
-        )
+        // v2 Standard capture plate: the dim (one full-window tile — status bar, app bar, list — no
+        // pointer input, so the bar's actions stay pressable), then the snackbar and the plate overlay
+        // drawn over it and kept bright (rule `designsystem` § Scrim z-order).
+        if (plateOpen) {
+            CaptureDockScrim()
+        }
+        if (v2Standard) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .aboveCaptureDock(readPlateReserve),
+            )
+        }
 
         // FULL chat overlay — sibling of AppScaffold (covers the top bar; statusBarsPadding inside).
         // Opaque, above the dock AND the top-bar scrim. Renders nothing until opened (its own reveal gate).
-        chatFullContent?.invoke(fullState, dockExpandedHeightPx)
+        // In a layer above the capture plate's zIndex: the plate is CALLED first (see the top of this
+        // Box) and drawn on top by zIndex, so plain call order no longer puts this overlay over it.
+        if (chatFullContent != null) {
+            Box(modifier = Modifier.matchParentSize().zIndex(DetailFullChatZIndex)) {
+                chatFullContent(fullState, dockExpandedHeightPx)
+            }
+        }
     } // end root Box (top-bar scrim + full chat overlay — siblings above the AppScaffold chrome)
 
     // Item details sheet — opens when user taps the right 70% of a ChecklistItemCard
@@ -2240,7 +2277,7 @@ private fun ChecklistDetailContent(
                 repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
-                isLocked = state.reminderSheetLocked,
+                lockedAtLimit = state.freeReminderLimit.takeIf { state.reminderSheetLocked },
                 showFullScreenOption = true,
                 fullScreenEnabled = state.checklist.reminderFullScreen,
             ).withDelivery(delivery),
@@ -2285,7 +2322,7 @@ private fun ChecklistDetailContent(
                 repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
-                isLocked = state.itemReminderSheetLocked,
+                lockedAtLimit = state.freeReminderLimit.takeIf { state.itemReminderSheetLocked },
                 showFullScreenOption = true,
                 fullScreenEnabled = state.itemReminderFullScreen,
             ).withDelivery(delivery),
@@ -2354,7 +2391,7 @@ private fun ChecklistDetailContent(
                 repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
-                isLocked = state.itemCreateRepeatSheetLocked,
+                lockedAtLimit = state.freeReminderLimit.takeIf { state.itemCreateRepeatSheetLocked },
             ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(it)) },
@@ -3024,372 +3061,6 @@ internal fun ChecklistItemCard(
 }
 
 /**
- * Things-style detail sheet for a checklist item: editable name plus one row per per-item action —
- * Reminder, Note, Open link (one per URL in the text/note), Attachments, Priority, Move, Delete.
- *
- * Hosted by TWO screens. The checklist detail screen opens it from a `ChecklistItemCard`'s right 70%;
- * the v2 Inbox tab opens it from a task row and adds the [showMoveToProjectAction] row. It stays one
- * composable on purpose — the Inbox previously carried a four-row copy of it, and the copy read to
- * the user as the Inbox having lost reminders, notes and attachments.
- *
- * Every host-specific surface (the reminder sheet, the note dialog, the file pickers, the fullscreen
- * attachment viewer) is raised through a callback and rendered by the HOST, so wiring a row here
- * without wiring its surface there produces a dead row. Both hosts wire all of them.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ItemDetailsSheet(
-    item: ChecklistFillItem,
-    isEditingText: Boolean = false,
-    editingTextDraft: String = "",
-    onStartTextEdit: () -> Unit = {},
-    onTextDraftChange: (String) -> Unit = {},
-    onConfirmTextEdit: () -> Unit = {},
-    onCancelTextEdit: () -> Unit = {},
-    onReminderClick: () -> Unit,
-    onNoteClick: () -> Unit,
-    onTogglePriority: () -> Unit,
-    onDelete: () -> Unit,
-    onDismiss: () -> Unit,
-    // Attachment callbacks — defaulted so existing call sites compile unchanged
-    onAttachmentClick: (attachmentId: String) -> Unit = {},
-    onAddImageClick: () -> Unit = {},
-    onAddFileClick: () -> Unit = {},
-    canAddAttachment: Boolean = true,
-    // Move to… — only shown when the checklist has folders enabled (Phase 4). Defaulted off so
-    // existing call sites / tests compile unchanged.
-    showMoveAction: Boolean = false,
-    onMoveClick: () -> Unit = {},
-    /**
-     * Extra action rows contributed by the HOST, rendered between Move and Delete.
-     *
-     * A slot rather than one more `showX`/`onX` pair per host row: the Inbox adds two ("Move to
-     * project", "Open project"), a third host would add its own, and each pair widens this signature
-     * for every call site that will never use it. Build the rows with [ItemDetailsSheetRow] — it is
-     * `internal` for exactly this — so a host row is visually identical to a built-in one instead of
-     * being a look-alike copy.
-     */
-    hostActions: (@Composable () -> Unit)? = null,
-) {
-    val uriHandler = LocalUriHandler.current
-    val logger = koinInject<AppLogger>()
-    // URLs found in the item text + note (deduped). Each gets its own "Open link" action row.
-    val itemUrls = remember(item.text, item.note) {
-        (extractUrls(item.text) + extractUrls(item.note)).distinct()
-    }
-
-    // Compact → ModalBottomSheet (phone / narrow web); wider → AlertDialog (desktop web / tablet).
-    val isDialog = rememberAppWindowSizeClass() != AppWindowSizeClass.Compact
-
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        // No small title: the editable headline below is the only item name. On Expanded/web the
-        // AlertDialog would otherwise also render this title, duplicating the name (user-reported;
-        // same fix already applied to FolderActionsSheet).
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // Scrollable because the row set is not fixed: URLs add one row each, and RU/HI
-                // titles are 30-50% longer than the English they were laid out against, so the tall
-                // case (reminder + note + two links + attachments + priority + both moves + delete)
-                // overflows a short phone. Without this the Delete row simply cannot be reached.
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                // The bottom sheet sits flush to the screen edge → keep full breathing room.
-                // The AlertDialog already adds Material's own bottom padding; stacking ours on top
-                // is what produced the oversized gap on web, so drop it in the dialog branch.
-                .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXxl)
-        ) {
-            // Item name as sheet title — tap to enter inline edit mode
-            if (isEditingText) {
-                val focusRequester = remember { FocusRequester() }
-                val keyboardController = LocalSoftwareKeyboardController.current
-                var hasGainedFocus by remember { mutableStateOf(false) }
-                val canSave = remember(editingTextDraft, item.text) {
-                    val trimmed = editingTextDraft.trim()
-                    trimmed.isNotEmpty() && trimmed != item.text.trim()
-                }
-
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                }
-
-                // Header: Save action top-right, independent of title width
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    AppButtonText(
-                        text = stringResource(Res.string.save),
-                        onClick = onConfirmTextEdit,
-                        enabled = canSave,
-                    )
-                }
-
-                BasicTextField(
-                    value = editingTextDraft,
-                    onValueChange = onTextDraftChange,
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = AppDimens.SpacingMd)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                hasGainedFocus = true
-                            } else if (hasGainedFocus) {
-                                onConfirmTextEdit()
-                            }
-                        }
-                )
-            } else {
-                Text(
-                    text = item.text,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = AppDimens.MinTouchTarget)
-                        .clickable(onClick = onStartTextEdit)
-                        .padding(bottom = AppDimens.SpacingMd)
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Reminder row ──
-            val hasReminder = item.hasActiveReminder
-            val reminderMissed = hasReminder && isReminderMissed(item)
-            val reminderTitle = stringResource(Res.string.detail_item_sheet_action_reminder)
-            val reminderSubtitle = when {
-                hasReminder -> formatItemReminderLabel(item)
-                else -> stringResource(Res.string.detail_item_sheet_subtitle_no_reminder)
-            }
-            val reminderIconTint = when {
-                reminderMissed -> MaterialTheme.colorScheme.error
-                hasReminder -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-
-            ItemDetailsSheetRow(
-                icon = if (hasReminder) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                iconTint = reminderIconTint,
-                title = reminderTitle,
-                subtitle = reminderSubtitle,
-                showChevron = true,
-                onClick = onReminderClick,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Note row ──
-            val hasNote = item.note != null
-            val noteTitle = stringResource(
-                if (hasNote) Res.string.detail_item_sheet_action_edit_note
-                else Res.string.detail_item_sheet_action_note
-            )
-            // If the note is just a pasted URL, show its domain instead of the long raw link.
-            val noteSubtitle = item.note?.let { note -> note.asWholeUrl()?.let(::displayDomain) ?: note }
-                ?: stringResource(Res.string.detail_item_sheet_subtitle_no_note)
-            val noteIconTint = if (hasNote)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant
-
-            ItemDetailsSheetRow(
-                icon = if (hasNote) Icons.Filled.Note else Icons.Outlined.NoteAdd,
-                iconTint = noteIconTint,
-                title = noteTitle,
-                subtitle = noteSubtitle,
-                showChevron = true,
-                onClick = onNoteClick,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Open link row(s) — one per URL detected in the text/note ──
-            // openUri is called synchronously from onClick (NOT a coroutine) so the web build
-            // doesn't get the window.open blocked as a popup. runCatching guards a malformed URL.
-            val openLinkTitle = stringResource(Res.string.detail_item_sheet_action_open_link)
-            itemUrls.forEach { url ->
-                ItemDetailsSheetRow(
-                    icon = Icons.Filled.Link,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = openLinkTitle,
-                    subtitle = displayDomain(url),
-                    showChevron = true,
-                    onClick = {
-                        runCatching { uriHandler.openUri(url) }
-                            .onFailure { logger.warning("OpenLink", "openUri failed for $url: ${it.message}") }
-                    },
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            // ── Attachments section (Android only — gated via PlatformCapabilities) ──
-            if (PlatformCapabilities.attachmentsSupported) {
-                val attachmentCount = item.attachments.size
-                val attachmentsSubtitle = when (attachmentCount) {
-                    0 -> stringResource(Res.string.detail_item_sheet_subtitle_no_attachments)
-                    1 -> stringResource(Res.string.detail_item_sheet_subtitle_attachment_count_one, 1)
-                    else -> stringResource(Res.string.detail_item_sheet_subtitle_attachment_count_other, attachmentCount)
-                }
-                val attachmentsIconTint = if (attachmentCount > 0)
-                    MaterialTheme.colorScheme.primary
-                else
-                    MaterialTheme.colorScheme.onSurfaceVariant
-
-                // Row header — static, no chevron; thumbnails expand inline below
-                ItemDetailsSheetRow(
-                    icon = if (attachmentCount > 0)
-                        Icons.Filled.AttachFile
-                    else
-                        Icons.Outlined.AttachFile,
-                    iconTint = attachmentsIconTint,
-                    title = stringResource(Res.string.detail_item_sheet_action_attachments),
-                    subtitle = attachmentsSubtitle,
-                    showChevron = false,
-                    // Tapping the row header opens the any-file/photo picker (same as the "+File" tile),
-                    // so the whole "Attachments — tap to add" row is an add affordance, not just the tiles.
-                    onClick = onAddFileClick,
-                )
-
-                // Inline thumbnails below — not wrapped in ItemDetailsSheetRow.
-                // The parent Column has horizontal padding = ScreenPaddingHorizontal (16dp).
-                // AttachmentsThumbnailRow uses zero horizontal contentPadding so tiles align
-                // with the left edge of the other rows inside the same Column.
-                AttachmentsThumbnailRow(
-                    attachments = item.attachments,
-                    onAttachmentClick = onAttachmentClick,
-                    onAddImageClick = onAddImageClick,
-                    onAddFileClick = onAddFileClick,
-                    canAddMore = canAddAttachment,
-                    modifier = Modifier.padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingMd),
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            // ── Priority row ──
-            val isImportant = item.priority > 0
-            val priorityTitle = stringResource(
-                if (isImportant) Res.string.item_priority_unmark
-                else Res.string.item_priority_mark
-            )
-            val priorityIconTint = if (isImportant)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant
-
-            ItemDetailsSheetRow(
-                icon = if (isImportant) Icons.Filled.Star else Icons.Outlined.Star,
-                iconTint = priorityIconTint,
-                title = priorityTitle,
-                subtitle = null,
-                showChevron = false,
-                onClick = onTogglePriority,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Move to… row (folder mode only) ──
-            if (showMoveAction) {
-                ItemDetailsSheetRow(
-                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = stringResource(Res.string.folder_move),
-                    subtitle = null,
-                    showChevron = true,
-                    onClick = onMoveClick,
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            // ── Host-contributed rows (Inbox: "Move to project", "Open project") ──
-            hostActions?.invoke()
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingSm))
-
-            // ── Delete row ──
-            ItemDetailsSheetRow(
-                icon = Icons.Outlined.Delete,
-                iconTint = MaterialTheme.colorScheme.error,
-                title = stringResource(Res.string.detail_item_sheet_action_delete),
-                subtitle = null,
-                showChevron = false,
-                titleColor = MaterialTheme.colorScheme.error,
-                onClick = onDelete,
-            )
-        }
-    }
-}
-
-/**
- * One action row of [ItemDetailsSheet]. `internal` so a host filling the `hostActions` slot renders
- * rows identical to the built-in ones — the v2 Inbox previously kept a private look-alike copy of
- * this that had neither [subtitle] nor [showChevron], which is why its sheet could not even show
- * "Reminder — tomorrow 09:00".
- */
-@Composable
-internal fun ItemDetailsSheetRow(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    subtitle: String?,
-    showChevron: Boolean,
-    onClick: () -> Unit,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = AppDimens.MinTouchTarget)
-            .clickable(onClick = onClick)
-            .padding(vertical = AppDimens.SpacingMd),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(24.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = titleColor,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (showChevron) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-/**
  * Renders a horizontal row of 0–3 read-only meta chips below the item text:
  * priority (⭐), reminder (🔔), and attachments (📎), in that fixed order.
  *
@@ -3411,7 +3082,8 @@ private fun ItemMetaRow(
     showPriority: Boolean = true,
 ) {
     val hasPriority = showPriority && item.priority > 0
-    val hasReminder = item.hasActiveReminder
+    // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
+    val hasReminder = item.hasActiveReminder && !item.checked
     val hasAttachments = item.attachments.isNotEmpty()
 
     if (!hasPriority && !hasReminder && !hasAttachments) return
@@ -3476,15 +3148,8 @@ private fun ItemMetaRow(
  */
 private const val PriorityChipContainerAlpha = 0.18f
 
-/**
- * Returns true if the item has a one-shot reminder that has already passed (missed).
- * Recurring reminders never count as missed — they always show the next future trigger.
- */
-private fun isReminderMissed(item: ChecklistFillItem): Boolean {
-    if (item.repeatRule != null) return false
-    val at = item.reminderAt ?: return false
-    return at < Clock.System.now().toEpochMilliseconds()
-}
+/** The full chat overlay's layer: above the capture plate overlay (which raises itself to 1f). */
+private const val DetailFullChatZIndex = 2f
 
 /**
  * Formats the label shown on the Remind TextButton inside ChecklistItemCard.
@@ -4839,7 +4504,7 @@ private val ComposerRemoveOverhang = 4.dp
 
 /**
  * The v2 Standard add-task surface (redesign B): a bottom plate that replaces BOTH the old inline add
- * row and the FAB. Mounted in `AppScaffold.bottomBar`, which owns `ime ∪ navigationBars`, so it rides
+ * row and the FAB. Mounted in [CaptureDockOverlay], which owns `ime ∪ navigationBars`, so it rides
  * the keyboard with no inset code of its own.
  *
  * - Resting (`!state.itemCreateMode`): ONE button labelled "Add a task" — a pill plus a filled "+"
@@ -4851,15 +4516,14 @@ private val ComposerRemoveOverhang = 4.dp
  *   `OnAddItemWithParse` as the single write path (template + fill dual write, Smart-Add, reminders).
  *   It focuses itself on mount and stays open across adds.
  *
- * Deliberately owns no create logic. [dockModifier] carries the host's scrim-shoulder background and
- * the dock-top measurement (see [captureScrimBottomPx]).
+ * Deliberately owns no create logic. Hosted by [CaptureDockOverlay] (never a scaffold slot), so
+ * neither state resizes the page under it.
  */
 @Composable
 private fun DetailCapturePlate(
     state: ChecklistDetailState.Content,
     onIntent: (ChecklistDetailIntent) -> Unit,
     onOpen: () -> Unit,
-    dockModifier: Modifier = Modifier,
 ) {
     if (state.itemCreateMode) {
         // A typed val, not `if` inline in the argument: a lambda produced by an expression branch is
@@ -4890,7 +4554,6 @@ private fun DetailCapturePlate(
                 text = state.pendingItemInput,
                 parsedToken = state.parsedToken,
             ).smartAddHighlightRange(),
-            modifier = dockModifier,
             // Redesign B pass 2: staged files at the top of the composer card, the same chip set
             // under the text row. Visual only — same intents, same state.
             attachments = attachmentsSlot,

@@ -5,7 +5,6 @@ import aichecklists.core.designsystem.generated.resources.due_absolute_date_time
 import aichecklists.core.designsystem.generated.resources.due_date
 import aichecklists.core.designsystem.generated.resources.due_missed
 import aichecklists.core.designsystem.generated.resources.due_overdue_day
-import aichecklists.core.designsystem.generated.resources.due_overdue_time
 import aichecklists.core.designsystem.generated.resources.due_repeat_daily
 import aichecklists.core.designsystem.generated.resources.due_repeat_monthly
 import aichecklists.core.designsystem.generated.resources.due_repeat_weekly
@@ -113,7 +112,7 @@ sealed interface DueLabelForm {
     /** Parked with no concrete date — "Someday". Drawn with the chip's dashed outline. */
     data object Someday : DueLabelForm
 
-    /** Due later today — "Today 18:00". */
+    /** Due today, whether its time has passed or not — "Today 18:00". */
     data class Today(val time: String) : DueLabelForm
 
     /** Due tomorrow — "Tomorrow 09:00". */
@@ -124,9 +123,6 @@ sealed interface DueLabelForm {
 
     /** Due a week or more out — "Sep 14". The time stops being the interesting part. */
     data class Date(val monthNumber: Int, val dayOfMonth: Int) : DueLabelForm
-
-    /** Missed earlier today — "Overdue 09:00". */
-    data class OverdueTime(val time: String) : DueLabelForm
 
     /** Missed on an earlier day — "Overdue Sep 14". */
     data class OverdueDate(val monthNumber: Int, val dayOfMonth: Int) : DueLabelForm
@@ -241,8 +237,8 @@ fun resolveDueLabel(
         style == DueLabelStyle.Absolute ->
             DueLabelForm.DateTime(due.month.number, due.day, time)
 
-        isPast && daysAway < 0L -> DueLabelForm.OverdueDate(due.month.number, due.day)
-        isPast -> DueLabelForm.OverdueTime(time)
+        // Late from the next day on, as on Home and in the Inbox groups.
+        daysAway < 0L -> DueLabelForm.OverdueDate(due.month.number, due.day)
         daysAway == 0L -> DueLabelForm.Today(time)
         daysAway == 1L -> DueLabelForm.Tomorrow(time)
         // Up to six days out a weekday name is unambiguous; on the seventh it collides with today's
@@ -251,7 +247,8 @@ fun resolveDueLabel(
         else -> DueLabelForm.Date(due.month.number, due.day)
     }
 
-    return DueLabelSpec(state = scheduleStateOf(at, nowMillis, timeZone), form = form)
+    val state = if (form is DueLabelForm.Missed) GistiScheduleState.Overdue else scheduleStateOf(at, nowMillis, timeZone)
+    return DueLabelSpec(state = state, form = form)
 }
 
 /**
@@ -288,7 +285,6 @@ fun DueLabelForm.label(): String = when (this) {
         stringResource(Res.string.due_weekday, stringResource(weekdayAbbr(isoDayOfWeek)), time)
 
     is DueLabelForm.Date -> dateText(monthNumber, dayOfMonth)
-    is DueLabelForm.OverdueTime -> stringResource(Res.string.due_overdue_time, time)
     is DueLabelForm.OverdueDate ->
         stringResource(Res.string.due_overdue_day, dateText(monthNumber, dayOfMonth))
 
@@ -345,14 +341,15 @@ private fun scheduleStateOf(
     atMillis: Long,
     nowMillis: Long,
     timeZone: TimeZone,
-): GistiScheduleState = when {
-    atMillis < nowMillis -> GistiScheduleState.Overdue
-    // Today and tomorrow share the accent colour — "soon enough that it is your problem now".
-    atMillis.toLocalDateTime(timeZone).date.toEpochDays().toLong() -
-        nowMillis.toLocalDateTime(timeZone).date.toEpochDays().toLong() <= 1L ->
-        GistiScheduleState.Active
-
-    else -> GistiScheduleState.Later
+): GistiScheduleState {
+    val daysAway = atMillis.toLocalDateTime(timeZone).date.toEpochDays().toLong() -
+        nowMillis.toLocalDateTime(timeZone).date.toEpochDays().toLong()
+    return when {
+        daysAway < 0L -> GistiScheduleState.Overdue
+        // Today and tomorrow share the accent colour — "soon enough that it is your problem now".
+        daysAway <= 1L -> GistiScheduleState.Active
+        else -> GistiScheduleState.Later
+    }
 }
 
 /** The label of a repeating task is its rule; only the colour comes from the next occurrence. */

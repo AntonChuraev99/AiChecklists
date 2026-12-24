@@ -45,14 +45,17 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.Checkl
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChecklistItemContext
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatHistoryRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentChecklistsSummary
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolCallMapper
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentToolResultSerializer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.AgentTranscriptWindow
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.moveTodayToTomorrow
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
@@ -2681,8 +2684,9 @@ class ChatViewModel(
         checked = checked,
         listName = null,
         dueIso = null,
-        // Both flags exist so the model can SEE why move_item will refuse this row.
-        hasReminder = reminderAt != null || repeatRule != null,
+        // Both flags exist so the model can SEE why move_item will refuse this row. A date that has
+        // passed does not make it refuse, so it is not a reminder here either.
+        hasReminder = isReminderActive(nowMillis()),
         hasAttachment = attachments.isNotEmpty(),
     )
 
@@ -2693,9 +2697,8 @@ class ChatViewModel(
      * emitting the same string as both the item and its list rendered as `- Groceries [in
      * "Groceries", …]` and taught the model there is a task named after the list inside it.
      *
-     * `hasReminder` is true by construction — every row here came out of `getRemindersInRange` —
-     * and it is kept because it is the flag `move_item` refuses on, not because it distinguishes
-     * rows from each other.
+     * The day also lists dates that have already passed. `hasReminder` is false for those: nothing
+     * will ring, and `move_item` does not refuse them.
      */
     private fun TodayReminderInfo.toScreenItem(): ChatScreenItem = ChatScreenItem(
         text = when (this) {
@@ -2708,7 +2711,7 @@ class ChatViewModel(
             is TodayReminderInfo.ChecklistLevel -> null
         },
         dueIso = Instant.fromEpochMilliseconds(reminderAt).toString(),
-        hasReminder = true,
+        hasReminder = isRecurring || reminderAt > nowMillis(),
         hasAttachment = false,
     )
 
@@ -3803,15 +3806,9 @@ class ChatViewModel(
             }
 
             ChatIntent.MoveReminders -> {
-                // Phase A: move from today to tomorrow as placeholder
+                // Phase A: always today -> tomorrow.
                 // Pending: docs/todos/2026-05-13-ai-chat-assistant.md (Phase B date parsing)
-                val now = nowMillis()
-                val oneDayMs = 24 * 60 * 60 * 1000L
-                ToolCall.MoveAllReminders(
-                    fromDayStartMs = now - (now % oneDayMs),
-                    fromDayEndMs = now - (now % oneDayMs) + oneDayMs - 1,
-                    toDayStartMs = now - (now % oneDayMs) + oneDayMs,
-                )
+                moveTodayToTomorrow(nowMillis(), TimeZone.currentSystemDefault())
             }
 
             // FindItems, FreeForm, AttachToItem, Unknown and InsufficientCredits are handled

@@ -205,7 +205,7 @@ private open class FakeRepository(
  *
  * It is a final class, so there is no interface to double; wiring the genuine one means these tests
  * exercise the SAME composition production runs (Remote Config value → `UserLimits.maxRecurringReminders`
- * → `canCreateRecurringReminder`). A hand-written `UserLimits` supplier here would keep passing if
+ * → `canAddReminder`). A hand-written `UserLimits` supplier here would keep passing if
  * the use case stopped reading Remote Config at all.
  *
  * [maxRecurringRemindersFree] is a parameter rather than the served default on purpose: a fake pinned

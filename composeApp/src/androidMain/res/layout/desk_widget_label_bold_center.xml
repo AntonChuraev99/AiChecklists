@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One text of a desk launcher widget (Label in DeskWidgetParts.kt), which sets its size in dp.
+     The default break strategy of Android 11 cuts a word too long for its line in two ("Renew p", "assport"). Centered in
+     markup: TextView.setGravity cannot be called through RemoteViews before Android 12. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/desk_widget_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:breakStrategy="simple"
+    android:ellipsize="end"
+    android:gravity="center_horizontal"
+    android:fontFamily="sans-serif"
+    android:textStyle="bold" />

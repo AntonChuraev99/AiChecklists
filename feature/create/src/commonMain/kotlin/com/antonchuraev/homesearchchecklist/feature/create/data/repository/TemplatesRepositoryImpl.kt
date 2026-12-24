@@ -2,6 +2,8 @@ package com.antonchuraev.homesearchchecklist.feature.create.data.repository
 
 import aichecklists.feature.create.generated.resources.Res
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplate
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterTemplateCatalog
 import com.antonchuraev.homesearchchecklist.feature.create.domain.model.ChecklistTemplate
 import com.antonchuraev.homesearchchecklist.feature.create.domain.model.TemplateCategory
 import com.antonchuraev.homesearchchecklist.feature.create.domain.model.TemplatesConfig
@@ -11,7 +13,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 class TemplatesRepositoryImpl(
     private val logger: AppLogger
-) : TemplatesRepository {
+) : TemplatesRepository, StarterTemplateCatalog {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -94,4 +96,16 @@ class TemplatesRepositoryImpl(
     override suspend fun getTemplateById(id: String): ChecklistTemplate? {
         return getTemplates().find { it.id == id }
     }
+
+    /** The Home desk's view of the same cached catalog (virtual Example tiles, FEATURE_SPEC §9.1). */
+    override suspend fun getStarterTemplate(id: String): StarterTemplate? =
+        getTemplateById(id)?.let { template ->
+            StarterTemplate(
+                id = template.id,
+                name = template.name,
+                icon = template.icon,
+                category = template.category,
+                items = template.items,
+            )
+        }
 }

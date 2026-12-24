@@ -8,6 +8,12 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
+import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
+import com.antonchuraev.homesearchchecklist.widget.desk.updateAllDeskWidgets
+import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTick
+import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickCodec
+import com.antonchuraev.homesearchchecklist.widget.desk.SURFACE_KIND_CHECKLIST_WIDGET
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,12 +49,16 @@ class ToggleItemActivity : Activity() {
 
         val checklistId = intent.getLongExtra(EXTRA_CHECKLIST_ID, INVALID).takeIf { it != INVALID }
         val fillId = intent.getLongExtra(EXTRA_FILL_ID, INVALID).takeIf { it != INVALID }
-        val itemIndex = intent.getIntExtra(EXTRA_ITEM_INDEX, -1).takeIf { it >= 0 }
+        val itemIndex = intent.getIntExtra(EXTRA_ITEM_INDEX, -1)
+        // Desk widgets address the item by id (Today mixes lists); the classic widget by index only.
+        val itemId = intent.getStringExtra(EXTRA_ITEM_ID)?.takeIf { it.isNotEmpty() }
+        val surfaceKind = intent.getStringExtra(EXTRA_SURFACE_KIND) ?: SURFACE_KIND_CHECKLIST_WIDGET
 
-        if (checklistId != null && itemIndex != null) {
+        if (checklistId != null && (itemIndex >= 0 || itemId != null)) {
             val koin = GlobalContext.getOrNull()
             val repository = koin?.getOrNull<WidgetRepository>()
             val analyticsTracker = koin?.getOrNull<AnalyticsTracker>()
+            val tickQueue = koin?.getOrNull<WidgetStateManager>()
             if (repository != null) {
                 val appContext = applicationContext
                 val logger = koin?.getOrNull<AppLogger>()
@@ -65,14 +75,26 @@ class ToggleItemActivity : Activity() {
 
                 scope.launch(failureHandler) {
                     toggleMutex.withLock {
-                        repository.toggleItem(checklistId, fillId, itemIndex)
-                        analyticsTracker?.event(
-                            AnalyticsEvents.Item.WIDGET_TOGGLED,
-                            mapOf("checklist_id" to checklistId.toString())
-                        )
+                        val result = repository.toggleItem(checklistId, fillId, itemIndex, itemId)
+                        if (result == null) {
+                            // The row was drawn from data that is gone (item deleted / list emptied on
+                            // another device). Say so instead of a tap that does nothing, and redraw.
+                            logger?.warning(
+                                TAG,
+                                "toggle skipped: item not found (list $checklistId, itemId $itemId, index $itemIndex)",
+                            )
+                            postWidgetToast(appContext, R.string.widget_toggle_failed)
+                        } else {
+                            analyticsTracker?.event(
+                                AnalyticsEvents.Item.WIDGET_TOGGLED,
+                                mapOf("checklist_id" to checklistId.toString())
+                            )
+                            queuePendingTick(tickQueue, logger, result.checked, surfaceKind, checklistId)
+                        }
                         // The toggle is already persisted at this point: a failed refresh leaves a
                         // stale checkbox on the home screen, so staying silent would invite the
-                        // user to tap again and toggle the item straight back.
+                        // user to tap again and toggle the item straight back. Both widget families
+                        // are refreshed: a tick on either can change what the other shows.
                         runWidgetUpdateGuarded(
                             tag = TAG,
                             logger = logger,
@@ -81,6 +103,7 @@ class ToggleItemActivity : Activity() {
                             },
                         ) {
                             ChecklistWidget().updateAll(appContext)
+                            updateAllDeskWidgets(appContext)
                         }
                     }
                 }
@@ -97,10 +120,43 @@ class ToggleItemActivity : Activity() {
         const val EXTRA_FILL_ID = "fill_id"
         const val EXTRA_ITEM_INDEX = "item_index"
 
+        /** Optional: the fill item's stable id; wins over [EXTRA_ITEM_INDEX] when it resolves. */
+        const val EXTRA_ITEM_ID = "item_id"
+
+        /** Optional: which launcher widget ticked (a desk kind name) — analytics dimension. */
+        const val EXTRA_SURFACE_KIND = "surface_kind"
+
         private const val INVALID = -1L
 
         // Serialize toggles across rapid taps; process-level so it outlives the activity.
-        private val toggleMutex = Mutex()
+        internal val toggleMutex = Mutex()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Parks the tick for `item_checked` / `item_unchecked` (surface = widget) — reported from the next
+         * foreground, see [com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTick] for why not now.
+         */
+        internal suspend fun queuePendingTick(
+            queue: WidgetStateManager?,
+            logger: AppLogger?,
+            checked: Boolean,
+            surfaceKind: String,
+            checklistId: Long,
+        ) {
+            if (queue == null) {
+                logger?.warning(TAG, "tick analytics skipped: WidgetStateManager not bound")
+                return
+            }
+            runCatching {
+                queue.append(
+                    PendingWidgetTickCodec.encode(
+                        PendingWidgetTick(checked, surfaceKind, checklistId, System.currentTimeMillis()),
+                    ),
+                )
+            }.onFailure {
+                if (it is CancellationException) throw it
+                logger?.error(TAG, "tick analytics queue failed: ${it.message}", it)
+            }
+        }
     }
 }

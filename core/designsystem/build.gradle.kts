@@ -73,6 +73,10 @@ kotlin {
             // BackHandler actual backing the shared PlatformBackHandler navigation-lock shim.
             implementation(libs.androidx.activity.compose)
         }
+        // Pure-logic unit tests (e.g. the shell's BottomChromeOverrideState stack). Test-only.
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+        }
 
         // androidHostTest source set: JVM/Robolectric screenshot tests (Roborazzi)
         // Task: ./gradlew :core:designsystem:recordRoborazziAndroidHostTest  (record golden)

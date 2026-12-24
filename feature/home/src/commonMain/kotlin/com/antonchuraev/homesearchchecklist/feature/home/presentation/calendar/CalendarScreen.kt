@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,10 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,17 +96,18 @@ import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWin
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChromeScrim
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockTopUnmeasured
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ImportantStarToggle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSection
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSectionStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.captureDockScrimColor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.captureScrimBottomPx
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CollapsibleSourceRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
@@ -140,6 +137,9 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+
+/** The page under the capture dock (tab row + pager) — the region a dock must never resize. */
+internal const val CalendarContentTag = "calendar_content"
 
 // ---------------------------------------------------------------------------
 // CalendarScreen — Agenda + Week-grid view
@@ -318,33 +318,24 @@ fun CalendarScreen(
     //
     // The pager therefore gets 0: it is no longer the bottommost element (the row bounds it from
     // below), and leaving the reserve on it left a dead ~30dp strip between the last reminder and
-    // the row. While the dock is up, the Scaffold has already shortened the content by the dock's
-    // height, so the reserve would strand the list above a band the height of chrome that is not on
-    // screen. Both of those collapse to the same rule: whoever is last carries it.
+    // the row. While the dock is up the shell's plate is gone (the dock is the bottom chrome then), so
+    // its reserve would strand the list above chrome that is not on screen; the dock overlay's own
+    // reach is added by the lists instead ([bodyDockReserve]). Whoever is last carries it.
     val bodyBottomPadding = if (captureVisible || captureRowVisible) 0.dp else contentBottomPadding
 
-    // ── Capture-dock scrim: TWO tiled scrims over the page, one ceiling (same anatomy as the Inbox
-    // tab, and the same two numbers) ─────────────────────────────────────────────────────────────
-    // The dock is the scaffold's `bottomBar`, so a scrim scoped to the CONTENT is bounded by the
-    // content slot's own size and cannot reach it. [contentTopPx] is that slot's y in the root, i.e.
-    // the height of the chrome above it, and the top tile reaches exactly that so the two meet
-    // without a seam.
-    //
-    // ⚠️ [dockTopPx] is the top tile's CEILING and has to be measured on the dock: once the keyboard
-    // makes `topBar + bottomBar` taller than the window, Material3 overlaps the two bars and collapses
-    // the content slot to zero height BELOW the dock's top edge, so the content slot's offset stops
-    // being an upper bound for it. Uncapped, this tile dimmed the dock's top edge and double-dimmed
-    // its shoulders on a Pixel 9 — see [captureScrimBottomPx] for the arithmetic.
-    //
-    // ⚠️ Both are UNDELEGATED state and never read in this body — they move once per frame while the
-    // keyboard animates, and a read here would invalidate the whole screen for the length of that
-    // animation. [CaptureChromeScrim] reads them in its own layout pass instead.
-    val contentTopPx = remember { mutableFloatStateOf(0f) }
-    // Keyed on the dock's gate — same reason as the Inbox host: only the dock writes this, a closed
-    // dock writes nothing, so an unkeyed `remember` would hand the next OPEN a stale ceiling measured
-    // in a window that no longer exists, and the first frame would cap the top tile short.
-    val dockTopPx = remember(captureVisible) { mutableFloatStateOf(CaptureDockTopUnmeasured) }
-    val captureScrimColor = captureDockScrimColor()
+    // ── Capture dock: an OVERLAY over this screen (same host shape as the Inbox tab) ─────────────
+    // Drawn above the scaffold by [CaptureDockOverlay], never in its `bottomBar`: a Scaffold sizes its
+    // content as `window − bottomBar`, so a dock in that slot (padded by the keyboard) shrank the tab
+    // row and the pager under it (owner, 2026-12-10). [dockReservePx] is the overlay's reach from the
+    // window's bottom edge; it moves on every keyboard frame and is read only in the pager lists'
+    // measure pass and the snackbar's placement — never in this body.
+    val dockReservePx = remember { mutableIntStateOf(0) }
+    val readDockReserve: () -> Int = { dockReservePx.intValue }
+    // The dock body alone: what the pager LISTS reserve. The page already ends above the keyboard and
+    // the nav bar (AppScaffold), so [dockReservePx] — which includes that band — would count it twice.
+    val dockPageReservePx = remember { mutableIntStateOf(0) }
+    val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
+    val bodyDockReserve: () -> Int = if (captureVisible) readDockPageReserve else NoDockReserve
 
     // BACK closes the dock before anything else — the user is escaping the keyboard, not the screen.
     PlatformBackHandler(enabled = captureVisible) { onCaptureDockDismiss() }
@@ -366,9 +357,77 @@ fun CalendarScreen(
         }
     }
 
-    // Root box so the scrim below can be a SIBLING of the whole scaffold: as a child of the content
-    // slot it dimmed the pager alone and left the toolbar and the tab row bright.
+    // Root box: the scaffold, then — siblings drawn over it — the dock's scrim (over the WHOLE
+    // scaffold: as a child of the content slot it dimmed the pager alone and left the toolbar and the
+    // tab row bright), the snackbar and the dock overlay. The overlay is CALLED first so it is
+    // measured before the pager and the bodies read this frame's reserve; it draws on top through its
+    // own zIndex (see [CaptureDockOverlay]).
     Box(modifier = Modifier.fillMaxSize()) {
+        if (captureVisible) {
+            CaptureDockOverlay(reservePx = dockReservePx, pageReservePx = dockPageReservePx) {
+                QuickCaptureDock(
+                    text = draft.text,
+                    onTextChange = onQuickAddTextChange,
+                    onAdd = onQuickAddSubmit,
+                    placeholder = stringResource(Res.string.today_quick_add_placeholder),
+                    // Identical to the Inbox tab's, down to the extension: the two docks are one
+                    // surface, and a highlight that appeared on one tab and not the other would
+                    // read as the parser working only sometimes.
+                    highlightRange = draft.smartAddHighlightRange(),
+                    // Same as the Inbox tab (owner decision O3): keyboard down while the planner
+                    // is open, back on Done.
+                    inputSuspended = due.plannerExpanded,
+                    // The due rail, the same one the Inbox tab mounts. This tab draws the day's
+                    // reminders, so its draft still arrives with a preset already applied
+                    // ("Tonight", or "In 1 hour" once the evening has started) — the rail shows
+                    // it in the leading chip and drops it from the offers, so the answer appears
+                    // exactly once.
+                    //
+                    // Pick time and Repeat are no longer switched OFF: they live in the rail's
+                    // planner panel now, and THIS screen mounts the sheets behind them
+                    // ([DraftDueSheetHost], below the scaffold). The flags existed only because
+                    // no host outside the detail screen had them.
+                    // Inside the composer card (redesign B pass 2), exactly as the Inbox tab.
+                    attributes = {
+                        DueRailSection(
+                            draft = draft,
+                            due = due,
+                            onIntent = onDueIntent,
+                            horizontalPadding = AppDimens.SpacingSm,
+                        )
+                    },
+                    // The same toggle the Inbox dock mounts, in the same seat — the two capture
+                    // tabs are one surface and an Important that lives in two places would be
+                    // exactly the drift this shared dock exists to prevent.
+                    trailingToggle = {
+                        ImportantStarToggle(
+                            selected = draft.important,
+                            onClick = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
+                        )
+                    },
+                    // Same four doors as the Inbox tab, from the same shared component — the
+                    // two tabs must not drift into two different answers to "what can I hand
+                    // the AI". Only the reported source differs.
+                    //
+                    // With the heading, and the SAME heading the Inbox dock uses: four bare pills
+                    // under a task field read as "attach one of these to this task" rather than as
+                    // "or build me a checklist out of this" (owner report, 2026-08-17).
+                    belowInput = {
+                        // Folded away while the planner is open and folded BACK when it closes —
+                        // see [CollapsibleSourceRow]. The two docks must behave identically here:
+                        // a row that stays put on one tab and vanishes on the other is the drift
+                        // this shared component exists to prevent.
+                        CollapsibleSourceRow(collapsed = due.plannerExpanded) {
+                            SourceRowSection(
+                                title = stringResource(Res.string.capture_dock_ai_entry_title),
+                                style = SourceRowSectionStyle.Dock,
+                                onSelect = onAiSourceTapped,
+                            )
+                        }
+                    },
+                )
+            }
+        }
         AppScaffold(
             title = stringResource(Res.string.calendar_title),
             navigationIcon = if (drawerState != null) {
@@ -391,111 +450,11 @@ fun CalendarScreen(
                 }
             },
             scrollBehavior = scrollBehavior,
-            snackbarHost = {
-                if (snackbarHostState != null) SnackbarHost(hostState = snackbarHostState)
-            },
-            // bottomBar, not inside the content: this slot is the only one AppScaffold lifts above the
-            // keyboard (it applies ime ∪ navigationBars). Hosting the dock in the content forced a manual
-            // imePadding() on the Inbox tab and slid the input off-screen — same trap, same fix.
-            bottomBar = {
-                if (captureVisible) {
-                    QuickCaptureDock(
-                        text = draft.text,
-                        onTextChange = onQuickAddTextChange,
-                        onAdd = onQuickAddSubmit,
-                        placeholder = stringResource(Res.string.today_quick_add_placeholder),
-                        // Identical to the Inbox tab's, down to the extension: the two docks are one
-                        // surface, and a highlight that appeared on one tab and not the other would
-                        // read as the parser working only sometimes.
-                        highlightRange = draft.smartAddHighlightRange(),
-                        // Same as the Inbox tab (owner decision O3): keyboard down while the planner
-                        // is open, back on Done.
-                        inputSuspended = due.plannerExpanded,
-                        // Behind the dock, not over it: the only pixels this reaches are the two
-                        // corners `SheetTop` clips away, which otherwise show the raw page against
-                        // the dimmed page beside them (measured ΔL* +41 in light). The content scrim
-                        // above cannot cover them — it stops at the content slot's edge on purpose.
-                        // Identical to the Inbox tab's, deliberately: the two docks are one surface
-                        // and must sit in the same depth of dim — including the measurement in the
-                        // same chain, which is what keeps this the ONLY tile painting below the dock's
-                        // top edge (see [captureScrimBottomPx]).
-                        modifier = Modifier
-                            .onGloballyPositioned { dockTopPx.floatValue = it.positionInRoot().y }
-                            .background(captureScrimColor),
-                        // The due rail, the same one the Inbox tab mounts. This tab draws the day's
-                        // reminders, so its draft still arrives with a preset already applied
-                        // ("Tonight", or "In 1 hour" once the evening has started) — the rail shows
-                        // it in the leading chip and drops it from the offers, so the answer appears
-                        // exactly once.
-                        //
-                        // Pick time and Repeat are no longer switched OFF: they live in the rail's
-                        // planner panel now, and THIS screen mounts the sheets behind them
-                        // ([DraftDueSheetHost], below the scaffold). The flags existed only because
-                        // no host outside the detail screen had them.
-                        // Inside the composer card (redesign B pass 2), exactly as the Inbox tab.
-                        attributes = {
-                            DueRailSection(
-                                draft = draft,
-                                due = due,
-                                onIntent = onDueIntent,
-                                horizontalPadding = AppDimens.SpacingSm,
-                            )
-                        },
-                        // The same toggle the Inbox dock mounts, in the same seat — the two capture
-                        // tabs are one surface and an Important that lives in two places would be
-                        // exactly the drift this shared dock exists to prevent.
-                        trailingToggle = {
-                            ImportantStarToggle(
-                                selected = draft.important,
-                                onClick = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
-                            )
-                        },
-                        // Same four doors as the Inbox tab, from the same shared component — the
-                        // two tabs must not drift into two different answers to "what can I hand
-                        // the AI". Only the reported source differs.
-                        //
-                        // With the heading, and the SAME heading the Inbox dock uses: four bare pills
-                        // under a task field read as "attach one of these to this task" rather than as
-                        // "or build me a checklist out of this" (owner report, 2026-08-17).
-                        belowInput = {
-                            // Folded away while the planner is open and folded BACK when it closes —
-                            // see [CollapsibleSourceRow]. The two docks must behave identically here:
-                            // a row that stays put on one tab and vanishes on the other is the drift
-                            // this shared component exists to prevent.
-                            CollapsibleSourceRow(collapsed = due.plannerExpanded) {
-                                SourceRowSection(
-                                    title = stringResource(Res.string.capture_dock_ai_entry_title),
-                                    style = SourceRowSectionStyle.Dock,
-                                    onSelect = onAiSourceTapped,
-                                )
-                            }
-                        },
-                    )
-                }
-            },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    // Seam for the top scrim: this column's y in the root is the height of the chrome
-                    // above it (status bar + app bar), which the top scrim below uses as its height.
-                    .onGloballyPositioned { contentTopPx.floatValue = it.positionInRoot().y }
-                    // CONTENT scrim, as a draw layer rather than an overlay node — the tab row and
-                    // the pager beneath it must stay interactive, and an overlay is exactly what the
-                    // pager's dismiss comment below rules out (hit-testing stops at the topmost
-                    // sibling). Drawing over the column dims the tabs AND the pages, ends where the
-                    // content slot ends — so the dock in `bottomBar` stays bright at any keyboard
-                    // height — and changes neither layout nor hit-testing.
-                    .then(
-                        if (captureVisible) {
-                            Modifier.drawWithContent {
-                                drawContent()
-                                drawRect(captureScrimColor)
-                            }
-                        } else {
-                            Modifier
-                        }
-                    ),
+                    .testTag(CalendarContentTag),
             ) {
                 PrimaryTabRow(
                     selectedTabIndex = pagerState.currentPage,
@@ -560,6 +519,7 @@ fun CalendarScreen(
                             onReminderClick = onTodayReminderClick,
                             onRetry = onTodayRetry,
                             contentBottomPadding = bodyBottomPadding,
+                            dockReservePx = bodyDockReserve,
                             canCapture = captureEnabled,
                             // The SAME callback the pinned row below fires, so the empty state's
                             // button routes through `TodayIntent.OnAddTaskRowClick` and keeps the
@@ -578,6 +538,7 @@ fun CalendarScreen(
                             state = calendarState,
                             onIntent = onCalendarIntent,
                             contentBottomPadding = bodyBottomPadding,
+                            dockReservePx = bodyDockReserve,
                             // The SAME callback, on the SAME gate, as the Today page above — this
                             // page's placeholder button and the pinned row are one action, so it
                             // must fall silent for the same three reasons the row does (control arm,
@@ -660,27 +621,29 @@ fun CalendarScreen(
             }
         }
 
-        // TOP-BAR scrim — the other tile, dimming the status-bar zone and the app bar the scaffold
-        // owns and the content cannot reach. It reaches the content column's offset, so the two tiles
-        // meet without a bright seam — and stops at the dock's top edge, which is the same number
-        // only while the scaffold has room for both bars. No pointer-input modifier: a
-        // background-only node is invisible to hit-testing, so the toolbar stays pressable.
-        //
-        // Same component and same lambdas as the Inbox host: the two positions are read in the tile's
-        // LAYOUT pass, never in this body, because both move once per frame while the keyboard animates.
-        CaptureChromeScrim(
-            visible = captureVisible,
-            color = captureScrimColor,
-            contentTopPx = { contentTopPx.floatValue },
-            dockTopPx = { dockTopPx.floatValue },
-        )
+        // The dim: ONE full-window tile (status bar, app bar, tab row, pager) under the snackbar and
+        // the dock, which stay bright. No pointer input, so the toolbar and the tab row stay live; the
+        // pager's own tap detector dismisses.
+        if (captureVisible) {
+            CaptureDockScrim()
+        }
+
+        if (snackbarHostState != null) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .aboveCaptureDock(readDockReserve),
+            )
+        }
+
     }
 
     // The v1 reminder sheet and date picker for the DRAFT — the three exits of the dock's planner.
     //
     // Outside the root Box, like every other modal on this screen would be: a `ModalBottomSheet`
     // renders in its own window, so its position in the tree decides nothing visually, but keeping it
-    // out of the scrimmed subtree keeps the scrim's arithmetic (three tiles, one ceiling) untouched.
+    // out of the scrimmed subtree keeps it from ever being dimmed.
     DraftDueSheetHost(draft = draft, due = due, onIntent = onDueIntent)
 }
 
@@ -698,6 +661,7 @@ private fun CalendarTabBody(
     state: CalendarState,
     onIntent: (CalendarIntent) -> Unit,
     contentBottomPadding: Dp = 0.dp,
+    dockReservePx: () -> Int = NoDockReserve,
     onAddTaskClick: (() -> Unit)? = null,
 ) {
     val onAddTask: (() -> Unit)? = onAddTaskClick?.takeIf { state.hostsAddTaskAction() }
@@ -708,6 +672,7 @@ private fun CalendarTabBody(
             state = state,
             onIntent = onIntent,
             contentBottomPadding = contentBottomPadding,
+            dockReservePx = dockReservePx,
         )
         CalendarState.Empty -> CalendarEmptyState(onAddTaskClick = onAddTask)
         is CalendarState.Error -> CalendarErrorState(state = state, onIntent = onIntent)
@@ -737,6 +702,7 @@ private fun CalendarContent(
     state: CalendarState.Content,
     onIntent: (CalendarIntent) -> Unit,
     contentBottomPadding: Dp = 0.dp,
+    dockReservePx: () -> Int = NoDockReserve,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -857,6 +823,7 @@ private fun CalendarContent(
             highlightedEpochDay = tappedEpochDay,
             onReminderClick = { info -> onIntent(CalendarIntent.OnReminderClick(info)) },
             contentBottomPadding = contentBottomPadding,
+            dockReservePx = dockReservePx,
         )
     }
 }
@@ -873,6 +840,7 @@ private fun AgendaListContent(
     onReminderClick: (TodayReminderInfo) -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 0.dp,
+    dockReservePx: () -> Int = NoDockReserve,
 ) {
     LazyColumn(
         state = listState,
@@ -881,7 +849,10 @@ private fun AgendaListContent(
         modifier = modifier.fillMaxSize(),
         // The host reserve is ADDED to the existing SpacingXl, never substituted for it: 0.dp in the
         // control arm reproduces the original padding exactly.
-        contentPadding = PaddingValues(bottom = AppDimens.SpacingXl + contentBottomPadding),
+        contentPadding = rememberDockReservePadding(
+            bottom = AppDimens.SpacingXl + contentBottomPadding,
+            reservePx = dockReservePx,
+        ),
     ) {
         // Render each AgendaItem — DateHeaders as stickyHeader, ReminderRows as items.
         // We iterate the flat list manually to mix stickyHeader + item calls.

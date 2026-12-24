@@ -1,4 +1,4 @@
-package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components
+package com.antonchuraev.homesearchchecklist.desingsystem.components.credits
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_out_of_credits_cta_pro
@@ -10,16 +10,19 @@ import aichecklists.core.designsystem.generated.resources.chat_out_of_credits_gu
 import aichecklists.core.designsystem.generated.resources.chat_out_of_credits_low_title
 import aichecklists.core.designsystem.generated.resources.chat_out_of_credits_not_sent
 import aichecklists.core.designsystem.generated.resources.chat_out_of_credits_premium_title
+import aichecklists.core.designsystem.generated.resources.credits_inline_balance
+import aichecklists.core.designsystem.generated.resources.credits_inline_cta_premium
+import aichecklists.core.designsystem.generated.resources.credits_inline_needs
+import aichecklists.core.designsystem.generated.resources.credits_inline_needs_no_amount
 import aichecklists.core.designsystem.generated.resources.credits_refill_info
 import aichecklists.core.designsystem.generated.resources.drawer_sign_in
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -68,25 +71,58 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatScreenIntent
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.OutOfCreditsBannerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The out-of-credits notice pinned above the AI chat input (DESIGN_SPEC 2026-11-26 §2): a raised
- * card with a hairline, icon · title/body · text button; the button drops under the text when the
- * title would not stay on one line beside it.
+ * How [OutOfCreditsBanner] draws the same [OutOfCreditsBannerState].
+ */
+sealed interface OutOfCreditsBannerStyle {
+
+    /**
+     * The chat notice (DESIGN_SPEC 2026-11-26 §2): a raised card with a hairline, icon · title/body ·
+     * text button. Used above every AI chat input.
+     */
+    data object Card : OutOfCreditsBannerStyle
+
+    /**
+     * One row, no card, no icon, no chip (Home desk DESIGN_SPEC 2026-11-27 §5.6): an outcome title
+     * built from what the caller tried ("Gym widget needs 20 credits"), a secondary line, and a text
+     * button. The button says "Premium" — never "Pro" — and fires the same [OutOfCreditsBanner]
+     * `onCtaClick` (same paywall source) as the chat.
+     *
+     * Per state: **Free** — "You have N" + "Premium" → paywall. **Premium** — the refill time
+     * (`credits_refill_info`), no button (no upsell to a subscriber). **Guest** (web, not signed in) —
+     * "It's free with your Google account" + "Sign In".
+     *
+     * @param subject What needs the credits, already localised by the caller ("Gym widget").
+     * @param cost Credits the refused action costs, from `CreditsConfigProvider`; null → the title
+     *   without a number ("Gym widget needs AI credits"), never a made-up one.
+     * @param balance The user's current balance; null → the Free secondary line is left out.
+     */
+    data class Inline(
+        val subject: String,
+        val cost: Int?,
+        val balance: Int?,
+    ) : OutOfCreditsBannerStyle
+}
+
+/**
+ * The out-of-credits notice: pinned above the AI chat input ([OutOfCreditsBannerStyle.Card], the
+ * default — the button drops under the text when the title would not stay on one line beside it),
+ * or a single row on the Home desk ([OutOfCreditsBannerStyle.Inline]).
  *
  * Stateless: [state] null hides it (animated exit, the last variant stays drawn until the exit
  * ends); [nudgeKey] is a counter the host bumps on every refused send — each change past the value
- * seen at mount flashes the outline, shakes the card (reduced motion: flash only) and prefixes the
- * spoken text with "Not sent." for ~2 s so the live region re-announces.
+ * seen at mount shakes the notice (reduced motion: none), flashes the card outline (Card only) and
+ * prefixes the spoken text with "Not sent." for ~2 s so the live region re-announces.
  *
  * [onCtaClick] fires for [OutOfCreditsBannerState.Free] (paywall) and [OutOfCreditsBannerState.Guest]
  * (sign-in); [OutOfCreditsBannerState.Premium] has no button. [contentPadding] is the gap around the
- * card inside the animated region, so it collapses together with the card.
+ * notice inside the animated region, so it collapses together with it (Inline: none by default —
+ * the host row owns its gutters).
  */
 @Composable
 fun OutOfCreditsBanner(
@@ -94,7 +130,12 @@ fun OutOfCreditsBanner(
     nudgeKey: Int,
     onCtaClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = OutOfCreditsBannerDefaults.ContentPadding,
+    style: OutOfCreditsBannerStyle = OutOfCreditsBannerStyle.Card,
+    contentPadding: PaddingValues = if (style is OutOfCreditsBannerStyle.Inline) {
+        OutOfCreditsBannerDefaults.InlineContentPadding
+    } else {
+        OutOfCreditsBannerDefaults.ContentPadding
+    },
 ) {
     val visibleState = remember { MutableTransitionState(initialState = state != null) }
     visibleState.targetState = state != null
@@ -121,22 +162,13 @@ fun OutOfCreditsBanner(
         lastState?.let { shown ->
             NudgingBanner(
                 state = shown,
+                style = style,
                 nudgeKey = nudgeKey,
                 onCtaClick = onCtaClick,
                 modifier = Modifier.padding(contentPadding),
             )
         }
     }
-}
-
-/**
- * What the banner's button sends: Free → paywall, Guest → the host's Google sign-in, Premium has no
- * button. One mapping for every surface that hosts the banner (ChatScreen, the v2 dock, the overlay).
- */
-fun OutOfCreditsBannerState.ctaIntent(): ChatScreenIntent? = when (this) {
-    is OutOfCreditsBannerState.Free -> ChatScreenIntent.OnPaywallCtaClick
-    OutOfCreditsBannerState.Guest -> ChatScreenIntent.OnOutOfCreditsSignInClick
-    is OutOfCreditsBannerState.Premium -> null
 }
 
 object OutOfCreditsBannerDefaults {
@@ -146,6 +178,9 @@ object OutOfCreditsBannerDefaults {
         end = AppDimens.ScreenPaddingHorizontal,
         top = AppDimens.SpacingSm,
     )
+
+    /** [OutOfCreditsBannerStyle.Inline] sits inside a host row that already owns its gutters. */
+    val InlineContentPadding = PaddingValues(0.dp)
 
     /**
      * [ContentPadding], plus its own 8dp below when nothing sits under the banner in the slot (a
@@ -163,10 +198,11 @@ object OutOfCreditsBannerDefaults {
     }
 }
 
-/** Runs the nudge for every [nudgeKey] change after mount and draws the card with its frame. */
+/** Runs the nudge for every [nudgeKey] change after mount and draws the notice in its [style]. */
 @Composable
 private fun NudgingBanner(
     state: OutOfCreditsBannerState,
+    style: OutOfCreditsBannerStyle,
     nudgeKey: Int,
     onCtaClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -197,17 +233,30 @@ private fun NudgingBanner(
         notSent = false
     }
 
-    OutOfCreditsBannerCard(
-        state = state,
-        flash = { flash.value },
-        notSent = notSent,
-        onCtaClick = onCtaClick,
-        modifier = modifier.graphicsLayer { translationX = shakeOffsetDp(shake.value).dp.toPx() },
-    )
+    val shaken = modifier.graphicsLayer { translationX = shakeOffsetDp(shake.value).dp.toPx() }
+    when (style) {
+        OutOfCreditsBannerStyle.Card -> OutOfCreditsBannerCard(
+            state = state,
+            flash = { flash.value },
+            notSent = notSent,
+            onCtaClick = onCtaClick,
+            modifier = shaken,
+        )
+        is OutOfCreditsBannerStyle.Inline -> OutOfCreditsInlineRow(
+            state = state,
+            style = style,
+            notSent = notSent,
+            onCtaClick = onCtaClick,
+            modifier = shaken,
+        )
+    }
 }
 
-/** Piecewise-linear shake path over progress [p] 0..1: 0 → −4 → 4 → −2 → 0 dp. */
-internal fun shakeOffsetDp(p: Float): Float {
+/**
+ * Piecewise-linear shake path over progress [p] 0..1: 0 → −4 → 4 → −2 → 0 dp. Public only so the
+ * chat module's existing unit test keeps pinning the path; not a general-purpose API.
+ */
+fun shakeOffsetDp(p: Float): Float {
     val points = SHAKE_PATH_DP
     val scaled = p.coerceIn(0f, 1f) * (points.size - 1)
     val i = scaled.toInt().coerceAtMost(points.size - 2)
@@ -218,13 +267,14 @@ internal fun shakeOffsetDp(p: Float): Float {
 private val SHAKE_PATH_DP = floatArrayOf(0f, -4f, 4f, -2f, 0f)
 
 /**
- * The card itself, without enter/exit or nudge timing — what previews and screenshots draw.
+ * The [OutOfCreditsBannerStyle.Card] itself, without enter/exit or nudge timing — what previews and
+ * screenshots draw.
  *
  * @param flash 0 = resting hairline, 1 = nudge peak (2dp primary outline).
  * @param notSent Prefix the spoken text with "Not sent." (right after a refused send).
  */
 @Composable
-internal fun OutOfCreditsBannerCard(
+fun OutOfCreditsBannerCard(
     state: OutOfCreditsBannerState,
     flash: () -> Float,
     notSent: Boolean,
@@ -369,7 +419,85 @@ private fun OutOfCreditsBannerState.bannerCopy(): BannerCopy = when (this) {
     )
 }
 
+/**
+ * [OutOfCreditsBannerStyle.Inline]: title + secondary line, the text button beside them while the
+ * title stays on one line, under them (end-aligned) once it would wrap. No icon, no surface.
+ */
+@Composable
+private fun OutOfCreditsInlineRow(
+    state: OutOfCreditsBannerState,
+    style: OutOfCreditsBannerStyle.Inline,
+    notSent: Boolean,
+    onCtaClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val title = style.cost
+        ?.let { pluralStringResource(Res.plurals.credits_inline_needs, it, style.subject, it) }
+        ?: stringResource(Res.string.credits_inline_needs_no_amount, style.subject)
+    val secondary: String?
+    val cta: String?
+    when (state) {
+        is OutOfCreditsBannerState.Free -> {
+            secondary = style.balance?.let { stringResource(Res.string.credits_inline_balance, it) }
+            cta = stringResource(Res.string.credits_inline_cta_premium)
+        }
+        is OutOfCreditsBannerState.Premium -> {
+            secondary = stringResource(Res.string.credits_refill_info)
+            cta = null
+        }
+        OutOfCreditsBannerState.Guest -> {
+            secondary = stringResource(Res.string.chat_out_of_credits_guest_body)
+            cta = stringResource(Res.string.drawer_sign_in)
+        }
+    }
+    val titleStyle = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR_DIGITS)
+    val notSentPrefix = stringResource(Res.string.chat_out_of_credits_not_sent)
+    val spoken = buildString {
+        if (notSent) append(notSentPrefix).append(' ')
+        append(title)
+        if (secondary != null) append(". ").append(secondary)
+    }
+
+    NoticeBannerLayout(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppDimens.MinTouchTarget)
+            .testTag("out_of_credits_inline"),
+        actionFit = rememberHeadlineOnOneLineFit(title, titleStyle),
+        text = {
+            Column(
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = spoken
+                    liveRegion = LiveRegionMode.Polite
+                },
+            ) {
+                Text(text = title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
+                if (secondary != null) {
+                    Text(
+                        text = secondary,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR_DIGITS),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        action = cta?.let { label ->
+            {
+                AppButtonText(
+                    text = label,
+                    onClick = onCtaClick,
+                    modifier = Modifier.testTag("out_of_credits_inline_cta"),
+                )
+            }
+        },
+    )
+}
+
 /** DESIGN_SPEC §8: from 1.5× the icon goes, and the body too when a button shares the card. */
 private const val LARGE_FONT_SCALE = 1.5f
 
 private const val NOT_SENT_A11Y_MILLIS = 2_000L
+
+/** Home desk DESIGN_SPEC §2: all digits tabular. */
+private const val TABULAR_DIGITS = "tnum"

@@ -7,6 +7,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
+import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
@@ -117,6 +118,7 @@ class SplashViewModelTest {
         // activation bundle defaults OFF here. The activation tests pass an RC fake with it ON.
         remoteConfig: RemoteConfigProvider = NoOpRemoteConfigProvider(),
         navigator: AppNavigator = NoOpNavigator(),
+        homeViewStartup: HomeViewStartup = HomeViewStartup { },
     ): SplashViewModel {
         fakeUserData.currentUser = UserData(userId = userId, isOnboardingPassed = isOnboardingPassed)
         fakeUserData.paywallLinked = isPaywallLinked
@@ -147,7 +149,36 @@ class SplashViewModelTest {
             // under a live screen). These tests are about the paywall-link and onboarding routing, so
             // the variant is pinned and never read further.
             navExperimentResolver = ControlArmResolver(),
+            homeViewStartup = homeViewStartup,
         )
+    }
+
+    // ============================================================
+    // Home Deck: list ⇄ Home resolves before onboarding (FEATURE_SPEC §6)
+    // ============================================================
+
+    /**
+     * A new install must resolve with the onboarding flag as it was BEFORE any onboarding path ran —
+     * the RC `none` arm marks onboarding passed right after navigateTo, and a resolve after it would
+     * file a brand-new user as "existing" (Inbox instead of the desk).
+     */
+    @Test
+    fun homeView_newInstall_resolvesWithOnboardingNotPassed_evenOnRcNone() = testScope.runTest {
+        val seen = mutableListOf<Boolean>()
+        val rc = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "none", fetchDelayMillis = 0L)
+        createViewModel(isOnboardingPassed = false, remoteConfig = rc, homeViewStartup = HomeViewStartup { seen += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(false), seen)
+    }
+
+    @Test
+    fun homeView_existingUser_resolvesWithOnboardingPassed() = testScope.runTest {
+        val seen = mutableListOf<Boolean>()
+        createViewModel(isOnboardingPassed = true, homeViewStartup = HomeViewStartup { seen += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), seen)
     }
 
     /**

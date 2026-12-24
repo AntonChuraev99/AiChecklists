@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material3.Icon
@@ -33,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -55,19 +52,24 @@ import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatMessage
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatScreen
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatScreenState
-import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.InputDataType
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeScreenContent
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeScreenState
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.create.data.repository.TemplatesRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.create.domain.model.TemplateCategory
 import com.antonchuraev.homesearchchecklist.feature.create.presentation.templates.TemplatesScreen
@@ -76,6 +78,14 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.C
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
@@ -104,12 +114,15 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.awt.image.BufferedImage
 import java.io.File
+import java.lang.reflect.Proxy
 import java.util.Locale
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -117,21 +130,21 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Google Play listing frames built from REAL 1.21.0 screens on fake state — not a screenshot golden.
+ * Google Play listing frames built from REAL app screens on fake state — not a screenshot golden.
  *
  * Three passes, ordered by method name ([FixMethodOrder]) because each pass reads the previous one's
  * files:
  *  - `a*` — the raw screen, 360x660dp at xxxhdpi (1440x2640px). A window of its own, so every screen
- *    that reads `LocalConfiguration.screenWidthDp` resolves Compact exactly as on a phone. The web
- *    capture for frame 7 gets a 1280dp desktop window instead.
+ *    that reads `LocalConfiguration.screenWidthDp` resolves Compact exactly as on a phone.
  *  - `b*` — the store frame, 720x1280dp at xxhdpi = 2160x3840px: brand gradient, caption, device, and
- *    the raw capture drawn into the device screen.
+ *    the raw capture drawn into the device screen. Numbered by the order in the store; 02 is the
+ *    widgets frame, which is made outside this class.
  *  - `c*` — the 1024x500 feature graphic.
  *
  * Every frame is then flattened onto an opaque ground and re-encoded as RGB PNG, because Play rejects
- * RGBA and Roborazzi writes ARGB. Marketing copy — captions, the frame-2 result card, the frame-4
- * "filled by AI" pill, the frame-7 browser chrome and "Synced" pill — is literal on purpose: it is
- * frame composition, not app UI, and never ships in the APK. Layout numbers come from the store
+ * RGBA and Roborazzi writes ARGB. Marketing copy — captions, the frame-3 result card, the frame-5
+ * "filled by AI" pill — is literal on purpose: it is frame composition, not app UI, and never ships
+ * in the APK. Layout numbers come from the store
  * DESIGN_SPEC §1/§3/§5 (base px x 2/3 = dp).
  *
  * Run (all outputs under `composeApp/build/store-listing/`, final RGB set in `final/`):
@@ -165,10 +178,56 @@ class StoreListingFramesScreenshotTest {
                     // A Free user well above any out-of-credits UI: the chip shows a bare number, never
                     // the "Get More" CTA (store policy forbids upsell wording inside the device screen).
                     single<CreditsBadgeProvider> { FixedBadge }
+                    homeTab()
                 },
             )
         }
     }
+
+    /** What [HomeTabRoute] asks for: the list is the stored view, the desk is not seeded, hints are off. */
+    private fun Module.homeTab() {
+        single {
+            HomeViewHolder(
+                prefs = stub<HomeViewPrefsRepository>("getHomeView" to HomeView.Inbox.storageKey),
+                analytics = get(),
+                logger = get(),
+                deskSupported = true,
+            )
+        }
+        single {
+            DeskRepository(
+                deskDao = stub<DeskDao>("observeTiles" to flowOf(emptyList<Any>()), "observeState" to flowOf(null)),
+                transactionRunner = ChecklistTransactionRunner { it() },
+                pullSettled = flowOf(true),
+                logger = get(),
+            )
+        }
+        single { stub<ChecklistRepository>("observeInbox" to flowOf(null)) }
+        viewModel {
+            HomeHintViewModel(
+                journal = HomeHintJournal(stub<HintsRepository>(), get(), enabled = false, nowMs = { FixedNow }),
+                session = HomeLaunchSession { FixedNow },
+                facts = { error("hints are off") },
+                widgetOffer = stub<WidgetOfferGate>(),
+                analytics = get(),
+                logger = get(),
+                nowMs = { FixedNow },
+                onHome = flowOf(true),
+            )
+        }
+    }
+
+    /** [answers] by method name; any other call fails the capture. */
+    private inline fun <reified T : Any> stub(vararg answers: Pair<String, Any>): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf<Class<*>>(T::class.java)) { self, method, args ->
+            when (method.name) {
+                // Compose compares it as a `remember` key.
+                "equals" -> self === args[0]
+                "hashCode" -> System.identityHashCode(self)
+                else -> answers.firstOrNull { it.first == method.name }?.second
+                    ?: error("${T::class.simpleName}.${method.name} is not expected")
+            }
+        } as T
 
     @After
     fun tearDown() {
@@ -197,7 +256,7 @@ class StoreListingFramesScreenshotTest {
      */
     @Test
     @Config(qualifiers = "w360dp-h960dp-port-xxxhdpi")
-    fun a8_rawTemplates() {
+    fun a7_rawTemplates() {
         // The REAL bundled gallery (the same Compose Resource the app reads), not a hand-made list.
         val categories = runBlocking { TemplatesRepositoryImpl(NoopLogger).getTemplatesByCategory() }
         captureRaw("templates") { TemplatesUnderTest(categories) }
@@ -217,23 +276,6 @@ class StoreListingFramesScreenshotTest {
 
     @Test
     @Config(qualifiers = RawQualifiers)
-    fun a7_rawTripPhone() = captureRaw("trip_phone") { DetailUnderTest(tripPacking()) }
-
-    /** The same checklist in a desktop window: the v2 shell resolves its permanent drawer here. */
-    @Test
-    @Config(qualifiers = "w1280dp-h900dp-land-xhdpi")
-    fun a7_rawTripWeb() = captureRaw("trip_web") {
-        V2NavigationShell(
-            selectedTab = V2Destination.Projects,
-            onNavigate = {},
-            onOpenChat = {},
-            onOpenSettings = {},
-            onOpenUpdates = {},
-        ) { DetailUnderTest(tripPacking()) }
-    }
-
-    @Test
-    @Config(qualifiers = RawQualifiers)
     fun a3_rawInbox() = captureRaw("inbox") { InboxUnderTest() }
 
     // ── Pass b: store frames ─────────────────────────────────────────────────────────────────────
@@ -244,39 +286,30 @@ class StoreListingFramesScreenshotTest {
 
     @Test
     @Config(qualifiers = FrameQualifiers)
-    fun b2_frame02() = composeFrame("02", "Any content\n→ checklist", "Photo, PDF, voice, text or link", "analyze", 195f) {
+    fun b3_frame03() = composeFrame("03", "Any content\n→ checklist", "Photo, PDF, voice, text or link", "analyze", 195f) {
         ResultCard(modifier = Modifier.offset(x = 373.3.dp, y = 760.dp))
     }
 
     @Test
     @Config(qualifiers = FrameQualifiers)
-    fun b3_frame03Inbox() = composeFrame("03", "Inbox, Projects,\nOverview", "Capture now, sort it later", "inbox", 195f)
+    fun b4_frame04Inbox() = composeFrame("04", "Inbox, Projects,\nOverview", "Capture now, sort it later", "inbox", 195f)
 
     @Test
     @Config(qualifiers = FrameQualifiers)
-    fun b4_frame04() = composeFrame("04", "AI fills your list\nfrom a photo", "Snap it, AI ticks the matching items", "detail", 195f) {
+    fun b5_frame05() = composeFrame("05", "AI fills your list\nfrom a photo", "Snap it, AI ticks the matching items", "detail", 195f) {
         // A frame ANNOTATION, never on the device: the app has no such toast, and a dark pill on the
         // screen (the spec's position) or on the bezel read as app UI. It sits in the band between the
-        // caption (ends ~265dp) and the device (starts 346.7dp), styled like frame 7's "Synced".
+        // caption (ends ~265dp) and the device (starts 346.7dp).
         FilledByAiPill(modifier = Modifier.align(Alignment.TopCenter).offset(y = 283.dp))
     }
 
     @Test
     @Config(qualifiers = FrameQualifiers)
-    fun b5_frame05() = composeFrame("05", "Reminders that repeat", "Every due task on one calendar", "calendar", 165f)
+    fun b6_frame06() = composeFrame("06", "Reminders that repeat", "Every due task on one calendar", "calendar", 165f)
 
     @Test
     @Config(qualifiers = FrameQualifiers)
-    fun b6_frame06() = composeFrame("06", "Plan your week,\nday by day", "Weekly mode for routines and habits", "weekly", 195f)
-
-    @Test
-    @Config(qualifiers = FrameQualifiers)
-    fun b7_frame07() {
-        val phone = loadRaw("trip_phone")
-        val web = loadRaw("trip_web")
-        composeTestRule.setContent { SyncFrame(phone = phone, web = web) }
-        exportFlattened("07", expectedWidth = 2160, expectedHeight = 3840)
-    }
+    fun b7_frame07() = composeFrame("07", "Plan your week,\nday by day", "Weekly mode for routines and habits", "weekly", 195f)
 
     @Test
     @Config(qualifiers = FrameQualifiers)
@@ -321,17 +354,11 @@ class StoreListingFramesScreenshotTest {
         )
     }
 
-    /**
-     * Photo picked. In 1.21.0 the picker shows the chosen file by NAME only ("Selected receipt.jpg"),
-     * not as an image, so no receipt photo — and no price — is drawn anywhere on this screen.
-     */
+    /** Nothing picked yet: the caption names the sources, so the frame shows all six of them (owner, 2026-10-18). */
     @Composable
     private fun AnalyzeUnderTest() {
         AnalyzeScreenContent(
             screenState = AnalyzeScreenState(
-                selectedInputType = InputDataType.PHOTO,
-                selectedFilePath = "/storage/emulated/0/Pictures/receipt.jpg",
-                selectedFileName = "receipt.jpg",
                 aiCredits = Credits,
                 aiActionCost = 20,
             ),
@@ -417,18 +444,6 @@ class StoreListingFramesScreenshotTest {
         ),
     )
 
-    private fun tripPacking() = checklistState(
-        id = 3L,
-        name = "Weekend trip packing",
-        rows = listOf(
-            Triple("Passport", true, null),
-            Triple("Phone charger", true, null),
-            Triple("Sunscreen", false, null),
-            Triple("Hiking shoes", false, null),
-            Triple("Rain jacket", false, null),
-        ),
-    )
-
     @Composable
     private fun CalendarUnderTest() {
         fun row(id: String, name: String, time: String, recurring: Boolean) = TodayReminderItem(
@@ -485,11 +500,19 @@ class StoreListingFramesScreenshotTest {
             onOpenUpdates = {},
             // Redesign B: the Ask pill's mic, as the shipped host wires it (owner decision 2026-10-16).
             onOpenChatVoice = {},
-        ) { InboxInShell() }
+        ) {
+            // Through the Home tab, as App.kt mounts it: the tab draws the shared header above the list.
+            HomeTabRoute(
+                inbox = { sharedHeader, _, _ -> InboxInShell(sharedHeader) },
+                onAddItem = {},
+                captureDockOpen = false,
+                onOpenProjects = {},
+            )
+        }
     }
 
     @Composable
-    private fun InboxInShell() {
+    private fun InboxInShell(sharedHeader: HomeHeaderHost?) {
         val hour = 3_600_000L
         fun task(text: String, dueAt: Long? = null, important: Boolean = false) = InboxTask(
             item = ChecklistFillItem(
@@ -527,6 +550,7 @@ class StoreListingFramesScreenshotTest {
             createDockOpen = false,
             onCreateDockDismiss = {},
             creditsSource = CreditsChipSource.V2_INBOX,
+            sharedHeader = sharedHeader,
         )
     }
 
@@ -587,88 +611,7 @@ class StoreListingFramesScreenshotTest {
         }
     }
 
-    /** Frame 7: the browser behind (bleeding off the right edge), the phone in front, "Synced" on top. */
-    @Composable
-    private fun SyncFrame(phone: ImageBitmap, web: ImageBitmap) {
-        Box(modifier = Modifier.fillMaxSize().cssGradient(165f)) {
-            Caption("Your lists follow you", "Phone, tablet or browser, always in sync")
-            Box(
-                modifier = Modifier
-                    .offset(x = 220.dp, y = 373.3.dp)
-                    .size(666.7.dp, 506.7.dp)
-                    .softShadow(0.9f)
-                    .background(Color(0xFF0E0C11), RoundedCornerShape(18.67.dp))
-                    .padding(9.33.dp),
-            ) {
-                Column(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color.White)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.67.dp)
-                            .background(Color(0xFFF1EFF4))
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(3) {
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFC9C5CE)))
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .height(28.dp)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White)
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Lock, null, tint = AddressInk, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("app.gisti-ai.com", style = TextStyle(color = AddressInk, fontSize = 16.sp))
-                        }
-                    }
-                    // The phone covers the browser's left ~230dp, and the detail pane's text is
-                    // left-aligned, so a plain fit showed only empty row outlines. The 1280x900dp
-                    // capture is drawn at 0.6 and shifted so the pane (starting ~280dp into the
-                    // capture, after the permanent drawer) begins just right of the phone.
-                    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-                        Image(
-                            bitmap = web,
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            filterQuality = FilterQuality.High,
-                            modifier = Modifier
-                                .wrapContentSize(Alignment.TopStart, unbounded = true)
-                                .offset(x = 62.dp)
-                                .size(768.dp, 540.dp),
-                        )
-                    }
-                }
-            }
-            Device(
-                width = 412.8.dp,
-                screen = phone,
-                shadow = true,
-                modifier = Modifier.offset(x = 46.67.dp, y = 480.dp),
-            )
-            Row(
-                modifier = Modifier
-                    .offset(x = 400.dp, y = 333.3.dp)
-                    .height(56.dp)
-                    .softShadow(0.35f)
-                    .background(Color.White, RoundedCornerShape(28.dp))
-                    .padding(horizontal = 22.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(13.3.dp).clip(CircleShape).background(Color(0xFF2E9E5B)))
-                Spacer(Modifier.width(10.dp))
-                Text("Synced", style = TextStyle(color = StatusInk, fontSize = 22.67.sp, fontWeight = FontWeight.SemiBold))
-            }
-        }
-    }
-
-    /** Frame 2 float: the checklist the photo turns into (spec §3). Plain frame text, not app UI. */
+    /** Frame 3 float: the checklist the photo turns into (spec §3). Plain frame text, not app UI. */
     @Composable
     private fun ResultCard(modifier: Modifier) {
         Column(
@@ -691,7 +634,7 @@ class StoreListingFramesScreenshotTest {
         }
     }
 
-    /** Frame 4 float (spec §3). The app has no such string — this is frame composition. */
+    /** Frame 5 float (spec §3). The app has no such string — this is frame composition. */
     @Composable
     private fun FilledByAiPill(modifier: Modifier) {
         Row(

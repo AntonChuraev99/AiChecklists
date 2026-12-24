@@ -1096,7 +1096,7 @@
          notification we don't actually send, which is a Google Play "Deceptive behavior"
          policy risk. If we add real pre-trial-end push notifications, restore Day 2.) -->
     <string name="paywall_v1_timeline_step1_title">Today</string>
-    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI credits every day, unlimited checklists and recurring reminders.</string>
+    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI credits every day, unlimited checklists and reminders.</string>
     <string name="paywall_v1_timeline_step3_title">Day 3</string>
     <string name="paywall_v1_timeline_step3_body">Your free trial ends and your Pro subscription begins.</string>
 
@@ -1121,11 +1121,14 @@
     <string name="paywall_v1_feature_ai_runs_title">300 AI credits every day</string>
     <string name="paywall_v1_feature_ai_runs_body">Refilled daily. Plan a week of trips, recipes, and projects.</string>
     <string name="paywall_v1_feature_unlimited_lists_title">Unlimited checklists</string>
-    <string name="paywall_v1_feature_unlimited_lists_body">No 4-checklist cap. Build as many as you need.</string>
+    <plurals name="paywall_v1_feature_unlimited_lists_body">
+        <item quantity="one">No %1$d-checklist cap. Build as many as you need.</item>
+        <item quantity="other">No %1$d-checklist cap. Build as many as you need.</item>
+    </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">Unlimited fills per checklist</string>
     <string name="paywall_v1_feature_unlimited_fills_body">Reuse the same checklist across trips, sessions, projects.</string>
-    <string name="paywall_v1_feature_unlimited_reminders_title">Unlimited recurring reminders</string>
-    <string name="paywall_v1_feature_unlimited_reminders_body">Daily, weekly, custom — schedule as many as you want.</string>
+    <string name="paywall_v1_feature_unlimited_reminders_title">Unlimited reminders</string>
+    <string name="paywall_v1_feature_unlimited_reminders_body">One-time, daily, weekly, custom — set as many as you want.</string>
     <!-- REMOVED: paywall_v1_feature_sync_title / _body — product is mobile-only, no cross-device sync exists -->
 
     <!-- Variant C: Compare headline/body -->
@@ -1155,7 +1158,7 @@
     <string name="paywall_v1_compare_row_ai_requests">AI credits</string>
     <string name="paywall_v1_compare_row_checklists">Checklists</string>
     <string name="paywall_v1_compare_row_fills">Fills / list</string>
-    <string name="paywall_v1_compare_row_recurring_reminders">Recurring reminders</string>
+    <string name="paywall_v1_compare_row_active_reminders">Active reminders</string>
     <string name="paywall_v1_compare_value_free_credits">100 once</string>
     <string name="paywall_v1_compare_value_pro_credits">300/day</string>
     <string name="paywall_v1_compare_value_unlimited">Unlimited</string>
@@ -1211,7 +1214,10 @@
     <string name="weekly_paywall_locked_message">Free users can have 1 weekly checklist. Upgrade to Premium for unlimited weekly checklists.</string>
     <string name="weekly_overdue_section_title">Overdue</string>
     <string name="reminder_paywall_locked_title">Premium feature</string>
-    <string name="reminder_paywall_locked_message">Free users can have 10 active reminders. Upgrade to Premium for unlimited reminders on checklists and items.</string>
+    <plurals name="reminder_paywall_locked_message">
+        <item quantity="one">Free users can have %1$d active reminder. Upgrade to Premium for unlimited reminders on checklists and items.</item>
+        <item quantity="other">Free users can have %1$d active reminders. Upgrade to Premium for unlimited reminders on checklists and items.</item>
+    </plurals>
     <string name="reminder_paywall_locked_cta">Become Pro</string>
 
     <!-- Today Screen -->
@@ -1386,6 +1392,15 @@
     <string name="chat_out_of_credits_guest_body">It's free with your Google account</string>
     <!-- Accessibility only: announced when a send was refused for lack of credits. -->
     <string name="chat_out_of_credits_not_sent">Not sent.</string>
+    <!-- Out-of-credits inline row (Home desk, OutOfCreditsBannerStyle.Inline). %1$s = what the
+         caller tried, e.g. "Gym widget"; %2$d = its credit cost. Say "Premium", never "Pro", here. -->
+    <plurals name="credits_inline_needs">
+        <item quantity="one">%1$s needs %2$d credit</item>
+        <item quantity="other">%1$s needs %2$d credits</item>
+    </plurals>
+    <string name="credits_inline_needs_no_amount">%1$s needs AI credits</string>
+    <string name="credits_inline_balance">You have %1$d</string>
+    <string name="credits_inline_cta_premium">Premium</string>
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">How AI Chat charges credits</string>
@@ -1870,11 +1885,8 @@
     <!-- A week or more out, and the date half of every label below. %1$s = abbreviated month,
          %2$s = day number. -->
     <string name="due_date">%1$s %2$s</string>
-    <!-- Missed earlier today — the clock time is what identifies it. -->
-    <string name="due_overdue_time">Overdue %1$s</string>
-    <!-- Missed on an earlier day. %1$s is an already-composed date ("Sep 14"). A separate key
-         from due_overdue_time on purpose: a language may need a different preposition before a
-         date than before a clock time, and one shared key would force them to be identical. -->
+    <!-- Missed on an earlier day. %1$s is an already-composed date ("Sep 14"). A task
+         missed earlier today is still "Today". -->
     <string name="due_overdue_day">Overdue %1$s</string>
     <!-- Parked without a concrete date. -->
     <string name="due_someday">Someday</string>
@@ -2205,4 +2217,424 @@
     <string name="analyze_error_checklist_gone">This checklist no longer exists.</string>
     <string name="analyze_error_invalid_input">We couldn't use this input. Try different text, a link or another file.</string>
     <string name="onboarding_try_ai_nothing_found">Gisti found nothing to turn into a list. Try describing it differently.</string>
+
+    <!-- Home Deck (DESIGN_SPEC home-desk-2026-11-27 §8) -->
+    <string name="desk_header_date">%1$s, %2$s</string>
+    <plurals name="desk_headline_left">
+        <item quantity="one">%1$d thing left today</item>
+        <item quantity="other">%1$d things left today</item>
+    </plurals>
+    <string name="desk_headline_all_done">All done today</string>
+    <plurals name="desk_headline_tomorrow">
+        <item quantity="one">%1$d thing tomorrow</item>
+        <item quantity="other">%1$d things tomorrow</item>
+    </plurals>
+    <string name="desk_headline_nothing">Nothing planned</string>
+    <string name="desk_view_toggle_a11y">View</string>
+    <string name="desk_view_list">List</string>
+    <string name="desk_view_home">Widgets</string>
+    <string name="desk_overflow_a11y">More options</string>
+    <string name="desk_overflow_edit">Edit Home</string>
+    <string name="desk_overflow_add">Add widget</string>
+    <string name="desk_overflow_settings">Home settings</string>
+    <string name="desk_tile_today">Today</string>
+    <string name="desk_tile_tomorrow">Tomorrow</string>
+    <string name="desk_today_done_of">%1$d of %2$d done</string>
+    <plurals name="desk_today_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+    <string name="desk_today_first_hint">Tick the circle when it's done.</string>
+    <string name="desk_today_add">Add for today</string>
+    <string name="desk_tomorrow_add">Add for tomorrow</string>
+    <string name="desk_state_all_clear">All clear</string>
+    <string name="desk_today_yesterday">Yesterday</string>
+    <string name="desk_row_meta">%1$s · %2$s</string>
+    <string name="desk_tile_next_reminder">Next reminder</string>
+    <plurals name="desk_reminder_in_min">
+        <item quantity="one">in %1$d min</item>
+        <item quantity="other">in %1$d min</item>
+    </plurals>
+    <plurals name="desk_reminder_in_hours">
+        <item quantity="one">in %1$d hour</item>
+        <item quantity="other">in %1$d hours</item>
+    </plurals>
+    <!-- %1$s = the time left, "24:59": a live countdown in the last hour. -->
+    <string name="desk_reminder_in_time">in %1$s</string>
+    <!-- %1$s = "18:17"; read by a screen reader instead of the running seconds. -->
+    <string name="desk_reminder_due_at">Due at %1$s</string>
+    <string name="desk_reminder_now">now</string>
+    <string name="desk_reminder_today">Today</string>
+    <string name="desk_reminder_tomorrow">tomorrow</string>
+    <string name="desk_reminder_missed">Missed</string>
+    <string name="desk_reminder_done">Done</string>
+    <string name="desk_reminder_done_a11y">Mark %1$s done</string>
+    <string name="desk_reminder_add">Add reminder</string>
+    <!-- %1$d = share done, 0..100, under the number in a desk progress ring. A single % on purpose: Compose Resources does not unescape %% (it renders both). -->
+    <string name="desk_checklist_example">Example</string>
+    <string name="desk_checklist_remove">Remove</string>
+    <string name="desk_checklist_all_done">All %1$d done</string>
+    <string name="desk_checklist_new_round">Start a new round</string>
+    <string name="desk_checklist_add_item">Add an item</string>
+    <string name="desk_checklist_creating">Creating the list…</string>
+    <string name="desk_checklist_more">%1$d more</string>
+    <string name="desk_today_more_compact">%1$d more</string>
+    <string name="desk_tile_week">Week ahead</string>
+    <string name="desk_week_add">Add a task</string>
+    <!-- R5 tile action slots and ladder rows -->
+    <string name="desk_action_add">Add</string>
+    <string name="desk_action_new">New</string>
+    <string name="desk_action_new_round">New round</string>
+    <string name="desk_checklist_new_round_a11y">Start a new round of %1$s</string>
+    <string name="desk_row_tomorrow">Tomorrow</string>
+    <string name="desk_left">%1$d left</string>
+    <string name="desk_week_open_day_a11y">Open %1$s %2$d</string>
+    <plurals name="desk_week_items_a11y">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="desk_capture_title">New checklist from</string>
+    <string name="desk_capture_photo">Photo</string>
+    <string name="desk_capture_pdf">PDF</string>
+    <string name="desk_capture_link">Link</string>
+    <string name="desk_tile_projects">Projects</string>
+    <string name="desk_projects_open">%1$d open</string>
+    <plurals name="desk_projects_more">
+        <item quantity="one">%1$d more project</item>
+        <item quantity="other">%1$d more projects</item>
+    </plurals>
+    <string name="desk_projects_empty_title">No projects yet</string>
+    <string name="desk_projects_new">New project</string>
+    <string name="desk_tile_error_title">Couldn't load</string>
+    <string name="desk_tile_error_body">Your items are safe.</string>
+    <string name="desk_tile_retry">Try again</string>
+    <string name="desk_tile_gone_title">The %1$s list is gone</string>
+    <string name="desk_tile_gone_unknown">This list is gone</string>
+    <string name="desk_tile_choose_list">Choose list</string>
+    <string name="desk_empty_title">Nothing on Home yet</string>
+    <string name="desk_empty_body">Add a widget or start from a preset.</string>
+    <string name="desk_error_title">Couldn't load Home</string>
+    <string name="desk_error_body">Your lists are safe.</string>
+    <string name="desk_menu_a11y">Widget options</string>
+    <string name="desk_menu_tile_a11y">%1$s widget options</string>
+    <string name="desk_menu_export">Add to home screen</string>
+    <string name="desk_menu_resize">Resize</string>
+    <string name="desk_menu_voice">Change by voice</string>
+    <string name="desk_menu_edit">Edit Home</string>
+    <string name="desk_menu_remove">Remove from Home</string>
+    <string name="desk_menu_brief_off">Turn off morning brief</string>
+    <string name="desk_size_small">Small</string>
+    <string name="desk_size_square">Square</string>
+    <string name="desk_size_wide">Wide</string>
+    <string name="desk_size_large">Large</string>
+    <string name="desk_kind_today">Today</string>
+    <string name="desk_kind_next_reminder">Next reminder</string>
+    <string name="desk_kind_checklist">Checklist</string>
+    <string name="desk_kind_progress">Progress</string>
+    <string name="desk_kind_week">Week ahead</string>
+    <string name="desk_kind_capture">Quick capture</string>
+    <string name="desk_kind_projects">Projects</string>
+    <string name="desk_edit_title">Edit Home</string>
+    <string name="desk_edit_sub">Drag to move · drag the corner to resize</string>
+    <string name="desk_edit_done">Done</string>
+    <string name="desk_edit_section_brief">Morning brief</string>
+    <string name="desk_edit_section_widgets">Your widgets</string>
+    <string name="desk_edit_brief_sub">Rearranges each morning</string>
+    <string name="desk_edit_fixed">Fixed</string>
+    <string name="desk_edit_remove">Remove</string>
+    <string name="desk_edit_voice">Change by voice</string>
+    <string name="desk_edit_add">Add widget</string>
+    <string name="desk_edit_hint_small">Drop a small widget here</string>
+    <string name="desk_edit_hint_wide">Drop a wide widget here</string>
+    <string name="desk_edit_resize_a11y">Resize %1$s</string>
+    <string name="desk_a11y_move_up">Move up</string>
+    <string name="desk_a11y_move_down">Move down</string>
+    <string name="desk_a11y_move_end">Move to end</string>
+    <string name="desk_a11y_resize_to">Resize to %1$s</string>
+    <string name="desk_gallery_title">Add a widget</string>
+    <string name="desk_gallery_desc_today">Your day in time order. Tick right here.</string>
+    <string name="desk_gallery_desc_next_reminder">The next thing with a time, with a Done button.</string>
+    <string name="desk_gallery_desc_checklist">One list, ticked right here.</string>
+    <string name="desk_gallery_desc_progress">How far along one list is.</string>
+    <string name="desk_gallery_desc_week">The next seven days at a glance.</string>
+    <string name="desk_gallery_desc_capture">Start a checklist from a photo, a PDF or a link.</string>
+    <string name="desk_gallery_desc_projects">Your projects and what is still open.</string>
+    <string name="desk_gallery_add">Add</string>
+    <string name="desk_gallery_presets">Presets</string>
+    <string name="desk_gallery_presets_all">See all</string>
+    <string name="desk_gallery_choose_list">Choose a list</string>
+    <string name="desk_export_title">Add to home screen</string>
+    <string name="desk_export_sub">%1$s · on your phone's home screen</string>
+    <string name="desk_export_resize">Hold it on your home screen to resize</string>
+    <string name="desk_export_add">Add to home screen</string>
+    <string name="desk_export_free">Free · updates when your lists change</string>
+    <string name="desk_export_manual_title">Add it from your home screen</string>
+    <string name="desk_export_manual_body">This phone's launcher can't add widgets from an app.</string>
+    <string name="desk_export_manual_step1">Touch and hold an empty spot on your home screen.</string>
+    <string name="desk_export_manual_step2">Tap Widgets.</string>
+    <string name="desk_export_manual_step3">Find Gisti and drag the widget into place.</string>
+    <string name="desk_export_manual_ok">Got it</string>
+    <string name="desk_snack_added">%1$s added</string>
+    <string name="desk_snack_added_generic">Widget added</string>
+    <string name="desk_snack_removed">%1$s removed</string>
+    <string name="desk_snack_removed_generic">Widget removed</string>
+    <string name="desk_snack_resized">%1$s resized</string>
+    <string name="desk_snack_resized_generic">Widget resized</string>
+    <string name="desk_snack_moved">Widget moved</string>
+    <string name="desk_snack_reset">Home reset to default</string>
+    <string name="desk_snack_item_added">Added</string>
+    <string name="desk_snack_item_added_with">Added · %1$s</string>
+    <string name="desk_snack_restored">Home restored from your account</string>
+    <string name="desk_msg_save_failed">Couldn't save. Try again.</string>
+    <string name="desk_msg_item_update_failed">Couldn't update the item. Try again.</string>
+    <string name="desk_msg_pinned">On your home screen</string>
+    <string name="desk_msg_export_failed">Couldn't add it</string>
+    <string name="desk_msg_home_full">Home is full. Remove a widget first.</string>
+    <string name="desk_msg_updated_elsewhere">Home updated from another device</string>
+    <string name="desk_msg_example_failed">Couldn't create the list. Try again.</string>
+    <string name="desk_msg_item_gone">This item was deleted.</string>
+    <string name="desk_pin_offer">Put Today on your home screen?</string>
+    <string name="desk_pin_add">Add</string>
+    <string name="desk_pin_dismiss_a11y">Not now</string>
+    <!-- Home hints (DESIGN_SPEC home-hints-2026-12-23 §10) -->
+    <string name="home_hint_switch_to_widgets">The same day as tiles</string>
+    <string name="home_hint_switch_to_list">There's a plain list too, use the switch above</string>
+    <string name="home_hint_switch_action">Show me</string>
+    <string name="home_hint_add">Any of your lists can be a tile</string>
+    <string name="home_hint_add_action">Choose</string>
+    <string name="home_hint_phone">See Today without opening the app</string>
+    <string name="home_hint_phone_action">Add to home screen</string>
+    <string name="home_hint_dismiss_a11y">Hide this hint</string>
+    <string name="onb_q1_title">What do you want to keep on top of?</string>
+    <string name="onb_q1_body">Pick up to three, or skip.</string>
+    <string name="onb_q1_preview">Your Home will start with</string>
+    <string name="onb_q1_limit">Up to three. Unpick one to choose another.</string>
+    <string name="onb_q1_continue">Continue</string>
+    <string name="onb_cat_study">Study &amp; exams</string>
+    <string name="onb_cat_work">Work &amp; projects</string>
+    <string name="onb_cat_home">Home &amp; groceries</string>
+    <string name="onb_cat_fitness">Fitness</string>
+    <string name="onb_cat_travel">Travel &amp; packing</string>
+    <string name="onb_cat_routines">Daily routines</string>
+    <string name="onb_starter_study">Exam prep</string>
+    <string name="onb_starter_work">Project kickoff</string>
+    <string name="onb_starter_home">Groceries</string>
+    <string name="onb_starter_fitness">Home workout</string>
+    <string name="onb_starter_travel">Weekend trip</string>
+    <string name="onb_starter_routines">Morning routine</string>
+    <string name="onb_q2_title">One thing to do</string>
+    <string name="onb_q2_body">It goes on Home. A reminder is optional.</string>
+    <string name="onb_q2_field">Task</string>
+    <string name="onb_q2_verb_call">Call…</string>
+    <string name="onb_q2_verb_buy">Buy…</string>
+    <string name="onb_q2_verb_pay">Pay…</string>
+    <string name="onb_q2_verb_book">Book…</string>
+    <string name="onb_q2_remind">Remind me</string>
+    <string name="onb_q2_today">Today</string>
+    <string name="onb_q2_tomorrow">Tomorrow</string>
+    <string name="onb_q2_none">No reminder</string>
+    <string name="onb_q2_time_a11y">Reminder time, %1$s</string>
+    <string name="onb_q2_notify_explainer">You'll be asked to allow notifications so the reminder can reach you.</string>
+    <string name="onb_q2_preview">On Home</string>
+    <string name="onb_q2_cta">Add and remind me</string>
+    <string name="onb_q2_cta_no_reminder">Add</string>
+    <string name="onb_q2_empty_error">Type one thing, or tap Skip.</string>
+    <string name="desk_tag_new">New</string>
+    <string name="desk_tag_smaller">Smaller</string>
+    <string name="desk_tag_bigger">Bigger</string>
+    <string name="desk_tag_moved">Moved</string>
+    <string name="desk_tag_removed">Removed</string>
+    <string name="desk_tag_a11y">Change %1$d: %2$s</string>
+    <string name="desk_repeat_daily">Daily</string>
+    <string name="desk_repeat_weekly">Weekly</string>
+    <string name="desk_repeat_monthly">Monthly</string>
+    <string name="desk_repeat_yearly">Yearly</string>
+    <!-- R6 colour tiles -->
+    <string name="desk_today_word">today</string>
+    <string name="desk_tomorrow_word">tomorrow</string>
+    <string name="desk_today_plan">Plan today</string>
+    <string name="desk_week_this">this week</string>
+    <string name="desk_week_free">Free week</string>
+    <string name="desk_week_plan_day">Plan a day</string>
+    <string name="desk_week_quiet">Quiet week</string>
+    <string name="desk_week_brick_more">+%1$d</string>
+    <string name="desk_progress_next">Next</string>
+    <string name="desk_progress_start">Start with</string>
+    <string name="desk_next_value">Next: %1$s</string>
+    <string name="desk_start_with">Start with: %1$s</string>
+    <string name="desk_range_same_month">%1$s %2$d – %3$d</string>
+    <string name="desk_range_two_months">%1$s – %2$s</string>
+    <string name="desk_reminder_short">Reminder</string>
+    <string name="desk_reminder_set_time">Set a time</string>
+    <string name="desk_reminder_change">Change</string>
+    <string name="desk_checklist_start">Start here</string>
+    <string name="desk_checklist_first_item">First item</string>
+    <string name="desk_progress_of">%1$d of %2$d</string>
+    <string name="desk_projects_first">First project</string>
+    <string name="desk_projects_ghost">Home, Work, Trip</string>
+    <string name="desk_projects_all_done">All done</string>
+    <string name="desk_tile_gone_pick">Pick another one.</string>
+    <string name="desk_gallery_sub">Samples below. Your own lists fill them in.</string>
+    <plurals name="desk_things">
+        <item quantity="one">%1$d thing</item>
+        <item quantity="other">%1$d things</item>
+    </plurals>
+    <plurals name="desk_week_count">
+        <item quantity="one">%1$d this week</item>
+        <item quantity="other">%1$d this week</item>
+    </plurals>
+    <plurals name="desk_progress_to_go">
+        <item quantity="one">%1$d to go</item>
+        <item quantity="other">%1$d to go</item>
+    </plurals>
+    <plurals name="desk_projects_count">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
+    <plurals name="desk_projects_finished">
+        <item quantity="one">%1$d project finished</item>
+        <item quantity="other">%1$d projects finished</item>
+    </plurals>
+    <plurals name="desk_gallery_sizes">
+        <item quantity="one">%1$d size</item>
+        <item quantity="other">%1$d sizes</item>
+    </plurals>
+    <plurals name="desk_gallery_preset_add">
+        <item quantity="one">Add %1$d</item>
+        <item quantity="other">Add %1$d</item>
+    </plurals>
+    <!-- Home Deck gallery: made-up content of the sample tiles -->
+    <string name="desk_sample_call">Call the dentist</string>
+    <string name="desk_sample_report">Send the report</string>
+    <string name="desk_sample_cleaning">Pick up dry cleaning</string>
+    <string name="desk_sample_groceries">Groceries</string>
+    <string name="desk_sample_oil">Olive oil</string>
+    <string name="desk_sample_eggs">Eggs</string>
+    <string name="desk_sample_bread">Bread</string>
+    <string name="desk_sample_packing">Packing</string>
+    <string name="desk_sample_charger">Charger</string>
+    <string name="desk_sample_garden">Garden</string>
+    <string name="desk_sample_move">Moving</string>
+    <string name="desk_sample_wedding">Wedding</string>
+    <!-- Home Deck: the two ways in to an own widget (DESIGN_SPEC ai-widget-2026-12-23 §11) -->
+    <string name="desk_ai_row_title">Create your own widget</string>
+    <string name="desk_ai_row_line">Describe it, AI builds it</string>
+    <string name="desk_ai_place_title">Your own widget</string>
+    <string name="desk_ai_place_line">Describe it in words</string>
+    <!-- Home Deck: making, changing and showing an own widget (DESIGN_SPEC ai-widget-2026-12-23 §11) -->
+    <string name="desk_ai_sheet_line">I'll use data from your lists.</string>
+    <string name="desk_ai_placeholder">For example: how many books I read</string>
+    <string name="desk_ai_empty">Say what to show, or pick an example.</string>
+    <string name="desk_ai_too_long">That was too long, so I cut the end.</string>
+    <string name="desk_ai_offline_input">You're offline. Your words are saved, no credits used.</string>
+    <plurals name="desk_ai_price">
+        <item quantity="one">%1$d credit, %2$d left after</item>
+        <item quantity="other">%1$d credits, %2$d left after</item>
+    </plurals>
+    <plurals name="desk_ai_price_only">
+        <item quantity="one">%1$d credit</item>
+        <item quantity="other">%1$d credits</item>
+    </plurals>
+    <plurals name="desk_ai_price_short">
+        <item quantity="one">Needs %1$d credit, you have %2$d</item>
+        <item quantity="other">Needs %1$d credits, you have %2$d</item>
+    </plurals>
+    <string name="desk_ai_build">Build widget</string>
+    <string name="desk_ai_ready_made">Ready-made widgets are free</string>
+    <string name="desk_ai_wish_trip">Days until my trip</string>
+    <string name="desk_ai_wish_books">How many books I read this year</string>
+    <string name="desk_ai_wish_workouts">4 workouts a week</string>
+    <string name="desk_ai_wish_groceries">What is left to buy</string>
+    <string name="desk_ai_wish_renovation">How my renovation is going</string>
+    <string name="desk_ai_label_trip">Trip</string>
+    <string name="desk_ai_label_books">Books this year</string>
+    <string name="desk_ai_label_workouts">Workouts</string>
+    <string name="desk_ai_label_renovation">Renovation</string>
+    <string name="desk_ai_building_a11y">Building your widget</string>
+    <string name="desk_ai_step_lists">Reading your lists</string>
+    <string name="desk_ai_step_object">Choosing an object</string>
+    <string name="desk_ai_step_together">Putting it together</string>
+    <string name="desk_ai_slow">Still working, you can use the app.</string>
+    <string name="desk_ai_date_title">When is "%1$s"?</string>
+    <string name="desk_ai_date_line">The %1$s list has no date.</string>
+    <string name="desk_ai_date_line_any">Your lists have no date for it.</string>
+    <string name="desk_ai_date_gone">No date yet</string>
+    <string name="desk_ai_pick_date">Pick a date</string>
+    <string name="desk_ai_failed_title">Couldn't build it</string>
+    <string name="desk_ai_words_saved">Your words are saved.</string>
+    <string name="desk_ai_offline_title">No connection</string>
+    <string name="desk_ai_offline_line">Your words are saved. Try again when you're online.</string>
+    <string name="desk_ai_disabled_title">Building is off for now</string>
+    <string name="desk_ai_disabled_line">Your words are saved. Try again later.</string>
+    <plurals name="desk_ai_credits_back">
+        <item quantity="one">%1$d credit is back.</item>
+        <item quantity="other">%1$d credits are back.</item>
+    </plurals>
+    <string name="desk_ai_edit_words">Edit</string>
+    <string name="desk_ai_edit_request">Edit request</string>
+    <string name="desk_ai_cannot_outside">That isn't in your lists</string>
+    <string name="desk_ai_cannot_outside_line">I only use data from your lists.</string>
+    <string name="desk_ai_cannot_unsupported">One widget shows one thing</string>
+    <string name="desk_ai_cannot_unsupported_line">Try one part of it.</string>
+    <string name="desk_ai_cannot_unclear">I didn't get what to show</string>
+    <string name="desk_ai_cannot_unclear_line">Name a list or a date.</string>
+    <string name="desk_ai_draft_ready">Draft ready</string>
+    <string name="desk_ai_finish">Finish your draft</string>
+    <string name="desk_ai_finish_line">Your widget is waiting on Home</string>
+    <string name="desk_ai_keep_question">Keep this widget?</string>
+    <string name="desk_ai_source_list">From your %1$s list</string>
+    <string name="desk_ai_source_new">I'll create a %1$s list</string>
+    <string name="desk_ai_source_all">From all your lists</string>
+    <string name="desk_ai_keep">Keep</string>
+    <string name="desk_ai_change">Change</string>
+    <string name="desk_ai_discard">Discard</string>
+    <string name="desk_ai_restore">Undo</string>
+    <string name="desk_ai_new_list_note">Items from the list will show here</string>
+    <string name="desk_ai_empty_note">This list is empty</string>
+    <string name="desk_ai_menu_change">Change widget</string>
+    <string name="desk_ai_change_title">What to change?</string>
+    <string name="desk_ai_change_close">Close changes</string>
+    <string name="desk_ai_change_hint">Change instantly</string>
+    <string name="desk_ai_change_placeholder">Or say it in words</string>
+    <string name="desk_ai_rebuild">Rebuild</string>
+    <string name="desk_ai_changing">Changing the widget</string>
+    <string name="desk_ai_changing_line">The old one stays for now.</string>
+    <string name="desk_ai_cancelled">Build cancelled</string>
+    <string name="desk_ai_edit_empty">Say what to change.</string>
+    <string name="desk_ai_edit_no_credits">Not enough credits to rebuild. Colors and objects are free.</string>
+    <string name="desk_ai_edit_offline">No connection. The widget is as it was.</string>
+    <string name="desk_ai_edit_failed">Couldn't change it. The widget is as it was.</string>
+    <string name="desk_ai_color_blue">Blue</string>
+    <string name="desk_ai_color_green">Green</string>
+    <string name="desk_ai_color_peach">Orange</string>
+    <string name="desk_ai_color_lilac">Purple</string>
+    <string name="desk_ai_color_pink">Pink</string>
+    <string name="desk_ai_color_amber">Brown</string>
+    <string name="desk_ai_color_graphite">Dark</string>
+    <string name="desk_ai_object_calendar">Calendar</string>
+    <string name="desk_ai_object_shelf">Bookshelf</string>
+    <string name="desk_ai_object_barbell">Barbell</string>
+    <string name="desk_ai_object_basket">Basket</string>
+    <string name="desk_ai_object_roller">Paint roller</string>
+    <string name="desk_ai_object_plant">Plant</string>
+    <string name="desk_ai_object_jar">Jar</string>
+    <string name="desk_ai_none_yet">None yet</string>
+    <string name="desk_ai_done">%1$d done</string>
+    <string name="desk_ai_to_buy">%1$d to buy</string>
+    <plurals name="desk_ai_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="desk_ai_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="desk_ai_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="desk_ai_update_title">Update Gisti</string>
+    <string name="desk_ai_update_line">This widget needs a newer version.</string>
+    <string name="desk_snack_changed">%1$s changed</string>
+    <string name="desk_snack_changed_generic">Widget changed</string>
 </resources>

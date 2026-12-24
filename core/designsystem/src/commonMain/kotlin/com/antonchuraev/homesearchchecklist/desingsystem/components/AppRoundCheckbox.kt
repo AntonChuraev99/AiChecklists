@@ -34,24 +34,31 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
  * |---|---|---|---|
  * | unchecked | 2dp `outline` (4.15:1 page / 4.67:1 card) | none | — |
  * | unchecked + [important] | 2dp [GistiColors.priorityIndicator] | same @ 12% | — |
- * | checked | none | `primary` | 16dp check, `onPrimary` |
+ * | checked | none | [checkedColor] (default `primary`) | 16dp check, `onPrimary` |
  *
  * Laid out in a 24dp box ([AppDensity.RoundCheckboxBox]); the ring is 22dp
  * ([AppDensity.RoundCheckboxSize]). Colour changes cross-fade on the effects spec.
+ *
+ * @param important Rings in [GistiColors.priorityIndicator]; it wins over [uncheckedRingColor], so a
+ *   caller whose ring colour must win (the desk's red overdue ring) passes `important = false`.
+ * @param checkedColor Fill of the ticked box (the Home desk passes its accent ink).
+ * @param uncheckedRingColor Ring of an unticked, not-important box (default `outline`).
  */
 @Composable
 fun AppRoundCheckbox(
     checked: Boolean,
     modifier: Modifier = Modifier,
     important: Boolean = false,
+    checkedColor: Color = MaterialTheme.colorScheme.primary,
+    uncheckedRingColor: Color = MaterialTheme.colorScheme.outline,
 ) {
     val ringTarget = when {
-        checked -> MaterialTheme.colorScheme.primary
+        checked -> checkedColor
         important -> GistiColors.priorityIndicator
-        else -> MaterialTheme.colorScheme.outline
+        else -> uncheckedRingColor
     }
     val fillTarget = when {
-        checked -> MaterialTheme.colorScheme.primary
+        checked -> checkedColor
         important -> GistiColors.priorityIndicator.copy(alpha = IMPORTANT_FILL_ALPHA)
         else -> Color.Transparent
     }
