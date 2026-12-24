@@ -24,6 +24,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskD
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskMarkState
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
@@ -53,7 +54,7 @@ private const val SunUp = 0.2f
 fun deskNearestOpenMark(marks: List<DeskDayMark>, nowMillis: Long): DeskDayMark? =
     marks.filter { it.state == DeskMarkState.Open && it.atMillis != null && it.atMillis >= nowMillis }.minByOrNull { it.atMillis ?: Long.MAX_VALUE }
 
-/** The path the sun and the moon travel in a scope of this size: from the horizon over the top and down to it. */
+/** The path the sun and the moon travel in a scope of this size: half an ellipse, from the horizon over the top and down to it. */
 private class SkyPath(scope: DrawScope, small: Boolean, private val from: Float, private val to: Float) {
     private val width = scope.size.width
     val u = scope.density
@@ -65,12 +66,19 @@ private class SkyPath(scope: DrawScope, small: Boolean, private val from: Float,
     val fits = rise > 0f && width > side * 2
     val hourPerPx = (to - from) / (width - 2 * side)
 
-    fun at(hour: Float): Offset {
-        val f = ((hour - from) / (to - from)).coerceIn(0f, 1f)
-        return Offset(side + (width - 2 * side) * f, base - rise * sin(PI.toFloat() * f))
+    /** The place across is the hour's, so the time axis stays even. */
+    fun at(hour: Float): Offset = onArc(angle(hour))
+
+    /** Even steps of the angle, not of the hour: the path stands upright at the horizon, where hours are too coarse. */
+    fun points(a: Float, b: Float): List<Offset> {
+        val start = angle(a)
+        val end = angle(b)
+        return List(ArcSteps + 1) { onArc(start + (end - start) * it / ArcSteps) }
     }
 
-    fun points(a: Float, b: Float): List<Offset> = List(ArcSteps + 1) { at(a + (b - a) * it / ArcSteps) }
+    private fun angle(hour: Float): Float = acos(1f - 2f * ((hour - from) / (to - from)).coerceIn(0f, 1f))
+
+    private fun onArc(angle: Float) = Offset(side + (width - 2 * side) * (1f - cos(angle)) / 2f, base - rise * sin(angle))
 
     fun path(a: Float, b: Float) = Path().apply {
         points(a, b).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
