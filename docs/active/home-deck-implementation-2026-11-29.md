@@ -54,7 +54,9 @@ Suggested order: 1, then 2 (the hints point to the finished feature), then 3 (it
 - **Two counters stay:** reminders (one-off and on tasks) and repeats of whole lists. The list sheet looks at the first one before it opens, so with five reminders on tasks a list repeat cannot be set from it. One common counter only on request.
 - **Finds of the review, fixed the same day:** `docs/archive/reminder-limit-followups-2026-12-24.md`.
 - **The owner said to prepare the release (2026-12-24):** version 1.28.0 (97), texts in the update feed. The store set is agreed: the widgets frame goes second in place of "Your lists follow you", the Inbox frame is taken again with the new header.
-- **`firestore.rules` had no rule for `users/{uid}/desk`,** in the file and on the server, so the desk layout could not sync. The rule is written; its deploy waits for the owner and must come before the release.
+- **`firestore.rules` had no rule for `users/{uid}/desk`,** in the file and on the server, so the desk layout could not sync. The rule is written and deployed on 2026-12-24 with the owner's yes. A real sync between two installs is not checked yet.
+- **Voice (step 5) is moved out of this release** by the owner on 2026-12-24: `docs/backlog/2026-12-24-change-widgets-by-voice.md`.
+- **`prompts_private.py` of the main checkout has no prompt of the AI widget.** Copy the file of this worktree there before any deploy of the functions from the main checkout.
 - **Open finds on the phone:** `docs/backlog/2026-12-23-ai-widget-followups.md`, points 8-12.
 - **Waits for the owner:** a look at the build; when to merge.
 
