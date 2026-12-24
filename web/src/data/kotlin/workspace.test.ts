@@ -60,6 +60,7 @@ const daily = { type: 'DAILY' as const, interval: 1, weekDays: null, endConditio
 
 function workspace(): Workspace {
   return {
+    activeReminderCount: 4,
     checklists: [
       list(1, 'Inbox', [
         item('a', 'Overdue call', { reminderAt: NOW - HOUR }),
@@ -100,7 +101,7 @@ describe('workspace projections', () => {
   });
 
   it('waits (null) while the Inbox has not been created yet', () => {
-    expect(inboxView({ checklists: [list(2, 'Groceries', [])] }, NOW)).toBeNull();
+    expect(inboxView({ checklists: [list(2, 'Groceries', [])], activeReminderCount: 0 }, NOW)).toBeNull();
   });
 
   it('builds Today across lists from the next occurrence or the reminder', () => {
@@ -140,7 +141,9 @@ describe('workspace projections', () => {
   });
 
   it('counts usage the way the Kotlin gates do (Inbox excluded from lists)', () => {
-    expect(usageView(workspace())).toEqual({ checklistCount: 2, recurringReminderCount: 1, weeklyChecklistCount: 1 });
+    expect(usageView(workspace())).toEqual({ checklistCount: 2, activeReminderCount: 4, weeklyChecklistCount: 1 });
+    // The reminder number is Kotlin's: it is passed through, whatever the rows look like.
+    expect(usageView({ ...workspace(), activeReminderCount: 7 }).activeReminderCount).toBe(7);
   });
 });
 

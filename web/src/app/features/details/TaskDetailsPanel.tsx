@@ -130,6 +130,9 @@ export function TaskDetailsPanel({
   );
 }
 
+/** Which reminder row a refusal belongs to. */
+type ReminderField = 'reminder' | 'repeat';
+
 function errorMessageOf(t: Messages, error: { kind: string }): string {
   return error.kind === 'offline' ? t.chat_error_offline() : t.inbox_task_update_failed();
 }
@@ -145,19 +148,21 @@ function DetailsBody({ task, folders, onGone }: { task: TaskDto; folders: Folder
   const limits = valueOf(useLimits());
   const lists = valueOf(useChecklists()) ?? [];
   const ref = refOf(task);
-  const [limit, setLimit] = useState<{ field: 'repeat' | 'attachments'; limit: LimitReason } | null>(null);
+  const [limit, setLimit] = useState<{ field: ReminderField; limit: LimitReason } | null>(null);
 
   const patch = useCallback(
-    async (p: TaskPatch, field?: 'repeat'): Promise<boolean> => {
+    async (p: TaskPatch, field?: ReminderField): Promise<boolean> => {
       const result = await store.updateTask(ref, p);
       if (result.ok) {
-        if (field === 'repeat') setLimit(null);
+        // A reminder change that went through outdates an earlier refusal on either row.
+        if (field) setLimit(null);
         return true;
       }
       if (result.reason === 'error') {
         toast.show({ message: errorMessageOf(t, result.error), tone: 'error', action: { label: t.chat_retry(), onAction: () => void patch(p, field) } });
       } else {
-        setLimit({ field: 'repeat', limit: result });
+        // Said on the row that was used; the other reminder refusals share that place.
+        setLimit({ field: field ?? 'reminder', limit: result });
       }
       return false;
     },
@@ -172,7 +177,13 @@ function DetailsBody({ task, folders, onGone }: { task: TaskDto; folders: Folder
       <LinkRows task={task} />
 
       <div className="overflow-hidden rounded-md bg-surface-recessed [&>*+*]:border-t [&>*+*]:border-outline-variant">
-        <ReminderEditor task={task} now={now} locale={intlLocaleOf(locale)} patch={patch} />
+        <ReminderEditor
+          task={task}
+          now={now}
+          locale={intlLocaleOf(locale)}
+          patch={patch}
+          limit={limit?.field === 'reminder' ? limit.limit : null}
+        />
         <RepeatEditor task={task} patch={patch} limit={limit?.field === 'repeat' ? limit.limit : null} />
         <Row icon={<StarIcon size={20} filled={task.priority > 0} />} label={t.item_priority_action()} labelId={`${ids}-prio`}>
           <Switch checked={task.priority > 0} labelledBy={`${ids}-prio`} onChange={(on) => void patch({ priority: on ? 1 : 0 })} />
@@ -366,11 +377,13 @@ function ReminderEditor({
   now,
   locale,
   patch,
+  limit,
 }: {
   task: TaskDto;
   now: number;
   locale: string;
-  patch: (p: TaskPatch) => Promise<boolean>;
+  patch: (p: TaskPatch, field?: ReminderField) => Promise<boolean>;
+  limit: LimitReason | null;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -384,7 +397,7 @@ function ReminderEditor({
       return;
     }
     setPast(false);
-    await patch({ reminderAt: at });
+    await patch({ reminderAt: at }, 'reminder');
   };
 
   const chip =
@@ -427,7 +440,7 @@ function ReminderEditor({
             type="button"
             onClick={() => {
               setPast(false);
-              void patch({ reminderAt: null, repeatRule: null });
+              void patch({ reminderAt: null, repeatRule: null }, 'reminder');
             }}
             className="inline-flex h-10 cursor-pointer items-center rounded-pill px-3 text-label-large text-primary hover:bg-state-hover"
           >
@@ -451,11 +464,12 @@ function ReminderEditor({
           {t.inbox_reminder_time_in_past()}
         </p>
       )}
+      {limit && <LimitNotice limit={limit} />}
     </div>
   );
 }
 
-function RepeatEditor({ task, patch, limit }: { task: TaskDto; patch: (p: TaskPatch, field?: 'repeat') => Promise<boolean>; limit: LimitReason | null }) {
+function RepeatEditor({ task, patch, limit }: { task: TaskDto; patch: (p: TaskPatch, field?: ReminderField) => Promise<boolean>; limit: LimitReason | null }) {
   const { t } = useLocale();
   const id = useId();
   const preset = presetOf(task.repeatRule);

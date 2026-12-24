@@ -168,7 +168,7 @@ function ContextText({ source, limits, usage }: { source: UpgradeSource; limits:
 const ROW_LABEL: Record<CompareRowKey, (t: Messages) => string> = {
   checklists: (t) => t.web_upgrade_row_checklists(),
   fills: (t) => t.web_upgrade_row_fills(),
-  reminders: (t) => t.web_upgrade_row_reminders(),
+  reminders: (t) => t.paywall_v1_compare_row_active_reminders(),
   weekly: (t) => t.web_upgrade_row_weekly(),
   attachments: (t) => t.web_upgrade_row_attachments(),
   calendar: (t) => t.web_upgrade_row_calendar(),

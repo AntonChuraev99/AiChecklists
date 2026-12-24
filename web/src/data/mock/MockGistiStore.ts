@@ -146,7 +146,7 @@ function applyScenario(state: MockState, scenario: MockScenario, now: EpochMs): 
           ...state.limits,
           maxChecklistsFree: 7,
           maxFillsPerChecklistFree: 9,
-          maxRecurringRemindersFree: 9,
+          maxRemindersFree: 9,
           maxWeeklyChecklistsFree: 7,
           maxAttachmentsPerItemFree: 9,
           freeStartCredits: 1500,
@@ -364,12 +364,30 @@ export class MockGistiStore implements GistiStore {
     });
   }
 
+  /** Mirror of `ChecklistFillItem.isReminderActive`: not done, and it can still ring. */
+  private isReminderActive(item: MockFillItem): boolean {
+    if (item.checked) return false;
+    return (item.reminderAt !== null && item.reminderAt > this.now()) || (item.repeatRule !== null && item.repeatNextAt !== null);
+  }
+
+  /** Mirror of `countActiveReminders`: default-fill tasks plus one-shot reminders of whole lists. */
+  private activeReminders(state: MockState): number {
+    const tasks = state.checklists.flatMap((c) => this.fillOf(c, null).items).filter((i) => this.isReminderActive(i));
+    const lists = state.checklists.filter((c) => c.reminderAt !== null && c.reminderAt > this.now());
+    return tasks.length + lists.length;
+  }
+
+  private reminderLimit(): LimitReason | null {
+    const limit = this.state.limits.maxRemindersFree;
+    if (this.state.session.isPremium || this.activeReminders(this.state) < limit) return null;
+    return { ok: false, reason: 'free_reminder_limit', limit };
+  }
+
   private usage(state: MockState): UsageDto {
     const lists = state.checklists.filter((c) => !c.isInbox);
-    const items = state.checklists.flatMap((c) => c.fills.flatMap((f) => f.items));
     return {
       checklistCount: lists.length,
-      recurringReminderCount: items.filter((i) => i.repeatRule !== null).length + lists.filter((c) => c.repeatRule).length,
+      activeReminderCount: this.activeReminders(state),
       weeklyChecklistCount: lists.filter((c) => c.viewMode === 'Weekly').length,
     };
   }
@@ -699,6 +717,9 @@ export class MockGistiStore implements GistiStore {
         templateItemId: null,
         folderId: task.folderId ?? null,
       };
+      // Before any write, as in Kotlin: a refused reminder leaves no task behind.
+      const refused = this.isReminderActive(fresh) ? this.reminderLimit() : null;
+      if (refused) return refused;
       this.commit({
         ...this.state,
         checklists: this.state.checklists.map((x) =>
@@ -721,15 +742,13 @@ export class MockGistiStore implements GistiStore {
   updateTask(ref: TaskRef, patch: TaskPatch): Promise<Result<undefined, LimitReason>> {
     return this.guard(() => {
       const current = this.findItem(ref);
-      const limits = this.state.limits;
-      if (
-        patch.repeatRule &&
-        !current.repeatRule &&
-        !this.state.session.isPremium &&
-        this.usage(this.state).recurringReminderCount >= limits.maxRecurringRemindersFree
-      ) {
-        return { ok: false as const, reason: 'free_recurring_reminder_limit' as const, limit: limits.maxRecurringRemindersFree };
-      }
+      const setsReminder =
+        ('repeatRule' in patch || 'reminderAt' in patch) &&
+        (('repeatRule' in patch ? patch.repeatRule : current.repeatRule) !== null ||
+          ('reminderAt' in patch ? patch.reminderAt : current.reminderAt) !== null);
+      // A new time for an active reminder takes no extra place.
+      const refused = setsReminder && !this.isReminderActive(current) ? this.reminderLimit() : null;
+      if (refused) return refused;
       this.commit(
         this.withItem(ref, (i) => {
           const next = { ...i, ...patch };
@@ -737,6 +756,8 @@ export class MockGistiStore implements GistiStore {
           if ('repeatRule' in patch || 'reminderAt' in patch) {
             next.repeatNextAt = next.repeatRule ? next.reminderAt : null;
           }
+          // Setting a reminder reopens a done task; removing one does not.
+          if (setsReminder) next.checked = false;
           return next;
         }),
       );

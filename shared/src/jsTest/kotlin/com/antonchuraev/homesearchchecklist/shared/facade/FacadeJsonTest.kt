@@ -36,7 +36,9 @@ class FacadeJsonTest {
         val extra = ChecklistFill(id = 21, checklistId = 2, name = "Second run", items = emptyList(), createdAt = 1)
         val default = ChecklistFill(id = 20, checklistId = 2, name = "Trip", items = emptyList(), createdAt = 5, isDefault = true)
 
-        val json = workspaceJson(listOf(trip to listOf(extra, default), inbox to emptyList()))
+        val json = workspaceJson(listOf(trip to listOf(extra, default), inbox to emptyList()), activeReminderCount = 3)
+
+        assertEquals("3", json.str("activeReminderCount"))
 
         val lists = json.getValue("checklists").jsonArray.map { it.jsonObject }
         assertEquals(listOf("Inbox", "Trip"), lists.map { it.str("name") })

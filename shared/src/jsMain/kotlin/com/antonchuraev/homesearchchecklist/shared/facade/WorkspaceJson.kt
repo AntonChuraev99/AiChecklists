@@ -33,8 +33,16 @@ import kotlinx.serialization.json.put
 // out of `items`. A task's folder is its template node's `parentId`.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The snapshot of every checklist with all its fills: `{ "checklists": [...] }`. */
-internal fun workspaceJson(checklists: List<Pair<Checklist, List<ChecklistFill>>>): JsonObject = buildJsonObject {
+/**
+ * The snapshot of every checklist with all its fills:
+ * `{ "checklists": [...], "activeReminderCount": n }`. [activeReminderCount] is
+ * `ChecklistRepository.countActiveReminders()` — the number the free-tier gate decides by.
+ */
+internal fun workspaceJson(
+    checklists: List<Pair<Checklist, List<ChecklistFill>>>,
+    activeReminderCount: Int,
+): JsonObject = buildJsonObject {
+    put("activeReminderCount", activeReminderCount)
     put(
         "checklists",
         buildJsonArray {

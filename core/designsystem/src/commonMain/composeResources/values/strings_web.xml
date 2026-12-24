@@ -31,7 +31,6 @@
     <string name="web_attachments_drop">Drop files here to attach</string>
     <string name="web_attachments_limit">The free plan allows %1$d attachments per task.</string>
     <string name="web_attachment_open">Open %1$s</string>
-    <string name="web_limit_recurring">The free plan includes %1$d repeating reminders.</string>
     <string name="web_repeat_needs_reminder">Set a reminder first, then choose how it repeats.</string>
     <string name="web_item_limit">This list is full: %1$d tasks at most.</string>
     <string name="web_ask_about_task">Ask Gisti about this task</string>
@@ -140,7 +139,7 @@
     <!-- Upgrade (DESIGN_SPEC §6.6.5) -->
     <string name="web_upgrade_context_checklists">You've used %1$d of %2$d checklists on the Free plan.</string>
     <string name="web_upgrade_context_fills">This checklist has %1$d of %2$d fills on the Free plan.</string>
-    <string name="web_upgrade_context_reminders">You've set %1$d of %2$d recurring reminders on the Free plan.</string>
+    <string name="web_upgrade_context_reminders">You've set %1$d of %2$d active reminders on the Free plan.</string>
     <string name="web_upgrade_context_weekly">You have %1$d of %2$d weekly checklists on the Free plan.</string>
     <string name="web_upgrade_context_attachments">This task has %1$d of %2$d attachments on the Free plan.</string>
     <string name="web_upgrade_context_credits">You've used your free AI credits.</string>
@@ -151,7 +150,6 @@
     <string name="web_upgrade_your_plan">Your plan</string>
     <string name="web_upgrade_row_checklists">Checklists</string>
     <string name="web_upgrade_row_fills">Fills per checklist</string>
-    <string name="web_upgrade_row_reminders">Recurring reminders</string>
     <string name="web_upgrade_row_weekly">Weekly checklists</string>
     <string name="web_upgrade_row_attachments">Attachments per task</string>
     <string name="web_upgrade_row_calendar">Calendar</string>

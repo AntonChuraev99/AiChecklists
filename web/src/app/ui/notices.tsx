@@ -12,8 +12,8 @@ export function limitMessage(t: Messages, limit: LimitReason): { title: string; 
       return { title: t.create_limit_reached_title(limit.limit), body: t.create_limit_reached_description() };
     case 'free_fill_limit':
       return { title: t.limit_fill_reached_title(), body: t.limit_fill_reached_message(limit.limit) };
-    case 'free_recurring_reminder_limit':
-      return { title: t.web_limit_recurring(limit.limit) };
+    case 'free_reminder_limit':
+      return { title: t.paywall_v1_compare_row_active_reminders(), body: t.reminder_paywall_locked_message(limit.limit) };
     case 'free_weekly_limit':
       return { title: t.limit_reached_title(), body: t.limit_reached_message(limit.limit) };
     case 'free_attachment_limit':
@@ -30,7 +30,7 @@ export function upgradeSourceOf(reason: LimitReason['reason']): UpgradeSource | 
       return 'limit_checklists';
     case 'free_fill_limit':
       return 'limit_fills';
-    case 'free_recurring_reminder_limit':
+    case 'free_reminder_limit':
       return 'limit_reminders';
     case 'free_weekly_limit':
       return 'limit_weekly';

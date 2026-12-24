@@ -65,6 +65,8 @@ export interface WorkspaceChecklist {
 export interface Workspace {
   /** Inbox first, then `position`. */
   checklists: WorkspaceChecklist[];
+  /** Taken reminder places, counted by Kotlin (`countActiveReminders`) — never recounted here. */
+  activeReminderCount: number;
 }
 
 /** Thrown by a projection when the entity is gone; the adapter reports `{ kind: 'not_found' }`. */
@@ -239,10 +241,9 @@ export function taskView(ws: Workspace, ref: TaskRef): TaskDto {
 /** Counted the way the Kotlin gates count (ChecklistLimitGate excludes the Inbox). */
 export function usageView(ws: Workspace): UsageDto {
   const lists = ws.checklists.filter((c) => !c.isInbox);
-  const items = ws.checklists.flatMap((c) => c.fills.flatMap((f) => f.items));
   return {
     checklistCount: lists.length,
-    recurringReminderCount: items.filter((i) => i.repeatRule !== null).length + ws.checklists.filter((c) => c.repeatRule).length,
+    activeReminderCount: ws.activeReminderCount,
     weeklyChecklistCount: lists.filter((c) => c.viewMode === 'Weekly').length,
   };
 }

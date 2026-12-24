@@ -35,7 +35,7 @@ export type OnError = (error: StoreError) => void;
 export type LimitReason =
   | { ok: false; reason: 'free_checklist_limit'; limit: number }
   | { ok: false; reason: 'free_fill_limit'; limit: number }
-  | { ok: false; reason: 'free_recurring_reminder_limit'; limit: number }
+  | { ok: false; reason: 'free_reminder_limit'; limit: number }
   | { ok: false; reason: 'free_weekly_limit'; limit: number }
   | { ok: false; reason: 'free_attachment_limit'; limit: number }
   | { ok: false; reason: 'item_limit'; limit: number };
@@ -65,7 +65,7 @@ export interface SessionDto {
 export interface LimitsDto {
   maxChecklistsFree: number;
   maxFillsPerChecklistFree: number;
-  maxRecurringRemindersFree: number;
+  maxRemindersFree: number;
   maxWeeklyChecklistsFree: number;
   maxAttachmentsPerItemFree: number;
   maxItemsPerChecklist: number;
@@ -86,7 +86,7 @@ export interface LimitsDto {
 /** What the plan card and limit notices count against LimitsDto. */
 export interface UsageDto {
   checklistCount: number;
-  recurringReminderCount: number;
+  activeReminderCount: number;
   weeklyChecklistCount: number;
 }
 

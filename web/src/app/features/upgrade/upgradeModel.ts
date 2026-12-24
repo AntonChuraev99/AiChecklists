@@ -47,7 +47,7 @@ export function compareRows(limits: LimitsDto): CompareRow[] {
   return [
     { key: 'checklists', free: count(limits.maxChecklistsFree), premium: unlimited },
     { key: 'fills', free: count(limits.maxFillsPerChecklistFree), premium: unlimited },
-    { key: 'reminders', free: count(limits.maxRecurringRemindersFree), premium: unlimited },
+    { key: 'reminders', free: count(limits.maxRemindersFree), premium: unlimited },
     { key: 'weekly', free: count(limits.maxWeeklyChecklistsFree), premium: unlimited },
     { key: 'attachments', free: count(limits.maxAttachmentsPerItemFree), premium: unlimited },
     { key: 'calendar', free: { kind: 'not_included' }, premium: { kind: 'included' } },
@@ -76,7 +76,7 @@ export function contextLine(source: UpgradeSource, usage: UsageDto | undefined, 
     case 'limit_checklists':
       return usage ? { key: 'checklists', ...capped(usage.checklistCount, limits.maxChecklistsFree) } : null;
     case 'limit_reminders':
-      return usage ? { key: 'reminders', ...capped(usage.recurringReminderCount, limits.maxRecurringRemindersFree) } : null;
+      return usage ? { key: 'reminders', ...capped(usage.activeReminderCount, limits.maxRemindersFree) } : null;
     case 'limit_weekly':
       return usage ? { key: 'weekly', ...capped(usage.weeklyChecklistCount, limits.maxWeeklyChecklistsFree) } : null;
     case 'limit_fills':

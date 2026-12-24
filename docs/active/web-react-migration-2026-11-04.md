@@ -186,7 +186,7 @@ Findings for the next steps:
 
 **Left after the cutover merge:** (1) a separate PR that removes the `wasmJs` target and the Compose web code (kept in this MR so a rollback is one revert of `build.sh` + `wrangler.jsonc`), plus the dead `/composeResources/` branch and the "Compose/Skiko canvas" wording in `src/redirect.js`, and the 11 legacy `web_*` keys moved from `strings.xml` to `strings_web.xml`; (2) a real Google sign-in on the production origin (auth proxy `/__/auth/*`), a successful AI turn and a Telegram link — need a person; (3) web gaps from 3.3b (attachments, several photos, link `focus`, repeat expansion in Calendar); (4) emulator smoke of the 3.2 changes on Android (the emulator was closed for low memory — ask before restarting it); (5) `strings_web.xml` exists only in `values/` — the web-only strings show in English on the RU and HI interface until `values-ru` / `values-hi` copies exist; (6) Google sign-in on the `*.workers.dev` preview host is not expected to work (not a Firebase authorized domain) — verify sign-in on `app.gisti-ai.com` after the merge.
 
-**Open owner questions:** (a) the recurring-reminder sheet of a new item is gated by the one-shot count (3.2a, kept); (b) Upgrade Q1–Q4 taken at the designer's recommendation; the official Play badge needs the owner to accept the partner-hub terms; (c) `login_*` events only from the home path (3.2c, kept); (d) `web/e2e/scaffold.spec.ts:18` expects the legacy gallery link to stay on the template page, the app now creates the list and opens `/p/<id>` — the new expectation needs the owner's word; (e) template icons show the first letter, not the real icon; (f) the one-shot reminder ceiling is a constant (`OneShotReminderLimitGate.FREE_ACTIVE_REMINDERS`) — no Remote Config key exists, adding one is a product call; (g) recurring reminders are counted three ways: Android detail / Create count checklist-level schedules, the Inbox / Today dock counts `countActiveReminders()`, the web counts checklist- and task-level repeats — one counter for all three needs a decision on what "a recurring reminder" means. <!-- docs-leak-scan: reviewed — line numbers and question ids, no metrics -->
+**Open owner questions** ((a), (f) and (g) are closed: since 1.28.0 one limit covers one-shot and recurring reminders, `ReminderLimitGate`): (b) Upgrade Q1–Q4 taken at the designer's recommendation; the official Play badge needs the owner to accept the partner-hub terms; (c) `login_*` events only from the home path (3.2c, kept); (d) `web/e2e/scaffold.spec.ts:18` expects the legacy gallery link to stay on the template page, the app now creates the list and opens `/p/<id>` — the new expectation needs the owner's word; (e) template icons show the first letter, not the real icon. <!-- docs-leak-scan: reviewed — line numbers and question ids, no metrics -->
 
 
 
@@ -429,6 +429,23 @@ Open inputs from 3.1b:
   remove it. react-ui-expert removed it from `AppSidebar` and `AppRail` (the compact top bar and
   the sign-in page keep it until the owner decides); Playwright baselines re-shot. Open: the
   `inbox-hi-390-dark` frame differs only in Hindi time labels — not re-shot, not caused by this.
+- 2026-12-24 — `master` (1.28.0: Home widgets, AI widget, one reminder limit, `completedAt`,
+  Room v20) merged; android-platform-expert resolved 35 conflict hunks in 16 files plus the files
+  added under moved directories. Behaviour comes from `master`, structure from this branch:
+  `ReminderLimitGate` replaces the one-shot and recurring gates, the new `ItemSheetController` and
+  the desk go through the shared gates and `ReminderCoordinator`, `OutOfCreditsBannerState` lives in
+  `core/common/api`, `ToolCallDispatcherImpl` takes its "time in the past" text from `ChatCopy`.
+  The web has no desk, but its database must be on v20: production wasm already is, both apps open
+  one OPFS file and Room's fallback is destructive. Checks: Android debug, wasm compile, `:shared`
+  js green; 5512 host tests, 35 `:androidApp` tests, 21 `jsTest`, 0 failed. Koin at runtime not
+  exercised yet.
+- 2026-12-24 — wasmjs-expert: the React app follows the single reminder limit (contract renamed to
+  `free_reminder_limit` / `maxRemindersFree` / `activeReminderCount`; the count comes from Kotlin).
+  Live on :9090 as an anonymous user: the sixth reminder is refused with a notice and keeps the
+  typed date, a completed task frees its place. The OPFS database written by `c1c3d253` (v19) opened
+  on v20 with lists, tasks, reminders and the user id intact. Checks: typecheck, 157 Vitest, build,
+  Playwright 246 passed / 6 failed: the known `scaffold.spec.ts:18` and five `scaffold.spec.ts:6`
+  frames that differ only in time labels, because that test does not freeze the clock.
 - 2026-11-18 — owner: run all remaining steps in one go, including cutover; Claude drives the device
   smoke itself; the branch may be pushed for a preview deploy.
 - 2026-11-18 — 3.1b, android-platform-expert: new data modules `:feature:paywall:data`,

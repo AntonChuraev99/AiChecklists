@@ -216,7 +216,8 @@ class GistiWebStore(
                 combine(lists.map { checklist -> repository.getFillsByChecklistId(checklist.id).map { checklist to it } }) { it.toList() }
             }
         }
-        .map(::workspaceJson)
+        // The reminder count is the gate's own, so "N of M" on screen and a refusal never disagree.
+        .map { workspaceJson(it, repository.countActiveReminders()) }
         .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
     init {
@@ -289,7 +290,7 @@ class GistiWebStore(
             buildJsonObject {
                 put("maxChecklistsFree", remoteConfigProvider.freeChecklistLimit())
                 put("maxFillsPerChecklistFree", remoteConfigProvider.freeFillLimit())
-                put("maxRecurringRemindersFree", remoteConfigProvider.freeReminderLimit())
+                put("maxRemindersFree", remoteConfigProvider.freeReminderLimit())
                 put("maxWeeklyChecklistsFree", remoteConfigProvider.freeWeeklyChecklistLimit())
                 put("maxAttachmentsPerItemFree", remoteConfigProvider.freeAttachmentLimitPerItem())
                 put("maxItemsPerChecklist", maxItemsPerChecklist())
@@ -451,7 +452,7 @@ class GistiWebStore(
         task["reminderAt"]?.jsonPrimitive?.longOrNull?.let { fillItem = fillItem.withReminderAt(it) }
         // Before any write: a refused reminder must not leave a task without one behind.
         if (fillItem.isReminderActive(currentTimeMillis()) && reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = false)) {
-            return@mutation limitJson("free_recurring_reminder_limit", reminderGate.freeLimit())
+            return@mutation limitJson("free_reminder_limit", reminderGate.freeLimit())
         }
         repository.updateFill(fill.copy(items = fill.items + fillItem))
         repository.updateChecklistTemplate(checklist.copy(items = checklist.items + templateItem))
@@ -489,7 +490,7 @@ class GistiWebStore(
             } else {
                 // One ceiling for one-off and repeating reminders; a new time for an active one is free.
                 if (reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = item.isReminderActive(currentTimeMillis()))) {
-                    return@mutation limitJson("free_recurring_reminder_limit", reminderGate.freeLimit())
+                    return@mutation limitJson("free_reminder_limit", reminderGate.freeLimit())
                 }
                 val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
                 reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)

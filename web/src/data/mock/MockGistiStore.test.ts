@@ -124,6 +124,44 @@ describe('MockGistiStore', () => {
     expect(first<TaskDto>((v, e) => store.subscribeTask(ref, v, e)).repeatNextAt).toBeNull();
   });
 
+  describe('reminder limit: active one-off and repeating together', () => {
+    const later = DEFAULT_MOCK_NOW + 3_600_000;
+    const daily = { type: 'DAILY' as const, interval: 1, weekDays: null, endCondition: { kind: 'never' as const }, resetChecks: false };
+    const at = (itemId: string): TaskRef => ({ checklistId: 1, fillId: 101, itemId });
+    const used = (store: MockGistiStore) => first<UsageDto>((v, e) => store.subscribeUsage(v, e)).activeReminderCount;
+    const task = (store: MockGistiStore, ref: TaskRef) => first<TaskDto>((v, e) => store.subscribeTask(ref, v, e));
+    const refusal = { ok: false, reason: 'free_reminder_limit', limit: 5 };
+
+    it('counts what can still ring and refuses the 6th of either kind, leaving nothing behind', async () => {
+      const store = new MockGistiStore();
+      // Four one-offs ahead and one repeat; two dates that already passed take no place.
+      expect(used(store)).toBe(5);
+      expect(await store.addTask({ checklistId: 1, fillId: null, text: 'Sixth', reminderAt: later })).toEqual(refusal);
+      expect(first<InboxViewDto>((v, e) => store.subscribeInbox(v, e)).tasks.map((t) => t.text)).not.toContain('Sixth');
+      expect(await store.updateTask(at('in-5'), { reminderAt: later })).toEqual(refusal);
+      expect(await store.updateTask(at('in-5'), { repeatRule: daily })).toEqual(refusal);
+    });
+
+    it('moves an active reminder for free, and a done task gives its place back', async () => {
+      const store = new MockGistiStore();
+      expect(await store.updateTask(at('in-2'), { reminderAt: later })).toEqual({ ok: true });
+      await store.setTaskChecked(at('in-2'), true);
+      expect(used(store)).toBe(4);
+      expect(await store.updateTask(at('in-5'), { reminderAt: later })).toEqual({ ok: true });
+      expect(used(store)).toBe(5);
+    });
+
+    it('reopens a done task when a reminder is set, not when it is removed', async () => {
+      const store = new MockGistiStore();
+      await store.setTaskChecked(at('in-2'), true);
+      await store.updateTask(at('in-2'), { reminderAt: later });
+      expect(task(store, at('in-2')).checked).toBe(false);
+      await store.setTaskChecked(at('in-2'), true);
+      await store.updateTask(at('in-2'), { reminderAt: null, repeatRule: null });
+      expect(task(store, at('in-2')).checked).toBe(true);
+    });
+  });
+
   it('builds the project view with folder progress and fills', () => {
     const store = new MockGistiStore();
     const view = first<ProjectViewDto>((v, e) => store.subscribeProject(2, null, v, e));

@@ -60,10 +60,10 @@ describe('compareRows', () => {
 });
 
 describe('contextLine', () => {
-  const usage = { checklistCount: 4, recurringReminderCount: 12, weeklyChecklistCount: 1 };
+  const usage = { checklistCount: 4, activeReminderCount: 12, weeklyChecklistCount: 1 };
   it('uses live usage, capped at the limit', () => {
     expect(contextLine('limit_checklists', usage, DEFAULT_LIMITS)).toEqual({ key: 'checklists', used: 4, limit: 5 });
-    expect(contextLine('limit_reminders', usage, DEFAULT_LIMITS)).toEqual({ key: 'reminders', used: 10, limit: 10 });
+    expect(contextLine('limit_reminders', usage, DEFAULT_LIMITS)).toEqual({ key: 'reminders', used: 5, limit: 5 });
   });
 
   it('reads fills and attachments as limit of limit (per entity, not in usage)', () => {

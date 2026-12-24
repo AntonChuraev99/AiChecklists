@@ -17,7 +17,7 @@ export const DEFAULT_MOCK_NOW = Date.UTC(2026, 10, 18, 9, 0, 0);
 export const DEFAULT_LIMITS: LimitsDto = {
   maxChecklistsFree: 5,
   maxFillsPerChecklistFree: 5,
-  maxRecurringRemindersFree: 10,
+  maxRemindersFree: 5,
   maxWeeklyChecklistsFree: 1,
   maxAttachmentsPerItemFree: 3,
   maxItemsPerChecklist: 100,
