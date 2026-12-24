@@ -1047,7 +1047,7 @@
          Google Play «Обманчивое поведение». Если добавим реальные уведомления перед
          окончанием пробного периода — вернуть.) -->
     <string name="paywall_v1_timeline_step1_title">Сегодня</string>
-    <string name="paywall_v1_timeline_step1_body">Разблокируйте Gisti Про — 300 ИИ-кредитов каждый день, безлимитные чек-листы и повторяющиеся напоминания.</string>
+    <string name="paywall_v1_timeline_step1_body">Разблокируйте Gisti Про — 300 ИИ-кредитов каждый день, безлимитные чек-листы и напоминания.</string>
     <string name="paywall_v1_timeline_step3_title">День 3</string>
     <string name="paywall_v1_timeline_step3_body">Пробный период заканчивается, начинается платная Про-подписка.</string>
 
@@ -1080,8 +1080,8 @@
     </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">Безлимитные заполнения</string>
     <string name="paywall_v1_feature_unlimited_fills_body">Используйте один чек-лист для разных поездок, сессий, проектов.</string>
-    <string name="paywall_v1_feature_unlimited_reminders_title">Безлимитные повторяющиеся напоминания</string>
-    <string name="paywall_v1_feature_unlimited_reminders_body">Ежедневно, еженедельно, по настройке — устанавливайте сколько угодно.</string>
+    <string name="paywall_v1_feature_unlimited_reminders_title">Безлимитные напоминания</string>
+    <string name="paywall_v1_feature_unlimited_reminders_body">Разовые, ежедневные, еженедельные и свои — ставьте сколько угодно.</string>
     <!-- УДАЛЕНО: paywall_v1_feature_sync_title / _body — продукт только мобильный, синхронизации между устройствами нет -->
 
     <!-- Вариант C: заголовок и текст Compare -->

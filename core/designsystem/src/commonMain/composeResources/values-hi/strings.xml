@@ -1077,7 +1077,7 @@
          notification we don't actually send, which is a Google Play "Deceptive behavior"
          policy risk. If we add real pre-trial-end push notifications, restore Day 2.) -->
     <string name="paywall_v1_timeline_step1_title">आज</string>
-    <string name="paywall_v1_timeline_step1_body">Gisti Pro अनलॉक करें — हर दिन 300 AI क्रेडिट, असीमित चेकलिस्ट और दोहराने वाले रिमाइंडर।</string>
+    <string name="paywall_v1_timeline_step1_body">Gisti Pro अनलॉक करें — हर दिन 300 AI क्रेडिट, असीमित चेकलिस्ट और रिमाइंडर।</string>
     <string name="paywall_v1_timeline_step3_title">दिन 3</string>
     <string name="paywall_v1_timeline_step3_body">आपका मुफ़्त ट्रायल खत्म होता है और आपकी Pro सब्सक्रिप्शन शुरू होती है।</string>
 
@@ -1108,8 +1108,8 @@
     </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">हर चेकलिस्ट में असीमित फ़िल</string>
     <string name="paywall_v1_feature_unlimited_fills_body">एक ही चेकलिस्ट को कई ट्रिप, सेशन और प्रोजेक्ट में दोबारा इस्तेमाल करें।</string>
-    <string name="paywall_v1_feature_unlimited_reminders_title">असीमित बार-बार आने वाले रिमाइंडर</string>
-    <string name="paywall_v1_feature_unlimited_reminders_body">रोज़, साप्ताहिक, कस्टम — जितने चाहें उतने सेट करें।</string>
+    <string name="paywall_v1_feature_unlimited_reminders_title">असीमित रिमाइंडर</string>
+    <string name="paywall_v1_feature_unlimited_reminders_body">एक बार के, रोज़, साप्ताहिक, कस्टम — जितने चाहें उतने सेट करें।</string>
     <!-- REMOVED: paywall_v1_feature_sync_title / _body — product is mobile-only, no cross-device sync exists -->
 
     <!-- Variant C: Compare headline/body -->

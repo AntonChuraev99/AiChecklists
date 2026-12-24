@@ -1096,7 +1096,7 @@
          notification we don't actually send, which is a Google Play "Deceptive behavior"
          policy risk. If we add real pre-trial-end push notifications, restore Day 2.) -->
     <string name="paywall_v1_timeline_step1_title">Today</string>
-    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI credits every day, unlimited checklists and recurring reminders.</string>
+    <string name="paywall_v1_timeline_step1_body">Unlock Gisti Pro — 300 AI credits every day, unlimited checklists and reminders.</string>
     <string name="paywall_v1_timeline_step3_title">Day 3</string>
     <string name="paywall_v1_timeline_step3_body">Your free trial ends and your Pro subscription begins.</string>
 
@@ -1127,8 +1127,8 @@
     </plurals>
     <string name="paywall_v1_feature_unlimited_fills_title">Unlimited fills per checklist</string>
     <string name="paywall_v1_feature_unlimited_fills_body">Reuse the same checklist across trips, sessions, projects.</string>
-    <string name="paywall_v1_feature_unlimited_reminders_title">Unlimited recurring reminders</string>
-    <string name="paywall_v1_feature_unlimited_reminders_body">Daily, weekly, custom — schedule as many as you want.</string>
+    <string name="paywall_v1_feature_unlimited_reminders_title">Unlimited reminders</string>
+    <string name="paywall_v1_feature_unlimited_reminders_body">One-time, daily, weekly, custom — set as many as you want.</string>
     <!-- REMOVED: paywall_v1_feature_sync_title / _body — product is mobile-only, no cross-device sync exists -->
 
     <!-- Variant C: Compare headline/body -->
