@@ -55,7 +55,7 @@ import aichecklists.core.designsystem.generated.resources.chat_panel_greeting
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.SparkleTile
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
@@ -184,7 +184,7 @@ private fun ChatEmptyStateFull(
                 verticalArrangement = Arrangement.Bottom,
             ) {
                 if (showAvatar) {
-                    SparkleTile(size = 48.dp, cornerRadius = 24.dp)
+                    GistiCloud(width = 64.dp)
                 }
                 Text(
                     text = stringResource(Res.string.chat_empty_title),

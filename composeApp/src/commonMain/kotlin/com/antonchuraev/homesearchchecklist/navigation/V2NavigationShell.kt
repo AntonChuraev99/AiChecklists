@@ -104,7 +104,7 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
 import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
 import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_content_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
@@ -183,11 +183,11 @@ object V2ShellMetrics {
     const val AskPillTraversalIndex: Float = -1f
 
     /**
-     * Seed for the plate's height before `onSizeChanged` lands: the 48dp pill + its 12dp top and 4dp
+     * Seed for the plate's height before `onSizeChanged` lands: the 64dp pill + its 12dp top and 4dp
      * bottom padding, on top of the bar's 80dp. Only a first-frame guess — the plate measures itself,
      * and a wrapped label (fontScale ≥ 1.3, RU/HI) makes it taller.
      */
-    val AskPillBand: Dp = 64.dp
+    val AskPillBand: Dp = 80.dp
 
     /**
      * The ONLY bottom reserve a Compact v2 tab screen needs: one 8dp breathing gap.
@@ -283,8 +283,8 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * @param onOpenChatVoice Compact only: the Ask pill's mic — opens the chat dock already recording.
  *   Null (the default) draws NO mic: a mic that does nothing is a dead affordance, and the host
  *   wires the "start in voice" entry separately (feature work, owner decision 2026-10-16).
- * @param onOpenChatAttach Compact only: the Ask pill's leading "+" — opens the chat with the
- *   attachment source picker. Null keeps the sparkle tile in its place (no dead "+").
+ * @param onOpenChatCloud Compact only: the Ask pill's leading cloud (Gisti's face). Defaults to
+ *   [onOpenChat]; attachments are added from the chat composer.
  * @param onStartVoiceCall Compact only: the Ask pill's trailing filled call button. Null (the
  *   default) draws no call button.
  * @param content the NavDisplay renderer; always receives `null` for the drawer state.
@@ -303,7 +303,7 @@ fun V2NavigationShell(
     captureOpen: Boolean = false,
     overlayContent: (@Composable () -> Unit)? = null,
     onOpenChatVoice: (() -> Unit)? = null,
-    onOpenChatAttach: (() -> Unit)? = null,
+    onOpenChatCloud: () -> Unit = onOpenChat,
     onStartVoiceCall: (() -> Unit)? = null,
     content: @Composable (drawerState: DrawerState?) -> Unit,
 ) {
@@ -350,7 +350,7 @@ fun V2NavigationShell(
                     onNavigate = ::guardedNavigate,
                     onOpenChat = onOpenChat,
                     onOpenChatVoice = onOpenChatVoice,
-                    onOpenChatAttach = onOpenChatAttach,
+                    onOpenChatCloud = onOpenChatCloud,
                     onStartVoiceCall = onStartVoiceCall,
                     barVisible = barVisible,
                     chatOpen = chatOpen,
@@ -418,8 +418,8 @@ fun V2NavigationShell(
  *
  * ## The pill and the chat dock
  * Tap anywhere on the pill → [onOpenChat]; the mic (drawn only when [onOpenChatVoice] is non-null)
- * → [onOpenChatVoice]; the leading "+" (only with [onOpenChatAttach], else the sparkle) →
- * [onOpenChatAttach]; the filled call circle (only with [onStartVoiceCall]) → [onStartVoiceCall].
+ * → [onOpenChatVoice]; the leading cloud → [onOpenChatCloud]; the filled call circle (only with
+ * [onStartVoiceCall]) → [onStartVoiceCall].
  * The pill is one row tall: its label ellipsizes rather than growing the plate. While [chatOpen] the pill hands off to the dock: alpha 1→0 on the draw phase
  * (no scale — the pill is wide, a scaled pill reads as a zoom glitch), out of the a11y tree, and back
  * on `ButtonReturnMs` as soon as the dock begins its exit. It stays composed meanwhile, under
@@ -441,7 +441,7 @@ private fun V2ShellCompactBar(
     onNavigate: (String) -> Boolean,
     onOpenChat: () -> Unit,
     onOpenChatVoice: (() -> Unit)?,
-    onOpenChatAttach: (() -> Unit)?,
+    onOpenChatCloud: () -> Unit,
     onStartVoiceCall: (() -> Unit)?,
     barVisible: Boolean,
     chatOpen: Boolean,
@@ -465,14 +465,14 @@ private fun V2ShellCompactBar(
             overviewNavBarItem(overviewLabel),
         )
     }
-    // The VISIBLE label is the accessible name (owner decision 2026-10-16: "Ask Gisti or add a
-    // task"). A contentDescription that differs from what is on screen breaks voice control
-    // ("tap Ask Gisti or add a task" would find nothing), so the old "Ask Gisti" string stays on the
+    // The VISIBLE label is the accessible name (owner decision 2026-10-16; "Ask or add
+    // a task" since 2026-12-24). A contentDescription that differs from what is on screen breaks voice control
+    // ("tap Ask or add a task" would find nothing), so the old "Ask Gisti" string stays on the
     // rail / drawer buttons only.
     val pillLabel = stringResource(Res.string.nav_ask_pill_label)
     // Reused from the chat dock's own mic — one action, one name.
     val micDescription = stringResource(Res.string.chat_dock_mic_description)
-    val attachDescription = stringResource(Res.string.nav_ask_pill_attach_description)
+    val cloudDescription = stringResource(Res.string.nav_ask_pill_cloud_description)
     val callDescription = stringResource(Res.string.nav_ask_pill_call_description)
 
     val density = LocalDensity.current
@@ -629,8 +629,8 @@ private fun V2ShellCompactBar(
                         onClick = onOpenChat,
                         onMicClick = onOpenChatVoice,
                         micContentDescription = micDescription,
-                        onAttachClick = onOpenChatAttach,
-                        attachContentDescription = attachDescription,
+                        onCloudClick = onOpenChatCloud,
+                        cloudContentDescription = cloudDescription,
                         onCallClick = onStartVoiceCall,
                         callContentDescription = callDescription,
                         style = AskGistiBarStyle.ChromePill,

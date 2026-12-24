@@ -72,7 +72,7 @@ import dev.chrisbanes.haze.hazeEffect
  *  - Container: `AppChatColors.raised()` — plane-relative (page vs bottom chrome)
  *  - Border: 1dp `AppChatColors.controlOutline()` (the ladder's single hairline weight, firm role)
  *  - Shadow: [AppElevation.FloatingPill] = 2dp, light only (level 3 "Floating")
- *  - Left:  [SparkleTile] 28dp
+ *  - Left:  [GistiCloud] 32dp
  *  - Center: placeholder/context text, `onSurfaceVariant`
  *  - Trailing: ChevronUp 24dp in `primary` + Mic 40dp IconButton in `onSurfaceVariant`
  *
@@ -129,7 +129,7 @@ fun GistiChatDock(
                 }
                 .padding(start = 14.dp, end = 4.dp),
         ) {
-            SparkleTile(size = 28.dp)
+            GistiCloud(width = 32.dp)
 
             Text(
                 text = displayText,

@@ -129,10 +129,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AiInviteStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageChipRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPlanNudge
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PageChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegmentShape
@@ -186,7 +186,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
  * The v2 Inbox tab — quick capture first, triage later.
  *
  * Layout, top to bottom: the page header ([HomeHeader]: date, credits, menu, page title — usually the
- * Home tab's shared one), the open count, the project chips ([AppPageChipRow]), a [HorizontalPager] of task lists,
+ * Home tab's shared one), the open count, the list tabs ([AppPageTabRow]), a [HorizontalPager] of task lists,
  * and — only while [createDockOpen] — a capture dock over the bottom edge. Because that dock targets
  * whichever page is showing, one control is both "capture into the Inbox" and "quick-add to this
  * project".
@@ -979,31 +979,27 @@ private fun InboxContent(
                 )
             }
         } else {
-            // Redesign B: chips replace the dots one-for-one (spec §2.4). Inbox → inbox glyph, a
-            // project → its palette dot (the same hue as its avatar tile on Projects). Every dot
-            // behaviour is the chip row's: hidden on one page, Role.Tab + selected, auto-centre on
-            // every page change, tap → animate the pager.
-            // Resolved outside the map: stringResource is @Composable and the lambda is not. The
-            // pure rule then keeps the Inbox chip in the current UI language.
+            // List tabs with what is left on each page. Every pager-dot behaviour is the tab row's:
+            // hidden on one page, Role.Tab + selected, auto-centre on every page change, tap →
+            // animate the pager.
+            // Resolved outside remember: stringResource is @Composable and the lambda is not. The
+            // pure rule then keeps the Inbox tab in the current UI language.
             val inboxName = stringResource(Res.string.inbox_checklist_name)
-            // Not `remember`ed: avatarContent is a (read-only) composable and cannot run inside a
-            // remember block. It does not need to be — a rebuilt list of equal PageChips compares
-            // equal, so the chip row and every unchanged chip still skip. Since the current page is
-            // read in InboxPageChipRow, not here, this map runs only when the Content itself changes.
-            val chips = pages.map { page ->
-                val chipTitle = resolveChecklistDisplayName(page.title, page.isInbox, inboxName)
-                if (page.isInbox) {
-                    PageChip(title = chipTitle, leadingIcon = Icons.Outlined.Inbox)
-                } else {
-                    PageChip(title = chipTitle, dotColor = GistiColors.avatarContent(page.checklistId))
+            val tabs = remember(pages, inboxName) {
+                pages.map { page ->
+                    PageTab(
+                        title = resolveChecklistDisplayName(page.title, page.isInbox, inboxName),
+                        count = page.tasks.count { !it.checked },
+                    )
                 }
             }
-            InboxPageChipRow(
+            InboxPageTabRow(
                 pagerState = pagerState,
-                chips = chips,
+                tabs = tabs,
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Centres the content COLUMN on wide windows; the tabs start at its left edge.
                     .wrapContentWidth(Alignment.CenterHorizontally)
                     .adaptiveContentWidth()
                     .padding(bottom = AppDimens.SpacingXs),
@@ -1113,19 +1109,19 @@ private fun InboxContent(
 }
 
 /**
- * The chip row bound to [pagerState]. Its own composable so that `currentPage` — which flips
- * mid-swipe — is read in THIS restart scope only: a page change recomposes the chip row, not the
+ * The tab row bound to [pagerState]. Its own composable so that `currentPage` — which flips
+ * mid-swipe — is read in THIS restart scope only: a page change recomposes the tab row, not the
  * whole [InboxContent] around it.
  */
 @Composable
-private fun InboxPageChipRow(
+private fun InboxPageTabRow(
     pagerState: PagerState,
-    chips: List<PageChip>,
+    tabs: List<PageTab>,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppPageChipRow(
-        pages = chips,
+    AppPageTabRow(
+        pages = tabs,
         selectedIndex = pagerState.currentPage,
         onSelect = onSelect,
         modifier = modifier,

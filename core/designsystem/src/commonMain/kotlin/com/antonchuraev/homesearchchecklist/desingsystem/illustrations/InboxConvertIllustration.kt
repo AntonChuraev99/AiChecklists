@@ -23,7 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.SparkleTile
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
@@ -31,7 +31,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 
 /**
  * "A note becomes a checklist" — the wordless picture at the top of the empty-Inbox card (concept C,
- * owner's pick 2026-11-16): a tilted paper note with a camera badge → the AI sparkle → a small
+ * owner's pick 2026-11-16): a tilted paper note with a camera badge → Gisti's cloud → a small
  * checklist card with the first item done.
  *
  * Built from layout primitives and theme tokens rather than a raster, so it follows light/dark, the
@@ -57,7 +57,7 @@ fun InboxConvertIllustration(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
         ) {
             PaperNote()
-            SparkleTile(size = SparkleSize, cornerRadius = SparkleSize / 2)
+            GistiCloud(width = CloudWidth)
             MiniChecklist()
         }
     }
@@ -144,7 +144,7 @@ private fun MiniChecklist() {
 }
 
 private val IllustrationHeight = 116.dp
-private val SparkleSize = 28.dp
+private val CloudWidth = 36.dp
 
 private val NoteWidth = 62.dp
 private val NoteHeight = 80.dp

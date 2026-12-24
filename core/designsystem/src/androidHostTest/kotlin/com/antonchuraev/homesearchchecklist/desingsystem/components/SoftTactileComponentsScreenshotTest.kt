@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -149,7 +149,7 @@ class SoftTactileComponentsScreenshotTest(private val frame: Frame) {
 
     @Test fun sectionHeader() = shoot("sectionHeader") { SectionHeaderShowcase(it) }
 
-    @Test fun pageChipRow() = shoot("pageChipRow") { PageChipRowShowcase(it) }
+    @Test fun pageTabRow() = shoot("pageTabRow") { PageTabRowShowcase(it) }
 
     @Test fun progressRing() = shoot("progressRing") { ProgressRingShowcase() }
 
@@ -201,7 +201,7 @@ private data class Copy(
             shortTitle = "Weekly groceries",
             longTitle = "Weekly groceries for the whole family and the dinner party",
             folder = "Dairy", progress = "2 left · 4 of 6 done",
-            askAboutList = "Ask Gisti about this list", askPill = "Ask Gisti or add a task",
+            askAboutList = "Ask Gisti about this list", askPill = "Ask or add a task",
         )
         val Ru = Copy(
             today = "Сегодня", overdue = "Просрочено", upcoming = "Предстоящие", anytime = "В любое время",
@@ -213,7 +213,7 @@ private data class Copy(
             shortTitle = "Покупки на неделю",
             longTitle = "Еженедельные покупки продуктов",
             folder = "Молочное", progress = "Осталось 2 · готово 4 из 6",
-            askAboutList = "Спросить Gisti об этом списке", askPill = "Спросите Gisti или добавьте задачу",
+            askAboutList = "Спросить Gisti об этом списке", askPill = "Вопрос или дело",
         )
         val Hi = Copy(
             today = "आज", overdue = "देय तिथि बीत गई", upcoming = "आगामी", anytime = "कभी भी",
@@ -225,7 +225,7 @@ private data class Copy(
             shortTitle = "साप्ताहिक किराना",
             longTitle = "पूरे परिवार के लिए साप्ताहिक किराने की खरीदारी",
             folder = "डेयरी", progress = "2 बाकी · 6 में से 4 पूरे",
-            askAboutList = "इस सूची के बारे में Gisti से पूछें", askPill = "Gisti से पूछें या टास्क जोड़ें",
+            askAboutList = "इस सूची के बारे में Gisti से पूछें", askPill = "पूछें या टास्क जोड़ें",
         )
     }
 }
@@ -366,18 +366,19 @@ private fun SectionHeaderShowcase(c: Copy) {
 }
 
 @Composable
-private fun PageChipRowShowcase(c: Copy) {
+private fun PageTabRowShowcase(c: Copy) {
     val pages = listOf(
-        PageChip(c.inbox, leadingIcon = Icons.Outlined.Inbox),
-        PageChip(c.groceries, dotColor = GistiColors.avatarContent(0L)),
-        PageChip(c.trip, dotColor = GistiColors.avatarContent(2L)),
-        PageChip(c.longProject, dotColor = GistiColors.avatarContent(3L)),
+        PageTab(c.inbox, count = 12),
+        PageTab(c.groceries, count = 6),
+        PageTab(c.trip, count = 0),
+        PageTab(c.longProject, count = 128),
     )
-    AppPageChipRow(pages = pages, selectedIndex = 0, onSelect = {}, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))
-    AppPageChipRow(pages = pages.take(2), selectedIndex = 1, onSelect = {}, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))
+    AppPageTabRow(pages = pages, selectedIndex = 0, onSelect = {}, contentPadding = PaddingValues(0.dp))
+    AppPageTabRow(pages = pages.take(2), selectedIndex = 1, onSelect = {}, contentPadding = PaddingValues(0.dp))
+    AppPageTabRow(pages = pages, selectedIndex = 3, onSelect = {}, contentPadding = PaddingValues(0.dp))
     // 13 pages, selected in the middle — auto-centred, nothing collapses to zero width.
-    val many = pages + (1..9).map { PageChip("${c.groceries} $it", dotColor = GistiColors.avatarContent(it.toLong())) }
-    AppPageChipRow(pages = many, selectedIndex = 7, onSelect = {})
+    val many = pages + (1..9).map { PageTab("${c.groceries} $it", count = it) }
+    AppPageTabRow(pages = many, selectedIndex = 7, onSelect = {})
 }
 
 @Composable
@@ -445,19 +446,19 @@ private fun AskPillShowcase(c: Copy) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Full shape (2026-11-04): "+" · one-line label · neutral mic · filled call circle.
+        // Full shape (2026-12-24): cloud button · one-line label · neutral mic · filled call circle.
         AskGistiBar(
             placeholder = c.askPill,
             onClick = {},
             onMicClick = {},
             micContentDescription = "Voice input",
-            onAttachClick = {},
-            attachContentDescription = "Attach a file",
+            onCloudClick = {},
+            cloudContentDescription = "Open the chat with Gisti",
             onCallClick = {},
             callContentDescription = "Voice call",
             style = AskGistiBarStyle.ChromePill,
         )
-        // No attach entry: the sparkle keeps the leading edge.
+        // No cloud entry: the cloud stays as a mark inside the pill's own target.
         AskGistiBar(
             placeholder = c.askPill,
             onClick = {},

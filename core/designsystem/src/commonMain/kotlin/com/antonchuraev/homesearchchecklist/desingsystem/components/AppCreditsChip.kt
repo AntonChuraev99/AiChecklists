@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,7 @@ import aichecklists.core.designsystem.generated.resources.credits_display
 import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.credits_pro_badge
 import org.jetbrains.compose.resources.stringResource
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 
 /** Geometry of [AppCreditsChip] that a neighbour in the same header row has to match. */
@@ -67,11 +65,11 @@ object AppCreditsChipDefaults {
  *
  * | credits | isPremium | onClick | Visual |
  * |---------|-----------|---------|--------|
- * | > 0     | false     | any     | AutoAwesome + count (primaryContainer bg) |
- * | > 0     | true      | any     | AutoAwesome + count (primaryContainer bg) |
+ * | > 0     | false     | any     | cloud + count (primaryContainer bg) |
+ * | > 0     | true      | any     | cloud + count (primaryContainer bg) |
  * | ≤ 0     | false     | non-null| "Get More" label (primary bg, onPrimary text) — clickable CTA |
  * | ≤ 0     | false     | null    | Hidden — caller is responsible for not rendering |
- * | ≤ 0     | true      | any     | AutoAwesome + 0 (refills next day) |
+ * | ≤ 0     | true      | any     | cloud + 0 (refills next day) |
  *
  * Premium tier has a **300 credits/day** quota, not unlimited — showing ∞ would
  * mislead users into thinking refills are free of any cap.
@@ -132,7 +130,7 @@ fun AppCreditsChip(
     val iconTint = if (showCta) {
         MaterialTheme.colorScheme.onPrimary
     } else {
-        MaterialTheme.colorScheme.primary           // AutoAwesome uses primary on container bg
+        MaterialTheme.colorScheme.primary           // the cloud uses primary on container bg
     }
 
     // Visual label — terse: bare digit or "Get More" CTA. The chip's icon already
@@ -186,12 +184,9 @@ fun AppCreditsChip(
                 color = iconTint,
             )
         }
-        Icon(
-            imageVector = Icons.Outlined.AutoAwesome,
-            contentDescription = null, // decorative — label is the semantic content
-            modifier = Modifier.size(AppDimens.IconSizeSm),
-            tint = iconTint,
-        )
+        // Decorative — the label is the semantic content. 20dp wide = 15dp tall, inside the 16dp the
+        // chip's height is computed from.
+        GistiCloud(width = 20.dp, color = iconTint, faceColor = containerColor)
         Text(
             text = visualLabel,
             style = MaterialTheme.typography.labelMedium,

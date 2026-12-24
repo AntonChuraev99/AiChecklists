@@ -1821,7 +1821,7 @@
     <string name="activation_sheet_tomorrow_lower">कल, %1$s</string>
     <string name="activation_sheet_reminder_failed">रिमाइंडर सेट नहीं हो सका। सूची से सेट करें।</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Gisti से पूछें या टास्क जोड़ें</string>
+    <string name="nav_ask_pill_label">पूछें या टास्क जोड़ें</string>
     <string name="nav_ask_pill_attach_description">फ़ाइल अटैच करें</string>
     <string name="nav_ask_pill_call_description">Gisti के साथ वॉइस कॉल</string>
     <string name="inbox_header_date">%1$s, %3$d %2$s</string>
@@ -2471,4 +2471,51 @@
     <string name="desk_ai_update_line">इस विजेट को नया वर्शन चाहिए।</string>
     <string name="desk_snack_changed">%1$s बदला गया</string>
     <string name="desk_snack_changed_generic">विजेट बदला गया</string>
+
+    <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
+    <string name="nav_ask_pill_cloud_description">Gisti के साथ चैट खोलें</string>
+    <string name="nav_ask_pill_add_to">%1$s में जोड़ें</string>
+    <string name="my_day_tab">मेरा दिन</string>
+    <plurals name="my_day_left">
+        <item quantity="one">%1$d बाकी</item>
+        <item quantity="other">%1$d बाकी</item>
+    </plurals>
+    <string name="my_day_all_done">सब पूरा</string>
+    <plurals name="my_day_done_today">
+        <item quantity="one">आज %1$d टास्क पूरा हुआ</item>
+        <item quantity="other">आज %1$d टास्क पूरे हुए</item>
+    </plurals>
+    <string name="next_task_done">पूरा हुआ</string>
+    <string name="next_task_later">1 घंटे बाद</string>
+    <string name="next_task_in_minutes">%1$d मिनट में</string>
+    <string name="next_task_time_in_minutes">%1$s, %2$d मिनट में</string>
+    <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
+    <string name="next_task_moved">%1$s पर ले जाया गया</string>
+    <string name="empty_first_row">क्या नहीं भूलना है?</string>
+    <string name="empty_first_item">पहला आइटम जोड़ें</string>
+    <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
+    <string name="empty_try_title">इनमें से कुछ आज़माएँ</string>
+    <string name="empty_try_1">शाम को माँ को कॉल करना</string>
+    <string name="empty_try_2">दूध और अंडे खरीदना</string>
+    <string name="empty_try_3">कल 18:00 बजे जिम</string>
+    <string name="empty_have_title">पहले से कहीं लिखा है?</string>
+    <string name="empty_have_photo">कागज़ की सूची की फ़ोटो</string>
+    <string name="empty_have_file">PDF या फ़ाइल</string>
+    <string name="empty_have_link">पेज का लिंक</string>
+    <string name="empty_have_voice">बोलकर बताएँ</string>
+    <string name="empty_ask_gisti_list">Gisti से सूची बनवाएँ</string>
+    <plurals name="chat_start_left">
+        <item quantity="one">आज %1$d बाकी है। कहाँ से शुरू करें?</item>
+        <item quantity="other">आज %1$d बाकी हैं। कहाँ से शुरू करें?</item>
+    </plurals>
+    <string name="chat_start_clear">आज के लिए कुछ बाकी नहीं। क्या सोच रहे हैं?</string>
+    <string name="chat_start_plan">सब कुछ आज में फ़िट करें</string>
+    <string name="chat_start_wait">देखें क्या रुक सकता है</string>
+    <plurals name="chat_start_wait_reason">
+        <item quantity="one">%1$d टास्क की तारीख नहीं है</item>
+        <item quantity="other">%1$d टास्क की तारीख नहीं है</item>
+    </plurals>
+    <string name="chat_start_list">मेरे लिए सूची लिखें</string>
+    <string name="chat_start_list_reason">यात्रा, डिनर, घर बदलना</string>
+    <string name="chat_composer_hint">पूछें या टास्क जोड़ें</string>
 </resources>

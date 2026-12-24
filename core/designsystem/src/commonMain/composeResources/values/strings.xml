@@ -1984,7 +1984,7 @@
     <string name="activation_sheet_tomorrow_lower">tomorrow, %1$s</string>
     <string name="activation_sheet_reminder_failed">Couldn't set the reminder. Set it from the list instead.</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Ask Gisti or add a task</string>
+    <string name="nav_ask_pill_label">Ask or add a task</string>
     <string name="nav_ask_pill_attach_description">Attach a file</string>
     <string name="nav_ask_pill_call_description">Voice call with Gisti</string>
     <string name="inbox_header_date">%1$s, %2$s %3$d</string>
@@ -2637,4 +2637,51 @@
     <string name="desk_ai_update_line">This widget needs a newer version.</string>
     <string name="desk_snack_changed">%1$s changed</string>
     <string name="desk_snack_changed_generic">Widget changed</string>
+
+    <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
+    <string name="nav_ask_pill_cloud_description">Open the chat with Gisti</string>
+    <string name="nav_ask_pill_add_to">Add to %1$s</string>
+    <string name="my_day_tab">My day</string>
+    <plurals name="my_day_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="my_day_all_done">All done</string>
+    <plurals name="my_day_done_today">
+        <item quantity="one">%1$d task done today</item>
+        <item quantity="other">%1$d tasks done today</item>
+    </plurals>
+    <string name="next_task_done">Done</string>
+    <string name="next_task_later">1 hour later</string>
+    <string name="next_task_in_minutes">In %1$d min</string>
+    <string name="next_task_time_in_minutes">%1$s, in %2$d min</string>
+    <string name="next_task_mark_done">Mark "%1$s" as done</string>
+    <string name="next_task_moved">Moved to %1$s</string>
+    <string name="empty_first_row">What don't you want to forget?</string>
+    <string name="empty_first_item">Add the first item</string>
+    <string name="empty_first_today">Add something for today</string>
+    <string name="empty_try_title">Try one of these</string>
+    <string name="empty_try_1">Call mum tonight</string>
+    <string name="empty_try_2">Buy milk and eggs</string>
+    <string name="empty_try_3">Gym tomorrow at 18:00</string>
+    <string name="empty_have_title">Already have it somewhere?</string>
+    <string name="empty_have_photo">Photo of a paper list</string>
+    <string name="empty_have_file">PDF or file</string>
+    <string name="empty_have_link">Link to a page</string>
+    <string name="empty_have_voice">Say it out loud</string>
+    <string name="empty_ask_gisti_list">Let Gisti write the list</string>
+    <plurals name="chat_start_left">
+        <item quantity="one">%1$d left today. Where do we start?</item>
+        <item quantity="other">%1$d left today. Where do we start?</item>
+    </plurals>
+    <string name="chat_start_clear">Nothing due today. What's on your mind?</string>
+    <string name="chat_start_plan">Fit everything into today</string>
+    <string name="chat_start_wait">Find what can wait</string>
+    <plurals name="chat_start_wait_reason">
+        <item quantity="one">%1$d task has no date</item>
+        <item quantity="other">%1$d tasks have no date</item>
+    </plurals>
+    <string name="chat_start_list">Write a list for me</string>
+    <string name="chat_start_list_reason">A trip, a dinner, a move</string>
+    <string name="chat_composer_hint">Ask or add a task</string>
 </resources>

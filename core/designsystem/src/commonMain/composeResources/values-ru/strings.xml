@@ -1834,7 +1834,7 @@
     <string name="activation_sheet_tomorrow_lower">завтра, %1$s</string>
     <string name="activation_sheet_reminder_failed">Не удалось поставить напоминание. Поставьте его из списка.</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Спросите Gisti или добавьте задачу</string>
+    <string name="nav_ask_pill_label">Вопрос или дело</string>
     <string name="nav_ask_pill_attach_description">Прикрепить файл</string>
     <string name="nav_ask_pill_call_description">Голосовой звонок с Gisti</string>
     <string name="inbox_header_date">%1$s, %3$d %2$s</string>
@@ -2542,4 +2542,59 @@
     <string name="desk_ai_update_line">Этому виджету нужна новая версия.</string>
     <string name="desk_snack_changed">%1$s: изменено</string>
     <string name="desk_snack_changed_generic">Виджет изменён</string>
+
+    <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
+    <string name="nav_ask_pill_cloud_description">Открыть чат с Gisti</string>
+    <string name="nav_ask_pill_add_to">Добавить в «%1$s»</string>
+    <string name="my_day_tab">Мой день</string>
+    <plurals name="my_day_left">
+        <item quantity="one">Осталось %1$d</item>
+        <item quantity="few">Осталось %1$d</item>
+        <item quantity="many">Осталось %1$d</item>
+        <item quantity="other">Осталось %1$d</item>
+    </plurals>
+    <string name="my_day_all_done">Всё сделано</string>
+    <plurals name="my_day_done_today">
+        <item quantity="one">Сегодня сделана %1$d задача</item>
+        <item quantity="few">Сегодня сделано %1$d задачи</item>
+        <item quantity="many">Сегодня сделано %1$d задач</item>
+        <item quantity="other">Сегодня сделано %1$d задачи</item>
+    </plurals>
+    <string name="next_task_done">Готово</string>
+    <string name="next_task_later">Через час</string>
+    <string name="next_task_in_minutes">Через %1$d мин</string>
+    <string name="next_task_time_in_minutes">%1$s, через %2$d мин</string>
+    <string name="next_task_mark_done">Отметить выполненным: %1$s</string>
+    <string name="next_task_moved">Перенесено на %1$s</string>
+    <string name="empty_first_row">О чём нельзя забыть?</string>
+    <string name="empty_first_item">Добавьте первый пункт</string>
+    <string name="empty_first_today">Добавьте что-нибудь на сегодня</string>
+    <string name="empty_try_title">Попробуйте что-то из этого</string>
+    <string name="empty_try_1">Позвонить маме вечером</string>
+    <string name="empty_try_2">Купить молоко и яйца</string>
+    <string name="empty_try_3">Зал завтра в 18:00</string>
+    <string name="empty_have_title">Уже где-то записано?</string>
+    <string name="empty_have_photo">Фото бумажного списка</string>
+    <string name="empty_have_file">PDF или файл</string>
+    <string name="empty_have_link">Ссылка на страницу</string>
+    <string name="empty_have_voice">Сказать голосом</string>
+    <string name="empty_ask_gisti_list">Пусть список составит Gisti</string>
+    <plurals name="chat_start_left">
+        <item quantity="one">На сегодня осталась %1$d задача. С чего начнём?</item>
+        <item quantity="few">На сегодня осталось %1$d задачи. С чего начнём?</item>
+        <item quantity="many">На сегодня осталось %1$d задач. С чего начнём?</item>
+        <item quantity="other">На сегодня осталось %1$d задачи. С чего начнём?</item>
+    </plurals>
+    <string name="chat_start_clear">На сегодня ничего нет. О чём думаете?</string>
+    <string name="chat_start_plan">Уместить всё в сегодня</string>
+    <string name="chat_start_wait">Найти, что может подождать</string>
+    <plurals name="chat_start_wait_reason">
+        <item quantity="one">%1$d задача без даты</item>
+        <item quantity="few">%1$d задачи без даты</item>
+        <item quantity="many">%1$d задач без даты</item>
+        <item quantity="other">%1$d задачи без даты</item>
+    </plurals>
+    <string name="chat_start_list">Составить список за меня</string>
+    <string name="chat_start_list_reason">Поездка, ужин, переезд</string>
+    <string name="chat_composer_hint">Вопрос или дело</string>
 </resources>

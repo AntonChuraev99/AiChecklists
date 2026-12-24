@@ -1,0 +1,214 @@
+package com.antonchuraev.homesearchchecklist.desingsystem.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import kotlinx.coroutines.flow.first
+
+/**
+ * One tab of [AppPageTabRow]: a page title and an optional [count] of what is left on that page.
+ * Primitives only — the feature maps its pages onto it. A count of zero is not drawn: "0" next to a
+ * list name reads as a value to act on, an absent number reads as "nothing left".
+ */
+data class PageTab(
+    val title: String,
+    val count: Int? = null,
+)
+
+/** Sizing for [AppPageTabRow]. */
+object AppPageTabRowDefaults {
+    /** A long list name ellipsises here — the full title is in the page headline above. */
+    val TitleMaxWidth: Dp = 180.dp
+
+    /** Row height floor and the touch target of every tab. */
+    val RowMinHeight: Dp = 48.dp
+    val TabGap: Dp = 24.dp
+    val CountGap: Dp = 6.dp
+    val UnderlineHeight: Dp = 3.dp
+    val UnderlineBottomInset: Dp = 5.dp
+    val StartInset: Dp = 20.dp
+    const val UnderlineMillis: Int = 280
+}
+
+/**
+ * Horizontally scrolling page tabs: plain titles, the selected one in ink with a rounded underline.
+ *
+ *  - hidden when there is one page or none (a lone tab implies a second page exists);
+ *  - a LAZY row, so 12+ lists scroll instead of collapsing to zero width (a plain `Row` measures
+ *    overflowing children against 0 and the selected tab can vanish);
+ *  - packed from the start; when the run overflows, the selected tab is auto-centred on every
+ *    [selectedIndex] change, so its neighbours on both sides stay one tap away;
+ *  - every tab is a `Role.Tab` with `selected`, inside a `selectableGroup()`;
+ *  - tap → [onSelect] (the host animates its pager). Swipe stays the primary way to change page.
+ *
+ * The underline grows from its centre and the title cross-fades; both are read in the draw phase.
+ * The size never changes with selection.
+ */
+@Composable
+fun AppPageTabRow(
+    pages: List<PageTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = AppPageTabRowDefaults.StartInset),
+) {
+    if (pages.size <= 1) return
+
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(selectedIndex, pages.size) {
+        // Coerced, not trusted: a pager index read against a list another device can shorten.
+        val target = selectedIndex.coerceIn(0, pages.lastIndex)
+        // On first composition the effect runs BEFORE the first layout pass, so the layout info is
+        // still empty and centring against it would leave the tab at the start (measured on the
+        // 13-page golden). Wait for a measured viewport first.
+        var layout = snapshotFlow { listState.layoutInfo }.first { it.viewportEndOffset > 0 }
+        if (layout.visibleItemsInfo.none { it.index == target }) {
+            // requestScrollToItem, NOT scrollToItem: `first {}` above can resume this coroutine
+            // INSIDE the layout pass that produced the layout info, and `scrollToItem` forces a
+            // remeasure — "performMeasureAndLayout called during measure layout" (crashed the
+            // 13-page Inbox frame with the last page selected). The request is applied on the next
+            // measure instead, which is exactly what the wait below observes.
+            listState.requestScrollToItem(target)
+            layout = snapshotFlow { listState.layoutInfo }
+                .first { info -> info.visibleItemsInfo.any { it.index == target } }
+        }
+        val item = layout.visibleItemsInfo.first { it.index == target }
+        // Tabs have different widths, so centre on the measured item rather than an average.
+        // A lazy list clamps at both ends, so a run that fits is left untouched.
+        val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+        val delta = item.offset + item.size / 2 - viewportCenter
+        if (delta != 0) listState.animateScrollBy(delta.toFloat())
+    }
+
+    LazyRow(
+        state = listState,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
+            .selectableGroup(),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.TabGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        itemsIndexed(pages) { index, page ->
+            PageTabItem(
+                tab = page,
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                modifier = Modifier.testTag("page_tab_$index"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PageTabItem(
+    tab: PageTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val ink = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Both animated values are read ONLY in the draw phase: read in composition, every frame of a
+    // pager swipe recomposed the two tabs whose selection changed.
+    val titleColor = animateColorAsState(
+        targetValue = if (selected) ink else muted,
+        animationSpec = if (reducedMotion) {
+            tween(AppMotion.ReducedMotionMillis)
+        } else {
+            AppMotion.effectsDefaultAs()
+        },
+        label = "tabTitle",
+    )
+    val underline = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            tween(AppPageTabRowDefaults.UnderlineMillis, easing = AppMotion.SpatialEasing)
+        },
+        label = "tabUnderline",
+    )
+    Row(
+        modifier = modifier
+            // Before the clip: the ripple's rounded corners must not cut the underline's ends.
+            .drawBehind {
+                val width = size.width * underline.value
+                if (width > 0f) {
+                    val height = AppPageTabRowDefaults.UnderlineHeight.toPx()
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(
+                            x = (size.width - width) / 2f,
+                            y = size.height - AppPageTabRowDefaults.UnderlineBottomInset.toPx() - height,
+                        ),
+                        size = Size(width, height),
+                        cornerRadius = CornerRadius(height / 2f),
+                    )
+                }
+            }
+            .clip(AppShapes.small)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
+            // Keeps the underline clear of the text once a large font outgrows the 48dp floor.
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.CountGap),
+    ) {
+        BasicText(
+            text = tab.title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            color = { titleColor.value },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = AppPageTabRowDefaults.TitleMaxWidth),
+        )
+        if (tab.count != null && tab.count > 0) {
+            Text(
+                text = tab.count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = muted,
+                maxLines = 1,
+            )
+        }
+    }
+}

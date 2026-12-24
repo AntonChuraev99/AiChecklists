@@ -177,7 +177,6 @@ class InboxEmptyStartReportTest {
                     captureOpen = dockOpen,
                     overlayContent = null,
                     onOpenChatVoice = {},
-                    onOpenChatAttach = {},
                     onStartVoiceCall = null,
                     content = {
                         InboxScreen(

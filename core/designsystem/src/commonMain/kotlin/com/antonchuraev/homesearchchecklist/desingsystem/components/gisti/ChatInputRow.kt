@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -529,7 +528,7 @@ sealed interface ChatInputLeading {
 }
 
 /**
- * Credits chip in the input's leading slot: a 32dp `primaryContainer` pill (sparkle 16dp in
+ * Credits chip in the input's leading slot: a 32dp `primaryContainer` pill (cloud 20dp in
  * `primary` + the balance in `labelLarge` Bold `onPrimaryContainer`) inside a 48dp target. Grows with
  * the text at large font scales (`heightIn`, never a fixed height).
  *
@@ -564,16 +563,16 @@ private fun CreditsLeadingChip(
                 .heightIn(min = 32.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                // 8 + 20dp cloud: as wide as the old 10 + 16dp glyph, the 320dp placeholder needs it.
+                .padding(horizontal = 8.dp, vertical = 6.dp)
                 .clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
-                modifier = Modifier.size(16.dp),
+            GistiCloud(
+                width = 20.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                faceColor = MaterialTheme.colorScheme.primaryContainer,
             )
             Text(
                 text = balance.toString(),

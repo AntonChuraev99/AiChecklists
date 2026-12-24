@@ -166,6 +166,27 @@ object GistiColors {
         return list[paletteIndex(key, list.size)]
     }
 
+    // ── Deep project fills (next-task card, 2026-12-24) ──
+    // White text on top: 6.6:1 or more on every fill, so one set serves both themes. Same six hues in
+    // the same order as the avatar palette above.
+    private val solids = listOf(
+        Color(0xFF14663A), // green
+        Color(0xFF0B4F9E), // blue
+        Color(0xFF9A3F0B), // terracotta (the palette's peach)
+        Color(0xFF54309C), // violet
+        Color(0xFFA3224F), // pink
+        Color(0xFF6B4A00), // amber
+    )
+
+    /** Text, icons and the button plate on top of [projectSolid] / [inboxSolid]. */
+    val onSolid: Color = Color(0xFFFFFDF9)
+
+    /** Deep fill of the system Inbox, which has no hue of its own: the brand blue. */
+    val inboxSolid: Color = solids[1]
+
+    /** Deep fill of a project, the same hue as [avatarContent] for the same [key]. */
+    fun projectSolid(key: Long): Color = solids[paletteIndex(key, solids.size)]
+
     /**
      * Palette tint by POSITION (0 green · 1 blue · 2 peach · 3 lilac · 4 pink · 5 amber), for UI that
      * needs a specific hue rather than one derived from a checklist id — e.g. the Inbox section-header

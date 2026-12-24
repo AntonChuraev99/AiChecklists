@@ -45,7 +45,7 @@ import aichecklists.core.designsystem.generated.resources.chat_message_thumb_dow
 import aichecklists.core.designsystem.generated.resources.chat_message_thumb_up
 import aichecklists.core.designsystem.generated.resources.chat_open_checklist
 import aichecklists.core.designsystem.generated.resources.chat_retry
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.SparkleTile
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
@@ -60,7 +60,7 @@ import org.jetbrains.compose.resources.stringResource
  * bubbles of one run line up on one start edge whether or not they carry the avatar.
  */
 internal object ChatAvatarLayout {
-    /** The sparkle avatar's diameter. */
+    /** The cloud avatar's width. */
     val AvatarSize: Dp = 28.dp
 
     /** Avatar → bubble gap. */
@@ -87,18 +87,14 @@ private val UserBubbleShape: Shape = RoundedCornerShape(
 )
 
 /**
- * The 28dp gradient sparkle avatar beside an assistant turn, or an equal-width spacer when this turn
+ * Gisti's 28dp cloud beside an assistant turn, or an equal-width spacer when this turn
  * is not the last of its run (so the bubbles of one run share a start edge). Decorative — the bubble
  * text is what the turn says.
  */
 @Composable
 internal fun AssistantAvatarSlot(showAvatar: Boolean, modifier: Modifier = Modifier) {
     if (showAvatar) {
-        SparkleTile(
-            size = ChatAvatarLayout.AvatarSize,
-            cornerRadius = ChatAvatarLayout.AvatarSize / 2,
-            modifier = modifier,
-        )
+        GistiCloud(width = ChatAvatarLayout.AvatarSize, modifier = modifier)
     } else {
         Spacer(modifier = modifier.width(ChatAvatarLayout.AvatarSize))
     }
@@ -110,7 +106,7 @@ internal fun AssistantAvatarSlot(showAvatar: Boolean, modifier: Modifier = Modif
  * - **User (sent)** — right-aligned, [AppChatColors.userBubble] fill (light `#D6E4F7`, dark
  *   `primaryContainer`) with [AppChatColors.onUserBubble] text, corners 20/20/8/20 (tail bottom-end).
  *   Max width 320dp. The cost badge sits under it.
- * - **Assistant (received)** — no sender label. `Row(Bottom)`: a 28dp sparkle avatar (only on the
+ * - **Assistant (received)** — no sender label. `Row(Bottom)`: a 28dp cloud avatar (only on the
  *   LAST message of a consecutive assistant run — [showAvatar]; otherwise a 28dp spacer keeps the
  *   column aligned) + 8dp + the bubble. Bubble = [AppChatColors.raised] + a 1dp
  *   [AppChatColors.contentOutline] hairline (plane-relative — the same bubble renders on the page and

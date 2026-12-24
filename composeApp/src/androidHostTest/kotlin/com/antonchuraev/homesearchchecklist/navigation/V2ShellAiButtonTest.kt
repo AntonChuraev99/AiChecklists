@@ -5,6 +5,7 @@ import aichecklists.core.designsystem.generated.resources.calendar_nav_label
 import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
 import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
@@ -277,34 +278,35 @@ class V2ShellAiButtonTest {
     }
 
     /**
-     * The leading "+" (2026-11-04) is its own target and its own action: it reaches
-     * `onOpenChatAttach` only — never the plain open, never voice — and is announced as a button.
+     * The leading cloud (2026-12-24, it replaced the "+") is its own target and its own action: it
+     * reaches `onOpenChatCloud` only — never the plain open, never voice — and is announced as a
+     * button.
      */
     @Test
-    fun compactShell_tapOnThePlus_opensAttach_only() {
-        var attachLabel = ""
+    fun compactShell_tapOnTheCloud_opensTheCloudEntry_only() {
+        var cloudLabel = ""
         var openChatCount = 0
         var voiceCount = 0
-        var attachCount = 0
+        var cloudCount = 0
         composeTestRule.setContent {
-            attachLabel = stringResource(Res.string.nav_ask_pill_attach_description)
+            cloudLabel = stringResource(Res.string.nav_ask_pill_cloud_description)
             V2ShellUnderTest(
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
-                onOpenChatAttach = { attachCount++ },
+                onOpenChatCloud = { cloudCount++ },
             )
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(attachLabel)
+        composeTestRule.onNodeWithContentDescription(cloudLabel)
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals(1, attachCount, "The + must open the attach entry exactly once")
-        assertEquals(0, openChatCount, "The + must not ALSO fire the plain chat open")
-        assertEquals(0, voiceCount, "The + must not start voice")
+        assertEquals(1, cloudCount, "The cloud must open its entry exactly once")
+        assertEquals(0, openChatCount, "The cloud must not ALSO fire the plain chat open")
+        assertEquals(0, voiceCount, "The cloud must not start voice")
     }
 
     /** The trailing call circle routes to `onStartVoiceCall` only, and is announced as a button. */
@@ -335,7 +337,7 @@ class V2ShellAiButtonTest {
         assertEquals(0, voiceCount, "The call button must not start voice input")
     }
 
-    /** Null entries draw nothing: no dead "+" and no dead call button. */
+    /** The pill has no "+" any more (attaching lives in the composer), and a null call draws no button. */
     @Test
     fun compactShell_withoutAttachOrCallEntries_drawsNeither() {
         var attachLabel = ""
@@ -343,7 +345,7 @@ class V2ShellAiButtonTest {
         composeTestRule.setContent {
             attachLabel = stringResource(Res.string.nav_ask_pill_attach_description)
             callLabel = stringResource(Res.string.nav_ask_pill_call_description)
-            V2ShellUnderTest(onOpenChatAttach = null, onStartVoiceCall = null)
+            V2ShellUnderTest(onStartVoiceCall = null)
         }
         composeTestRule.waitForIdle()
 
@@ -539,7 +541,7 @@ class V2ShellAiButtonTest {
         chatOpen: Boolean = false,
         onOpenChat: () -> Unit = {},
         onOpenChatVoice: (() -> Unit)? = {},
-        onOpenChatAttach: (() -> Unit)? = null,
+        onOpenChatCloud: () -> Unit = onOpenChat,
         onStartVoiceCall: (() -> Unit)? = null,
         onNavigate: (String) -> Unit = {},
     ) {
@@ -557,7 +559,7 @@ class V2ShellAiButtonTest {
                 captureOpen = captureOpen,
                 overlayContent = null,
                 onOpenChatVoice = onOpenChatVoice,
-                onOpenChatAttach = onOpenChatAttach,
+                onOpenChatCloud = onOpenChatCloud,
                 onStartVoiceCall = onStartVoiceCall,
                 content = {
                     Box(modifier = Modifier.fillMaxSize().testTag(CONTENT_TAG)) {

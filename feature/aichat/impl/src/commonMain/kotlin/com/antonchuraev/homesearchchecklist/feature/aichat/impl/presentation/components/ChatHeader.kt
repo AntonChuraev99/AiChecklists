@@ -26,18 +26,18 @@ import aichecklists.core.designsystem.generated.resources.chat_header_title
 import aichecklists.core.designsystem.generated.resources.chat_settings_open
 import aichecklists.core.designsystem.generated.resources.today_open_menu
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSoftIconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.SparkleTile
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Top bar of the full-screen AI Chat — redesign B "Soft & tactile" (§3.3).
  *
  * ```
- * (←)  [✦]  Gisti                  (⚙)
+ * (←)  [☁]  Gisti                  (⚙)
  *           Your checklist helper
  * ```
  * Back (or the drawer menu when [onMenuClick] is set) and settings are [AppSoftIconButton]s. The
- * avatar is the 36dp gradient [SparkleTile] circle — the same mark the assistant replies carry.
+ * avatar is the 40dp [GistiCloud] — the same mark the assistant replies carry.
  *
  * The credits chip is NOT here any more: it moved into the input row (`ChatInputLeading.Credits`),
  * which opens the pricing sheet → "Get more" → paywall (same paywall source as the old chip).
@@ -58,7 +58,7 @@ fun ChatHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SparkleTile(size = 36.dp, cornerRadius = 18.dp)
+                GistiCloud(width = 40.dp)
                 Column {
                     Text(
                         text = stringResource(Res.string.chat_header_title),
