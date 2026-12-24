@@ -142,82 +142,68 @@ class OneShotLimitGatesTest {
         assertTrue(rc.reads.isEmpty(), "premium short-circuits before Remote Config is read")
     }
 
-    // ── RecurringReminderLimitGate ───────────────────────────────────────────
+    // ── ReminderLimitGate ────────────────────────────────────────────────────
 
-    private fun recurringGate(served: Long) = RecurringReminderLimitGate(
+    private fun reminderGate(served: Long, active: Int) = ReminderLimitGate(
         ServedRemoteConfig(mapOf(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE to served)),
+        CountingChecklistRepository(activeReminders = active),
     )
 
+    private suspend fun ReminderLimitGate.locksNewReminder() =
+        isAtLimit(isPremium = false, targetAlreadyHasReminder = false)
+
     @Test
-    fun recurring_freeUnderServedCeiling_canCreate() = runTest {
-        assertTrue(recurringGate(served = 5).canCreate(isPremium = false) { 4 })
-        assertTrue(recurringGate(served = 7).canCreate(isPremium = false) { 6 })
+    fun reminder_freeUnderServedCeiling_isOpen() = runTest {
+        assertFalse(reminderGate(served = 5, active = 0).locksNewReminder())
+        assertFalse(reminderGate(served = 5, active = 4).locksNewReminder())
+        assertFalse(reminderGate(served = 7, active = 6).locksNewReminder())
     }
 
     @Test
-    fun recurring_freeAtServedCeiling_cannotCreate() = runTest {
-        assertFalse(recurringGate(served = 5).canCreate(isPremium = false) { 5 })
-        assertFalse(recurringGate(served = 7).canCreate(isPremium = false) { 7 })
+    fun reminder_freeAtOrOverServedCeiling_isLocked() = runTest {
+        assertTrue(reminderGate(served = 5, active = 5).locksNewReminder())
+        assertTrue(reminderGate(served = 5, active = 8).locksNewReminder())
+        assertTrue(reminderGate(served = 7, active = 7).locksNewReminder())
     }
 
-    /** Five schedules: closed under a served 5, still open under a served 7. */
+    /** Five reminders: locked under a served 5, still open under a served 7. */
     @Test
-    fun recurring_sameCount_followsTheServedValue() = runTest {
-        assertFalse(recurringGate(served = 5).canCreate(isPremium = false) { 5 })
-        assertTrue(recurringGate(served = 7).canCreate(isPremium = false) { 5 })
-        assertEquals(5, recurringGate(served = 5).freeLimit())
-        assertEquals(7, recurringGate(served = 7).freeLimit())
+    fun reminder_sameCount_followsTheServedValue() = runTest {
+        assertTrue(reminderGate(served = 5, active = 5).locksNewReminder())
+        assertFalse(reminderGate(served = 7, active = 5).locksNewReminder())
+        assertEquals(5, reminderGate(served = 5, active = 0).freeLimit())
+        assertEquals(7, reminderGate(served = 7, active = 0).freeLimit())
     }
 
     @Test
-    fun recurring_premium_canAlwaysCreate_andReadsNeitherCountNorCeiling() = runTest {
+    fun reminder_premium_isNeverLocked_andReadsNeitherCountNorCeiling() = runTest {
         val rc = ServedRemoteConfig(emptyMap())
-        var counted = 0
-        assertTrue(RecurringReminderLimitGate(rc).canCreate(isPremium = true) { counted++; 500 })
-        assertEquals(0, counted, "premium short-circuits before the count is read")
-        assertTrue(rc.reads.isEmpty(), "premium short-circuits before Remote Config is read")
-    }
-
-    // ── OneShotReminderLimitGate ─────────────────────────────────────────────
-
-    @Test
-    fun reminder_freeWithNoActiveReminder_isOpen() = runTest {
-        val gate = OneShotReminderLimitGate(CountingChecklistRepository(activeReminders = 0))
-        assertFalse(gate.isAtLimit(isPremium = false, targetAlreadyHasReminder = false))
-    }
-
-    @Test
-    fun reminder_freeAtTheCeiling_isLocked() = runTest {
-        val atCeiling = OneShotReminderLimitGate.FREE_ACTIVE_REMINDERS
-        assertTrue(
-            OneShotReminderLimitGate(CountingChecklistRepository(activeReminders = atCeiling))
-                .isAtLimit(isPremium = false, targetAlreadyHasReminder = false),
-        )
-        assertTrue(
-            OneShotReminderLimitGate(CountingChecklistRepository(activeReminders = atCeiling + 3))
-                .isAtLimit(isPremium = false, targetAlreadyHasReminder = false),
-        )
-    }
-
-    /** The ceiling is a product decision, not configuration: pin its value so a change is deliberate. */
-    @Test
-    fun reminder_freeCeiling_isOne() {
-        assertEquals(1, OneShotReminderLimitGate.FREE_ACTIVE_REMINDERS)
-    }
-
-    @Test
-    fun reminder_premium_isNeverLocked_andDoesNotCount() = runTest {
         val repo = CountingChecklistRepository(activeReminders = 10)
-        assertFalse(OneShotReminderLimitGate(repo).isAtLimit(isPremium = true, targetAlreadyHasReminder = false))
-        assertEquals(0, repo.activeReminderReads)
+        assertFalse(ReminderLimitGate(rc, repo).isAtLimit(isPremium = true, targetAlreadyHasReminder = false))
+        assertEquals(0, repo.activeReminderReads, "premium short-circuits before the count is read")
+        assertTrue(rc.reads.isEmpty(), "premium short-circuits before Remote Config is read")
     }
 
     /** Editing an existing reminder does not add one: never locked, count not read. */
     @Test
     fun reminder_targetAlreadyHasOne_isNeverLocked_andDoesNotCount() = runTest {
         val repo = CountingChecklistRepository(activeReminders = 10)
-        assertFalse(OneShotReminderLimitGate(repo).isAtLimit(isPremium = false, targetAlreadyHasReminder = true))
+        val gate = ReminderLimitGate(ServedRemoteConfig(emptyMap()), repo)
+        assertFalse(gate.isAtLimit(isPremium = false, targetAlreadyHasReminder = true))
         assertEquals(0, repo.activeReminderReads)
+    }
+
+    /** The screens' entry point: the same rule over a [UserLimits] snapshot. */
+    @Test
+    fun reminder_snapshot_followsItsCeiling() = runTest {
+        for (limit in listOf(5, 7)) {
+            val free = UserLimits(5, 5, 0, isPremium = false, maxRecurringReminders = limit)
+            assertFalse(ReminderLimitGate.isAtLimit(free, targetAlreadyHasReminder = false) { limit - 1 }, "limit=$limit under")
+            assertTrue(ReminderLimitGate.isAtLimit(free, targetAlreadyHasReminder = false) { limit }, "limit=$limit at")
+            assertFalse(ReminderLimitGate.isAtLimit(free, targetAlreadyHasReminder = true) { limit }, "limit=$limit editing")
+        }
+        assertFalse(ReminderLimitGate.isAtLimit(UserLimits(5, 5, 0, isPremium = true), targetAlreadyHasReminder = false) { 100 })
+        assertFalse(ReminderLimitGate.isAtLimit(null, targetAlreadyHasReminder = false) { 100 }, "not loaded yet")
     }
 
     // ── The shared comparison ────────────────────────────────────────────────

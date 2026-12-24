@@ -99,6 +99,8 @@ data class CreateChecklistState(
     val reminderSheetOpen: Boolean = false,
     /** Renders the sheet's locked-paywall banner instead of its tabs (free reminder quota spent). */
     val reminderSheetLocked: Boolean = false,
+    /** The limit that banner names; null while limits are loading and for premium. */
+    val freeReminderLimit: Int? = null,
     val activeReminderTab: ReminderTab = ReminderTab.ONCE,
     /** Non-null only while the REPEAT tab is being edited; `null` collapses it back to the presets. */
     val pendingRepeatConfig: PendingRepeatConfig? = null,

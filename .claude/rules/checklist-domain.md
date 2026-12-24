@@ -19,7 +19,7 @@ repository.updateFill(updatedFill)                    // fill — for detail scr
 repository.updateChecklistTemplate(updatedChecklist)  // template — for edit screen
 ```
 
-- `updateChecklist()` — updates template AND re-syncs fill (regenerates all fill item IDs). Use for Edit-screen saves.
+- `updateChecklist()` — updates template AND re-syncs the default fill, matching items by `templateItemId` (fallback: text). Matched items keep their id, checked state, note, reminders and attachments. Use for Edit-screen saves.
 - `updateChecklistTemplate()` — updates template ONLY, no fill sync. Use when the fill is already updated separately.
 
 ## Reminders
@@ -37,7 +37,7 @@ val position: Int = 0,                       // Drag-and-drop ordering
 val autoDeleteCompleted: Boolean = false     // Auto-remove checked items
 ```
 
-`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free users: 1 recurring reminder. <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
+`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free limit: `max_recurring_reminders_free` (5), one gate for every screen: `UserLimits?.canAddReminder()`; the chat compares with the same `freeReminderLimit()`. <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
 
 ## KMP platform constraints — verify before using in `commonMain`
 

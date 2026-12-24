@@ -19,6 +19,7 @@ private const val DAY_MS = 24L * 60 * 60 * 1000
  *
  * @param seenToday the current cycle already counted TODAY. Rule 9 waits for the next day, so the
  *   banner never vanishes under the user on the very day its 7th seen day was counted.
+ * @param otherOfferToday Home has already offered something else today (one offer per day).
  */
 data class TelegramPromoInput(
     val link: TelegramLinkKnowledge,
@@ -32,6 +33,7 @@ data class TelegramPromoInput(
     val dismissedThisSession: Boolean,
     val cycleSeenDays: Int,
     val seenToday: Boolean = false,
+    val otherOfferToday: Boolean = false,
 )
 
 sealed interface TelegramPromoDecision {
@@ -53,7 +55,7 @@ fun decideTelegramPromo(input: TelegramPromoInput): TelegramPromoDecision = with
         dismissedThisSession -> hide // 5
         !isInboxPage -> hide // 6
         !inboxHasTasks -> hide // 7
-        notificationsBannerVisible -> hide // 8
+        notificationsBannerVisible || otherOfferToday -> hide // 8
         cycleSeenDays >= TG_PROMO_AUTO_REST_SEEN_DAYS && !seenToday -> TelegramPromoDecision.AutoRest // 9
         else -> TelegramPromoDecision.Show
     }

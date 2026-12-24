@@ -15,6 +15,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeed
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
@@ -73,13 +75,15 @@ data class InboxPage(
  */
 data class InboxItemReminderUi(
     val tab: ReminderTab = ReminderTab.ONCE,
-    /** Free-tier gate: renders the locked upgrade banner instead of the tab content. */
-    val locked: Boolean = false,
+    /** Free-tier gate: the limit the user reached, named in the locked upgrade banner. Null = not locked. */
+    val lockedAtLimit: Int? = null,
     val fullScreen: Boolean = false,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
     val repeatRuleSummary: String? = null,
     val showEndConditionPicker: Boolean = false,
-)
+) {
+    val locked: Boolean get() = lockedAtLimit != null
+}
 
 /**
  * Non-null while the custom date+time picker is up (opened from the reminder sheet's "Pick date").
@@ -94,6 +98,13 @@ data class InboxCustomPickerUi(
     val initialHour: Int = 9,
     val timeInPast: Boolean = false,
 )
+
+/** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
+internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
+    sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
+        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || renameDraft != null ||
+        deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
+        notificationsBanner != null || telegramPromoVisible
 
 sealed interface InboxScreenState : State {
 
@@ -194,7 +205,10 @@ sealed interface InboxScreenState : State {
         val isPremium: Boolean = false,
         val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
 
-        /** Overflow menu of the CURRENT page's checklist. Never opened on the system Inbox page. */
+        /**
+         * The header's ⋮. Opens on every page: display options always, the current checklist's own
+         * actions (open, rename, delete) only on a project page — never on the system Inbox.
+         */
         val listMenuOpen: Boolean = false,
         /**
          * Non-null while the rename dialog is up; holds the draft text, seeded with the current title.
@@ -304,6 +318,14 @@ sealed interface InboxIntent : Intent {
      * a reminder.
      */
     data class OnDue(val due: DraftDueIntent) : InboxIntent
+
+    /**
+     * The Home desk's add flow currently running (null = none). Sent by the route, not the screen:
+     * it is host state, not a user action. Every new [request] — each flow START, even for the same
+     * day — gives the draft that day's chip ([seededFor]); every capture of the flow starts from it
+     * again; on null an untouched seed is taken back ([withoutSeed]). See [CaptureSeed.onRequest].
+     */
+    data class OnCaptureRequestChanged(val request: CaptureRequest?) : InboxIntent
 
     /**
      * One of the AI source pills (Photo / PDF / Web Link / Voice) was tapped.

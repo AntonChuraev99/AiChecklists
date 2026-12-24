@@ -19,18 +19,10 @@ fun isWithinFreeLimit(isPremium: Boolean, currentCount: Int, freeLimit: Int): Bo
 
 // ── Remote Config reads: one function per key, so the key/default pair is written once ──────────
 // Public so the web facade in `:shared` reads the same key/default pairs as the screens and gates.
-
-fun RemoteConfigProvider.freeChecklistLimit(): Int =
-    getLong(RemoteConfigKeys.MAX_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_CHECKLISTS_FREE).toInt()
-
-fun RemoteConfigProvider.freeFillLimit(): Int =
-    getLong(RemoteConfigKeys.MAX_FILLS_FREE, RemoteConfigDefaults.MAX_FILLS_FREE).toInt()
+// Checklists, fills and reminders are read by `FreeLimits.kt` in core:remoteconfig:api.
 
 fun RemoteConfigProvider.freeWeeklyChecklistLimit(): Int =
     getLong(RemoteConfigKeys.MAX_WEEKLY_CHECKLISTS_FREE, RemoteConfigDefaults.MAX_WEEKLY_CHECKLISTS_FREE).toInt()
-
-fun RemoteConfigProvider.freeRecurringReminderLimit(): Int =
-    getLong(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE, RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE).toInt()
 
 fun RemoteConfigProvider.freeAttachmentLimitPerItem(): Int =
     getLong(RemoteConfigKeys.MAX_ATTACHMENTS_PER_ITEM_FREE, RemoteConfigDefaults.MAX_ATTACHMENTS_PER_ITEM_FREE).toInt()

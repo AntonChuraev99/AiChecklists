@@ -2,34 +2,67 @@ package com.antonchuraev.homesearchchecklist.desingsystem.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -37,152 +70,266 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.ChatSurfaceTone
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalChatSurfaceTone
-import kotlin.math.roundToInt
 
 /**
- * Opacity of the scrim a host paints over its CONTENT while [QuickCaptureDock] is up.
+ * Opacity of the scrim a host paints over its page while [QuickCaptureDock] is up.
  *
- * Lives next to the dock so the Inbox and the Calendar cannot drift into two different depths for
- * the same interruption — they paint it in two different ways (an overlay Box vs. a draw layer on
- * the pager, because those two screens dismiss the dock through different modifier chains), and the
- * shared number is the only thing keeping the RESULT identical.
+ * Lives next to the dock so the three hosts (Inbox, Calendar, checklist detail) cannot drift into
+ * different depths for the same interruption.
  *
  * Above M3's 32% default: this scrim sits under a dock that is itself a light surface, and at 32%
  * the two read as one page — which is the defect it was introduced to fix.
- *
- * The host applies it to the CONTENT and to the strip BEHIND the dock, never over the dock: the dock,
- * the snackbar and the system-nav strip stay bright (rule `designsystem` — a dimmed nav strip breaks
- * the continuous surface the strip and the dock form). See [captureDockScrimColor] for why the second
- * of those is mandatory rather than a refinement.
  */
 const val CaptureDockScrimAlpha: Float = 0.45f
 
-/**
- * The scrim colour itself, resolved — [CaptureDockScrimAlpha] on the theme's `scrim` role.
- *
- * Exists so the two hosts, and the shell's screenshot fixture, cannot spell the same dim three ways.
- * Each host paints it in TWO places and both are mandatory:
- *
- *  1. **over the content**, where it is the dim itself (an overlay `Box` on the Inbox, a
- *     `drawWithContent` layer on the Calendar — those two screens dismiss the dock through different
- *     modifier chains, so the mechanism differs and only the colour is shared);
- *  2. **behind the dock**, as [QuickCaptureDock]'s own `modifier`.
- *
- * The second one is not a nicety. The dock is a `SheetTop` `Surface`, so its two top corners are
- * clipped away and whatever lies behind them shows through — and what lies behind them is the
- * scaffold's container, i.e. the page, at full brightness, because the content scrim stops at the
- * dock's top edge (that boundary is deliberate: it is what keeps the dock, the snackbar and the
- * system-nav strip out of the dim at any keyboard height). Undimmed page against a 45%-dimmed page
- * is ΔL\* ≈ 33 in light: the "two light corners beside the dock" reported from a Pixel 9. Painting
- * the same scrim behind the dock makes the shoulders the dimmed page they are supposed to be, and it
- * costs nothing anywhere else — the dock's own surface is opaque and drawn over it.
- *
- * ⚠️ A host that mounts [QuickCaptureDock] WITHOUT dimming its page must not pass this: there the
- * shoulders should reveal the undimmed page, and a dim behind them would be the same defect
- * inverted. That is why this is the host's call and not something the dock does to itself.
- *
- * ⚠️ The two are exclusive by ZONE, and [captureScrimBottomPx] is what keeps them so: tile 1 owns
- * every pixel ABOVE the dock's top edge, tile 2 owns every pixel at or below it. Where they overlap
- * the alpha composites twice — 45% over 45% is 70% — and that is a visibly different colour, not a
- * rounding difference.
- */
+/** The scrim colour itself, resolved — [CaptureDockScrimAlpha] on the theme's `scrim` role. */
 @Composable
 @ReadOnlyComposable
 fun captureDockScrimColor(): Color =
     MaterialTheme.colorScheme.scrim.copy(alpha = CaptureDockScrimAlpha)
 
 /**
- * Sentinel for [captureScrimBottomPx]: the dock has not reported its position yet.
+ * The dim under an open capture dock: one full-window tile, drawn by the host as a sibling ABOVE its
+ * scaffold and BELOW [CaptureDockOverlay] (and the snackbar), so the whole page — status-bar zone,
+ * app bar, content — dims once and the dock, its nav-bar band and the snackbar stay bright (rule
+ * `designsystem` § Scrim z-order).
  *
- * "No ceiling" rather than "ceiling at 0", so the first frame of an opening dock dims its page
- * normally instead of flashing undimmed for one layout pass.
- */
-const val CaptureDockTopUnmeasured: Float = Float.POSITIVE_INFINITY
-
-/**
- * How far down the window a host may paint the dim it lays OVER its page, in root pixels.
+ * Background only, no pointer input: a node without a pointer-input modifier takes no part in
+ * hit-testing, so whatever the host wants to stay live under the dim (the app bar's actions, a tab
+ * row, a scrolling list) stays live. Tap-outside-to-dismiss is the host's own node, where it wants it.
  *
- * [contentTopPx] is where the host's own content scrim begins (the scaffold's content slot), so it
- * is the height of the chrome tile above it. [dockTopPx] is where [QuickCaptureDock]'s slot begins,
- * measured FROM THE DOCK — [CaptureDockTopUnmeasured] until it has been.
- *
- * ## Why the dock's own position has to be measured, when the slot boundary looks like enough
- * It normally is: `AppScaffold` pads its content by the bottom bar's height, so the content slot's
- * bottom edge already IS the dock's top edge, and the chrome tile stops where the content slot
- * starts. That holds while the scaffold has room for all three.
- *
- * It stops holding the moment `topBar + bottomBar > windowHeight`, which a tall dock reaches as soon
- * as the keyboard is up: `Scaffold` places the top bar at 0 and the bottom bar at
- * `height - bottomBarHeight` — OVERLAPPING, with the dock drawn last and therefore on top — and
- * `Modifier.padding` collapses the content slot to zero height at the top bar's offset, which is now
- * BELOW the dock's top edge. The chrome tile, sized from that offset, then runs past the dock: on a
- * Pixel 9 with a Russian keyboard it reached 65px into it, dimming the dock's first 24dp and laying a
- * SECOND scrim over the shoulders behind it (`#FBFAF8` → `#8A8988` → `#4C4B4B`). Reported as "a black
- * bar covering the top of the sheet", 2026-08-17.
- *
- * So the two numbers answer two different questions — "where does the chrome end" and "where does the
- * dock begin" — and only the second one is the boundary the dim must respect. They coincide right up
- * until the layout is over-constrained, which is exactly when the defect appears.
- *
- * The host's CONTENT scrim needs no such cap: it is bounded by the content slot's own size, which is
- * either inside `[contentTop, dockTop]` or zero-height, never past the dock.
- */
-fun captureScrimBottomPx(contentTopPx: Float, dockTopPx: Float): Float =
-    minOf(contentTopPx, dockTopPx)
-
-/**
- * The chrome tile of the capture scrim: the dim over the status-bar zone and the app bar, which belong
- * to the scaffold and are out of reach from inside its content slot.
- *
- * Mount it as a sibling ABOVE the scaffold, inside the host's root `Box`. Both hosts had this as a
- * hand-written `Box` with the same three modifiers and the same height arithmetic; one component is
- * what keeps them one depth of dim, and it is where the deferred read below lives.
- *
- * ## Why the two positions arrive as lambdas
- * [dockTopPx] changes on EVERY FRAME of the keyboard animation — the dock rides the ime inset, so its
- * `positionInRoot().y` is a new number each pass — and [contentTopPx] moves with it. Read in the
- * host's composable body, as `captureScrimBottomPx(contentTopPx, dockTopPx)` was, those two
- * subscribed the whole screen: the scaffold, the toolbar, the pager and the list were invalidated once
- * per frame for the entire keyboard animation, which is the documented
- * `windowinsets-hoist-widens-recomposition-scope` trap in this repo's own memory.
- *
- * As lambdas the values are read inside [Modifier.layout], i.e. in the LAYOUT phase of this one node.
- * Nothing recomposes; the tile re-measures. Same pixels, one node instead of a screen.
- *
- * ## The gate is inside the layout too
- * "Nothing measured yet / nothing to dim" resolves to a zero-height tile rather than to `if (…)`
- * around the call, because an `if` in the host's body is a composition read of the same frame-varying
- * state and would put the whole cost straight back. A zero-height, background-only node draws nothing
- * and, having no pointer input, takes no part in hit-testing either — which is the other reason this
- * tile can sit over the toolbar at all: its actions stay pressable through the dim.
- *
- * @param visible the host's own dock flag. A plain Boolean, and the ONE thing here that is allowed to
- *   be read in composition: it flips once per open and once per close, not once per frame.
+ * Mount it only while the dock is up.
  */
 @Composable
-fun CaptureChromeScrim(
-    visible: Boolean,
-    color: Color,
-    contentTopPx: () -> Float,
-    dockTopPx: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    if (!visible) return
+fun CaptureDockScrim(modifier: Modifier = Modifier) {
+    val color = captureDockScrimColor()
+    Box(modifier = modifier.fillMaxSize().background(color))
+}
 
+/**
+ * Hosts [QuickCaptureDock] — or any bottom capture plate — as an OVERLAY over the screen, never as a
+ * participant in its layout.
+ *
+ * ## Why an overlay and not `AppScaffold(bottomBar = …)`
+ * A Scaffold sizes its content slot as `window − bottomBar`, and `AppScaffold` pads that slot by
+ * `ime ∪ navigationBars`. A dock in that slot therefore takes its own height AND the keyboard's out of
+ * the page: the page shrinks while the dock opens and on every frame the keyboard animates, and on a
+ * Pixel 9 at fontScale 1.3 the header's project chips were cut in half by the dock's top edge (owner
+ * report, 2026-12-10). Hosting it inside the page's Column with `imePadding()` is the same mistake in
+ * another place — the inset counts toward the dock's measured height and squeezes its siblings.
+ *
+ * Here the dock is a sibling drawn above the scaffold. It is lifted by its OWN
+ * `windowInsetsPadding(ime ∪ navigationBars)`, which is harmless on an overlay: its height affects no
+ * sibling. The dock no longer resizes the page; to keep the list scrollable to its last row the host
+ * gives the list a bottom content padding of [pageReservePx] via [rememberDockReservePadding], and
+ * lifts its snackbar by [reservePx] ([aboveCaptureDock]).
+ *
+ * ## What this node owns — two reserves, for two different bottoms
+ * - [reservePx]: how far the overlay reaches up from the WINDOW's bottom edge — the dock plus the
+ *   inset band under it. For an element anchored to the window bottom: the host's snackbar.
+ * - [pageReservePx]: the dock body alone — how far the overlay reaches above a page hosted in
+ *   `AppScaffold`. That page already stops at `ime ∪ navigationBars` (AppScaffold pads its bottomBar
+ *   slot by them even when the slot is empty), so the band under the dock is ALREADY below the list.
+ *   Giving the list [reservePx] counted the keyboard twice: at the end of the list the whole area
+ *   above the dock was blank (emulator QA 2026-12-10, `CaptureDockListGestureTest`). A host whose
+ *   list reaches the window bottom (`contentExtendsBehindNavBar = true`) would need [reservePx]
+ *   instead — none does today.
+ * Both are written in the measure pass and read by the host only in layout / placement (never in
+ * composition: they change on every frame of the keyboard animation, the repo's
+ * `windowinsets-hoist-widens-recomposition-scope` trap). Reset to 0 when the overlay leaves.
+ * - The band UNDER the dock (system-navigation zone, and the strip behind the keyboard) painted in
+ *   [bandColor] — the dock colour, so the nav strip reads as part of the dock and is never dimmed.
+ *   Drawn only below the dock's measured height, so the dock's `SheetTop` shoulders keep showing
+ *   whatever lies behind them: on a dimmed host, the dimmed page.
+ * - Touch: the whole overlay box is a pointer-input target, so it wins the hit test over the page
+ *   beneath (overlapping siblings: only the topmost hit target gets the event) and a tap on the
+ *   dock's clipped shoulders or on the band never reaches the page (as it never did from the
+ *   bottomBar slot). It consumes nothing; an ANCESTOR detector still sees the event.
+ *
+ * ## Call it FIRST in the host's root `Box` — before the scaffold
+ * It is drawn on top regardless (it raises itself with `zIndex`), but `Box` MEASURES its children in
+ * call order, and the reserves are written in this node's measure pass. Measured before the page, the
+ * list reads the reserve of the SAME frame; measured after it, the list saw the previous frame's
+ * value — 0 on the frame the dock opens. On that frame the page also loses things (the v2 shell drops
+ * its plate, so the page grows; the Inbox drops its trailing add-task row), the list's maximum scroll
+ * shrinks, and a list scrolled to its end was clamped ~600px down before the reserve arrived. A clamp
+ * is not undone when the padding grows back (emulator QA 2026-12-10, `CaptureDockListGestureTest`).
+ *
+ * Then the scaffold, then the [CaptureDockScrim] and the snackbar.
+ */
+@Composable
+fun BoxScope.CaptureDockOverlay(
+    reservePx: MutableIntState,
+    pageReservePx: MutableIntState,
+    modifier: Modifier = Modifier,
+    bandColor: Color = gistiDockColor(),
+    content: @Composable () -> Unit,
+) {
+    val dockHeightPx = remember { mutableIntStateOf(0) }
+    DisposableEffect(reservePx, pageReservePx) {
+        onDispose {
+            reservePx.intValue = 0
+            pageReservePx.intValue = 0
+        }
+    }
     Box(
         modifier = modifier
+            .align(Alignment.BottomCenter)
+            .zIndex(CaptureDockOverlayZIndex)
             .fillMaxWidth()
+            // Written in the MEASURE pass (not from onSizeChanged's callback), so a page measured
+            // after this node reads this frame's reach — see the KDoc.
             .layout { measurable, constraints ->
-                val height = captureScrimBottomPx(contentTopPx(), dockTopPx())
-                    .coerceIn(0f, constraints.maxHeight.toFloat())
-                    .roundToInt()
-                val placeable = measurable.measure(
-                    constraints.copy(minHeight = height, maxHeight = height),
-                )
-                layout(placeable.width, height) { placeable.place(0, 0) }
+                val placeable = measurable.measure(constraints)
+                reservePx.intValue = placeable.height
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
             }
-            .background(color),
-    )
+            // An empty listener that only makes the overlay's own area (the band, the clipped
+            // shoulders) a hit target: the topmost sibling hit wins, so those presses do not reach
+            // the page beneath. It consumes nothing — the dock's children still get theirs, and an
+            // ancestor's detector still sees the event.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent()
+                }
+            }
+            .drawBehind {
+                // Read in the DRAW phase only: the band grows on every keyboard frame and must not
+                // recompose anything.
+                val band = size.height - dockHeightPx.intValue
+                if (band > 0f) {
+                    drawRect(
+                        color = bandColor,
+                        topLeft = Offset(0f, size.height - band),
+                        size = Size(size.width, band),
+                    )
+                }
+            }
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+    ) {
+        Box(
+            modifier = Modifier
+                .testTag(CaptureDockBodyTag)
+                .onSizeChanged { dockHeightPx.intValue = it.height }
+                // The body alone, in the measure pass like [reservePx] — see [pageReservePx].
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    pageReservePx.intValue = placeable.height
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                },
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * A list's content padding with the open capture dock's [reservePx] added to its bottom — so the last
+ * row can scroll clear of an overlay dock while the list itself keeps its full height.
+ *
+ * The reserve is read inside `calculateBottomPadding()`, which `LazyColumn` calls in its MEASURE pass:
+ * a keyboard frame re-measures the list and recomposes nothing.
+ */
+@Composable
+fun rememberDockReservePadding(
+    top: Dp = 0.dp,
+    bottom: Dp = 0.dp,
+    horizontal: Dp = 0.dp,
+    reservePx: () -> Int,
+): PaddingValues {
+    val density = LocalDensity.current
+    val latestReserve = rememberUpdatedState(reservePx)
+    return remember(top, bottom, horizontal, density) {
+        DockReservePadding(top, bottom, horizontal, density) { latestReserve.value() }
+    }
+}
+
+@Stable
+private class DockReservePadding(
+    private val top: Dp,
+    private val bottom: Dp,
+    private val horizontal: Dp,
+    private val density: Density,
+    private val reservePx: () -> Int,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = horizontal
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = horizontal
+    override fun calculateTopPadding(): Dp = top
+    override fun calculateBottomPadding(): Dp =
+        bottom + with(density) { reservePx().coerceAtLeast(0).toDp() }
+}
+
+/** A list's dock reserve while no capture dock is up. */
+val NoDockReserve: () -> Int = { 0 }
+
+/** Test tag of the dock body inside [CaptureDockOverlay] — its top edge is the dock's top edge. */
+const val CaptureDockBodyTag = "capture_dock_body"
+
+/** Draws [CaptureDockOverlay] above its host's scaffold, scrim and snackbar wherever it is called. */
+private const val CaptureDockOverlayZIndex = 1f
+
+/**
+ * Tap-outside-to-dismiss for an open capture dock, for a host that dims its WHOLE page: every tap on
+ * the page closes the dock (and does nothing else), every drag still scrolls the page.
+ *
+ * ## Where it goes — on an ANCESTOR of the scrolling list, never on a sibling over it
+ * Hit-testing stops at the topmost sibling that is hit, so a detector drawn over the list starves it:
+ * the list never sees the drag, and `detectTapGestures` fires `onTap` after ANY movement nobody
+ * consumed — a slow swipe over the list closed the dock and the keyboard instead of scrolling
+ * (emulator QA 2026-12-10, `CaptureDockListGestureTest`).
+ *
+ * ## Why the Initial pass
+ * As an ancestor on the Main pass (the Calendar tab's choice) the rows under the dim win: a tap on a
+ * task opens it or ticks it, and only a tap on empty space dismisses. These hosts dim the whole page,
+ * so a tap anywhere means "close the dock" — this detector watches each press BEFORE the children,
+ * steps aside the moment it moves past touch slop (or anyone consumes it, or it outlives a long-press)
+ * so the list's own drag takes it, and on a clean release consumes the up, which cancels the row's
+ * click, and calls [onTap].
+ *
+ * Read [onTap] through `rememberUpdatedState` at the call site: the `pointerInput` key stays `Unit`,
+ * so a recomposition mid-press does not restart the gesture.
+ */
+suspend fun PointerInputScope.detectCaptureDockDismissTap(onTap: () -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val slop = viewConfiguration.touchSlop
+        val longPressMillis = viewConfiguration.longPressTimeoutMillis
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if (change.isConsumed || event.changes.size > 1) return@awaitEachGesture
+            if (!change.pressed) {
+                if (change.uptimeMillis - down.uptimeMillis < longPressMillis) {
+                    change.consume()
+                    onTap()
+                }
+                return@awaitEachGesture
+            }
+            if ((change.position - down.position).getDistance() > slop) return@awaitEachGesture
+        }
+    }
+}
+
+/**
+ * Lifts a bottom-anchored element (the host's snackbar) above whichever is taller: an open
+ * [CaptureDockOverlay] ([reservePx], its whole reach incl. the keyboard band) or the part of
+ * `ime ∪ navigationBars` that no ancestor has consumed yet. The second term is what the Scaffold
+ * snackbar slot used to give for free: with the dock closed the snackbar must still clear the
+ * system navigation when the host reaches the window bottom (detail, rail/drawer widths), and stay
+ * where it is when an ancestor already consumed the inset (the v2 shell's bottom plate).
+ * Both terms are read in the PLACEMENT phase — the keyboard animation moves it without recomposing.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Modifier.aboveCaptureDock(reservePx: () -> Int): Modifier {
+    var consumed by remember { mutableStateOf(WindowInsets(0, 0, 0, 0)) }
+    val systemBottom = WindowInsets.ime.union(WindowInsets.navigationBars)
+    return this
+        .onConsumedWindowInsetsChanged { consumed = it }
+        .offset {
+            val inset = systemBottom.exclude(consumed).getBottom(this)
+            IntOffset(0, -maxOf(reservePx(), inset, 0))
+        }
 }
 
 /**
@@ -194,22 +341,18 @@ fun CaptureChromeScrim(
  * and a second copy would have kept none of those fixes.
  *
  * ## Host contract — read before mounting it
- * - MUST be placed in `AppScaffold`'s `bottomBar` slot. That slot is the only one that applies
- *   `ime ∪ navigationBars`, i.e. the only place automatically lifted above the keyboard. Inside the
- *   content it needs a manual `imePadding()`, and because a bottom inset counts toward a composable's
- *   measured HEIGHT, the row then claims the keyboard's height out of its parent Column and slides
- *   off-screen — the exact defect this dock shipped with once.
- * - It adds NO inset of its own, and reserves no FAB band: the host hides its FABs while the dock is
- *   up, so reserving space for a stack that is not on screen would float the input above the edge.
- * - Pass [captureDockScrimColor] as this component's `modifier` background whenever the host dims its
- *   page. The dock's `SheetTop` corners are clipped away, and the strip behind them is OUTSIDE the
- *   content scrim, so without it those two corners show the page at full brightness beside a dimmed
- *   one — measured ΔL\* +41 in light, reported from a device as two bright nicks.
- * - In the SAME chain, report this node's `positionInRoot().y` and cap every tile the host paints over
- *   its page at that y — see [captureScrimBottomPx]. The dock's top edge is not derivable from the
- *   scaffold's slots: once the keyboard makes `topBar + bottomBar` taller than the window, the two
- *   bars overlap and the content slot collapses BELOW the dock, so a tile sized from it paints over
- *   the dock and doubles up on the shoulder this same modifier is dimming.
+ * - MUST be hosted by [CaptureDockOverlay] — an overlay above the screen, never a scaffold slot or a
+ *   child of the page's layout. In `AppScaffold`'s `bottomBar` (or in the page's Column with
+ *   `imePadding()`) the dock takes its own height and the keyboard's out of the page, which shrinks
+ *   and clips the screen under it — owner report 2026-12-10, see [CaptureDockOverlay]. Call the
+ *   overlay FIRST in the host's root Box (it is measured before the page; see its KDoc).
+ * - Tap-outside-to-dismiss sits on an ANCESTOR of the page's list ([detectCaptureDockDismissTap] or
+ *   a Main-pass tap detector), never on a layer drawn over the list — that layer eats its scroll.
+ * - It adds NO inset of its own (the overlay applies `ime ∪ navigationBars`), and reserves no FAB
+ *   band: the host hides its FABs while the dock is up.
+ * - A host that dims its page draws [CaptureDockScrim] BELOW the overlay. The dock's `SheetTop`
+ *   corners are clipped away and show what lies behind them, which is then the dimmed page — so no
+ *   background behind the dock is needed (and one would dim those corners twice).
  * - Compose it only while it is open. The keyboard is raised via a `LaunchedEffect(Unit)`, which is
  *   correct exactly once per appearance; keeping it mounted-but-hidden fires it at the wrong time.
  *
@@ -256,9 +399,9 @@ fun QuickCaptureDock(
      * ## Why below, when the comment two screens down says "above"
      * That rule was written when this dock lived INSIDE the scaffold content and carried its own
      * `imePadding()`; there, anything under a focused field really was pushed off-screen. Today the
-     * dock sits in `AppScaffold`'s `bottomBar`, which applies `ime ∪ navigationBars` OUTSIDE this
-     * node — the whole dock is lifted above the keyboard as one unit, so a row under the input
-     * rides up with it rather than sliding beneath it.
+     * dock sits in [CaptureDockOverlay], which applies `ime ∪ navigationBars` OUTSIDE this node —
+     * the whole dock is lifted above the keyboard as one unit, so a row under the input rides up
+     * with it rather than sliding beneath it.
      *
      * It is below rather than above deliberately: the input is the primary action and must stay
      * adjacent to the send button, while these four are a parallel offer ("or hand me this

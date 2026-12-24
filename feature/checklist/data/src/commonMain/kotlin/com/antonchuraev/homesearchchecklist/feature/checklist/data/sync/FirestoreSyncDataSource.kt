@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.data.sync
 
 import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -64,10 +65,38 @@ interface FirestoreSyncDataSource {
      */
     suspend fun mergeUserDocFields(userId: String, fields: Map<String, String>): AppResult<Unit> =
         AppResult.Error(UserDocMergeUnsupported())
+
+    // ─── Home desk layout: ONE document `users/{userId}/desk/main` (FEATURE_SPEC §5.4) ───
+    //
+    // [userId] is the Firebase Auth uid, the same parent the checklists use. Defaults report
+    // [DeskSyncUnsupported] — the platform has no desk sync yet (iOS; Android and wasmJs until their
+    // sync tracks override these). DeskSyncRepository treats it as "sync off", never as a failure to
+    // retry, and never falls back to anything else.
+
+    /**
+     * Real-time listener on the desk document. Emits `Success(null)` while the document does not
+     * exist, `Success(data)` on every change, `Error` on a listener failure.
+     */
+    fun observeDesk(userId: String): Flow<AppResult<DeskSyncData?>> =
+        flowOf(AppResult.Error(DeskSyncUnsupported()))
+
+    /** One-shot read; `Success(null)` = no document yet (a first device, or a guest account). */
+    suspend fun fetchDesk(userId: String): AppResult<DeskSyncData?> =
+        AppResult.Error(DeskSyncUnsupported())
+
+    /**
+     * MERGE-writes the five top-level keys of [data] (Android `SetOptions.merge()`, web `setDoc(…,
+     * {merge: true})`): a top-level key a newer build added survives on the server. Never a full set.
+     */
+    suspend fun uploadDesk(userId: String, data: DeskSyncData): AppResult<Unit> =
+        AppResult.Error(DeskSyncUnsupported())
 }
 
 /** [FirestoreSyncDataSource.mergeUserDocFields] is not available on this platform yet. */
 class UserDocMergeUnsupported : Exception("users/{uid} merge write is not supported on this platform")
+
+/** Desk layout sync ([FirestoreSyncDataSource.observeDesk] and siblings) is not available on this platform. */
+class DeskSyncUnsupported : Exception("desk layout sync is not supported on this platform")
 
 @Serializable
 data class UserDocSyncData(

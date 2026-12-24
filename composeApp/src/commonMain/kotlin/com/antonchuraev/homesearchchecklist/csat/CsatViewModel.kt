@@ -70,6 +70,11 @@ class CsatViewModel(
      * concurrent Play launches would race for one Activity.
      */
     private val milestoneReviewTrigger: MilestoneReviewTrigger? = null,
+    /**
+     * Asked before the app raises the survey or the review card by itself: false = Home has offered something else
+     * today, so the moment is left for another day. The user's own "rate us" never asks.
+     */
+    private val claimRatingOffer: suspend () -> Boolean = { true },
 ) : AppViewModel<CsatState, CsatIntent, CsatSideEffect>() {
 
     companion object {
@@ -152,6 +157,7 @@ class CsatViewModel(
         milestoneReviewTrigger?.startObserving(
             scope = viewModelScope,
             analyticsTracker = analyticsTracker,
+            claimOffer = claimRatingOffer,
             onRequest = ::requestMilestoneReview,
         )
     }
@@ -175,6 +181,8 @@ class CsatViewModel(
     private suspend fun showWithDelay(triggerEvent: String, score: Int) {
         if (csatShownThisSession) return
         delay(SHOW_DELAY_MS)
+        if (csatShownThisSession || !claimRatingOffer()) return
+        // Asking suspends: another trigger may have shown it meanwhile.
         if (csatShownThisSession) return
         csatShownThisSession = true
         entrySource = SOURCE_AUTO

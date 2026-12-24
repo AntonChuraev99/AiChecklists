@@ -4,11 +4,19 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +34,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.isAppLocaleOverri
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.reapplyAppLocaleNow
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.reassertAppLocale
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsUtm
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
@@ -47,11 +57,23 @@ import com.antonchuraev.homesearchchecklist.telegram.TelegramConfig
 import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
+import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
+import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetSync
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTap
+import com.antonchuraev.homesearchchecklist.widget.desk.PendingWidgetTickFlusher
+import com.antonchuraev.homesearchchecklist.widget.postWidgetToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import org.koin.android.ext.android.inject
@@ -66,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private val logger: AppLogger by inject()
     private val pendingGalleryDeepLink: PendingGalleryDeepLink by inject()
     private val pendingTelegramLink: PendingTelegramLink by inject()
+    private val homeLaunchSession: HomeLaunchSession by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
@@ -88,6 +111,9 @@ class MainActivity : ComponentActivity() {
     private var pendingProcessText: ProcessTextRequest? = null
 
     private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
+
+    /** A launcher widget tap that opens a screen or a list: cold and warm starts both go through it. */
+    private val widgetTap = DeskWidgetTap()
 
     /**
      * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
@@ -163,6 +189,20 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        // Desk launcher widgets follow in-app edits. Started from the
+        // first foreground only (idempotent per process), never from a background wake.
+        startDeskWidgetSync()
+
+        // Launch from a launcher widget: a screen (Today / Calendar / Quick capture) or a list.
+        widgetTap.onCreate(
+            tapped = DeskWidgetIntents.destinationOf(intent),
+            restored = savedInstanceState != null,
+            saved = savedInstanceState?.getString(STATE_WIDGET_TAP),
+            fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+            checklistId = DeskWidgetIntents.checklistIdOf(intent),
+            fillId = DeskWidgetIntents.fillIdOf(intent),
+        )
+
         // Check for deep link in launch intent (cold start from notification)
         extractDeepLinkChecklistId(intent)?.let { id ->
             pendingChecklistId = id
@@ -173,6 +213,7 @@ class MainActivity : ComponentActivity() {
         // Cold-start push tap: emit push_opened once. Guarded on savedInstanceState == null so a
         // config-change recreate (which re-delivers the same launch intent) never double-counts.
         if (savedInstanceState == null) {
+            noteLaunchSource(intent)
             emitPushOpenedIfPresent(intent)
         }
 
@@ -199,6 +240,7 @@ class MainActivity : ComponentActivity() {
             submitTelegramLinkIfPresent(intent)
         }
 
+        watchAccessibilityTouches()
         setContent {
             // Reactive edge-to-edge: switch status bar icon style when app theme changes
             val themeRepository: ThemeRepository = koinInject()
@@ -240,8 +282,16 @@ class MainActivity : ComponentActivity() {
             }
 
             // No-op wrapper unless the debug-only layout agent enabled the bridge.
-            LayoutDebugRoot {
-                App()
+            // Debug builds expose Compose testTags as resource-ids, so device flows
+            // (tests/device-flows/) can select by tag instead of by tree position.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .semantics { testTagsAsResourceId = AppBuildConfig.isDebug },
+            ) {
+                LayoutDebugRoot {
+                    App()
+                }
             }
 
             // Provide Activity reference to GoogleAuthRepository so Credential Manager
@@ -270,6 +320,20 @@ class MainActivity : ComponentActivity() {
                         consentManager.setConsent(granted = false)
                         showConsentDialog = false
                     }
+                )
+            }
+
+            // On its own: it may wait for the end of onboarding, and nothing else should wait with it.
+            LaunchedEffect(Unit) {
+                widgetTap.openEach(
+                    awaitAppShell = appNavigator::awaitAppShell,
+                    open = ::openWidgetDestination,
+                    checklistExists = ::widgetChecklistExists,
+                    // `widget_opened` for a list is already reported by OpenChecklistAction.
+                    openChecklist = { appNavigator.navigateToChecklistDetail(it) },
+                    onChecklistGone = ::onWidgetChecklistGone,
+                    fillExists = ::widgetFillExists,
+                    openFill = { appNavigator.navigateToFillDetail(it) },
                 )
             }
 
@@ -319,6 +383,75 @@ class MainActivity : ComponentActivity() {
         // RetentionPrefs to at most once per 15 min) + the come-back "last seen". Best-effort —
         // never blocks resume.
         recordActiveForRetentionTiming()
+
+        // Ticks made on the launcher since the last foreground → item_checked / item_unchecked
+        // (surface = widget). Reported here, in a real session, not from the widget's tap.
+        flushPendingWidgetTicks()
+    }
+
+    /** Desk widget tap that opens a screen; `widget_opened` carries the destination instead of a list id. */
+    private fun openWidgetDestination(destination: DeskWidgetIntents.Destination) {
+        when (destination) {
+            DeskWidgetIntents.Destination.Today -> appNavigator.navigateToToday()
+            DeskWidgetIntents.Destination.Calendar -> appNavigator.navigateToCalendar()
+            DeskWidgetIntents.Destination.CapturePhoto -> openCapture(AnalyzeInputKind.PHOTO)
+            DeskWidgetIntents.Destination.CapturePdf -> openCapture(AnalyzeInputKind.PDF)
+            DeskWidgetIntents.Destination.CaptureLink -> openCapture(AnalyzeInputKind.WEB_LINK)
+        }
+        runCatching {
+            analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
+        }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
+    }
+
+    /** When this cannot be found out, the list's own screen tells what is wrong. */
+    private suspend fun widgetChecklistExists(checklistId: Long): Boolean {
+        val lists: WidgetRepository = GlobalContext.getOrNull()?.getOrNull() ?: return true
+        return runCatching { lists.checklistExists(checklistId) }.getOrElse {
+            if (it is CancellationException) throw it
+            logger.error(WIDGET_TAG, "looking up list $checklistId of a widget failed: ${it.message}", it)
+            true
+        }
+    }
+
+    /** When this cannot be found out, the list opens: it is there. */
+    private suspend fun widgetFillExists(fillId: Long, checklistId: Long): Boolean {
+        val lists: WidgetRepository = GlobalContext.getOrNull()?.getOrNull() ?: return false
+        return runCatching { lists.fillBelongsTo(fillId, checklistId) }.getOrElse {
+            if (it is CancellationException) throw it
+            logger.error(WIDGET_TAG, "looking up fill $fillId of a widget failed: ${it.message}", it)
+            false
+        }
+    }
+
+    private fun onWidgetChecklistGone(checklistId: Long) {
+        logger.warning(WIDGET_TAG, "a widget still showed list $checklistId, which is deleted")
+        postWidgetToast(this, R.string.desk_widget_list_gone)
+    }
+
+    private fun openCapture(kind: AnalyzeInputKind) = appNavigator.navigateToAnalyzeWithInput(kind, AiEntrySource.DESK_CAPTURE)
+
+    /** getOrNull: the widget bindings live in androidAppModule; a test Application may not load it. */
+    private fun startDeskWidgetSync() {
+        val koin = GlobalContext.getOrNull() ?: return
+        val repository: WidgetRepository = koin.getOrNull() ?: return
+        val tiles = koin.getOrNull<DeskRepository>()?.observeLayout()?.map { it.placements } ?: emptyFlow()
+        DeskWidgetSync.start(applicationContext, repository, koin.get<LanguageRepository>().language, logger, tiles)
+    }
+
+    private fun flushPendingWidgetTicks() {
+        val queue: WidgetStateManager = GlobalContext.getOrNull()?.getOrNull() ?: return
+        retentionWriteScope.launch {
+            runCatching { PendingWidgetTickFlusher(queue, analyticsTracker, logger).flush() }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    logger.error(WIDGET_TAG, "pending widget tick flush failed: ${it.message}", it)
+                }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        widgetTap.toSave()?.let { outState.putString(STATE_WIDGET_TAP, it) }
     }
 
     override fun onStop() {
@@ -382,6 +515,9 @@ class MainActivity : ComponentActivity() {
         const val RETENTION_TAG = "Retention"
         const val PUSH_TAG = "PushToken"
         const val ANALYSIS_TAG = "AnalysisJob"
+        const val WIDGET_TAG = "Widget"
+        const val STATE_WIDGET_TAP = "desk_widget_tap"
+        const val WIDGET_PARAM_DESTINATION = "destination"
         const val TELEGRAM_LINK_HOST = "app.gisti-ai.com"
 
         /** Outlives any single Activity instance; the writes are tiny and fire-and-forget. */
@@ -390,6 +526,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        noteLaunchSource(intent)
         // A push deep-link reuses ACTION_OPEN_CHECKLIST for navigation, so distinguish it from a
         // LOCAL reminder tap — otherwise one push tap would inflate reminder_notification_tapped too.
         val isPush = PushAnalytics.isPushIntent(intent)
@@ -407,6 +544,8 @@ class MainActivity : ComponentActivity() {
         AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
             lifecycleScope.launch { openAnalysisResult(jobId) }
         }
+        // Warm start from a launcher widget: a screen or a list.
+        widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent), DeskWidgetIntents.fillIdOf(intent))
         // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
         extractProcessTextRequest(intent)?.let { request ->
             routeProcessText(request)
@@ -476,6 +615,35 @@ class MainActivity : ComponentActivity() {
         val token = uri.getQueryParameter(TelegramConfig.TG_LINK_QUERY_PARAM)?.trim()
             ?.takeIf { it.isNotEmpty() } ?: return
         pendingTelegramLink.submit(token)
+    }
+
+    /**
+     * Anything but the icon or recents: a notification, a widget, a share, a link. The Home hints stay away then.
+     * A push drawn by the system itself opens the app with the launcher's own intent, hence the second check.
+     */
+    private fun noteLaunchSource(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val fromIcon = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        if (!fromIcon || PushAnalytics.isPushIntent(intent)) homeLaunchSession.onExternalLaunch()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        homeLaunchSession.onUserTouch()
+    }
+
+    /** With a screen reader on, the finger never reaches [onUserInteraction]: its focus and clicks stand for touches. */
+    private fun watchAccessibilityTouches() {
+        val delegate = object : View.AccessibilityDelegate() {
+            override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean {
+                when (event.eventType) {
+                    AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED -> homeLaunchSession.onAccessibilityFocus()
+                    AccessibilityEvent.TYPE_VIEW_CLICKED -> homeLaunchSession.onUserTouch()
+                }
+                return super.onRequestSendAccessibilityEvent(host, child, event)
+            }
+        }
+        findViewById<View>(android.R.id.content).setAccessibilityDelegate(delegate)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

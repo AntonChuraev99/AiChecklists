@@ -629,7 +629,7 @@ private fun ReminderUi(
                 repeatRuleSummary = if (state.repeatRule != null) "" else null,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
-                isLocked = state.reminderSheetLocked,
+                lockedAtLimit = state.freeReminderLimit.takeIf { state.reminderSheetLocked },
             ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(CreateChecklistIntent.OnReminderTabSelected(it)) },

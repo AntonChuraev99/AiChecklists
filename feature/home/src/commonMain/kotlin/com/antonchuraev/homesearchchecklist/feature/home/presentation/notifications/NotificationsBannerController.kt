@@ -28,6 +28,10 @@ import kotlinx.coroutines.launch
  * Owned by a ViewModel ([scope] = viewModelScope). The host mirrors [banner] into its UiState and
  * forwards the four user events; [onTurnedOn] is the host's confirmation snackbar, fired at most
  * once per visible→hidden flip (dialog callback and the ON_RESUME after it race — see [applyEnabled]).
+ *
+ * @param countsBeforeStatusCheck false = the host may load before anyone sees it: the banner counts as shown
+ *   only from the first [onStatusCheck] (the screen's ON_RESUME) on.
+ * @param onShown the banner is on screen; called on every check that finds it there.
  */
 class NotificationsBannerController(
     private val scope: CoroutineScope,
@@ -38,6 +42,8 @@ class NotificationsBannerController(
     private val activationCoordinator: ActivationCoordinator,
     private val analytics: AnalyticsTracker,
     private val onTurnedOn: () -> Unit,
+    countsBeforeStatusCheck: Boolean = true,
+    private val onShown: suspend () -> Unit = {},
 ) {
     private val _banner = MutableStateFlow<NotificationsBannerUi?>(null)
     val banner: StateFlow<NotificationsBannerUi?> = _banner.asStateFlow()
@@ -45,6 +51,7 @@ class NotificationsBannerController(
     private var settingsRequired = false
     private var reminderVariant: () -> Boolean = { false }
     private var started = false
+    private var onScreen = countsBeforeStatusCheck
 
     /**
      * Wires the controller once. [reminderVariant] is read on every refresh ("your reminder won't
@@ -82,7 +89,8 @@ class NotificationsBannerController(
         } else {
             null
         }
-        if (visible && session.claimShownEvent(screen)) {
+        if (visible && onScreen) onShown()
+        if (visible && onScreen && session.claimShownEvent(screen)) {
             analytics.event(AnalyticsEvents.NotificationsBanner.SHOWN, mapOf(AnalyticsParams.SCREEN to screen))
         }
         return visible
@@ -90,6 +98,7 @@ class NotificationsBannerController(
 
     /** ON_RESUME: [settingsRequired] = controller.nextAction() == Settings. */
     fun onStatusCheck(settingsRequired: Boolean) {
+        onScreen = true
         this.settingsRequired = settingsRequired
         scope.launch { refresh() }
     }

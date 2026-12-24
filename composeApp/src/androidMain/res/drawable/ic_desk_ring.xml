@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The empty check ring of a desk tile row: r 9.8, stroke 2 in a 22dp box (R6 canvas). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="22dp"
+    android:viewportWidth="22"
+    android:viewportHeight="22">
+    <path
+        android:pathData="M11,1.2a9.8,9.8 0,1 0,0 19.6a9.8,9.8 0,1 0,0 -19.6"
+        android:strokeWidth="2"
+        android:strokeColor="#FFFFFF" />
+</vector>

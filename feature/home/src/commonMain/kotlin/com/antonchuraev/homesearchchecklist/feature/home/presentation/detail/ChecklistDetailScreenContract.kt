@@ -262,7 +262,10 @@ sealed interface ChecklistDetailState : State {
         // One-shot trigger to launch the item-create file picker (cleared right after it launches,
         // mirroring triggerImagePicker/triggerFilePicker).
         val triggerItemCreatePicker: Boolean = false,
-    ) : ChecklistDetailState
+    ) : ChecklistDetailState {
+        /** The limit the locked reminder banners name; null while limits are loading and for premium. */
+        val freeReminderLimit: Int? get() = userLimits?.takeUnless { it.isPremium }?.maxRecurringReminders
+    }
 }
 
 /**

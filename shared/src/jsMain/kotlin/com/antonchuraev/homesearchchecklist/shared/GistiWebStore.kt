@@ -16,6 +16,9 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeChecklistLimit
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeFillLimit
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatSurface
@@ -28,6 +31,9 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.Prepare
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.normalizeAnalyzeUrl
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
@@ -40,11 +46,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.FillLimitGate
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.RecurringReminderLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeAttachmentLimitPerItem
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeChecklistLimit
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeFillLimit
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeRecurringReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeWeeklyChecklistLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
@@ -172,7 +175,8 @@ class GistiWebStore(
     private val boot: BootUseCase = koin.get()
     private val checklistGate: ChecklistLimitGate = koin.get()
     private val fillGate: FillLimitGate = koin.get()
-    private val recurringGate: RecurringReminderLimitGate = koin.get()
+    private val reminderGate: ReminderLimitGate = koin.get()
+    private val reminderScheduler: ChecklistReminderScheduler = koin.get()
     private val remoteConfigProvider: RemoteConfigProvider = koin.get()
     private val userData: UserDataRepository = koin.get()
     private val creditsConfig: CreditsConfigProvider = koin.get()
@@ -285,7 +289,7 @@ class GistiWebStore(
             buildJsonObject {
                 put("maxChecklistsFree", remoteConfigProvider.freeChecklistLimit())
                 put("maxFillsPerChecklistFree", remoteConfigProvider.freeFillLimit())
-                put("maxRecurringRemindersFree", remoteConfigProvider.freeRecurringReminderLimit())
+                put("maxRecurringRemindersFree", remoteConfigProvider.freeReminderLimit())
                 put("maxWeeklyChecklistsFree", remoteConfigProvider.freeWeeklyChecklistLimit())
                 put("maxAttachmentsPerItemFree", remoteConfigProvider.freeAttachmentLimitPerItem())
                 put("maxItemsPerChecklist", maxItemsPerChecklist())
@@ -445,6 +449,10 @@ class GistiWebStore(
         val templateItem = ChecklistItem(text = text, checked = false, parentId = folderId)
         var fillItem = ChecklistFillItem(text = text, checked = false, templateItemId = templateItem.id)
         task["reminderAt"]?.jsonPrimitive?.longOrNull?.let { fillItem = fillItem.withReminderAt(it) }
+        // Before any write: a refused reminder must not leave a task without one behind.
+        if (fillItem.isReminderActive(currentTimeMillis()) && reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = false)) {
+            return@mutation limitJson("free_recurring_reminder_limit", reminderGate.freeLimit())
+        }
         repository.updateFill(fill.copy(items = fill.items + fillItem))
         repository.updateChecklistTemplate(checklist.copy(items = checklist.items + templateItem))
         okJson(JsonPrimitive(fillItem.id))
@@ -454,9 +462,14 @@ class GistiWebStore(
         val ref = parseRef(refJson)
         val fill = fillOf(ref.checklistId, ref.fillId)
         val item = itemOf(fill, ref.itemId)
-        val before = item.checked
-        updateItem(ref) { it.withChecked(checked) }
-        okJson(undoToken { updateItem(ref) { it.withChecked(before) } })
+        updateItem(ref) { reminderScheduler.applyItemCheck(ref.checklistId, fill.id, it, checked, currentTimeMillis()) }
+        okJson(undoToken {
+            // Undoing an untick is not a new tick: the task gets its old completion time back.
+            updateItem(ref) {
+                if (item.checked) it.withChecked(true, item.completedAt)
+                else reminderScheduler.applyItemCheck(ref.checklistId, fill.id, it, checked = false, currentTimeMillis())
+            }
+        })
     }
 
     /** [patchJson]: `TaskPatch`; only the keys present change. */
@@ -470,12 +483,19 @@ class GistiWebStore(
         if ("repeatRule" in patch || "reminderAt" in patch) {
             val rule = if ("repeatRule" in patch) parseRepeatRule(patch["repeatRule"]) else item.repeatRule
             val reminderAt = if ("reminderAt" in patch) patch["reminderAt"]?.jsonPrimitive?.longOrNull else item.reminderAt
-            if (rule != null && item.repeatRule == null && !recurringGate.canCreate(isPremium()) { countRecurring() }) {
-                return@mutation limitJson("free_recurring_reminder_limit", recurringGate.freeLimit())
+            if (rule == null && reminderAt == null) {
+                // Its own path: setting a reminder reopens a done task, removing one must not.
+                reminders.removeItemReminder(checklist.id, fill, item.id)
+            } else {
+                // One ceiling for one-off and repeating reminders; a new time for an active one is free.
+                if (reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = item.isReminderActive(currentTimeMillis()))) {
+                    return@mutation limitJson("free_recurring_reminder_limit", reminderGate.freeLimit())
+                }
+                val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
+                reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
             }
-            val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
-            item = reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
             fill = fillOf(ref.checklistId, ref.fillId)
+            item = itemOf(fill, ref.itemId)
         }
         var changed = item
         patch["text"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { changed = changed.withText(it) }
@@ -507,18 +527,16 @@ class GistiWebStore(
         reminders.disarmItemIfActive(source.id, sourceFill.id, item)
 
         val templateItem = ChecklistItem(text = item.text, checked = item.checked, priority = item.priority)
-        var moved = ChecklistFillItem(
+        val moved = ChecklistFillItem(
             text = item.text,
             checked = item.checked,
             note = item.note,
             weekday = item.weekday,
             priority = item.priority,
             templateItemId = templateItem.id,
-        ).withReminderAt(item.reminderAt).withAttachments(item.attachments)
-        val rule = item.repeatRule
-        val timeOfDay = item.repeatTimeOfDayMinutes
-        val nextAt = item.repeatNextAt
-        if (rule != null && timeOfDay != null && nextAt != null) moved = moved.withRepeatRule(rule, timeOfDay, nextAt)
+            // A move is not a new tick: a done task keeps the time it was completed.
+            completedAt = item.completedAt,
+        ).withReminderFrom(item).withAttachments(item.attachments)
         repository.updateFill(targetFill.copy(items = targetFill.items + moved))
         repository.updateChecklistTemplate(target.copy(items = target.items + templateItem))
 
@@ -933,12 +951,6 @@ class GistiWebStore(
         repository.updateFill(fill.copy(items = fill.items.map { if (it.id == ref.itemId) change(it) else it }))
     }
 
-    /** Recurring schedules counted against `max_recurring_reminders_free`: checklist- and task-level. */
-    private suspend fun countRecurring(): Int {
-        val checklists = repository.checklists.first()
-        val taskLevel = checklists.sumOf { c -> repository.getFillsByChecklistId(c.id).first().sumOf { f -> f.items.count { it.repeatRule != null } } }
-        return checklists.count { it.repeatRule != null } + taskLevel
-    }
 
     private fun isPremium(): Boolean = session.session.value.isPremium
 

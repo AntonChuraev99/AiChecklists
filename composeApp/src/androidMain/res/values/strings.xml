@@ -22,6 +22,108 @@
     <string name="widget_toggle_saved_refresh_failed">Item saved, but the widget could not refresh</string>
     <string name="widget_config_saved_refresh_failed">Widget saved, but it could not refresh</string>
 
+    <!-- Home Deck launcher widgets (FEATURE_SPEC §10, DESIGN_SPEC §3 / §5.4). Android res (AAPT):
+         apostrophes would need \' here, so the copy avoids them. Picker names + descriptions. -->
+    <string name="desk_widget_name_today">Today</string>
+    <string name="desk_widget_name_next_reminder">Next reminder</string>
+    <string name="desk_widget_name_checklist">Checklist · Gisti</string>
+    <string name="desk_widget_name_progress">Progress</string>
+    <string name="desk_widget_name_week_ahead">Week ahead</string>
+    <string name="desk_widget_name_quick_capture">Quick capture</string>
+    <string name="desk_widget_name_projects">Projects</string>
+    <string name="desk_widget_name_ai">Your own widget</string>
+    <string name="desk_widget_desc_ai">Counts what you asked for, from your own lists</string>
+    <string name="desk_widget_desc_today">What is due today, with a tick for each</string>
+    <string name="desk_widget_desc_next_reminder">Your next reminder and when it is due</string>
+    <string name="desk_widget_desc_checklist">One list, tick items right from your home screen</string>
+    <string name="desk_widget_desc_progress">How far along one list is</string>
+    <string name="desk_widget_desc_week_ahead">The next seven days at a glance</string>
+    <string name="desk_widget_desc_quick_capture">Start a new checklist in one tap</string>
+    <string name="desk_widget_desc_projects">Your projects and what is still open</string>
+    <!-- Widget content -->
+    <string name="desk_widget_done_of">%1$d of %2$d done</string>
+    <string name="desk_widget_all_clear">All clear</string>
+    <string name="desk_widget_free_day">Free day</string>
+    <string name="desk_widget_all_done">All %1$d done</string>
+    <string name="desk_widget_nothing_coming">Nothing coming up</string>
+    <string name="desk_widget_nothing_short">Nothing yet</string>
+    <string name="desk_widget_missed">Missed</string>
+    <string name="desk_widget_repeat_daily">↻ Daily</string>
+    <string name="desk_widget_repeat_weekly">↻ Weekly</string>
+    <string name="desk_widget_repeat_monthly">↻ Monthly</string>
+    <string name="desk_widget_repeat_yearly">↻ Yearly</string>
+    <string name="desk_widget_config_save_failed">Could not save this widget. Try adding it again.</string>
+    <string name="desk_widget_no_projects">No projects yet</string>
+    <string name="desk_widget_new_checklist_from">New checklist from</string>
+    <string name="desk_widget_new_list">New list</string>
+    <string name="desk_widget_removed">Removed from Gisti</string>
+    <string name="desk_widget_list_gone">This list is no longer in Gisti. Pick another one here.</string>
+    <string name="desk_widget_choose_another">Choose another</string>
+    <string name="desk_widget_choose_list">Choose a list</string>
+    <string name="desk_widget_choose">Choose</string>
+    <!-- R6 colour tiles: phrases, captions and objects. Wording = the Home tiles (desk_* in core/designsystem). -->
+    <string name="desk_widget_phrase_left">%1$d left</string>
+    <string name="desk_widget_phrase_open">%1$d open</string>
+    <string name="desk_widget_word_today">today</string>
+    <string name="desk_widget_word_tomorrow">tomorrow</string>
+    <string name="desk_widget_yesterday">Yesterday</string>
+    <string name="desk_widget_reminder_short">Reminder</string>
+    <string name="desk_widget_overdue">%1$d overdue</string>
+    <string name="desk_widget_of">%1$d of %2$d</string>
+    <string name="desk_widget_more">%1$d more</string>
+    <string name="desk_widget_next">Next</string>
+    <string name="desk_widget_this_week">this week</string>
+    <string name="desk_widget_free_week">Free week</string>
+    <string name="desk_widget_quiet_week">Quiet week</string>
+    <string name="desk_widget_next_value">Next: %1$s</string>
+    <string name="desk_widget_photo">Photo</string>
+    <string name="desk_widget_pdf">PDF</string>
+    <string name="desk_widget_link">Link</string>
+    <string name="desk_widget_mark_done">Mark %1$s done</string>
+    <string name="desk_widget_in_time">in %1$s</string>
+    <string name="desk_widget_due_at">Due at %1$s</string>
+    <string name="desk_widget_done_today">%1$d done today</string>
+    <plurals name="desk_widget_things_tomorrow">
+        <item quantity="one">%1$d thing tomorrow</item>
+        <item quantity="other">%1$d things tomorrow</item>
+    </plurals>
+    <plurals name="desk_widget_things">
+        <item quantity="one">%1$d thing</item>
+        <item quantity="other">%1$d things</item>
+    </plurals>
+    <plurals name="desk_widget_projects_count">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
+    <!-- Your own widget. Wording = the desk tile (desk_ai_* in core/designsystem). -->
+    <string name="desk_widget_ai_update">Update Gisti</string>
+    <string name="desk_widget_ai_update_short">Update</string>
+    <string name="desk_widget_ai_none_yet">None yet</string>
+    <string name="desk_widget_ai_no_date">No date yet</string>
+    <string name="desk_widget_ai_today">Today</string>
+    <string name="desk_widget_ai_done">Done</string>
+    <string name="desk_widget_ai_done_count">%1$d done</string>
+    <string name="desk_widget_ai_to_buy">%1$d to buy</string>
+    <string name="desk_widget_ai_pick">Choose your widget</string>
+    <string name="desk_widget_ai_pick_empty">Make your own widget in Gisti first, then add it here.</string>
+    <plurals name="desk_widget_ai_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="desk_widget_ai_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="desk_widget_ai_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="desk_widget_projects_all_done">All done</string>
+    <plurals name="desk_widget_projects_finished">
+        <item quantity="one">%1$d project finished</item>
+        <item quantity="other">%1$d projects finished</item>
+    </plurals>
+
     <!-- Reminder Notifications -->
     <string name="reminder_all_completed">All items completed!</string>
     <string name="reminder_notification_channel">Checklist Reminders</string>

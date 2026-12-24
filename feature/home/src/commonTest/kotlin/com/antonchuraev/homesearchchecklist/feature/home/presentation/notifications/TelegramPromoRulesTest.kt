@@ -29,6 +29,8 @@ class TelegramPromoRulesTest {
 
     @Test fun baseline_notLinked_shows() = assertTrue(shouldShowTelegramPromo(base()))
 
+    @Test fun anotherOfferToday_hides() = assertFalse(shouldShowTelegramPromo(base().copy(otherOfferToday = true)))
+
     @Test fun guest_signedOut_shows() =
         assertTrue(shouldShowTelegramPromo(base().copy(link = TelegramLinkKnowledge.SignedOut)))
 

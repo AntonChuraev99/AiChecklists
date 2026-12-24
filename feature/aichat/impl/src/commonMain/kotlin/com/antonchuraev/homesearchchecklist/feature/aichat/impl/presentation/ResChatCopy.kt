@@ -41,6 +41,7 @@ import aichecklists.core.designsystem.generated.resources.chat_question_complete
 import aichecklists.core.designsystem.generated.resources.chat_question_create
 import aichecklists.core.designsystem.generated.resources.chat_question_delete
 import aichecklists.core.designsystem.generated.resources.chat_question_set_reminder
+import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import aichecklists.core.designsystem.generated.resources.items_count
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCopy
@@ -118,6 +119,7 @@ internal class ResChatCopy(private val logger: AppLogger) : ChatCopy {
                 ChatCopyKey.ObjectNameA11y -> Res.string.chat_object_name_a11y
                 ChatCopyKey.ObjectTimeA11y -> Res.string.chat_object_time_a11y
                 ChatCopyKey.ObjectFileA11y -> Res.string.chat_object_file_a11y
+                ChatCopyKey.ReminderTimeInPast -> Res.string.inbox_reminder_time_in_past
             }
     }
 }

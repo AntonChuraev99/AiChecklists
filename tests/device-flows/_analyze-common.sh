@@ -65,15 +65,39 @@ dismiss_sheets() {
   tap_if_present '"content-desc":"Close sheet"' 'desc=/^Close sheet$/'
 }
 
-# Cold start -> Inbox. Credits node ("<n> credits") proves the user data loaded.
+# The Home tab shows its widgets view: that side of the header switch is the selected one ($1 = layout).
+on_widgets_view() { grep -qE '"resource-id":"desk_view_toggle_home"[^{}]*"state":\["CHECKED"\]' <<<"$1"; }
+
+# Cold start -> Inbox list. Credits node ("<n> credits") proves the user data loaded; both views of the
+# Home tab carry one, so the widgets view is ruled out by its switch.
 open_inbox() {
   launch
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     sleep 1
     dismiss_sheets
-    if _layout | grep -qE '"content-desc":"[0-9]+ credits"'; then return 0; fi
+    local tree; tree="$(_layout)"
+    if ! on_widgets_view "$tree" && grep -qE '"content-desc":"[0-9]+ credits"' <<<"$tree"; then return 0; fi
   done
   echo "Inbox with a credits counter did not appear (first session after install shows 'Get More Credits' — relaunch once)" >&2
+  return 1
+}
+
+# Cold start -> Inbox LIST view. The Inbox tab opens on whichever view was last chosen: when it opens on
+# the widgets, switch it to the list via its toggle (desk_view_toggle_list, debug testTagsAsResourceId)
+# and then require the credits node as open_inbox does.
+open_inbox_list() {
+  launch
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    sleep 1
+    dismiss_sheets
+    local tree; tree="$(_layout)"
+    if on_widgets_view "$tree"; then
+      android input tap 'id=desk_view_toggle_list' --device="$DEVICE" >&2
+      continue
+    fi
+    if grep -qE '"content-desc":"[0-9]+ credits"' <<<"$tree"; then return 0; fi
+  done
+  echo "Inbox list with a credits counter did not appear" >&2
   return 1
 }
 

@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -31,6 +32,9 @@ import kotlinx.datetime.TimeZone
  *
  * Reminder fields of a task live only on the FILL row ([ChecklistFillItem]); nothing here writes the
  * template (rule `checklist-domain`).
+ *
+ * The tick (alarms follow the checkbox, the reminder fields stay) is `applyItemCheck` in
+ * `ItemCheckAlarms.kt`; this class shares its `cancelItemAlarms`, so "cancel if it has one" is one rule.
  */
 class ReminderCoordinator(
     private val repository: ChecklistRepository,
@@ -101,6 +105,8 @@ class ReminderCoordinator(
      * Sequence: disarm the old alarms if the task had any (it may be switching kinds) → write the
      * fill → arm the one-shot if [reminderAt] is set → arm the repeat's first occurrence.
      * Without a repeat rule any previous repeat is cleared; `reminderAt = null` clears the one-shot.
+     * A done task becomes undone: it never rings, so asking to be reminded of it means it is to be
+     * done again.
      *
      * @return the task as written.
      */
@@ -113,7 +119,7 @@ class ReminderCoordinator(
         repeatTimeOfDayMinutes: Int?,
         fullScreen: Boolean,
     ): ChecklistFillItem {
-        if (item.hasActiveReminder) disarmItem(checklistId, fill.id, item.id)
+        disarmItemIfActive(checklistId, fill.id, item)
 
         val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
             item.withRepeatRule(
@@ -123,7 +129,7 @@ class ReminderCoordinator(
             ).withReminderAt(reminderAt)
         } else {
             item.withReminderCleared().withReminderAt(reminderAt)
-        }.withReminderFullScreen(fullScreen)
+        }.withReminderFullScreen(fullScreen).withChecked(false, atMillis = null)
 
         repository.updateFill(fill.copy(items = fill.items.map { if (it.id == item.id) updatedItem else it }))
 
@@ -170,6 +176,6 @@ class ReminderCoordinator(
      * screens run before completing or deleting a task.
      */
     fun disarmItemIfActive(checklistId: Long, fillId: Long, item: ChecklistFillItem) {
-        if (item.hasActiveReminder) disarmItem(checklistId, fillId, item.id)
+        scheduler.cancelItemAlarms(checklistId, fillId, item)
     }
 }

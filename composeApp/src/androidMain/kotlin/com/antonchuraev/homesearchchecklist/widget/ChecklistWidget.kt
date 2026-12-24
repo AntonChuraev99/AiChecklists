@@ -60,7 +60,7 @@ class ChecklistWidget : GlanceAppWidget() {
         val stateManager: WidgetStateManager = koin.get()
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
 
-        provideContent {
+        provideContentInAppLanguage(koin) {
             // Observe selected checklist ID - reacts to selection changes
             val checklistIdFlow = remember { stateManager.observeSelectedChecklistId(appWidgetId) }
             val checklistId by checklistIdFlow.collectAsState(initial = null)

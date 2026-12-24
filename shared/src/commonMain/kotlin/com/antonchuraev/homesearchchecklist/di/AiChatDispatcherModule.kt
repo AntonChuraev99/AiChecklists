@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.di
 
 import com.antonchuraev.homesearchchecklist.aichat.ActivationCoordinatorImpl
 import com.antonchuraev.homesearchchecklist.aichat.AndroidChatLocaleProvider
+import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionRequests
 import com.antonchuraev.homesearchchecklist.aichat.ToolCallDispatcherImpl
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -10,6 +11,8 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.locale.ChatLocale
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionController
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.analyzer.AiAnalyzer
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCopy
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCopyKey
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.module
@@ -44,6 +47,8 @@ val aiChatDispatcherModule = module {
             },
         )
     }
+    // One instance for the dispatcher (asks) and App.kt (shows the system dialog).
+    single { ReminderPermissionRequests() }
     single<ToolCallDispatcher> {
         ToolCallDispatcherImpl(
             checklistRepository = get(),
@@ -57,8 +62,14 @@ val aiChatDispatcherModule = module {
             // "reminder set" reply and its preview render the same moment identically.
             dateFormatter = get(),
             analyticsTracker = get(),
+            reminderScheduler = get(),
+            reminderPermissionRequests = get(),
+            // The same copy port the chat session uses: `Res` on Android, the i18n bundle on the web.
+            reminderInPastText = { get<ChatCopy>().text(ChatCopyKey.ReminderTimeInPast) },
             checklistLimitGate = get(),
             attachmentLimitGate = get(),
+            reminderLimitGate = get(),
+            reminderCoordinator = get(),
         )
     }
     factory { params ->

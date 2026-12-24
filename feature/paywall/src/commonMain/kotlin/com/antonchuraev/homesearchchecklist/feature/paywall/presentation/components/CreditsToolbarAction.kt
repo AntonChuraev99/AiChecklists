@@ -23,6 +23,9 @@ import org.koin.compose.koinInject
  */
 object CreditsChipSource {
     const val V2_INBOX = "v2_inbox_credits_chip"
+
+    /** The Home tab's widgets view; its list view keeps [V2_INBOX]. */
+    const val V2_DESK = "v2_desk_credits_chip"
     const val V2_CALENDAR = "v2_calendar_credits_chip"
     const val V2_PROJECTS = "v2_projects_credits_chip"
     const val V2_OVERVIEW = "v2_overview_credits_chip"

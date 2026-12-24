@@ -90,11 +90,11 @@ class DueLabelFormatterTest {
     }
 
     @Test
-    fun earlierToday_saysOverdueWithTheTime() {
+    fun earlierToday_isStillTodayWithTheTime() {
         val spec = oneShot(utc(2026, 5, 5, 9, 5))
 
-        assertEquals(DueLabelForm.OverdueTime("09:05"), spec?.form)
-        assertEquals(GistiScheduleState.Overdue, spec?.state)
+        assertEquals(DueLabelForm.Today("09:05"), spec?.form)
+        assertEquals(GistiScheduleState.Active, spec?.state)
     }
 
     @Test
@@ -153,10 +153,18 @@ class DueLabelFormatterTest {
     }
 
     @Test
+    fun lateYesterday_isOverdue() {
+        val spec = oneShot(utc(2026, 5, 4, 23, 59))
+
+        assertEquals(DueLabelForm.OverdueDate(monthNumber = 5, dayOfMonth = 4), spec?.form)
+        assertEquals(GistiScheduleState.Overdue, spec?.state)
+    }
+
+    @Test
     fun midnightDueTime_keepsTheLeadingZeroes() {
         // Zero padding is not cosmetic here: the chip renders with tabular figures so that a
         // ticking clock does not resize it, and "0:00" would be one glyph narrower than "09:00".
-        assertEquals(DueLabelForm.OverdueTime("00:00"), oneShot(utc(2026, 5, 5, 0, 0))?.form)
+        assertEquals(DueLabelForm.Today("00:00"), oneShot(utc(2026, 5, 5, 0, 0))?.form)
         assertEquals(DueLabelForm.Tomorrow("00:05"), oneShot(utc(2026, 5, 6, 0, 5))?.form)
     }
 

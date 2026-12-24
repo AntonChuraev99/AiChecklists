@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -158,6 +159,12 @@ fun AppScaffold(
      * [contentExtendsBehindNavBar] is true — there the screen paints the zone itself.
      */
     bottomBarInsetColor: Color = Color.Unspecified,
+    /**
+     * Page fill. Unspecified (the default) = the theme's page background. Pass [Color.Transparent] when
+     * the host paints the ground itself because something of its own sits between the ground and this
+     * page (the Home tab's shared header, which goes under the page while a page overlay is open).
+     */
+    containerColor: Color = Color.Unspecified,
     content: @Composable () -> Unit
 ) {
     val windowSizeClass = rememberAppWindowSizeClass()
@@ -228,7 +235,8 @@ fun AppScaffold(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = containerColor.takeOrElse { MaterialTheme.colorScheme.background },
+        contentColor = MaterialTheme.colorScheme.onBackground,
         // Keep the status-bar inset for the content area (screens that render NO
         // top bar — e.g. MainScreen — rely on it so their content starts below the
         // status bar), but drop the bottom (navigation-bar) inset: that side is

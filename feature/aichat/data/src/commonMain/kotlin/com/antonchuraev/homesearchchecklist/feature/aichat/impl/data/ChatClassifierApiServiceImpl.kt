@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Tool
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.parser.ChatLocale
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.ChatClassifierApiService
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.RemoteClassificationResult
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.moveTodayToTomorrow
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.plugins.*
@@ -230,15 +231,9 @@ internal class ChatClassifierApiServiceImpl(
             )
         }
         ChatIntent.MoveReminders -> {
-            // Full date-range parsing from entities is Phase B+ work.
+            // The server names no days for this intent, so it is always today -> tomorrow.
             // Pending: docs/todos/2026-05-17-ai-chat-layer-2-cloud-classifier.md
-            val nowMs = Clock.System.now().toEpochMilliseconds()
-            val oneDayMs = 24 * 60 * 60 * 1000L
-            ToolCall.MoveAllReminders(
-                fromDayStartMs = nowMs - (nowMs % oneDayMs),
-                fromDayEndMs = nowMs - (nowMs % oneDayMs) + oneDayMs - 1,
-                toDayStartMs = nowMs - (nowMs % oneDayMs) + oneDayMs,
-            )
+            moveTodayToTomorrow(Clock.System.now().toEpochMilliseconds(), TimeZone.currentSystemDefault())
         }
         ChatIntent.FindItems -> {
             val q = query?.ifBlank { null } ?: return null

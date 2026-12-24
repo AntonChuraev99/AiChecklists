@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A row's checkbox that answers in the launcher itself (DeskWidgetTick.kt). The ring is its background and the check its
+     button, so that each takes a tint of its own. From Android 12: before it a widget may not hold a checkbox.
+     The frame cuts off what stands before the ring where a row starts nearer to the edge. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <CheckBox
+        android:id="@+id/desk_widget_check"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/desk_check_background"
+        android:button="@drawable/desk_check_mark_states"
+        android:gravity="center_vertical"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:padding="0dp" />
+</FrameLayout>

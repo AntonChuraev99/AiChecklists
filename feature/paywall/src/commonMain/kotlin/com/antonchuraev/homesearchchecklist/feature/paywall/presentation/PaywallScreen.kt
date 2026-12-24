@@ -67,10 +67,10 @@ import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_fea
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_free
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_headline
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_pro
+import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_row_active_reminders
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_row_ai_requests
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_row_checklists
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_row_fills
-import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_row_recurring_reminders
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_value_free_credits
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_value_pro_credits
 import aichecklists.core.designsystem.generated.resources.paywall_v1_compare_value_unlimited
@@ -108,6 +108,7 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.compone
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.HeroIllustration
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.PaywallTrialTimeline
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.PlanRow
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -479,7 +480,11 @@ private fun TimelineBody(
                 FeatureRow(
                     icon = Icons.Filled.Checklist,
                     title = stringResource(Res.string.paywall_v1_feature_unlimited_lists_title),
-                    body = stringResource(Res.string.paywall_v1_feature_unlimited_lists_body),
+                    body = pluralStringResource(
+                        Res.plurals.paywall_v1_feature_unlimited_lists_body,
+                        state.freeChecklistLimit,
+                        state.freeChecklistLimit,
+                    ),
                 )
                 FeatureRow(
                     icon = Icons.Filled.ContentCopy,
@@ -548,7 +553,11 @@ private fun FeaturesBody(
             FeatureRow(
                 icon = Icons.Filled.Checklist,
                 title = stringResource(Res.string.paywall_v1_feature_unlimited_lists_title),
-                body = stringResource(Res.string.paywall_v1_feature_unlimited_lists_body),
+                body = pluralStringResource(
+                    Res.plurals.paywall_v1_feature_unlimited_lists_body,
+                    state.freeChecklistLimit,
+                    state.freeChecklistLimit,
+                ),
             )
             FeatureRow(
                 icon = Icons.Filled.ContentCopy,
@@ -582,8 +591,8 @@ private fun CompareBody(
     // Only show REAL differences between Free and Pro:
     //   - AI requests: Free gets 100 starter credits ONCE (no daily refill), Pro gets 300/day
     //     (firebase-functions/main.py: DEFAULT_INITIAL_CREDITS=100, refill only for premium).
-    //   - Checklists / fills / recurring reminders: hard caps on Free, unlimited on Pro
-    //     (RemoteConfig: MAX_CHECKLISTS_FREE=4, MAX_FILLS_FREE=5, MAX_RECURRING_REMINDERS_FREE=10).
+    //   - Checklists / fills / active reminders: hard caps on Free, unlimited on Pro.
+    //     The numbers come from Remote Config through the state, never a literal here.
     // Removed lies: photo/voice/PDF/link rows (all accessible on Free) and "best AI model"
     // (server uses one model for everyone — gemini-3.1-flash-lite since 2026-09-17).
     val unlimited = stringResource(Res.string.paywall_v1_compare_value_unlimited)
@@ -595,17 +604,17 @@ private fun CompareBody(
         ),
         CompareRowData(
             label = stringResource(Res.string.paywall_v1_compare_row_checklists),
-            free  = "4",
+            free  = state.freeChecklistLimit.toString(),
             pro   = unlimited,
         ),
         CompareRowData(
             label = stringResource(Res.string.paywall_v1_compare_row_fills),
-            free  = "5",
+            free  = state.freeFillLimit.toString(),
             pro   = unlimited,
         ),
         CompareRowData(
-            label = stringResource(Res.string.paywall_v1_compare_row_recurring_reminders),
-            free  = "1",
+            label = stringResource(Res.string.paywall_v1_compare_row_active_reminders),
+            free  = state.freeReminderLimit.toString(),
             pro   = unlimited,
         ),
     )

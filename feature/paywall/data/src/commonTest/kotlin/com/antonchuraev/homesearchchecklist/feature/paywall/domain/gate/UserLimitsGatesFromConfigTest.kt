@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKe
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.Entitlements
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -87,8 +88,8 @@ class UserLimitsGatesFromConfigTest {
         for (served in listOf(5L, 7L)) {
             val l = limits(served)
             val n = served.toInt()
-            assertTrue(l.canCreateRecurringReminder(n - 1), "served=$served under")
-            assertFalse(l.canCreateRecurringReminder(n), "served=$served at")
+            assertTrue(l.canAddReminder(n - 1), "served=$served under")
+            assertFalse(l.canAddReminder(n), "served=$served at")
         }
     }
 
@@ -113,7 +114,7 @@ class UserLimitsGatesFromConfigTest {
             assertTrue(l.canCreateChecklist)
             assertTrue(l.canCreateWeeklyChecklist)
             assertTrue(l.canCreateFill(50))
-            assertTrue(l.canCreateRecurringReminder(50))
+            assertTrue(l.canAddReminder(50))
             assertTrue(AttachmentLimitGate.allows(l, 50))
         }
     }

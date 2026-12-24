@@ -89,7 +89,7 @@ object RemoteConfigDefaults {
     // start. Keep in sync with the Console parameter (see CLAUDE.md limits table).
     const val MAX_CHECKLISTS_FREE = 5L
     const val MAX_FILLS_FREE = 5L
-    const val MAX_RECURRING_REMINDERS_FREE = 10L
+    const val MAX_RECURRING_REMINDERS_FREE = 5L
     const val MAX_WEEKLY_CHECKLISTS_FREE = 1L
     const val MAX_ATTACHMENTS_PER_ITEM_FREE = 3L
 

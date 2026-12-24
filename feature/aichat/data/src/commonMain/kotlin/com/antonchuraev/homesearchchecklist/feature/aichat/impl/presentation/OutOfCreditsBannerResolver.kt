@@ -1,5 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
+
 /**
  * The ONE rule for [ChatScreenState.outOfCredits] (FEATURE_SPEC 2026-11-26 §1). Pure, so the whole
  * matrix is unit-tested without a ViewModel.

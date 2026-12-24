@@ -1,6 +1,16 @@
 package com.antonchuraev.homesearchchecklist.core.datastore.impl.di
 
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingPicksStore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskAiDraftStore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskAiDraftStoreImpl
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskOnboardingPicksStoreImpl
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskPrefsRepositoryImpl
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.HomeViewPrefsRepositoryImpl
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.WidgetOfferGateImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiExperimentPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
@@ -50,4 +60,11 @@ val datastoreModule = module {
     single<TelegramPromoPrefsRepository> {
         TelegramPromoPrefsRepositoryImpl(dataStore = get(), logger = get())
     }
+    // Home Deck per-device flags (FEATURE_SPEC §5.2).
+    single<HomeViewPrefsRepository> { HomeViewPrefsRepositoryImpl(dataStore = get(), logger = get()) }
+    single<DeskPrefsRepository> { DeskPrefsRepositoryImpl(dataStore = get(), logger = get()) }
+    single<DeskOnboardingPicksStore> { DeskOnboardingPicksStoreImpl(dataStore = get(), logger = get()) }
+    // single, not factory: tryClaim's Mutex must be shared by both offer triggers.
+    single<WidgetOfferGate> { WidgetOfferGateImpl(dataStore = get(), logger = get()) }
+    single<DeskAiDraftStore> { DeskAiDraftStoreImpl(dataStore = get(), logger = get()) }
 }

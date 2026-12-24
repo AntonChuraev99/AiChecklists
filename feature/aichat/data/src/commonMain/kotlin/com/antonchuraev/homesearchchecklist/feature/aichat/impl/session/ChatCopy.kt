@@ -85,4 +85,8 @@ enum class ChatCopyKey(val resName: String) {
     ObjectNameA11y("chat_object_name_a11y"),
     ObjectTimeA11y("chat_object_time_a11y"),
     ObjectFileA11y("chat_object_file_a11y"),
+
+    // ── Tool dispatcher (`ToolCallDispatcherImpl` in :shared) ──
+    /** The refusal of a reminder time that has already passed. */
+    ReminderTimeInPast("inbox_reminder_time_in_past"),
 }

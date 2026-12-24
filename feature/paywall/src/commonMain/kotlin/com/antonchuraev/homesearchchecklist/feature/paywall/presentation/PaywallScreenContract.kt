@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.presentation
 
 import com.antonchuraev.homesearchchecklist.core.common.api.Intent
 import com.antonchuraev.homesearchchecklist.core.common.api.State
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallProduct
 
 // ─── A/B Variant ──────────────────────────────────────────────────────────────
@@ -44,6 +45,10 @@ data class PaywallUiState(
     val ctaSubtext: String         = "Then $20/year. Cancel anytime.",
     val selectedPlan: PaywallPlan  = PaywallPlan.Monthly,
     val variant: PaywallVariant    = PaywallVariant.Timeline,
+    /** Free limits named in the compare table; the checklist one also in the feature list. */
+    val freeChecklistLimit: Int    = RemoteConfigDefaults.MAX_CHECKLISTS_FREE.toInt(),
+    val freeFillLimit: Int         = RemoteConfigDefaults.MAX_FILLS_FREE.toInt(),
+    val freeReminderLimit: Int     = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE.toInt(),
 )
 
 // ─── Post-cancel reason picker ────────────────────────────────────────────────
@@ -74,6 +79,9 @@ data class PaywallState(
     // A/B test fields — populated from Remote Config
     val selectedPlan: PaywallPlan = PaywallPlan.Monthly,
     val variant: PaywallVariant   = PaywallVariant.Timeline,
+    val freeChecklistLimit: Int   = RemoteConfigDefaults.MAX_CHECKLISTS_FREE.toInt(),
+    val freeFillLimit: Int        = RemoteConfigDefaults.MAX_FILLS_FREE.toInt(),
+    val freeReminderLimit: Int    = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE.toInt(),
     // Post-cancel reason picker — shown once per app session after PurchaseResult.Cancelled.
     val showCancelReasonSheet: Boolean = false,
     val cancelReasonStage: CancelReasonStage = CancelReasonStage.Asking,

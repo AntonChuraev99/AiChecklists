@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Grounds of the desk widgets (AppTilePalette, R6) for the static layouts the launcher inflates by itself:
+     the picker previews and the first frame. DeskWidgetPreviewTest holds them to the Kotlin constants. -->
+<resources>
+    <color name="desk_tile_today">#004C9A</color>
+    <color name="desk_tile_next_reminder">#923B01</color>
+    <color name="desk_tile_week_ahead">#543098</color>
+    <color name="desk_tile_projects">#573B06</color>
+    <color name="desk_tile_quick_capture">#33302A</color>
+    <color name="desk_tile_neutral">@color/desk_tile_quick_capture</color>
+    <color name="desk_tile_checklist">#0F5B30</color>
+    <color name="desk_tile_progress">#871C49</color>
+    <color name="desk_tile_soft">#E6E2DC</color>
+</resources>

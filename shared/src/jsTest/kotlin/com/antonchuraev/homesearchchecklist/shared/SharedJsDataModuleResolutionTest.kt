@@ -21,7 +21,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.OneShotReminderLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.BootUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
@@ -71,7 +71,7 @@ class SharedJsDataModuleResolutionTest {
         koin.get<BootUseCase>()
         koin.get<ChecklistLimitGate>()
         koin.get<AttachmentLimitGate>()
-        koin.get<OneShotReminderLimitGate>()
+        koin.get<ReminderLimitGate>()
         koin.get<PaywallRepository>()
         koin.get<UserDataRepository>()
         koin.get<InitialUploadGate>()

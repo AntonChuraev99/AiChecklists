@@ -84,6 +84,16 @@
 -keep class * extends org.koin.core.module.Module { *; }
 -keep class androidx.sqlite.** { *; }
 
+# ── Glance action callbacks: created by name with getDeclaredConstructor().newInstance() ──
+# glance-appwidget ships only `-keep public class * extends ...ActionCallback`, with no members. Since AGP 9
+# (android.r8.strictFullModeForKeepRules = true) such a rule no longer keeps the default constructor, R8 removed it,
+# and every widget tap that goes through actionRunCallback failed in release with NoSuchMethodException while
+# debug builds worked. Can go once the library's own rule names <init>().
+# Verify after a release build: both classes in widget/actions have an <init> line in mapping.txt.
+-keepclassmembers class * extends androidx.glance.appwidget.action.ActionCallback {
+    <init>();
+}
+
 # Coroutines (load-bearing — DO NOT drop; blanket `-keep kotlinx.coroutines.** { *; }` removed)
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}

@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate
 
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeFillLimit
 
 /**
  * Free-tier ceiling on the number of fills per checklist, as a one-shot check.

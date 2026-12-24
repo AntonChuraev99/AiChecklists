@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.navigation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -55,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,19 +67,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -93,6 +98,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
@@ -121,6 +127,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideState
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.LocalBottomChromeOverride
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -317,54 +326,67 @@ fun V2NavigationShell(
         return true
     }
 
+    // The bottom-chrome contract (Home Deck §1.4): hosted screens may hide or replace the Compact
+    // plate through [LocalBottomChromeOverride]. One holder for the shell's lifetime, provided around
+    // all three variants so a screen's registration survives a window resize; only Compact draws a
+    // plate, so on Medium/Expanded the registrations are inert and `plateHeight` stays 0.
+    val bottomChromeOverride = remember { BottomChromeOverrideState() }
+
     // [overlayContent] is handed to each variant rather than drawn here, over all three: the shell's
     // outermost Box spans the WHOLE window, and mounting the dock in it covered the rail and the
     // permanent drawer on Medium/Expanded. Each variant mounts it at the top of the region the dock
     // may legitimately own — the whole screen on Compact, the content pane beside the chrome on the
     // other two.
-    Box(modifier = Modifier.fillMaxSize()) {
-        when (rememberAppWindowSizeClass()) {
-            AppWindowSizeClass.Compact -> V2ShellCompactBar(
-                selectedTab = selectedTab,
-                onNavigate = ::guardedNavigate,
-                onOpenChat = onOpenChat,
-                onOpenChatVoice = onOpenChatVoice,
-                onOpenChatAttach = onOpenChatAttach,
-                onStartVoiceCall = onStartVoiceCall,
-                barVisible = barVisible,
-                chatOpen = chatOpen,
-                captureOpen = captureOpen,
-                overlayContent = overlayContent,
-                content = content,
-            )
+    CompositionLocalProvider(LocalBottomChromeOverride provides bottomChromeOverride) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            val windowSizeClass = rememberAppWindowSizeClass()
+            if (windowSizeClass != AppWindowSizeClass.Compact) {
+                SideEffect { bottomChromeOverride.reportPlateHeight(0.dp) }
+            }
+            when (windowSizeClass) {
+                AppWindowSizeClass.Compact -> V2ShellCompactBar(
+                    bottomChromeOverride = bottomChromeOverride,
+                    selectedTab = selectedTab,
+                    onNavigate = ::guardedNavigate,
+                    onOpenChat = onOpenChat,
+                    onOpenChatVoice = onOpenChatVoice,
+                    onOpenChatAttach = onOpenChatAttach,
+                    onStartVoiceCall = onStartVoiceCall,
+                    barVisible = barVisible,
+                    chatOpen = chatOpen,
+                    captureOpen = captureOpen,
+                    overlayContent = overlayContent,
+                    content = content,
+                )
 
-            AppWindowSizeClass.Medium -> V2ShellRail(
-                selectedTab = selectedTab,
-                onNavigate = ::guardedNavigate,
-                onOpenChat = onOpenChat,
-                // "A dock is up" is folded into showCreateFab here (and in the drawer below) rather
-                // than hiding the rail's whole header: the rail is permanent chrome, so blanking it
-                // while a dock is open would make the navigation itself flicker. Only the create
-                // button — the one that would float over its own dock — goes away. Derived from the
-                // two dock flags instead of taking a third parameter: one source of truth, so the
-                // shell cannot be told "no dock is open" and "the chat is open" in the same call.
-                showCreateFab = showCreateFab && !chatOpen && !captureOpen,
-                onOpenCreate = onOpenCreate,
-                overlayContent = overlayContent,
-                content = content,
-            )
+                AppWindowSizeClass.Medium -> V2ShellRail(
+                    selectedTab = selectedTab,
+                    onNavigate = ::guardedNavigate,
+                    onOpenChat = onOpenChat,
+                    // "A dock is up" is folded into showCreateFab here (and in the drawer below) rather
+                    // than hiding the rail's whole header: the rail is permanent chrome, so blanking it
+                    // while a dock is open would make the navigation itself flicker. Only the create
+                    // button — the one that would float over its own dock — goes away. Derived from the
+                    // two dock flags instead of taking a third parameter: one source of truth, so the
+                    // shell cannot be told "no dock is open" and "the chat is open" in the same call.
+                    showCreateFab = showCreateFab && !chatOpen && !captureOpen,
+                    onOpenCreate = onOpenCreate,
+                    overlayContent = overlayContent,
+                    content = content,
+                )
 
-            AppWindowSizeClass.Expanded -> V2ShellPermanent(
-                selectedTab = selectedTab,
-                onNavigate = ::guardedNavigate,
-                onOpenChat = onOpenChat,
-                showCreateFab = showCreateFab && !chatOpen && !captureOpen,
-                onOpenCreate = onOpenCreate,
-                onOpenSettings = onOpenSettings,
-                onOpenUpdates = onOpenUpdates,
-                overlayContent = overlayContent,
-                content = content,
-            )
+                AppWindowSizeClass.Expanded -> V2ShellPermanent(
+                    selectedTab = selectedTab,
+                    onNavigate = ::guardedNavigate,
+                    onOpenChat = onOpenChat,
+                    showCreateFab = showCreateFab && !chatOpen && !captureOpen,
+                    onOpenCreate = onOpenCreate,
+                    onOpenSettings = onOpenSettings,
+                    onOpenUpdates = onOpenUpdates,
+                    overlayContent = overlayContent,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -378,7 +400,7 @@ fun V2NavigationShell(
  * one chrome surface.
  *
  * ## One node is the plate, and it carries three things together
- * `onSizeChanged`, the `background(shoulder).clip(SheetTop)` pair and the chrome fill all sit on the
+ * `onSizeChanged`, the shoulder backdrop and the clipped chrome fill ([plate]) all sit on the
  * plate `Column`, never on the bar inside it (DESIGN_SPEC_B §11 grabli 2):
  *  - the MEASURED height covers pill + bar, so the inset the content box consumes is the whole plate
  *    — measuring only the bar would let a hosted screen's keyboard arithmetic lift its dock by the
@@ -414,6 +436,7 @@ fun V2NavigationShell(
  */
 @Composable
 private fun V2ShellCompactBar(
+    bottomChromeOverride: BottomChromeOverrideState,
     selectedTab: String,
     onNavigate: (String) -> Boolean,
     onOpenChat: () -> Unit,
@@ -476,6 +499,31 @@ private fun V2ShellCompactBar(
     // "Which parts of the chrome are on" has ONE answer per frame: pill and bar leave together.
     val chromeVisible = barVisible && !captureOpen
 
+    // A hosted screen's request (see BottomChromeOverride.kt). Honoured only where the plate itself
+    // would be drawn: a pushed route has no plate to override, and the capture dock outranks it —
+    // it is the bottom edge while it is up. No request → every branch below is today's code path.
+    val chromeOverride = if (chromeVisible) bottomChromeOverride.active else null
+    val bottomSlotHeight = when {
+        !chromeVisible -> 0.dp
+        chromeOverride is BottomChrome.Hidden -> 0.dp
+        else -> plateHeight
+    }
+    SideEffect { bottomChromeOverride.reportPlateHeight(bottomSlotHeight) }
+
+    // The screen's row above the pill. The plate is laid out at its new height at once, so the hosted
+    // screen is measured once and not on every frame; only the DRAWN top edge travels, between the height
+    // it had and the one it has.
+    val extension = chromeOverride as? BottomChrome.Extend
+    var extensionHeightPx by remember { mutableIntStateOf(0) }
+    val extended = animateFloatAsState(
+        targetValue = if (extension != null) 1f else 0f,
+        animationSpec = if (LocalReducedMotion.current) snap() else AppMotion.effectsDefaultAs(),
+        label = "v2PlateExtension",
+    )
+    // Where the plate's top is drawn, from its laid-out top: below it while the row arrives, above it (over
+    // the hosted screen) while the plate goes back down. Read while drawing only.
+    val plateTop = { extensionHeightPx * (if (extension != null) 1f - extended.value else -extended.value) }
+
     // While the chat dock owns the keyboard, the hosted screen must not follow it.
     //
     // The dock lifts itself (its own imePadding, in [overlayContent], a sibling of the content box).
@@ -527,6 +575,10 @@ private fun V2ShellCompactBar(
                         when {
                             !barVisible -> Modifier
                             captureOpen -> Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                            // Plate hidden on the screen's request: same as a pushed route —
+                            // nothing below this box, the screen insets itself.
+                            chromeOverride is BottomChrome.Hidden -> Modifier
+                            // The plate OR its replacement: both are measured into plateHeight.
                             else -> Modifier.consumeWindowInsets(WindowInsets(bottom = plateHeight))
                         }
                     )
@@ -536,14 +588,42 @@ private fun V2ShellCompactBar(
                 content(null)
             }
             when {
+                chromeOverride is BottomChrome.Hidden -> Unit
+
+                // The screen's own chrome in the plate's slot. Measured exactly like the plate (the
+                // content box consumes this height), with the system-navigation strip painted below
+                // it in the chrome tone so edge-to-edge reads the same as under the plate.
+                chromeOverride is BottomChrome.Replace -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { plateHeightPx = it.height },
+                ) {
+                    chromeOverride.content()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(AppSurface.bottomChrome())
+                            .windowInsetsBottomHeight(WindowInsets.navigationBars),
+                    )
+                }
+
                 chromeVisible -> Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { plateHeightPx = it.height }
                         .background(AppSurface.bottomChromeShoulder())
-                        .clip(AppShapeTokens.SheetTop)
-                        .background(AppSurface.bottomChrome()),
+                        .plate(AppSurface.bottomChrome(), plateTop),
                 ) {
+                    if (extension != null) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { extensionHeightPx = it.height }
+                                // Leaves with the pill, for the eye and for the a11y tree alike.
+                                .then(if (chatOpen) Modifier.clearAndSetSemantics { } else Modifier)
+                                .graphicsLayer { alpha = extended.value * (1f - handoff) },
+                        ) { extension.content() }
+                    }
                     AskGistiBar(
                         placeholder = pillLabel,
                         onClick = onOpenChat,
@@ -597,6 +677,29 @@ private fun V2ShellCompactBar(
 
         // Last child of the same fillMaxSize Box the plate lives in, so the chat dock covers it.
         overlayContent?.invoke()
+    }
+}
+
+/** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellCompactBar]; 0 at rest. */
+private fun Modifier.plate(color: Color, top: () -> Float): Modifier = this
+    .graphicsLayer {
+        val offset = top()
+        clip = true
+        shape = if (offset == 0f) AppShapeTokens.SheetTop else SheetTopAt(offset)
+    }
+    .drawBehind {
+        val above = top().coerceAtMost(0f)
+        drawRect(color, topLeft = Offset(0f, above), size = Size(size.width, size.height - above))
+    }
+
+/** `SheetTop` whose top edge lies [top] px below the node's own (above it when negative). */
+private class SheetTopAt(private val top: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val body = Size(size.width, (size.height - top).coerceAtLeast(0f))
+        return when (val outline = AppShapeTokens.SheetTop.createOutline(body, layoutDirection, density)) {
+            is Outline.Rounded -> Outline.Rounded(outline.roundRect.translate(Offset(0f, top)))
+            else -> Outline.Rectangle(Rect(Offset(0f, top), body))
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
@@ -309,12 +310,14 @@ internal class FakeCreateUserDataRepository(private val isPremium: Boolean = fal
  */
 internal class ConfigurableRemoteConfigProvider(
     private val maxChecklistsFree: Long,
+    private val maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
 ) : RemoteConfigProvider {
     override suspend fun fetchAndActivate(): Boolean = true
     override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
     override fun getString(key: String, defaultValue: String): String = defaultValue
     override fun getLong(key: String, defaultValue: Long): Long = when (key) {
         RemoteConfigKeys.MAX_CHECKLISTS_FREE -> maxChecklistsFree
+        RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE -> maxRemindersFree
         else -> defaultValue
     }
 }

@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.shared.facade
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatChoice
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatMessage
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.OutOfCreditsBannerState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.PendingChoice
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionState
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders (picker preview; words would need a language). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="50dp"
+    android:viewportWidth="96"
+    android:viewportHeight="50">
+    <path android:pathData="M0,8v-2a5,5 0,0 1,5 -5h24l5,7h56a5,5 0,0 1,5 5v13h-95z" android:fillColor="#F7AE36" />
+    <path android:pathData="M0,30a5,5 0,0 1,5 -5h30l4,-5h22l4,5h25a5,5 0,0 1,5 5v14a5,5 0,0 1,-5 5h-85a5,5 0,0 1,-5 -5z" android:fillColor="#FFE3AE" />
+    <path android:pathData="M0,30a5,5 0,0 1,5 -5h30l4,-5h22l4,5h25a5,5 0,0 1,5 5" android:strokeColor="#573B06" android:strokeWidth="2" android:strokeLineCap="round" />
+</vector>

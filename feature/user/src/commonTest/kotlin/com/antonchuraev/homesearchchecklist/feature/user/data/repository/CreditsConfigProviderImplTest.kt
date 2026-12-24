@@ -36,6 +36,18 @@ class CreditsConfigProviderImplTest {
         assertEquals(CreditsConfig(actionCost = 37, premiumDailyCreditsCap = 777), decodeCreditsConfig(raw))
     }
 
+    /** Two served prices, so neither can be the number of a constant. */
+    @Test
+    fun decode_readsTheEditPriceOfAnAiWidget() {
+        fun editCost(served: String) =
+            decodeCreditsConfig("""{"success":true,"config":{"action_cost":37,"premium_daily_credits_cap":777$served}}""").aiWidgetEditCost
+
+        assertEquals(7, editCost(""","ai_widget_edit_cost":7"""))
+        assertEquals(11, editCost(""","ai_widget_edit_cost":11"""))
+        assertNull(editCost(""), "an older server: the rest of the config is still good")
+        assertNull(editCost(""","ai_widget_edit_cost":0"""))
+    }
+
     @Test
     fun decode_missingCap_isAFailure_notADefault() {
         // An older server without the cap must not turn into a made-up number.

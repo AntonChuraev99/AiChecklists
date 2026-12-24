@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate
 
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeChecklistLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.flow.first
 

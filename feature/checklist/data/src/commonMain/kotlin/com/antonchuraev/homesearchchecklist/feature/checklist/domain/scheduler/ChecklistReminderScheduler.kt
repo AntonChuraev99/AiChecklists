@@ -55,6 +55,17 @@ interface ChecklistReminderScheduler {
      */
     fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String)
 
+    // ── Alarms that may still be waiting ──
+
+    /**
+     * Whether the list's repeat may still have an alarm: one that is late (Android puts off inexact ones) or is being
+     * delivered right now. `false` is certain, `true` is not: a removed alarm may leave its trace for a while.
+     */
+    fun mayHaveRepeatAlarm(checklistId: Long): Boolean = false
+
+    /** [mayHaveRepeatAlarm] for the repeat of a single fill item. */
+    fun mayHaveItemRepeatAlarm(fillId: Long, itemId: String): Boolean = false
+
     // ── Permission helpers (default implementations — no-op on non-Android) ──
 
     /** Returns true if exact alarms can be scheduled (always true below API 31). */

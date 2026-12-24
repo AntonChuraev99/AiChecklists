@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.Checkl
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.RemoteClassificationResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.RemoteCompletionResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.AiChatRepositoryImpl
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -4990,6 +4991,56 @@ class ChatViewModelTest {
         )
     }
 
+    /** `hasReminder` tells the model why `move_item` refuses a row, and it refuses only a live one. */
+    @Test
+    fun inboxSurface_hasReminderOnlyWhereItCanStillRing() = runTest {
+        val repo = FakeAiChatRepository(
+            classifyResult = IntentClassification(
+                intent = ChatIntent.FreeForm,
+                confidence = 1.0f,
+                layer = RoutingLayer.FullChat,
+            ),
+            agentStepResults = listOf(AgentStepResult.Final(content = "ok", creditsRemaining = 1)),
+        )
+        val past = 1_700_000_000_000L
+        val ahead = 4_000_000_000_000L
+        fun item(text: String, checked: Boolean = false) =
+            com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem(text = text, checked = checked)
+        fun com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem.daily() = withRepeatRule(
+            rule = com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule(
+                type = com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType.DAILY,
+            ),
+            timeOfDayMinutes = 540,
+            nextAt = ahead,
+        )
+        val vm = makeVm(
+            repo = repo,
+            checklistRepo = inboxCheckistRepo(
+                inboxItems = listOf(
+                    item("rang").withReminderAt(past),
+                    item("ahead").withReminderAt(ahead),
+                    item("repeats").daily(),
+                    item("series over").daily().withRepeatAdvanced(nextAt = null, newCount = 5),
+                    item("done", checked = true).withReminderAt(ahead),
+                ),
+            ),
+        )
+
+        vm.sendIntent(
+            ChatScreenIntent.OnSetScreenContext(checklistId = null, surface = ChatSurface.Inbox),
+        )
+        vm.sendIntent(ChatScreenIntent.OnInputChange("what is in my inbox?"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+
+        val snapshot = repo.agentStepScreenSnapshots.single()
+        assertNotNull(snapshot)
+        assertEquals(
+            mapOf("rang" to false, "ahead" to true, "repeats" to true, "series over" to false, "done" to false),
+            snapshot.items.associate { it.text to it.hasReminder },
+        )
+    }
+
     @Test
     fun checklistDetailSurface_sendsContextChecklistAndNoContextScreen() = runTest {
         val repo = FakeAiChatRepository(
@@ -5162,6 +5213,46 @@ class ChatViewModelTest {
         assertNull(
             repo.agentStepContextNames.single(),
             "the day is not a checklist — nothing may ride on context_checklist",
+        )
+    }
+
+    /** A date that has passed stays in the day's list, but nothing will ring for it. */
+    @Test
+    fun agendaSurface_hasReminderOnlyWhereItCanStillRing() = runTest {
+        val repo = FakeAiChatRepository(
+            classifyResult = IntentClassification(
+                intent = ChatIntent.FreeForm,
+                confidence = 1.0f,
+                layer = RoutingLayer.FullChat,
+            ),
+            agentStepResults = listOf(AgentStepResult.Final(content = "ok", creditsRemaining = 1)),
+        )
+        val past = 1_700_000_000_000L
+        val ahead = 4_000_000_000_000L
+        val vm = makeVm(
+            repo = repo,
+            checklistRepo = agendaRepo(
+                listOf(
+                    itemReminder(42L, "Groceries", "rang", past),
+                    itemReminder(42L, "Groceries", "ahead", ahead),
+                    itemReminder(42L, "Groceries", "repeats", past).copy(isRecurring = true),
+                    checklistReminder(42L, "Groceries", past),
+                ),
+            ),
+        )
+
+        vm.sendIntent(
+            ChatScreenIntent.OnSetScreenContext(checklistId = null, surface = ChatSurface.Agenda),
+        )
+        vm.sendIntent(ChatScreenIntent.OnInputChange("what should I do today?"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+
+        val snapshot = repo.agentStepScreenSnapshots.single()
+        assertNotNull(snapshot)
+        assertEquals(
+            mapOf("rang" to false, "ahead" to true, "repeats" to true, "Groceries" to false),
+            snapshot.items.associate { it.text to it.hasReminder },
         )
     }
 

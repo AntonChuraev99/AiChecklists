@@ -32,8 +32,8 @@ android {
         applicationId = "com.antonchuraev.aichecklists"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 96
-        versionName = "1.27.0"
+        versionCode = 97
+        versionName = "1.28.0"
 
         testInstrumentationRunner = "com.antonchuraev.aichecklists.TestRunner"
 

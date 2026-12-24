@@ -57,7 +57,10 @@ class CreateProjectReminderAndOptionsTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(isPremium: Boolean = false): CreateChecklistViewModel =
+    private fun createViewModel(
+        isPremium: Boolean = false,
+        maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
+    ): CreateChecklistViewModel =
         CreateChecklistViewModel(
             editChecklistId = null,
             initialText = null,
@@ -67,6 +70,7 @@ class CreateProjectReminderAndOptionsTest {
             getUserLimitsUseCase = GetUserLimitsUseCase(
                 remoteConfigProvider = ConfigurableRemoteConfigProvider(
                     maxChecklistsFree = RemoteConfigDefaults.MAX_CHECKLISTS_FREE,
+                    maxRemindersFree = maxRemindersFree,
                 ),
                 checklistRepository = repository,
                 paywallRepository = FakeCreatePaywallRepository(isPremium = isPremium),
@@ -169,8 +173,8 @@ class CreateProjectReminderAndOptionsTest {
      * touch.
      */
     @Test
-    fun onReminderClick_whenTheFreeOneShotQuotaIsSpent_opensTheSheetLocked() = testScope.runTest {
-        repository.activeReminderCount = 1
+    fun onReminderClick_whenTheFreeReminderLimitIsReached_opensTheSheetLocked() = testScope.runTest {
+        repository.activeReminderCount = 5
         val viewModel = createViewModel(isPremium = false)
         advanceUntilIdle()
 
@@ -182,9 +186,26 @@ class CreateProjectReminderAndOptionsTest {
         assertTrue(state.reminderSheetLocked, "…in its locked form")
     }
 
+    /** Two served values, so that a number written in the code cannot pass. */
+    @Test
+    fun onReminderClick_locksOnlyAtTheServedLimit() = testScope.runTest {
+        for (limit in listOf(5, 7)) {
+            val viewModel = createViewModel(maxRemindersFree = limit.toLong())
+            advanceUntilIdle()
+            for (active in 0..limit) {
+                repository.activeReminderCount = active
+                viewModel.onIntent(CreateChecklistIntent.OnReminderClick)
+                advanceUntilIdle()
+                val state = viewModel.screenState.value
+                assertEquals(active == limit, state.reminderSheetLocked, "limit $limit, active $active")
+                assertEquals(limit, state.freeReminderLimit, "the number the locked banner names")
+            }
+        }
+    }
+
     @Test
     fun onReminderClick_forAPremiumUser_opensTheSheetUnlocked() = testScope.runTest {
-        repository.activeReminderCount = 3
+        repository.activeReminderCount = 8
         val viewModel = createViewModel(isPremium = true)
         advanceUntilIdle()
 

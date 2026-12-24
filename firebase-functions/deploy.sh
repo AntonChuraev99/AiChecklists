@@ -265,6 +265,25 @@ gcloud functions deploy voice_session \
     --memory=512MB \
     --timeout=30s
 
+# Deploy desk_widget (a wish in words → a home desk widget recipe). prompts_private.py must be in
+# this folder: with the stub the function answers 503 "disabled" and charges nothing.
+# --timeout must stay above desk_widget_logic.MODEL_DEADLINE_SECONDS and below LEASE_SECONDS.
+# One-off, before the first deploy (Firestore drops finished requests after 7 days):
+#   gcloud firestore fields ttls update expires_at --collection-group=ai_widget_requests \
+#     --enable-ttl --project=$PROJECT_ID
+echo "Deploying desk_widget..."
+gcloud functions deploy desk_widget \
+    --gen2 \
+    --runtime=python312 \
+    --region=$REGION \
+    --source=. \
+    --entry-point=desk_widget \
+    --trigger-http \
+    --allow-unauthenticated \
+    --update-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
+    --memory=512MB \
+    --timeout=60s
+
 # Deploy transcribe_audio (mic voice input → text)
 echo "Deploying transcribe_audio..."
 gcloud functions deploy transcribe_audio \
@@ -292,6 +311,7 @@ echo "  classify_chat_intent: https://$REGION-$PROJECT_ID.cloudfunctions.net/cla
 echo "  chat_completion: https://$REGION-$PROJECT_ID.cloudfunctions.net/chat_completion"
 echo "  chat_agent: https://$REGION-$PROJECT_ID.cloudfunctions.net/chat_agent"
 echo "  voice_session: https://$REGION-$PROJECT_ID.cloudfunctions.net/voice_session"
+echo "  desk_widget: https://$REGION-$PROJECT_ID.cloudfunctions.net/desk_widget"
 echo "  transcribe_audio: https://$REGION-$PROJECT_ID.cloudfunctions.net/transcribe_audio"
 echo "  send_promotions_batch: https://$REGION-$PROJECT_ID.cloudfunctions.net/send_promotions_batch"
 echo "  register_push_token: https://$REGION-$PROJECT_ID.cloudfunctions.net/register_push_token"

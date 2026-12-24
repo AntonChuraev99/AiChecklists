@@ -1,11 +1,11 @@
 package com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase
 
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeChecklistLimit
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeFillLimit
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeAttachmentLimitPerItem
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeChecklistLimit
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeFillLimit
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeRecurringReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.freeWeeklyChecklistLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser
@@ -27,7 +27,7 @@ class GetUserLimitsUseCase(
         val maxChecklists = remoteConfigProvider.freeChecklistLimit()
         val maxFillsPerChecklist = remoteConfigProvider.freeFillLimit()
         val maxWeeklyChecklistsFree = remoteConfigProvider.freeWeeklyChecklistLimit()
-        val maxRecurringRemindersFree = remoteConfigProvider.freeRecurringReminderLimit()
+        val maxRecurringRemindersFree = remoteConfigProvider.freeReminderLimit()
         val maxAttachmentsPerItemFree = remoteConfigProvider.freeAttachmentLimitPerItem()
 
         return combine(

@@ -23,13 +23,15 @@ import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
 import com.antonchuraev.homesearchchecklist.csat.CsatIntent
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.csat.InAppReviewLauncher
+import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionHost
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -59,10 +61,15 @@ import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
 import com.antonchuraev.homesearchchecklist.navigation.chatDockKeepExpanded
+import com.antonchuraev.homesearchchecklist.navigation.rememberShellHostedNav
 import com.antonchuraev.homesearchchecklist.navigation.V2Destination
 import com.antonchuraev.homesearchchecklist.navigation.V2NavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.V2ShellMetrics
@@ -82,7 +89,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
@@ -257,8 +263,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiD
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiInboxPromptChips
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentChipStrip
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBanner
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.OutOfCreditsBannerDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBanner
+import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerDefaults
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ctaIntent
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
@@ -325,6 +331,7 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchReque
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCapabilities
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallAction
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallRoute
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallUiState
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.formatCallClock
 import aichecklists.core.designsystem.generated.resources.voice_call_snackbar_call_ended
@@ -468,6 +475,14 @@ fun App() {
         // Started once per process: start() is latched inside the coordinator.
         LaunchedEffect(Unit) { sessionCoordinator.start() }
 
+        // Home Deck layout sync (FEATURE_SPEC §5.4) starts with the APP: a sign-in from Settings must
+        // reconcile the desk even if it was never opened, and its RestoredFromAccount Undo is held by
+        // the relay until the desk shows it. Android only (owner decision 13: no desk on the web).
+        if (isWidgetSupported()) {
+            val deskSync: DeskSyncEventRelay = koinInject()
+            LaunchedEffect(deskSync) { deskSync.start() }
+        }
+
         // Telegram reminders (phase 4): device zone → users/{google_uid} and the reminder-channel
         // cache ReminderReceiver reads; re-checked on every foreground (ON_START below).
         val reminderProfileSync: ReminderProfileSync = koinInject()
@@ -600,11 +615,7 @@ fun App() {
                         // replaceStack that would wipe a Telegram route pushed earlier. Wait for a
                         // shell root (Main / Inbox / any v2 tab) — the same set the navigator treats
                         // as the stack's root.
-                        awaitAppShell = {
-                            snapshotFlow {
-                                navigator.backStack.any { isV2TabRoute(it) }
-                            }.first { it }
-                        },
+                        awaitAppShell = navigator::awaitAppShell,
                         openTelegramScreen = {
                             openTelegramScreen(AnalyticsEvents.Telegram.SCREEN_SOURCE_DEEP_LINK)
                         },
@@ -679,9 +690,8 @@ fun App() {
             // Splash's await (a deep link landing straight on a tab, a process restart into a saved
             // stack): without it a late-arriving arm would flip navVariant under a LIVE screen,
             // which swaps AdaptiveNavigationShell for V2NavigationShell in the `when` far below —
-            // disposing and recreating the whole NavDisplay subtree, so the SaveableStateHolder is
-            // rebuilt and the user loses scroll position and in-progress edits — and then re-roots
-            // the back stack at Inbox mid-task.
+            // replacing the whole navigation chrome under the user — and then re-roots the back stack
+            // at Inbox mid-task.
             //
             // Once latched the resolver is no longer polled, which also stops the unbounded
             // DataStore + Remote Config round-trip that an unassigned arm would otherwise repeat on
@@ -895,6 +905,12 @@ fun App() {
             val notificationsBannerSession: NotificationsBannerSession = koinInject()
             LifecycleEventEffect(Lifecycle.Event.ON_START) { notificationsBannerSession.onForeground() }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { notificationsBannerSession.onBackground() }
+
+            // The Home hints' own session, and the one offer per day they share with every other offer.
+            val homeLaunchSession: HomeLaunchSession = koinInject()
+            val homeHintJournal: HomeHintJournal = koinInject()
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { homeLaunchSession.onForeground() }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { homeLaunchSession.onBackground() }
 
             // Hero typed input / chip → the flagship "turn anything into a checklist with AI"
             // flow: route to the Analyze screen with the topic prefilled and autoAnalyze = true,
@@ -1301,6 +1317,8 @@ fun App() {
             // Voice call: one ViewModel for the whole app (Activity-scoped), so a call survives every
             // navigation below the overlay; its entry gate reads the platform and the client flag.
             val voiceCallViewModel: VoiceCallViewModel = koinViewModel()
+            // Not `by`: read only inside HomeTabRoute's `covered`, never in this body.
+            val voiceCallState = voiceCallViewModel.uiState.collectAsState()
             val voiceCapabilities: VoiceCapabilities = koinInject()
             val remoteConfigProvider: RemoteConfigProvider = koinInject()
             val isDebugBuild: Boolean = koinInject(named("isDebugBuild"))
@@ -2205,7 +2223,9 @@ fun App() {
                 )
             }
 
-            val renderNav: @Composable (DrawerState?) -> Unit = { drawerState ->
+            // Movable (see [rememberShellHostedNav]): every shell branch below renders the SAME NavDisplay,
+            // so a size-class change or a rotation keeps the saved state of all screens.
+            val renderNav = rememberShellHostedNav { drawerState ->
             CompositionLocalProvider(LocalReminderDeliveryHost provides reminderDeliveryHost) {
             NavDisplay(
                 backStack = navigator.backStack,
@@ -2621,6 +2641,24 @@ fun App() {
                             detailPlaceholder = { EmptyDetailPlaceholder() }
                         )
                     ) {
+                      // The first tab is the Inbox list OR the Home desk (Home Deck, FEATURE_SPEC §6).
+                      // HomeTabRoute decides; on platforms without the desk it always shows this Inbox.
+                      HomeTabRoute(
+                        // The day the item is FOR travels through HomeTabRoute → `captureDay` below;
+                        // here the shell only raises its dock.
+                        onAddItem = { _ ->
+                            v2ChatDockOpen = false
+                            v2CreateDockOpen = true
+                        },
+                        captureDockOpen = v2CreateDockOpen,
+                        covered = {
+                            v2ChatDockOpen || v2ChatDockClosing || voiceCallState.value != VoiceCallUiState.Closed ||
+                                csatState.showBottomSheet || showWidgetInstruction
+                        },
+                        appSnackbar = snackbarHostState,
+                        // Same path as a tap on the Projects tab (pop to the root, push the tab).
+                        onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
+                        inbox = { sharedHeader, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the screen's own capture affordance (the shell's Compact "+"
@@ -2643,13 +2681,23 @@ fun App() {
                             // so an always-on handler makes BACK dead instead of dismissing the detail
                             // pane. Derived from the SnapshotStateList, so this re-evaluates on push/pop
                             // but recomposes this entry only when the answer flips.
-                            swallowRootBack = v2InboxOnTop,
+                            // Not while the list is the desk's transient "N more today" view: BACK
+                            // must return to the desk there (HomeTabRoute handles it).
+                            swallowRootBack = v2InboxOnTop && !transientList,
                             homeSignal = v2InboxHomeSignal,
                             // The paywall entry point on the v2 HOME tab. Passed explicitly even
                             // though InboxRoute defaults to it, so all four tabs read alike here and
                             // the set of surfaces is visible in one place.
                             creditsSource = CreditsChipSource.V2_INBOX,
+                            // The Home tab draws one header over the list and the desk, with its own
+                            // chip per view; null = the Inbox draws it and reports the source above.
+                            sharedHeader = sharedHeader,
+                            // "+ Add for today / tomorrow" on the desk: the dock arrives with that
+                            // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
+                            captureRequest = captureRequest,
                         )
+                        },
+                      )
                     }
 
                     entry<AppNavRoute.Projects>(
@@ -2797,10 +2845,9 @@ fun App() {
                 // Hold a bare background for the frame(s) before the arm is known, rather than
                 // mounting a shell we may have to swap.
                 //
-                // The three branches below are three DIFFERENT call sites, so moving between them
-                // disposes and rebuilds the whole renderNav / NavDisplay subtree — a fresh
-                // SaveableStateHolder, i.e. the user loses scroll position and in-progress edits. The
-                // latch alone does not prevent that: navVariant seeds from the non-suspending
+                // The three branches below are three DIFFERENT shells, so moving between them swaps the
+                // whole navigation chrome in front of the user (renderNav itself is movable and keeps
+                // its screens' state). The latch alone does not prevent that: navVariant seeds from the non-suspending
                 // currentArm() (CONTROL until resolution lands) and only freezes once a shell has
                 // mounted, so on a path that skips Splash's await — a deep link straight into a tab, a
                 // process restart into a saved back stack — frame 1 would mount the control shell and
@@ -3129,8 +3176,10 @@ fun App() {
                 activationCoordinator.reminderOptInRequests.collect { checklistId ->
                     activationReminderTarget = activationCoordinator.reminderOptInTarget.value
                         ?: ReminderTarget.Checklist(checklistId)
+                    homeHintJournal.mark(HomeOffer.ReminderOptIn)
                 }
             }
+            ReminderPermissionHost()
             // Selection, permission ask, scheduling, snackbar and the outcome report live in the host.
             ActivationReminderHost(
                 target = activationReminderTarget,
@@ -3148,13 +3197,14 @@ fun App() {
             // is unset, we mark it shown and surface the promo. The render guard ALSO requires the
             // reminder sheet to be absent — a hard guarantee the two never co-render in one frame.
             // The flag is device-global (the widget is a per-device surface, not per-account), stored
-            // via AppDatastore — same boolean-key pattern as ActivationPrefsRepository.
-            val appDatastore: AppDatastore = koinInject()
+            // via WidgetOfferGate (core/datastore), the single owner of the key.
+            // The flag is shared with the Home desk's offer (one offer per install, FEATURE_SPEC §10.1).
+            val widgetOfferGate: WidgetOfferGate = koinInject()
             val widgetPromoAnalytics: AnalyticsTracker = koinInject()
             var showWidgetPromo by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (!isWidgetSupported()) return@LaunchedEffect
-                if (appDatastore.observeBoolean(WIDGET_PROMO_SHOWN_KEY, false).first()) return@LaunchedEffect
+                if (widgetOfferGate.isShown()) return@LaunchedEffect
                 // `.projects`, not `.checklists`: the v2 arm auto-creates a system Inbox, which would
                 // otherwise push every user over WIDGET_PROMO_MIN_CHECKLISTS one real checklist early
                 // — a retention-prompt timing difference between the arms, not a cosmetic one.
@@ -3162,24 +3212,29 @@ fun App() {
                 if (checklistCount < WIDGET_PROMO_MIN_CHECKLISTS) return@LaunchedEffect
                 // Never overlap the activation reminder soft-ask (which also drives the notif ask).
                 if (activationReminderTarget != null) return@LaunchedEffect
-                appDatastore.saveBoolean(WIDGET_PROMO_SHOWN_KEY, true)
-                widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN)
+                // Check-and-mark in one step, shared with the desk's first-tick offer: whichever
+                // trigger claims first shows; the other never fires (FEATURE_SPEC §10.1).
+                // One offer per day on Home. This runs before Home has loaded, so the day is asked for here too;
+                // the promo comes back at a later start of the app.
+                if (!homeHintJournal.claim(HomeOffer.WidgetOffer)) return@LaunchedEffect
+                if (!widgetOfferGate.tryClaim()) return@LaunchedEffect
+                widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_SHOWN, WIDGET_PROMO_VARIANT)
                 showWidgetPromo = true
             }
             if (showWidgetPromo && activationReminderTarget == null) {
                 WidgetPromoSheet(
                     onAddWidget = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_ACCEPTED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_ACCEPTED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                         // Hand off to the established widget-instruction flow (no programmatic pin API).
                         showWidgetInstruction = true
                     },
                     onSkip = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                     },
                     onDismiss = {
-                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED) }
+                        scope.launch { widgetPromoAnalytics.event(AnalyticsEvents.Widget.PROMO_DISMISSED, WIDGET_PROMO_VARIANT) }
                         showWidgetPromo = false
                     },
                 )
@@ -3242,6 +3297,15 @@ private fun isV2TabRoute(key: Any?): Boolean =
     key is AppNavRoute.Inbox || key is AppNavRoute.Calendar ||
         key is AppNavRoute.Projects || key is AppNavRoute.Main ||
         key is AppNavRoute.Overview
+
+/**
+ * Suspends until a shell root is on the back stack. Whatever arrives from outside (a link, a launcher tap)
+ * waits for it before it navigates: splash and onboarding end in a `replaceStack` that wipes a route pushed
+ * earlier.
+ */
+internal suspend fun AppNavigator.awaitAppShell() {
+    snapshotFlow { backStack.any(::isV2TabRoute) }.first { it }
+}
 
 /**
  * The [V2Destination] of the tab currently under the stack.
@@ -3332,14 +3396,15 @@ internal fun chatSurfaceFor(
     }
 }
 
-/** Device-global show-once flag for the retention widget promo sheet (see [App]). */
-private const val WIDGET_PROMO_SHOWN_KEY = "widget_promo_shown"
-
 /**
  * Minimum checklist count before the widget promo may appear. `>= 2` places it a distinct beat after
  * the post-first-checklist activation reminder, so the two retention prompts never stack.
  */
 private const val WIDGET_PROMO_MIN_CHECKLISTS = 2
+
+/** `variant` of this trigger's widget_promo_* events — one funnel with the desk's offer (§10.1). */
+private val WIDGET_PROMO_VARIANT: Map<String, Any> =
+    mapOf(AnalyticsEvents.Widget.PARAM_VARIANT to AnalyticsEvents.Widget.VARIANT_SECOND_CHECKLIST)
 
 /** Analytics `surface` of a voice call started from the Ask pill (and `source` of "Ask in chat" from it). */
 private const val VOICE_CALL_SURFACE_PILL = "pill_call"

@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.core.navigation.impl.di.navigationCo
 import com.antonchuraev.homesearchchecklist.feature.create.di.createFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.debug.di.debugFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.home.di.homeFeatureModule
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnsupportedDeskWidgetPinner
 import com.antonchuraev.homesearchchecklist.feature.onboarding.di.onboardingFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.splash.di.splashFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.analyze.di.analyzeFeatureModule
@@ -23,6 +25,14 @@ import com.antonchuraev.homesearchchecklist.telegram.telegramModule
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.bind
+import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
+import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingLanding
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
+import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 
 /**
  * The app's Koin graph: the data graph from `:shared` ([sharedDataModule]), the Compose feature
@@ -56,13 +66,38 @@ val appModule = module {
         telegramModule,
         platformModule()
     )
+    // Home Deck: the list ⇄ Home choice of the v2 first tab (FEATURE_SPEC §6). Android only in this
+    // branch (owner decision 13): isWidgetSupported() is the existing platform gate, false on web and
+    // iOS, where the holder pins the Inbox and writes nothing. Splash resolves it via HomeViewStartup.
+    single {
+        HomeViewHolder(prefs = get(), analytics = get(), logger = get(), deskSupported = isWidgetSupported(), hints = get())
+    } bind HomeViewStartup::class
+    // Home hints: what was shown, closed and done, and the one offer per day. Same platform gate as the desk.
+    single {
+        HomeHintJournal(
+            hints = get(),
+            logger = get(),
+            enabled = isWidgetSupported(),
+            nowMs = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+        )
+    }
+    // How the app was opened. Fed by App.kt (foreground, background) and MainActivity (intents, touches).
+    single { HomeLaunchSession { kotlin.time.Clock.System.now().toEpochMilliseconds() } }
+    // Onboarding Q2 → desk landing hand-off (in-process; both sides see only core/common).
+    single { DeskOnboardingLanding() }
+    // Desk → launcher pin port (FEATURE_SPEC §10). Default for platforms without launcher widgets;
+    // Android overrides it in androidAppModule (loaded after appModule).
+    single<DeskWidgetPinner> { UnsupportedDeskWidgetPinner }
     // Milestone review prompts (first item / AI answer / voice call) — observed by CsatViewModel.
     single { MilestoneReviewTrigger(get()) }
     viewModelOf(::AppViewModel)
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }
     // CsatViewModel as singleton — accessed from App.kt and DebugScreen
-    single { CsatViewModel(get(), get(), get()) }
+    single {
+        val hints = get<HomeHintJournal>()
+        CsatViewModel(get(), get(), get(), claimRatingOffer = { hints.claim(HomeOffer.Rating) })
+    }
 }
 
 expect fun platformModule(): Module

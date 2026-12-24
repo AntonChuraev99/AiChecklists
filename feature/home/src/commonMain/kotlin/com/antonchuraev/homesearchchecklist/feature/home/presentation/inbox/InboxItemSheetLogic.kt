@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
@@ -37,13 +38,39 @@ internal enum class InboxItemSheetSurface {
 internal fun resolveItemSheetSurface(
     content: InboxScreenState.Content,
     taskFound: Boolean,
+): InboxItemSheetSurface = resolveItemSheetSurface(
+    open = content.sheetForTaskId != null && taskFound,
+    notificationPermissionOpen = content.notificationPermissionOpen,
+    customPickerOpen = content.customPicker != null,
+    reminderOpen = content.reminderSheet != null,
+    noteOpen = content.noteDraft != null,
+    movePickerOpen = content.movePickerOpen,
+)
+
+/** The same arbitration for any host of the shared sheet (Inbox, Home desk) — ONE precedence order. */
+internal fun ItemSheetUi.surface(): InboxItemSheetSurface = resolveItemSheetSurface(
+    open = item != null,
+    notificationPermissionOpen = notificationPermissionOpen,
+    customPickerOpen = customPicker != null,
+    reminderOpen = reminder != null,
+    noteOpen = noteDraft != null,
+    movePickerOpen = movePickerOpen,
+)
+
+private fun resolveItemSheetSurface(
+    open: Boolean,
+    notificationPermissionOpen: Boolean,
+    customPickerOpen: Boolean,
+    reminderOpen: Boolean,
+    noteOpen: Boolean,
+    movePickerOpen: Boolean,
 ): InboxItemSheetSurface = when {
-    content.sheetForTaskId == null || !taskFound -> InboxItemSheetSurface.NONE
-    content.notificationPermissionOpen -> InboxItemSheetSurface.NOTIFICATION_PERMISSION
-    content.customPicker != null -> InboxItemSheetSurface.CUSTOM_DATE_PICKER
-    content.reminderSheet != null -> InboxItemSheetSurface.REMINDER_SHEET
-    content.noteDraft != null -> InboxItemSheetSurface.NOTE_DIALOG
-    content.movePickerOpen -> InboxItemSheetSurface.MOVE_PICKER
+    !open -> InboxItemSheetSurface.NONE
+    notificationPermissionOpen -> InboxItemSheetSurface.NOTIFICATION_PERMISSION
+    customPickerOpen -> InboxItemSheetSurface.CUSTOM_DATE_PICKER
+    reminderOpen -> InboxItemSheetSurface.REMINDER_SHEET
+    noteOpen -> InboxItemSheetSurface.NOTE_DIALOG
+    movePickerOpen -> InboxItemSheetSurface.MOVE_PICKER
     else -> InboxItemSheetSurface.ITEM_SHEET
 }
 

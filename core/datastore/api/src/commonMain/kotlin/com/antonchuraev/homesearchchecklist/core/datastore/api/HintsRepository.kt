@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.core.datastore.api
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Repository for persisting one-time UX hint states.
@@ -40,4 +41,21 @@ interface HintsRepository {
 
     /** Permanently retire the Telegram promo banner. Idempotent. */
     suspend fun markTelegramPromoRetired()
+
+    // Home hints. Default bodies so that the test fakes of the older hints keep compiling.
+
+    /** What is remembered about the Home hints. Never throws: an unreadable record has no group, so no hint shows. */
+    val homeHints: Flow<HomeHintRecord> get() = flowOf(HomeHintRecord())
+
+    /** One read-change-write at a time. Returns the stored result; throws when it could not be stored. */
+    suspend fun updateHomeHints(transform: (HomeHintRecord) -> HomeHintRecord): HomeHintRecord = transform(HomeHintRecord())
+
+    /** What has been offered on Home on the last day that had any offer. Never throws. */
+    val homeOfferDay: Flow<HomeOfferDay> get() = flowOf(HomeOfferDay())
+
+    /** Check-and-mark in one step: false = something else was offered [today]. Throws when it could not be stored. */
+    suspend fun claimHomeOffer(offer: HomeOffer, today: Long): Boolean = true
+
+    /** Marks without asking. Throws when it could not be stored. */
+    suspend fun markHomeOffer(offer: HomeOffer, today: Long) = Unit
 }

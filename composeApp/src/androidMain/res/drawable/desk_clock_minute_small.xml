@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The minute hand of a clock under 40dp, and the axis. It points at twelve; AnalogClock turns it about the middle.
+     The colour is AppTilePalette.Ink: tints reach AnalogClock from Android 12 only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M50,50L50,26.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="8" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,50a8,8 0,1 1,16,0a8,8 0,1 1,-16,0z" />
+</vector>

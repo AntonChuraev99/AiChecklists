@@ -2,6 +2,8 @@ package com.antonchuraev.homesearchchecklist.feature.user.di
 
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
+import com.antonchuraev.homesearchchecklist.feature.user.data.remote.DeskWidgetTransport
+import com.antonchuraev.homesearchchecklist.feature.user.data.remote.DeskWidgetTransportImpl
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.UserApiService
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.UserApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.user.data.repository.CreditsConfigProviderImpl
@@ -18,6 +20,9 @@ import org.koin.dsl.module
 val userFeatureModule = module {
     // User API Service for registration
     single<UserApiService> { UserApiServiceImpl(logger = get()) }
+
+    // The desk_widget function (AI widget); feature/home reads its answers.
+    single<DeskWidgetTransport> { DeskWidgetTransportImpl(logger = get()) }
 
     // Repository with DeviceIdProvider (from platform module) and UserApiService
     single {

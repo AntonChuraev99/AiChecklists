@@ -62,6 +62,8 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.bundles.koin.feature)
             implementation(libs.kotlinx.datetime)
+            // The AI widget recipe is read and written as JsonObject by hand: no serialization plugin here.
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.reorderable)
             implementation(libs.coil3.compose)
             // Haze — rememberHazeState + hazeSource for the ChecklistDetail backdrop captured by the chat dock.
@@ -92,6 +94,13 @@ kotlin {
             implementation(libs.androidx.compose.ui.test.manifest)
         }
     }
+}
+
+// DeskAiContractTest reads the case file it shares with the server: without this a change in that file alone would
+// leave the test up to date and not run.
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("firebase-functions/contracts/desk_ai_recipe_v1.cases.json"))
+        .withPathSensitivity(PathSensitivity.NONE)
 }
 
 roborazzi {

@@ -20,6 +20,119 @@
     <string name="widget_toggle_saved_refresh_failed">Пункт сохранён, но виджет не обновился</string>
     <string name="widget_config_saved_refresh_failed">Виджет сохранён, но не обновился</string>
 
+    <!-- Виджеты Home Deck на рабочем столе -->
+    <string name="desk_widget_name_today">Сегодня</string>
+    <string name="desk_widget_name_next_reminder">Ближайшее напоминание</string>
+    <string name="desk_widget_name_checklist">Чек-лист · Gisti</string>
+    <string name="desk_widget_name_progress">Прогресс</string>
+    <string name="desk_widget_name_week_ahead">Неделя вперёд</string>
+    <string name="desk_widget_name_quick_capture">Быстрое создание</string>
+    <string name="desk_widget_name_projects">Проекты</string>
+    <string name="desk_widget_name_ai">Свой виджет</string>
+    <string name="desk_widget_desc_ai">Считает то, что вы попросили, по вашим спискам</string>
+    <string name="desk_widget_desc_today">Что на сегодня, с отметкой для каждого пункта</string>
+    <string name="desk_widget_desc_next_reminder">Ближайшее напоминание и его время</string>
+    <string name="desk_widget_desc_checklist">Один список, отмечайте пункты прямо с рабочего стола</string>
+    <string name="desk_widget_desc_progress">Насколько продвинулся один список</string>
+    <string name="desk_widget_desc_week_ahead">Ближайшие семь дней одним взглядом</string>
+    <string name="desk_widget_desc_quick_capture">Новый чек-лист в одно касание</string>
+    <string name="desk_widget_desc_projects">Ваши проекты и что в них ещё открыто</string>
+    <string name="desk_widget_done_of">Готово %1$d из %2$d</string>
+    <string name="desk_widget_all_clear">Всё сделано</string>
+    <string name="desk_widget_free_day">Свободный день</string>
+    <string name="desk_widget_all_done">Все %1$d готовы</string>
+    <string name="desk_widget_nothing_coming">Ничего не запланировано</string>
+    <string name="desk_widget_nothing_short">Пока пусто</string>
+    <string name="desk_widget_missed">Пропущено</string>
+    <string name="desk_widget_repeat_daily">↻ Каждый день</string>
+    <string name="desk_widget_repeat_weekly">↻ Каждую неделю</string>
+    <string name="desk_widget_repeat_monthly">↻ Каждый месяц</string>
+    <string name="desk_widget_repeat_yearly">↻ Каждый год</string>
+    <string name="desk_widget_config_save_failed">Не удалось сохранить виджет. Добавьте его ещё раз.</string>
+    <string name="desk_widget_no_projects">Проектов пока нет</string>
+    <string name="desk_widget_new_checklist_from">Новый чек-лист из</string>
+    <string name="desk_widget_new_list">Новый список</string>
+    <string name="desk_widget_removed">Удалено из Gisti</string>
+    <string name="desk_widget_list_gone">Этого списка больше нет в Gisti. Выберите здесь другой.</string>
+    <string name="desk_widget_choose_another">Выбрать другой</string>
+    <string name="desk_widget_choose_list">Выберите список</string>
+    <string name="desk_widget_choose">Выбрать</string>
+    <string name="desk_widget_phrase_left">Ещё %1$d</string>
+    <string name="desk_widget_phrase_open">%1$d открыто</string>
+    <string name="desk_widget_word_today">сегодня</string>
+    <string name="desk_widget_word_tomorrow">завтра</string>
+    <string name="desk_widget_yesterday">Вчера</string>
+    <string name="desk_widget_reminder_short">Напоминание</string>
+    <string name="desk_widget_overdue">%1$d просрочено</string>
+    <string name="desk_widget_of">%1$d из %2$d</string>
+    <string name="desk_widget_more">ещё %1$d</string>
+    <string name="desk_widget_next">Дальше</string>
+    <string name="desk_widget_this_week">на этой неделе</string>
+    <string name="desk_widget_free_week">Свободная неделя</string>
+    <string name="desk_widget_quiet_week">Тихая неделя</string>
+    <string name="desk_widget_next_value">Дальше: %1$s</string>
+    <string name="desk_widget_photo">Фото</string>
+    <string name="desk_widget_pdf">PDF</string>
+    <string name="desk_widget_link">Ссылка</string>
+    <string name="desk_widget_mark_done">Отметить «%1$s» выполненным</string>
+    <string name="desk_widget_in_time">через %1$s</string>
+    <string name="desk_widget_due_at">Назначено на %1$s</string>
+    <string name="desk_widget_done_today">%1$d за сегодня</string>
+    <plurals name="desk_widget_things_tomorrow">
+        <item quantity="one">%1$d дело на завтра</item>
+        <item quantity="few">%1$d дела на завтра</item>
+        <item quantity="many">%1$d дел на завтра</item>
+        <item quantity="other">%1$d дела на завтра</item>
+    </plurals>
+    <plurals name="desk_widget_things">
+        <item quantity="one">%1$d дело</item>
+        <item quantity="few">%1$d дела</item>
+        <item quantity="many">%1$d дел</item>
+        <item quantity="other">%1$d дела</item>
+    </plurals>
+    <plurals name="desk_widget_projects_count">
+        <item quantity="one">%1$d проект</item>
+        <item quantity="few">%1$d проекта</item>
+        <item quantity="many">%1$d проектов</item>
+        <item quantity="other">%1$d проекта</item>
+    </plurals>
+    <!-- Your own widget. Wording = the desk tile (desk_ai_* in core/designsystem). -->
+    <string name="desk_widget_ai_update">Обновите Gisti</string>
+    <string name="desk_widget_ai_update_short">Обновить</string>
+    <string name="desk_widget_ai_none_yet">Пока пусто</string>
+    <string name="desk_widget_ai_no_date">Нет даты</string>
+    <string name="desk_widget_ai_today">Сегодня</string>
+    <string name="desk_widget_ai_done">Готово</string>
+    <string name="desk_widget_ai_done_count">Сделано: %1$d</string>
+    <string name="desk_widget_ai_to_buy">Купить: %1$d</string>
+    <string name="desk_widget_ai_pick">Выберите свой виджет</string>
+    <string name="desk_widget_ai_pick_empty">Сначала создайте свой виджет в Gisti, потом добавьте его здесь.</string>
+    <plurals name="desk_widget_ai_days">
+        <item quantity="one">%1$d день</item>
+        <item quantity="few">%1$d дня</item>
+        <item quantity="many">%1$d дней</item>
+        <item quantity="other">%1$d дня</item>
+    </plurals>
+    <plurals name="desk_widget_ai_days_ago">
+        <item quantity="one">%1$d день назад</item>
+        <item quantity="few">%1$d дня назад</item>
+        <item quantity="many">%1$d дней назад</item>
+        <item quantity="other">%1$d дня назад</item>
+    </plurals>
+    <plurals name="desk_widget_ai_books">
+        <item quantity="one">%1$d книга</item>
+        <item quantity="few">%1$d книги</item>
+        <item quantity="many">%1$d книг</item>
+        <item quantity="other">%1$d книги</item>
+    </plurals>
+    <string name="desk_widget_projects_all_done">Всё готово</string>
+    <plurals name="desk_widget_projects_finished">
+        <item quantity="one">%1$d проект завершён</item>
+        <item quantity="few">%1$d проекта завершено</item>
+        <item quantity="many">%1$d проектов завершено</item>
+        <item quantity="other">%1$d проекта завершено</item>
+    </plurals>
+
     <!-- Уведомления напоминаний -->
     <string name="reminder_all_completed">Все элементы выполнены!</string>
     <string name="reminder_notification_channel">Напоминания о чек-листах</string>
@@ -35,6 +148,37 @@
     <!-- Push-уведомления / промо (FCM re-engagement) -->
     <string name="promotions_notification_channel">Советы и предложения</string>
     <string name="promotions_notification_channel_desc">Советы по продукту, еженедельные сводки и предложения. Напоминания, которые вы ставите, — отдельный канал и остаются включёнными.</string>
+
+    <!-- Локальные напоминания вернуться -->
+    <string name="retention_streak_title">Не сбавляйте темп</string>
+    <plurals name="retention_streak_body">
+        <item quantity="one">Сегодня в списке «%2$s» остался %1$d элемент</item>
+        <item quantity="few">Сегодня в списке «%2$s» осталось %1$d элемента</item>
+        <item quantity="many">Сегодня в списке «%2$s» осталось %1$d элементов</item>
+        <item quantity="other">Сегодня в списке «%2$s» осталось %1$d элемента</item>
+    </plurals>
+    <string name="retention_overdue_title">Всё ещё в списке</string>
+    <plurals name="retention_overdue_body">
+        <item quantity="one">В списке «%2$s» ещё не выполнен %1$d элемент</item>
+        <item quantity="few">В списке «%2$s» ещё не выполнены %1$d элемента</item>
+        <item quantity="many">В списке «%2$s» ещё не выполнено %1$d элементов</item>
+        <item quantity="other">В списке «%2$s» ещё не выполнено %1$d элемента</item>
+    </plurals>
+    <string name="retention_digest_title">Итоги недели</string>
+    <plurals name="retention_digest_body_open">
+        <item quantity="one">Вас ждёт %1$d элемент. Всего чек-листов: %2$d.</item>
+        <item quantity="few">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
+        <item quantity="many">Вас ждут %1$d элементов. Всего чек-листов: %2$d.</item>
+        <item quantity="other">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
+    </plurals>
+    <string name="retention_digest_body_caught_up">Всё выполнено. Чек-листов: %1$d. Отличная работа!</string>
+    <string name="retention_comeback_title">Продолжите с того же места</string>
+    <plurals name="retention_comeback_body">
+        <item quantity="one">В списке «%2$s» вас ждёт %1$d элемент</item>
+        <item quantity="few">В списке «%2$s» вас ждут %1$d элемента</item>
+        <item quantity="many">В списке «%2$s» вас ждут %1$d элементов</item>
+        <item quantity="other">В списке «%2$s» вас ждут %1$d элемента</item>
+    </plurals>
 
     <!-- Пункты меню выделения текста ACTION_PROCESS_TEXT (должны быть короткими) -->
     <string name="process_text_create_ai">Чек-лист из текста</string>

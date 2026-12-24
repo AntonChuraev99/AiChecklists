@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -21,9 +18,7 @@ import org.koin.core.context.GlobalContext
  * Reschedules all active alarms after device reboot.
  * AlarmManager alarms are lost when the device powers off.
  *
- * For one-shot reminders: [rescheduleAllActiveReminders] re-registers future alarms.
- * For repeat schedules: [rescheduleAllActiveRepeats] re-registers future repeat alarms,
- * and [RecoverRecurringRemindersUseCase] advances past-due occurrences.
+ * [rescheduleAllReminders] re-registers the future ones and advances past-due repeats.
  *
  * On MY_PACKAGE_REPLACED (our own app update) only the local retention alarms are re-registered.
  */
@@ -37,8 +32,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
     }
 
     /**
-     * App update: user reminders are left to the existing app-start reschedule (re-running the boot
-     * recovery here would advance past-due repeats for no reason). Only the retention alarms are
+     * App update: user reminders are left to the app-start reschedule, which has just begun. Only the retention alarms are
      * re-registered — idempotently — so a come-back armed by the previous build is guaranteed to be
      * pending at its persisted instant after the update. goAsync keeps the process alive until the
      * writes land; Application.onCreate's own re-arm runs in a scope that a process cached right
@@ -75,42 +69,14 @@ class BootCompletedReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val koin = GlobalContext.getOrNull() ?: return@launch
-                val scheduler: ChecklistReminderScheduler = koin.get()
+                // 1. All reminders, the lists' and the items'; repeats that passed while the phone was off move on.
+                rescheduleAllReminders(koin)
 
-                // 1. Reschedule one-shot reminders that are still in the future
-                scheduler.rescheduleAllActiveReminders()
-
-                // 2. Reschedule repeat schedules that are still in the future
-                scheduler.rescheduleAllActiveRepeats()
-
-                // 3. Recover past-due repeat schedules (advance to next future occurrence)
-                val recoverUseCase: RecoverRecurringRemindersUseCase = koin.get()
-                val now = System.currentTimeMillis()
-                recoverUseCase(nowMillis = now)
-
-                // 4. Reschedule per-item reminders (one-shot + repeat) that are still in the future
-                val repository: ChecklistRepository = koin.get()
-                val itemReminders = repository.getAllItemRemindersForRescheduling()
-                for (info in itemReminders) {
-                    val reminderAt = info.reminderAt
-                    if (reminderAt != null && reminderAt > now) {
-                        scheduler.scheduleItemReminder(
-                            info.checklistId, info.fillId, info.itemId, reminderAt
-                        )
-                    }
-                    val repeatNextAt = info.repeatNextAt
-                    if (info.repeatRule != null && repeatNextAt != null && repeatNextAt > now) {
-                        scheduler.scheduleItemRepeat(
-                            info.checklistId, info.fillId, info.itemId, repeatNextAt
-                        )
-                    }
-                }
-
-                // 5. Re-register the LOCAL retention auto-push alarms (daily + weekly digest) — like
+                // 2. Re-register the LOCAL retention auto-push alarms (daily + weekly digest) — like
                 // all AlarmManager alarms they are cleared on power-off and must be restored on boot —
                 // and re-arm the one-shot D0->D1 come-back ONLY if it is still pending, at its
                 // persisted fire instant (or shortly if that already passed).
-                koin.get<RetentionPushScheduler>().restoreAll(koin.get<RetentionPrefs>(), now)
+                koin.get<RetentionPushScheduler>().restoreAll(koin.get<RetentionPrefs>(), System.currentTimeMillis())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

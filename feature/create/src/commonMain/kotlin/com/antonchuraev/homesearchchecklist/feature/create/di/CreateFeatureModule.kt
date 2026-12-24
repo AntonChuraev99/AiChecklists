@@ -37,7 +37,6 @@ val createFeatureModule = module {
             // means the CONTROL arm, whose form must stay exactly what it was before the redesign.
             useProjectForm = params.getOrNull<Boolean>() ?: false,
             createWeeklyChecklistUseCase = get(),
-            oneShotReminderLimitGate = get(),
             reminderCoordinator = get(),
         )
     }

@@ -83,7 +83,7 @@ class ReminderScheduler(
 
     override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
         val pendingIntent = createItemReminderPendingIntent(checklistId, fillId, itemId)
-        scheduleAlarm(triggerAtMillis, pendingIntent)
+        noteItemAlarm(fillId, itemId, repeat = false, triggerAtMillis, exact = scheduleAlarm(triggerAtMillis, pendingIntent))
     }
 
     override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
@@ -100,13 +100,14 @@ class ReminderScheduler(
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
         pendingIntent?.let { alarmManager.cancel(it) }
+        ExactItemAlarms.remove(fillId, itemId, repeat = false)
     }
 
     // ─── Per-item repeat schedule ───
 
     override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
         val pendingIntent = createItemRepeatPendingIntent(checklistId, fillId, itemId)
-        scheduleAlarm(triggerAtMillis, pendingIntent)
+        noteItemAlarm(fillId, itemId, repeat = true, triggerAtMillis, exact = scheduleAlarm(triggerAtMillis, pendingIntent))
     }
 
     override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {
@@ -123,7 +124,24 @@ class ReminderScheduler(
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )
         pendingIntent?.let { alarmManager.cancel(it) }
+        ExactItemAlarms.remove(fillId, itemId, repeat = true)
     }
+
+    // ─── Alarms that may still be waiting ───
+
+    override fun mayHaveRepeatAlarm(checklistId: Long): Boolean =
+        exists(ReminderReceiver.ACTION_REPEAT_FIRE, repeatRequestCode(checklistId))
+
+    override fun mayHaveItemRepeatAlarm(fillId: Long, itemId: String): Boolean =
+        exists(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE, itemRepeatRequestCode(fillId, itemId))
+
+    /** The system holds an alarm's PendingIntent until its broadcast is over. Extras play no part in finding it. */
+    private fun exists(action: String, requestCode: Int): Boolean = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ReminderReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+    ) != null
 
     // ─── Permissions ───
 
@@ -191,8 +209,14 @@ class ReminderScheduler(
 
     // ─── Internal helpers ───
 
-    private fun scheduleAlarm(triggerAtMillis: Long, pendingIntent: PendingIntent) {
-        if (canScheduleExactAlarms()) {
+    private fun noteItemAlarm(fillId: Long, itemId: String, repeat: Boolean, atMillis: Long, exact: Boolean) {
+        if (exact) ExactItemAlarms.set(fillId, itemId, repeat, atMillis) else ExactItemAlarms.remove(fillId, itemId, repeat)
+    }
+
+    /** @return whether the alarm is set as an exact one. */
+    private fun scheduleAlarm(triggerAtMillis: Long, pendingIntent: PendingIntent): Boolean {
+        val exact = canScheduleExactAlarms()
+        if (exact) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 triggerAtMillis,
@@ -205,6 +229,7 @@ class ReminderScheduler(
                 pendingIntent
             )
         }
+        return exact
     }
 
     private fun createReminderPendingIntent(checklistId: Long): PendingIntent {

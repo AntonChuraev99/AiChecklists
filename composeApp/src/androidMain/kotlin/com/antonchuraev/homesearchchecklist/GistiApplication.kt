@@ -14,14 +14,20 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.di.appModule
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.RevenueCatInitializer
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
+import com.antonchuraev.homesearchchecklist.notification.followReminders
+import com.antonchuraev.homesearchchecklist.notification.rescheduleAllReminders
+import com.antonchuraev.homesearchchecklist.notification.takeDownGoneReminders
 import com.antonchuraev.homesearchchecklist.push.PushNotificationChannels
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +72,9 @@ open class GistiApplication : Application() {
 
         // Re-schedule active reminders (survives app updates and process death)
         rescheduleReminders()
+
+        // Take reminders out of the shade once their tasks are done or deleted
+        watchGoneReminders()
 
         // Make sure the server has this install's FCM token. No lastActiveAt here: activity is
         // written from MainActivity's foreground only.
@@ -304,14 +313,23 @@ open class GistiApplication : Application() {
 
     private fun rescheduleReminders() {
         applicationScope.launch {
-            try {
-                val scheduler: ChecklistReminderScheduler =
-                    GlobalContext.getOrNull()?.get() ?: return@launch
-                scheduler.rescheduleAllActiveReminders()
-                scheduler.rescheduleAllActiveRepeats()
-            } catch (_: Exception) {
-                // Non-critical — reminders will be rescheduled next launch
+            val koin = GlobalContext.getOrNull() ?: return@launch
+            followReminders(koin) {
+                // The items' too: taking the exact alarm permission away cancels them and kills the process.
+                val items = rescheduleAllReminders(koin)
+                if (koin.getOrNull<ChecklistReminderScheduler>()?.canScheduleExactAlarms() == false) {
+                    DeskWidgetAlarm.startedWithoutExactAlarms(applicationContext, items.mapNotNull { if (it.repeatRule != null) it.repeatNextAt else it.reminderAt })
+                }
             }
+        }
+    }
+
+    private fun watchGoneReminders() {
+        applicationScope.launch {
+            val koin = GlobalContext.getOrNull() ?: return@launch
+            val checklists: ChecklistDao = koin.getOrNull() ?: return@launch
+            val fills: ChecklistFillDao = koin.getOrNull() ?: return@launch
+            takeDownGoneReminders(applicationContext, checklists, fills, koin.getOrNull())
         }
     }
 

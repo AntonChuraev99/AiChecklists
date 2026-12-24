@@ -6,6 +6,8 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.SignInException
 import com.antonchuraev.homesearchchecklist.core.common.api.WebStagedBytes
 import com.antonchuraev.homesearchchecklist.core.datastore.api.createDataStore
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.ChecklistSyncData
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FillSyncData
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.shared.FakeAuthPort
 import com.antonchuraev.homesearchchecklist.shared.FakeRemoteConfigPort
 import com.antonchuraev.homesearchchecklist.shared.RecordingLogger
@@ -141,6 +143,22 @@ class WebPortAdaptersTest {
         assertEquals("users/u/checklists", op["collectionPath"]!!.jsonPrimitive.content)
         assertEquals("c1", op["docId"]!!.jsonPrimitive.content)
         assertEquals("Trip", op["data"]!!.jsonObject["name"]!!.jsonPrimitive.content)
+    }
+
+    /** The completion time lives inside the fill's `itemsJson`; both directions must keep it as written. */
+    @Test
+    fun completedAtSurvivesTheUploadAndTheDownload() {
+        val item = ChecklistFillItem(text = "Pack", checked = false).withChecked(true, atMillis = 1_766_000_000_000L)
+        val fill = FillSyncData(cloudId = "f1", name = "", itemsJson = Json.encodeToString(listOf(item)), isDefault = true)
+        val checklist = ChecklistSyncData(cloudId = "c1", name = "Trip", itemsJson = "[]", fills = listOf(fill))
+
+        val uploaded = Json.parseToJsonElement(encodeBatch("users/u/checklists", listOf(checklist)))
+            .jsonArray.single().jsonObject["data"]!!.toString()
+        val downloaded = Json.decodeFromString<ChecklistSyncData>(uploaded)
+
+        val restored = Json.decodeFromString<List<ChecklistFillItem>>(downloaded.fills.single().itemsJson).single()
+        assertTrue(restored.checked)
+        assertEquals(1_766_000_000_000L, restored.completedAt)
     }
 
     // ── Analytics ───────────────────────────────────────────────────────────────────────────

@@ -2,12 +2,14 @@ package com.antonchuraev.homesearchchecklist.di
 
 import com.antonchuraev.homesearchchecklist.core.common.impl.di.commonCoreModule
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.di.datastoreModule
 import com.antonchuraev.homesearchchecklist.csat.CsatManager
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatDataModule
 import com.antonchuraev.homesearchchecklist.feature.analyze.di.analyzeDataModule
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.DeskInitialSyncGate
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.InitialUploadGate
 import com.antonchuraev.homesearchchecklist.feature.checklist.di.checklistFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.create.di.createDataModule
@@ -60,6 +62,15 @@ val sharedCommonDataModule = module {
     // Interface lives in :feature:checklist:data; impl is here so the feature module
     // stays free of any DataStore dependency (same boundary as FirestoreSyncDataSource).
     single<InitialUploadGate> { InitialUploadGateImpl(get<AppDatastore>()) }
+    // Desk twin of the gate above: the first-sign-in desk reconcile, per uid (FEATURE_SPEC §5.4).
+    // The key lives in core/datastore (DeskPrefsRepository); this only adapts it to the feature's interface.
+    single<DeskInitialSyncGate> {
+        val prefs = get<DeskPrefsRepository>()
+        object : DeskInitialSyncGate {
+            override suspend fun isDone(uid: String): Boolean = prefs.isDeskInitialSyncDone(uid)
+            override suspend fun markDone(uid: String) = prefs.markDeskInitialSyncDone(uid)
+        }
+    }
     single { CsatManager(get()) }
     // The account session (ADR 2026-11-18 step 3.2c): restore, Google sign-in → link, sign-out, the
     // local-edit push trigger and — started from App.kt — the live credits / premium listener on
