@@ -99,6 +99,7 @@ import com.antonchuraev.homesearchchecklist.shared.ports.RemoteConfigPort
 import com.antonchuraev.homesearchchecklist.shared.ports.StringsPort
 import com.antonchuraev.homesearchchecklist.shared.ports.TemplatesPort
 import com.antonchuraev.homesearchchecklist.shared.ports.WebPorts
+import com.antonchuraev.homesearchchecklist.shared.web.WebRedirectSignIn
 import kotlin.js.Promise
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -216,6 +217,7 @@ class GistiWebStore(
     private val inboxDisplay: InboxDisplayPrefsRepository = koin.get()
     private val datastore: AppDatastore = koin.get()
     private val telegram = TelegramAccountApiServiceImpl(logger)
+    private val redirectSignIn = WebRedirectSignIn(session, datastore)
 
     // The sync pipeline starts itself on the auth state (SyncRepositoryImpl.init) — it only has to exist.
     private val sync: SyncRepository = koin.get()
@@ -278,7 +280,7 @@ class GistiWebStore(
         val result = boot()
         logger.info(TAG, "boot: userId=${result.userData.userId.take(8)} new=${result.isNewUser}")
         session.start()
-        scope.launch { runLogged("restoreSession") { session.restoreSession() } }
+        scope.launch { runLogged("restoreSession") { redirectSignIn.restore() } }
         scope.launch { runLogged("pushPendingChangesOnLocalEdits") { session.pushPendingChangesOnLocalEdits() } }
         scope.launch {
             runLogged("remote config") { remoteConfigProvider.fetchAndActivate() }
@@ -339,7 +341,7 @@ class GistiWebStore(
         }, onNext, onError)
 
     fun signInWithGoogle(): Promise<String> = command {
-        when (val outcome = session.signInWithGoogle(trackFunnel = true)) {
+        when (val outcome = redirectSignIn.signIn()) {
             is SignInOutcome.Success -> okJson()
             is SignInOutcome.Failure -> {
                 val cause = outcome.cause?.message.orEmpty()

@@ -5,6 +5,7 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleUser
 import com.antonchuraev.homesearchchecklist.core.auth.api.SignInError
 import com.antonchuraev.homesearchchecklist.core.auth.api.SignInException
+import com.antonchuraev.homesearchchecklist.core.auth.api.SignInRedirectStartedException
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.shared.ports.AuthPort
 import com.antonchuraev.homesearchchecklist.shared.ports.WebAuthUser
@@ -22,8 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * failure exactly like an Android one.
  *
  * Mobile web: the sign-in leaves the page for Google. [authState] stays `Loading` and the call
- * returns a failure that is informational only (`redirect-in-progress`) — after the reload
- * [restoreSession] picks the user up. Same contract as the wasm app.
+ * returns [SignInRedirectStartedException] — after the reload [restoreSession] picks the user up and
+ * `SessionCoordinator.completeGoogleLinkAfterRestore` links the account ([WebRedirectSignIn]).
  */
 internal class PortGoogleAuthRepository(
     private val port: AuthPort,
@@ -65,7 +66,7 @@ internal class PortGoogleAuthRepository(
     private fun handleSignInResult(result: WebSignInResult): Result<GoogleUser> {
         if (result.redirecting) {
             logger.info(TAG, "signIn: mobile web redirect started — authState stays Loading until the reload")
-            return Result.failure(IllegalStateException(REDIRECT_IN_PROGRESS))
+            return Result.failure(SignInRedirectStartedException())
         }
         val user = result.user
         if (user != null) {
@@ -102,7 +103,6 @@ internal class PortGoogleAuthRepository(
 
     private companion object {
         const val TAG = "WebAuth"
-        const val REDIRECT_IN_PROGRESS = "redirect-in-progress"
     }
 }
 

@@ -57,6 +57,8 @@ internal class SessionUserDataRepository(
     var paywallLinked = false
     val linkCalls = mutableListOf<Pair<String, String>>()
     val creditUpdates = mutableListOf<Pair<Int, Boolean>>()
+    /** When set, a successful link writes the Google fields the way the real repository does. */
+    var linkPersists = false
 
     override fun getUserDataFlow(): StateFlow<UserData> = flow
     override suspend fun getUserData(): UserData {
@@ -94,6 +96,9 @@ internal class SessionUserDataRepository(
         journal.record("linkGoogleAccount")
         linkCalls += idToken to platform
         linkThrows?.let { throw it }
+        if (linkPersists) {
+            linkResult.onSuccess { flow.value = flow.value.copy(isGoogleLinked = true, googleEmail = it.googleEmail) }
+        }
         return linkResult
     }
 
