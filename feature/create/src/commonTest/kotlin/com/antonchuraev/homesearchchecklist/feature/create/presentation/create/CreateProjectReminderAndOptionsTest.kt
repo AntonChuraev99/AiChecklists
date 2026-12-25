@@ -203,6 +203,98 @@ class CreateProjectReminderAndOptionsTest {
         }
     }
 
+    // ── What the form has staged takes places too ────────────────────────────
+
+    private fun TestScope.send(viewModel: CreateChecklistViewModel, vararg intents: CreateChecklistIntent) {
+        intents.forEach { viewModel.onIntent(it); advanceUntilIdle() }
+    }
+
+    private fun preset() = CreateChecklistIntent.OnReminderPresetSelected(currentTimeMillis() + 60 * 60 * 1000L)
+    private val repeatTab = CreateChecklistIntent.OnReminderTabSelected(ReminderTab.REPEAT)
+    private val onceTab = CreateChecklistIntent.OnReminderTabSelected(ReminderTab.ONCE)
+
+    /** Two free places hold a date and a repeat, one holds only the date. */
+    @Test
+    fun repeatAfterAStagedDate_needsAPlaceOfItsOwn() = testScope.runTest {
+        for (limit in listOf(5, 7)) {
+            for (free in listOf(2, 1)) {
+                repository.activeReminderCount = limit - free
+                navigator.paywallSource = null
+                val viewModel = createViewModel(maxRemindersFree = limit.toLong())
+                advanceUntilIdle()
+
+                send(viewModel, CreateChecklistIntent.OnReminderClick, preset(), CreateChecklistIntent.OnReminderClick, repeatTab)
+
+                val state = viewModel.screenState.value
+                assertNotNull(state.reminderAt, "the staged date stays")
+                assertEquals(free == 2, state.pendingRepeatConfig != null, "limit $limit, free places $free")
+                assertEquals("create_recurring_limit".takeIf { free == 1 }, navigator.paywallSource, "limit $limit, free places $free")
+            }
+        }
+    }
+
+    @Test
+    fun dateAfterAStagedRepeat_needsAPlaceOfItsOwn() = testScope.runTest {
+        for (limit in listOf(5, 7)) {
+            for (free in listOf(2, 1)) {
+                repository.activeReminderCount = limit - free
+                navigator.paywallSource = null
+                val viewModel = createViewModel(maxRemindersFree = limit.toLong())
+                advanceUntilIdle()
+
+                send(viewModel, CreateChecklistIntent.OnReminderClick, repeatTab, CreateChecklistIntent.OnSaveRepeat)
+                send(viewModel, CreateChecklistIntent.OnReminderClick, onceTab, preset())
+
+                val state = viewModel.screenState.value
+                assertNotNull(state.repeatRule, "the staged repeat stays")
+                assertEquals(free == 2, state.reminderAt != null, "limit $limit, free places $free")
+                assertEquals("create_recurring_limit".takeIf { free == 1 }, navigator.paywallSource, "limit $limit, free places $free")
+            }
+        }
+    }
+
+    /** The draft of a repeat outlives the sheet: begun first, it is no way past the limit after the date. */
+    @Test
+    fun repeatDraftedBeforeTheDate_isRefusedOnTheLastPlace() = testScope.runTest {
+        repository.activeReminderCount = 4
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        send(viewModel, CreateChecklistIntent.OnReminderClick, repeatTab, onceTab, preset())
+        send(viewModel, CreateChecklistIntent.OnReminderClick, repeatTab)
+
+        assertEquals(ReminderTab.ONCE, viewModel.screenState.value.activeReminderTab)
+        assertEquals("create_recurring_limit", navigator.paywallSource)
+    }
+
+    @Test
+    fun whatIsStagedOnTheLastPlace_canBeChanged() = testScope.runTest {
+        repository.activeReminderCount = 4
+        val withDate = createViewModel()
+        val withRepeat = createViewModel()
+        advanceUntilIdle()
+        val later = currentTimeMillis() + 2 * 60 * 60 * 1000L
+
+        send(withDate, CreateChecklistIntent.OnReminderClick, preset(), CreateChecklistIntent.OnReminderClick, CreateChecklistIntent.OnReminderPresetSelected(later))
+        send(withRepeat, CreateChecklistIntent.OnReminderClick, repeatTab, CreateChecklistIntent.OnSaveRepeat, CreateChecklistIntent.OnReminderClick, repeatTab)
+
+        assertEquals(later, withDate.screenState.value.reminderAt)
+        assertNotNull(withRepeat.screenState.value.pendingRepeatConfig)
+        assertNull(navigator.paywallSource)
+    }
+
+    @Test
+    fun onReminderClick_locksWhenRepeatsTakeThePlaces() = testScope.runTest {
+        repository.activeReminderCount = 2
+        repository.activeRepeatScheduleCount = 3
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        send(viewModel, CreateChecklistIntent.OnReminderClick)
+
+        assertTrue(viewModel.screenState.value.reminderSheetLocked)
+    }
+
     @Test
     fun onReminderClick_forAPremiumUser_opensTheSheetUnlocked() = testScope.runTest {
         repository.activeReminderCount = 8

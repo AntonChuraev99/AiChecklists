@@ -29,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -530,7 +531,7 @@ internal class ItemSheetController(
             val lockedAtLimit = runCatching {
                 limits?.maxRecurringReminders?.takeUnless {
                     item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
-                        limits.canAddReminder(repository.countActiveReminders())
+                        limits.canAddReminder(repository.countRemindersUnderFreeLimit())
                 }
             }.getOrElse { e ->
                 if (e is CancellationException) throw e

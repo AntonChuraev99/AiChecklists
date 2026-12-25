@@ -312,20 +312,22 @@ class ChecklistRepositoryImpl(
         val now = currentTimeMillis()
         // Checklist-level one-shot reminders still in the future (original behavior preserved)
         val checklistOneShot = checklistDao.countActiveReminders(now)
-        // Per-item reminders: scan all default fills in-memory.
+        // Per-item reminders: scan all fills in-memory, the additional ones too.
         // Items are serialized JSON — not SQL-queryable columns.
         // Counts each item whose reminder can still ring (one-shot ahead OR recurring, not done):
         // a fired date and a done task keep their fields but must not eat the free limit.
-        // Note: checklist-level repeat schedules are NOT included here — they have a
-        // separate gate via countActiveRepeatSchedules() in ChecklistDetailViewModel.
-        // A deleted list keeps its fills until a sync removes it; its reminders are gone for the user.
-        val deletedListIds = checklistDao.getDeletedIds().toSet()
-        val itemReminderCount = fillDao.getAllDefaultFills()
-            .filter { entity -> !entity.isDeleted && entity.checklistId !in deletedListIds }
-            .sumOf { entity ->
-                entity.items.count { item -> item.isReminderActive(now) }
-            }
+        // Note: checklist-level repeat schedules are NOT included here — countRemindersUnderFreeLimit()
+        // adds them.
+        val itemReminderCount = fillsWithReminders().sumOf { entity ->
+            entity.items.count { item -> item.isReminderActive(now) }
+        }
         return checklistOneShot + itemReminderCount
+    }
+
+    /** A deleted list keeps its fills until a sync removes it; its reminders are gone for the user. */
+    private suspend fun fillsWithReminders(): List<ChecklistFillEntity> {
+        val deletedListIds = checklistDao.getDeletedIds().toSet()
+        return fillDao.getAllLiveFills().filter { it.checklistId !in deletedListIds }
     }
 
     override suspend fun getActiveReminders(): List<ChecklistReminderInfo> {
@@ -407,7 +409,7 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun getAllItemRemindersForRescheduling(): List<ItemReminderInfo> {
-        return fillDao.getAllDefaultFills().flatMap { entity ->
+        return fillsWithReminders().flatMap { entity ->
             entity.items
                 // A done item keeps its reminder fields but has no alarm; neither has a muted one.
                 .filter { item -> item.hasActiveReminder && item.alarmEnabled && !item.checked }

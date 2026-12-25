@@ -153,6 +153,7 @@ private open class FakeRepository(
     private val remindersInRange: List<TodayReminderInfo> = emptyList(),
     /** How many recurring reminders are already armed — the left side of the repeat gate. */
     private val activeReminderCount: Int = 0,
+    private val activeRepeatCount: Int = 0,
 ) : ChecklistRepository {
     override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
     override suspend fun addChecklist(checklist: Checklist): Long = 0L
@@ -174,7 +175,7 @@ private open class FakeRepository(
     override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) {}
     override suspend fun clearRepeatSchedule(checklistId: Long) {}
     override suspend fun resetDefaultFillChecks(checklistId: Long) {}
-    override suspend fun countActiveRepeatSchedules(): Int = 0
+    override suspend fun countActiveRepeatSchedules(): Int = activeRepeatCount
     override suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo> = emptyList()
     override suspend fun getPastDueRepeatSchedules(nowMillis: Long): List<ChecklistRepeatInfo> = emptyList()
     override suspend fun getTotalAdditionalFillCount(): Int = 0
@@ -967,6 +968,23 @@ class TodayViewModelTest {
 
         val sheet = assertNotNull(vm.due.value.sheet, "Repeat must open the v1 sheet")
         assertTrue(sheet.locked, "2 armed reminders against a served ceiling of 2 is AT the limit")
+    }
+
+    /** One task rings and one whole list repeats: two places. */
+    @Test
+    fun repeatClick_theRepeatOfAListTakesAPlaceToo() = runTest {
+        for (limit in listOf(2L, 3L)) {
+            val repo = FakeRepository(activeReminderCount = 1, activeRepeatCount = 1)
+            val vm = TodayViewModel(
+                repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger,
+                limitsUseCase(repository = repo, maxRecurringRemindersFree = limit),
+                NoOpSmartDateParser,
+            )
+
+            vm.onIntent(TodayIntent.OnDue(DraftDueIntent.OnRepeatClick))
+
+            assertEquals(limit == 2L, vm.due.value.sheet?.locked, "limit $limit")
+        }
     }
 
     /**

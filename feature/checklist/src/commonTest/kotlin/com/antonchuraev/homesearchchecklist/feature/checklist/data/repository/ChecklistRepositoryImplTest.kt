@@ -876,6 +876,7 @@ class ChecklistRepositoryImplTest {
         override suspend fun getCountByChecklistId(checklistId: Long): Int = 0
         override suspend fun getTotalAdditionalFillCount(): Int = 0
         override suspend fun getAllDefaultFills(): List<ChecklistFillEntity> = fills.filter { it.isDefault }
+        override suspend fun getAllLiveFills(): List<ChecklistFillEntity> = fills.filter { !it.isDeleted }
         override suspend fun getAllFillsByChecklistId(checklistId: Long): List<ChecklistFillEntity> =
             fills.filter { it.checklistId == checklistId }
         override suspend fun deleteById(id: Long) {
