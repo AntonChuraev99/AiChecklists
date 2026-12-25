@@ -135,6 +135,13 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, android-platform-expert: buttons of the notification -> merged here, the build and the tests of notifications pass. Not run
   on an emulator.
 - 2026-12-26, main: the vocabulary applied to six string files, ten missing Hindi strings added; the tests that quote them are next.
+- 2026-12-26, main: vocabulary committed. The run of five modules failed only where a check quotes an old word; those checks, the device
+  scripts and one web check got the new words. Checks of absence ("the loader is gone") stay green after a rename whatever happens, so
+  they were searched for by hand. Open: on the screen of analysis the title and the button now both say "Make a list", so the device
+  script may hit the title; look at it on the emulator.
+- 2026-12-26, main: the chat says a message costs 0-3 credits, while the classifier and the assistant together take 4. Goes to the owner
+  together with the question about the price of a message.
+- 2026-12-26, compose-expert: nine notes of critic 2 given. feature-expert: first run by a gallery link given, in its own worktree.
 
 ## Machine
 
