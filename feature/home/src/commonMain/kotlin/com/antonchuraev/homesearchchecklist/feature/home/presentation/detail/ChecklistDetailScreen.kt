@@ -2,7 +2,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.material.icons.outlined.Palette
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -34,8 +33,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,28 +72,22 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Repeat
@@ -158,7 +149,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -3317,7 +3307,7 @@ internal fun NoteDialog(
 }
 
 @Composable
-private fun AddFillDialog(
+internal fun AddFillDialog(
     fillName: String,
     error: String?,
     isLoading: Boolean,
@@ -3405,7 +3395,7 @@ private fun DeleteConfirmationDialog(
 }
 
 @Composable
-private fun FillTargetBottomSheet(
+internal fun FillTargetBottomSheet(
     onFillMainChecklist: () -> Unit,
     onCreateNewFill: () -> Unit,
     onDismiss: () -> Unit
@@ -3710,7 +3700,7 @@ internal fun DisableFoldersConfirmationDialog(
 }
 
 @Composable
-private fun FillLimitDialog(
+internal fun FillLimitDialog(
     maxFills: Int,
     onDismiss: () -> Unit,
     onUpgrade: () -> Unit
@@ -3871,7 +3861,6 @@ private fun FullScreenIntentInstructionSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
                 .padding(bottom = AppDimens.SpacingXxl),
@@ -3939,7 +3928,6 @@ private fun ExactAlarmInstructionSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
                 .padding(bottom = AppDimens.SpacingXxl),
@@ -4017,331 +4005,6 @@ private fun StepRow(number: Int, text: String) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-@Composable
-private fun OverflowMenuSheet(
-    separateCompleted: Boolean,
-    autoDeleteCompleted: Boolean,
-    hasCompletedItems: Boolean,
-    foldersEnabled: Boolean,
-    // True while drilled into a folder (state.currentFolderId != null). Retargets the destructive
-    // row from the whole checklist to THIS folder — deleting the checklist from inside one of its
-    // folders reads as a mis-tap, and the folder is what the user is looking at.
-    insideFolder: Boolean,
-    isWeeklyMode: Boolean,
-    onEditClick: () -> Unit,
-    /** "Colour and emoji"; null = no such row (classic layout, a folder, the Inbox). */
-    onLookClick: (() -> Unit)? = null,
-    onFillClick: () -> Unit,
-    /**
-     * Share the checklist. Non-null only in the v2 arm, where the toolbar was trimmed to three icons
-     * and Share moved in here; null in control leaves the sheet exactly as it was (Share still has
-     * its own toolbar button there, so a row would be a duplicate).
-     */
-    onShareClick: (() -> Unit)? = null,
-    onCreateFolder: () -> Unit,
-    onToggleFoldersEnabled: () -> Unit,
-    onDeleteCompletedItems: () -> Unit,
-    onToggleAutoDeleteCompleted: () -> Unit,
-    onToggleSeparateCompleted: () -> Unit,
-    onDeleteClick: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.more_options)) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                .padding(bottom = AppDimens.SpacingXxl)
-        ) {
-            // Edit checklist — navigates to the edit screen. Moved here from the toolbar so the bar
-            // stays at three primary actions (add / reminder / share + overflow).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onEditClick() }
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(Res.string.checklist_edit_title),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            HorizontalDivider()
-
-            if (onLookClick != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onLookClick() }
-                        .padding(vertical = AppDimens.SpacingMd),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                    Text(
-                        text = stringResource(Res.string.project_look_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                HorizontalDivider()
-            }
-
-            // Fill checklist — opens the Fill options sheet (manual / via AI). Moved here from the
-            // toolbar; toggles the local showFillSheet flag at the call site.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onFillClick() }
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.NoteAdd,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(Res.string.fill_options_open),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            HorizontalDivider()
-
-            // Share — v2 only (see [onShareClick]). Third, right after the two other "do something
-            // with this whole checklist" rows and above the structural toggles.
-            if (onShareClick != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onShareClick() }
-                        .padding(vertical = AppDimens.SpacingMd),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Share,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                    Text(
-                        text = stringResource(Res.string.share),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                HorizontalDivider()
-            }
-
-            // Folders master toggle. Mutually exclusive with Weekly view: disabled (greyed, with a
-            // hint) while the checklist is in Weekly mode, since both are alternative groupings of
-            // the same flat list.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (isWeeklyMode) Modifier else Modifier.clickable { onToggleFoldersEnabled() }
-                    )
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Folder,
-                    contentDescription = null,
-                    tint = if (isWeeklyMode) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(Res.string.folders_toggle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isWeeklyMode) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        else MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (isWeeklyMode) {
-                        Text(
-                            text = stringResource(Res.string.folders_toggle_weekly_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                AppSwitch(
-                    checked = foldersEnabled,
-                    onCheckedChange = null,
-                    enabled = !isWeeklyMode,
-                )
-            }
-
-            HorizontalDivider()
-
-            // New Folder (folder mode only) — creates a folder at the current drill-down level.
-            if (foldersEnabled) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onCreateFolder() }
-                        .padding(vertical = AppDimens.SpacingMd),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CreateNewFolder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                    Text(
-                        text = stringResource(Res.string.folder_create),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                HorizontalDivider()
-            }
-
-            // Delete completed items button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (hasCompletedItems) Modifier.clickable { onDeleteCompletedItems() }
-                        else Modifier
-                    )
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.PlaylistRemove,
-                    contentDescription = null,
-                    tint = if (hasCompletedItems) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(Res.string.delete_completed_items),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (hasCompletedItems) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                )
-            }
-
-            HorizontalDivider()
-
-            // Auto-delete completed toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleAutoDeleteCompleted() }
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.RemoveDone,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(Res.string.auto_delete_completed),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                AppSwitch(
-                    checked = autoDeleteCompleted,
-                    onCheckedChange = null
-                )
-            }
-
-            HorizontalDivider()
-
-            // Separate completed toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggleSeparateCompleted() }
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(Res.string.separate_completed),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                AppSwitch(
-                    checked = separateCompleted,
-                    onCheckedChange = null
-                )
-            }
-
-            HorizontalDivider()
-
-            // Delete checklist — or, while drilled into a folder, delete that folder instead.
-            // The call site branches on the same insideFolder flag, so label and action can't
-            // drift apart.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onDeleteClick() }
-                    .padding(vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(
-                        if (insideFolder) Res.string.folder_delete else Res.string.delete_checklist
-                    ),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        }
     }
 }
 

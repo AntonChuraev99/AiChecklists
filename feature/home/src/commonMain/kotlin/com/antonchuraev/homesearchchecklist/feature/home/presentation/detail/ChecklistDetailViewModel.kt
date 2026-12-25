@@ -19,7 +19,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
@@ -43,6 +42,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolv
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.switchAlarm
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.FoldersTap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.allowsOneMoreFill
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.flattened
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.foldersTap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.withNewFolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectLookEditor
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
@@ -180,6 +185,9 @@ class ChecklistDetailViewModel(
 
     /** The shared write of a task's date and its alarm. */
     private val reminderWriter = ItemReminderWriter(reminderCoordinator, analyticsTracker)
+
+    /** The settings sheet's writes, shared with the project pages of the Inbox tab. */
+    private val menuWriter = ProjectMenuWriter(repository, reminderCoordinator, analyticsTracker)
 
     private val lookEditor = ProjectLookEditor(viewModelScope, repository, logger) {
         updateContentState { it.copy(snackbarMessage = SNACKBAR_PROJECT_LOOK_FAILED) }
@@ -1122,14 +1130,7 @@ class ChecklistDetailViewModel(
                 autoDeleteCompleted = if (newValue) false else it.autoDeleteCompleted,
             )
         }
-        viewModelScope.launch {
-            repository.setSeparateCompleted(checklistId, newValue)
-            if (newValue) repository.setAutoDeleteCompleted(checklistId, false)
-        }
-        analyticsTracker.event(
-            "separate_completed_toggled",
-            mapOf("enabled" to newValue.toString())
-        )
+        viewModelScope.launch { menuWriter.setSeparateCompleted(checklistId, newValue) }
     }
 
     private fun toggleAutoDeleteCompleted() {
@@ -1141,14 +1142,7 @@ class ChecklistDetailViewModel(
                 separateCompleted = if (newValue) false else it.separateCompleted,
             )
         }
-        viewModelScope.launch {
-            repository.setAutoDeleteCompleted(checklistId, newValue)
-            if (newValue) repository.setSeparateCompleted(checklistId, false)
-        }
-        analyticsTracker.event(
-            "auto_delete_completed_toggled",
-            mapOf("enabled" to newValue.toString())
-        )
+        viewModelScope.launch { menuWriter.setAutoDeleteCompleted(checklistId, newValue) }
     }
 
     /**
@@ -1166,34 +1160,18 @@ class ChecklistDetailViewModel(
      */
     private fun toggleFoldersEnabled() {
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
-        val enabling = !state.foldersEnabled
-
-        // Mutual exclusion: never enable folders on a Weekly checklist.
-        if (enabling && state.checklist.viewMode == ChecklistViewMode.Weekly) {
-            updateContentState { it.copy(showOverflowSheet = false) }
-            return
+        when (state.checklist.foldersTap(state.foldersEnabled)) {
+            FoldersTap.BlockedByWeekly -> updateContentState { it.copy(showOverflowSheet = false) }
+            FoldersTap.ConfirmFlatten ->
+                updateContentState { it.copy(showOverflowSheet = false, showFlattenFoldersConfirm = true) }
+            FoldersTap.Enable -> setFoldersEnabled(true)
+            FoldersTap.Disable -> setFoldersEnabled(false)
         }
+    }
 
-        if (enabling) {
-            updateContentState { it.copy(foldersEnabled = true) }
-            viewModelScope.launch {
-                repository.setFoldersEnabled(checklistId, true)
-            }
-            analyticsTracker.event(AnalyticsEvents.Folder.ENABLED_TOGGLED, mapOf("enabled" to "true"))
-            return
-        }
-
-        // Disabling: confirm first if there are folders to flatten.
-        val hasFolders = state.checklist.items.any { it.type == ChecklistNodeType.FOLDER }
-        if (hasFolders) {
-            updateContentState { it.copy(showOverflowSheet = false, showFlattenFoldersConfirm = true) }
-        } else {
-            updateContentState { it.copy(foldersEnabled = false) }
-            viewModelScope.launch {
-                repository.setFoldersEnabled(checklistId, false)
-            }
-            analyticsTracker.event(AnalyticsEvents.Folder.ENABLED_TOGGLED, mapOf("enabled" to "false"))
-        }
+    private fun setFoldersEnabled(enabled: Boolean) {
+        updateContentState { it.copy(foldersEnabled = enabled) }
+        viewModelScope.launch { menuWriter.setFoldersEnabled(checklistId, enabled) }
     }
 
     /**
@@ -1217,39 +1195,15 @@ class ChecklistDetailViewModel(
      */
     private fun confirmDisableFolders() {
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
-        val fill = state.defaultFill
-
-        val folderIds = state.checklist.items
-            .filter { it.type == ChecklistNodeType.FOLDER }
-            .map { it.id }
-            .toSet()
-
-        // Template: remove folders, flatten survivors to root.
-        val flattenedItems = state.checklist.items
-            .filterNot { it.id in folderIds }
-            .map { if (it.parentId != null) it.withParentId(null) else it }
-        val updatedChecklist = state.checklist.copy(items = flattenedItems, foldersEnabled = false)
-
-        // Fill: cancel folder-reminder alarms, then drop the folders' placeholder rows.
-        val fillItemsToCancel = fill?.items.orEmpty().filter { fillItem ->
-            val templateId = fillItem.templateItemId
-            templateId != null && templateId in folderIds && fillItem.hasActiveReminder
-        }
-        val updatedFill = fill?.let { f ->
-            val keptItems = f.items.filterNot { fillItem ->
-                val templateId = fillItem.templateItemId
-                templateId != null && templateId in folderIds
-            }
-            f.copy(items = keptItems)
-        }
+        val flat = state.checklist.flattened(state.defaultFill)
 
         val viewingFolder = currentFolderId != null
 
         updateContentState {
-            val snapshot = buildFolderState(updatedChecklist, updatedFill)
+            val snapshot = buildFolderState(flat.checklist, flat.fill)
             it.copy(
-                checklist = updatedChecklist,
-                defaultFill = updatedFill ?: it.defaultFill,
+                checklist = flat.checklist,
+                defaultFill = flat.fill ?: it.defaultFill,
                 foldersEnabled = false,
                 currentFolderId = snapshot.currentFolderId,
                 currentFolderTitle = snapshot.currentFolderTitle,
@@ -1261,22 +1215,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            // Cancel alarms for folders that carried a reminder (keyed by the folder's FILL id).
-            if (fill != null) {
-                for (folderRow in fillItemsToCancel) {
-                    reminderCoordinator.disarmItem(checklistId, fill.id, folderRow.id)
-                }
-            }
-            if (updatedFill != null) repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
-            repository.setFoldersEnabled(checklistId, false)
-            analyticsTracker.event(
-                AnalyticsEvents.Folder.FLATTENED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    "removed_folders" to folderIds.size.toString(),
-                ),
-            )
+            menuWriter.flattenFolders(flat)
             if (viewingFolder) navigator.onBack()
         }
     }
@@ -1294,7 +1233,6 @@ class ChecklistDetailViewModel(
         // was NOT checked. The persistence itself (the identical dual-write) now lives in the repo.
         val completedLinkIds = completedItems.mapNotNull { it.templateItemId }.toSet()
         val completedLegacyTexts = completedItems.filter { it.templateItemId == null }.map { it.text }.toSet()
-        val remainingFillCount = fill.items.count { !it.checked }
 
         val updatedChecklistItems = state.checklist.items.filterNot { templateItem ->
             templateItem.id in completedLinkIds || templateItem.text in completedLegacyTexts
@@ -1306,12 +1244,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            repository.deleteCompletedItems(checklistId)
-            analyticsTracker.event(AnalyticsEvents.Item.COMPLETED_ITEMS_DELETED, mapOf(
-                AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                "deleted_count" to completedItems.size.toString(),
-                "remaining_count" to remainingFillCount.toString()
-            ))
+            menuWriter.deleteCompleted(checklistId)
         }
     }
 
@@ -1678,20 +1611,7 @@ class ChecklistDetailViewModel(
 
         viewModelScope.launch {
             val folderName = getString(Res.string.folder_default_name)
-            val newFolder = ChecklistItem(
-                text = folderName,
-                type = ChecklistNodeType.FOLDER,
-                parentId = currentFolderId,
-            )
-            val folderFillRow = ChecklistFillItem(
-                text = folderName,
-                checked = false,
-                note = null,
-                templateItemId = newFolder.id,
-            )
-
-            val updatedChecklist = state.checklist.copy(items = state.checklist.items + newFolder)
-            val updatedFill = fill.copy(items = fill.items + folderFillRow)
+            val (updatedChecklist, updatedFill) = state.checklist.withNewFolder(fill, folderName, currentFolderId)
 
             // Optimistically reflect the new folder; buildFolderState re-derives the folder list
             // from the updated template + fill so the new row shows immediately.
@@ -1710,16 +1630,7 @@ class ChecklistDetailViewModel(
                 }
             }
 
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
-
-            analyticsTracker.event(
-                AnalyticsEvents.Folder.CREATED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    "depth" to (if (currentFolderId == null) "root" else "nested"),
-                )
-            )
+            menuWriter.saveNewFolder(updatedChecklist, updatedFill, nested = currentFolderId != null)
         }
     }
 
@@ -2221,12 +2132,10 @@ class ChecklistDetailViewModel(
         val state = _screenState.value
         if (state !is ChecklistDetailState.Content) return
 
-        val limits = state.userLimits
-        val totalFills = state.additionalFillsCount + 1
-        if (limits != null && !limits.canCreateFill(totalFills)) {
-            updateContentState { it.copy(showFillLimitDialog = true) }
-        } else {
+        if (state.userLimits.allowsOneMoreFill(state.additionalFillsCount)) {
             onAllowed()
+        } else {
+            updateContentState { it.copy(showFillLimitDialog = true) }
         }
     }
 
@@ -2246,24 +2155,7 @@ class ChecklistDetailViewModel(
         updateContentState { it.copy(isCreatingFill = true, fillNameError = null) }
 
         viewModelScope.launch {
-            val fillItems = state.checklist.items.map { item ->
-                ChecklistFillItem(
-                    text = item.text,
-                    checked = false,
-                    note = null,
-                    templateItemId = item.id,
-                )
-            }
-
-            val newFill = ChecklistFill(
-                checklistId = checklistId,
-                name = name,
-                items = fillItems,
-                createdAt = currentTimeMillis(),
-                isDefault = false
-            )
-
-            val fillId = repository.addFill(newFill)
+            val fillId = menuWriter.createFill(state.checklist, name)
             updateContentState { it.copy(showAddFillDialog = false, isCreatingFill = false) }
 
             navigator.navigateToFillDetail(fillId)
@@ -2278,13 +2170,11 @@ class ChecklistDetailViewModel(
         loadDataJob?.cancel()
 
         viewModelScope.launch {
-            reminderCoordinator.disarmChecklist(state.checklist.id)
-            repository.deleteChecklist(state.checklist)
-            analyticsTracker.event(AnalyticsEvents.Checklist.DELETED, mapOf(
-                AnalyticsParams.CHECKLIST_ID to state.checklist.id.toString(),
-                AnalyticsParams.ITEM_COUNT to (state.defaultFill?.items?.size ?: 0).toString(),
-                AnalyticsParams.SOURCE to "overflow_menu"
-            ))
+            menuWriter.deleteProject(
+                checklist = state.checklist,
+                itemCount = state.defaultFill?.items?.size ?: 0,
+                source = "overflow_menu",
+            )
             // The whole checklist is gone — pop ALL of its levels (root + any folder drill-down
             // entries) back to the main list. navigator.onBack() only popped one entry, leaving the
             // user on the deleted checklist's parent folder level when invoked from inside a folder.

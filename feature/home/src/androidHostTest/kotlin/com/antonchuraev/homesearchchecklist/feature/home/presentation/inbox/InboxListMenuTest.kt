@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
@@ -66,7 +67,8 @@ import kotlin.test.assertTrue
 
 /**
  * The list's ⋮ on the way it really runs: header → [InboxViewModel] → state → header. A menu state set by
- * hand hid that the system Inbox page never opened it (2026-12-23).
+ * hand hid that the system Inbox page never opened it (2026-12-23). A project page opens the project's
+ * settings sheet; its actions are in [InboxProjectMenuTest].
  *
  * ⛔ No `runTest`: the ViewModel's clock loop would hang it, see [InboxAiEntryAnalyticsTest].
  *
@@ -180,7 +182,7 @@ class InboxListMenuTest {
         show()
         rule.onNodeWithContentDescription("More options").performClick()
         rule.waitForIdle()
-        for (item in listOf("Open project", "Rename", "Delete project")) rule.onAllNodesWithText(item).assertCountEquals(0)
+        for (item in listOf("Open project", "Rename", "Delete project", "Delete checklist")) rule.onAllNodesWithText(item).assertCountEquals(0)
         rule.onNodeWithText("Display options").assertIsDisplayed().performClick()
         rule.waitForIdle()
 
@@ -211,7 +213,7 @@ class InboxListMenuTest {
 
     @Test
     fun projectPage_delete() {
-        clickOnProject("Delete project")
+        clickOnProject("Delete checklist")
         assertTrue(content().deleteConfirmationOpen)
         assertFalse(content().listMenuOpen)
     }
@@ -224,7 +226,8 @@ class InboxListMenuTest {
         rule.onNodeWithContentDescription("Project actions").performClick()
         rule.waitForIdle()
         // No waitForIdle after it: the rename field's blinking cursor never lets Compose go idle.
-        rule.onNodeWithText(item).assertIsDisplayed().performClick()
+        rule.onNodeWithText(item).performScrollTo().assertIsDisplayed().performClick()
+        assertNull(content().projectMenu, "the sheet closes before the row acts")
     }
 
     private fun show() {

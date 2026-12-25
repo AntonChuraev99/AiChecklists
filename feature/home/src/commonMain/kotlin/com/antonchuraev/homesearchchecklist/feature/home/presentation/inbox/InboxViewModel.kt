@@ -41,6 +41,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
@@ -130,6 +131,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
 
 private const val TAG = "InboxViewModel"
 
@@ -265,14 +270,13 @@ class InboxViewModel(
     )
 
     /**
-     * The toolbar overflow's three mutually-exclusive surfaces, held as ONE value.
+     * The small menu of the system Inbox and the dialogs of a project, held as ONE value: they are never
+     * open at once. The project's settings sheet is [projectMenu].
      *
-     * Grouped rather than kept as three sibling flows for two reasons. Kotlin's typed `combine` tops
-     * out at five sources, and — more importantly — these three can never be open at once: the menu
-     * closes when it launches a dialog. Three independent booleans make the illegal state
-     * ("menu and delete dialog both up") representable and reachable through any missed transition.
+     * @property targetId the project a dialog is about, fixed when it opens.
      */
     private data class ListMenuState(
+        val targetId: Long? = null,
         val menuOpen: Boolean = false,
         val renameDraft: String? = null,
         val deleteConfirmationOpen: Boolean = false,
@@ -287,6 +291,20 @@ class InboxViewModel(
 
     private val _listMenu = MutableStateFlow(ListMenuState())
     private val _displayOptionsOpen = MutableStateFlow(false)
+
+    /** The writes of the project's settings sheet, shared with the project's own screen. */
+    private val menuWriter = ProjectMenuWriter(repository, reminderCoordinator, analytics, SOURCE_OVERFLOW)
+
+    private val projectMenu = ProjectMenuController(
+        scope = viewModelScope,
+        repository = repository,
+        writer = menuWriter,
+        navigator = navigator,
+        logger = logger,
+        limits = { _userLimits.value },
+        fillLimitPaywallSource = PAYWALL_SOURCE_FILL_LIMIT,
+        onMessage = ::emitFormatted,
+    )
 
     /**
      * Non-null while the tab cannot be loaded at all — see [InboxScreenState.Error].
@@ -590,6 +608,7 @@ class InboxViewModel(
 
     private data class Notices(
         val menu: ListMenuState,
+        val projectMenu: ProjectMenuStep?,
         val banner: NotificationsBannerUi?,
         val promo: TelegramPromoDecision?,
         val carryOver: CarryOverUi?,
@@ -619,14 +638,14 @@ class InboxViewModel(
         combine(sheet.state, _userLimits) { sheetState, limits -> sheetState to limits },
         // Grouped with the two banners to stay within the five-source ceiling.
         combine(
-            _listMenu,
+            combine(_listMenu, projectMenu.step) { menu, step -> menu to step },
             notificationsBannerFlow,
             telegramPromoEval,
             carryOverCard?.ui ?: CarryOverController.None,
             reminderAsk?.dueAt ?: flowOf(null),
-        ) { menu, banner, promo, carried, askAt -> Notices(menu, banner, promo?.decision, carried, askAt) },
+        ) { (menu, step), banner, promo, carried, askAt -> Notices(menu, step, banner, promo?.decision, carried, askAt) },
     ) { list, selected, (draft, due, capture), (itemSheet, userLimits), notices ->
-        val (listMenu, notificationsBanner, telegramPromoDecision, carried, askAt) = notices
+        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried, askAt) = notices
         val (pages, display, loadError, nowMillis) = list
         val displayOptions = display.options
         val displayOptionsOpen = display.sheetOpen
@@ -642,6 +661,7 @@ class InboxViewModel(
             // row and silently retarget quick-add at nothing.
             val safeSelected = selected.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
             val current = pages.getOrNull(safeSelected)
+            val dialogPage = pages.firstOrNull { it.checklistId == listMenu.targetId }
             InboxScreenState.Content(
                 pages = pages,
                 selectedPage = safeSelected,
@@ -663,14 +683,13 @@ class InboxViewModel(
                 isPremium = userLimits?.isPremium == true,
                 maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
                     ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT,
-                // Opens on EVERY page: display options live in it. The header drops the project's own
-                // items on the Inbox, reading the page from this same state.
                 listMenuOpen = listMenu.menuOpen,
-                // The dialogs stay forced shut on the Inbox: it cannot be renamed or deleted, and the
-                // page can change under an open one (a project deleted on another device shifts the
-                // pager), which would leave a live "Delete checklist" pointed at the Inbox.
-                renameDraft = listMenu.renameDraft.takeIf { current?.isInbox == false },
-                deleteConfirmationOpen = listMenu.deleteConfirmationOpen && current?.isInbox == false,
+                projectMenu = projectMenuStep?.takeIf { step -> pages.any { it.checklistId == step.checklistId } },
+                dialogTargetId = listMenu.targetId,
+                // Shut on the Inbox, which cannot be renamed or deleted, and when a sync takes the project
+                // from under the dialog.
+                renameDraft = listMenu.renameDraft.takeIf { dialogPage?.isInbox == false },
+                deleteConfirmationOpen = listMenu.deleteConfirmationOpen && dialogPage?.isInbox == false,
                 displayOptions = displayOptions,
                 displayOptionsOpen = displayOptionsOpen,
                 nowMillis = nowMillis,
@@ -830,7 +849,14 @@ class InboxViewModel(
                 // Any successful emission clears the error, whoever fixed it. Without this a failed
                 // ensureInbox followed by the row arriving from a sync on another device would pin
                 // the tab on Error over a problem that no longer exists.
-                if (pages != null) _loadError.value = null
+                if (pages != null) {
+                    _loadError.value = null
+                    // A project deleted on another device takes its sheet and dialogs with it, for good:
+                    // they must not come back if the project does.
+                    val ids = pages.map { it.checklistId }.toSet()
+                    projectMenu.onProjects(ids)
+                    _listMenu.update { if (it.targetId == null || it.targetId in ids) it else ListMenuState() }
+                }
             }
         }
     }
@@ -1017,34 +1043,46 @@ class InboxViewModel(
 
             InboxIntent.OnRetryLoad -> retryLoad()
 
-            InboxIntent.OnListMenuOpen -> _listMenu.value = ListMenuState(menuOpen = true)
+            InboxIntent.OnListMenuOpen -> {
+                val page = currentPage()
+                if (page == null || page.isInbox) {
+                    _listMenu.value = ListMenuState(menuOpen = true)
+                } else {
+                    projectMenu.open(page.checklistId)
+                    analytics.event(AnalyticsEvents.DetailUi.OVERFLOW_MENU_OPENED, mapOf(AnalyticsParams.SOURCE to SOURCE_OVERFLOW))
+                }
+            }
             InboxIntent.OnListMenuDismiss -> _listMenu.value = ListMenuState()
+            is InboxIntent.OnProjectMenu -> projectMenu.onAction(intent.action)
 
             InboxIntent.OnOpenCurrentChecklist -> {
-                val page = currentPage()
+                val page = menuPage()
                 if (page == null) {
-                    // Cannot happen while the menu is reachable (it only renders over a page), but a
-                    // silent return here would be a dead menu row — log it rather than swallow it.
+                    // Cannot happen while the row is reachable, but a silent return would be a dead row.
                     logger.warning(TAG, "open-current skipped: no settled page")
                 } else {
                     closeSheets()
-                    _listMenu.value = ListMenuState()
+                    projectMenu.close()
                     navigator.navigateToChecklistDetail(page.checklistId)
                 }
             }
 
-            // Seeded from the CURRENT page rather than from an empty string: renaming is almost
-            // always an edit of the existing name, and an empty field would make the user retype it.
-            InboxIntent.OnRenameChecklistClick -> _listMenu.value = ListMenuState(
-                renameDraft = currentPage()?.title.orEmpty(),
-            )
+            // Seeded with the name: renaming is almost always an edit of the existing one.
+            InboxIntent.OnRenameChecklistClick -> {
+                val page = menuPage()
+                projectMenu.close()
+                _listMenu.value = ListMenuState(targetId = page?.checklistId, renameDraft = page?.title.orEmpty())
+            }
 
             is InboxIntent.OnRenameDraftChanged -> _listMenu.update { it.copy(renameDraft = intent.text) }
             InboxIntent.OnConfirmRenameChecklist -> renameChecklist()
             InboxIntent.OnDismissRenameChecklist -> _listMenu.value = ListMenuState()
 
-            InboxIntent.OnDeleteChecklistClick ->
-                _listMenu.value = ListMenuState(deleteConfirmationOpen = true)
+            InboxIntent.OnDeleteChecklistClick -> {
+                val page = menuPage()
+                projectMenu.close()
+                _listMenu.value = ListMenuState(targetId = page?.checklistId, deleteConfirmationOpen = true)
+            }
 
             InboxIntent.OnConfirmDeleteChecklist -> deleteChecklist()
             InboxIntent.OnDismissDeleteChecklist -> _listMenu.value = ListMenuState()
@@ -1077,6 +1115,17 @@ class InboxViewModel(
         val pages = _pages.value ?: return null
         return pages.getOrNull(_selectedPage.value.coerceIn(0, (pages.size - 1).coerceAtLeast(0)))
     }
+
+    private fun pageOf(checklistId: Long): InboxPage? = _pages.value?.firstOrNull { it.checklistId == checklistId }
+
+    /** The project the open settings sheet belongs to; without one, the page on screen. */
+    private fun menuPage(): InboxPage? {
+        val step = projectMenu.step.value ?: return currentPage()
+        return pageOf(step.checklistId)
+    }
+
+    /** The project the open rename or delete dialog is about. */
+    private fun dialogPage(): InboxPage? = _listMenu.value.targetId?.let(::pageOf)
 
     // ── Writes ───────────────────────────────────────────────────────────────────────────────
 
@@ -1432,7 +1481,7 @@ class InboxViewModel(
     // ── Toolbar overflow: whole-checklist actions ────────────────────────────────────────────
 
     /**
-     * Renames the CURRENT page's checklist.
+     * Renames the project the dialog was opened for.
      *
      * Guarded against the system Inbox at three layers — the menu is not offered there
      * ([screenState] forces it shut), and [decideRename] re-checks — because the page under an open
@@ -1443,7 +1492,7 @@ class InboxViewModel(
      * and a vanished target is what told the user "Enter a name" about a name they had entered.
      */
     private fun renameChecklist() {
-        val page = currentPage()
+        val page = dialogPage()
         when (val decision = decideRename(_listMenu.value.renameDraft, page)) {
             RenameDecision.BlankName -> {
                 // Blank input is a user action like any other: closing the dialog with no word about
@@ -1493,7 +1542,7 @@ class InboxViewModel(
     }
 
     /**
-     * Deletes the CURRENT page's checklist, alarms first.
+     * Deletes the project the dialog was opened for, alarms first.
      *
      * The two `cancel*` calls are not optional bookkeeping: alarms are held by the platform
      * scheduler keyed on the checklist id, so deleting the row without cancelling leaves a reminder
@@ -1504,7 +1553,7 @@ class InboxViewModel(
      * simply loses a page; [screenState] clamps the index and the anchor in the UI re-anchors.
      */
     private fun deleteChecklist() {
-        val page = currentPage()
+        val page = dialogPage()
         if (page == null || page.isInbox) {
             logger.warning(TAG, "checklist delete skipped: page=${page?.checklistId} isInbox=${page?.isInbox}")
             _listMenu.value = ListMenuState()
@@ -1519,19 +1568,9 @@ class InboxViewModel(
             runCatching {
                 val checklist = repository.getChecklistById(page.checklistId)
                     ?: error("Checklist ${page.checklistId} not found")
-                reminderCoordinator.disarmChecklist(checklist.id)
-                repository.deleteChecklist(checklist)
-                checklist
-            }.onSuccess { checklist ->
+                menuWriter.deleteProject(checklist, itemCount = page.tasks.size, source = SOURCE_OVERFLOW)
+            }.onSuccess {
                 _listMenu.value = ListMenuState()
-                analytics.event(
-                    AnalyticsEvents.Checklist.DELETED,
-                    mapOf(
-                        AnalyticsParams.CHECKLIST_ID to checklist.id.toString(),
-                        AnalyticsParams.ITEM_COUNT to page.tasks.size.toString(),
-                        AnalyticsParams.SOURCE to "inbox_overflow",
-                    ),
-                )
                 emitMessage(Res.string.inbox_checklist_deleted_message)
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -1557,7 +1596,8 @@ class InboxViewModel(
     }
 
     private fun openProjectLook(checklistId: Long?) {
-        val page = if (checklistId == null) currentPage() else _pages.value?.firstOrNull { it.checklistId == checklistId }
+        val page = if (checklistId == null) menuPage() else pageOf(checklistId)
+        projectMenu.close()
         if (page == null || page.isInbox) {
             logger.warning(TAG, "project look skipped: page=${page?.checklistId} isInbox=${page?.isInbox}")
             return
@@ -1633,9 +1673,11 @@ class InboxViewModel(
     }
 
     /** Resolves [resource] off the UI thread and pushes it to the screen's snackbar host. */
-    private fun emitMessage(resource: StringResource) {
+    private fun emitMessage(resource: StringResource) = emitFormatted(resource, emptyList())
+
+    private fun emitFormatted(resource: StringResource, args: List<Any>) {
         viewModelScope.launch {
-            val text = getString(resource)
+            val text = getString(resource, *args.toTypedArray())
             // A MutableSharedFlow with no replay DROPS emissions while nobody collects, and one
             // message is produced from `init` — the ensureInbox failure — which can beat the screen's
             // collector to the channel. Waiting for the first subscriber makes that message
@@ -1663,6 +1705,13 @@ class InboxViewModel(
                 .map(::InboxTask),
             colorIndex = colorIndex,
             emoji = emoji,
+            menu = ProjectMenuSettings(
+                separateCompleted = separateCompleted,
+                autoDeleteCompleted = autoDeleteCompleted,
+                foldersEnabled = foldersEnabled,
+                weekly = viewMode == ChecklistViewMode.Weekly,
+                hasCompleted = fill?.items.orEmpty().any { it.checked },
+            ),
         )
     }
 
@@ -1698,6 +1747,12 @@ class InboxViewModel(
          * paywall funnel unreadable, which is exactly why `paywall_opened` carries a source at all.
          */
         const val PAYWALL_SOURCE_DOCK_REPEAT = "inbox_capture_repeat_limit"
+
+        /** Paywall attribution for "Fill checklist" of a project page at the free limit of fills. */
+        const val PAYWALL_SOURCE_FILL_LIMIT = "inbox_fill_limit"
+
+        /** `source` of what was done from the project's settings sheet here. */
+        const val SOURCE_OVERFLOW = "inbox_overflow"
 
         /** Paywall attribution for the "stayed from yesterday" card when its tasks need more free reminders. */
         const val PAYWALL_SOURCE_CARRY_OVER = "carry_over_reminder_limit"

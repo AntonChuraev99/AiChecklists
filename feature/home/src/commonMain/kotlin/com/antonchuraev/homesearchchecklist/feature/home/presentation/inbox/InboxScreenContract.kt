@@ -23,6 +23,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Cap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
 
@@ -70,6 +73,8 @@ data class InboxPage(
     /** The project's own colour and emoji; null = not chosen. */
     val colorIndex: Int? = null,
     val emoji: String? = null,
+    /** What the project's settings sheet shows. */
+    val menu: ProjectMenuSettings = ProjectMenuSettings(),
 )
 
 internal fun InboxPage.toCaptureTarget() = CaptureTarget(checklistId, title, isInbox, colorIndex, emoji)
@@ -118,7 +123,7 @@ data class InboxCustomPickerUi(
 /** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
 internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
     sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
-        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || renameDraft != null ||
+        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
         notificationsBanner != null || telegramPromoVisible ||
         capturePickerOpen || projectLook != null || carryOver != null || reminderAskAt != null
@@ -222,11 +227,12 @@ sealed interface InboxScreenState : State {
         val isPremium: Boolean = false,
         val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
 
-        /**
-         * The header's ⋮. Opens on every page: display options always, the current checklist's own
-         * actions (open, rename, delete) only on a project page — never on the system Inbox.
-         */
+        /** The ⋮ of the system Inbox page: display options alone. A project page opens [projectMenu]. */
         val listMenuOpen: Boolean = false,
+        /** The settings sheet of one project, or what one of its rows led to; null = closed. */
+        val projectMenu: ProjectMenuStep? = null,
+        /** The project [renameDraft] and [deleteConfirmationOpen] are about; null = the page on screen. */
+        val dialogTargetId: Long? = null,
         /**
          * Non-null while the rename dialog is up; holds the draft text, seeded with the current title.
          *
@@ -301,6 +307,10 @@ sealed interface InboxScreenState : State {
         /** Where the capture dock puts the next task. */
         val capturePage: InboxPage?
             get() = pages.firstOrNull { it.checklistId == captureTargetId } ?: pages.getOrNull(selectedPage)
+
+        /** The project the rename and delete dialogs are about. */
+        val dialogPage: InboxPage?
+            get() = if (dialogTargetId == null) pages.getOrNull(selectedPage) else pages.firstOrNull { it.checklistId == dialogTargetId }
 
         /** Whether one more attachment fits on an item that already has [currentCount] of them. */
         fun canAddAttachment(currentCount: Int): Boolean =
@@ -597,19 +607,17 @@ sealed interface InboxIntent : Intent {
      */
     data object OnRetryLoad : InboxIntent
 
+    /** ⋮ of the header: a small menu on the system Inbox, the project's settings sheet on its page. */
     data object OnListMenuOpen : InboxIntent
     data object OnListMenuDismiss : InboxIntent
 
-    /**
-     * Opens the current page's checklist in the detail screen.
-     *
-     * Distinct from [OnOpenProject], which carries an id: this one is raised from the toolbar menu,
-     * where the only meaningful target is whatever page the pager is settled on. Carrying an id
-     * captured when the menu OPENED would let a swipe underneath it navigate to the wrong checklist.
-     */
+    /** Something in the open settings sheet, or in what it led to; acts on the project it was opened for. */
+    data class OnProjectMenu(val action: ProjectMenuAction) : InboxIntent
+
+    // The rows only this host has. Like the shared ones, they act on the project the sheet was opened for.
     data object OnOpenCurrentChecklist : InboxIntent
 
-    /** Opens the rename dialog seeded with the current page's title. */
+    /** Opens the rename dialog seeded with the project's title. */
     data object OnRenameChecklistClick : InboxIntent
     data class OnRenameDraftChanged(val text: String) : InboxIntent
     data object OnConfirmRenameChecklist : InboxIntent

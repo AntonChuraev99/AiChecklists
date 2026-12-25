@@ -12,15 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -295,7 +290,7 @@ private fun DeskMenu(desk: HomeDeskHeader?) = DeskOverflowMenu(
     onHomeSettings = { desk?.onIntent(DeskIntent.OpenHomeSettings) },
 )
 
-/** The list's ⋮: display options always, the project's own actions on a project page. */
+/** The list's ⋮: display options on the Inbox; on a project page the screen opens the project's settings sheet. */
 @Composable
 private fun ListMenu(list: HomeListHeader?) {
     Box {
@@ -316,30 +311,6 @@ private fun ListMenu(list: HomeListHeader?) {
                     list.onIntent(InboxIntent.OnDisplayOptionsClick)
                 },
             )
-            if (list.projectPage) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                // The page is resolved by the ViewModel, so a swipe cannot make these act on another list.
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.inbox_open_project_action)) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
-                    onClick = { list.onIntent(InboxIntent.OnOpenCurrentChecklist) },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.checklist_rename)) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
-                    onClick = { list.onIntent(InboxIntent.OnRenameChecklistClick) },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.project_look_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.Palette, null) },
-                    onClick = { list.onIntent(InboxIntent.OnProjectLookClick()) },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(Res.string.inbox_project_delete), color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                    onClick = { list.onIntent(InboxIntent.OnDeleteChecklistClick) },
-                )
-            }
         }
     }
 }

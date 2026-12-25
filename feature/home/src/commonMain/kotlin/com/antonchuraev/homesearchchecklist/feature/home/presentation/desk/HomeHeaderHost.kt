@@ -50,7 +50,7 @@ class HomeHeaderHost internal constructor() {
 }
 
 /**
- * @property projectPage a user's project rather than the system Inbox: ⋮ adds Open / Rename / Delete.
+ * @property projectPage a user's project rather than the system Inbox: ⋮ opens its settings sheet, not the small menu.
  * @property ready the list has data; before that ⋮ has nothing to act on.
  * @property nowMillis the list's own clock, null before the data arrives.
  * @property busy something is open over the list, being typed, or a banner stands in it: no place for a hint.

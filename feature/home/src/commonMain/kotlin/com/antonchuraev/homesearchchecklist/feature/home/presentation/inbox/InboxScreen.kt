@@ -650,7 +650,6 @@ fun InboxScreen(
     // Sheets live OUTSIDE the scaffold so they float above the whole screen, matching the detail
     // screen's ItemDetailsSheet placement.
     if (content != null) WhilePageShown {
-        val page = content.pages.getOrNull(content.selectedPage)
         InboxItemSheetHost(content = content, onIntent = onIntent)
 
         // The v1 reminder sheet and date picker, scoped to the DRAFT rather than to a stored row —
@@ -674,6 +673,12 @@ fun InboxScreen(
                 onSelect = { onIntent(InboxIntent.OnCaptureTargetSelected(it)) },
                 onDismiss = { onIntent(InboxIntent.OnCapturePickerDismiss) },
             )
+        }
+
+        content.projectMenu?.let { step ->
+            content.pages.firstOrNull { it.checklistId == step.checklistId }?.let { page ->
+                ProjectMenuHost(step = step, settings = page.menu, onIntent = onIntent)
+            }
         }
 
         content.projectLook?.let { look ->
@@ -706,9 +711,10 @@ fun InboxScreen(
             )
         }
 
-        if (content.deleteConfirmationOpen && page != null) {
+        val dialogPage = content.dialogPage
+        if (content.deleteConfirmationOpen && dialogPage != null) {
             DeleteChecklistDialog(
-                checklistName = page.title,
+                checklistName = dialogPage.title,
                 onConfirm = { onIntent(InboxIntent.OnConfirmDeleteChecklist) },
                 onDismiss = { onIntent(InboxIntent.OnDismissDeleteChecklist) },
             )
