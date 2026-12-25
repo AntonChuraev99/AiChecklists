@@ -8,12 +8,14 @@ import com.antonchuraev.homesearchchecklist.calendar.AndroidCalendarEventLaunche
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentCloudStorage
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentCloudStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStorage
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
+import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.common.impl.AndroidAppLogger
 import com.antonchuraev.homesearchchecklist.csat.ObservableAnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
@@ -23,11 +25,14 @@ import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.DeviceIdProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+import com.antonchuraev.homesearchchecklist.notification.ReminderActions
+import com.antonchuraev.homesearchchecklist.notification.rescheduleAllReminders
 import com.antonchuraev.homesearchchecklist.push.PushTokenRepositoryAndroid
 import com.antonchuraev.homesearchchecklist.push.PushTokenRetryWorker
 import com.antonchuraev.homesearchchecklist.retention.MorningSummary
@@ -35,6 +40,7 @@ import com.antonchuraev.homesearchchecklist.retention.PushTimingResolver
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
 import com.antonchuraev.homesearchchecklist.sync.AndroidFirestoreSyncDataSource
+import com.antonchuraev.homesearchchecklist.widget.refreshLauncherWidgets
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.module.Module
@@ -144,6 +150,28 @@ actual fun platformModule(): Module = module {
             analytics = get(),
             logger = get(),
             limits = { limitsForBackground(logger = get()) },
+        )
+    }
+
+    // The buttons of a reminder's notification. Resolves only in the running app, as MorningSummary does.
+    single {
+        val logger = get<AppLogger>()
+        ReminderActions(
+            context = AppContextHolder.context,
+            repository = get(),
+            scheduler = get(),
+            languages = get(),
+            analytics = get(),
+            logger = logger,
+            refreshWidgets = { refreshLauncherWidgets(AppContextHolder.context, logger) },
+            sync = {
+                // A process that a tap has started has not read the saved session yet; the app's own start does.
+                val auth = get<GoogleAuthRepository>()
+                if (auth.currentUser == null) auth.restoreSession()
+                val result = get<SyncRepository>().pushPendingChanges()
+                if (result is AppResult.Error) logger.error("ReminderActions", "push failed: ${result.exception.message}", result.exception)
+            },
+            rearm = { rescheduleAllReminders(getKoin()) },
         )
     }
 

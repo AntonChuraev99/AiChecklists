@@ -170,6 +170,28 @@ class ReminderCoordinator(
     }
 
     /**
+     * Moves only the one-time date of a task (the buttons of its notification and their undo). The rest
+     * of the task stays as it is: a repeat keeps its rule, its next occurrence and its alarm, so "In
+     * 1 hour" on a repeating task moves this one occurrence. [reminderAt] is armed if it is still ahead;
+     * null, or a date that has passed, is only written.
+     *
+     * @return the task as written, or null when [fill] has no such task: nothing is written then.
+     */
+    suspend fun moveItemDate(
+        checklistId: Long,
+        fill: ChecklistFill,
+        itemId: String,
+        reminderAt: Long?,
+    ): ChecklistFillItem? {
+        val moved = fill.items.firstOrNull { it.id == itemId }?.withReminderAt(reminderAt) ?: return null
+        scheduler.cancelItemReminder(checklistId, fill.id, itemId)
+        repository.updateFill(fill.copy(items = fill.items.map { if (it.id == itemId) moved else it }))
+        reminderAt?.takeIf { it > now().toEpochMilliseconds() }
+            ?.let { scheduler.scheduleItemReminder(checklistId, fill.id, itemId, it) }
+        return moved
+    }
+
+    /**
      * Removes a task's reminder: cancels BOTH alarm kinds unconditionally (a row can hold a one-shot
      * and a repeat at once, and the stored fields may already disagree with the registered alarms),
      * then writes the cleared fields.

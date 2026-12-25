@@ -228,6 +228,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- The buttons of a reminder: in its notification and on the full-screen reminder. Its intents are
+             explicit, so it needs no filter. -->
+        <receiver
+            android:name="com.antonchuraev.homesearchchecklist.notification.ReminderActionReceiver"
+            android:exported="false" />
+
         <!-- Alarm-style full-screen reminder shown over the lock screen for per-item reminders
              that opted into reminderFullScreen. Launched only via setFullScreenIntent from
              ReminderReceiver; not exported, excluded from recents.

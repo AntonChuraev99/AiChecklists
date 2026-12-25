@@ -65,6 +65,21 @@ class ItemReminderWriter(
         coordinator.setItemReminders(checklistId, fill, changes).forEach { report(checklistId, it, source) }
     }
 
+    /**
+     * Moves only the one-time date of a task to [reminderAt]; its repeat stays.
+     * See [ReminderCoordinator.moveItemDate].
+     *
+     * @return the task as written, or null when [fill] has no such task.
+     */
+    suspend fun moveDate(
+        checklistId: Long,
+        fill: ChecklistFill,
+        itemId: String,
+        reminderAt: Long,
+        source: String,
+    ): ChecklistFillItem? =
+        coordinator.moveItemDate(checklistId, fill, itemId, reminderAt)?.also { report(checklistId, it, source) }
+
     private fun report(checklistId: Long, item: ChecklistFillItem, source: String) {
         val params = mapOf(AnalyticsParams.CHECKLIST_ID to checklistId.toString(), AnalyticsParams.SOURCE to source)
         if (item.hasActiveReminder) {

@@ -337,6 +337,47 @@ class ReminderCoordinatorTest {
         assertFalse(log.any { it.startsWith("alarm.schedule") })
     }
 
+    // ── Item: move the one-time date ───────────────────────────────────────
+
+    @Test
+    fun movingTheDate_leavesTheRepeatAndItsAlarmAlone() = runTest {
+        val task = dated().withReminderAt(1_000L)
+        val other = ChecklistFillItem(text = "Other", checked = true)
+
+        val written = coordinator.moveItemDate(7L, fillOf(task, other), task.id, oneShotAhead)
+
+        assertEquals(dated().copyDatesTo(task), written)
+        assertEquals(listOf(written, other), repository.lastFill!!.items)
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${task.id})",
+                "repo.updateFill(70)",
+                "alarm.scheduleItemReminder(7,70,${task.id},$oneShotAhead)",
+            ),
+            log,
+        )
+    }
+
+    @Test
+    fun movingBackToAPastDate_orToNone_armsNothing() = runTest {
+        val task = dated()
+
+        assertEquals(1_000L, coordinator.moveItemDate(7L, fillOf(task), task.id, 1_000L)?.reminderAt)
+        assertNull(coordinator.moveItemDate(7L, fillOf(task), task.id, null)?.reminderAt)
+
+        assertFalse(log.any { it.startsWith("alarm.schedule") })
+    }
+
+    @Test
+    fun movingTheDateOfAMissingTask_writesNothing() = runTest {
+        assertNull(coordinator.moveItemDate(7L, fillOf(dated()), "gone", oneShotAhead))
+        assertEquals(emptyList(), log)
+    }
+
+    /** [task] with the date and the repeat of the receiver. */
+    private fun ChecklistFillItem.copyDatesTo(task: ChecklistFillItem) =
+        task.withRepeatRule(repeatRule!!, repeatTimeOfDayMinutes!!, repeatNextAt!!).withReminderAt(reminderAt)
+
     @Test
     fun disarmItemIfActive_skipsTaskWithoutReminder() {
         coordinator.disarmItemIfActive(7L, 70L, ChecklistFillItem(text = "Plain", checked = false))

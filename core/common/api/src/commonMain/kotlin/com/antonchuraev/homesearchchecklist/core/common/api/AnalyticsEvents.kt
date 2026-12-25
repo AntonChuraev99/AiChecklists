@@ -275,6 +275,32 @@ object AnalyticsEvents {
         const val RECURRING_RECOVERED = "recurring_reminder_recovered"
         const val RECURRING_CANCELLED = "recurring_reminder_cancelled"
 
+        /**
+         * A button of a reminder's notification, or the same button on the full-screen reminder, did its
+         * work. Params: [AnalyticsParams.ACTION] and [PARAM_TARGET], never the text of the task. The app
+         * is not opened for it: always send it with `eventOutOfSession`, and keep it marked Inactive in
+         * Amplitude, or it will look like a visit.
+         */
+        const val ACTION = "reminder_action"
+        const val PARAM_TARGET = "target"
+
+        // ── Values of [AnalyticsParams.ACTION] on [ACTION] ──
+        const val ACTION_DONE = "done"
+        const val ACTION_IN_1_HOUR = "in_1_hour"
+        const val ACTION_TOMORROW = "tomorrow"
+        const val ACTION_PUT_BACK = "put_back"
+        const val ACTION_UNDO = "undo"
+
+        // ── Values of [PARAM_TARGET] on [ACTION] ──
+        const val TARGET_TASK = "task"
+        const val TARGET_REPEATING_TASK = "repeating_task"
+        const val TARGET_FOLDER = "folder"
+        const val TARGET_LIST = "list"
+        const val TARGET_REPEATING_LIST = "repeating_list"
+
+        /** [AnalyticsParams.SOURCE] of the tick and reminder events that these buttons cause. */
+        const val SOURCE_NOTIFICATION = "reminder_notification"
+
         // ── Values of [AnalyticsParams.SOURCE] on [RECURRING_LIMIT_HIT] / [REPEAT_SCHEDULE_SET] ──
         /**
          * WHICH surface hit the recurring ceiling. Three screens emit [RECURRING_LIMIT_HIT], so an

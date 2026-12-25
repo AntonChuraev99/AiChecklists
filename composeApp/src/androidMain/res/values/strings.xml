@@ -129,9 +129,52 @@
     <string name="reminder_notification_channel">Checklist Reminders</string>
     <string name="reminder_notification_channel_desc">Notifications for checklist reminders and deadlines</string>
     <string name="reminder_notification_tap">Tap to open</string>
-    <plurals name="reminder_items_remaining">
-        <item quantity="one">%1$d item remaining</item>
-        <item quantity="other">%1$d items remaining</item>
+    <!-- The notification of a reminder, its buttons and the answers to them. -->
+    <string name="reminder_public_title">Reminder</string>
+    <string name="reminder_list_left">%1$d of %2$d left</string>
+    <string name="reminder_action_done">Done</string>
+    <string name="reminder_action_in_1_hour">In 1 hour</string>
+    <string name="reminder_action_tomorrow">Tomorrow</string>
+    <string name="reminder_done">Done: %1$s</string>
+    <string name="reminder_put_back">Put back</string>
+    <string name="reminder_snoozed">I\'ll remind you at %1$s</string>
+    <string name="reminder_snoozed_tomorrow">I\'ll remind you tomorrow at %1$s</string>
+    <string name="reminder_undo">Undo</string>
+    <string name="reminder_done_failed">Couldn\'t mark the task</string>
+    <string name="reminder_put_back_failed">Couldn\'t put the task back</string>
+    <string name="reminder_snooze_failed">Couldn\'t move the reminder</string>
+    <string name="reminder_undo_failed">Couldn\'t undo</string>
+    <string name="reminder_failed_body">Open Gisti and try again.</string>
+    <!-- After the list's name: "Inbox · every Saturday". -->
+    <string name="reminder_every_day">every day</string>
+    <string name="reminder_every_working_day">Mon–Fri</string>
+    <string name="reminder_every_week">every week</string>
+    <string name="reminder_every_month">every month</string>
+    <string name="reminder_every_year">every year</string>
+    <string-array name="reminder_every_weekday">
+        <item>every Monday</item>
+        <item>every Tuesday</item>
+        <item>every Wednesday</item>
+        <item>every Thursday</item>
+        <item>every Friday</item>
+        <item>every Saturday</item>
+        <item>every Sunday</item>
+    </string-array>
+    <plurals name="reminder_every_n_days">
+        <item quantity="one">every %1$d day</item>
+        <item quantity="other">every %1$d days</item>
+    </plurals>
+    <plurals name="reminder_every_n_weeks">
+        <item quantity="one">every %1$d week</item>
+        <item quantity="other">every %1$d weeks</item>
+    </plurals>
+    <plurals name="reminder_every_n_months">
+        <item quantity="one">every %1$d month</item>
+        <item quantity="other">every %1$d months</item>
+    </plurals>
+    <plurals name="reminder_every_n_years">
+        <item quantity="one">every %1$d year</item>
+        <item quantity="other">every %1$d years</item>
     </plurals>
 
     <!-- Push / Promotions Notifications (FCM re-engagement). Separate user toggle from the
