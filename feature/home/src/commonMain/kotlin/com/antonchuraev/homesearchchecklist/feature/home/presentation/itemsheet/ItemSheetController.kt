@@ -30,6 +30,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isRem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -40,8 +41,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -519,12 +520,9 @@ internal class ItemSheetController(
             val item = row.item
             val limits = userLimits()
             val lockedAtLimit = runCatching {
-                limits?.maxRecurringReminders?.takeIf {
-                    ReminderLimitGate.isAtLimit(
-                        limits = limits,
-                        targetAlreadyHasReminder = item.isReminderActive(Clock.System.now().toEpochMilliseconds()),
-                        activeCount = repository::countActiveReminders,
-                    )
+                limits?.maxRecurringReminders?.takeUnless {
+                    item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
+                        limits.canAddReminder(repository.countRemindersUnderFreeLimit())
                 }
             }.getOrElse { e ->
                 if (e is CancellationException) throw e

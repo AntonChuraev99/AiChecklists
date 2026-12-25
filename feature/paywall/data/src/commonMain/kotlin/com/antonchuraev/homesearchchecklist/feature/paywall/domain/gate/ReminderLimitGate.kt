@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.freeReminderLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 
@@ -11,7 +12,8 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddR
  *
  * Two entry points, one rule:
  *  - the instance [isAtLimit] — a one-shot check that reads Remote Config itself and counts
- *    [ChecklistRepository.countActiveReminders] (the AI chat, the web facade);
+ *    [countRemindersUnderFreeLimit] (the AI chat, the web facade): one-off dates and repeats of
+ *    lists plus tasks of all fills, the count every screen uses too;
  *  - the companion [isAtLimit] — for holders of a [UserLimits] snapshot (every screen that observes
  *    `GetUserLimitsUseCase`).
  *
@@ -31,7 +33,7 @@ class ReminderLimitGate(
     /** True when one more reminder is refused. The count is read only for a free user's new reminder. */
     suspend fun isAtLimit(isPremium: Boolean, targetAlreadyHasReminder: Boolean): Boolean {
         if (isPremium || targetAlreadyHasReminder) return false
-        val active = checklistRepository.countActiveReminders()
+        val active = checklistRepository.countRemindersUnderFreeLimit()
         return !isWithinFreeLimit(isPremium = false, currentCount = active, freeLimit = freeLimit())
     }
 

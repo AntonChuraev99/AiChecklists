@@ -44,6 +44,10 @@ Found by reading the code of `4f843cb7` and `bdc7f4ae` on 2026-12-22. None was r
 
 15. Fixed on 2026-12-24. Deleted lists that wait for a sync still counted in two free limits: repeats (`countActiveRepeatSchedules`) and weekly lists (`getWeeklyChecklistCount`). The reminder limit had the same mistake and is fixed.
 16. Moving reminders in the chat does not check the free limit. Left on purpose: a move adds no reminder.
+17. Fixed on 2026-12-24 (owner's decision). A reminder on a task of an additional fill was outside the free limit and lost its alarm after a reboot: the counters and `FollowReminders.kt` read default fills only.
+18. Fixed on 2026-12-24 (owner's decision). Repeats of whole lists had a count of their own against the same ceiling. Every gate now uses `countRemindersUnderFreeLimit()`. Reminders above the limit that already exist keep ringing and can be edited; only a new one is refused.
+19. Open. Some ways to add a reminder still skip the free limit: a date or "every day" recognized in the typed text, the date chips of the bottom input bar, and the sheet that offers a reminder after the first task.
+20. Open, server (`default_fill_items` in `reminder_schedule.py`). Telegram reminders read the default fill only, so a task of an additional fill rings on the phone and not in Telegram.
 
 ## Found on 2026-12-24, not fixed
 

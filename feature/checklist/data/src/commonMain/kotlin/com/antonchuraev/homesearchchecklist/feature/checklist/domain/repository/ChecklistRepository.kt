@@ -143,15 +143,16 @@ interface ChecklistRepository {
      */
     suspend fun setReminderFullScreen(checklistId: Long, fullScreen: Boolean) {}
     /**
-     * Counts what the free-tier reminder limit counts for tasks: items whose reminder can still
-     * ring, one-time and repeating together (a task with both is 1), plus checklist-level one-time
-     * reminders. Checklist-level repeat schedules are not in this number: their screens pass
-     * [countActiveRepeatSchedules] to `ReminderLimitGate` against the same ceiling.
+     * Counts active one-shot reminders across both checklist-level and per-item scopes.
+     *
+     * Per-item recurring schedules are also included (each item whose reminder can still ring counts
+     * as 1). Checklist-level repeat schedules are not, see [countActiveRepeatSchedules]: a free-tier
+     * gate must use [countRemindersUnderFreeLimit], which adds them.
      *
      * Active = checklist [reminderAt] in the future (one-shot)
      *        + items passing `isReminderActive` (not done; one-shot ahead OR a repeat with a next date).
      *
-     * Note: item-level counting is done in-memory by scanning default fills
+     * Note: item-level counting is done in-memory by scanning all fills, default and additional
      * (items are serialized JSON, not queryable SQL columns).
      */
     suspend fun countActiveReminders(): Int
@@ -163,8 +164,8 @@ interface ChecklistRepository {
     // All mutations go through [updateFill]; these helpers are convenience wrappers.
 
     /**
-     * Item reminders whose alarm must exist after a reboot: undone items of default fills with a
-     * reminder and the alarm on. Past times are the caller's to skip (BootCompletedReceiver).
+     * Item reminders whose alarm must exist after a reboot: undone items of all fills with a
+     * reminder and the alarm on, without deleted fills and lists. Past times are the caller's to skip (BootCompletedReceiver).
      */
     suspend fun getAllItemRemindersForRescheduling(): List<ItemReminderInfo>
 
@@ -335,3 +336,11 @@ interface ChecklistRepository {
      */
     suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist)
 }
+
+/**
+ * How many places of the free reminder limit are taken: one-off dates of lists, repeats of lists, and
+ * tasks whose reminder can still ring. A list with both a date and a repeat takes two. Every free-tier
+ * gate compares THIS number with the limit; either half alone lets a user hold twice as many.
+ */
+suspend fun ChecklistRepository.countRemindersUnderFreeLimit(): Int =
+    countActiveReminders() + countActiveRepeatSchedules()

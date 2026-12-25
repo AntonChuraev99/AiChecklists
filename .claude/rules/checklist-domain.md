@@ -37,7 +37,7 @@ val position: Int = 0,                       // Drag-and-drop ordering
 val autoDeleteCompleted: Boolean = false     // Auto-remove checked items
 ```
 
-`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free limit: `max_recurring_reminders_free` (5), one gate for the screens, the chat and the web: `ReminderLimitGate` (`feature/paywall/data`). <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
+`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free limit: `max_recurring_reminders_free` (5), one count for every gate: `repository.countRemindersUnderFreeLimit()` — one-off dates and repeats of lists plus tasks of ALL fills, never `countActiveReminders()` alone. The chat and the web read it through `ReminderLimitGate` (`feature/paywall/data`); screens compare it with `UserLimits?.canAddReminder`. <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
 
 ## KMP platform constraints — verify before using in `commonMain`
 

@@ -37,6 +37,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
@@ -240,7 +241,7 @@ class InboxViewModel(
         tag = TAG,
         draft = _draft,
         limits = { _userLimits.value },
-        countActiveReminders = { repository.countActiveReminders() },
+        countActiveReminders = { repository.countRemindersUnderFreeLimit() },
         onUpgradeClick = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_DOCK_REPEAT) },
         onMessage = ::emitMessage,
     )

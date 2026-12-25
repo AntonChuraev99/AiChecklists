@@ -55,6 +55,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.repository.TemplatesRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase
@@ -242,7 +243,7 @@ class GistiWebStore(
         }
         // The reminder count is the gate's own, refreshed by writes only: when a one-time reminder's
         // moment merely arrives the number here lags, while the gate counts again on every call.
-        .map { workspaceJson(it, repository.countActiveReminders()) }
+        .map { workspaceJson(it, repository.countRemindersUnderFreeLimit()) }
         .shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), replay = 1)
 
     init {

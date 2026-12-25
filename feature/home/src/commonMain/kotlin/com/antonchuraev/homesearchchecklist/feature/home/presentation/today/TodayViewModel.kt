@@ -25,6 +25,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Today
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
@@ -185,7 +186,7 @@ class TodayViewModel(
         tag = TAG,
         draft = _draft,
         limits = { _userLimits.value },
-        countActiveReminders = { repository.countActiveReminders() },
+        countActiveReminders = { repository.countRemindersUnderFreeLimit() },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_DOCK_REPEAT) },
         // This screen has no snackbar of its own — every message it produces rides the capture side
         // effect, which is also what the dock's own confirmations use.

@@ -36,7 +36,8 @@ import kotlinx.serialization.json.put
 /**
  * The snapshot of every checklist with all its fills:
  * `{ "checklists": [...], "activeReminderCount": n }`. [activeReminderCount] is
- * `ChecklistRepository.countActiveReminders()` — the number the free-tier gate decides by.
+ * `ChecklistRepository.countRemindersUnderFreeLimit()` — the number the free-tier gate decides by
+ * (one-off dates and repeats of lists plus tasks of all fills).
  */
 internal fun workspaceJson(
     checklists: List<Pair<Checklist, List<ChecklistFill>>>,

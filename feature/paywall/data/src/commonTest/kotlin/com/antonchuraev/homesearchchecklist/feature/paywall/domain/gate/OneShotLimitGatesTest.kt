@@ -175,6 +175,19 @@ class OneShotLimitGatesTest {
         assertEquals(7, reminderGate(served = 7, active = 0).freeLimit())
     }
 
+    /** Repeats of whole lists take places under the same ceiling: tasks + list repeats is one count. */
+    @Test
+    fun reminder_listRepeats_shareTheCeiling() = runTest {
+        fun gate(served: Long, tasks: Int, repeats: Int) = ReminderLimitGate(
+            ServedRemoteConfig(mapOf(RemoteConfigKeys.MAX_RECURRING_REMINDERS_FREE to served)),
+            CountingChecklistRepository(activeReminders = tasks, activeRepeatSchedules = repeats),
+        )
+        assertTrue(gate(served = 5, tasks = 3, repeats = 2).locksNewReminder())
+        assertFalse(gate(served = 7, tasks = 3, repeats = 2).locksNewReminder())
+        assertTrue(gate(served = 5, tasks = 0, repeats = 5).locksNewReminder())
+        assertFalse(gate(served = 5, tasks = 2, repeats = 2).locksNewReminder())
+    }
+
     @Test
     fun reminder_premium_isNeverLocked_andReadsNeitherCountNorCeiling() = runTest {
         val rc = ServedRemoteConfig(emptyMap())

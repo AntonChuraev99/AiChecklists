@@ -76,6 +76,7 @@ class GoneRemindersTest {
             "getById" -> lists[args[0]]?.takeUnless { it.isDeleted }
             "softDelete" -> lists.computeIfPresent(args[0] as Long) { _, list -> list.copy(isDeleted = true) }.also { listWrites.value++ }.let { }
             "touchForSync", "updateReminder" -> { listWrites.value++; Unit }
+            "getDeletedIds" -> lists.values.filter { it.isDeleted }.map { it.id }
             "getAllActive" -> lists.values.filterNot { it.isDeleted }
             "getAllProjectsOrderedByPosition", "getActiveReminders", "getActiveRepeatSchedules", "getPastDueRepeatSchedules" -> emptyList<Any>()
             // Fields of the repository; nobody collects them here.
@@ -88,6 +89,7 @@ class GoneRemindersTest {
             "observeFillsByChecklistId" -> rowWrites.map { rows.values.filter { it.checklistId == args[0] } }
             "getById" -> rows[args[0]]
             "getAllDefaultFills" -> rows.values.filter { it.isDefault }
+            "getAllLiveFills" -> rows.values.filterNot { it.isDeleted }
             "getAllFillsByChecklistId" -> rows.values.filter { it.checklistId == args[0] }
             "getDefaultFillByChecklistId" -> rows.values.find { it.checklistId == args[0] && it.isDefault }
             "insert" -> (args[0] as ChecklistFillEntity).let { rows[it.id] = it; rowWrites.value++; it.id }

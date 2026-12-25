@@ -167,7 +167,7 @@ interface ChecklistDao {
     @Query("SELECT COUNT(*) FROM checklists WHERE isDeleted = 0 AND reminderAt IS NOT NULL AND reminderAt > :nowMillis")
     suspend fun countActiveReminders(nowMillis: Long): Int
 
-    @Query("SELECT id, name, reminderAt FROM checklists WHERE reminderAt IS NOT NULL AND reminderAt > :nowMillis")
+    @Query("SELECT id, name, reminderAt FROM checklists WHERE isDeleted = 0 AND reminderAt IS NOT NULL AND reminderAt > :nowMillis")
     suspend fun getActiveReminders(nowMillis: Long): List<ChecklistReminderInfo>
 
     // ─── Independent repeat schedule ───
@@ -202,7 +202,8 @@ interface ChecklistDao {
     @Query("""
         SELECT id, name, repeatNextAt, repeatRule, repeatOccurrenceCount
         FROM checklists
-        WHERE repeatNextAt IS NOT NULL
+        WHERE isDeleted = 0
+          AND repeatNextAt IS NOT NULL
           AND repeatRule IS NOT NULL
           AND repeatNextAt > :nowMillis
     """)
@@ -211,7 +212,8 @@ interface ChecklistDao {
     @Query("""
         SELECT id, name, repeatNextAt, repeatRule, repeatOccurrenceCount
         FROM checklists
-        WHERE repeatNextAt IS NOT NULL
+        WHERE isDeleted = 0
+          AND repeatNextAt IS NOT NULL
           AND repeatRule IS NOT NULL
           AND repeatNextAt <= :nowMillis
     """)

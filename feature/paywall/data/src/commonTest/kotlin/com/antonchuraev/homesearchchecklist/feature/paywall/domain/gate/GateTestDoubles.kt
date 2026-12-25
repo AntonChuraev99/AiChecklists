@@ -46,6 +46,7 @@ internal class CountingChecklistRepository(
     checklists: List<Checklist> = emptyList(),
     weeklyCount: Int = 0,
     var activeReminders: Int = 0,
+    var activeRepeatSchedules: Int = 0,
 ) : ChecklistRepository {
     var activeReminderReads: Int = 0
         private set
@@ -93,7 +94,8 @@ internal class CountingChecklistRepository(
         unsupported("advanceRepeatSchedule")
     override suspend fun clearRepeatSchedule(checklistId: Long) = unsupported("clearRepeatSchedule")
     override suspend fun resetDefaultFillChecks(checklistId: Long) = unsupported("resetDefaultFillChecks")
-    override suspend fun countActiveRepeatSchedules(): Int = unsupported("countActiveRepeatSchedules")
+    // Repeats of whole lists share the reminder limit (countRemindersUnderFreeLimit).
+    override suspend fun countActiveRepeatSchedules(): Int = activeRepeatSchedules
     override suspend fun getActiveRepeatSchedules() = unsupported("getActiveRepeatSchedules")
     override suspend fun getPastDueRepeatSchedules(nowMillis: Long) = unsupported("getPastDueRepeatSchedules")
     override suspend fun getTotalAdditionalFillCount(): Int = unsupported("getTotalAdditionalFillCount")

@@ -29,9 +29,16 @@ interface ChecklistFillDao {
     @Query("SELECT COUNT(*) FROM checklist_fills WHERE isDefault = 0")
     suspend fun getTotalAdditionalFillCount(): Int
 
-    /** Returns all default fills across all checklists (used for per-item reminder scanning). */
+    /** Returns all default fills across all checklists (Today and Calendar). */
     @Query("SELECT * FROM checklist_fills WHERE isDefault = 1")
     suspend fun getAllDefaultFills(): List<ChecklistFillEntity>
+
+    /**
+     * All fills, default and additional, that are not deleted themselves. A fill of a deleted LIST is
+     * still among them, see [ChecklistDao.getDeletedIds].
+     */
+    @Query("SELECT * FROM checklist_fills WHERE isDeleted = 0")
+    suspend fun getAllLiveFills(): List<ChecklistFillEntity>
 
     /**
      * Observable twin of [getAllDefaultFills] — Room's InvalidationTracker re-runs it after every

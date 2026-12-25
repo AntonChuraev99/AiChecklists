@@ -296,6 +296,130 @@ class ChecklistDetailReminderGateTest {
         assertNull(navigator.lastPaywallSource)
     }
 
+    /** A date that rang while the phone was off stays stored but holds no place, so a new one needs a place. */
+    @Test
+    fun pastOneOffDate_freeUserAtLimit_opensLockedSheet() = runTest {
+        repository.activeRemindersCount = 5
+        repository.storedChecklist = checklistNoReminder.copy(reminderAt = System.currentTimeMillis() - 3_600_000L)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+
+        assertTrue(contentState(vm).reminderSheetLocked)
+    }
+
+    /** The sheet can be open already when the stored date passes, so the save asks for itself. */
+    @Test
+    fun pastOneOffDate_freeUserAtLimit_isNotMovedAhead_andOpensPaywall() = runTest {
+        repository.activeRemindersCount = 5
+        repository.storedChecklist = checklistNoReminder.copy(reminderAt = System.currentTimeMillis() - 3_600_000L)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderPresetSelected(System.currentTimeMillis() + 7_200_000L))
+
+        assertNull(repository.savedReminderAt)
+        assertEquals(AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL, navigator.lastPaywallSource)
+    }
+
+    // ── One limit for dates and repeats ──
+
+    /** The list has a date, so its sheet opens; the places are taken by reminders of tasks, not by repeats. */
+    @Test
+    fun newRepeat_isRefusedAtTheServedLimit_whateverTakesThePlaces() = runTest {
+        repository.storedChecklist = checklistWithReminder
+        for (limit in listOf(5, 7)) {
+            for (active in listOf(limit - 1, limit)) {
+                repository.activeRemindersCount = active
+                navigator.lastPaywallSource = null
+                analytics.events.clear()
+                val vm = createViewModel(maxRemindersFree = limit.toLong())
+                vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+                vm.onIntent(ChecklistDetailIntent.OnReminderTabSelected(ReminderTab.REPEAT))
+
+                val refused = active == limit
+                val source = AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL.takeIf { refused }
+                assertEquals(refused, contentState(vm).pendingRepeatConfig == null, "limit $limit, active $active")
+                assertEquals(source, navigator.lastPaywallSource, "limit $limit, active $active")
+                assertEquals(
+                    listOfNotNull(source),
+                    analytics.events.filter { it.first == AnalyticsEvents.Reminder.RECURRING_LIMIT_HIT }.map { it.second[AnalyticsParams.SOURCE] },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun newOneOffDate_isRefusedWhenRepeatsTakeThePlaces() = runTest {
+        for (limit in listOf(5, 7)) {
+            repository.activeRemindersCount = 1
+            repository.activeRepeatsCount = limit - 1
+            val vm = createViewModel(maxRemindersFree = limit.toLong())
+
+            vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+
+            assertTrue(contentState(vm).reminderSheetLocked, "limit $limit")
+        }
+    }
+
+    @Test
+    fun existingRepeat_freeUserAtLimit_canBeChanged() = runTest {
+        repository.activeRemindersCount = 4
+        repository.activeRepeatsCount = 1
+        repository.storedChecklist = checklistWithRepeat
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+
+        vm.onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(RepeatType.WEEKLY))
+        vm.onIntent(ChecklistDetailIntent.OnSaveRepeatSchedule)
+
+        assertEquals(RepeatType.WEEKLY, repository.savedRepeat?.type)
+        assertNull(navigator.lastPaywallSource)
+    }
+
+    /** The repeat was begun on the last free place, then a date took it: the draft of the repeat is no way past the limit. */
+    @Test
+    fun repeatDraftedBeforeTheLastPlaceWasTaken_isRefused() = runTest {
+        repository.activeRemindersCount = 4
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+        vm.onIntent(ChecklistDetailIntent.OnReminderTabSelected(ReminderTab.REPEAT))
+        vm.onIntent(ChecklistDetailIntent.OnReminderTabSelected(ReminderTab.ONCE))
+        vm.onIntent(ChecklistDetailIntent.OnReminderPresetSelected(System.currentTimeMillis() + 7_200_000L))
+        repository.activeRemindersCount = 5
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+        vm.onIntent(ChecklistDetailIntent.OnReminderTabSelected(ReminderTab.REPEAT))
+
+        assertEquals(ReminderTab.ONCE, contentState(vm).activeReminderTab)
+        assertEquals(AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL, navigator.lastPaywallSource)
+    }
+
+    @Test
+    fun acceptedNudge_isRefusedWhenTasksTakeThePlaces() = runTest {
+        for (limit in listOf(5, 7)) {
+            repository.activeRemindersCount = limit
+            navigator.lastPaywallSource = null
+            val vm = createViewModel(maxRemindersFree = limit.toLong())
+
+            vm.onIntent(ChecklistDetailIntent.OnRecurringNudgeAccepted)
+
+            assertNull(repository.savedRepeat, "limit $limit")
+            assertEquals(AnalyticsEvents.Reminder.LIMIT_SOURCE_RECURRING_NUDGE, navigator.lastPaywallSource, "limit $limit")
+        }
+    }
+
+    /** A paying user must not be locked out, nor the app crash, because the count was not read. */
+    @Test
+    fun countThatCannotBeRead_opensTheSheetUnlocked() = runTest {
+        repository.countFails = true
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnReminderClick)
+
+        assertTrue(contentState(vm).showReminderSheet)
+        assertFalse(contentState(vm).reminderSheetLocked)
+    }
+
     // ── OnReminderUpgradeClick ────────────────────────────────────────────
 
     @Test
@@ -348,7 +472,8 @@ class ChecklistDetailReminderGateTest {
         override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) {}
         var savedReminderAt: Long? = null
         override suspend fun setReminder(checklistId: Long, reminderAt: Long?) { savedReminderAt = reminderAt }
-        override suspend fun countActiveReminders(): Int = activeRemindersCount
+        var countFails = false
+        override suspend fun countActiveReminders(): Int = if (countFails) error("the table is busy") else activeRemindersCount
         override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
         override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = defaultFillFlow.value
         override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
@@ -361,11 +486,13 @@ class ChecklistDetailReminderGateTest {
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override suspend fun reorderChecklists(orderedIds: List<Long>) {}
-        override suspend fun setRepeatSchedule(checklistId: Long, rule: ReminderRepeatRule, timeOfDayMinutes: Int, firstTriggerAt: Long) {}
+        override suspend fun setRepeatSchedule(checklistId: Long, rule: ReminderRepeatRule, timeOfDayMinutes: Int, firstTriggerAt: Long) { savedRepeat = rule }
+        var savedRepeat: ReminderRepeatRule? = null
         override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) {}
         override suspend fun clearRepeatSchedule(checklistId: Long) {}
         override suspend fun resetDefaultFillChecks(checklistId: Long) {}
-        override suspend fun countActiveRepeatSchedules(): Int = 0
+        var activeRepeatsCount: Int = 0
+        override suspend fun countActiveRepeatSchedules(): Int = activeRepeatsCount
         override suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo> = emptyList()
         override suspend fun getPastDueRepeatSchedules(nowMillis: Long): List<ChecklistRepeatInfo> = emptyList()
         override suspend fun getTotalAdditionalFillCount(): Int = 0
