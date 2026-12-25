@@ -155,7 +155,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   onboarding as completed and opens the list over the shell; a link replayed from Recents is ignored. The red test came first. Not run on
   a device: check a cold start by the link, Back, and a second start from Recents (there must be no second list).
 - 2026-12-26, main, reading the chat patch: a list nobody has goes to the agent before anything is shown or written, a new task without
-  a list goes to the Inbox and the reply names it, an exact name wins. Not merged yet: the author repeats two test runs after a fix.
+  a list goes to the Inbox and the reply names it, an exact name wins.
+- 2026-12-26, feature-expert: the chat patch -> committed, `cf9f8299`, all chat tests pass. One old check held the baseline of the closed
+  `nav_v2_arm` experiment and now expects the opposite, in its own commit: name it in the report. With two lists or more the app still
+  asks "which list" for a new task without one. Left: the Inbox can't be named by its name, `telegram-bot` and `chat_quality_eval.py`
+  keep the old rules. The code is shared with the web and goes out there with a merge. On the emulator: "add potatoes to shopping" with a
+  list called Groceries; a task without a list with 0, 1 and 2 lists and from an open list; the same with an empty wallet.
 - 2026-12-26, feature-expert: slice 12 of the first minutes, the desk on the second day, given in a separate worktree. It goes before
   the new onboarding, because without it the first task without a date disappears from view the next morning.
 
