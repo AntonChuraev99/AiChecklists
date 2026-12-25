@@ -191,10 +191,7 @@
     <!-- Drawer cross-promo store badge -->
     <string name="drawer_promo_web_top">वेब पर भी उपलब्ध</string>
     <string name="drawer_promo_web_bottom">gisti-ai.com खोलें</string>
-    <string name="drawer_promo_android_top">यहां से पाएं</string>
-    <string name="drawer_promo_android_bottom">Google Play</string>
     <string name="drawer_promo_web_cd">gisti-ai.com पर Gisti का वेब वर्शन खोलें</string>
-    <string name="drawer_promo_android_cd">Google Play पर Gisti ऐप पाएं</string>
 
     <!-- Main Screen -->
     <string name="main_title">मेरी चेकलिस्ट</string>
@@ -1054,14 +1051,6 @@
     <string name="paywall_v1_restore_action">रिस्टोर करें</string>
 
     <!-- Web target: replaces paywall with an "install the mobile app" CTA -->
-    <string name="paywall_web_install_title">पूरा Gisti अनुभव पाएं</string>
-    <string name="paywall_web_install_description">सब्सक्रिप्शन और सभी फ़ीचर मोबाइल ऐप में हैं। असीमित चेकलिस्ट, AI फ़िल, एक्सपोर्ट और रिमाइंडर के लिए अपने फ़ोन पर Gisti इंस्टॉल करें।</string>
-    <string name="paywall_web_install_android_label">Android</string>
-    <string name="paywall_web_install_android_status">अभी Google Play पर उपलब्ध</string>
-    <string name="paywall_web_install_android_cta">Google Play पर पाएं</string>
-    <string name="paywall_web_install_ios_label">iOS</string>
-    <string name="paywall_web_install_ios_status">जल्द आ रहा है</string>
-    <string name="paywall_web_install_ios_hint">हम इस पर काम कर रहे हैं। बने रहें।</string>
 
     <!-- Trial pill (Variant A) -->
     <string name="paywall_v1_timeline_days_free">%1$d दिन मुफ़्त</string>
@@ -1554,7 +1543,6 @@
     <string name="drawer_sign_out">साइन आउट करें</string>
     <string name="google_sign_in_success">सफलतापूर्वक साइन इन हुए</string>
     <string name="google_sign_in_failed">साइन इन विफल हुआ। कृपया फिर से आज़माएं।</string>
-    <string name="google_sign_in_required">AI फ़ीचर इस्तेमाल करने के लिए Google से साइन इन करें</string>
     <string name="sign_in_no_account">इस डिवाइस पर कोई Google अकाउंट नहीं मिला। अपनी डिवाइस सेटिंग्स में एक जोड़ें, फिर आज़माएं।</string>
     <string name="sign_in_cancelled">साइन इन रद्द हुआ।</string>
     <string name="sign_in_unavailable">Google साइन इन कुछ समय के लिए उपलब्ध नहीं है। कृपया बाद में फिर से आज़माएं।</string>
@@ -1991,9 +1979,6 @@
     <string name="telegram_reminders_option_telegram">Telegram मैसेज</string>
     <string name="telegram_reminders_option_telegram_body">फ़ोन पर नोटिफ़िकेशन नहीं</string>
     <string name="telegram_reminders_option_both">फ़ोन और Telegram</string>
-    <string name="telegram_reminders_web_on">Telegram पर भेजें</string>
-    <string name="telegram_reminders_web_on_body">वेब ऐप में नोटिफ़िकेशन नहीं हैं</string>
-    <string name="telegram_reminders_web_off">Telegram पर न भेजें</string>
     <string name="telegram_reminders_save_failed">रिमाइंडर कहां आएं, यह बदला नहीं जा सका। फिर से कोशिश करें।</string>
     <string name="telegram_reminders_saving_cd">सेव हो रहा है</string>
     <!-- Telegram promo banner on Inbox + reminder sheet delivery row (docs/designs/telegram-channel-banner-2026-11-21/spec.md §9) -->
@@ -2004,18 +1989,14 @@
     <string name="telegram_promo_dismiss_cd">Telegram सुझाव छिपाएं</string>
     <string name="reminder_channel_title">सभी रिमाइंडर कहां आएं</string>
     <string name="reminder_channel_caption">हर रिमाइंडर के लिए, सिर्फ़ इसके लिए नहीं।</string>
-    <string name="reminder_channel_value_web_on">Telegram पर</string>
-    <string name="reminder_channel_value_web_off">Telegram पर नहीं भेजे जाते</string>
     <string name="reminder_channel_save_failed_short">सेव नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="reminder_channel_connect_title">रिमाइंडर Telegram में पाएं</string>
     <string name="reminder_channel_connect_body">Gisti बॉट जोड़ें — सभी रिमाइंडर के लिए</string>
-    <string name="reminder_channel_connect_body_web">वेब पर नोटिफ़िकेशन नहीं — Gisti बॉट जोड़ें</string>
     <string name="reminder_channel_show_options">विकल्प दिखाएं</string>
     <string name="reminder_channel_hide_options">विकल्प छिपाएं</string>
     <string name="reminder_channel_expanded_sd">खुला है</string>
     <string name="reminder_channel_collapsed_sd">बंद है</string>
     <string name="telegram_reminders_disconnect_note">रिमाइंडर फिर से फ़ोन नोटिफ़िकेशन से आएंगे।</string>
-    <string name="telegram_reminders_disconnect_note_web">Telegram में रिमाइंडर बंद हो जाएंगे।</string>
     <string name="telegram_reminders_benefit">रिमाइंडर मैसेज में आते हैं — चैट में ही टिक करें</string>
     <string name="telegram_open_failed">इस डिवाइस पर Telegram नहीं खुल सका।</string>
     <string name="telegram_link_expired">यह लिंक एक्सपायर हो गया है। नया लिंक पाने के लिए बॉट को /start भेजें।</string>

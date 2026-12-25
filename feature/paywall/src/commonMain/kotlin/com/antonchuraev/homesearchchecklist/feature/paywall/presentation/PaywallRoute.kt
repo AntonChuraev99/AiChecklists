@@ -14,7 +14,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -34,44 +33,6 @@ fun PaywallRoute(
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     val uriHandler = LocalUriHandler.current
-
-    // Web target replaces the paywall with an "install the mobile app" CTA:
-    // RevenueCat IAP isn't available in the browser. Done before VM injection
-    // so we don't spin up a PaywallViewModel + offerings flow we won't use.
-    if (isWebPaywallTarget) {
-        val navigator: AppNavigator = koinInject()
-        // The only paywall_shown emitted outside PaywallViewModel: this branch returns BEFORE the
-        // VM is injected, so no VM exists to emit it. Tagged web_install so it can be excluded —
-        // it is an impression that can never convert (no products, no billing in the browser),
-        // and leaving it untagged in the denominator silently depresses every conversion rate.
-        LaunchedEffect(Unit) {
-            analyticsTracker.screenView(AnalyticsScreens.PAYWALL_WEB_INSTALL)
-            analyticsTracker.event(
-                AnalyticsEvents.Paywall.SHOWN,
-                mapOf(
-                    AnalyticsParams.SOURCE to (sourceOverride ?: "unknown"),
-                    AnalyticsParams.SURFACE to AnalyticsEvents.Paywall.SURFACE_WEB_INSTALL,
-                ),
-            )
-        }
-        WebInstallAppScreen(
-            onClose = {
-                analyticsTracker.event(
-                    "paywall_web_install_closed",
-                    emptyMap(),
-                )
-                navigator.onBack()
-            },
-            onInstallAndroidClick = {
-                analyticsTracker.event(
-                    "paywall_web_install_android_clicked",
-                    mapOf("destination" to "google_play"),
-                )
-                uriHandler.openUri(GISTI_GOOGLE_PLAY_URL)
-            },
-        )
-        return
-    }
 
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.PAYWALL) }
 

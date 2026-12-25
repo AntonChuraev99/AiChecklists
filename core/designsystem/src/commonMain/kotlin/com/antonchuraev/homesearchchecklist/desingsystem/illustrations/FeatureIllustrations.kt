@@ -541,7 +541,7 @@ private fun InputChip(icon: String, label: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Pure-emoji icon → emoji font (no system emoji fallback on wasmJs/Skiko).
+        // Pure-emoji icon → emoji font (no system emoji fallback on a Skiko canvas).
         Text(text = icon, fontFamily = LocalEmojiFont.current, fontSize = 14.sp)
         Text(
             text = label,
@@ -563,7 +563,7 @@ private fun ScheduleChip(text: String) {
         contentAlignment = Alignment.Center
     ) {
         // Mixed emoji + Latin ("🔁 Daily") → emoji font on the Text, Latin runs overridden to
-        // FontFamily.Default so both resolve on wasmJs/Skiko.
+        // FontFamily.Default so both resolve on a Skiko canvas.
         val emojiAware = rememberEmojiAwareText(text)
         Text(
             text = emojiAware.text,

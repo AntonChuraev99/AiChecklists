@@ -27,28 +27,17 @@ internal fun plainListName(text: String, max: Int = PLAIN_LIST_NAME_MAX): String
 }
 
 /**
- * Which AI-failure box Try it shows (FEATURE_SPEC §5.3). Only web, signed out of Google and out of
- * credits (402 / no user yet) gets the "sign in with Google" text: on web credits arrive with the
- * sign-in. Everything else — and every Android failure — is "can't reach the AI right now".
+ * Which AI-failure box Try it shows (FEATURE_SPEC §5.3): "nothing found" when the AI was reached,
+ * otherwise "can't reach the AI right now".
  */
-internal fun resolveAiError(reason: AiFailureReason, isWeb: Boolean, isGoogleLinked: Boolean): OnboardingAiError =
+internal fun resolveAiError(reason: AiFailureReason): OnboardingAiError =
     if (reason == AiFailureReason.NOTHING_FOUND) {
         // The AI WAS reached and found nothing in the text: "try describing it differently", never
         // "can't reach the AI" (that sends the user away from a working feature).
         OnboardingAiError.NothingFound
-    } else if (isWeb && !isGoogleLinked &&
-        (reason == AiFailureReason.CREDIT_GATE || reason == AiFailureReason.USER_NOT_READY)
-    ) {
-        OnboardingAiError.SignInRequired
     } else {
         OnboardingAiError.Unavailable
     }
-
-/**
- * Whether the composer offers the mic. Web without a Google link has 0 credits (credits arrive with
- * the sign-in, same rule as [resolveAiError]), so a dictation could only fail; elsewhere it can work.
- */
-internal fun voiceAvailable(isWeb: Boolean, isGoogleLinked: Boolean): Boolean = !isWeb || isGoogleLinked
 
 /**
  * Maps a recorder `onError` code to why the press ended without audio. Anything that is not a known

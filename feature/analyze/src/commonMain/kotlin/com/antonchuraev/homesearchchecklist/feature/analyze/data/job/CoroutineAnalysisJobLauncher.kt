@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Runs [AnalysisJobProcessor.process] in an app-scoped coroutine — the launcher of wasmJs and iOS, and
+ * Runs [AnalysisJobProcessor.process] in an app-scoped coroutine — the launcher of iOS, and
  * the in-process fallback of the Android WorkManager launcher when WorkManager cannot be built.
  *
  * - App scope (`SupervisorJob`), never `viewModelScope`: leaving the screen must not cancel the job.

@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  * light and dark.
  *
  * Why code and not `ic_telegram.xml` via `painterResource`: Compose Resources parses XML vectors at
- * runtime and on wasmJs that parser renders multi-path drawables blank (see `GooglePlayLogo`).
+ * runtime and on the former Compose/wasm web app that parser rendered multi-path drawables blank.
  * Path data is copied verbatim from `composeResources/drawable/ic_telegram.xml` — keep them in sync.
  */
 val TelegramLogoVector: ImageVector by lazy {

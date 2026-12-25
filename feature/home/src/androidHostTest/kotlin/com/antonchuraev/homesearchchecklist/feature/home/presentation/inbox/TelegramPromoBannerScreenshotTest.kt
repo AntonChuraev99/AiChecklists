@@ -50,7 +50,7 @@ import java.util.Locale
 /**
  * Screenshot matrix of the Inbox Telegram promo (`docs/designs/telegram-channel-banner-2026-11-21/
  * spec.md` §8): the real Inbox screen with the nav bar under it, so the fold check is honest (A2:
- * 320 × 640 × 2.0 RU — the first task must be above the fold), plus the card alone for the web body.
+ * 320 × 640 × 2.0 RU — the first task must be above the fold), plus the card alone at large font.
  *
  *   ./gradlew :feature:home:recordRoborazziAndroidHostTest --tests "*TelegramPromoBannerScreenshotTest*"
  */
@@ -77,9 +77,6 @@ class TelegramPromoBannerScreenshotTest(
 
         /** Empty Inbox: the VM never shows the promo there (rule 7) — the slot is empty. */
         HiddenEmpty,
-
-        /** The card alone, web body (`telegram_promo_body_web`). */
-        CardWeb,
 
         /** The card alone, Android body. */
         CardAndroid,
@@ -117,7 +114,7 @@ class TelegramPromoBannerScreenshotTest(
         composeTestRule.setContent {
             AppTheme(darkTheme = dark) {
                 when (fixture) {
-                    Fixture.CardWeb, Fixture.CardAndroid -> Column(
+                    Fixture.CardAndroid -> Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
@@ -125,7 +122,6 @@ class TelegramPromoBannerScreenshotTest(
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLg),
                     ) {
                         TelegramPromoBanner(
-                            isWeb = fixture == Fixture.CardWeb,
                             onOpenTelegram = {},
                             onDismiss = {},
                             modifier = Modifier
@@ -233,10 +229,7 @@ class TelegramPromoBannerScreenshotTest(
             add(row("Visible_1024_fs1.0_light", WEB, 1.0f, false, Fixture.Visible)) // A6 width
             add(row("NotificationsWin_320_fs1.0_light", PHONE, 1.0f, false, Fixture.NotificationsWin)) // A5
             add(row("HiddenEmpty_320_fs1.0_light", PHONE, 1.0f, false, Fixture.HiddenEmpty))
-            // The card alone: web body (A4) and the large-font forms.
-            add(row("CardWeb_ru_320_fs1.0_light", "ru-$PHONE", 1.0f, false, Fixture.CardWeb)) // A4
-            add(row("CardWeb_hi_320_fs1.0_dark", "hi-$PHONE", 1.0f, true, Fixture.CardWeb))
-            add(row("CardWeb_1024_fs1.0_light", WEB, 1.0f, false, Fixture.CardWeb)) // A6 web body
+            // The card alone: the large-font forms.
             add(row("CardAndroid_ru_320_fs2.0_light", "ru-$PHONE", 2.0f, false, Fixture.CardAndroid))
             add(row("CardAndroid_hi_320_fs2.0_dark", "hi-$PHONE", 2.0f, true, Fixture.CardAndroid))
         }

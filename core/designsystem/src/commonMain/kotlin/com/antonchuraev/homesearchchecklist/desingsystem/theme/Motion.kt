@@ -17,14 +17,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * half of the same idea: the specs product code reaches for directly.
  *
  * **No Android/web fork.** M3 tells the *web* platform to convert springs back into cubic-bezier,
- * but that guidance is about CSS/DOM, where no spring primitive exists. Compose-on-wasm runs the very
+ * but that guidance is about CSS/DOM, where no spring primitive exists. Compose on a Skiko canvas runs the very
  * same Kotlin [SpringSpec] over `Animatable` — a spring here is arithmetic, not a platform animator —
  * so a fork would only create drift. The cubic-bezier equivalents below exist for the two cases where
  * a spring is genuinely wrong: a CSS surface (the landing page) and layout animations where an
  * unsettled spring re-measures every frame (`expandVertically`, `animateContentSize` over tall
  * content) — see [spatialFastTween].
  *
- * The real wasm constraint is the frame budget, and it produces exactly one platform rule:
+ * The real canvas constraint is the frame budget, and it produces exactly one platform rule:
  * **[spatialSlow] drives a single large surface, never N list rows at once** — a soft spring taking a
  * long time to settle visibly judders on a loaded Skiko canvas.
  *
@@ -78,7 +78,7 @@ object AppMotion {
     /** Row insert/remove, reorder, sheet, tab content. The workhorse. */
     val spatialDefault: SpringSpec<Float> = spring(SPATIAL_DEFAULT_DAMPING, SPATIAL_DEFAULT_STIFFNESS)
 
-    /** One large surface at a time (list → detail). ⛔ Never N list rows simultaneously on wasm. */
+    /** One large surface at a time (list → detail). ⛔ Never N list rows simultaneously. */
     val spatialSlow: SpringSpec<Float> = spring(SPATIAL_SLOW_DAMPING, SPATIAL_SLOW_STIFFNESS)
 
     /** Color/alpha on press. */
@@ -184,11 +184,11 @@ object AppMotion {
  * - no `rememberInfiniteTransition` is **created at all**. The gate goes *before* the call, not
  *   inside the animation: a transition that exists still drives frames even if its output is ignored.
  *
- * Sources are platform-specific — Android `Settings.Global.ANIMATOR_DURATION_SCALE == 0f`, wasmJs
+ * Sources are platform-specific — Android `Settings.Global.ANIMATOR_DURATION_SCALE == 0f`, iOS
  * `window.matchMedia("(prefers-reduced-motion: reduce)")`.
  *
  * TODO(ux-overhaul): wire this to the platform. `expect fun isReducedMotionEnabled(): Boolean` is
- *  owned by @kmp-expert, its `actual`s by @android-platform-expert and @wasmjs-expert; [AppTheme]
+ *  owned by @kmp-expert, its `actual`s by @android-platform-expert; [AppTheme]
  *  provides `false` until that lands, which keeps today's behaviour byte-for-byte.
  */
 val LocalReducedMotion = staticCompositionLocalOf { false }

@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
 
 /**
- * Returns the emoji FontFamily to provide into [LocalEmojiFont].
- * wasmJs preloads noto_color_emoji.ttf; Android/iOS return [FontFamily.Default] (no-op,
- * system emoji fallback works there, so the 1.47MB font is NOT bundled on those targets).
+ * Returns the emoji FontFamily to provide into [LocalEmojiFont]: [FontFamily.Default] on every
+ * target — Android and iOS resolve emoji through the system font fallback, so no emoji font is
+ * bundled. (The former Compose/wasm web app preloaded a colour emoji font here.)
  */
 @Composable
-expect fun rememberEmojiFont(): FontFamily
+fun rememberEmojiFont(): FontFamily = FontFamily.Default

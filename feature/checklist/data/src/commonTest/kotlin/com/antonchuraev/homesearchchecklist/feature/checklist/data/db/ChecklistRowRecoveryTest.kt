@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  *
  * This covers the NULL-column path that the integration test (`ChecklistNullRowRecoveryTest`,
  * androidHostTest) cannot exercise: the JVM bundled SQLite driver coerces a NULL TEXT cell to `""`,
- * masking the real wasmJs behaviour where a NULL cell surfaces as `null`. Constructing a
+ * masking the real behaviour of the former Compose/wasm web app where a NULL cell surfaces as `null`. Constructing a
  * [ChecklistRow] directly bypasses the driver, so the null path is reachable off-device here.
  */
 class ChecklistRowRecoveryTest {

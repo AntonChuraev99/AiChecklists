@@ -55,9 +55,9 @@ internal fun telegramAuthPhaseFlow(
  * The device's IANA time-zone id for the server (`users/{google_uid}.timezone`, `set_reminder_channel`),
  * or null when this platform cannot name one — then the zone is simply not sent.
  *
- * Android/iOS use [KotlinxDeviceTimeZoneProvider] (kotlinx-datetime gives an IANA id there). wasmJs
+ * Android/iOS use [KotlinxDeviceTimeZoneProvider] (kotlinx-datetime gives an IANA id there). The former Compose/wasm web app
  * binds `BrowserDeviceTimeZoneProvider` (`Intl.DateTimeFormat().resolvedOptions().timeZone`) in its
- * platform module: kotlinx-datetime on wasm has no zone database and reports the fixed-offset
+ * platform module: kotlinx-datetime in a browser has no zone database and reports the fixed-offset
  * `SYSTEM` zone, which [ianaZoneOrNull] rejects.
  */
 fun interface DeviceTimeZoneProvider {
@@ -73,7 +73,7 @@ private val IANA_ZONE_ID = Regex("^[A-Za-z][A-Za-z0-9_+\\-]*(/[A-Za-z0-9_+\\-]+)
 
 /**
  * Keeps only ids the server can resolve with `zoneinfo`: `Area/Location` names and `UTC`. Rejects
- * kotlinx's JS/Wasm `SYSTEM`, bare offsets (`+03:00`, `GMT+3`) and blanks — the server answers those
+ * kotlinx's JS `SYSTEM`, bare offsets (`+03:00`, `GMT+3`) and blanks — the server answers those
  * with 400 `invalid_timezone`, and a wrong zone shifts every reminder.
  */
 internal fun ianaZoneOrNull(id: String?): String? {
@@ -105,7 +105,7 @@ internal fun TelegramAccountError.toReason(): TelegramErrorReason = when (this) 
  * App-scoped hand-off for the bot→app sign-in link `https://app.gisti-ai.com/?tg_link=<token>`
  * (mirrors [com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink]).
  *
- * Platform entry points ([submit]): wasmJs `main.kt` at boot, Android `MainActivity` on the App Link.
+ * Platform entry points ([submit]): Android `MainActivity` on the App Link.
  * App.kt hands each token to [handleTelegramLinkClaim], which waits for Google sign-in, claims and
  * [consume]s it. A [StateFlow] so a token submitted before the collector mounts is not lost.
  *

@@ -16,7 +16,6 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUs
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInFailureReason
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.datetime.TimeZone
@@ -229,8 +228,8 @@ class MainScreenViewModel(
         when (intent) {
             MainScreenIntent.OnAddChecklistClick -> handleAddChecklistClick()
             MainScreenIntent.OnAddChecklistFromTemplatesClick -> handleAddChecklistFromTemplatesClick()
-            MainScreenIntent.OnAiAnalyzeClick -> handleAiFeatureClick { appNavigator.navigateToAnalyzeScreen() }
-            MainScreenIntent.OnAiChatClick -> handleAiFeatureClick {
+            MainScreenIntent.OnAiAnalyzeClick -> appNavigator.navigateToAnalyzeScreen()
+            MainScreenIntent.OnAiChatClick -> {
                 viewModelScope.launch { _sideEffect.emit(MainScreenSideEffect.NavigateToAiChat) }
             }
             is MainScreenIntent.OnChecklistClick -> appNavigator.navigateToChecklistDetail(intent.checklistWithProgress.checklist.id)
@@ -263,23 +262,6 @@ class MainScreenViewModel(
     private fun handleDismissSyncBanner() {
         _syncBannerDismissedThisSession.update { true }
         viewModelScope.launch { hintsRepository.incrementSyncBannerDismissCount() }
-    }
-
-    /**
-     * Gates AI feature actions on web: when not signed in with Google on the
-     * web platform, shows a "sign in required" snackbar and does not proceed.
-     * On Android/iOS, proceeds unconditionally.
-     */
-    private fun handleAiFeatureClick(onAllowed: () -> Unit) {
-        val state = screenState.value as? MainScreenState.Success
-        val isWeb = getPlatformName() == "web"
-        if (isWeb && state?.isGoogleLinked == false) {
-            viewModelScope.launch {
-                _sideEffect.emit(MainScreenSideEffect.ShowSnackbar("google_sign_in_required"))
-            }
-            return
-        }
-        onAllowed()
     }
 
     private fun handleAddChecklistClick() {

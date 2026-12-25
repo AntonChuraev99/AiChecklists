@@ -26,7 +26,7 @@ data class GalleryDeepLink(
  * (`https://app.gisti-ai.com/?g=create&template={slug}`).
  *
  * Platform entry points parse the link and push it in via [submit]:
- * - wasmJs `main.kt` parses `kotlinx.browser.window.location.search` at boot,
+ * - the former Compose/wasm web app parsed `kotlinx.browser.window.location.search` at boot,
  * - Android `MainActivity` reads `intent.data` query params in `onCreate` (cold) and
  *   `onNewIntent` (warm).
  *

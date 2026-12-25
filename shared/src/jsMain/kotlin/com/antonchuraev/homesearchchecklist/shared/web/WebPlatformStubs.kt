@@ -9,7 +9,7 @@ import kotlinx.coroutines.await
  * The web arms no alarms: a reminder on the web is the synced `reminderAt` / repeat fields, and the
  * server delivers it (push / Telegram) — step 3.2b. Every call is a deliberate no-op, and
  * [supportsSystemNotifications] is false, so the Android-only notification UI stays hidden (same
- * as the wasm app's `StubReminderScheduler`).
+ * as the former Compose/wasm web app's `StubReminderScheduler`).
  */
 internal object NoOpReminderScheduler : ChecklistReminderScheduler {
     override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) = Unit

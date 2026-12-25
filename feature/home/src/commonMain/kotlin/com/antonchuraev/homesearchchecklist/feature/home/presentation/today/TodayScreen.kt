@@ -220,7 +220,7 @@ internal fun TodayScreenState.hostsAddTaskAction(): Boolean = when (this) {
  *   Required by hosts that PUSH this screen instead of showing it as a top-level destination — the
  *   v2 shell reaches Today from the Overview tab, where Today is not a tab, so the bottom bar and
  *   FAB are hidden and `drawerState` is null. Without an arrow the only way off the screen would be
- *   Android's system BACK: on the wasmJs Web target `PlatformBackHandler` is a no-op and Navigation 3
+ *   Android's system BACK: on iOS `PlatformBackHandler` is a no-op and Navigation 3
  *   has no browser-history integration, so the user would be stranded on a production platform.
  *   Every other pushed destination (Mcp / Settings / UpdateFeed / AiChat) already passes one.
  *

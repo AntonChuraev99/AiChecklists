@@ -649,7 +649,7 @@ class CreateChecklistViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // Compose Resources resolve on every real target (Android / wasmJs / iOS) and can
+                    // Compose Resources resolve on every real target (Android / iOS) and can
                     // only fail in a plain JVM host test with no Android resource environment.
                     // Logged rather than swallowed, and the response does not depend on it: the field
                     // is already highlighted (nameInvalid) and scrolled into view.

@@ -243,7 +243,7 @@ private fun PromptChipItem(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(horizontal = 14.dp),
         ) {
-            // Pure-emoji Text → emoji font directly (wasmJs/Skiko has no system emoji fallback;
+            // Pure-emoji Text → emoji font directly (Skiko canvases have no system emoji fallback;
             // on Android/iOS LocalEmojiFont is FontFamily.Default, a no-op).
             Text(
                 text = emoji,
@@ -256,7 +256,7 @@ private fun PromptChipItem(
             )
             // Label may mix Latin with an emoji arrow ("Photo ➡️ list") — rememberEmojiAwareText
             // keeps the emoji font on the Text and overrides Latin runs with FontFamily.Default so
-            // both resolve on wasmJs. The old per-glyph baselineShift for the plain "→" (U+2192,
+            // both resolve on a Skiko canvas. The old per-glyph baselineShift for the plain "→" (U+2192,
             // not an emoji, absent from Twemoji) is gone: the arrow is now the emoji ➡️ which the
             // emoji font renders at the correct optical height.
             val labelEmojiAware = rememberEmojiAwareText(label)
@@ -413,7 +413,7 @@ enum class GistiItemCreateAction {
  * A single selectable dock chip. [selected] drives the blue-fill active styling.
  *
  * @param icon     Lead outline icon (hollow Material vector: bell for reminders, star-border /
- *                 repeat for properties). Vector — not emoji — so it renders on wasmJs without
+ *                 repeat for properties). Vector — not emoji — so it renders on any canvas without
  *                 emoji-font tofu.
  * @param label    Short label; for [GistiItemCreateAction.REMIND_PICK] the host swaps this to the
  *                 resolved absolute datetime once a custom time is chosen, and for

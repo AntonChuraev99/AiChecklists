@@ -108,7 +108,7 @@ import kotlinx.coroutines.launch
  * so the dock is simply THERE with no intermediate position. That is also why nothing in this file is
  * sequenced with `delay()` — `delay` ignores the scale, and a hard-coded wait between two instant
  * animations is exactly the "jump" the requirement forbids.
- * (wasmJs has no equivalent signal wired up: `prefers-reduced-motion` would need a JS bridge, which
+ * (iOS has no equivalent signal wired up yet, which
  * lives outside this module.)
  */
 object V2ChatMotion {

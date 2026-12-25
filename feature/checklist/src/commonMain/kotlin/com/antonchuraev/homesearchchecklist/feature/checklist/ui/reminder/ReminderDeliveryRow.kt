@@ -4,24 +4,18 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.reminder_channel_caption
 import aichecklists.core.designsystem.generated.resources.reminder_channel_collapsed_sd
 import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_body
-import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_body_web
 import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_title
 import aichecklists.core.designsystem.generated.resources.reminder_channel_expanded_sd
 import aichecklists.core.designsystem.generated.resources.reminder_channel_hide_options
 import aichecklists.core.designsystem.generated.resources.reminder_channel_save_failed_short
 import aichecklists.core.designsystem.generated.resources.reminder_channel_show_options
 import aichecklists.core.designsystem.generated.resources.reminder_channel_title
-import aichecklists.core.designsystem.generated.resources.reminder_channel_value_web_off
-import aichecklists.core.designsystem.generated.resources.reminder_channel_value_web_on
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_both
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_push
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram_body
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_save_failed
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_saving_cd
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_off
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_on
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_on_body
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -71,7 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderChannel
-import com.antonchuraev.homesearchchecklist.core.common.api.isWebOn
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.TelegramLogo
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -109,7 +102,7 @@ internal fun ReminderDeliveryRow(
     callbacks: ReminderDeliveryCallbacks,
 ) {
     when (row) {
-        is ReminderDeliveryRowUi.Connect -> DeliveryConnectRow(web = row.web, onClick = callbacks.onConnectClick)
+        is ReminderDeliveryRowUi.Connect -> DeliveryConnectRow(onClick = callbacks.onConnectClick)
         is ReminderDeliveryRowUi.Choice -> DeliveryChoiceCard(
             row = row,
             expanded = expanded,
@@ -121,7 +114,7 @@ internal fun ReminderDeliveryRow(
 
 /** Not linked: the anatomy of `CalendarActionRow`, top-aligned for a wrapped two-line text column. */
 @Composable
-private fun DeliveryConnectRow(web: Boolean, onClick: () -> Unit) {
+private fun DeliveryConnectRow(onClick: () -> Unit) {
     val titleStyle = MaterialTheme.typography.bodyLarge
     val iconPad = firstLinePad(LeadingSlot, titleStyle)
     // AppCard(onClick) carries no role of its own (see AppCard) — TalkBack must hear "button".
@@ -144,9 +137,7 @@ private fun DeliveryConnectRow(web: Boolean, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(
-                        if (web) Res.string.reminder_channel_connect_body_web else Res.string.reminder_channel_connect_body,
-                    ),
+                    text = stringResource(Res.string.reminder_channel_connect_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -301,36 +292,19 @@ private fun ChoiceOptions(row: ReminderDeliveryRowUi.Choice, callbacks: Reminder
                 .padding(horizontal = AppDimens.CardPadding),
         ) {
             val saving = row.saving
-            if (row.web) {
-                listOf(true, false).forEach { on ->
-                    DeliveryOptionRow(
-                        title = stringResource(
-                            if (on) Res.string.telegram_reminders_web_on else Res.string.telegram_reminders_web_off,
-                        ),
-                        supporting = if (on) stringResource(Res.string.telegram_reminders_web_on_body) else null,
-                        selected = saving == null && row.confirmed.isWebOn() == on,
-                        saving = saving != null && saving.isWebOn() == on,
-                        onClick = { callbacks.onWebClick(on) },
-                        modifier = Modifier.testTag(
-                            if (on) "reminder_sheet_delivery_web_on" else "reminder_sheet_delivery_web_off",
-                        ),
-                    )
-                }
-            } else {
-                ChannelOptions.forEach { option ->
-                    DeliveryOptionRow(
-                        title = stringResource(option.titleRes()),
-                        supporting = if (option == ReminderChannel.Telegram) {
-                            stringResource(Res.string.telegram_reminders_option_telegram_body)
-                        } else {
-                            null
-                        },
-                        selected = saving == null && row.confirmed == option,
-                        saving = saving == option,
-                        onClick = { callbacks.onChannelClick(option) },
-                        modifier = Modifier.testTag("reminder_sheet_delivery_${option.name.lowercase()}"),
-                    )
-                }
+            ChannelOptions.forEach { option ->
+                DeliveryOptionRow(
+                    title = stringResource(option.titleRes()),
+                    supporting = if (option == ReminderChannel.Telegram) {
+                        stringResource(Res.string.telegram_reminders_option_telegram_body)
+                    } else {
+                        null
+                    },
+                    selected = saving == null && row.confirmed == option,
+                    saving = saving == option,
+                    onClick = { callbacks.onChannelClick(option) },
+                    modifier = Modifier.testTag("reminder_sheet_delivery_${option.name.lowercase()}"),
+                )
             }
         }
         if (row.failed) {
@@ -416,12 +390,8 @@ private fun firstLinePad(leading: Dp, style: TextStyle): Dp {
     return ((line - leading) / 2).coerceAtLeast(0.dp)
 }
 
-/** The collapsed value line: the confirmed channel (web describes Telegram only, never "phone"). */
-private fun ReminderDeliveryRowUi.Choice.valueRes(): StringResource = when {
-    web && confirmed.isWebOn() -> Res.string.reminder_channel_value_web_on
-    web -> Res.string.reminder_channel_value_web_off
-    else -> confirmed.titleRes()
-}
+/** The collapsed value line: the confirmed channel. */
+private fun ReminderDeliveryRowUi.Choice.valueRes(): StringResource = confirmed.titleRes()
 
 private fun ReminderChannel.titleRes(): StringResource = when (this) {
     ReminderChannel.Push -> Res.string.telegram_reminders_option_push

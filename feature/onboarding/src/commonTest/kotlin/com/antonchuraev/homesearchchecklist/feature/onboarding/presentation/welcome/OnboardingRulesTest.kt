@@ -30,14 +30,6 @@ class OnboardingRulesTest {
     }
 
     @Test
-    fun voiceAvailable_onlyWebWithoutGoogleLinkHidesTheMic() {
-        assertFalse(voiceAvailable(isWeb = true, isGoogleLinked = false))
-        assertTrue(voiceAvailable(isWeb = true, isGoogleLinked = true))
-        assertTrue(voiceAvailable(isWeb = false, isGoogleLinked = false))
-        assertTrue(voiceAvailable(isWeb = false, isGoogleLinked = true))
-    }
-
-    @Test
     fun appendTranscript_emptyField_takesTheTranscriptTrimmed() {
         assertEquals("buy milk", appendTranscript("", "  buy milk \n"))
         assertEquals("buy milk", appendTranscript("   ", "buy milk"))
@@ -123,32 +115,15 @@ class OnboardingRulesTest {
     // ── resolveAiError ─────────────────────────────────────────────────────────
 
     @Test
-    fun resolveAiError_webSignedOutCreditGate_isSignInRequired() {
-        assertEquals(OnboardingAiError.SignInRequired, resolveAiError(AiFailureReason.CREDIT_GATE, isWeb = true, isGoogleLinked = false))
-        assertEquals(OnboardingAiError.SignInRequired, resolveAiError(AiFailureReason.USER_NOT_READY, isWeb = true, isGoogleLinked = false))
-    }
-
-    @Test
     fun resolveAiError_androidCreditGate_isUnavailable() {
-        assertEquals(OnboardingAiError.Unavailable, resolveAiError(AiFailureReason.CREDIT_GATE, isWeb = false, isGoogleLinked = false))
-    }
-
-    @Test
-    fun resolveAiError_webSignedInCreditGate_isUnavailable() {
-        assertEquals(OnboardingAiError.Unavailable, resolveAiError(AiFailureReason.CREDIT_GATE, isWeb = true, isGoogleLinked = true))
-    }
-
-    @Test
-    fun resolveAiError_webSignedOutNetwork_isUnavailable() {
-        assertEquals(OnboardingAiError.Unavailable, resolveAiError(AiFailureReason.NETWORK, isWeb = true, isGoogleLinked = false))
+        assertEquals(OnboardingAiError.Unavailable, resolveAiError(AiFailureReason.CREDIT_GATE))
     }
 
     @Test
     fun resolveAiError_nothingFound_isNothingFound_onEveryPlatform() {
         // The AI was reached and found nothing: "can't reach the AI" would send the user away from a
-        // working feature. Holds on web signed out too — it is not a credits problem.
-        assertEquals(OnboardingAiError.NothingFound, resolveAiError(AiFailureReason.NOTHING_FOUND, isWeb = false, isGoogleLinked = false))
-        assertEquals(OnboardingAiError.NothingFound, resolveAiError(AiFailureReason.NOTHING_FOUND, isWeb = true, isGoogleLinked = false))
+        // working feature.
+        assertEquals(OnboardingAiError.NothingFound, resolveAiError(AiFailureReason.NOTHING_FOUND))
         assertEquals("nothing_found", OnboardingAiError.NothingFound.wire)
     }
 

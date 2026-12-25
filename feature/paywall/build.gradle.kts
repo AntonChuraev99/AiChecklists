@@ -55,19 +55,14 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        // mobileMain: shared by Android + iOS (PaywallPlatform actual). RevenueCat and Play Billing
-        // live in :feature:paywall:data.
-        val mobileMain by creating {
-            dependsOn(commonMain.get())
-        }
+        // RevenueCat and Play Billing live in :feature:paywall:data.
         androidMain {
-            dependsOn(mobileMain)
             dependencies {
                 implementation(libs.androidx.activity.compose)
             }
         }
         val iosMain by creating {
-            dependsOn(mobileMain)
+            dependsOn(commonMain.get())
         }
         iosArm64Main {
             dependsOn(iosMain)

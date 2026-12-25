@@ -64,10 +64,7 @@ sealed interface TelegramScreenState : State {
         /** Render the Reminders section (addendum §1 visibility rule). */
         val showsReminderSection: Boolean get() = reminderChannel != null
 
-        /**
-         * The Disconnect dialog shows the extra paragraph (`telegram_reminders_disconnect_note` on
-         * Android, `telegram_reminders_disconnect_note_web` on web) — addendum §4.1.
-         */
+        /** The Disconnect dialog shows the extra paragraph `telegram_reminders_disconnect_note` — addendum §4.1. */
         val showsDisconnectReminderNote: Boolean
             get() = reminderChannel != null && reminderChannel != ReminderChannel.Push
     }
@@ -100,14 +97,8 @@ sealed interface TelegramAction {
     data object DisconnectConfirm : TelegramAction
     data object RetryClick : TelegramAction
 
-    /** Android/iOS reminder row tapped: the row's own value. */
+    /** Reminder row tapped: the row's own value. */
     data class ReminderChannelClick(val target: ReminderChannel) : TelegramAction
-
-    /**
-     * Web reminder row tapped: [on] = "Send to Telegram", false = "Don't send to Telegram". The VM
-     * resolves the stored value (`core.common.api.webReminderTarget`); the UI never picks `both` / `push` itself.
-     */
-    data class WebReminderClick(val on: Boolean) : TelegramAction
 }
 
 /**
@@ -169,8 +160,6 @@ sealed interface TelegramIntent : Intent {
      */
     data class ReminderChannelClicked(val target: ReminderChannel) : TelegramIntent
 
-    /** Web row tapped; resolved through `core.common.api.webReminderTarget`. */
-    data class WebReminderChannelClicked(val on: Boolean) : TelegramIntent
 }
 
 sealed interface TelegramSideEffect : SideEffect {

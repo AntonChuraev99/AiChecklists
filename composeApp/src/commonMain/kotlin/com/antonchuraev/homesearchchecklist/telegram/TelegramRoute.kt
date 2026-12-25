@@ -118,8 +118,6 @@ fun TelegramRoute(
                 TelegramAction.RetryClick -> viewModel.sendIntent(TelegramIntent.RetryClicked)
                 is TelegramAction.ReminderChannelClick ->
                     viewModel.sendIntent(TelegramIntent.ReminderChannelClicked(action.target))
-                is TelegramAction.WebReminderClick ->
-                    viewModel.sendIntent(TelegramIntent.WebReminderChannelClicked(action.on))
             }
         },
     )

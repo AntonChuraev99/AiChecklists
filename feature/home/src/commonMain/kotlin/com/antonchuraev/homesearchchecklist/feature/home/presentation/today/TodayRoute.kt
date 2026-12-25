@@ -21,7 +21,7 @@ import org.koin.compose.viewmodel.koinViewModel
  *   TopAppBar back arrow ONLY when [drawerState] is null. Hosts that PUSH this screen (the v2 shell
  *   opens Today from the Overview tab, where Today is not a tab: no bottom bar, no FAB,
  *   `drawerState = null`) MUST pass it — otherwise the only exit is Android's system BACK, which does
- *   not exist on the wasmJs Web target. Null (the default) keeps rendering identical.
+ *   not exist on iOS. Null (the default) keeps rendering identical.
  */
 @Composable
 fun TodayRoute(

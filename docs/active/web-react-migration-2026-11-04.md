@@ -505,3 +505,4 @@ Open inputs from 3.1b:
 - 2026-12-24 — react-ui-expert: refresh variant B with illustrations (owner's choice) on every
   screen; the main agent fixed the list ids in the mock chat and the hover of disabled buttons.
   Playwright 252 passed. Not checked: Safari, Firefox, a real phone.
+- 2026-12-25 — android-platform-expert: removed the `wasmJs` target, `wasmJsMain`/`wasmJsTest`, the composeApp web build, the wasm `e2e/` and `playwright/` suites (`a1f9bfb9`); the `js` target of `:shared` and `sqlite-wasm-worker/` stay. assembleDebug, jsTest, web typecheck/build/vitest green.

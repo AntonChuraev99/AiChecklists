@@ -526,11 +526,11 @@
         <h2 class="t-title-l mb-4">इस चेकलिस्ट को Gisti में खोलें</h2>
         <div class="flex flex-wrap items-center gap-3">
           <!-- Deep-link: opens the app's create flow pre-seeded with this template. The app-side
-               ?g=create&template= handler parses the slug AND these utm_* params (wasmJs main.kt /
+               ?g=create&template= handler parses the slug AND these utm_* params (React web app /
                Android MainActivity) and attaches them to checklist_created — plain query params are
                correct here, this is a web/app link, not a Play Store link.
-               rel="nofollow": app.gisti-ai.com disallows crawling in its robots.txt (empty Skiko
-               canvas = nothing to index), so every per-template deep link Googlebot follows comes
+               rel="nofollow": app.gisti-ai.com disallows crawling in its robots.txt (client-rendered
+               SPA = nothing to index), so every per-template deep link Googlebot follows comes
                back as "Blocked by robots.txt" / "Duplicate without user-selected canonical" noise
                in the indexing report (GSC email 2026-08-07). -->
           <a href="https://app.gisti-ai.com/?g=create&amp;template=daily-standup-checklist&amp;utm_source=gallery&amp;utm_medium=organic&amp;utm_campaign=checklist_detail"

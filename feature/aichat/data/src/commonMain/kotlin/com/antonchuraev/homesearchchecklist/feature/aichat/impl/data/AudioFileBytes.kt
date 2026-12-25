@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.data
 /**
  * Reads the raw bytes of a recorded audio file by absolute path.
  *
- * Only [androidMain] is wired today — voice recording on iOS / wasmJs is deferred
+ * Only [androidMain] is wired today — voice recording on iOS is deferred
  * (AudioRecorder stubs throw `UnsupportedOperationException`). Stub actuals return
  * `null` so the transcription path degrades gracefully if it is ever reached on
  * those platforms.

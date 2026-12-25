@@ -39,7 +39,7 @@ class TelegramLinkClaimHandlerTest {
             showSnackbar = { snackbars += it },
         )
 
-    // Live bug 2026-11-19 (wasmJs, cold start with ?tg_link, signed out): the screen was pushed onto
+    // Live bug 2026-11-19 (former Compose/wasm web app, cold start with ?tg_link, signed out): the screen was pushed onto
     // [Splash]; Splash then replaced the whole stack with the shell root and the Telegram route was
     // wiped — the user landed on Inbox. The push must wait until the shell root is on the stack.
     @Test

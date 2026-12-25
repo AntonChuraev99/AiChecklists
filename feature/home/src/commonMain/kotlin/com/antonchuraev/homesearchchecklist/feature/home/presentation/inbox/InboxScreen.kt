@@ -304,7 +304,7 @@ fun InboxScreen(
     // the flag and the dock a dead end rather than a cosmetic slip: a later emission of this screen's
     // state can drop back to Loading (`pages == null` on a re-collect) or to Error (a failed refresh
     // AFTER a successful load), the dock stops rendering with it, and the user is left on a screen
-    // with no dock and no navigation. BACK still saves them on Android; on wasmJs `PlatformBackHandler`
+    // with no dock and no navigation. BACK still saves them on Android; on iOS `PlatformBackHandler`
     // is a no-op, so there would be no way out at all.
     //
     // Reported to the HOST rather than patched locally: the host owns the flag, and it is the same

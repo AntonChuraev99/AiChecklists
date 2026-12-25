@@ -16,7 +16,7 @@ import org.koin.core.module.Module
  *
  * - Android: WorkManager worker, `filesDir` payloads, BitmapFactory downscale, system notification,
  *   `ProcessLifecycleOwner`.
- * - wasmJs / iOS: app-scope coroutine launcher, in-memory payloads, no downscale, no notification,
- *   always foreground (the wasmJs side is upgraded by `@wasmjs-expert`).
+ * - iOS: app-scope coroutine launcher, in-memory payloads, no downscale, no notification,
+ *   always foreground.
  */
 expect val analyzePlatformModule: Module

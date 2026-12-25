@@ -99,7 +99,7 @@ fun SubscriptionStatusScreen(
                     }
                 ) {
                     // This Snackbar content is a real composable Text (not the string-only
-                    // SnackbarHost API), so the 🎉 can resolve via the emoji font on wasmJs.
+                    // SnackbarHost API), so the 🎉 can resolve via the emoji font.
                     val successText = rememberEmojiAwareText(
                         stringResource(Res.string.subscription_purchase_success),
                     )

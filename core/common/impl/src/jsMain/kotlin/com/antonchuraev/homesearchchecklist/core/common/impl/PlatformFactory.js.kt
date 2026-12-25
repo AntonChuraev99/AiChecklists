@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.core.common.impl
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 
 /**
- * Kotlin/JS (React web app) logger: the browser console, same format as the wasmJs actual. The
+ * Kotlin/JS (React web app) logger: the browser console, same format as the former Compose/wasm web app. The
  * error path prints type + stack + causal chain ([describeForLog]) and also hands the raw
  * throwable to `console.error`, so DevTools shows a clickable stack.
  */

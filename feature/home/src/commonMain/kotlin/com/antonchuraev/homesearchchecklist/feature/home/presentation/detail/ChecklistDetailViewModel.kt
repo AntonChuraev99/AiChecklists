@@ -352,7 +352,7 @@ class ChecklistDetailViewModel(
             for (fillItem in fillItems) {
                 val templateId = fillItem.templateItemId ?: continue
                 // First linked row wins (defensive against duplicate links in corrupted data).
-                // NB: Map.putIfAbsent is JVM-only — not available in Kotlin/Wasm common stdlib.
+                // NB: Map.putIfAbsent is JVM-only — not available in common stdlib.
                 if (!containsKey(templateId)) put(templateId, fillItem.id)
             }
         }

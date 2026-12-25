@@ -10,9 +10,9 @@ import androidx.compose.ui.text.withStyle
 
 /**
  * Holds an [AnnotatedString] together with the [FontFamily] that must be applied at Text level
- * for emoji glyphs to resolve via NotoColorEmoji on wasmJs.
+ * for emoji glyphs to resolve via NotoColorEmoji on the former Compose/wasm web app.
  *
- * Skiko on wasmJs does not fall back from one FontFamily to another for missing glyphs:
+ * Skiko in the browser does not fall back from one FontFamily to another for missing glyphs:
  * - applying the emoji font to the whole Text makes Latin text disappear
  * - applying the emoji font only via SpanStyle on individual emoji code points does not always
  *   resolve glyphs reliably (mixed results across emoji)

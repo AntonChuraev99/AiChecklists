@@ -61,7 +61,7 @@ fun reassertAppLocale() {
  * observer before [reassertAppLocale].
  *
  * Android compares `Locale.getDefault()` against the chosen override (and against
- * the captured device default when in System mode). iOS / wasmJs return `false`:
+ * the captured device default when in System mode). iOS returns `false`:
  * their string-resource resolution is not driven by a JVM-global `Locale.getDefault()`
  * and they are not affected by Google Play Billing, so there is nothing to re-assert.
  */
@@ -74,7 +74,7 @@ expect fun isAppLocaleOverrideStale(): Boolean
  * (the Google Play Billing sheet) does not flash the device language for a frame —
  * the Compose-side [reassertAppLocale] alone would fire one frame too late. Pair the
  * two: [reapplyAppLocaleNow] kills the flash, [reassertAppLocale] recomposes string
- * resources. No-op on iOS / wasmJs (their locale isn't a mutable JVM global).
+ * resources. No-op on iOS (its locale isn't a mutable JVM global).
  */
 expect fun reapplyAppLocaleNow()
 
@@ -93,7 +93,7 @@ expect fun reapplyAppLocaleNow()
  * - **Android < 33:** no-op — there is no system per-app-locale API; the existing
  *   [reapplyAppLocaleNow] + [reassertAppLocale] onResume path stays as the fallback
  *   (the residual one-frame flash there is an accepted, deferred limitation).
- * - **iOS / wasmJs:** no-op — their locale already persists through `provides()`
+ * - **iOS:** no-op — its locale already persists through `provides()`
  *   (`NSUserDefaults["AppleLanguages"]` / `globalThis.__customLocale`) and no Google
  *   Play Billing sheet exists to perturb it.
  *
@@ -114,8 +114,6 @@ expect fun persistAppLocale(tag: String?)
  *
  * Android: mutates `LocalConfiguration` + calls `Locale.setDefault`.
  * iOS:     writes `NSUserDefaults["AppleLanguages"]` + provides `LocalLocale`.
- * wasmJs:  sets `window.__customLocale` (read by an index.html shim that
- *          patches `Navigator.languages`).
  *
  * RTL note: this env does NOT flip `LocalLayoutDirection`. We currently ship
  * only EN/RU (both LTR). When adding Arabic/Hebrew, extend [AppLocaleEnvironment]

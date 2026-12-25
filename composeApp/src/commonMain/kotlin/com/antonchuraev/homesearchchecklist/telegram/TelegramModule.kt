@@ -5,7 +5,6 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramReminderLink
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDeliveryChannelController
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountApiService
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountApiServiceImpl
 import kotlinx.coroutines.CoroutineScope
@@ -57,10 +56,9 @@ val telegramModule = module {
             analytics = get(),
             logger = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-            web = getPlatformName() == "web",
         )
     }
-    // Overridable per platform (wasmJs needs a browser-side Intl provider — see the KDoc).
+    // Overridable per platform (a browser needs an Intl provider — see the KDoc).
     single<DeviceTimeZoneProvider> { KotlinxDeviceTimeZoneProvider }
     // App-scoped: zone write + channel cache refresh on every foreground (App.kt ON_START).
     single {

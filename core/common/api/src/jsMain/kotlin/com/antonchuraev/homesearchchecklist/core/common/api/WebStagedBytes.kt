@@ -2,12 +2,12 @@ package com.antonchuraev.homesearchchecklist.core.common.api
 
 /**
  * Kotlin/JS (React web app): in-memory staging of picked files and recorded audio, the `js` twin of
- * the wasm app's `globalThis.__filePickerStaging` map.
+ * the former Compose/wasm web app's `globalThis.__filePickerStaging` map.
  *
  * The data layer reads files by PATH and synchronously (`FileReader.readBytes(path)` in
  * `:feature:analyze:data`, `AudioFileBytes.read(path)` in `:feature:aichat:data`). A browser `File`
  * only gives its bytes asynchronously, so the web facade reads the bytes first, stages them here and
- * passes the returned path down — the same hand-off the wasm app did through its JS staging map.
+ * passes the returned path down — the same hand-off the former Compose/wasm web app did through its JS staging map.
  *
  * Paths are process-local keys, never persisted: `web-blob://<n>` for picked files,
  * `web-audio://<n>` for a voice recording. Readers that consume a file must [remove] it.

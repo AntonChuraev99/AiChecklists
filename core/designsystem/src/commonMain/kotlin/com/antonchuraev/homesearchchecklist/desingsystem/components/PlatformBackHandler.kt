@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
  * Intercepts the platform back gesture/button while [enabled] is true.
  *
  * - **Android:** maps to `androidx.activity.compose.BackHandler` (system back button/gesture).
- * - **iOS / wasmJs:** no-op — iOS has no hardware back button and the browser owns its own
+ * - **iOS:** no-op — iOS has no hardware back button
  *   back navigation.
  *
  * Lives in the design system so any feature (paywall, onboarding, …) can lock navigation

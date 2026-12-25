@@ -49,7 +49,6 @@ fun rememberReminderDelivery(surface: String): ReminderDeliveryBinding {
         val controller = host.controller
         ReminderDeliveryCallbacks(
             onChannelClick = controller::onChannelClick,
-            onWebClick = controller::onWebClick,
             onConnectClick = {
                 controller.onRowTapped(AnalyticsEvents.Telegram.ACTION_CONNECT, surface)
                 host.openTelegram()

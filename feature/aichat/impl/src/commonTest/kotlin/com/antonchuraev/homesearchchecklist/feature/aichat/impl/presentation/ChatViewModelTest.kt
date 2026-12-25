@@ -182,7 +182,7 @@ private class FakeChatHistoryRepository : ChatHistoryRepository {
  * emits [seed]. Each `.first()` collection re-subscribes the cold flow → a fresh attempt, which is
  * exactly how `ChatViewModel.init`'s `retryWhen { ... }` retries the load.
  *
- * Models the web (wasmJs) reality the init-seed retry was built for: the Room/OPFS Web Worker
+ * Models the web reality the init-seed retry was built for: the Room/OPFS Web Worker
  * driver isn't ready when the singleton ChatViewModel inits, so the first query/queries throw.
  * Set [throwTimes] past the retry cap (e.g. 100) to model "DB never becomes ready".
  */
@@ -3682,7 +3682,7 @@ class ChatViewModelTest {
     // ══════════════════════════════════════════════════════════════════════════
     //
     // Web bug: on app open a black snackbar with no text appeared at the bottom. The singleton
-    // ChatViewModel's init seeds chat history via observeRecent(...).first(). On wasmJs the
+    // ChatViewModel's init seeds chat history via observeRecent(...).first(). On the web the
     // Room/OPFS Web Worker driver isn't ready yet → the query threw. The OLD code emitted
     // ShowSnackbar("chat_history_load_error") from that failure — fired BEFORE Compose Resources
     // (.cvr) finished loading, so stringResource() resolved to empty → an empty black snackbar the

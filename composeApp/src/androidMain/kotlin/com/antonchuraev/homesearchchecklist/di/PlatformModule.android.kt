@@ -58,7 +58,7 @@ actual fun platformModule(): Module = module {
     single<AttachmentCloudStoragePort> { AttachmentCloudStorage() }
 
     // AttachmentOpener: Android implementation uses FileProvider + Intent.ACTION_VIEW.
-    // iOS/wasmJs stubs return false (attachments unsupported until Phase 5/v2).
+    // iOS stubs return false (attachments unsupported until Phase 5/v2).
     single { AttachmentOpener() }
 
     // Exposes AppBuildConfig.isDebug to feature modules that live in commonMain
