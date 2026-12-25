@@ -178,7 +178,7 @@ Findings for the next steps:
 
 ## Next session — resume here
 
-**Next action: merge into `master` when the owner says so** (owner, 2026-12-11: «пока не выкатывать»; the Google sign-in check on production is skipped by the owner). `/task-gate` full passed READY WITH WARNINGS at `664718d1`; before the merge, run Step 6.0 of the gate (fetch `master`, merge it in if it moved, re-run the builds and tests).
+**2026-12-25 — cutover.** The owner said to ship. Telegram Stars backend deployed first, in order: worker `gisti-telegram`, then `telegram_bot_internal` and `get_credits_info` (Cloud Run revisions serve 100%, `get_credits_info` returns `telegram_premium_price_stars`). Master with #103 (one reminder count) merged in: the shared `ReminderLimitGate` and the web usage number now read `countRemindersUnderFreeLimit()`, the same count as the Android screens; the gate's test fake answers list repeats instead of refusing them, new test `reminder_listRepeats_shareTheCeiling`. Merged to `master` as PR #104. **Next action:** check `app.gisti-ai.com` after the Workers Build, then the "Left after the cutover merge" list below.
 
 **Branch state (2026-12-11 evening).** Everything is committed and pushed (`ed77fab9` feat, merge of `master` `85affb9d`, review fixes `664718d1`); the Cloudflare preview build of the branch runs the new `.cloudflare/build.sh`. Steps 3.2a–d, 3.3a, 3.3b, 3.4 W1/W2 and the hosting switch (3.3c without the wasm removal) are done — see Iterations. The React app runs on the Kotlin store by default and was checked live on :9090 against Firebase and the Cloud Functions.
 
