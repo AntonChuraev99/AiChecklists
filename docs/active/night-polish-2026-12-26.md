@@ -54,6 +54,10 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 
 | Part | Round | Scores below the bar | State |
 |---|---|---|---|
+| Task row, groups | critic 1 | edge cases 3: day away from its time, narrow title at font 1.3 | fixes given to the author |
+| Empty Inbox | critic 1 | calm 3, quality 3: another grid than a real task | fixes given to the author |
+| Bottom plate | critic 1 | none on a phone; tablet rail 2 for fidelity | rail fixes given to the author |
+| First minutes, mocks | critic 1, author 4 | second day still looks different from the list: coloured tiles against rows | goes to code; the rest of it is the first question to the owner |
 
 ## Log iteracii
 
@@ -78,6 +82,20 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   the field says "New item" in one place and "Add task" in another.
 - 2026-12-25, android-platform-expert: actions on the reminder notification, in a separate copy, comes back as a patch -> started.
 - 2026-12-25, general-purpose: answers of the assistant on real phrases, on closed test copies of the functions -> started.
+- 2026-12-25, compose-expert: common task row and the one-row bottom plate -> done, `277b2410`, three rounds by the author. Open: old
+  checks of the previous plate (next commit), the mic is missing from the capture dock until step 4.
+- 2026-12-25, compose-expert (new): old checks, then step 3, the Inbox header and one hint strip -> started.
+- 2026-12-25, design-expert as a fresh critic: frames of steps 1-2 and the mocks of the first minutes -> started.
+- 2026-12-25, the fresh critic -> done: findings on the code and on the first minutes went to the authors. The weakest: the second
+  day. The owner's decision that a new install opens the desk stays, so the desk itself must read as a continuation of the first task.
+- 2026-12-25, android-platform-expert: Done, In 1 hour, Tomorrow on the reminder, with undo -> done as a patch, 28 new checks, the build
+  passes, not run on an emulator. Waits for the shared build to be free.
+- 2026-12-25, knowledge-scout: a ticked repeating task never rings again until it is unticked by hand; nobody decided that -> a defect.
+- 2026-12-25, core-expert: a repeating task comes back on its next day after a tick, on top of the patch above -> started.
+- 2026-12-26, design-expert, round 4 of the first minutes -> done. The desk on the second day starts with the same rows as the list, the
+  question has "Another time", a refusal is not argued with, typed text survives Skip and sign-in, limits are counted after the tick.
+  Found on the way: a task without a date is not shown on the desk at all, so slice 12 (the desk) ships together with onboarding.
+  One word everywhere: task / задача / टास्क.
 
 ## Machine
 
