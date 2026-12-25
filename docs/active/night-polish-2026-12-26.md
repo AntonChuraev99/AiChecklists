@@ -187,6 +187,14 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   `DeskWidgetResizeTest` has NOT been run, it needs a quiet machine. Weak: with a large font at 320 dp three tasks show as one row under
   an empty sky, next round.
 - 2026-12-26, design-expert -> mocks for the weak screens of the audit started (`docs/designs/weak-screens-2026-12-26/`).
+- 2026-12-26, design-expert -> spec and 13 boards for nine weak screens, looked at by the main agent and accepted. The recommended answers
+  to its questions 1 to 3 (a tap on the text of a fill opens the note, my week starts with today, one "File" row) will be built and
+  named in the report, they are easy to turn back. The rest waits for the owner.
+- 2026-12-26, core-expert -> started: a repeat on chosen days may ring first on a wrong day (`firstRepeatTriggerAt` does not know the
+  rule). By the code only so far, a failing test comes first.
+- 2026-12-26, onboarding, first look at the pictures by the main agent -> one question, three ready examples, one field. Sent back: a
+  broken line at the edge of the plate, a stray spinner beside "Skip", "Mum" against "Mom" elsewhere. Next, in this order: merge the
+  repeat fix and the onboarding, a fresh critic on the onboarding, then the weak screens starting with the reminder.
 
 ## Machine
 
