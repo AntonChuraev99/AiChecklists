@@ -11,8 +11,8 @@
     <string name="selected">चुना गया:</string>
     <string name="select">चुनें</string>
     <string name="delete">हटाएं</string>
-    <string name="add_item">आइटम जोड़ें</string>
-    <string name="add_item_placeholder">नया आइटम जोड़ें...</string>
+    <string name="add_item">जोड़ें</string>
+    <string name="add_item_placeholder">टास्क जोड़ें...</string>
 
     <!-- Onboarding -->
     <string name="onboarding_skip">छोड़ें</string>
@@ -43,15 +43,15 @@
     <string name="recurring_nudge_title">इस सूची को हर हफ़्ते दोहराएं?</string>
     <string name="recurring_nudge_subtitle">इसे रूटीन बनाएं और हम इसे हर हफ़्ते वापस ले आएंगे।</string>
     <string name="recurring_nudge_accept">हर हफ़्ते दोहराएं</string>
-    <string name="recurring_nudge_dismiss">खारिज करें</string>
+    <string name="recurring_nudge_dismiss">छिपाएं</string>
     <string name="recurring_nudge_set_confirmation">साप्ताहिक दोहराव सेट हो गया</string>
 
     <!-- Retention: home-screen widget promo sheet (after the user's 2nd checklist) -->
     <string name="widget_promo_title">Gisti विजेट जोड़ें</string>
-    <string name="widget_promo_description">एक चेकलिस्ट को बस एक टैप की दूरी पर रखें, सीधे अपनी होम स्क्रीन पर।</string>
+    <string name="widget_promo_description">आपकी चेकलिस्ट, सीधे होम स्क्रीन पर।</string>
     <string name="widget_promo_feature1">ऐप खोले बिना अपनी सूची देखें</string>
     <string name="widget_promo_feature2">होम स्क्रीन से ही आइटम चेक करें</string>
-    <string name="widget_promo_feature3">स्ट्रीक जारी रखने के लिए रोज़ाना एक रिमाइंडर</string>
+    <string name="widget_promo_feature3">सूची अपने आप अपडेट होती है</string>
     <string name="widget_promo_add">विजेट जोड़ें</string>
     <string name="widget_promo_skip">अभी नहीं</string>
 
@@ -89,26 +89,26 @@
     <string name="onboarding_welcome_items_workout_3">स्ट्रेंथ ट्रेनिंग</string>
     <string name="onboarding_welcome_items_workout_4">स्ट्रेचिंग</string>
     <string name="onboarding_welcome_items_workout_5">कूल-डाउन</string>
-    <string name="onboarding_welcome_items_todo_1">सबसे ज़रूरी काम</string>
+    <string name="onboarding_welcome_items_todo_1">सबसे ज़रूरी टास्क</string>
     <string name="onboarding_welcome_items_todo_2">ईमेल का जवाब दें</string>
     <string name="onboarding_welcome_items_todo_3">दिन की योजना बनाएं</string>
     <string name="onboarding_welcome_items_todo_4">थोड़ा ब्रेक</string>
     <string name="onboarding_welcome_items_todo_5">कल की समीक्षा करें</string>
     <!-- Default starter items (empty input, no chip): getting-started tips. -->
     <string name="onboarding_welcome_default_item_1">अपना आइटम जोड़ने के लिए + पर टैप करें</string>
-    <string name="onboarding_welcome_default_item_2">चीज़ों को चेक करने के लिए चेकबॉक्स पर टैप करें</string>
+    <string name="onboarding_welcome_default_item_2">आइटम पूरा करने के लिए गोले पर टैप करें</string>
     <string name="onboarding_welcome_default_item_3">रिमाइंडर सेट करें ताकि आप न भूलें</string>
-    <string name="onboarding_welcome_default_item_4">किसी सूची को भरवाने के लिए AI आज़माएं</string>
+    <string name="onboarding_welcome_default_item_4">AI से अपने लिए सूची बनवाएं</string>
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">%2$d में से चरण %1$d</string>
     <string name="onboarding_showcase_title_lead">किसी भी चीज़ को</string>
     <string name="onboarding_showcase_title_accent">चेकलिस्ट में बदलें</string>
-    <string name="onboarding_showcase_subtitle">लिखें, फ़ोटो लें या बस बोलें — Gisti उसे सूची में बदल देगा।</string>
+    <string name="onboarding_showcase_subtitle">लिखें, फ़ोटो लें या बस बोलें। Gisti उसे सूची में बदल देगा।</string>
     <string name="onboarding_showcase_write_title">लक्ष्य लिखें</string>
     <string name="onboarding_showcase_write_caption">क़दम-दर-क़दम सूची पाएँ</string>
     <string name="onboarding_showcase_attach_title">फ़ोटो या फ़ाइल</string>
-    <string name="onboarding_showcase_attach_caption">फ़ोटो, PDF, लिंक या आवाज़ — सूची में</string>
+    <string name="onboarding_showcase_attach_caption">फ़ोटो, PDF, लिंक या आवाज़ से सूची</string>
     <string name="onboarding_showcase_talk_title">Gisti से बात करें</string>
     <string name="onboarding_showcase_talk_caption_call">चैट या कॉल — अपने कामों के बारे में</string>
     <string name="onboarding_showcase_talk_caption_chat">चैट में अपने कामों के बारे में बात करें</string>
@@ -123,7 +123,7 @@
     <string name="onboarding_sample_body">देखें, Gisti इस नोट को सूची में कैसे बदलता है।</string>
     <string name="onboarding_sample_cta">इस नोट से आज़माएँ</string>
     <string name="onboarding_sample_badge">नमूना</string>
-    <string name="onboarding_sample_image_a11y">नमूना फ़ोटो: हाथ से लिखा नोट, जिसमें छह काम हैं</string>
+    <string name="onboarding_sample_image_a11y">नमूना फ़ोटो: हाथ से लिखा नोट, जिसमें छह टास्क हैं</string>
     <string name="onboarding_sample_note_title">इस हफ़्ते!!</string>
     <string name="onboarding_sample_note_1">माँ को फ़ोन — रविवार</string>
     <string name="onboarding_sample_note_2">दूध, दही, ब्रेड</string>
@@ -143,7 +143,7 @@
     <string name="onboarding_sample_item_5">लाइब्रेरी की किताबें लौटाएँ</string>
     <string name="onboarding_sample_item_6">गुरुवार को योगा क्लास</string>
     <string name="onboarding_try_type_placeholder">जैसे: छुट्टियों की पैकिंग</string>
-    <string name="onboarding_try_type_empty_hint">पहले लक्ष्य लिखें — या नीचे कोई आइडिया चुनें</string>
+    <string name="onboarding_try_type_empty_hint">पहले लक्ष्य लिखें, या नीचे कोई आइडिया चुनें</string>
     <string name="onboarding_try_talk_title">Gisti से बात करें</string>
     <string name="onboarding_try_ai_error">Gisti अभी AI से नहीं जुड़ पा रहा। नमूना आज़माएँ या अपना टेक्स्ट सूची के रूप में सेव करें।</string>
     <string name="onboarding_try_ai_error_sample">नमूना आज़माएँ</string>
@@ -159,7 +159,7 @@
     <!-- Onboarding step 2, one screen per choice (docs/designs/onboarding-steps-2026-11-17) -->
     <string name="onboarding_showcase_example">उदाहरण देखें</string>
     <string name="onboarding_write_title">आपको क्या करना है?</string>
-    <string name="onboarding_write_subtitle">लक्ष्य लिखें या माइक दबाकर रखें — Gisti उसे क़दमों में बाँट देगा।</string>
+    <string name="onboarding_write_subtitle">लक्ष्य लिखें या माइक दबाकर रखें। Gisti उसे क़दमों में बाँट देगा।</string>
     <string name="onboarding_write_ideas_title">या किसी आइडिया से शुरू करें</string>
     <string name="onboarding_mic_denied">माइक्रोफ़ोन की अनुमति बंद है। आप लक्ष्य लिखकर बता सकते हैं।</string>
     <string name="onboarding_attach_title">फ़ोटो या फ़ाइल को सूची में बदलें</string>
@@ -168,14 +168,14 @@
     <string name="onboarding_source_pdf_caption">टिकट, प्लान, दस्तावेज़</string>
     <string name="onboarding_source_link_caption">रेसिपी या लेख</string>
     <string name="onboarding_source_voice_caption">बस बोल दें</string>
-    <string name="onboarding_talk_greeting">नमस्ते! बताइए क्या करना है — मैं उसे कामों में बदल दूँगा।</string>
+    <string name="onboarding_talk_greeting">नमस्ते। बताइए क्या करना है, मैं उसे टास्क में बदल दूँगा।</string>
     <string name="onboarding_talk_greeting_hint_call">लिखें, वॉइस मैसेज के लिए माइक दबाकर रखें या मुझे कॉल करें।</string>
     <string name="onboarding_talk_greeting_hint_chat">लिखें या वॉइस मैसेज के लिए माइक दबाकर रखें।</string>
     <string name="onboarding_talk_starters_title">जैसे</string>
     <string name="onboarding_talk_starter_1">मेरा हफ़्ता प्लान करो</string>
     <string name="onboarding_talk_starter_2">यात्रा की पैकिंग में मदद करो</string>
     <string name="onboarding_talk_starter_3">तुम क्या कर सकते हो?</string>
-    <string name="onboarding_sample_found">%2$d में से %1$d काम मिले</string>
+    <string name="onboarding_sample_found">%2$d में से %1$d टास्क मिले</string>
 
     <!-- Navigation Drawer -->
     <string name="drawer_section_navigate">नेविगेट करें</string>
@@ -185,7 +185,7 @@
     <string name="drawer_version_label">वर्शन %1$s</string>
     <string name="drawer_logo_content_description">Gisti लोगो</string>
     <string name="drawer_item_home">होम</string>
-    <string name="drawer_item_mcp">Gisti MCP</string>
+    <string name="drawer_item_mcp">Claude और दूसरे ऐप</string>
     <!-- Drawer cross-promo store badge -->
     <string name="drawer_promo_web_top">वेब पर भी उपलब्ध</string>
     <string name="drawer_promo_web_bottom">gisti-ai.com खोलें</string>
@@ -222,7 +222,7 @@
     <!-- Activation hero (new-user first run; unconditional since 2026-10-14) -->
     <string name="activation_hero_title">मैं आपको क्या व्यवस्थित करने में मदद करूं?</string>
     <string name="activation_hero_subtitle">कुछ भी बताएं और मैं आपके लिए चेकलिस्ट बना दूंगा। या इनमें से किसी एक से शुरू करें:</string>
-    <string name="activation_hero_input_placeholder">कुछ भी बताएं — मैं चेकलिस्ट बना दूंगा</string>
+    <string name="activation_hero_input_placeholder">कुछ भी बताएं, मैं चेकलिस्ट बना दूंगा</string>
     <string name="activation_hero_send">मेरी चेकलिस्ट बनाएं</string>
     <string name="activation_chip_trip">ट्रिप पैकिंग</string>
     <string name="activation_chip_groceries">किराना</string>
@@ -244,7 +244,7 @@
     <string name="item_create_input_placeholder">मुझे करना है…</string>
     <string name="item_create_chip_in_1_hour">1 घंटे में</string>
     <string name="item_create_chip_tomorrow_morning">कल सुबह</string>
-    <string name="item_create_chip_tonight">आज रात</string>
+    <string name="item_create_chip_tonight">आज शाम</string>
     <string name="item_create_chip_pick_time">समय चुनें…</string>
     <string name="item_create_chip_important">ज़रूरी</string>
     <string name="item_create_chip_repeat">दोहराएं</string>
@@ -268,11 +268,11 @@
     <string name="create_title">नई चेकलिस्ट</string>
     <string name="create_name_section">चेकलिस्ट का नाम</string>
     <string name="create_name_placeholder">जैसे, प्रोजेक्ट टास्क</string>
-    <string name="create_items_section">आइटम</string>
+    <string name="create_items_section">टास्क</string>
     <string name="create_add_item">आइटम जोड़ें</string>
     <string name="create_add_item_dialog_title">आइटम जोड़ें</string>
     <string name="create_item_name_label">आइटम टेक्स्ट</string>
-    <string name="create_edit_item">आइटम संपादित करें</string>
+    <string name="create_edit_item">टास्क संपादित करें</string>
     <string name="create_confirm_item_edit">आइटम बदलाव सहेजें</string>
     <string name="create_choose_template">टेम्पलेट से चुनें</string>
 
@@ -301,7 +301,7 @@
     <string name="template_preview_add_item_hint">नया आइटम जोड़ें...</string>
 
     <!-- Analyze Result Preview Screen -->
-    <string name="analyze_preview_title">AI नतीजा</string>
+    <string name="analyze_preview_title">आपकी सूची</string>
     <string name="analyze_preview_fill_title">AI फ़िल नतीजा</string>
     <string name="analyze_preview_for_checklist">चेकलिस्ट के लिए: %1$s</string>
     <string name="analyze_preview_name_label">चेकलिस्ट का नाम</string>
@@ -316,17 +316,17 @@
     <string name="analyze_preview_folder_hint">AI ने इसे फ़ोल्डर में व्यवस्थित किया है। बनाने के बाद आप नाम बदल और फिर से क्रम में लगा सकते हैं।</string>
     <string name="analyze_preview_use_folders_label">फ़ोल्डर इस्तेमाल करें</string>
     <string name="analyze_preview_use_folders_helper">AI के सुझाए फ़ोल्डर में आइटम को समूहबद्ध करें। बंद रखने पर एक सादी सूची रहेगी।</string>
-    <string name="analyze_preview_soft_cap_hint">छोटी सूचियाँ ज़्यादा बार पूरी होती हैं — हमने टॉप 10 रखे हैं। ज़रूरत हो तो नीचे और जोड़ें।</string>
+    <string name="analyze_preview_soft_cap_hint">छोटी सूचियाँ ज़्यादा बार पूरी होती हैं, इसलिए यहाँ पहले 10 हैं। बाकी नीचे जोड़ें।</string>
     <string name="analyze_preview_show_more">%1$d और दिखाएं</string>
     <string name="analyze_preview_show_less">कम दिखाएं</string>
     <string name="analyze_preview_add_all">सभी जोड़ें</string>
     <string name="analyze_preview_add_overflow_item">आइटम जोड़ें</string>
 
     <!-- Analyze Screen -->
-    <string name="analyze_title">AI विश्लेषण</string>
-    <string name="analyze_button">विश्लेषण करें</string>
-    <string name="analyze_loading">आपका कंटेंट विश्लेषण हो रहा है</string>
-    <string name="analyze_loading_description">AI चेकलिस्ट आइटम निकाल रहा है...</string>
+    <string name="analyze_title">सूची बनाएं</string>
+    <string name="analyze_button">सूची बनाएं</string>
+    <string name="analyze_loading">आपकी सामग्री पढ़ी जा रही है</string>
+    <string name="analyze_loading_description">आइटम चुने जा रहे हैं...</string>
     <string name="analyze_source_photo">फ़ोटो</string>
     <string name="analyze_source_pdf">PDF</string>
     <string name="analyze_source_link_short">लिंक</string>
@@ -335,9 +335,9 @@
     <string name="analyze_source_text_short">टेक्स्ट</string>
     <string name="analyze_source_change">स्रोत बदलें: %1$s</string>
     <string name="analyze_select_source_short">स्रोत चुनें</string>
-    <string name="analyze_url_label">URL</string>
+    <string name="analyze_url_label">लिंक</string>
     <string name="analyze_url_placeholder">https://example.com/article</string>
-    <string name="analyze_text_placeholder">मीटिंग नोट्स, आर्टिकल, निर्देश पेस्ट करें — जो कुछ भी आप चेकलिस्ट में बदलना चाहते हैं...</string>
+    <string name="analyze_text_placeholder">नोट्स, आर्टिकल या रेसिपी पेस्ट करें...</string>
     <string name="analyze_text_label">आपका टेक्स्ट</string>
     <string name="analyze_select_photo">फ़ोटो चुनें</string>
     <string name="analyze_select_pdf">PDF चुनें</string>
@@ -348,14 +348,14 @@
     <string name="analyze_checklist_name_label">चेकलिस्ट का नाम</string>
     <string name="analyze_checklist_name_placeholder">मेरी चेकलिस्ट</string>
     <string name="analyze_create_checklist">चेकलिस्ट बनाएं</string>
-    <string name="analyze_error_no_input">विश्लेषण के लिए एक स्रोत चुनें</string>
-    <string name="analyze_error_empty_url">विश्लेषण के लिए एक URL डालें</string>
-    <string name="analyze_error_invalid_url">एक मान्य URL डालें</string>
-    <string name="analyze_error_empty_text">विश्लेषण के लिए कुछ टेक्स्ट डालें</string>
-    <string name="analyze_error_no_file">विश्लेषण के लिए एक फ़ाइल चुनें</string>
+    <string name="analyze_error_no_input">चुनें कि सूची किससे बनानी है</string>
+    <string name="analyze_error_empty_url">पहले लिंक पेस्ट करें</string>
+    <string name="analyze_error_invalid_url">लिंक जांचें</string>
+    <string name="analyze_error_empty_text">पहले कुछ टेक्स्ट लिखें</string>
+    <string name="analyze_error_no_file">पहले फ़ाइल चुनें</string>
     <string name="analyze_error_empty_name">अपनी चेकलिस्ट को एक नाम दें</string>
-    <string name="analyze_cost_info">इस काम में %1$d क्रेडिट लगेंगे</string>
-    <string name="analyze_not_enough_credits">पर्याप्त क्रेडिट नहीं। जारी रखने के लिए और लें।</string>
+    <string name="analyze_cost_info">%1$d क्रेडिट लगेंगे</string>
+    <string name="analyze_not_enough_credits">नई सूची के लिए क्रेडिट कम हैं।</string>
 
     <!-- Voice recording -->
     <string name="analyze_voice_tap_to_record">रिकॉर्ड करने के लिए टैप करें</string>
@@ -365,8 +365,8 @@
     <string name="analyze_voice_play">रिकॉर्डिंग चलाएं</string>
     <string name="analyze_voice_delete">रिकॉर्डिंग हटाएं</string>
     <string name="analyze_voice_permission_required">माइक्रोफ़ोन की अनुमति ज़रूरी है</string>
-    <string name="analyze_voice_permission_denied">माइक्रोफ़ोन एक्सेस अस्वीकार हो गया। वॉइस रिकॉर्ड करने के लिए अनुमति दें।</string>
-    <string name="analyze_voice_permission_denied_settings">माइक्रोफ़ोन एक्सेस बंद है। वॉइस रिकॉर्ड करने के लिए इसे सेटिंग्स में चालू करें।</string>
+    <string name="analyze_voice_permission_denied">आवाज़ रिकॉर्ड करने के लिए माइक्रोफ़ोन की अनुमति दें।</string>
+    <string name="analyze_voice_permission_denied_settings">माइक्रोफ़ोन बंद है। इसे सेटिंग्स में चालू करें।</string>
     <string name="analyze_voice_permission_denied_site_settings">साइट सेटिंग्स (एड्रेस बार में ताले का आइकन) में माइक्रोफ़ोन एक्सेस की अनुमति दें, फिर से आज़माएं।</string>
     <string name="analyze_voice_try_again">फिर से आज़माएं</string>
     <string name="analyze_voice_permission_granted">माइक्रोफ़ोन चालू है। शुरू करने के लिए रिकॉर्ड पर टैप करें।</string>
@@ -374,7 +374,7 @@
     <string name="analyze_voice_recording_failed">ऑडियो रिकॉर्ड नहीं हो सका। फिर से आज़माएं।</string>
     <string name="analyze_voice_playback_failed">रिकॉर्डिंग चलाई नहीं जा सकी। फिर से आज़माएं।</string>
     <string name="analyze_voice_open_settings">सेटिंग्स खोलें</string>
-    <string name="analyze_error_no_recording">विश्लेषण के लिए एक वॉइस मैसेज रिकॉर्ड करें</string>
+    <string name="analyze_error_no_recording">पहले कुछ रिकॉर्ड करें</string>
 
     <!-- Fill target selector -->
     <string name="fill_target_title">कहाँ फ़िल करें?</string>
@@ -398,14 +398,14 @@
 
     <!-- Checklist Detail Screen -->
     <string name="checklist_not_found">चेकलिस्ट नहीं मिली</string>
-    <string name="checklist_not_found_description">यह चेकलिस्ट नहीं खुल सकी — शायद यह अधूरी या खराब है। आप इसे अपनी सूची से हटाने के लिए डिलीट कर सकते हैं।</string>
-    <string name="checklist_not_found_delete_message">इस चेकलिस्ट को डिलीट करें? इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="checklist_not_found_description">यह चेकलिस्ट नहीं खुली। शायद यह खराब है। आप इसे हटा सकते हैं।</string>
+    <string name="checklist_not_found_delete_message">इस चेकलिस्ट को हटाएं? इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="checklist_edit_title">चेकलिस्ट संपादित करें</string>
     <string name="checklist_edit">संपादित करें</string>
     <string name="checklist_progress">प्रगति</string>
     <string name="checklist_no_items">इस चेकलिस्ट में कोई आइटम नहीं।\nआइटम जोड़ने के लिए + पर टैप करें।</string>
-    <string name="checklist_delete_title">चेकलिस्ट डिलीट करें?</string>
-    <string name="checklist_delete_message">क्या आप वाकई "%1$s" को डिलीट करना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।</string>
+    <string name="checklist_delete_title">चेकलिस्ट हटाएं?</string>
+    <string name="checklist_delete_message">"%1$s" को हटाएं? इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="checklist_template_items">टेम्पलेट आइटम: %1$d</string>
     <string name="checklist_fills_section">फ़िल</string>
     <string name="checklist_no_fills">अभी कोई फ़िल नहीं।\nआइटम चेक करना शुरू करने के लिए नई फ़िल बनाएं।</string>
@@ -429,12 +429,12 @@
     <string name="checklist_fill_name_placeholder">जैसे, मेन रोड का अपार्टमेंट</string>
     <string name="reorder">क्रम बदलें</string>
     <string name="done">हो गया</string>
-    <string name="delete_item">आइटम हटाएं</string>
-    <string name="undo">पूर्ववत करें</string>
+    <string name="delete_item">टास्क हटाएं</string>
+    <string name="undo">पहले जैसा करें</string>
     <string name="more_options">और विकल्प</string>
     <string name="separate_completed">पूरे हुए अलग करें</string>
-    <string name="auto_delete_completed">पूरा होने के बाद आइटम हटाएं</string>
-    <string name="delete_completed_items">पूरे हुए आइटम हटाएं</string>
+    <string name="auto_delete_completed">पूरा होते ही हटाएं</string>
+    <string name="delete_completed_items">पूरे हुए हटाएं</string>
     <string name="completed_count">पूरे हुए (%1$d)</string>
     <string name="delete_checklist">चेकलिस्ट हटाएं</string>
     <string name="collapse">समेटें</string>
@@ -459,8 +459,8 @@
     <string name="folder_delete">फ़ोल्डर हटाएं</string>
     <string name="folder_delete_title">फ़ोल्डर हटाएं?</string>
     <string name="folder_delete_message_empty">यह फ़ोल्डर हटाएं?</string>
-    <string name="folder_delete_message_one">इससे फ़ोल्डर और उसके अंदर का 1 आइटम हट जाएगा। इसे पूर्ववत नहीं किया जा सकता।</string>
-    <string name="folder_delete_message_other">इससे फ़ोल्डर और उसके अंदर के %1$d आइटम हट जाएंगे। इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="folder_delete_message_one">इससे फ़ोल्डर और उसके अंदर का 1 टास्क हट जाएगा। इसे पहले जैसा नहीं किया जा सकता।</string>
+    <string name="folder_delete_message_other">इससे फ़ोल्डर और उसके अंदर के %1$d टास्क हट जाएंगे। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="move_to_folder_title">यहां ले जाएं…</string>
     <string name="move_to_root">होम (शीर्ष स्तर)</string>
     <string name="move_here_current">मौजूदा स्थान</string>
@@ -468,17 +468,17 @@
     <string name="folders_toggle">फ़ोल्डर</string>
     <string name="folders_toggle_weekly_hint">वीकली व्यू में उपलब्ध नहीं</string>
     <string name="folders_disable_title">फ़ोल्डर बंद करें?</string>
-    <string name="folders_disable_message">इससे फ़ोल्डर हट जाएंगे और सभी आइटम शीर्ष स्तर पर आ जाएंगे। आपके आइटम बने रहेंगे।</string>
+    <string name="folders_disable_message">फ़ोल्डर हट जाएंगे, लेकिन आपके सभी टास्क सूची में रहेंगे।</string>
     <string name="folders_disable_confirm">बंद करें</string>
     <string name="folders_disable_cancel">रद्द करें</string>
 
     <string name="checklist_fill_delete_title">फ़िल हटाएं?</string>
-    <string name="checklist_fill_delete_message">क्या आप वाकई “%1$s” को हटाना चाहते हैं? इस क्रिया को पूर्ववत नहीं किया जा सकता।</string>
+    <string name="checklist_fill_delete_message">“%1$s” को हटाएं? इसे पहले जैसा नहीं किया जा सकता।</string>
 
     <!-- Fill Detail Screen -->
     <string name="fill_not_found">फ़िल नहीं मिली</string>
-    <string name="fill_complete_title">सब हो गया!</string>
-    <string name="fill_complete_description">इस चेकलिस्ट को पूरा करने के लिए बढ़िया!</string>
+    <string name="fill_complete_title">सब हो गया</string>
+    <string name="fill_complete_description">सब पर टिक हो गया</string>
     <string name="fill_edit_title">फ़िल संपादित करें</string>
     <string name="fill_add_note">नोट जोड़ें</string>
     <string name="fill_note_dialog_title">नोट</string>
@@ -501,10 +501,10 @@
     <string name="detail_item_sheet_edit_text_hint">आइटम टेक्स्ट</string>
 
     <!-- Item priority (star) -->
-    <string name="item_priority_mark">महत्वपूर्ण चिह्नित करें</string>
-    <string name="item_priority_unmark">महत्व हटाएं</string>
-    <string name="item_priority_action">महत्वपूर्ण</string>
-    <string name="fill_note_placeholder">इस आइटम के बारे में नोट जोड़ें...</string>
+    <string name="item_priority_mark">ज़रूरी मार्क करें</string>
+    <string name="item_priority_unmark">ज़रूरी का निशान हटाएं</string>
+    <string name="item_priority_action">ज़रूरी</string>
+    <string name="fill_note_placeholder">नोट जोड़ें...</string>
     <string name="fill_cover_change">कवर बदलें</string>
     <string name="fill_cover_remove">कवर हटाएं</string>
 
@@ -520,7 +520,7 @@
     <string name="attachment_fullscreen_close_cd">बंद करें</string>
     <string name="attachment_fullscreen_delete_cd">अटैचमेंट हटाएं</string>
     <string name="attachment_fullscreen_counter">%2$d में से %1$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">फ्री प्लान: प्रति आइटम 3 अटैचमेंट। अनलिमिटेड के लिए प्रीमियम में अपग्रेड करें।</string>
+    <string name="attachment_premium_limit_reached_snackbar">फ्री प्लान: हर टास्क पर 3 अटैचमेंट। अनलिमिटेड के लिए प्रीमियम लें।</string>
     <string name="attachment_load_error">अटैचमेंट लोड नहीं हो सका</string>
     <string name="attachment_size_too_large_snackbar">अटैचमेंट बहुत बड़ा है (अधिकतम 10 MB)</string>
     <string name="attachment_deleted_snackbar">अटैचमेंट हटा दिया गया</string>
@@ -618,20 +618,20 @@
 
     <!-- Errors (used in ViewModels via getString) -->
     <string name="error_add_at_least_one_item">कम से कम एक आइटम जोड़ें</string>
-    <string name="error_create_checklist_failed">चेकलिस्ट बनाने में विफल</string>
-    <string name="error_generate_pdf_failed">PDF बनाने में विफल</string>
+    <string name="error_create_checklist_failed">चेकलिस्ट नहीं बन सकी</string>
+    <string name="error_generate_pdf_failed">PDF नहीं बन सकी</string>
     <string name="error_no_data_available">कोई डेटा उपलब्ध नहीं</string>
     <string name="error_template_not_found">टेम्पलेट नहीं मिला</string>
-    <string name="error_template_load_failed">टेम्पलेट लोड करने में विफल</string>
+    <string name="error_template_load_failed">टेम्पलेट नहीं खुल सका</string>
     <string name="error_fill_not_found">डिफ़ॉल्ट फ़िल नहीं मिली</string>
-    <string name="error_save_failed">सहेजने में विफल</string>
+    <string name="error_save_failed">सहेजा नहीं जा सका</string>
     <string name="error_create_fill_failed">फ़िल बनाने में विफल</string>
     <!-- Validation errors (used in ViewModels via getString) -->
     <string name="create_error_name_required">चेकलिस्ट का नाम दर्ज करें</string>
     <string name="fill_error_name_required">नाम दर्ज करें</string>
     <string name="analyze_error_select_checklist">एक चेकलिस्ट चुनें</string>
-    <string name="analyze_error_analysis_failed">विश्लेषण में विफल</string>
-    <string name="analyze_error_user_not_ready">आपको साइन इन किया जा रहा है… कृपया थोड़ी देर में फिर से आज़माएं</string>
+    <string name="analyze_error_analysis_failed">सूची नहीं बन सकी</string>
+    <string name="analyze_error_user_not_ready">आपको साइन इन किया जा रहा है… थोड़ी देर में फिर से आज़माएं</string>
     <string name="analyze_error_network">कनेक्शन में समस्या। अपना इंटरनेट जांचें और फिर से आज़माएं</string>
     <!-- Default names (used in ViewModels via getString) -->
     <string name="default_checklist_name">नई चेकलिस्ट</string>
@@ -647,23 +647,23 @@
     <string name="share_screen_title">चेकलिस्ट शेयर करें</string>
     <string name="share_select_format">फ़ॉर्मेट चुनें</string>
     <string name="share_as_text">सादा टेक्स्ट</string>
-    <string name="share_as_text_description">मैसेज के लिए कॉपी-फ्रेंडली फ़ॉर्मेट</string>
+    <string name="share_as_text_description">मैसेज में पेस्ट करना आसान</string>
     <string name="share_as_pdf">PDF दस्तावेज़</string>
     <string name="share_as_pdf_description">चेकबॉक्स के साथ फ़ॉर्मेटेड दस्तावेज़</string>
     <string name="share_button">शेयर करें</string>
     <string name="share_generating_pdf">PDF बन रहा है...</string>
-    <string name="share_error">शेयर करने में विफल</string>
+    <string name="share_error">शेयर नहीं हो सका</string>
 
     <!-- Feedback-only sheet -->
     <string name="feedback_only_title">फ़ीडबैक दें</string>
     <string name="feedback_only_description">हमें बताएं आपके मन में क्या है</string>
-    <string name="feedback_thanks_message">फ़ीडबैक के लिए धन्यवाद!</string>
+    <string name="feedback_thanks_message">फ़ीडबैक के लिए धन्यवाद</string>
 
     <!-- CSAT Survey -->
     <string name="csat_title">Gisti आपको कैसा लगा?</string>
     <string name="csat_not_good">अच्छा नहीं</string>
     <string name="csat_okay">ठीक-ठाक</string>
-    <string name="csat_love_it">बहुत पसंद आया!</string>
+    <string name="csat_love_it">बहुत पसंद आया</string>
     <string name="csat_whats_the_problem">सबसे बड़ी समस्या क्या है?</string>
     <string name="csat_what_could_be_better">क्या बेहतर हो सकता है?</string>
     <!-- Not Good chips -->
@@ -712,12 +712,12 @@
     <string name="reminder_exact_alarm_title">सटीक रिमाइंडर चालू करें</string>
     <string name="reminder_exact_alarm_step1">नीचे "सेटिंग्स खोलें" पर टैप करें</string>
     <string name="reminder_exact_alarm_step2">"अलार्म और रिमाइंडर" ढूंढें</string>
-    <string name="reminder_exact_alarm_step3">Gisti के लिए इसे ON करें</string>
+    <string name="reminder_exact_alarm_step3">Gisti के लिए इसे चालू करें</string>
     <string name="reminder_exact_alarm_description">इसके बिना, रिमाइंडर कुछ मिनट देरी से आ सकते हैं।</string>
     <string name="reminder_exact_alarm_dont_show">फिर न दिखाएं</string>
     <string name="reminder_exact_alarm_open_settings">सेटिंग्स खोलें</string>
     <string name="reminder_exact_alarm_skip">छोड़ें</string>
-    <string name="reminder_exact_alarm_granted">सटीक रिमाइंडर चालू हो गए!</string>
+    <string name="reminder_exact_alarm_granted">सटीक रिमाइंडर चालू हो गए</string>
     <string name="reminder_exact_alarm_denied">रिमाइंडर कुछ मिनट देरी से आ सकते हैं</string>
 
     <!-- Full-screen (alarm-style) reminder -->
@@ -734,7 +734,7 @@
     <!-- Full-screen reminder alarm activity (over the lock screen) -->
     <string name="reminder_full_screen_label">रिमाइंडर</string>
     <string name="reminder_full_screen_open">खोलें</string>
-    <string name="reminder_full_screen_dismiss">खारिज करें</string>
+    <string name="reminder_full_screen_dismiss">बंद करें</string>
 
     <!-- Notification Permission -->
     <string name="reminder_notification_permission_title">सूचनाएं चालू करें</string>
@@ -750,7 +750,7 @@
     <string name="reminder_repeat_daily">हर दिन</string>
     <string name="reminder_repeat_weekly">हर हफ्ते</string>
     <string name="reminder_repeat_monthly">हर महीने</string>
-    <string name="reminder_repeat_weekdays">सप्ताह के दिन</string>
+    <string name="reminder_repeat_weekdays">सोम से शुक्र</string>
     <string name="reminder_repeat_biweekly">हर 2 हफ्ते</string>
     <string name="reminder_repeat_quarterly">हर 3 महीने</string>
     <string name="reminder_repeat_yearly">हर साल</string>
@@ -932,12 +932,12 @@
     <string name="smart_add_chip_repeat_weekly">साप्ताहिक</string>
     <string name="smart_add_chip_repeat_monthly">मासिक</string>
     <string name="smart_add_chip_repeat_yearly">वार्षिक</string>
-    <string name="smart_add_chip_repeat_weekdays">सप्ताह के दिन</string>
+    <string name="smart_add_chip_repeat_weekdays">सोम से शुक्र</string>
     <!-- Combined: "Every %1$s at %2$s" — %1$s = weekday, %2$s = HH:MM -->
     <string name="smart_add_chip_combined_weekday_repeat">हर %1$s %2$s पर</string>
     <!-- Smart Add hints shown when user submits an incomplete trigger phrase -->
-    <string name="smart_add_hint_add_item_text">टास्क टेक्स्ट जोड़ें — जैसे "हर रविवार 12 बजे मॉम को कॉल करें"</string>
-    <string name="smart_add_hint_add_time">समय पूरा करें — जैसे "12 बजे" या "सुबह 7 बजे"</string>
+    <string name="smart_add_hint_add_item_text">टास्क भी लिखें, जैसे "हर रविवार 12 बजे मॉम को कॉल करें"</string>
+    <string name="smart_add_hint_add_time">समय पूरा करें, जैसे "12 बजे" या "सुबह 7 बजे"</string>
 
     <!-- Debug Screen -->
     <!-- PDF Export -->
@@ -1180,7 +1180,7 @@
     <string name="weekly_move_to_day_action">यहां ले जाएं…</string>
     <string name="weekly_paywall_locked_title">प्रीमियम फ़ीचर</string>
     <string name="weekly_paywall_locked_message">फ्री यूज़र 1 साप्ताहिक चेकलिस्ट रख सकते हैं। असीमित साप्ताहिक चेकलिस्ट के लिए प्रीमियम में अपग्रेड करें।</string>
-    <string name="weekly_overdue_section_title">बकाया</string>
+    <string name="weekly_overdue_section_title">समय बीत चुका</string>
     <string name="reminder_paywall_locked_title">प्रीमियम फ़ीचर</string>
     <plurals name="reminder_paywall_locked_message">
         <item quantity="one">फ्री यूज़र %1$d एक्टिव रिमाइंडर रख सकते हैं। चेकलिस्ट और आइटम पर असीमित रिमाइंडर के लिए प्रीमियम में अपग्रेड करें।</item>
@@ -1191,7 +1191,7 @@
     <!-- Today Screen -->
     <string name="today_title">आज</string>
     <string name="today_empty_state_title">सब साफ़ है</string>
-    <string name="today_empty_state_description">आज के लिए कुछ भी तय नहीं है। टास्क जोड़ें — यह आपके इनबॉक्स में चला जाएगा।</string>
+    <string name="today_empty_state_description">आज के लिए कुछ भी तय नहीं है। नया टास्क आपके इनबॉक्स में जाएगा।</string>
     <!-- क्विक-कैप्चर फ़ील्ड के बिना वाली स्क्रीन के लिए: वहां जो इनपुट है ही नहीं, उसका वादा नहीं करता -->
     <string name="today_empty_state_description_no_capture">आज के लिए कुछ भी तय नहीं है। रिमाइंडर वाले टास्क यहां दिखेंगे।</string>
     <string name="today_all_done_title">सब हो गया</string>
@@ -1200,7 +1200,7 @@
     <string name="today_task_captured_message">इनबॉक्स में जोड़ा गया</string>
     <string name="today_task_captured_action">इनबॉक्स खोलें</string>
     <string name="today_no_checklists_title">यहां अभी कुछ नहीं है</string>
-    <string name="today_no_checklists_description">अपना पहला टास्क जोड़ें — यह आपके इनबॉक्स में चला जाएगा।</string>
+    <string name="today_no_checklists_description">अपना पहला टास्क जोड़ें, वह आपके इनबॉक्स में जाएगा।</string>
     <string name="today_section_past_due">समय बीत चुका</string>
     <string name="today_section_today">आज</string>
     <string name="today_open_menu">मेन्यू खोलें</string>
@@ -1232,15 +1232,15 @@
     <string name="chat_input_placeholder">Gisti को मैसेज करें</string>
     <string name="chat_send_action">भेजें</string>
     <string name="chat_typing_indicator_a11y">AI सोच रहा है…</string>
-    <string name="chat_help_action">प्राइसिंग जानकारी</string>
+    <string name="chat_help_action">क्रेडिट कैसे कटते हैं</string>
     <!-- %1$d = credit balance, shown as "3 credits left · ≈ 0–3" -->
-    <string name="chat_credits_label">%1$d क्रेडिट बचे · ≈ 0–3</string>
+    <string name="chat_credits_label">%1$d क्रेडिट बचे, हर मैसेज के 0–3</string>
     <!-- Compact balance: just the number, icon explains what it is. -->
     <string name="chat_credits_balance">%1$d</string>
     <!-- Pricing caption shown above input row; tap "?" opens the full pricing sheet. -->
-    <string name="chat_pricing_caption">≈ 0–3 क्रेडिट प्रति क्वेरी</string>
+    <string name="chat_pricing_caption">हर मैसेज पर 0–3 क्रेडिट</string>
     <string name="chat_pricing_caption_action">क्यों?</string>
-    <string name="chat_preview_cancelled_message">कार्रवाई रद्द कर दी गई।</string>
+    <string name="chat_preview_cancelled_message">ठीक है, रद्द कर दिया।</string>
     <!-- Reused by D2 as the destination object-row contentDescription. -->
     <string name="chat_preview_checklist_label">चेकलिस्ट में: %1$s</string>
     <!-- Reused by D2 as the inline-edit field label when creating a checklist. -->
@@ -1257,7 +1257,7 @@
     <string name="chat_choice_action_move_reminders">%1$s ले जाएं</string>
     <!-- D2 memory of choice — opt-in, never pre-checked; disclosed after the tap. -->
     <string name="chat_choice_remember">मेरी पसंद याद रखें</string>
-    <string name="chat_result_remembered_list">अब से मैं डिफ़ॉल्ट रूप से %1$s में जोड़ूंगा — आप इसे चैट सेटिंग्स में बदल सकते हैं।</string>
+    <string name="chat_result_remembered_list">अब से मैं %1$s में जोड़ूँगा। इसे चैट सेटिंग्स में बदल सकते हैं।</string>
     <string name="chat_settings_default_list_title">चैट के लिए डिफ़ॉल्ट सूची</string>
     <string name="chat_settings_default_list_subtitle">चैट से नए आइटम %1$s में जाते हैं।</string>
     <string name="chat_settings_default_list_reset">हर बार मुझसे पूछें</string>
@@ -1278,7 +1278,7 @@
     <!-- Move picker when the chip cap hides destinations: %1$s shown of %2$s total. Premium has
          unlimited lists, so a silently truncated picker reads as "my list is gone". -->
     <string name="chat_choice_which_list_truncated">कौन सी सूची? %2$s में से %1$s दिखा रहे हैं।</string>
-    <string name="chat_choice_apply_actions">ये कार्रवाइयां लागू करें?</string>
+    <string name="chat_choice_apply_actions">ये सब करें?</string>
     <string name="chat_choice_action_add">जोड़ें</string>
     <string name="chat_choice_action_delete">हटाएं</string>
     <string name="chat_choice_action_complete">पूरा करें</string>
@@ -1303,13 +1303,13 @@
     <string name="chat_choice_executing_attach">अटैच कर रहे हैं…</string>
     <string name="chat_choice_executing_default">काम हो रहा है…</string>
     <!-- Post-action chips (D1): shown AFTER a reversible action was applied without asking. -->
-    <string name="chat_choice_undo">पूर्ववत करें</string>
+    <string name="chat_choice_undo">पहले जैसा करें</string>
     <string name="chat_choice_move_to_list">दूसरी सूची में ले जाएं</string>
     <string name="chat_choice_executing_undo">पूर्ववत कर रहे हैं…</string>
-    <string name="chat_result_undone_add">«%1$s» को सूची से वापस हटा दिया।</string>
-    <string name="chat_result_undone_complete">«%1$s» अनचेक कर दिया।</string>
-    <string name="chat_result_moved_to">«%1$s» को %2$s में ले गए।</string>
-    <string name="chat_undo_item_gone">वह आइटम पहले ही हट चुका है — पूर्ववत करने के लिए कुछ नहीं।</string>
+    <string name="chat_result_undone_add">“%1$s” को सूची से हटा दिया।</string>
+    <string name="chat_result_undone_complete">“%1$s” अनचेक कर दिया।</string>
+    <string name="chat_result_moved_to">“%1$s” को %2$s में ले गए।</string>
+    <string name="chat_undo_item_gone">वह आइटम पहले ही हट चुका है, इसलिए कुछ बदलना नहीं है।</string>
     <string name="chat_move_no_other_lists">इसे ले जाने के लिए कोई दूसरी सूची नहीं है।</string>
     <!-- ToolCallPreviewRenderer: the object line of an action. -->
     <string name="chat_preview_in_list">(%1$s में)</string>
@@ -1334,7 +1334,7 @@
     <string name="month_october">अक्टूबर</string>
     <string name="month_november">नवंबर</string>
     <string name="month_december">दिसंबर</string>
-    <string name="chat_unknown_intent_hint">मैं समझ नहीं पाया। «शॉपिंग में दूध जोड़ें» या «शुक्रवार शाम 6 बजे याद दिलाएं» आज़माएं।</string>
+    <string name="chat_unknown_intent_hint">मैं समझ नहीं पाया। “शॉपिंग में दूध जोड़ें” या “शुक्रवार शाम 6 बजे याद दिलाएं” आज़माएं।</string>
     <string name="chat_ask_ai_fallback">AI से पूछें</string>
     <!-- Out-of-credits banner above the AI chat input. -->
     <string name="chat_out_of_credits_free_title">मुफ़्त AI क्रेडिट खत्म हो गए</string>
@@ -1355,14 +1355,14 @@
     <string name="credits_inline_cta_premium">प्रीमियम</string>
 
     <!-- AI Chat Pricing Help Sheet -->
-    <string name="chat_pricing_sheet_title">AI चैट क्रेडिट कैसे चार्ज करता है</string>
-    <string name="chat_pricing_layer1_title">हर जवाब — 0–3 क्रेडिट</string>
-    <string name="chat_pricing_layer1_detail">हर संदेश क्लाउड में AI प्रोसेस करता है। कीमत अनुरोध पर निर्भर करती है:</string>
-    <string name="chat_pricing_layer2_title">कमांड — 1 क्रेडिट</string>
-    <string name="chat_pricing_layer2_detail">जोड़ें, खोजें, हटाएं, पूरा मार्क करें, रिमाइंडर, एक साथ कई बदलाव।</string>
-    <string name="chat_pricing_layer3_title">खुले सवाल — 3 क्रेडिट</string>
-    <string name="chat_pricing_layer3_detail">«इस हफ़्ते मुझे क्या करना चाहिए?», प्लानिंग, सारांश। पूरी AI सोच-समझ।</string>
-    <string name="chat_pricing_apply_note">राइट एक्शन (जोड़ना / हटाना / सेट करना) हमेशा एक प्रीव्यू दिखाते हैं। क्रेडिट तब कटते हैं जब हम समझ लेते हैं कि आपका मतलब क्या था, तब नहीं जब आप Apply दबाते हैं।</string>
+    <string name="chat_pricing_sheet_title">चैट में क्रेडिट कैसे कटते हैं</string>
+    <string name="chat_pricing_layer1_title">हर जवाब के 0–3 क्रेडिट</string>
+    <string name="chat_pricing_layer1_detail">हर मैसेज AI क्लाउड में पढ़ता है। कीमत इस पर है कि आप क्या पूछते हैं:</string>
+    <string name="chat_pricing_layer2_title">छोटे काम: 1 क्रेडिट</string>
+    <string name="chat_pricing_layer2_detail">जोड़ें, खोजें, हटाएं, पूरा करें, याद दिलाएं, एक साथ कई बदलें।</string>
+    <string name="chat_pricing_layer3_title">सवाल और प्लान: 3 क्रेडिट</string>
+    <string name="chat_pricing_layer3_detail">“इस हफ़्ते मुझे क्या करना चाहिए?”, प्लान, सारांश।</string>
+    <string name="chat_pricing_apply_note">Gisti कुछ भी बदलने से पहले पूछता है। क्रेडिट तब कटते हैं जब वह आपका मैसेज पढ़ता है, चाहे आप बाद में रद्द कर दें।</string>
     <string name="chat_pricing_got_it">समझ गया</string>
 
     <!-- AI Chat Settings sheet -->
@@ -1371,7 +1371,7 @@
     <string name="chat_settings_balance_label">क्रेडिट बैलेंस</string>
     <string name="chat_settings_get_more">और पाएं</string>
     <string name="chat_settings_deep_thinking_title">डीप थिंकिंग</string>
-    <string name="chat_settings_deep_thinking_subtitle">सभी सवाल लोकल राउटर को छोड़कर सीधे एडवांस्ड मॉडल पर जाते हैं (हर जवाब के 3 क्रेडिट)। आपकी सूचियों के बारे में सवालों के जवाब देने के लिए, यह आपके चेकलिस्ट के नाम और हाल ही में जोड़े गए कुछ आइटम का टेक्स्ट भी भेजता है।</string>
+    <string name="chat_settings_deep_thinking_subtitle">ज़्यादा समझदार जवाब। हर जवाब के 3 क्रेडिट। आपकी सूचियों के बारे में सवालों के जवाब देने के लिए, यह आपकी चेकलिस्ट के नाम और हाल ही में जोड़े गए कुछ आइटम का टेक्स्ट भी भेजता है।</string>
     <string name="chat_settings_response_language_title">जवाब की भाषा</string>
     <string name="chat_settings_response_language_auto">ऑटो</string>
     <string name="chat_settings_response_language_subtitle_auto">अपने आप आपके मैसेज से मेल खाती है</string>
@@ -1382,36 +1382,36 @@
     <string name="nav_ai_chat">AI चैट</string>
     <string name="main_open_ai_chat">AI असिस्टेंट खोलें</string>
     <string name="main_action_ai_chat">AI चैट</string>
-    <string name="chat_requires_premium">इस एक्शन के लिए प्रीमियम सब्सक्रिप्शन ज़रूरी है।</string>
-    <string name="chat_ambiguous_match">क्या आपका मतलब था: %1$s? कृपया साफ़ करें।</string>
+    <string name="chat_requires_premium">इसके लिए प्रीमियम चाहिए।</string>
+    <string name="chat_ambiguous_match">आपका मतलब किससे था: %1$s?</string>
     <string name="chat_not_found">कुछ नहीं मिला: %1$s</string>
     <string name="chat_assistant_welcome">नमस्ते! मैं आपकी चेकलिस्ट मैनेज करने में मदद कर सकता हूँ। आज़माएं «शॉपिंग में दूध जोड़ो» या «शुक्रवार शाम 6 बजे याद दिलाना»।</string>
     <!-- Inline assistant error messages — surfaced when ViewModel hits a recoverable failure -->
-    <string name="chat_generic_error">कुछ गड़बड़ हो गई। कृपया फिर से आज़माएं।</string>
-    <string name="chat_apply_error">बदलाव लागू करते समय कुछ गड़बड़ हो गई। कृपया फिर से आज़माएं।</string>
-    <string name="chat_extract_fail">मैं आपका मतलब समझ गया लेकिन ब्यौरा नहीं निकाल पाया। कृपया और साफ़ जानकारी के साथ फिर से आज़माएं।</string>
+    <string name="chat_generic_error">कुछ गड़बड़ हो गई। फिर से आज़माएं।</string>
+    <string name="chat_apply_error">बदलाव नहीं हो सका। फिर से आज़माएं।</string>
+    <string name="chat_extract_fail">बात समझ आई, पर ब्यौरा नहीं। थोड़ा और साफ़ बताएं।</string>
     <!-- AI Chat dispatch outcomes (C.1 i18n) -->
-    <string name="chat_dispatch_added">«%1$s» जोड़ा गया।</string>
-    <string name="chat_dispatch_added_to">«%1$s» को %2$s में जोड़ा गया।</string>
-    <string name="chat_dispatch_deleted">«%1$s» को %2$s से हटाया गया।</string>
-    <string name="chat_dispatch_item_not_found">%2$s में «%1$s» से मेल खाता कोई आइटम नहीं मिला।</string>
-    <string name="chat_dispatch_completed">%2$s में «%1$s» को हो गया के रूप में चिह्नित किया गया।</string>
-    <string name="chat_dispatch_already_done">«%1$s» पहले से ही हो गया के रूप में चिह्नित है।</string>
-    <string name="chat_dispatch_created_empty">चेकलिस्ट «%1$s» बनाई गई।</string>
-    <string name="chat_dispatch_created_with_one">चेकलिस्ट «%1$s» 1 आइटम के साथ बनाई गई।</string>
-    <string name="chat_dispatch_created_with_many">चेकलिस्ट «%1$s» %2$s आइटम के साथ बनाई गई।</string>
+    <string name="chat_dispatch_added">“%1$s” जोड़ा गया।</string>
+    <string name="chat_dispatch_added_to">“%1$s” को %2$s में जोड़ा गया।</string>
+    <string name="chat_dispatch_deleted">“%1$s” को %2$s से हटाया गया।</string>
+    <string name="chat_dispatch_item_not_found">%2$s में “%1$s” नहीं मिला।</string>
+    <string name="chat_dispatch_completed">%2$s में “%1$s” पूरा हुआ।</string>
+    <string name="chat_dispatch_already_done">“%1$s” पहले ही पूरा है।</string>
+    <string name="chat_dispatch_created_empty">चेकलिस्ट “%1$s” बनाई गई।</string>
+    <string name="chat_dispatch_created_with_one">चेकलिस्ट “%1$s” 1 आइटम के साथ बनाई गई।</string>
+    <string name="chat_dispatch_created_with_many">चेकलिस्ट “%1$s” %2$s आइटम के साथ बनाई गई।</string>
     <!-- %2$s is a full localized moment ("Monday, July 20 at 09:00") from ChatDateFormatter —
          the same string the preview showed, so no "at ... at ..." and no drift between them. -->
-    <string name="chat_dispatch_reminder_set">«%1$s» के लिए रिमाइंडर सेट किया गया: %2$s।</string>
-    <string name="chat_dispatch_no_reminders_on_day">%1$s को कोई रिमाइंडर नहीं मिला।</string>
+    <string name="chat_dispatch_reminder_set">“%1$s” के लिए रिमाइंडर सेट किया गया: %2$s।</string>
+    <string name="chat_dispatch_no_reminders_on_day">%1$s को कोई रिमाइंडर नहीं है।</string>
     <string name="chat_dispatch_moved_one">1 रिमाइंडर %1$s पर ले जाया गया।</string>
     <string name="chat_dispatch_moved_many">%1$s रिमाइंडर %2$s पर ले जाए गए।</string>
-    <string name="chat_dispatch_find_blank">कृपया कोई खोज शब्द दें।</string>
-    <string name="chat_dispatch_find_no_match">«%1$s» से कुछ भी मेल नहीं खाता।</string>
-    <string name="chat_dispatch_find_success">%1$s आइटम मिले: %2$s</string>
-    <string name="chat_dispatch_operation_failed">ऑपरेशन विफल हुआ: %1$s</string>
-    <string name="chat_dispatch_no_checklists">कोई चेकलिस्ट नहीं मिली। पहले एक बनाएं।</string>
-    <string name="chat_dispatch_no_checklist_match">«%1$s» से मेल खाती कोई चेकलिस्ट नहीं मिली।</string>
+    <string name="chat_dispatch_find_blank">क्या खोजना है?</string>
+    <string name="chat_dispatch_find_no_match">“%1$s” से कुछ भी मेल नहीं खाता।</string>
+    <string name="chat_dispatch_find_success">%1$s मिले: %2$s</string>
+    <string name="chat_dispatch_operation_failed">नहीं हो सका: %1$s</string>
+    <string name="chat_dispatch_no_checklists">अभी कोई सूची नहीं है। पहले एक बनाएं।</string>
+    <string name="chat_dispatch_no_checklist_match">“%1$s” नाम की सूची नहीं मिली।</string>
     <string name="chat_dispatch_fill_load_failed">चेकलिस्ट «%1$s» के लिए फ़िल लोड नहीं हो सका।</string>
     <!-- clear_completed_items tool. %1$s is the count of removed items, %2$s the checklist name. -->
     <string name="chat_dispatch_completed_items_removed">%2$s से %1$s पूरे हुए आइटम हटाए गए।</string>
@@ -1419,14 +1419,14 @@
     <!-- move_item tool. %1$s is the item text, %2$s the destination checklist. -->
     <string name="chat_dispatch_moved_item">&#8220;%1$s&#8221; को %2$s में भेज दिया</string>
     <string name="chat_dispatch_move_same_list">&#8220;%1$s&#8221; पहले से ही %2$s में है</string>
-    <string name="chat_dispatch_move_blocked">&#8220;%1$s&#8221; को वहीं छोड़ दिया — भेजने पर उसका रिमाइंडर या अटैचमेंट चला जाता। उन्हें बचाने के लिए इसे हाथ से भेजें।</string>
+    <string name="chat_dispatch_move_blocked">“%1$s” को वहीं छोड़ दिया। भेजने पर उसका रिमाइंडर या अटैचमेंट चला जाता। इसे खुद ले जाएं।</string>
     <string name="chat_insufficient_credits">AI असिस्ट के लिए पर्याप्त क्रेडिट नहीं हैं। रीफ़िल करें या प्रीमियम में अपग्रेड करें।</string>
-    <string name="chat_completion_error">AI जवाब नहीं दे सका। कृपया फिर से आज़माएं।</string>
+    <string name="chat_completion_error">Gisti जवाब नहीं दे सका। फिर से आज़माएं।</string>
     <!-- Connectivity-aware chat error messages (F1). Split by failure kind so an offline user
          is not told "the AI couldn't respond". All three offer a Retry button (chat_retry). -->
     <string name="chat_error_offline">कनेक्शन नहीं है। आपका सवाल यहाँ सहेजा गया है और आपकी सूचियाँ पहले की तरह काम करती हैं।</string>
-    <string name="chat_error_service">AI सेवा अभी जवाब नहीं दे रही है। कृपया थोड़ी देर में फिर से आज़माएं।</string>
-    <string name="chat_error_timeout">अनुरोध का समय समाप्त हो गया। कृपया फिर से आज़माएं।</string>
+    <string name="chat_error_service">Gisti अभी जवाब नहीं दे रहा है। थोड़ी देर में फिर से आज़माएं।</string>
+    <string name="chat_error_timeout">जवाब आने में बहुत देर हुई। फिर से आज़माएं।</string>
     <!-- The server ANSWERED and refused the message (HTTP 400) — no Retry, since the identical
          payload would be refused again. Mirrors the EN source; no length figure by design. -->
     <string name="chat_error_message_too_long">यह संदेश मेरे लिए बहुत लंबा है। कोई छोटा संदेश भेजें, या उसे कुछ हिस्सों में बांट दें।</string>
@@ -1440,25 +1440,25 @@
     <string name="chat_feedback_placeholder">क्या गड़बड़ हुई? क्या कमी रही?</string>
     <string name="chat_feedback_submit">भेजें</string>
     <string name="chat_feedback_cancel">रद्द करें</string>
-    <string name="chat_feedback_submitted">आपके फ़ीडबैक के लिए धन्यवाद!</string>
-    <string name="chat_feedback_blank_hint">कृपया फ़ीडबैक टेक्स्ट डालें</string>
+    <string name="chat_feedback_submitted">फ़ीडबैक के लिए धन्यवाद</string>
+    <string name="chat_feedback_blank_hint">पहले फ़ीडबैक लिखें</string>
     <string name="chat_open_checklist">चेकलिस्ट खोलें</string>
 
     <!-- AI Chat — attachment flow strings (Phase 1) -->
-    <string name="chat_attach_no_files">कोई फ़ाइल अटैच नहीं है। कृपया पहले एक फ़ाइल चुनें।</string>
+    <string name="chat_attach_no_files">पहले एक फ़ाइल चुनें।</string>
     <string name="chat_attach_limit_reached">अटैचमेंट की सीमा पूरी हो गई। असीमित अटैचमेंट के लिए प्रीमियम में अपग्रेड करें।</string>
     <string name="chat_attach_unsupported_type">असमर्थित फ़ाइल प्रकार: %1$s।</string>
-    <string name="chat_attach_analyze_empty">«%1$s» से कोई चेकलिस्ट आइटम नहीं निकाले जा सके।</string>
-    <string name="chat_attach_analyze_failed">«%1$s» का विश्लेषण नहीं हो सका। कृपया फिर से आज़माएं।</string>
-    <string name="chat_attach_store_failed">«%1$s» सहेजा नहीं जा सका। स्टोरेज अनुमतियां जांचें।</string>
+    <string name="chat_attach_analyze_empty">“%1$s” में सूची के लिए कुछ नहीं मिला।</string>
+    <string name="chat_attach_analyze_failed">“%1$s” नहीं पढ़ी जा सकी। फिर से आज़माएं।</string>
+    <string name="chat_attach_store_failed">“%1$s” सहेजा नहीं जा सका। स्टोरेज अनुमतियां जांचें।</string>
     <string name="chat_recording_cancelled">रिकॉर्डिंग रद्द हुई।</string>
     <string name="chat_mic_hold_to_record">माइक्रोफ़ोन चालू है। रिकॉर्ड करने के लिए माइक दबाए रखें।</string>
     <string name="chat_recording_failed">ऑडियो रिकॉर्ड नहीं हो सका। फिर से आज़माएं।</string>
-    <string name="chat_dispatch_created_from_attachment">«%1$s» %2$s आइटम के साथ बनाई गई।</string>
-    <string name="chat_dispatch_attached_one">«%1$s» को %3$s में «%2$s» से अटैच किया गया।</string>
-    <string name="chat_dispatch_attached_many">%1$s फ़ाइलें %3$s में «%2$s» से अटैच की गईं।</string>
+    <string name="chat_dispatch_created_from_attachment">“%1$s” %2$s आइटम के साथ बनाई गई।</string>
+    <string name="chat_dispatch_attached_one">“%1$s” को %3$s में “%2$s” से अटैच किया गया।</string>
+    <string name="chat_dispatch_attached_many">%1$s फ़ाइलें %3$s में “%2$s” से अटैच की गईं।</string>
     <string name="chat_dispatch_added_many_to">%2$s में %1$s आइटम जोड़े गए।</string>
-    <string name="chat_dispatch_renamed">«%1$s» का नाम बदलकर «%2$s» किया गया।</string>
+    <string name="chat_dispatch_renamed">“%1$s” का नाम बदलकर “%2$s” किया गया।</string>
     <string name="chat_dispatch_add_empty">जोड़ने के लिए कोई आइटम नहीं है।</string>
     <!-- Phase 3 UI strings: attachment + voice input -->
     <string name="chat_attach_file_action">फ़ाइल अटैच करें</string>
@@ -1471,8 +1471,8 @@
     <string name="chat_voice_too_short">रिकॉर्डिंग बहुत छोटी है। माइक बटन को ज़्यादा देर दबाए रखें।</string>
     <string name="chat_recording_in_progress">रिकॉर्ड हो रहा है…</string>
     <string name="chat_transcribing">ट्रांसक्राइब हो रहा है…</string>
-    <string name="chat_transcribe_empty">रिकॉर्डिंग में कुछ सुनाई नहीं दिया। फिर से आज़माएं।</string>
-    <string name="chat_transcribe_error">रिकॉर्डिंग ट्रांसक्राइब नहीं हो सकी। कनेक्शन जांचें और फिर से आज़माएं।</string>
+    <string name="chat_transcribe_empty">कुछ सुनाई नहीं दिया। फिर से आज़माएं।</string>
+    <string name="chat_transcribe_error">आवाज़ को टेक्स्ट में नहीं बदला जा सका। इंटरनेट जांचें और फिर से आज़माएं।</string>
     <string name="chat_input_transcribing_placeholder">आवाज़ पहचानी जा रही है…</string>
     <string name="chat_attachment_remove">अटैचमेंट हटाएं</string>
     <string name="chat_attachment_source_chooser_title">अटैच करें</string>
@@ -1482,24 +1482,24 @@
     <string name="chat_attachment_source_audio">ऑडियो फ़ाइल</string>
     <string name="chat_mic_permission_denied">सेटिंग्स में माइक्रोफ़ोन एक्सेस की अनुमति दें</string>
     <string name="chat_input_placeholder_with_attachment">बताएं अटैचमेंट के साथ क्या करना है…</string>
-    <string name="chat_features_help_action">AI चैट कैसे इस्तेमाल करें</string>
-    <string name="chat_features_sheet_title">AI चैट क्या कर सकती है</string>
-    <string name="chat_features_intro">अपनी चेकलिस्ट से आसान भाषा में बात करें — असिस्टेंट समझ जाता है कि आपका मतलब क्या है। सटीक शब्दों की ज़रूरत नहीं।</string>
+    <string name="chat_features_help_action">Gisti क्या कर सकता है</string>
+    <string name="chat_features_sheet_title">Gisti क्या कर सकता है</string>
+    <string name="chat_features_intro">बस अपने शब्दों में बताएं कि क्या चाहिए।</string>
     <string name="chat_features_section_items">आइटम मैनेज करें</string>
     <string name="chat_features_section_create">चेकलिस्ट बनाएं</string>
     <string name="chat_features_section_reminders">रिमाइंडर</string>
-    <string name="chat_features_section_ask">पूछें &amp; खोजें</string>
+    <string name="chat_features_section_ask">पूछें और खोजें</string>
     <string name="chat_features_case_add">आइटम जोड़ें</string>
-    <string name="chat_features_case_complete">हो गया के रूप में चिह्नित करें</string>
+    <string name="chat_features_case_complete">पूरा मार्क करें</string>
     <string name="chat_features_case_delete">आइटम हटाएं</string>
     <string name="chat_features_case_create">चेकलिस्ट बनाएं</string>
     <string name="chat_features_case_from_attachment">फ़ोटो या PDF से बनाएं</string>
     <string name="chat_features_case_reminder">रिमाइंडर सेट करें</string>
     <string name="chat_features_case_find">आइटम खोजें</string>
     <string name="chat_features_case_ask">कुछ भी पूछें</string>
-    <string name="chat_features_example_create">«शॉपिंग» चेकलिस्ट दूध, ब्रेड, मक्खन के साथ बनाओ</string>
+    <string name="chat_features_example_create">“शॉपिंग” चेकलिस्ट दूध, ब्रेड, मक्खन के साथ बनाओ</string>
     <string name="chat_features_example_add">शॉपिंग में मक्खन जोड़ो</string>
-    <string name="chat_features_example_complete">दूध को हो गया के रूप में चिह्नित करो</string>
+    <string name="chat_features_example_complete">दूध को पूरा मार्क करो</string>
     <string name="chat_features_example_delete">शॉपिंग से ब्रेड हटाओ</string>
     <string name="chat_features_example_reminder">शाम 6 बजे दूध के बारे में याद दिलाना</string>
     <string name="chat_features_example_find">खोजो कि दूध मेरे कहां है</string>
@@ -1539,17 +1539,17 @@
     <string name="drawer_sign_in">साइन इन करें</string>
     <string name="drawer_account">अकाउंट</string>
     <string name="drawer_sign_out">साइन आउट करें</string>
-    <string name="google_sign_in_success">सफलतापूर्वक साइन इन हुए</string>
-    <string name="google_sign_in_failed">साइन इन विफल हुआ। कृपया फिर से आज़माएं।</string>
+    <string name="google_sign_in_success">साइन इन हो गया</string>
+    <string name="google_sign_in_failed">साइन इन नहीं हो सका। फिर से आज़माएं।</string>
     <string name="sign_in_no_account">इस डिवाइस पर कोई Google अकाउंट नहीं मिला। अपनी डिवाइस सेटिंग्स में एक जोड़ें, फिर आज़माएं।</string>
     <string name="sign_in_cancelled">साइन इन रद्द हुआ।</string>
-    <string name="sign_in_unavailable">Google साइन इन कुछ समय के लिए उपलब्ध नहीं है। कृपया बाद में फिर से आज़माएं।</string>
+    <string name="sign_in_unavailable">Google साइन इन कुछ समय के लिए उपलब्ध नहीं है। बाद में फिर से आज़माएं।</string>
     <string name="sign_in_network">इंटरनेट कनेक्शन नहीं है। अपना नेटवर्क जांचें और फिर से आज़माएं।</string>
 
     <!-- Agent plan-card (Phase 2d: agentic loop) -->
     <string name="chat_agent_plan_header">ये एक्शन लागू करें?</string>
     <string name="chat_agent_plan_apply">सभी लागू करें</string>
-    <string name="chat_agent_round_limit">मैंने कई कदम पूरे कर लिए लेकिन प्रति-अनुरोध सीमा तक पहुंच गया। बताएं आपको और क्या चाहिए।</string>
+    <string name="chat_agent_round_limit">कुछ काम हो गया, फिर मुझे रुकना पड़ा। बताएं, और क्या बाकी है।</string>
 
     <!-- Chat dock / expandable sheet (App-level sheet host) -->
     <string name="chat_dock_ask_about">&#8220;%1$s&#8221; के बारे में पूछें…</string>
@@ -1560,7 +1560,7 @@
     <string name="chat_dock_context_projects">अपने प्रोजेक्ट्स के बारे में पूछें</string>
     <string name="chat_dock_context_overview">अपनी प्रगति के बारे में पूछें</string>
     <string name="chat_prompt_triage_inbox">इनबॉक्स छाँटें</string>
-    <string name="chat_prompt_triage_inbox_query">मेरे इनबॉक्स को देखें: हर कार्य के लिए बताएं कि वह किस प्रोजेक्ट में जाता है, फिर उसे वहां भेज दें।</string>
+    <string name="chat_prompt_triage_inbox_query">मेरे इनबॉक्स को देखें: हर टास्क के लिए बताएं कि वह किस प्रोजेक्ट में जाता है, फिर उसे वहां भेज दें।</string>
     <string name="chat_sheet_open_full">पूरी चैट स्क्रीन खोलें</string>
     <string name="chat_sheet_close">चैट बंद करें</string>
     <string name="chat_dock_placeholder">Gisti से पूछें…</string>
@@ -1570,7 +1570,7 @@
     <string name="chat_panel_open_full">पूरी स्क्रीन खोलें</string>
     <string name="chat_panel_help_description">चैट मदद</string>
     <string name="chat_panel_collapse">चैट समेटें</string>
-    <string name="chat_panel_greeting">नमस्ते! मैं Gisti हूँ। अपनी सूचियों के बारे में मुझसे कुछ भी पूछें।</string>
+    <string name="chat_panel_greeting">नमस्ते, मैं Gisti हूँ। अपनी सूचियों के बारे में मुझसे कुछ भी पूछें।</string>
     <string name="chat_panel_scrim_description">चैट बंद करने के लिए टैप करें</string>
 
     <!-- First checklist (A/B auto-create) -->
@@ -1591,12 +1591,12 @@
     <string name="app_update_downloaded_restart">रीस्टार्ट करें</string>
 
     <!-- MCP Screen (Gisti MCP — connect checklists to Claude via the remote MCP server) -->
-    <string name="mcp_title">Gisti MCP</string>
+    <string name="mcp_title">Claude और दूसरे ऐप</string>
     <string name="mcp_hero_title">अपनी चेकलिस्ट सीधे Claude से मैनेज करें।</string>
     <string name="mcp_hero_body">चैट करके उन्हें पढ़ें, बनाएं और संपादित करें — तब भी जब Gisti बंद हो।</string>
     <string name="mcp_value_read">अपनी चेकलिस्ट Claude में पढ़ें</string>
     <string name="mcp_value_create">AI से नई चेकलिस्ट बनाएं</string>
-    <string name="mcp_value_edit">हैंड्स-फ़्री चेक ऑफ़ &amp; संपादित करें</string>
+    <string name="mcp_value_edit">हैंड्स-फ़्री चेक ऑफ़ और संपादित करें</string>
     <string name="mcp_value_sync">आपके सभी डिवाइस पर क्लाउड-सिंक्ड</string>
     <string name="mcp_cta_guide">कनेक्शन गाइड</string>
     <string name="mcp_endpoint_label">MCP सर्वर URL</string>
@@ -1609,7 +1609,7 @@
     <string name="nav_tab_projects">प्रोजेक्ट्स</string>
     <string name="nav_tab_overview">ओवरव्यू</string>
     <string name="nav_chat_fab_content_description">Gisti से पूछें</string>
-    <string name="nav_add_task_fab_content_description">कार्य जोड़ें</string>
+    <string name="nav_add_task_fab_content_description">टास्क जोड़ें</string>
 
     <!-- Inbox screen (v2 home tab) -->
     <string name="inbox_title">इनबॉक्स</string>
@@ -1622,22 +1622,22 @@
     <string name="inbox_empty_title">आपका इनबॉक्स खाली है</string>
     <string name="inbox_empty_description">आप जो कुछ भी नोट करेंगे वह पहले यहीं आएगा। अभी टास्क जोड़ें और बाद में उसे किसी प्रोजेक्ट में लगा दें।</string>
     <string name="inbox_project_empty_description">इस प्रोजेक्ट में अभी कोई टास्क नहीं है।</string>
-    <string name="inbox_ai_entry_title">कंटेंट को चेकलिस्ट में बदलें</string>
+    <string name="inbox_ai_entry_title">फ़ोटो या फ़ाइल से सूची बनाएं</string>
     <string name="inbox_empty_ai_hint">नोट की फ़ोटो लें, PDF या लिंक दें, या बस बोलें।</string>
     <string name="capture_dock_ai_entry_title">या इनसे चेकलिस्ट बनाएँ:</string>
     <string name="inbox_open_project_action">प्रोजेक्ट खोलें</string>
     <string name="inbox_task_sheet_move">प्रोजेक्ट में ले जाएं</string>
     <string name="inbox_task_sheet_delete">टास्क हटाएं</string>
-    <string name="inbox_reminder_permission_denied">रिमाइंडर के लिए नोटिफिकेशन की अनुमति चाहिए — अनुमति दिए बिना कुछ नहीं दिखेगा।</string>
+    <string name="inbox_reminder_permission_denied">सूचनाओं की अनुमति दें, वरना रिमाइंडर नहीं दिखेंगे।</string>
     <string name="inbox_reminder_time_in_past">भविष्य का कोई समय चुनें।</string>
     <string name="inbox_move_picker_title">यहां ले जाएं</string>
     <string name="inbox_move_picker_empty">आपके पास अभी कोई प्रोजेक्ट नहीं है</string>
     <string name="inbox_task_moved_message">टास्क ले जाया गया</string>
     <string name="inbox_task_deleted_message">टास्क हटा दिया गया</string>
-    <string name="inbox_task_add_failed">टास्क नहीं जोड़ा जा सका। कृपया फिर से आज़माएं।</string>
-    <string name="inbox_task_move_failed">टास्क नहीं ले जाया जा सका। कृपया फिर से आज़माएं।</string>
-    <string name="inbox_task_delete_failed">टास्क नहीं हटाया जा सका। कृपया फिर से आज़माएं।</string>
-    <string name="inbox_task_update_failed">टास्क अपडेट नहीं हो सका। कृपया फिर से आज़माएं।</string>
+    <string name="inbox_task_add_failed">टास्क नहीं जोड़ा जा सका। फिर से आज़माएं।</string>
+    <string name="inbox_task_move_failed">टास्क नहीं ले जाया जा सका। फिर से आज़माएं।</string>
+    <string name="inbox_task_delete_failed">टास्क नहीं हटाया जा सका। फिर से आज़माएं।</string>
+    <string name="inbox_task_update_failed">टास्क अपडेट नहीं हो सका। फिर से आज़माएं।</string>
 
     <!-- v2 toolbar -->
     <plurals name="inbox_task_count">
@@ -1653,9 +1653,9 @@
     <string name="inbox_project_rename_title">प्रोजेक्ट का नाम बदलें</string>
     <string name="inbox_project_delete">प्रोजेक्ट हटाएं</string>
     <string name="inbox_project_name_required">प्रोजेक्ट का नाम खाली नहीं हो सकता</string>
-    <string name="inbox_open_failed">आपका इनबॉक्स नहीं खुल सका। कृपया फिर कोशिश करें।</string>
-    <string name="inbox_checklist_rename_failed">चेकलिस्ट का नाम नहीं बदला जा सका। कृपया फिर से आज़माएं।</string>
-    <string name="inbox_checklist_delete_failed">चेकलिस्ट हटाई नहीं जा सकी। कृपया फिर से आज़माएं।</string>
+    <string name="inbox_open_failed">आपका इनबॉक्स नहीं खुल सका। फिर कोशिश करें।</string>
+    <string name="inbox_checklist_rename_failed">प्रोजेक्ट का नाम नहीं बदला जा सका। फिर से आज़माएं।</string>
+    <string name="inbox_checklist_delete_failed">प्रोजेक्ट हटाया नहीं जा सका। फिर से आज़माएं।</string>
 
     <!-- डिस्प्ले विकल्प -->
     <string name="inbox_display_title">डिस्प्ले</string>
@@ -1670,10 +1670,10 @@
     <string name="inbox_display_group_by_date">तारीख के अनुसार समूह</string>
 
     <!-- टास्क सूची के सेक्शन शीर्षक -->
-    <string name="inbox_section_overdue">बीत चुका</string>
+    <string name="inbox_section_overdue">समय बीत चुका</string>
     <string name="inbox_section_today">आज</string>
     <string name="inbox_section_upcoming">आगामी</string>
-    <string name="inbox_section_anytime">कभी भी</string>
+    <string name="inbox_section_anytime">बिना तारीख</string>
 
     <string name="inbox_error_retry">फिर से आज़माएं</string>
 
@@ -1682,8 +1682,8 @@
     <string name="projects_add_checklist">नया प्रोजेक्ट</string>
     <string name="projects_complete">सब पूरा</string>
     <plurals name="projects_count">
-        <item quantity="one">%1$d चेकलिस्ट</item>
-        <item quantity="other">%1$d चेकलिस्ट</item>
+        <item quantity="one">%1$d प्रोजेक्ट</item>
+        <item quantity="other">%1$d प्रोजेक्ट</item>
     </plurals>
     <string name="projects_no_items">खाली</string>
     <!-- Screen-reader only (row stateDescription). %1$d = done, %2$d = total. -->
@@ -1756,8 +1756,8 @@
     <string name="due_weekday">%1$s %2$s</string>
     <!-- %1$s = month, %2$s = day number — reversed for Hindi. -->
     <string name="due_date">%2$s %1$s</string>
-    <string name="due_overdue_day">बकाया %1$s</string>
-    <string name="due_someday">कभी भी</string>
+    <string name="due_overdue_day">समय बीता %1$s</string>
+    <string name="due_someday">बिना तारीख</string>
     <string name="due_repeat_daily">रोज़ %1$s</string>
     <string name="due_repeat_weekly">%1$s %2$s</string>
     <string name="due_repeat_weekly_named">हर हफ्ते %1$s %2$s</string>
@@ -1783,7 +1783,7 @@
 
     <!-- Due rail (capture dock, R1). Labels must stay short - the row wraps at 320dp. -->
     <string name="due_rail_no_date">कब?</string>
-    <string name="due_preset_tonight">आज रात</string>
+    <string name="due_preset_tonight">आज शाम</string>
     <string name="due_preset_tomorrow">कल</string>
     <string name="due_preset_weekend">सप्ताहांत</string>
     <string name="due_preset_in_1_hour">1 घंटे में</string>
@@ -1795,7 +1795,7 @@
     <string name="due_planner_pick_date">तारीख चुनें</string>
     <string name="due_planner_time">समय</string>
     <string name="due_planner_repeat">दोहराएं</string>
-    <string name="due_rail_repeat_replaced">दोहराव हटा दिया गया — टास्क में या तो दोहराव होगा या एक तारीख</string>
+    <string name="due_rail_repeat_replaced">दोहराव हटा दिया गया: टास्क में या तो दोहराव होगा या एक तारीख</string>
     <string name="due_planner_repeat_off">बंद</string>
     <string name="due_planner_done">हो गया</string>
     <!-- Notifications-off banner + activation reminder sheet (2026-10-14) -->
@@ -1815,7 +1815,7 @@
     <string name="activation_sheet_cta">याद दिलाएं</string>
     <string name="activation_sheet_caption_permission">आगे सूचनाएं चालू करें, वरना रिमाइंडर नहीं आएगा।</string>
     <string name="activation_sheet_reminder_set">रिमाइंडर %1$s के लिए सेट है</string>
-    <string name="activation_sheet_title_task">इस काम के बारे में याद दिलाएं?</string>
+    <string name="activation_sheet_title_task">इस टास्क के बारे में याद दिलाएं?</string>
     <string name="activation_sheet_today_lower">आज, %1$s</string>
     <string name="activation_sheet_tomorrow_lower">कल, %1$s</string>
     <string name="activation_sheet_reminder_failed">रिमाइंडर सेट नहीं हो सका। सूची से सेट करें।</string>
@@ -1834,16 +1834,16 @@
     <!-- Voice call with Gisti (feature/voicecall) -->
     <string name="voice_call_pane_title">Gisti से कॉल</string>
     <string name="voice_call_status_connecting">कनेक्ट हो रहा है…</string>
-    <string name="voice_call_status_listening">सुन रही हूँ</string>
+    <string name="voice_call_status_listening">सुन रहा हूँ</string>
     <string name="voice_call_hint_listening_first">कोई टास्क जोड़ने या सूची बनाने को कहें</string>
-    <string name="voice_call_status_thinking">सोच रही हूँ…</string>
+    <string name="voice_call_status_thinking">सोच रहा हूँ…</string>
     <string name="voice_call_status_thinking_slow">बस एक पल…</string>
     <string name="voice_call_status_thinking_very_slow">इसमें सामान्य से ज़्यादा समय लग रहा है</string>
     <string name="voice_call_action_cancel_turn">रद्द करें</string>
-    <string name="voice_call_tool_creating_checklist">चेकलिस्ट बना रही हूँ…</string>
-    <string name="voice_call_tool_adding_tasks">टास्क जोड़ रही हूँ…</string>
-    <string name="voice_call_tool_searching">आपकी सूचियाँ देख रही हूँ…</string>
-    <string name="voice_call_status_speaking">Gisti बोल रही है</string>
+    <string name="voice_call_tool_creating_checklist">चेकलिस्ट बना रहा हूँ…</string>
+    <string name="voice_call_tool_adding_tasks">टास्क जोड़ रहा हूँ…</string>
+    <string name="voice_call_tool_searching">आपकी सूचियाँ देख रहा हूँ…</string>
+    <string name="voice_call_status_speaking">Gisti बोल रहा है</string>
     <string name="voice_call_hint_speaking_interrupt">बीच में रोकने के लिए टैप करें</string>
     <string name="voice_call_status_muted">माइक्रोफ़ोन बंद है</string>
     <string name="voice_call_hint_muted">बात करने के लिए इसे चालू करें</string>
@@ -1900,7 +1900,7 @@
     <string name="voice_call_err_no_voice_action">आवाज़ की सेटिंग</string>
     <string name="voice_call_err_offline_title">इंटरनेट कनेक्शन नहीं है</string>
     <string name="voice_call_err_offline_body">जवाब देने के लिए Gisti को इंटरनेट चाहिए।</string>
-    <string name="voice_call_err_server_title">Gisti अभी जवाब नहीं दे रही</string>
+    <string name="voice_call_err_server_title">Gisti अभी जवाब नहीं दे रहा</string>
     <string name="voice_call_err_server_body">एक मिनट बाद फिर कोशिश करें या चैट में लिखें।</string>
     <string name="voice_call_err_flag_off_title">कॉल अभी उपलब्ध नहीं हैं</string>
     <string name="voice_call_err_flag_off_body">बाद में कोशिश करें या चैट में Gisti को लिखें।</string>
@@ -1933,10 +1933,10 @@
     <string name="drawer_item_telegram">Telegram</string>
     <string name="telegram_title">Telegram</string>
     <string name="telegram_hero_title">आपकी चेकलिस्ट अब Telegram में</string>
-    <string name="telegram_hero_body">Gisti बॉट को कुछ भी भेजें और चेकलिस्ट पाएं — उसी अकाउंट पर जो ऐप में है।</string>
-    <string name="telegram_benefit_capture">नोट, फ़ोटो या वॉइस भेजें — चेकलिस्ट तैयार</string>
+    <string name="telegram_hero_body">Gisti बॉट को कुछ भी भेजें और उसी अकाउंट में चेकलिस्ट पाएं।</string>
+    <string name="telegram_benefit_capture">नोट, फ़ोटो या वॉइस भेजें और चेकलिस्ट पाएं</string>
     <string name="telegram_benefit_lists">चैट में ही अपनी लिस्ट खोलें और टिक करें</string>
-    <string name="telegram_benefit_sync">एक ही अकाउंट — सब कुछ ऐप के साथ सिंक</string>
+    <string name="telegram_benefit_sync">एक ही अकाउंट, सब कुछ ऐप के साथ सिंक</string>
     <string name="telegram_signin_title">Telegram जोड़ने के लिए साइन इन करें</string>
     <string name="telegram_signin_body">बॉट आपके Google अकाउंट से काम करता है, इसलिए आपकी चेकलिस्ट हर जगह एक जैसी रहती हैं।</string>
     <string name="telegram_signin_cta">साइन इन करें</string>
@@ -1979,26 +1979,26 @@
     <string name="telegram_promo_title">Telegram में रिमाइंडर और AI चैट</string>
     <string name="telegram_promo_cta_short">जोड़ें</string>
     <string name="telegram_promo_body">रिमाइंडर मैसेज में पाएं और किसी भी मैसेज को चेकलिस्ट बनाएं।</string>
-    <string name="telegram_promo_body_web">वेब ऐप में नोटिफ़िकेशन नहीं हैं — बॉट रिमाइंडर Telegram पर भेजेगा।</string>
+    <string name="telegram_promo_body_web">वेब ऐप में नोटिफ़िकेशन नहीं हैं, इसलिए बॉट रिमाइंडर Telegram पर भेजेगा।</string>
     <string name="telegram_promo_dismiss_cd">Telegram सुझाव छिपाएं</string>
     <string name="reminder_channel_title">सभी रिमाइंडर कहां आएं</string>
     <string name="reminder_channel_caption">हर रिमाइंडर के लिए, सिर्फ़ इसके लिए नहीं।</string>
     <string name="reminder_channel_save_failed_short">सेव नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="reminder_channel_connect_title">रिमाइंडर Telegram में पाएं</string>
-    <string name="reminder_channel_connect_body">Gisti बॉट जोड़ें — सभी रिमाइंडर के लिए</string>
+    <string name="reminder_channel_connect_body">सभी रिमाइंडर के लिए Gisti बॉट जोड़ें</string>
     <string name="reminder_channel_show_options">विकल्प दिखाएं</string>
     <string name="reminder_channel_hide_options">विकल्प छिपाएं</string>
     <string name="reminder_channel_expanded_sd">खुला है</string>
     <string name="reminder_channel_collapsed_sd">बंद है</string>
     <string name="telegram_reminders_disconnect_note">रिमाइंडर फिर से फ़ोन नोटिफ़िकेशन से आएंगे।</string>
-    <string name="telegram_reminders_benefit">रिमाइंडर मैसेज में आते हैं — चैट में ही टिक करें</string>
+    <string name="telegram_reminders_benefit">रिमाइंडर मैसेज में आते हैं, चैट में ही टिक करें</string>
     <string name="telegram_open_failed">इस डिवाइस पर Telegram नहीं खुल सका।</string>
     <string name="telegram_link_expired">यह लिंक एक्सपायर हो गया है। नया लिंक पाने के लिए बॉट को /start भेजें।</string>
     <string name="telegram_link_failed">Telegram नहीं जुड़ सका। बॉट से लिंक फिर से खोलें।</string>
-    <string name="analysis_notification_channel_results">AI परिणाम</string>
+    <string name="analysis_notification_channel_results">AI की सूचियाँ</string>
     <string name="analysis_notification_channel_results_desc">जब AI से बनी चेकलिस्ट तैयार हो</string>
-    <string name="analysis_notification_channel_progress">विश्लेषण जारी है</string>
-    <string name="analysis_notification_progress_title">आपकी सामग्री का विश्लेषण हो रहा है</string>
+    <string name="analysis_notification_channel_progress">सूची बन रही है</string>
+    <string name="analysis_notification_progress_title">आपकी सामग्री पढ़ी जा रही है</string>
     <string name="analysis_notification_checklist_ready_title">आपकी चेकलिस्ट तैयार है</string>
     <string name="analysis_notification_tap_to_open">खोलने के लिए टैप करें</string>
     <string name="analysis_notification_fill_ready_title">जवाब समीक्षा के लिए तैयार हैं</string>
@@ -2006,23 +2006,23 @@
     <string name="analysis_notification_failed_body">क्या हुआ, यह देखने के लिए टैप करें</string>
     <string name="analyze_failed_title">चेकलिस्ट नहीं बन सकी</string>
     <string name="analyze_error_nothing_found">चेकलिस्ट बनाने लायक कुछ नहीं मिला। साफ़ फ़ोटो या दूसरा टेक्स्ट आज़माएँ।</string>
-    <string name="analyze_error_input_too_large">यह फ़ाइल विश्लेषण के लिए बहुत बड़ी है। छोटी फ़ाइल या पेज की फ़ोटो आज़माएँ।</string>
+    <string name="analyze_error_input_too_large">यह फ़ाइल बहुत बड़ी है। छोटी फ़ाइल या पेज की फ़ोटो आज़माएँ।</string>
     <string name="analyze_error_input_unreadable">यह फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें।</string>
-    <string name="analyze_error_interrupted">विश्लेषण पूरा होने से पहले पेज रीलोड हो गया। फ़ाइल फिर से चुनें।</string>
+    <string name="analyze_error_interrupted">सूची तैयार होने से पहले पेज रीलोड हो गया। फ़ाइल फिर से चुनें।</string>
     <string name="analyze_error_server">हमारी तरफ़ कुछ गड़बड़ हुई। थोड़ी देर में फिर कोशिश करें।</string>
-    <string name="analyze_change_input">सामग्री बदलें</string>
+    <string name="analyze_change_input">कुछ और चुनें</string>
     <string name="analyze_try_again">फिर कोशिश करें</string>
     <string name="analyze_failed_get_pro">Pro लें</string>
-    <string name="analyze_too_many_jobs">आपके %1$d विश्लेषण पहले से चल रहे हैं। किसी एक के पूरा होने तक रुकें।</string>
+    <string name="analyze_too_many_jobs">%1$d सूचियाँ पहले से बन रही हैं। किसी एक के पूरा होने तक रुकें।</string>
     <string name="analyze_loading_slow">बड़ी फ़ाइलों में एक मिनट तक लग सकता है</string>
-    <string name="analyze_waiting_leave_hint">आप यहाँ से जा सकते हैं — तैयार होने पर हम बताएँगे</string>
+    <string name="analyze_waiting_leave_hint">आप यहाँ से जा सकते हैं, तैयार होने पर हम बताएँगे</string>
     <string name="analyze_continue_in_background">बैकग्राउंड में जारी रखें</string>
     <string name="analyze_waiting_network_title">कनेक्शन का इंतज़ार</string>
-    <string name="analyze_waiting_network_description">इंटरनेट लौटते ही विश्लेषण अपने आप शुरू होगा</string>
+    <string name="analyze_waiting_network_description">इंटरनेट लौटते ही अपने आप शुरू होगा</string>
     <string name="analyze_waiting_notify_rationale">नोटिफ़िकेशन की अनुमति दें — तैयार होने पर हम बताएँगे</string>
     <plurals name="analyze_jobs_in_progress">
-        <item quantity="one">%1$d विश्लेषण जारी है</item>
-        <item quantity="other">%1$d विश्लेषण जारी हैं</item>
+        <item quantity="one">%1$d सूची बन रही है</item>
+        <item quantity="other">%1$d सूचियाँ बन रही हैं</item>
     </plurals>
     <string name="analyze_ready_snackbar">“%1$s” तैयार है</string>
     <string name="analyze_ready_open">खोलें</string>
@@ -2035,7 +2035,7 @@
     <string name="analyze_ready_view">देखें</string>
     <string name="analyze_failed_snackbar">चेकलिस्ट नहीं बन सकी</string>
     <string name="analyze_details">विवरण</string>
-    <string name="analyze_interrupted_snackbar">पेज रीलोड होने से विश्लेषण रुक गया</string>
+    <string name="analyze_interrupted_snackbar">पेज रीलोड होने से सूची अधूरी रह गई</string>
     <string name="analyze_error_checklist_gone">यह चेकलिस्ट अब मौजूद नहीं है।</string>
     <string name="analyze_error_invalid_input">यह सामग्री इस्तेमाल नहीं हो सकी। दूसरा टेक्स्ट, लिंक या फ़ाइल आज़माएँ।</string>
     <string name="onboarding_try_ai_nothing_found">Gisti को सूची बनाने लायक कुछ नहीं मिला। इसे अलग तरह से लिखकर देखें।</string>
@@ -2043,13 +2043,13 @@
     <!-- Home Deck (DESIGN_SPEC home-desk-2026-11-27 §8) -->
     <string name="desk_header_date">%1$s, %2$s</string>
     <plurals name="desk_headline_left">
-        <item quantity="one">आज %1$d काम बाकी</item>
-        <item quantity="other">आज %1$d काम बाकी</item>
+        <item quantity="one">आज %1$d टास्क बाकी</item>
+        <item quantity="other">आज %1$d टास्क बाकी</item>
     </plurals>
-    <string name="desk_headline_all_done">आज के सब काम पूरे</string>
+    <string name="desk_headline_all_done">आज के सब टास्क पूरे</string>
     <plurals name="desk_headline_tomorrow">
-        <item quantity="one">कल %1$d काम</item>
-        <item quantity="other">कल %1$d काम</item>
+        <item quantity="one">कल %1$d टास्क</item>
+        <item quantity="other">कल %1$d टास्क</item>
     </plurals>
     <string name="desk_headline_nothing">कुछ तय नहीं है</string>
     <string name="desk_view_toggle_a11y">व्यू</string>
@@ -2102,7 +2102,7 @@
     <string name="desk_checklist_more">%1$d और</string>
     <string name="desk_today_more_compact">%1$d और</string>
     <string name="desk_tile_week">आने वाला हफ़्ता</string>
-    <string name="desk_week_add">काम जोड़ें</string>
+    <string name="desk_week_add">टास्क जोड़ें</string>
     <!-- R5 tile action slots and ladder rows -->
     <string name="desk_action_add">जोड़ें</string>
     <string name="desk_action_new">नया</string>
@@ -2112,8 +2112,8 @@
     <string name="desk_left">%1$d बाकी</string>
     <string name="desk_week_open_day_a11y">%1$s %2$d खोलें</string>
     <plurals name="desk_week_items_a11y">
-        <item quantity="one">%1$d आइटम</item>
-        <item quantity="other">%1$d आइटम</item>
+        <item quantity="one">%1$d टास्क</item>
+        <item quantity="other">%1$d टास्क</item>
     </plurals>
     <string name="desk_capture_title">नई चेकलिस्ट इससे</string>
     <string name="desk_capture_photo">फ़ोटो</string>
@@ -2144,7 +2144,7 @@
     <string name="desk_menu_voice">आवाज़ से बदलें</string>
     <string name="desk_menu_edit">होम बदलें</string>
     <string name="desk_menu_remove">होम से हटाएँ</string>
-    <string name="desk_menu_brief_off">सुबह का सार बंद करें</string>
+    <string name="desk_menu_brief_off">सुबह का क्रम बंद करें</string>
     <string name="desk_size_small">छोटा</string>
     <string name="desk_size_square">चौकोर</string>
     <string name="desk_size_wide">चौड़ा</string>
@@ -2159,7 +2159,7 @@
     <string name="desk_edit_title">होम बदलें</string>
     <string name="desk_edit_sub">खिसकाने के लिए खींचें · आकार के लिए कोना खींचें</string>
     <string name="desk_edit_done">हो गया</string>
-    <string name="desk_edit_section_brief">सुबह का सार</string>
+    <string name="desk_edit_section_brief">सुबह का क्रम</string>
     <string name="desk_edit_section_widgets">आपके विजेट</string>
     <string name="desk_edit_brief_sub">हर सुबह अपने आप सजता है</string>
     <string name="desk_edit_fixed">तय</string>
@@ -2175,7 +2175,7 @@
     <string name="desk_a11y_resize_to">आकार: %1$s</string>
     <string name="desk_gallery_title">विजेट जोड़ें</string>
     <string name="desk_gallery_desc_today">आपका दिन समय के क्रम में। यहीं टिक करें।</string>
-    <string name="desk_gallery_desc_next_reminder">समय वाला अगला काम, "हो गया" बटन के साथ।</string>
+    <string name="desk_gallery_desc_next_reminder">समय वाला अगला टास्क, "हो गया" बटन के साथ।</string>
     <string name="desk_gallery_desc_checklist">एक सूची, यहीं टिक करें।</string>
     <string name="desk_gallery_desc_progress">एक सूची में कितना हुआ।</string>
     <string name="desk_gallery_desc_week">अगले सात दिन एक नज़र में।</string>
@@ -2244,9 +2244,9 @@
     <string name="onb_starter_fitness">घर पर वर्कआउट</string>
     <string name="onb_starter_travel">वीकेंड ट्रिप</string>
     <string name="onb_starter_routines">सुबह की दिनचर्या</string>
-    <string name="onb_q2_title">एक काम</string>
+    <string name="onb_q2_title">एक टास्क</string>
     <string name="onb_q2_body">यह होम पर दिखेगा। रिमाइंडर आपकी मर्ज़ी।</string>
-    <string name="onb_q2_field">काम</string>
+    <string name="onb_q2_field">टास्क</string>
     <string name="onb_q2_verb_call">कॉल करें…</string>
     <string name="onb_q2_verb_buy">खरीदें…</string>
     <string name="onb_q2_verb_pay">भुगतान करें…</string>
@@ -2260,7 +2260,7 @@
     <string name="onb_q2_preview">होम पर</string>
     <string name="onb_q2_cta">जोड़ें और याद दिलाएँ</string>
     <string name="onb_q2_cta_no_reminder">जोड़ें</string>
-    <string name="onb_q2_empty_error">एक काम लिखें, या "छोड़ें" पर टैप करें।</string>
+    <string name="onb_q2_empty_error">एक टास्क लिखें, या "छोड़ें" पर टैप करें।</string>
     <string name="desk_tag_new">नया</string>
     <string name="desk_tag_smaller">छोटा</string>
     <string name="desk_tag_bigger">बड़ा</string>
@@ -2298,8 +2298,8 @@
     <string name="desk_tile_gone_pick">कोई और चुनें।</string>
     <string name="desk_gallery_sub">ये नमूने हैं। इनमें आपकी सूचियाँ दिखेंगी।</string>
     <plurals name="desk_things">
-        <item quantity="one">%1$d काम</item>
-        <item quantity="other">%1$d काम</item>
+        <item quantity="one">%1$d टास्क</item>
+        <item quantity="other">%1$d टास्क</item>
     </plurals>
     <plurals name="desk_week_count">
         <item quantity="one">इस हफ़्ते %1$d</item>
@@ -2404,8 +2404,8 @@
     <string name="desk_ai_finish">अपना ड्राफ़्ट पूरा करें</string>
     <string name="desk_ai_finish_line">आपका विजेट होम पर इंतज़ार कर रहा है</string>
     <string name="desk_ai_keep_question">यह विजेट रखें?</string>
-    <string name="desk_ai_source_list">«%1$s» सूची से</string>
-    <string name="desk_ai_source_new">«%1$s» सूची बना दूँगा</string>
+    <string name="desk_ai_source_list">“%1$s” सूची से</string>
+    <string name="desk_ai_source_new">“%1$s” सूची बना दूँगा</string>
     <string name="desk_ai_source_all">आपकी सभी सूचियों से</string>
     <string name="desk_ai_keep">रखें</string>
     <string name="desk_ai_change">बदलें</string>
@@ -2473,14 +2473,14 @@
         <item quantity="one">आज %1$d टास्क पूरा हुआ</item>
         <item quantity="other">आज %1$d टास्क पूरे हुए</item>
     </plurals>
-    <string name="next_task_done">पूरा हुआ</string>
-    <string name="next_task_later">1 घंटे बाद</string>
+    <string name="next_task_done">हो गया</string>
+    <string name="next_task_later">1 घंटे में</string>
     <string name="next_task_in_minutes">%1$d मिनट में</string>
     <string name="next_task_time_in_minutes">%1$s, %2$d मिनट में</string>
     <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
     <string name="next_task_moved">%1$s पर ले जाया गया</string>
     <string name="empty_first_row">क्या नहीं भूलना है?</string>
-    <string name="empty_first_item">पहला आइटम जोड़ें</string>
+    <string name="empty_first_item">पहला टास्क जोड़ें</string>
     <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
     <string name="empty_try_1">शाम को माँ को कॉल करना</string>
     <string name="empty_try_2">दूध और अंडे खरीदना</string>
@@ -2617,10 +2617,10 @@
     <string name="carry_over_hide">कल तक छिपाएँ</string>
     <string name="carry_over_today">आज</string>
     <string name="carry_over_tomorrow">कल</string>
-    <string name="carry_over_someday">कभी</string>
+    <string name="carry_over_someday">बिना तारीख</string>
     <string name="carry_over_moved_today">आज पर ले जाया गया</string>
     <string name="carry_over_moved_tomorrow">कल पर ले जाया गया</string>
-    <string name="carry_over_moved_someday">कभी में ले जाया गया</string>
+    <string name="carry_over_moved_someday">तारीख हटा दी गई</string>
     <string name="carry_over_failed">ले जाया नहीं जा सका। फिर कोशिश करें।</string>
     <string name="remind_ask_today">%1$s बजे याद दिलाएँ?</string>
     <string name="remind_ask_tomorrow">कल %1$s बजे याद दिलाएँ?</string>
@@ -2628,7 +2628,7 @@
     <string name="remind_ask_body">सिर्फ़ एक सूचना, और कुछ नहीं।</string>
     <string name="remind_ask_yes">हाँ, याद दिलाएँ</string>
     <string name="remind_ask_not_now">अभी नहीं</string>
-    <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के काम फ़ोन की स्क्रीन पर रखें।</string>
+    <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के टास्क फ़ोन की स्क्रीन पर रखें।</string>
     <string name="remind_denied_add_widget">विजेट जोड़ें</string>
 
     <!-- refresh2: project -->
@@ -2654,8 +2654,8 @@
     <string name="calendar_day_empty">कुछ भी तय नहीं</string>
     <string name="calendar_add_for_day">इस दिन के लिए जोड़ें</string>
     <string name="calendar_added_to">%1$s में जोड़ा गया</string>
-    <string name="evening_title">बचे काम आगे बढ़ाएं</string>
-    <string name="evening_someday">कभी</string>
+    <string name="evening_title">बचे टास्क आगे बढ़ाएं</string>
+    <string name="evening_someday">बिना तारीख</string>
     <string name="evening_drop">हटाएं</string>
     <string name="evening_done">आज के लिए बस</string>
     <string name="evening_close">बंद करें</string>
@@ -2670,16 +2670,16 @@
     <string name="night_summary_hint">सिर्फ़ एक सूचना</string>
     <string name="night_summary_failed">सहेजा नहीं जा सका. फिर कोशिश करें.</string>
     <plurals name="calendar_day_tasks">
-        <item quantity="one">%1$d काम</item>
-        <item quantity="other">%1$d काम</item>
+        <item quantity="one">%1$d टास्क</item>
+        <item quantity="other">%1$d टास्क</item>
     </plurals>
     <plurals name="evening_left">
-        <item quantity="one">%1$d काम बाकी</item>
-        <item quantity="other">%1$d काम बाकी</item>
+        <item quantity="one">%1$d टास्क बाकी</item>
+        <item quantity="other">%1$d टास्क बाकी</item>
     </plurals>
     <plurals name="night_done_today">
-        <item quantity="one">आज %1$d काम पूरा.</item>
-        <item quantity="other">आज %1$d काम पूरे.</item>
+        <item quantity="one">आज %1$d टास्क पूरा.</item>
+        <item quantity="other">आज %1$d टास्क पूरे.</item>
     </plurals>
     <!-- refresh2: chat -->
     <string name="chat_start_next">अगला: %1$s, %2$s</string>
@@ -2693,8 +2693,8 @@
     <string name="chat_record_cancel">रिकॉर्डिंग रद्द करें</string>
     <string name="chat_record_finish">रिकॉर्डिंग पूरी करें</string>
     <string name="chat_stop">रोकें</string>
-    <string name="chat_save_as_task">काम के रूप में सहेजें</string>
-    <string name="chat_tasks_always_free">काम जोड़ना हमेशा मुफ़्त है।</string>
+    <string name="chat_save_as_task">टास्क के रूप में सहेजें</string>
+    <string name="chat_tasks_always_free">टास्क जोड़ना हमेशा मुफ़्त है।</string>
     <string name="chat_task_no_date">कोई तारीख नहीं</string>
     <!-- refresh2: overview -->
     <string name="overview_sync_ok">Google से सिंक है</string>
@@ -2720,7 +2720,7 @@
     <string name="morning_summary_hint">दिन के टास्क की एक सूचना। कुछ न हो तो सूचना नहीं।</string>
     <string name="morning_summary_off">बंद</string>
     <string name="morning_summary_other">अन्य</string>
-    <string name="add_widget_title">ऐप खोले बिना आज के काम</string>
+    <string name="add_widget_title">ऐप खोले बिना आज के टास्क</string>
     <string name="add_widget_button">फ़ोन स्क्रीन पर जोड़ें</string>
     <string name="add_widget_preview">Today विजेट की झलक</string>
 
@@ -2754,8 +2754,8 @@
     <string name="plate_add_short">जोड़ें</string>
     <!-- lighter screens: the strip above the list, the empty page, done tasks -->
     <plurals name="carry_over_strip">
-        <item quantity="one">कल का %1$d काम</item>
-        <item quantity="other">कल के %1$d काम</item>
+        <item quantity="one">कल का %1$d टास्क</item>
+        <item quantity="other">कल के %1$d टास्क</item>
     </plurals>
     <string name="carry_over_strip_action">आज करें</string>
     <string name="remind_ask_strip_action">याद दिलाएँ</string>
@@ -2765,4 +2765,14 @@
     <string name="empty_have_link_row">सूची पहले से फ़ोटो या फ़ाइल में है</string>
     <string name="home_hint_cloud">नीचे वाला बादल चैट खोलता है। बोलने के लिए उसे दबाकर रखें।</string>
     <string name="home_hint_cloud_action">चैट खोलें</string>
+    <string name="detail_progress_content_description">प्रगति: %2$d में से %1$d पूरे</string>
+    <string name="detail_empty_title">अभी कोई टास्क नहीं</string>
+    <string name="detail_empty_description">नीचे पहला टास्क जोड़ें या Gisti से पूरी सूची बनवाएँ।</string>
+    <string name="detail_add_task_fab">टास्क जोड़ें</string>
+    <string name="due_chip_a11y">रिमाइंडर: %1$s। बदलने के लिए टैप करें।</string>
+    <string name="due_chip_clear_a11y">रिमाइंडर हटाएं</string>
+    <string name="source_a11y_ai">Gisti ने बनाया</string>
+    <string name="source_a11y_email">ईमेल से</string>
+    <string name="source_a11y_webhook">दूसरे ऐप से</string>
+    <string name="source_a11y_messenger">मैसेंजर से</string>
 </resources>

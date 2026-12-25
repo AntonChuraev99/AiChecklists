@@ -11,8 +11,8 @@
     <string name="selected">Selected:</string>
     <string name="select">Select</string>
     <string name="delete">Delete</string>
-    <string name="add_item">Add item</string>
-    <string name="add_item_placeholder">Add new item...</string>
+    <string name="add_item">Add</string>
+    <string name="add_item_placeholder">Add a task...</string>
 
     <!-- Onboarding -->
     <string name="onboarding_skip">Skip</string>
@@ -32,8 +32,8 @@
 
 
 
-    <string name="onboarding_discover_widget_sheet_title">Add Widget to Home Screen</string>
-    <string name="onboarding_discover_widget_step1">Long press on your home screen</string>
+    <string name="onboarding_discover_widget_sheet_title">Add widget to home screen</string>
+    <string name="onboarding_discover_widget_step1">Touch and hold your home screen</string>
     <string name="onboarding_discover_widget_step2">Tap "Widgets" and find Gisti</string>
     <string name="onboarding_discover_widget_step3">Drag the widget to your home screen</string>
     <string name="onboarding_discover_widget_done">Got it</string>
@@ -43,21 +43,21 @@
     <string name="recurring_nudge_title">Repeat this list weekly?</string>
     <string name="recurring_nudge_subtitle">Make it a routine and we'll bring it back each week.</string>
     <string name="recurring_nudge_accept">Repeat weekly</string>
-    <string name="recurring_nudge_dismiss">Dismiss</string>
+    <string name="recurring_nudge_dismiss">Hide</string>
     <string name="recurring_nudge_set_confirmation">Weekly repeat set</string>
 
     <!-- Retention: home-screen widget promo sheet (after the user's 2nd checklist) -->
     <string name="widget_promo_title">Add the Gisti widget</string>
-    <string name="widget_promo_description">Keep a checklist one tap away, right on your home screen.</string>
+    <string name="widget_promo_description">Your checklist, right on your home screen.</string>
     <string name="widget_promo_feature1">See your list without opening the app</string>
-    <string name="widget_promo_feature2">Check items off from the home screen</string>
-    <string name="widget_promo_feature3">A daily nudge to keep the streak going</string>
+    <string name="widget_promo_feature2">Tick items off without opening the app</string>
+    <string name="widget_promo_feature3">The list updates by itself</string>
     <string name="widget_promo_add">Add widget</string>
     <string name="widget_promo_skip">Not now</string>
 
     <!-- AI Welcome onboarding (Toki style) — Android-only variant -->
     <string name="onboarding_welcome_create_error">Couldn't create your list. Try again.</string>
-    <string name="onboarding_welcome_default_checklist_name">My Checklist</string>
+    <string name="onboarding_welcome_default_checklist_name">My checklist</string>
     <string name="onboarding_welcome_generating">Creating your checklist…</string>
     <!-- Step 1: Welcome -->
     <!-- Step 2: Capture -->
@@ -68,9 +68,9 @@
     <string name="onboarding_welcome_chip_workout">Workout plan</string>
     <string name="onboarding_welcome_chip_todo">To-do list</string>
     <string name="onboarding_welcome_checklist_groceries">Groceries</string>
-    <string name="onboarding_welcome_checklist_trip">Trip Packing</string>
-    <string name="onboarding_welcome_checklist_workout">Workout Plan</string>
-    <string name="onboarding_welcome_checklist_todo">To-Do List</string>
+    <string name="onboarding_welcome_checklist_trip">Trip packing</string>
+    <string name="onboarding_welcome_checklist_workout">Workout plan</string>
+    <string name="onboarding_welcome_checklist_todo">To-do list</string>
     <!-- Step 4 starter items: pre-filled checklist contents per chip (no AI). -->
     <string name="onboarding_welcome_items_trip_1">Passport &amp; tickets</string>
     <string name="onboarding_welcome_items_trip_2">Phone &amp; charger</string>
@@ -96,9 +96,9 @@
     <string name="onboarding_welcome_items_todo_5">Review tomorrow</string>
     <!-- Default starter items (empty input, no chip): getting-started tips. -->
     <string name="onboarding_welcome_default_item_1">Tap + to add your own item</string>
-    <string name="onboarding_welcome_default_item_2">Tap the checkbox to check things off</string>
+    <string name="onboarding_welcome_default_item_2">Tap the circle to tick things off</string>
     <string name="onboarding_welcome_default_item_3">Set a reminder so you don't forget</string>
-    <string name="onboarding_welcome_default_item_4">Try AI to fill a list for you</string>
+    <string name="onboarding_welcome_default_item_4">Ask AI to make a list for you</string>
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">Step %1$d of %2$d</string>
@@ -108,7 +108,7 @@
     <string name="onboarding_showcase_write_title">Write a goal</string>
     <string name="onboarding_showcase_write_caption">Get a step-by-step list</string>
     <string name="onboarding_showcase_attach_title">Photo or file</string>
-    <string name="onboarding_showcase_attach_caption">Snap, PDF, link or voice — into a list</string>
+    <string name="onboarding_showcase_attach_caption">Snap, PDF, link or voice into a list</string>
     <string name="onboarding_showcase_talk_title">Talk it through</string>
     <string name="onboarding_showcase_talk_caption_call">Chat or call Gisti about your plans</string>
     <string name="onboarding_showcase_talk_caption_chat">Chat with Gisti about your plans</string>
@@ -123,7 +123,7 @@
     <string name="onboarding_sample_body">Watch Gisti turn this note into a list.</string>
     <string name="onboarding_sample_cta">Try with this note</string>
     <string name="onboarding_sample_badge">Sample</string>
-    <string name="onboarding_sample_image_a11y">Sample photo: a handwritten note with six to-dos</string>
+    <string name="onboarding_sample_image_a11y">Sample photo: a handwritten note with six tasks</string>
     <string name="onboarding_sample_note_title">this week!!</string>
     <string name="onboarding_sample_note_1">call mom re: Sunday</string>
     <string name="onboarding_sample_note_2">milk, eggs, bread</string>
@@ -143,7 +143,7 @@
     <string name="onboarding_sample_item_5">Return the library books</string>
     <string name="onboarding_sample_item_6">Yoga class on Thursday</string>
     <string name="onboarding_try_type_placeholder">e.g. Pack for a beach trip</string>
-    <string name="onboarding_try_type_empty_hint">Type a goal first — or pick an idea below</string>
+    <string name="onboarding_try_type_empty_hint">Type a goal first, or pick an idea below</string>
     <string name="onboarding_try_talk_title">Talk it through with Gisti</string>
     <string name="onboarding_try_ai_error">Gisti can't reach the AI right now. Try the sample or save your text as a list.</string>
     <string name="onboarding_try_ai_error_sample">Try the sample</string>
@@ -168,7 +168,7 @@
     <string name="onboarding_source_pdf_caption">Tickets, plans, docs</string>
     <string name="onboarding_source_link_caption">Recipe or article</string>
     <string name="onboarding_source_voice_caption">Just say it</string>
-    <string name="onboarding_talk_greeting">Hi! Tell me what's on your plate — I'll turn it into tasks.</string>
+    <string name="onboarding_talk_greeting">Hi. Tell me what's on your plate and I'll turn it into tasks.</string>
     <string name="onboarding_talk_greeting_hint_call">Type, hold the mic for a voice message, or call me.</string>
     <string name="onboarding_talk_greeting_hint_chat">Type or hold the mic for a voice message.</string>
     <string name="onboarding_talk_starters_title">Try asking</string>
@@ -179,13 +179,13 @@
 
     <!-- Navigation Drawer -->
     <string name="drawer_section_navigate">Navigate</string>
-    <string name="drawer_section_help">Help &amp; Feedback</string>
+    <string name="drawer_section_help">Help and feedback</string>
     <string name="drawer_section_about">About</string>
     <string name="drawer_tagline">AI Checklists</string>
     <string name="drawer_version_label">Version %1$s</string>
     <string name="drawer_logo_content_description">Gisti logo</string>
     <string name="drawer_item_home">Home</string>
-    <string name="drawer_item_mcp">Gisti MCP</string>
+    <string name="drawer_item_mcp">Claude and other apps</string>
     <!-- Drawer cross-promo store badge -->
     <string name="drawer_promo_web_top">ALSO ON THE WEB</string>
     <string name="drawer_promo_web_bottom">Open gisti-ai.com</string>
@@ -198,8 +198,8 @@
     <string name="main_empty_cta">Create checklist</string>
     <string name="main_error_title">Couldn't load your checklists</string>
     <string name="main_error_description">Something went wrong. Your checklists are safe — try again.</string>
-    <string name="main_error_retry">Try Again</string>
-    <string name="main_create_checklist">Create Checklist</string>
+    <string name="main_error_retry">Try again</string>
+    <string name="main_create_checklist">Create checklist</string>
     <string name="main_create_checklist_locked">Become Premium to Unlock More</string>
     <string name="main_create_checklist_action">New checklist</string>
     <string name="main_ai_analysis">AI Analysis</string>
@@ -222,7 +222,7 @@
     <!-- Activation hero (new-user first run; unconditional since 2026-10-14) -->
     <string name="activation_hero_title">What can I help you organize?</string>
     <string name="activation_hero_subtitle">Describe anything and I'll build a checklist for you. Or start from one of these:</string>
-    <string name="activation_hero_input_placeholder">Describe anything — I'll build a checklist</string>
+    <string name="activation_hero_input_placeholder">Describe anything, I'll build a checklist</string>
     <string name="activation_hero_send">Build my checklist</string>
     <string name="activation_chip_trip">Trip packing</string>
     <string name="activation_chip_groceries">Groceries</string>
@@ -252,8 +252,8 @@
     <string name="main_free_lists_used">%1$d of %2$d free lists used</string>
     <string name="main_menu">Menu</string>
     <string name="main_menu_support">Support</string>
-    <string name="main_menu_rate_app">Rate App</string>
-    <string name="main_menu_leave_feedback">Leave Feedback</string>
+    <string name="main_menu_rate_app">Rate app</string>
+    <string name="main_menu_leave_feedback">Leave feedback</string>
 
     <!-- Update Feed Screen -->
     <string name="update_feed_title">Updates</string>
@@ -265,14 +265,14 @@
     <string name="update_feed_version_header">Version %1$s</string>
 
     <!-- Create Screen -->
-    <string name="create_title">New Checklist</string>
-    <string name="create_name_section">Checklist Name</string>
-    <string name="create_name_placeholder">e.g., Project Tasks</string>
-    <string name="create_items_section">Items</string>
+    <string name="create_title">New checklist</string>
+    <string name="create_name_section">Checklist name</string>
+    <string name="create_name_placeholder">For example, project tasks</string>
+    <string name="create_items_section">Tasks</string>
     <string name="create_add_item">Add Item</string>
     <string name="create_add_item_dialog_title">Add Item</string>
     <string name="create_item_name_label">Item text</string>
-    <string name="create_edit_item">Edit item</string>
+    <string name="create_edit_item">Edit task</string>
     <string name="create_confirm_item_edit">Save item edit</string>
     <string name="create_choose_template">Choose from template</string>
 
@@ -282,7 +282,7 @@
     <string name="templates_no_results">No templates found</string>
     <string name="templates_no_results_description">Try a different search term</string>
     <string name="templates_empty_title">No templates available</string>
-    <string name="templates_empty_description">Check back later for pre-made checklists.</string>
+    <string name="templates_empty_description">Ready-made checklists will show up here later.</string>
     <string name="templates_item_count">%1$d items</string>
     <string name="templates_preview_items">This template includes %1$d items:</string>
     <string name="templates_and_more">... and %1$d more items</string>
@@ -294,20 +294,20 @@
     <!-- Template Preview Screen -->
     <string name="template_preview_title">Preview</string>
     <string name="template_preview_items_count">%1$d items</string>
-    <string name="template_preview_create_button">Create Checklist (%1$d items)</string>
+    <string name="template_preview_create_button">Create checklist (%1$d items)</string>
     <string name="template_preview_creating">Creating...</string>
     <string name="template_preview_remove_item">Remove item</string>
     <string name="template_preview_add_item">Add item</string>
     <string name="template_preview_add_item_hint">Add new item...</string>
 
     <!-- Analyze Result Preview Screen -->
-    <string name="analyze_preview_title">AI Result</string>
+    <string name="analyze_preview_title">Your list</string>
     <string name="analyze_preview_fill_title">AI Fill Result</string>
     <string name="analyze_preview_for_checklist">For checklist: %1$s</string>
     <string name="analyze_preview_name_label">Checklist name</string>
     <string name="analyze_preview_fill_name_label">Fill name</string>
     <string name="analyze_preview_items_count">%1$d items</string>
-    <string name="analyze_preview_create_button">Create Checklist (%1$d items)</string>
+    <string name="analyze_preview_create_button">Create checklist (%1$d items)</string>
     <string name="analyze_preview_create_fill_button">Create Fill (%1$d items)</string>
     <string name="analyze_preview_creating">Creating...</string>
     <string name="analyze_preview_remove_item">Remove item</string>
@@ -316,17 +316,17 @@
     <string name="analyze_preview_folder_hint">AI organized this into folders. You can rename and rearrange after creating.</string>
     <string name="analyze_preview_use_folders_label">Use folders</string>
     <string name="analyze_preview_use_folders_helper">Group items into the folders AI suggested. Off keeps a simple flat list.</string>
-    <string name="analyze_preview_soft_cap_hint">Shorter lists get finished more often — we kept the top 10. Add more below if you need.</string>
+    <string name="analyze_preview_soft_cap_hint">Short lists get finished more often, so here are the first 10. Add more below.</string>
     <string name="analyze_preview_show_more">Show %1$d more</string>
     <string name="analyze_preview_show_less">Show less</string>
     <string name="analyze_preview_add_all">Add all</string>
     <string name="analyze_preview_add_overflow_item">Add item</string>
 
     <!-- Analyze Screen -->
-    <string name="analyze_title">AI Analysis</string>
-    <string name="analyze_button">Analyze</string>
-    <string name="analyze_loading">Analyzing your content</string>
-    <string name="analyze_loading_description">AI is extracting checklist items...</string>
+    <string name="analyze_title">Make a list</string>
+    <string name="analyze_button">Make a list</string>
+    <string name="analyze_loading">Reading what you added</string>
+    <string name="analyze_loading_description">Picking out the items...</string>
     <!-- The six materials the Analyze picker offers. All SHORT, and that is a LAYOUT requirement
          rather than a copy preference: the pills are equal-width, so the widest label alone decides
          how many fit abreast, and the measure-phase fit check drops the whole grid a rung when one
@@ -351,27 +351,27 @@
     <!-- Names the action, and only while nothing is picked yet. It replaced a question that wrapped
          to two lines on a 320dp window and repeated the top bar's own title. -->
     <string name="analyze_select_source_short">Choose a source</string>
-    <string name="analyze_url_label">URL</string>
+    <string name="analyze_url_label">Link</string>
     <string name="analyze_url_placeholder">https://example.com/article</string>
-    <string name="analyze_text_placeholder">Paste meeting notes, articles, instructions — anything you want to turn into a checklist...</string>
+    <string name="analyze_text_placeholder">Paste notes, an article or a recipe...</string>
     <string name="analyze_text_label">Your text</string>
-    <string name="analyze_select_photo">Choose Photo</string>
+    <string name="analyze_select_photo">Choose photo</string>
     <string name="analyze_select_pdf">Choose PDF</string>
-    <string name="analyze_select_file">Choose File</string>
+    <string name="analyze_select_file">Choose file</string>
     <string name="analyze_result_title">Here's your checklist!</string>
     <string name="analyze_items_found">Items extracted:</string>
     <string name="analyze_and_more">... and %1$d more</string>
     <string name="analyze_checklist_name_label">Checklist name</string>
     <string name="analyze_checklist_name_placeholder">My Checklist</string>
     <string name="analyze_create_checklist">Create Checklist</string>
-    <string name="analyze_error_no_input">Select a source to analyze</string>
-    <string name="analyze_error_empty_url">Enter a URL to analyze</string>
-    <string name="analyze_error_invalid_url">Enter a valid URL</string>
-    <string name="analyze_error_empty_text">Enter some text to analyze</string>
-    <string name="analyze_error_no_file">Select a file to analyze</string>
+    <string name="analyze_error_no_input">Choose what to make a list from</string>
+    <string name="analyze_error_empty_url">Paste a link first</string>
+    <string name="analyze_error_invalid_url">Check the link</string>
+    <string name="analyze_error_empty_text">Type or paste some text first</string>
+    <string name="analyze_error_no_file">Choose a file first</string>
     <string name="analyze_error_empty_name">Give your checklist a name</string>
-    <string name="analyze_cost_info">This action costs %1$d credits</string>
-    <string name="analyze_not_enough_credits">Not enough credits. Get more to continue.</string>
+    <string name="analyze_cost_info">Costs %1$d credits</string>
+    <string name="analyze_not_enough_credits">Not enough credits for a new list.</string>
 
     <!-- Voice recording -->
     <string name="analyze_voice_tap_to_record">Tap to record</string>
@@ -381,16 +381,16 @@
     <string name="analyze_voice_play">Play recording</string>
     <string name="analyze_voice_delete">Delete recording</string>
     <string name="analyze_voice_permission_required">Microphone permission is required</string>
-    <string name="analyze_voice_permission_denied">Microphone access was denied. Please grant permission to record voice.</string>
-    <string name="analyze_voice_permission_denied_settings">Microphone access is disabled. Please enable it in Settings to record voice.</string>
+    <string name="analyze_voice_permission_denied">Allow the microphone to record your voice.</string>
+    <string name="analyze_voice_permission_denied_settings">The microphone is off. Turn it on in Settings.</string>
     <string name="analyze_voice_permission_denied_site_settings">Allow microphone access in the site settings (the lock icon in the address bar), then try again.</string>
     <string name="analyze_voice_try_again">Try again</string>
     <string name="analyze_voice_permission_granted">Microphone is on. Tap record to start.</string>
     <string name="analyze_voice_too_short">Recording too short. Try again.</string>
     <string name="analyze_voice_recording_failed">Couldn't record audio. Try again.</string>
     <string name="analyze_voice_playback_failed">Couldn't play the recording. Try again.</string>
-    <string name="analyze_voice_open_settings">Open Settings</string>
-    <string name="analyze_error_no_recording">Record a voice message to analyze</string>
+    <string name="analyze_voice_open_settings">Open settings</string>
+    <string name="analyze_error_no_recording">Record something first</string>
 
     <!-- Fill target selector -->
     <string name="fill_target_title">Where to fill?</string>
@@ -414,14 +414,14 @@
 
     <!-- Checklist Detail Screen -->
     <string name="checklist_not_found">Checklist not found</string>
-    <string name="checklist_not_found_description">This checklist couldn't be opened — it may be incomplete or corrupted. You can delete it to remove it from your list.</string>
+    <string name="checklist_not_found_description">This checklist didn't open. It may be damaged. You can delete it.</string>
     <string name="checklist_not_found_delete_message">Delete this checklist? This can't be undone.</string>
-    <string name="checklist_edit_title">Edit Checklist</string>
+    <string name="checklist_edit_title">Edit checklist</string>
     <string name="checklist_edit">Edit</string>
     <string name="checklist_progress">Progress</string>
     <string name="checklist_no_items">No items in this checklist.\nTap + to add items.</string>
-    <string name="checklist_delete_title">Delete Checklist?</string>
-    <string name="checklist_delete_message">Are you sure you want to delete "%1$s"? This action cannot be undone.</string>
+    <string name="checklist_delete_title">Delete checklist?</string>
+    <string name="checklist_delete_message">Delete "%1$s"? This can't be undone.</string>
     <string name="checklist_template_items">Template items: %1$d</string>
     <string name="checklist_fills_section">Fills</string>
     <string name="checklist_no_fills">No fills yet.\nCreate a new fill to start checking items.</string>
@@ -442,23 +442,23 @@
     <string name="fills_default_name">Main</string>
     <string name="checklist_add_fill_dialog_title">New Fill</string>
     <string name="checklist_fill_name_label">Fill name</string>
-    <string name="checklist_fill_name_placeholder">e.g., Apartment on Main St</string>
+    <string name="checklist_fill_name_placeholder">For example, Apartment on Main St</string>
     <string name="reorder">Reorder</string>
     <string name="done">Done</string>
-    <string name="delete_item">Delete item</string>
+    <string name="delete_item">Delete task</string>
     <string name="undo">Undo</string>
     <string name="more_options">More options</string>
     <string name="separate_completed">Separate completed</string>
-    <string name="auto_delete_completed">Delete items after completion</string>
-    <string name="delete_completed_items">Delete completed items</string>
+    <string name="auto_delete_completed">Delete once completed</string>
+    <string name="delete_completed_items">Delete completed</string>
     <string name="completed_count">Completed (%1$d)</string>
     <string name="delete_checklist">Delete checklist</string>
     <string name="collapse">Collapse</string>
     <string name="expand">Expand</string>
 
     <!-- Folders (nested checklists) -->
-    <string name="folder_default_name">New Folder</string>
-    <string name="folder_create">New Folder</string>
+    <string name="folder_default_name">New folder</string>
+    <string name="folder_create">New folder</string>
     <string name="folder_open">Open folder</string>
     <string name="folder_progress">%1$d/%2$d</string>
     <!-- Folder actions (Phase 4) -->
@@ -475,8 +475,8 @@
     <string name="folder_delete">Delete folder</string>
     <string name="folder_delete_title">Delete folder?</string>
     <string name="folder_delete_message_empty">Delete this folder?</string>
-    <string name="folder_delete_message_one">This will delete the folder and 1 item inside it. This can't be undone.</string>
-    <string name="folder_delete_message_other">This will delete the folder and %1$d items inside it. This can't be undone.</string>
+    <string name="folder_delete_message_one">This will delete the folder and 1 task inside it. This can't be undone.</string>
+    <string name="folder_delete_message_other">This will delete the folder and %1$d tasks inside it. This can't be undone.</string>
     <string name="move_to_folder_title">Move to…</string>
     <string name="move_to_root">Home (top level)</string>
     <string name="move_here_current">Current location</string>
@@ -484,17 +484,17 @@
     <string name="folders_toggle">Folders</string>
     <string name="folders_toggle_weekly_hint">Not available in Weekly view</string>
     <string name="folders_disable_title">Turn off folders?</string>
-    <string name="folders_disable_message">This will remove folders and move all items to the top level. Your items are kept.</string>
+    <string name="folders_disable_message">Folders will go away, but all your tasks stay in the list.</string>
     <string name="folders_disable_confirm">Turn off</string>
     <string name="folders_disable_cancel">Cancel</string>
 
     <string name="checklist_fill_delete_title">Delete Fill?</string>
-    <string name="checklist_fill_delete_message">Are you sure you want to delete "%1$s"? This action cannot be undone.</string>
+    <string name="checklist_fill_delete_message">Delete "%1$s"? This can't be undone.</string>
 
     <!-- Fill Detail Screen -->
     <string name="fill_not_found">Fill not found</string>
-    <string name="fill_complete_title">All done!</string>
-    <string name="fill_complete_description">Great job completing this checklist</string>
+    <string name="fill_complete_title">All done</string>
+    <string name="fill_complete_description">Everything is ticked</string>
     <string name="fill_edit_title">Edit Fill</string>
     <string name="fill_add_note">Add note</string>
     <string name="fill_note_dialog_title">Note</string>
@@ -518,9 +518,9 @@
 
     <!-- Item priority (star) -->
     <string name="item_priority_mark">Mark as important</string>
-    <string name="item_priority_unmark">Remove importance</string>
+    <string name="item_priority_unmark">Unmark as important</string>
     <string name="item_priority_action">Important</string>
-    <string name="fill_note_placeholder">Add a note about this item...</string>
+    <string name="fill_note_placeholder">Add a note...</string>
     <string name="fill_cover_change">Change Cover</string>
     <string name="fill_cover_remove">Remove Cover</string>
 
@@ -536,7 +536,7 @@
     <string name="attachment_fullscreen_close_cd">Close</string>
     <string name="attachment_fullscreen_delete_cd">Delete attachment</string>
     <string name="attachment_fullscreen_counter">%1$d of %2$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">Free plan: 3 attachments per item. Upgrade to Premium for unlimited.</string>
+    <string name="attachment_premium_limit_reached_snackbar">Free plan: 3 attachments per task. Get Premium for unlimited.</string>
     <string name="attachment_load_error">Couldn't load attachment</string>
     <string name="attachment_size_too_large_snackbar">Attachment too large (max 10 MB)</string>
     <string name="attachment_deleted_snackbar">Attachment deleted</string>
@@ -545,11 +545,11 @@
     <string name="premium_banner_title">Go Premium</string>
     <string name="premium_banner_description">Daily AI credits refill</string>
     <string name="premium_banner_upgrade">Upgrade</string>
-    <string name="premium_banner_active_title">Premium Member</string>
+    <string name="premium_banner_active_title">Premium member</string>
     <string name="premium_banner_valid_until">Active until %1$s</string>
 
     <!-- Limits -->
-    <string name="limit_reached_title">Checklist Limit Reached</string>
+    <string name="limit_reached_title">Checklist limit reached</string>
     <string name="limit_reached_message">You've reached the maximum of %1$d checklists on the free plan. Upgrade to Premium for unlimited checklists.</string>
     <string name="limit_upgrade">Upgrade to Premium</string>
     <string name="limit_fill_reached_title">Fill Limit Reached</string>
@@ -559,7 +559,7 @@
 
     <!-- AI Credits -->
     <string name="credits_display">%1$d credits</string>
-    <string name="credits_get_more">Get More Credits</string>
+    <string name="credits_get_more">Get more credits</string>
     <string name="credits_pro_badge">PRO</string>
     <string name="credits_your_credits">Your AI Credits</string>
     <string name="credits_refill_info">Refills daily at 12:00 CET</string>
@@ -567,8 +567,8 @@
     <string name="credits_premium_benefit">Premium: daily refill to %1$d credits</string>
 
     <!-- Subscription Status Screen -->
-    <string name="subscription_status_title">Your Subscription</string>
-    <string name="subscription_status_active">Premium Member</string>
+    <string name="subscription_status_title">Your subscription</string>
+    <string name="subscription_status_active">Premium member</string>
     <string name="subscription_status_valid_until">Your premium access is valid until</string>
     <string name="subscription_status_back">Back to Home</string>
     <string name="subscription_status_credits_section">AI Credits</string>
@@ -630,29 +630,29 @@
     <string name="cancel_reason_thanks">Thanks — this helps.</string>
 
     <!-- Splash Screen -->
-    <string name="splash_loading">Getting things ready...</string>
+    <string name="splash_loading">Getting ready...</string>
 
     <!-- Errors (used in ViewModels via getString) -->
     <string name="error_add_at_least_one_item">Add at least one item</string>
-    <string name="error_create_checklist_failed">Failed to create checklist</string>
-    <string name="error_generate_pdf_failed">Failed to generate PDF</string>
+    <string name="error_create_checklist_failed">Couldn't create the checklist</string>
+    <string name="error_generate_pdf_failed">Couldn't create the PDF</string>
     <string name="error_no_data_available">No data available</string>
     <string name="error_template_not_found">Template not found</string>
-    <string name="error_template_load_failed">Failed to load template</string>
+    <string name="error_template_load_failed">Couldn't open the template</string>
     <string name="error_fill_not_found">Default fill not found</string>
-    <string name="error_save_failed">Failed to save</string>
+    <string name="error_save_failed">Couldn't save</string>
     <string name="error_create_fill_failed">Failed to create fill</string>
     <!-- Validation errors (used in ViewModels via getString) -->
     <string name="create_error_name_required">Enter a checklist name</string>
     <string name="fill_error_name_required">Enter a name</string>
     <string name="analyze_error_select_checklist">Select a checklist</string>
-    <string name="analyze_error_analysis_failed">Failed to analyze</string>
-    <string name="analyze_error_user_not_ready">Signing you in… please try again in a moment</string>
+    <string name="analyze_error_analysis_failed">Couldn't make a list</string>
+    <string name="analyze_error_user_not_ready">Signing you in… Try again in a moment</string>
     <string name="analyze_error_network">Connection problem. Check your internet and try again</string>
     <!-- Default names (used in ViewModels via getString) -->
     <string name="default_checklist_name">New Checklist</string>
     <string name="default_fill_name">AI Fill</string>
-    <string name="weekly_checklist_default_name">My Week</string>
+    <string name="weekly_checklist_default_name">My week</string>
 
     <!-- Gallery deep-link (app.gisti-ai.com/?g=create&template=…) -->
     <string name="gallery_deeplink_not_found">That checklist template isn't available anymore</string>
@@ -660,54 +660,54 @@
 
     <!-- Share Screen -->
     <string name="share">Share</string>
-    <string name="share_screen_title">Share Checklist</string>
+    <string name="share_screen_title">Share checklist</string>
     <string name="share_select_format">Select format</string>
-    <string name="share_as_text">Plain Text</string>
-    <string name="share_as_text_description">Copy-friendly format for messages</string>
+    <string name="share_as_text">Plain text</string>
+    <string name="share_as_text_description">Easy to paste into a message</string>
     <string name="share_as_pdf">PDF Document</string>
     <string name="share_as_pdf_description">Formatted document with checkboxes</string>
     <string name="share_button">Share</string>
     <string name="share_generating_pdf">Generating PDF...</string>
-    <string name="share_error">Failed to share</string>
+    <string name="share_error">Couldn't share</string>
 
     <!-- Feedback-only sheet -->
-    <string name="feedback_only_title">Leave Feedback</string>
+    <string name="feedback_only_title">Leave feedback</string>
     <string name="feedback_only_description">Tell us what's on your mind</string>
-    <string name="feedback_thanks_message">Thanks for feedback!</string>
+    <string name="feedback_thanks_message">Thanks for the feedback</string>
 
     <!-- CSAT Survey -->
     <string name="csat_title">How do you like Gisti?</string>
-    <string name="csat_not_good">Not Good</string>
-    <string name="csat_okay">It's Okay</string>
-    <string name="csat_love_it">Love It!</string>
+    <string name="csat_not_good">Not good</string>
+    <string name="csat_okay">It's okay</string>
+    <string name="csat_love_it">Love it</string>
     <string name="csat_whats_the_problem">What's the biggest problem?</string>
     <string name="csat_what_could_be_better">What could be better?</string>
     <!-- Not Good chips -->
     <string name="csat_chip_buggy">Buggy</string>
     <string name="csat_chip_slow">Slow</string>
-    <string name="csat_chip_hard_to_use">Hard to Use</string>
+    <string name="csat_chip_hard_to_use">Hard to use</string>
     <string name="csat_chip_inaccurate_ai">Inaccurate AI</string>
-    <string name="csat_chip_too_expensive">Too Expensive</string>
+    <string name="csat_chip_too_expensive">Too expensive</string>
     <!-- Okay chips -->
-    <string name="csat_chip_more_features">More Features</string>
-    <string name="csat_chip_better_design">Better Design</string>
+    <string name="csat_chip_more_features">More features</string>
+    <string name="csat_chip_better_design">Better design</string>
     <string name="csat_chip_faster">Faster</string>
-    <string name="csat_chip_more_templates">More Templates</string>
+    <string name="csat_chip_more_templates">More templates</string>
     <string name="csat_chip_better_ai">Better AI</string>
     <string name="csat_feedback_placeholder">Share your thoughts…</string>
-    <string name="csat_submit">Submit</string>
+    <string name="csat_submit">Send</string>
 
     <!-- Reminders -->
-    <string name="reminder_set_reminder">Set Reminder</string>
+    <string name="reminder_set_reminder">Set reminder</string>
     <string name="reminder_in_one_hour">In 1 hour</string>
     <string name="reminder_tomorrow_morning">Tomorrow morning</string>
     <string name="reminder_tomorrow_evening">Tomorrow evening</string>
-    <string name="reminder_pick_date_time">Pick date &amp; time</string>
-    <string name="reminder_remove">Remove Reminder</string>
+    <string name="reminder_pick_date_time">Pick date and time</string>
+    <string name="reminder_remove">Remove reminder</string>
     <!-- Add to Google Calendar (one-way export, no OAuth) -->
     <string name="add_to_google_calendar">Add to Google Calendar</string>
     <string name="calendar_app_not_found">Couldn't open calendar</string>
-    <string name="reminder_select_time">Select Time</string>
+    <string name="reminder_select_time">Select time</string>
     <string name="reminder_next">Next</string>
     <string name="reminder_all_completed">All items completed!</string>
     <string name="reminder_notification_channel">Checklist Reminders</string>
@@ -725,41 +725,41 @@
         <item quantity="one">%1$d reminder</item>
         <item quantity="other">%1$d reminders</item>
     </plurals>
-    <string name="reminder_exact_alarm_title">Enable Precise Reminders</string>
-    <string name="reminder_exact_alarm_step1">Tap "Open Settings" below</string>
+    <string name="reminder_exact_alarm_title">Turn on precise reminders</string>
+    <string name="reminder_exact_alarm_step1">Tap "Open settings" below</string>
     <string name="reminder_exact_alarm_step2">Find "Alarms &amp; reminders"</string>
-    <string name="reminder_exact_alarm_step3">Toggle ON for Gisti</string>
+    <string name="reminder_exact_alarm_step3">Turn it on for Gisti</string>
     <string name="reminder_exact_alarm_description">Without this, reminders may be delayed by a few minutes.</string>
     <string name="reminder_exact_alarm_dont_show">Don't show again</string>
-    <string name="reminder_exact_alarm_open_settings">Open Settings</string>
+    <string name="reminder_exact_alarm_open_settings">Open settings</string>
     <string name="reminder_exact_alarm_skip">Skip</string>
-    <string name="reminder_exact_alarm_granted">Precise reminders enabled!</string>
+    <string name="reminder_exact_alarm_granted">Precise reminders are on</string>
     <string name="reminder_exact_alarm_denied">Reminders may be delayed by a few minutes</string>
 
     <!-- Full-screen (alarm-style) reminder -->
     <string name="reminder_fullscreen_toggle">Full-screen reminder</string>
     <string name="reminder_fullscreen_toggle_desc">Shows over the lock screen like an alarm</string>
     <string name="reminder_fsi_title">Show reminders full-screen</string>
-    <string name="reminder_fsi_step1">Tap "Open Settings" below</string>
+    <string name="reminder_fsi_step1">Tap "Open settings" below</string>
     <string name="reminder_fsi_step2">Find "Full-screen notifications" (or Gisti in the app list)</string>
     <string name="reminder_fsi_step3">Turn it on for Gisti</string>
     <string name="reminder_fsi_description">Full-screen reminders show over the lock screen like an alarm, so you never miss the important ones.</string>
     <string name="reminder_fsi_dont_show">Don't show again</string>
-    <string name="reminder_fsi_open_settings">Open Settings</string>
+    <string name="reminder_fsi_open_settings">Open settings</string>
     <string name="reminder_fsi_skip">Skip</string>
     <!-- Full-screen reminder alarm activity (over the lock screen) -->
     <string name="reminder_full_screen_label">Reminder</string>
     <string name="reminder_full_screen_open">Open</string>
-    <string name="reminder_full_screen_dismiss">Dismiss</string>
+    <string name="reminder_full_screen_dismiss">Close</string>
 
     <!-- Notification Permission -->
-    <string name="reminder_notification_permission_title">Enable Notifications</string>
+    <string name="reminder_notification_permission_title">Turn on notifications</string>
     <string name="reminder_notification_permission_description">Allow Gisti to notify you when your reminder is due so you never miss an important checklist.</string>
     <string name="reminder_notification_permission_feature1">Get notified at the exact time you set</string>
     <string name="reminder_notification_permission_feature2">See your checklist name and remaining items</string>
     <string name="reminder_notification_permission_feature3">Tap the notification to jump right in</string>
-    <string name="reminder_notification_permission_enable">Enable Notifications</string>
-    <string name="reminder_notification_permission_skip">Not Now</string>
+    <string name="reminder_notification_permission_enable">Turn on notifications</string>
+    <string name="reminder_notification_permission_skip">Not now</string>
 
     <!-- Repeat types -->
     <string name="reminder_repeat_none">Don't repeat</string>
@@ -843,7 +843,7 @@
     <string name="reminder_tab_once">Once</string>
     <string name="reminder_tab_repeat">Repeat</string>
     <string name="reminder_repeat_time_label">Time of day</string>
-    <string name="reminder_remove_repeat">Remove Repeat Schedule</string>
+    <string name="reminder_remove_repeat">Remove repeat</string>
     <string name="reminder_repeat_active">Repeats: %1$s at %2$s</string>
 
     <!-- Repeat rule sheet -->
@@ -870,7 +870,7 @@
     <string name="consent_decline">Decline</string>
 
     <!-- Widget Config -->
-    <string name="widget_config_title">Select Checklist</string>
+    <string name="widget_config_title">Choose a checklist</string>
     <string name="widget_config_items_count">%1$d items</string>
     <string name="widget_config_empty_title">No checklists yet</string>
     <string name="widget_config_empty_description">Create a checklist in the app first, then come back to configure the widget.</string>
@@ -955,8 +955,8 @@
     <!-- Combined: "Every %1$s at %2$s" — %1$s = weekday, %2$s = HH:MM -->
     <string name="smart_add_chip_combined_weekday_repeat">Every %1$s at %2$s</string>
     <!-- Smart Add hints shown when user submits an incomplete trigger phrase -->
-    <string name="smart_add_hint_add_item_text">Add task text — e.g. "call mom every Sunday at 12"</string>
-    <string name="smart_add_hint_add_time">Finish the time — e.g. "at 12" or "at 7am"</string>
+    <string name="smart_add_hint_add_item_text">Write the task too, like "call mom every Sunday at 12"</string>
+    <string name="smart_add_hint_add_time">Finish the time, like "at 12" or "at 7am"</string>
 
     <!-- Debug Screen -->
     <!-- PDF Export -->
@@ -1184,7 +1184,7 @@
     <string name="paywall_v1_cta_sub_monthly_no_trial">%1$s/month. Cancel anytime.</string>
 
     <!-- Weekly mode ("My Week" checklist view) -->
-    <string name="templates_create_weekly">My Week</string>
+    <string name="templates_create_weekly">My week</string>
     <string name="weekly_mode_title">My Week</string>
     <string name="weekday_monday">Monday</string>
     <string name="weekday_tuesday">Tuesday</string>
@@ -1230,12 +1230,12 @@
     <string name="today_quick_add_placeholder">Add a task</string>
     <string name="today_task_captured_message">Added to Inbox</string>
     <string name="today_task_captured_action">Open Inbox</string>
-    <string name="today_section_past_due">Past due</string>
+    <string name="today_section_past_due">Overdue</string>
     <string name="today_section_today">Today</string>
     <string name="today_open_menu">Open menu</string>
     <string name="today_error_title">Couldn't load today's reminders</string>
     <string name="today_error_description">Something went wrong. Your reminders are safe — try again.</string>
-    <string name="today_error_retry">Try Again</string>
+    <string name="today_error_retry">Try again</string>
 
     <!-- Navigation Bar tabs -->
     <string name="today_tab_today">Today</string>
@@ -1248,7 +1248,7 @@
     <string name="calendar_empty_description">Tasks with a date show up here. Add one and pick when it's due.</string>
     <string name="calendar_error_title">Couldn't load your calendar</string>
     <string name="calendar_error_retry">Retry</string>
-    <string name="calendar_section_past_due">Past due</string>
+    <string name="calendar_section_past_due">Overdue</string>
     <string name="calendar_grid_week_label">This Week</string>
     <string name="calendar_prev_week">Previous week</string>
     <string name="calendar_next_week">Next week</string>
@@ -1261,15 +1261,15 @@
     <string name="chat_input_placeholder">Message Gisti</string>
     <string name="chat_send_action">Send</string>
     <string name="chat_typing_indicator_a11y">AI is thinking…</string>
-    <string name="chat_help_action">Pricing info</string>
+    <string name="chat_help_action">How credits work</string>
     <!-- %1$d = credit balance, shown as "3 credits left · ≈ 0–3" -->
-    <string name="chat_credits_label">%1$d credits left · ≈ 0–3</string>
+    <string name="chat_credits_label">%1$d credits left, 0–3 per message</string>
     <!-- Compact balance: just the number, icon explains what it is. -->
     <string name="chat_credits_balance">%1$d</string>
     <!-- Pricing caption shown above input row; tap "?" opens the full pricing sheet. -->
-    <string name="chat_pricing_caption">≈ 0–3 credits per query</string>
+    <string name="chat_pricing_caption">0–3 credits per message</string>
     <string name="chat_pricing_caption_action">Why?</string>
-    <string name="chat_preview_cancelled_message">Action cancelled.</string>
+    <string name="chat_preview_cancelled_message">Okay, cancelled.</string>
     <!-- Reused by D2 as the destination object-row contentDescription. -->
     <string name="chat_preview_checklist_label">In checklist: %1$s</string>
     <!-- Reused by D2 as the inline-edit field label when creating a checklist. -->
@@ -1286,7 +1286,7 @@
     <string name="chat_choice_action_move_reminders">Move %1$s</string>
     <!-- D2 memory of choice — opt-in, never pre-checked; disclosed after the tap. -->
     <string name="chat_choice_remember">Remember my choice</string>
-    <string name="chat_result_remembered_list">From now on I'll add to %1$s by default — you can change this in chat settings.</string>
+    <string name="chat_result_remembered_list">From now on I'll add to %1$s. You can change this in chat settings.</string>
     <string name="chat_settings_default_list_title">Default list for chat</string>
     <string name="chat_settings_default_list_subtitle">New items from chat go to %1$s.</string>
     <string name="chat_settings_default_list_reset">Ask me every time</string>
@@ -1307,7 +1307,7 @@
     <!-- Move picker when the chip cap hides destinations: %1$s shown of %2$s total. Premium has
          unlimited lists, so a silently truncated picker reads as "my list is gone". -->
     <string name="chat_choice_which_list_truncated">Which list? Showing %1$s of %2$s.</string>
-    <string name="chat_choice_apply_actions">Apply these actions?</string>
+    <string name="chat_choice_apply_actions">Do all this?</string>
     <string name="chat_choice_action_add">Add</string>
     <string name="chat_choice_action_delete">Delete</string>
     <string name="chat_choice_action_complete">Mark done</string>
@@ -1335,10 +1335,10 @@
     <string name="chat_choice_undo">Undo</string>
     <string name="chat_choice_move_to_list">Move to another list</string>
     <string name="chat_choice_executing_undo">Undoing…</string>
-    <string name="chat_result_undone_add">Took «%1$s» back off the list.</string>
-    <string name="chat_result_undone_complete">Unchecked «%1$s».</string>
-    <string name="chat_result_moved_to">Moved «%1$s» to %2$s.</string>
-    <string name="chat_undo_item_gone">That item is already gone — nothing to undo.</string>
+    <string name="chat_result_undone_add">Took “%1$s” off the list.</string>
+    <string name="chat_result_undone_complete">Unchecked “%1$s”.</string>
+    <string name="chat_result_moved_to">Moved “%1$s” to %2$s.</string>
+    <string name="chat_undo_item_gone">That item is already gone, so there's nothing to undo.</string>
     <string name="chat_move_no_other_lists">There's no other list to move it to.</string>
     <!-- ToolCallPreviewRenderer: the object line of an action. -->
     <string name="chat_preview_in_list">(in %1$s)</string>
@@ -1363,7 +1363,7 @@
     <string name="month_october">October</string>
     <string name="month_november">November</string>
     <string name="month_december">December</string>
-    <string name="chat_unknown_intent_hint">I didn't catch that. Try «add milk to shopping» or «remind me on Friday at 6pm».</string>
+    <string name="chat_unknown_intent_hint">I didn't get that. Try “add milk to shopping” or “remind me on Friday at 6pm”.</string>
     <string name="chat_ask_ai_fallback">Ask AI</string>
     <!-- Out-of-credits banner pinned above the AI chat input (replaces the refusal bubble).
          Copy by @design-expert (DESIGN_SPEC 2026-11-26). %1$s = premium_daily_credits_cap from
@@ -1390,63 +1390,63 @@
     <string name="credits_inline_cta_premium">Premium</string>
 
     <!-- AI Chat Pricing Help Sheet -->
-    <string name="chat_pricing_sheet_title">How AI Chat charges credits</string>
-    <string name="chat_pricing_layer1_title">Each answer — 0 to 3 credits</string>
-    <string name="chat_pricing_layer1_detail">Every message is handled by AI in the cloud. The cost depends on the request:</string>
-    <string name="chat_pricing_layer2_title">Commands — 1 credit</string>
-    <string name="chat_pricing_layer2_detail">Add, find, delete, mark done, reminders, bulk changes.</string>
-    <string name="chat_pricing_layer3_title">Open questions — 3 credits</string>
-    <string name="chat_pricing_layer3_detail">«What should I do this week?», planning, summaries. Full AI reasoning.</string>
-    <string name="chat_pricing_apply_note">Write actions (add / delete / set) always show a preview. Credits are charged when we figure out what you meant, not when you tap Apply.</string>
+    <string name="chat_pricing_sheet_title">How chat uses credits</string>
+    <string name="chat_pricing_layer1_title">Each answer costs 0 to 3 credits</string>
+    <string name="chat_pricing_layer1_detail">AI reads every message in the cloud. The cost depends on what you ask:</string>
+    <string name="chat_pricing_layer2_title">Quick requests: 1 credit</string>
+    <string name="chat_pricing_layer2_detail">Add, find, delete, mark done, remind, change several at once.</string>
+    <string name="chat_pricing_layer3_title">Questions and plans: 3 credits</string>
+    <string name="chat_pricing_layer3_detail">“What should I do this week?”, plans, summaries.</string>
+    <string name="chat_pricing_apply_note">Gisti asks before it changes anything. Credits are used when it reads your message, even if you then cancel.</string>
     <string name="chat_pricing_got_it">Got it</string>
 
     <!-- AI Chat Settings sheet -->
     <string name="chat_settings_open">Chat settings</string>
-    <string name="chat_settings_title">Chat Settings</string>
+    <string name="chat_settings_title">Chat settings</string>
     <string name="chat_settings_balance_label">Credit balance</string>
     <string name="chat_settings_get_more">Get more</string>
-    <string name="chat_settings_deep_thinking_title">Deep Thinking</string>
-    <string name="chat_settings_deep_thinking_subtitle">All queries skip the local router and go straight to the advanced model (3 credits per reply). To answer questions about your lists, it also sends your checklist names and the text of a few recently added items.</string>
+    <string name="chat_settings_deep_thinking_title">Deep thinking</string>
+    <string name="chat_settings_deep_thinking_subtitle">Smarter answers. Each reply costs 3 credits. To answer questions about your lists, it also sends your checklist names and the text of a few recently added items.</string>
     <string name="chat_settings_response_language_title">Response language</string>
     <string name="chat_settings_response_language_auto">Auto</string>
     <string name="chat_settings_response_language_subtitle_auto">Automatically matches your message</string>
     <string name="chat_settings_response_language_subtitle_fixed">Gisti always replies in %1$s</string>
-    <string name="chat_settings_clear_chat">Clear Chat History</string>
+    <string name="chat_settings_clear_chat">Clear chat history</string>
 
     <!-- AI Chat navigation / snackbar messages -->
     <string name="nav_ai_chat">AI Chat</string>
     <string name="main_open_ai_chat">Open AI Assistant</string>
     <string name="main_action_ai_chat">AI Chat</string>
-    <string name="chat_requires_premium">This action requires a Premium subscription.</string>
-    <string name="chat_ambiguous_match">Did you mean: %1$s? Please clarify.</string>
+    <string name="chat_requires_premium">This needs Premium.</string>
+    <string name="chat_ambiguous_match">Which one did you mean: %1$s?</string>
     <string name="chat_not_found">Nothing found: %1$s</string>
     <string name="chat_assistant_welcome">Hi! I can help you manage your checklists. Try «add milk to shopping» or «remind me on Friday at 6pm».</string>
     <!-- Inline assistant error messages — surfaced when ViewModel hits a recoverable failure -->
-    <string name="chat_generic_error">Something went wrong. Please try again.</string>
-    <string name="chat_apply_error">Something went wrong applying the change. Please try again.</string>
-    <string name="chat_extract_fail">I understood your intent but couldn't extract the details. Please try again with more specifics.</string>
+    <string name="chat_generic_error">Something went wrong. Try again.</string>
+    <string name="chat_apply_error">Couldn't make the change. Try again.</string>
+    <string name="chat_extract_fail">I got the idea but missed the details. Say it a bit more exactly.</string>
     <!-- AI Chat dispatch outcomes (C.1 i18n) -->
-    <string name="chat_dispatch_added">Added «%1$s».</string>
-    <string name="chat_dispatch_added_to">Added «%1$s» to %2$s.</string>
-    <string name="chat_dispatch_deleted">Deleted «%1$s» from %2$s.</string>
-    <string name="chat_dispatch_item_not_found">No item matching «%1$s» found in %2$s.</string>
-    <string name="chat_dispatch_completed">Marked «%1$s» as done in %2$s.</string>
-    <string name="chat_dispatch_already_done">«%1$s» is already marked as done.</string>
-    <string name="chat_dispatch_created_empty">Created checklist «%1$s».</string>
-    <string name="chat_dispatch_created_with_one">Created checklist «%1$s» with 1 item.</string>
-    <string name="chat_dispatch_created_with_many">Created checklist «%1$s» with %2$s items.</string>
+    <string name="chat_dispatch_added">Added “%1$s”.</string>
+    <string name="chat_dispatch_added_to">Added “%1$s” to %2$s.</string>
+    <string name="chat_dispatch_deleted">Deleted “%1$s” from %2$s.</string>
+    <string name="chat_dispatch_item_not_found">Couldn't find “%1$s” in %2$s.</string>
+    <string name="chat_dispatch_completed">Marked “%1$s” as done in %2$s.</string>
+    <string name="chat_dispatch_already_done">“%1$s” is already done.</string>
+    <string name="chat_dispatch_created_empty">Created checklist “%1$s”.</string>
+    <string name="chat_dispatch_created_with_one">Created checklist “%1$s” with 1 item.</string>
+    <string name="chat_dispatch_created_with_many">Created checklist “%1$s” with %2$s items.</string>
     <!-- %2$s is a full localized moment ("Monday, July 20 at 09:00") from ChatDateFormatter —
          the same string the preview showed, so no "at ... at ..." and no drift between them. -->
-    <string name="chat_dispatch_reminder_set">Reminder set for «%1$s»: %2$s.</string>
-    <string name="chat_dispatch_no_reminders_on_day">No reminders found on %1$s.</string>
+    <string name="chat_dispatch_reminder_set">Reminder set for “%1$s”: %2$s.</string>
+    <string name="chat_dispatch_no_reminders_on_day">No reminders on %1$s.</string>
     <string name="chat_dispatch_moved_one">Moved 1 reminder to %1$s.</string>
     <string name="chat_dispatch_moved_many">Moved %1$s reminders to %2$s.</string>
-    <string name="chat_dispatch_find_blank">Please provide a search term.</string>
-    <string name="chat_dispatch_find_no_match">Nothing matches «%1$s».</string>
-    <string name="chat_dispatch_find_success">Found %1$s items: %2$s</string>
-    <string name="chat_dispatch_operation_failed">Operation failed: %1$s</string>
-    <string name="chat_dispatch_no_checklists">No checklists found. Create one first.</string>
-    <string name="chat_dispatch_no_checklist_match">No checklist matching «%1$s» found.</string>
+    <string name="chat_dispatch_find_blank">What should I look for?</string>
+    <string name="chat_dispatch_find_no_match">Nothing matches “%1$s”.</string>
+    <string name="chat_dispatch_find_success">Found %1$s: %2$s</string>
+    <string name="chat_dispatch_operation_failed">That didn't work: %1$s</string>
+    <string name="chat_dispatch_no_checklists">You don't have any lists yet. Create one first.</string>
+    <string name="chat_dispatch_no_checklist_match">Couldn't find a list called “%1$s”.</string>
     <string name="chat_dispatch_fill_load_failed">Could not load fill for checklist «%1$s».</string>
     <!-- clear_completed_items tool. %1$s is the count of removed items, %2$s the checklist name. -->
     <string name="chat_dispatch_completed_items_removed">Removed %1$s completed items from %2$s.</string>
@@ -1454,14 +1454,14 @@
     <!-- move_item tool. %1$s is the item text, %2$s the destination checklist. -->
     <string name="chat_dispatch_moved_item">Moved &#8220;%1$s&#8221; to %2$s</string>
     <string name="chat_dispatch_move_same_list">&#8220;%1$s&#8221; is already in %2$s</string>
-    <string name="chat_dispatch_move_blocked">Left &#8220;%1$s&#8221; where it is — moving it would drop its reminder or attachment. Move it by hand to keep them.</string>
+    <string name="chat_dispatch_move_blocked">Left “%1$s” where it is. Moving it would lose its reminder or attachment, so move it by hand.</string>
     <string name="chat_insufficient_credits">Not enough credits for AI assist. Refill or upgrade to Premium.</string>
-    <string name="chat_completion_error">AI couldn't respond. Please try again.</string>
+    <string name="chat_completion_error">Gisti couldn't answer. Try again.</string>
     <!-- Connectivity-aware chat error messages (F1). Split by failure kind so an offline user
          is not told "the AI couldn't respond". All three offer a Retry button (chat_retry). -->
     <string name="chat_error_offline">No connection. Your question is saved here, and your lists work as usual.</string>
-    <string name="chat_error_service">The AI service isn't responding right now. Please try again in a moment.</string>
-    <string name="chat_error_timeout">The request timed out. Please try again.</string>
+    <string name="chat_error_service">Gisti isn't answering right now. Try again in a moment.</string>
+    <string name="chat_error_timeout">The answer took too long. Try again.</string>
     <!-- The server ANSWERED and refused the message (HTTP 400) — deliberately NOT one of the three
          above, which all invite a Retry that would re-send the identical rejected payload. Names
          the one thing the user can change, and carries no length figure: the cap is the server's
@@ -1470,32 +1470,32 @@
     <string name="chat_retry">Retry</string>
     <string name="chat_history_load_error">Couldn't load chat history.</string>
     <string name="chat_feedback_open">Leave feedback</string>
-    <string name="chat_feedback_title">Leave Feedback</string>
+    <string name="chat_feedback_title">Leave feedback</string>
     <string name="chat_feedback_subtitle">Helps improve future answers. We'll send this question + reply along with your feedback.</string>
     <string name="chat_feedback_question_label">Question</string>
     <string name="chat_feedback_answer_label">AI reply</string>
     <string name="chat_feedback_placeholder">What went wrong? What was missing?</string>
-    <string name="chat_feedback_submit">Submit</string>
+    <string name="chat_feedback_submit">Send</string>
     <string name="chat_feedback_cancel">Cancel</string>
-    <string name="chat_feedback_submitted">Thanks for your feedback!</string>
-    <string name="chat_feedback_blank_hint">Please enter feedback text</string>
+    <string name="chat_feedback_submitted">Thanks for the feedback</string>
+    <string name="chat_feedback_blank_hint">Write your feedback first</string>
     <string name="chat_open_checklist">Open checklist</string>
 
     <!-- AI Chat — attachment flow strings (Phase 1) -->
-    <string name="chat_attach_no_files">No files attached. Please pick a file first.</string>
+    <string name="chat_attach_no_files">Choose a file first.</string>
     <string name="chat_attach_limit_reached">Attachment limit reached. Upgrade to Premium for unlimited attachments.</string>
     <string name="chat_attach_unsupported_type">Unsupported file type: %1$s.</string>
-    <string name="chat_attach_analyze_empty">No checklist items could be extracted from «%1$s».</string>
-    <string name="chat_attach_analyze_failed">Could not analyze «%1$s». Please try again.</string>
-    <string name="chat_attach_store_failed">Could not save «%1$s». Check storage permissions.</string>
+    <string name="chat_attach_analyze_empty">Couldn't find anything for a list in “%1$s”.</string>
+    <string name="chat_attach_analyze_failed">Couldn't read “%1$s”. Try again.</string>
+    <string name="chat_attach_store_failed">Couldn't save “%1$s”. Check storage access.</string>
     <string name="chat_recording_cancelled">Recording cancelled.</string>
     <string name="chat_mic_hold_to_record">Microphone is on. Hold the mic to record.</string>
     <string name="chat_recording_failed">Couldn't record audio. Try again.</string>
-    <string name="chat_dispatch_created_from_attachment">Created «%1$s» with %2$s items.</string>
-    <string name="chat_dispatch_attached_one">«%1$s» attached to «%2$s» in %3$s.</string>
-    <string name="chat_dispatch_attached_many">%1$s files attached to «%2$s» in %3$s.</string>
+    <string name="chat_dispatch_created_from_attachment">Created “%1$s” with %2$s items.</string>
+    <string name="chat_dispatch_attached_one">“%1$s” attached to “%2$s” in %3$s.</string>
+    <string name="chat_dispatch_attached_many">%1$s files attached to “%2$s” in %3$s.</string>
     <string name="chat_dispatch_added_many_to">Added %1$s items to %2$s.</string>
-    <string name="chat_dispatch_renamed">Renamed «%1$s» to «%2$s».</string>
+    <string name="chat_dispatch_renamed">Renamed “%1$s” to “%2$s”.</string>
     <string name="chat_dispatch_add_empty">No items to add.</string>
     <!-- Phase 3 UI strings: attachment + voice input -->
     <string name="chat_attach_file_action">Attach file</string>
@@ -1508,8 +1508,8 @@
     <string name="chat_voice_too_short">Recording too short. Hold the mic button longer.</string>
     <string name="chat_recording_in_progress">Recording…</string>
     <string name="chat_transcribing">Transcribing…</string>
-    <string name="chat_transcribe_empty">Couldn't hear anything in the recording. Try again.</string>
-    <string name="chat_transcribe_error">Couldn't transcribe the recording. Check connection and try again.</string>
+    <string name="chat_transcribe_empty">I didn't hear anything. Try again.</string>
+    <string name="chat_transcribe_error">Couldn't turn your voice into text. Check your connection and try again.</string>
     <string name="chat_input_transcribing_placeholder">Recognizing speech…</string>
     <string name="chat_attachment_remove">Remove attachment</string>
     <string name="chat_attachment_source_chooser_title">Attach</string>
@@ -1519,9 +1519,9 @@
     <string name="chat_attachment_source_audio">Audio file</string>
     <string name="chat_mic_permission_denied">Allow microphone access in Settings</string>
     <string name="chat_input_placeholder_with_attachment">Describe what to do with the attachment…</string>
-    <string name="chat_features_help_action">How to use AI Chat</string>
-    <string name="chat_features_sheet_title">What AI Chat can do</string>
-    <string name="chat_features_intro">Talk to your checklists in plain language — the assistant figures out what you mean. No exact wording needed.</string>
+    <string name="chat_features_help_action">What Gisti can do</string>
+    <string name="chat_features_sheet_title">What Gisti can do</string>
+    <string name="chat_features_intro">Just say what you need in your own words.</string>
     <string name="chat_features_section_items">Manage items</string>
     <string name="chat_features_section_create">Create checklists</string>
     <string name="chat_features_section_reminders">Reminders</string>
@@ -1534,7 +1534,7 @@
     <string name="chat_features_case_reminder">Set a reminder</string>
     <string name="chat_features_case_find">Find an item</string>
     <string name="chat_features_case_ask">Ask anything</string>
-    <string name="chat_features_example_create">Create a checklist «Shopping» with milk, bread, butter</string>
+    <string name="chat_features_example_create">Create a checklist “Shopping” with milk, bread, butter</string>
     <string name="chat_features_example_add">Add butter to shopping</string>
     <string name="chat_features_example_complete">Mark milk as done</string>
     <string name="chat_features_example_delete">Remove bread from shopping</string>
@@ -1560,20 +1560,20 @@
     <string name="sync_banner_dismiss">Dismiss sync banner</string>
     <string name="web_credits_banner_title">Get 100 free AI credits</string>
     <string name="web_credits_banner_description">Sign in with Google to unlock AI features</string>
-    <string name="drawer_sign_in">Sign In</string>
+    <string name="drawer_sign_in">Sign in</string>
     <string name="drawer_account">Account</string>
     <string name="drawer_sign_out">Sign out</string>
-    <string name="google_sign_in_success">Signed in successfully</string>
-    <string name="google_sign_in_failed">Sign-in failed. Please try again.</string>
+    <string name="google_sign_in_success">Signed in</string>
+    <string name="google_sign_in_failed">Couldn't sign in. Try again.</string>
     <string name="sign_in_no_account">No Google account found on this device. Add one in your device settings, then try again.</string>
     <string name="sign_in_cancelled">Sign-in cancelled.</string>
-    <string name="sign_in_unavailable">Google sign-in is temporarily unavailable. Please try again later.</string>
+    <string name="sign_in_unavailable">Google sign-in is temporarily unavailable. Try again later.</string>
     <string name="sign_in_network">No internet connection. Check your network and try again.</string>
 
     <!-- Agent plan-card (Phase 2d: agentic loop) -->
     <string name="chat_agent_plan_header">Apply these actions?</string>
     <string name="chat_agent_plan_apply">Apply all</string>
-    <string name="chat_agent_round_limit">I completed several steps but hit the per-request limit. Tell me what else you need.</string>
+    <string name="chat_agent_round_limit">I've done part of it and had to stop. Tell me what's left to do.</string>
 
     <!-- Chat dock / expandable sheet (App-level sheet host) -->
     <string name="chat_dock_ask_about">Ask about &#8220;%1$s&#8221;…</string>
@@ -1594,7 +1594,7 @@
     <string name="chat_panel_open_full">Open full screen</string>
     <string name="chat_panel_help_description">Chat help</string>
     <string name="chat_panel_collapse">Collapse chat</string>
-    <string name="chat_panel_greeting">Hi! I'm Gisti. Ask me anything about your lists.</string>
+    <string name="chat_panel_greeting">Hi, I'm Gisti. Ask me anything about your lists.</string>
     <string name="chat_panel_scrim_description">Tap to close chat</string>
 
     <!-- First checklist (A/B auto-create) -->
@@ -1606,7 +1606,7 @@
     <string name="add_to_checklist_empty_description">Create your first checklist to add the selected text.</string>
     <string name="add_to_checklist_create_new">Create new checklist</string>
     <string name="add_to_checklist_item_count">%1$d items</string>
-    <string name="fill_checklist_picker_title">Choose checklist to fill</string>
+    <string name="fill_checklist_picker_title">Which checklist to fill in?</string>
     <string name="fill_checklist_picker_subtitle">Pick a checklist and AI will fill it from the selected text</string>
     <string name="fill_checklist_picker_empty_description">Create a checklist first, then AI can fill it from your text.</string>
 
@@ -1615,7 +1615,7 @@
     <string name="app_update_downloaded_restart">Restart</string>
 
     <!-- MCP Screen (Gisti MCP — connect checklists to Claude via the remote MCP server) -->
-    <string name="mcp_title">Gisti MCP</string>
+    <string name="mcp_title">Claude and other apps</string>
     <string name="mcp_hero_title">Manage your checklists right from Claude.</string>
     <string name="mcp_hero_body">Read, create, and edit them by chatting — even while Gisti is closed.</string>
     <string name="mcp_value_read">Read your checklists in Claude</string>
@@ -1659,7 +1659,7 @@
     <!-- Heading over the SourceRow shown in an empty or nearly empty Inbox. Wording is deliberately
          the Play listing's own promise (screenshot 2, "Any content -> checklist") so the first
          screen states what the user installed the app for. -->
-    <string name="inbox_ai_entry_title">Turn content into a checklist</string>
+    <string name="inbox_ai_entry_title">Make a list from a photo or file</string>
     <!-- Empty Inbox card: the line under the heading that names the four materials. -->
     <string name="inbox_empty_ai_hint">Snap a note, drop a PDF or a link, or just say it.</string>
     <!-- Heading over the SAME SourceRow when it sits inside the capture dock, under the task field.
@@ -1675,18 +1675,18 @@
     <!-- Reminder feedback for the Inbox item sheet. Both replace a silent no-op: without them a
          denied notification permission, or a time already gone by, closes the picker with nothing
          scheduled and nothing said. -->
-    <string name="inbox_reminder_permission_denied">Reminders need notification permission — nothing will be shown until you allow it.</string>
+    <string name="inbox_reminder_permission_denied">Allow notifications, or reminders won't show up.</string>
     <string name="inbox_reminder_time_in_past">Pick a time in the future.</string>
     <string name="inbox_move_picker_title">Move to</string>
     <string name="inbox_move_picker_empty">You don't have any projects yet</string>
     <string name="inbox_task_moved_message">Task moved</string>
     <string name="inbox_task_deleted_message">Task deleted</string>
-    <string name="inbox_task_add_failed">Couldn't add the task. Please try again.</string>
-    <string name="inbox_task_move_failed">Couldn't move the task. Please try again.</string>
-    <string name="inbox_task_delete_failed">Couldn't delete the task. Please try again.</string>
+    <string name="inbox_task_add_failed">Couldn't add the task. Try again.</string>
+    <string name="inbox_task_move_failed">Couldn't move the task. Try again.</string>
+    <string name="inbox_task_delete_failed">Couldn't delete the task. Try again.</string>
     <!-- Failure for the Inbox mutations with no message of their own: InboxViewModel.setTaskChecked
          and .toggleImportant. Without it the row just snaps back and the tap reads as ignored. -->
-    <string name="inbox_task_update_failed">Couldn't update the task. Please try again.</string>
+    <string name="inbox_task_update_failed">Couldn't update the task. Try again.</string>
 
     <!-- v2 toolbar. The tab row was removed: the title now names the page the pager is on, the
          subtitle counts its OPEN tasks (Todoist's pattern), and the two trailing icons are the only
@@ -1703,8 +1703,8 @@
          one has no Russian translation, so reusing it shipped English text to RU users. -->
     <string name="checklist_name_placeholder">Enter a name</string>
     <string name="inbox_checklist_deleted_message">Project deleted</string>
-    <string name="inbox_checklist_rename_failed">Couldn't rename the project. Please try again.</string>
-    <string name="inbox_checklist_delete_failed">Couldn't delete the project. Please try again.</string>
+    <string name="inbox_checklist_rename_failed">Couldn't rename the project. Try again.</string>
+    <string name="inbox_checklist_delete_failed">Couldn't delete the project. Try again.</string>
     <!-- Inbox-scoped twins of delete_checklist / checklist_rename_title. Separate ids rather than a
          retext of those: the v1 checklist detail screen still uses them and "checklist" is the right
          word there. This screen calls the same object a project in every other string it shows. -->
@@ -1716,7 +1716,7 @@
     <!-- Bootstrap failure: ensureInbox() could not create the system Inbox row. The user opened a
          tab, they did not ask to create anything, so error_create_checklist_failed named an action
          they never took. -->
-    <string name="inbox_open_failed">Couldn't open your Inbox. Please try again.</string>
+    <string name="inbox_open_failed">Couldn't open your Inbox. Try again.</string>
 
     <!-- Display-options sheet. Every option applies on tap and persists; there is no confirm step. -->
     <string name="inbox_display_title">Display</string>
@@ -1737,7 +1737,7 @@
     <string name="inbox_section_overdue">Overdue</string>
     <string name="inbox_section_today">Today</string>
     <string name="inbox_section_upcoming">Upcoming</string>
-    <string name="inbox_section_anytime">Anytime</string>
+    <string name="inbox_section_anytime">No date</string>
 
     <!-- Load failure. The reason itself is one of the existing error strings, resolved by the
          ViewModel; this is only the action. -->
@@ -1855,7 +1855,7 @@
          contentDescription. A manually typed task draws nothing and therefore has no string. -->
     <string name="source_a11y_ai">Created by Gisti</string>
     <string name="source_a11y_email">From email</string>
-    <string name="source_a11y_webhook">From a webhook</string>
+    <string name="source_a11y_webhook">From another app</string>
     <string name="source_a11y_messenger">From a messenger</string>
 
     <!-- ─── Due labels (DueLabelFormatter) ───────────────────────────────────────────────────
@@ -1875,7 +1875,7 @@
          missed earlier today is still "Today". -->
     <string name="due_overdue_day">Overdue %1$s</string>
     <!-- Parked without a concrete date. -->
-    <string name="due_someday">Someday</string>
+    <string name="due_someday">No date</string>
     <string name="due_repeat_daily">Daily %1$s</string>
     <!-- Chip form. %1$s = joined weekdays ("Mon,Wed"), %2$s = time. The rule is NOT named here —
          the repeat glyph on the chip already says the task comes back, and the chip is capped at
@@ -1946,7 +1946,7 @@
     <string name="due_planner_repeat_off">Off</string>
     <!-- A staged repeat rule and a one-off date cannot both hold, so applying a preset discards the
          rule. Multi-step configuration must not vanish silently. -->
-    <string name="due_rail_repeat_replaced">Repeat removed — a task can have a repeat or a single date</string>
+    <string name="due_rail_repeat_replaced">Repeat is off now: a task has either a repeat or one date</string>
     <string name="due_planner_done">Done</string>
     <!-- Notifications-off banner + activation reminder sheet (2026-10-14) -->
     <string name="notif_banner_title">Notifications are off</string>
@@ -2097,10 +2097,10 @@
     <string name="drawer_item_telegram">Telegram</string>
     <string name="telegram_title">Telegram</string>
     <string name="telegram_hero_title">Your checklists in Telegram</string>
-    <string name="telegram_hero_body">Send anything to the Gisti bot and get a checklist — on the same account as the app.</string>
-    <string name="telegram_benefit_capture">Send a note, photo or voice — get a checklist</string>
+    <string name="telegram_hero_body">Send anything to the Gisti bot and get a checklist, on the same account as the app.</string>
+    <string name="telegram_benefit_capture">Send a note, photo or voice and get a checklist</string>
     <string name="telegram_benefit_lists">Open and tick off your lists right in the chat</string>
-    <string name="telegram_benefit_sync">One account — everything syncs with the app</string>
+    <string name="telegram_benefit_sync">One account, everything syncs with the app</string>
     <string name="telegram_signin_title">Sign in to connect Telegram</string>
     <string name="telegram_signin_body">The bot uses your Google account, so your checklists stay the same everywhere.</string>
     <string name="telegram_signin_cta">Sign in</string>
@@ -2143,13 +2143,13 @@
     <string name="telegram_promo_title">Reminders and AI chat in Telegram</string>
     <string name="telegram_promo_cta_short">Connect</string>
     <string name="telegram_promo_body">Get reminders as messages and turn any message into a checklist.</string>
-    <string name="telegram_promo_body_web">The web app has no notifications — the bot sends reminders to Telegram.</string>
+    <string name="telegram_promo_body_web">The web app has no notifications, so the bot sends reminders to Telegram.</string>
     <string name="telegram_promo_dismiss_cd">Hide Telegram tip</string>
     <string name="reminder_channel_title">Where all reminders go</string>
     <string name="reminder_channel_caption">For every reminder, not just this one.</string>
     <string name="reminder_channel_save_failed_short">Couldn't save. Try again.</string>
     <string name="reminder_channel_connect_title">Get reminders in Telegram</string>
-    <string name="reminder_channel_connect_body">Connect the Gisti bot — works for all reminders</string>
+    <string name="reminder_channel_connect_body">Connect the Gisti bot for all your reminders</string>
     <string name="reminder_channel_show_options">Show options</string>
     <string name="reminder_channel_hide_options">Hide options</string>
     <string name="reminder_channel_expanded_sd">Expanded</string>
@@ -2160,10 +2160,10 @@
     <string name="telegram_link_expired">This link has expired. Send /start to the bot to get a new one.</string>
     <string name="telegram_link_failed">Couldn't connect Telegram. Open the link from the bot again.</string>
     <!-- Background AI analysis: Android system notifications (AndroidAnalysisReadyNotifier, AnalysisWorker). -->
-    <string name="analysis_notification_channel_results">AI results</string>
+    <string name="analysis_notification_channel_results">Lists from AI</string>
     <string name="analysis_notification_channel_results_desc">When a checklist made by AI is ready</string>
-    <string name="analysis_notification_channel_progress">Analysis in progress</string>
-    <string name="analysis_notification_progress_title">Analyzing your content</string>
+    <string name="analysis_notification_channel_progress">Lists on the way</string>
+    <string name="analysis_notification_progress_title">Reading what you added</string>
     <string name="analysis_notification_checklist_ready_title">Your checklist is ready</string>
     <string name="analysis_notification_tap_to_open">Tap to open</string>
     <string name="analysis_notification_fill_ready_title">Answers are ready to review</string>
@@ -2172,24 +2172,24 @@
     <!-- Background AI analysis: Analyze screen (waiting / failed) and the in-app ready snackbar. -->
     <string name="analyze_failed_title">Couldn't create a checklist</string>
     <string name="analyze_error_nothing_found">We found nothing to turn into a checklist. Try a clearer photo or different text.</string>
-    <string name="analyze_error_input_too_large">This file is too large to analyze. Try a smaller file or a photo of the page.</string>
+    <string name="analyze_error_input_too_large">This file is too large. Try a smaller file or a photo of the page.</string>
     <string name="analyze_error_input_unreadable">We couldn't read this file. Pick it again.</string>
-    <string name="analyze_error_interrupted">The page reloaded before the analysis finished. Pick the file again.</string>
+    <string name="analyze_error_interrupted">The page reloaded before the list was ready. Pick the file again.</string>
     <string name="analyze_error_server">Something went wrong on our side. Try again in a moment.</string>
-    <string name="analyze_change_input">Change input</string>
+    <string name="analyze_change_input">Choose something else</string>
     <string name="analyze_try_again">Try again</string>
     <!-- Analyze Failed phase, Free user refused for credits (402) → paywall. -->
     <string name="analyze_failed_get_pro">Get Pro</string>
-    <string name="analyze_too_many_jobs">You already have %1$d analyses running. Wait for one to finish.</string>
+    <string name="analyze_too_many_jobs">%1$d lists are already on the way. Wait for one to finish.</string>
     <string name="analyze_loading_slow">Large files can take up to a minute</string>
-    <string name="analyze_waiting_leave_hint">You can leave — we'll let you know when it's ready</string>
+    <string name="analyze_waiting_leave_hint">You can leave, we'll let you know when it's ready</string>
     <string name="analyze_continue_in_background">Continue in background</string>
     <string name="analyze_waiting_network_title">Waiting for a connection</string>
-    <string name="analyze_waiting_network_description">The analysis starts automatically when you're back online</string>
+    <string name="analyze_waiting_network_description">Starts by itself when you're back online</string>
     <string name="analyze_waiting_notify_rationale">Allow notifications and we'll tell you when it's ready</string>
     <plurals name="analyze_jobs_in_progress">
-        <item quantity="one">%1$d analysis in progress</item>
-        <item quantity="other">%1$d analyses in progress</item>
+        <item quantity="one">%1$d list on the way</item>
+        <item quantity="other">%1$d lists on the way</item>
     </plurals>
     <string name="analyze_ready_snackbar">“%1$s” is ready</string>
     <string name="analyze_ready_open">Open</string>
@@ -2202,7 +2202,7 @@
     <string name="analyze_ready_view">View</string>
     <string name="analyze_failed_snackbar">Couldn't create a checklist</string>
     <string name="analyze_details">Details</string>
-    <string name="analyze_interrupted_snackbar">Analysis interrupted by a page reload</string>
+    <string name="analyze_interrupted_snackbar">The page reloaded and the list wasn't finished</string>
     <string name="analyze_error_checklist_gone">This checklist no longer exists.</string>
     <string name="analyze_error_invalid_input">We couldn't use this input. Try different text, a link or another file.</string>
     <string name="onboarding_try_ai_nothing_found">Gisti found nothing to turn into a list. Try describing it differently.</string>
@@ -2210,13 +2210,13 @@
     <!-- Home Deck (DESIGN_SPEC home-desk-2026-11-27 §8) -->
     <string name="desk_header_date">%1$s, %2$s</string>
     <plurals name="desk_headline_left">
-        <item quantity="one">%1$d thing left today</item>
-        <item quantity="other">%1$d things left today</item>
+        <item quantity="one">%1$d task left today</item>
+        <item quantity="other">%1$d tasks left today</item>
     </plurals>
     <string name="desk_headline_all_done">All done today</string>
     <plurals name="desk_headline_tomorrow">
-        <item quantity="one">%1$d thing tomorrow</item>
-        <item quantity="other">%1$d things tomorrow</item>
+        <item quantity="one">%1$d task tomorrow</item>
+        <item quantity="other">%1$d tasks tomorrow</item>
     </plurals>
     <string name="desk_headline_nothing">Nothing planned</string>
     <string name="desk_view_toggle_a11y">View</string>
@@ -2279,8 +2279,8 @@
     <string name="desk_left">%1$d left</string>
     <string name="desk_week_open_day_a11y">Open %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
     </plurals>
     <string name="desk_capture_title">New checklist from</string>
     <string name="desk_capture_photo">Photo</string>
@@ -2306,12 +2306,12 @@
     <string name="desk_error_body">Your lists are safe.</string>
     <string name="desk_menu_a11y">Widget options</string>
     <string name="desk_menu_tile_a11y">%1$s widget options</string>
-    <string name="desk_menu_export">Add to home screen</string>
+    <string name="desk_menu_export">Add to phone screen</string>
     <string name="desk_menu_resize">Resize</string>
     <string name="desk_menu_voice">Change by voice</string>
     <string name="desk_menu_edit">Edit Home</string>
     <string name="desk_menu_remove">Remove from Home</string>
-    <string name="desk_menu_brief_off">Turn off morning brief</string>
+    <string name="desk_menu_brief_off">Turn off morning order</string>
     <string name="desk_size_small">Small</string>
     <string name="desk_size_square">Square</string>
     <string name="desk_size_wide">Wide</string>
@@ -2326,7 +2326,7 @@
     <string name="desk_edit_title">Edit Home</string>
     <string name="desk_edit_sub">Drag to move · drag the corner to resize</string>
     <string name="desk_edit_done">Done</string>
-    <string name="desk_edit_section_brief">Morning brief</string>
+    <string name="desk_edit_section_brief">Morning order</string>
     <string name="desk_edit_section_widgets">Your widgets</string>
     <string name="desk_edit_brief_sub">Rearranges each morning</string>
     <string name="desk_edit_fixed">Fixed</string>
@@ -2342,7 +2342,7 @@
     <string name="desk_a11y_resize_to">Resize to %1$s</string>
     <string name="desk_gallery_title">Add a widget</string>
     <string name="desk_gallery_desc_today">Your day in time order. Tick right here.</string>
-    <string name="desk_gallery_desc_next_reminder">The next thing with a time, with a Done button.</string>
+    <string name="desk_gallery_desc_next_reminder">The next task with a time, with a Done button.</string>
     <string name="desk_gallery_desc_checklist">One list, ticked right here.</string>
     <string name="desk_gallery_desc_progress">How far along one list is.</string>
     <string name="desk_gallery_desc_week">The next seven days at a glance.</string>
@@ -2352,14 +2352,14 @@
     <string name="desk_gallery_presets">Presets</string>
     <string name="desk_gallery_presets_all">See all</string>
     <string name="desk_gallery_choose_list">Choose a list</string>
-    <string name="desk_export_title">Add to home screen</string>
-    <string name="desk_export_sub">%1$s · on your phone's home screen</string>
+    <string name="desk_export_title">Add to phone screen</string>
+    <string name="desk_export_sub">%1$s · on your phone screen</string>
     <string name="desk_export_resize">Hold it on your home screen to resize</string>
     <string name="desk_export_add">Add to home screen</string>
     <string name="desk_export_free">Free · updates when your lists change</string>
-    <string name="desk_export_manual_title">Add it from your home screen</string>
+    <string name="desk_export_manual_title">Add it from your phone screen</string>
     <string name="desk_export_manual_body">This phone's launcher can't add widgets from an app.</string>
-    <string name="desk_export_manual_step1">Touch and hold an empty spot on your home screen.</string>
+    <string name="desk_export_manual_step1">Touch and hold an empty spot on your phone screen.</string>
     <string name="desk_export_manual_step2">Tap Widgets.</string>
     <string name="desk_export_manual_step3">Find Gisti and drag the widget into place.</string>
     <string name="desk_export_manual_ok">Got it</string>
@@ -2376,13 +2376,13 @@
     <string name="desk_snack_restored">Home restored from your account</string>
     <string name="desk_msg_save_failed">Couldn't save. Try again.</string>
     <string name="desk_msg_item_update_failed">Couldn't update the item. Try again.</string>
-    <string name="desk_msg_pinned">On your home screen</string>
+    <string name="desk_msg_pinned">On your phone screen</string>
     <string name="desk_msg_export_failed">Couldn't add it</string>
     <string name="desk_msg_home_full">Home is full. Remove a widget first.</string>
     <string name="desk_msg_updated_elsewhere">Home updated from another device</string>
     <string name="desk_msg_example_failed">Couldn't create the list. Try again.</string>
     <string name="desk_msg_item_gone">This item was deleted.</string>
-    <string name="desk_pin_offer">Put Today on your home screen?</string>
+    <string name="desk_pin_offer">Put Today on your phone screen?</string>
     <string name="desk_pin_add">Add</string>
     <string name="desk_pin_dismiss_a11y">Not now</string>
     <!-- Home hints (DESIGN_SPEC home-hints-2026-12-23 §10) -->
@@ -2411,7 +2411,7 @@
     <string name="onb_starter_fitness">Home workout</string>
     <string name="onb_starter_travel">Weekend trip</string>
     <string name="onb_starter_routines">Morning routine</string>
-    <string name="onb_q2_title">One thing to do</string>
+    <string name="onb_q2_title">One task to start</string>
     <string name="onb_q2_body">It goes on Home. A reminder is optional.</string>
     <string name="onb_q2_field">Task</string>
     <string name="onb_q2_verb_call">Call…</string>
@@ -2427,7 +2427,7 @@
     <string name="onb_q2_preview">On Home</string>
     <string name="onb_q2_cta">Add and remind me</string>
     <string name="onb_q2_cta_no_reminder">Add</string>
-    <string name="onb_q2_empty_error">Type one thing, or tap Skip.</string>
+    <string name="onb_q2_empty_error">Type one task, or tap Skip.</string>
     <string name="desk_tag_new">New</string>
     <string name="desk_tag_smaller">Smaller</string>
     <string name="desk_tag_bigger">Bigger</string>
@@ -2465,8 +2465,8 @@
     <string name="desk_tile_gone_pick">Pick another one.</string>
     <string name="desk_gallery_sub">Samples below. Your own lists fill them in.</string>
     <plurals name="desk_things">
-        <item quantity="one">%1$d thing</item>
-        <item quantity="other">%1$d things</item>
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
     </plurals>
     <plurals name="desk_week_count">
         <item quantity="one">%1$d this week</item>
@@ -2641,13 +2641,13 @@
         <item quantity="other">%1$d tasks done today</item>
     </plurals>
     <string name="next_task_done">Done</string>
-    <string name="next_task_later">1 hour later</string>
+    <string name="next_task_later">In 1 hour</string>
     <string name="next_task_in_minutes">In %1$d min</string>
     <string name="next_task_time_in_minutes">%1$s, in %2$d min</string>
     <string name="next_task_mark_done">Mark "%1$s" as done</string>
     <string name="next_task_moved">Moved to %1$s</string>
     <string name="empty_first_row">What don't you want to forget?</string>
-    <string name="empty_first_item">Add the first item</string>
+    <string name="empty_first_item">Add the first task</string>
     <string name="empty_first_today">Add something for today</string>
     <string name="empty_try_1">Call mum tonight</string>
     <string name="empty_try_2">Buy milk and eggs</string>
@@ -2784,10 +2784,10 @@
     <string name="carry_over_hide">Hide until tomorrow</string>
     <string name="carry_over_today">Today</string>
     <string name="carry_over_tomorrow">Tomorrow</string>
-    <string name="carry_over_someday">Someday</string>
+    <string name="carry_over_someday">No date</string>
     <string name="carry_over_moved_today">Moved to today</string>
     <string name="carry_over_moved_tomorrow">Moved to tomorrow</string>
-    <string name="carry_over_moved_someday">Moved to Someday</string>
+    <string name="carry_over_moved_someday">Date removed</string>
     <string name="carry_over_failed">Couldn't move. Try again.</string>
     <string name="remind_ask_today">Remind you at %1$s?</string>
     <string name="remind_ask_tomorrow">Remind you tomorrow at %1$s?</string>
@@ -2822,7 +2822,7 @@
     <string name="calendar_add_for_day">Add for this day</string>
     <string name="calendar_added_to">Added to %1$s</string>
     <string name="evening_title">Move what's left</string>
-    <string name="evening_someday">Someday</string>
+    <string name="evening_someday">No date</string>
     <string name="evening_drop">Drop</string>
     <string name="evening_done">Done for today</string>
     <string name="evening_close">Close</string>

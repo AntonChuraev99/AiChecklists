@@ -11,8 +11,8 @@
     <string name="selected">Выбрано:</string>
     <string name="select">Выбрать</string>
     <string name="delete">Удалить</string>
-    <string name="add_item">Добавить элемент</string>
-    <string name="add_item_placeholder">Добавить элемент...</string>
+    <string name="add_item">Добавить</string>
+    <string name="add_item_placeholder">Добавить задачу...</string>
 
     <!-- Онбординг -->
     <string name="onboarding_skip">Пропустить</string>
@@ -23,11 +23,11 @@
     <string name="onboarding_welcome_chip_groceries">Продукты</string>
     <string name="onboarding_welcome_chip_trip">Сборы в поездку</string>
     <string name="onboarding_welcome_chip_workout">Тренировка</string>
-    <string name="onboarding_welcome_chip_todo">Дела на день</string>
+    <string name="onboarding_welcome_chip_todo">Задачи на день</string>
     <string name="onboarding_welcome_checklist_groceries">Продукты</string>
     <string name="onboarding_welcome_checklist_trip">Сборы в поездку</string>
     <string name="onboarding_welcome_checklist_workout">План тренировки</string>
-    <string name="onboarding_welcome_checklist_todo">Дела на день</string>
+    <string name="onboarding_welcome_checklist_todo">Задачи на день</string>
     <string name="onboarding_welcome_items_trip_1">Паспорт и билеты</string>
     <string name="onboarding_welcome_items_trip_2">Телефон и зарядка</string>
     <string name="onboarding_welcome_items_trip_3">Средства гигиены</string>
@@ -45,7 +45,7 @@
     <string name="onboarding_welcome_items_workout_3">Силовая</string>
     <string name="onboarding_welcome_items_workout_4">Растяжка</string>
     <string name="onboarding_welcome_items_workout_5">Заминка</string>
-    <string name="onboarding_welcome_items_todo_1">Самое важное дело</string>
+    <string name="onboarding_welcome_items_todo_1">Самая важная задача</string>
     <string name="onboarding_welcome_items_todo_2">Ответить на письма</string>
     <string name="onboarding_welcome_items_todo_3">Спланировать день</string>
     <string name="onboarding_welcome_items_todo_4">Короткий перерыв</string>
@@ -53,7 +53,7 @@
     <string name="onboarding_welcome_default_item_1">Нажмите +, чтобы добавить свой пункт</string>
     <string name="onboarding_welcome_default_item_2">Отмечайте пункты галочкой</string>
     <string name="onboarding_welcome_default_item_3">Поставьте напоминание, чтобы не забыть</string>
-    <string name="onboarding_welcome_default_item_4">Попросите AI заполнить список за вас</string>
+    <string name="onboarding_welcome_default_item_4">Попросите ИИ составить список за вас</string>
     <!-- Страница 1 — AI Чат -->
 
     <!-- Страница 2 — Создание из любого контента -->
@@ -70,10 +70,10 @@
 
 
 
-    <string name="onboarding_discover_widget_sheet_title">Добавить виджет на главный экран</string>
-    <string name="onboarding_discover_widget_step1">Нажмите и удерживайте главный экран</string>
+    <string name="onboarding_discover_widget_sheet_title">Добавить виджет на экран телефона</string>
+    <string name="onboarding_discover_widget_step1">Нажмите и удерживайте экран телефона</string>
     <string name="onboarding_discover_widget_step2">Нажмите «Виджеты» и найдите Gisti</string>
-    <string name="onboarding_discover_widget_step3">Перетащите виджет на главный экран</string>
+    <string name="onboarding_discover_widget_step3">Перетащите виджет на экран телефона</string>
     <string name="onboarding_discover_widget_done">Понятно</string>
     <string name="recurring_nudge_title">Повторять этот список каждую неделю?</string>
     <string name="recurring_nudge_subtitle">Сделайте его привычкой: он будет возвращаться каждую неделю.</string>
@@ -81,10 +81,10 @@
     <string name="recurring_nudge_dismiss">Скрыть</string>
     <string name="recurring_nudge_set_confirmation">Повтор раз в неделю включён</string>
     <string name="widget_promo_title">Добавьте виджет Gisti</string>
-    <string name="widget_promo_description">Чек-лист в одно касание, прямо на главном экране.</string>
+    <string name="widget_promo_description">Чек-лист прямо на экране телефона.</string>
     <string name="widget_promo_feature1">Список виден без открытия приложения</string>
-    <string name="widget_promo_feature2">Отмечайте пункты прямо с главного экрана</string>
-    <string name="widget_promo_feature3">Ежедневное напоминание, чтобы не сбиться с ритма</string>
+    <string name="widget_promo_feature2">Отмечайте пункты прямо с экрана телефона</string>
+    <string name="widget_promo_feature3">Список обновляется сам</string>
     <string name="widget_promo_add">Добавить виджет</string>
     <string name="widget_promo_skip">Не сейчас</string>
 
@@ -92,14 +92,14 @@
     <string name="onboarding_progress_a11y">Шаг %1$d из %2$d</string>
     <string name="onboarding_showcase_title_lead">Превратите что угодно</string>
     <string name="onboarding_showcase_title_accent">в чек-лист</string>
-    <string name="onboarding_showcase_subtitle">Напишите, сфотографируйте или просто скажите — Gisti разложит по пунктам.</string>
+    <string name="onboarding_showcase_subtitle">Напишите, сфотографируйте или просто скажите. Gisti разложит всё по пунктам.</string>
     <string name="onboarding_showcase_write_title">Напишите цель</string>
     <string name="onboarding_showcase_write_caption">Получите план по шагам</string>
     <string name="onboarding_showcase_attach_title">Фото или файл</string>
-    <string name="onboarding_showcase_attach_caption">Снимок, PDF, ссылка или голос — в список</string>
+    <string name="onboarding_showcase_attach_caption">Фото, PDF, ссылка или голос станут списком</string>
     <string name="onboarding_showcase_talk_title">Обсудите с Gisti</string>
-    <string name="onboarding_showcase_talk_caption_call">Чат или звонок — про ваши дела</string>
-    <string name="onboarding_showcase_talk_caption_chat">Пишите в чат про ваши дела</string>
+    <string name="onboarding_showcase_talk_caption_call">Обсудите планы в чате или по звонку</string>
+    <string name="onboarding_showcase_talk_caption_chat">Обсудите планы с Gisti в чате</string>
     <string name="onboarding_showcase_cta">Попробовать</string>
     <string name="onboarding_demo_write_prompt">Пляж</string>
     <string name="onboarding_demo_write_item_1">SPF-крем</string>
@@ -111,7 +111,7 @@
     <string name="onboarding_sample_body">Посмотрите, как Gisti превратит эту записку в список.</string>
     <string name="onboarding_sample_cta">Попробовать на записке</string>
     <string name="onboarding_sample_badge">Пример</string>
-    <string name="onboarding_sample_image_a11y">Пример фото: записка от руки с шестью делами</string>
+    <string name="onboarding_sample_image_a11y">Пример фото: записка от руки с шестью задачами</string>
     <string name="onboarding_sample_note_title">на неделе!!</string>
     <string name="onboarding_sample_note_1">маме позвонить про вс</string>
     <string name="onboarding_sample_note_2">молоко, яйца, хлеб</string>
@@ -131,7 +131,7 @@
     <string name="onboarding_sample_item_5">Вернуть книги в библиотеку</string>
     <string name="onboarding_sample_item_6">Йога в четверг</string>
     <string name="onboarding_try_type_placeholder">Например: собраться на море</string>
-    <string name="onboarding_try_type_empty_hint">Сначала напишите цель — или выберите идею ниже</string>
+    <string name="onboarding_try_type_empty_hint">Сначала напишите цель или выберите идею ниже</string>
     <string name="onboarding_try_talk_title">Обсудите с Gisti</string>
     <string name="onboarding_try_ai_error">Gisti сейчас не может подключиться к ИИ. Попробуйте пример или сохраните текст списком.</string>
     <string name="onboarding_try_ai_error_sample">Попробовать пример</string>
@@ -147,7 +147,7 @@
     <!-- Onboarding step 2, one screen per choice (docs/designs/onboarding-steps-2026-11-17) -->
     <string name="onboarding_showcase_example">Показать на примере</string>
     <string name="onboarding_write_title">Что нужно сделать?</string>
-    <string name="onboarding_write_subtitle">Напишите цель или зажмите микрофон — Gisti разложит её по шагам.</string>
+    <string name="onboarding_write_subtitle">Напишите цель или зажмите микрофон. Gisti разложит её по шагам.</string>
     <string name="onboarding_write_ideas_title">Или начните с идеи</string>
     <string name="onboarding_mic_denied">Доступ к микрофону выключен. Можно написать цель текстом.</string>
     <string name="onboarding_attach_title">Превратите фото или файл в список</string>
@@ -156,7 +156,7 @@
     <string name="onboarding_source_pdf_caption">Билеты, планы, документы</string>
     <string name="onboarding_source_link_caption">Рецепт или статья</string>
     <string name="onboarding_source_voice_caption">Просто скажите</string>
-    <string name="onboarding_talk_greeting">Привет! Расскажите, что у вас на уме, — я разложу это по задачам.</string>
+    <string name="onboarding_talk_greeting">Привет. Расскажите, что у вас на уме, а я разложу это по задачам.</string>
     <string name="onboarding_talk_greeting_hint_call">Напишите, зажмите микрофон для голосового или позвоните мне.</string>
     <string name="onboarding_talk_greeting_hint_chat">Напишите или зажмите микрофон для голосового.</string>
     <string name="onboarding_talk_starters_title">Например</string>
@@ -168,13 +168,13 @@
 
     <!-- Боковое меню -->
     <string name="drawer_section_navigate">Навигация</string>
-    <string name="drawer_section_help">Помощь &amp; Обратная связь</string>
+    <string name="drawer_section_help">Помощь и отзывы</string>
     <string name="drawer_section_about">О приложении</string>
     <string name="drawer_tagline">ИИ Чек-листы</string>
     <string name="drawer_version_label">Версия %1$s</string>
     <string name="drawer_logo_content_description">Логотип Gisti</string>
     <string name="drawer_item_home">Главная</string>
-    <string name="drawer_item_mcp">Gisti MCP</string>
+    <string name="drawer_item_mcp">Claude и другие приложения</string>
     <string name="drawer_promo_web_top">ТАКЖЕ В БРАУЗЕРЕ</string>
     <string name="drawer_promo_web_bottom">Открыть gisti-ai.com</string>
     <string name="drawer_promo_web_cd">Открыть веб-версию Gisti на gisti-ai.com</string>
@@ -183,13 +183,13 @@
     <string name="main_title">Мои чек-листы</string>
     <string name="main_empty_title">Готовы навести порядок?</string>
     <string name="main_empty_description">Создайте первый чек-лист или позвольте ИИ составить его из текста, фото или документа.</string>
-    <string name="main_empty_cta">Создать чеклист</string>
+    <string name="main_empty_cta">Создать чек-лист</string>
     <string name="main_error_title">Не удалось загрузить чек-листы</string>
     <string name="main_error_description">Что-то пошло не так. Ваши чек-листы на месте, попробуйте ещё раз.</string>
     <string name="main_error_retry">Попробовать снова</string>
     <string name="main_create_checklist">Создать чек-лист</string>
     <string name="main_create_checklist_locked">Откройте больше с Премиум</string>
-    <string name="main_create_checklist_action">Новый чеклист</string>
+    <string name="main_create_checklist_action">Новый чек-лист</string>
     <string name="main_ai_analysis">ИИ-анализ</string>
     <string name="main_no_items">Пусто</string>
     <string name="main_my_lists">Мои списки</string>
@@ -205,7 +205,7 @@
     <string name="main_prompt_link_prefill">Создай список из: </string>
     <string name="main_prompt_remind_prefill">Напомни мне </string>
     <string name="main_create_with_ai_action">Создать с ИИ</string>
-    <string name="main_create_with_ai_prefill">Создай чеклист для </string>
+    <string name="main_create_with_ai_prefill">Создай чек-лист для </string>
     <string name="main_prompt_plan_day_query">Что мне сделать сегодня?</string>
     <string name="activation_hero_title">Что помочь организовать?</string>
     <string name="activation_hero_subtitle">Опишите что угодно, и я составлю чек-лист. Или начните с готового:</string>
@@ -222,10 +222,10 @@
     <string name="checklist_prompt_add_items">Добавить пункты</string>
     <string name="checklist_prompt_summary">Итог</string>
     <string name="checklist_prompt_remind">Напомнить</string>
-    <string name="checklist_prompt_whats_missing_query">Чего не хватает в этом чеклисте?</string>
-    <string name="checklist_prompt_generate_ideas_query">Сгенерируй свежие идеи, что можно добавить в этот чеклист.</string>
-    <string name="checklist_prompt_summary_query">Подведи итог моего прогресса по этому чеклисту.</string>
-    <string name="checklist_prompt_add_items_query">Предложи ещё пункты для этого чеклиста.</string>
+    <string name="checklist_prompt_whats_missing_query">Чего не хватает в этом чек-листе?</string>
+    <string name="checklist_prompt_generate_ideas_query">Сгенерируй свежие идеи, что можно добавить в этот чек-лист.</string>
+    <string name="checklist_prompt_summary_query">Подведи итог моего прогресса по этому чек-листу.</string>
+    <string name="checklist_prompt_add_items_query">Предложи ещё пункты для этого чек-листа.</string>
     <string name="checklist_prompt_remind_prefill">Напомни мне </string>
     <!-- Item-create dock (checklist detail "+" reuses the chat dock input to add items) -->
     <string name="item_create_input_placeholder">Я хочу…</string>
@@ -255,11 +255,11 @@
     <string name="create_title">Новый чек-лист</string>
     <string name="create_name_section">Название чек-листа</string>
     <string name="create_name_placeholder">Например, задачи по проекту</string>
-    <string name="create_items_section">Элементы</string>
+    <string name="create_items_section">Задачи</string>
     <string name="create_add_item">Добавить элемент</string>
     <string name="create_add_item_dialog_title">Добавить элемент</string>
     <string name="create_item_name_label">Текст элемента</string>
-    <string name="create_edit_item">Редактировать элемент</string>
+    <string name="create_edit_item">Изменить задачу</string>
     <string name="create_confirm_item_edit">Сохранить изменения</string>
     <string name="create_choose_template">Выбрать из шаблона</string>
 
@@ -269,10 +269,10 @@
     <string name="templates_no_results">Шаблоны не найдены</string>
     <string name="templates_no_results_description">Попробуйте другой поисковый запрос</string>
     <string name="templates_empty_title">Шаблоны недоступны</string>
-    <string name="templates_empty_description">Загляните позже — здесь появятся готовые чек-листы.</string>
-    <string name="templates_item_count">%1$d элементов</string>
-    <string name="templates_preview_items">Шаблон содержит %1$d элементов:</string>
-    <string name="templates_and_more">... и ещё %1$d элементов</string>
+    <string name="templates_empty_description">Готовые чек-листы появятся здесь позже.</string>
+    <string name="templates_item_count">Пунктов: %1$d</string>
+    <string name="templates_preview_items">В шаблоне пунктов: %1$d</string>
+    <string name="templates_and_more">... и ещё %1$d</string>
     <string name="templates_use_template">Использовать шаблон</string>
     <string name="templates_section_title">Выберите шаблон</string>
     <string name="templates_tap_to_use">Нажмите, чтобы использовать</string>
@@ -281,39 +281,39 @@
     <!-- Экран предпросмотра шаблона -->
     <string name="template_preview_title">Предпросмотр</string>
     <string name="template_preview_items_count">%1$d элементов</string>
-    <string name="template_preview_create_button">Создать чек-лист (%1$d элементов)</string>
+    <string name="template_preview_create_button">Создать чек-лист (%1$d)</string>
     <string name="template_preview_creating">Создание...</string>
-    <string name="template_preview_remove_item">Удалить элемент</string>
+    <string name="template_preview_remove_item">Удалить пункт</string>
     <string name="template_preview_add_item">Добавить элемент</string>
-    <string name="template_preview_add_item_hint">Добавить элемент...</string>
+    <string name="template_preview_add_item_hint">Добавить пункт...</string>
 
     <!-- Экран предпросмотра результата ИИ-анализа -->
-    <string name="analyze_preview_title">Результат ИИ</string>
+    <string name="analyze_preview_title">Ваш список</string>
     <string name="analyze_preview_fill_title">Результат заполнения ИИ</string>
     <string name="analyze_preview_for_checklist">Для чек-листа: %1$s</string>
     <string name="analyze_preview_name_label">Название чек-листа</string>
     <string name="analyze_preview_fill_name_label">Название заполнения</string>
     <string name="analyze_preview_items_count">%1$d элементов</string>
-    <string name="analyze_preview_create_button">Создать чек-лист (%1$d элементов)</string>
+    <string name="analyze_preview_create_button">Создать чек-лист (%1$d)</string>
     <string name="analyze_preview_create_fill_button">Создать заполнение (%1$d элементов)</string>
     <string name="analyze_preview_creating">Создание...</string>
-    <string name="analyze_preview_remove_item">Удалить элемент</string>
+    <string name="analyze_preview_remove_item">Удалить пункт</string>
     <string name="analyze_preview_add_item">Добавить элемент</string>
-    <string name="analyze_preview_add_item_hint">Добавить элемент...</string>
-    <string name="analyze_preview_folder_hint">ИИ распределил элементы по папкам. Переименовать и переставить можно после создания.</string>
+    <string name="analyze_preview_add_item_hint">Добавить пункт...</string>
+    <string name="analyze_preview_folder_hint">ИИ разложил пункты по папкам. Переименовать и переставить можно потом.</string>
     <string name="analyze_preview_use_folders_label">Использовать папки</string>
-    <string name="analyze_preview_use_folders_helper">Сгруппировать элементы по папкам, предложенным ИИ. Без папок — простой плоский список.</string>
-    <string name="analyze_preview_soft_cap_hint">Короткие списки чаще доводят до конца — мы оставили первые 10. Добавьте больше ниже, если нужно.</string>
+    <string name="analyze_preview_use_folders_helper">Разложить пункты по папкам, которые предложил ИИ. Без них будет простой список.</string>
+    <string name="analyze_preview_soft_cap_hint">Короткие списки чаще доводят до конца, поэтому здесь первые 10. Остальное добавьте ниже.</string>
     <string name="analyze_preview_show_more">Показать ещё %1$d</string>
     <string name="analyze_preview_show_less">Свернуть</string>
     <string name="analyze_preview_add_all">Добавить все</string>
-    <string name="analyze_preview_add_overflow_item">Добавить элемент</string>
+    <string name="analyze_preview_add_overflow_item">Добавить пункт</string>
 
     <!-- Экран анализа -->
-    <string name="analyze_title">ИИ-анализ</string>
-    <string name="analyze_button">Анализировать</string>
-    <string name="analyze_loading">Анализируем контент</string>
-    <string name="analyze_loading_description">ИИ извлекает элементы чек-листа...</string>
+    <string name="analyze_title">Составить список</string>
+    <string name="analyze_button">Составить список</string>
+    <string name="analyze_loading">Читаем то, что вы добавили</string>
+    <string name="analyze_loading_description">Выбираем пункты...</string>
     <string name="analyze_source_photo">Фото</string>
     <string name="analyze_source_pdf">PDF</string>
     <string name="analyze_source_link_short">Ссылка</string>
@@ -322,9 +322,9 @@
     <string name="analyze_source_text_short">Текст</string>
     <string name="analyze_source_change">Сменить источник: %1$s</string>
     <string name="analyze_select_source_short">Выберите источник</string>
-    <string name="analyze_url_label">URL</string>
+    <string name="analyze_url_label">Ссылка</string>
     <string name="analyze_url_placeholder">https://example.com/article</string>
-    <string name="analyze_text_placeholder">Вставьте заметки с совещания, статьи, инструкции — всё, что хотите превратить в чек-лист...</string>
+    <string name="analyze_text_placeholder">Вставьте заметки, статью или рецепт...</string>
     <string name="analyze_text_label">Ваш текст</string>
     <string name="analyze_select_photo">Выбрать фото</string>
     <string name="analyze_select_pdf">Выбрать PDF</string>
@@ -335,14 +335,14 @@
     <string name="analyze_checklist_name_label">Название чек-листа</string>
     <string name="analyze_checklist_name_placeholder">Мой чек-лист</string>
     <string name="analyze_create_checklist">Создать чек-лист</string>
-    <string name="analyze_error_no_input">Выберите источник для анализа</string>
-    <string name="analyze_error_empty_url">Введите URL для анализа</string>
-    <string name="analyze_error_invalid_url">Введите корректный URL</string>
-    <string name="analyze_error_empty_text">Введите текст для анализа</string>
-    <string name="analyze_error_no_file">Выберите файл для анализа</string>
+    <string name="analyze_error_no_input">Выберите, из чего составить список</string>
+    <string name="analyze_error_empty_url">Сначала вставьте ссылку</string>
+    <string name="analyze_error_invalid_url">Проверьте ссылку</string>
+    <string name="analyze_error_empty_text">Сначала введите текст</string>
+    <string name="analyze_error_no_file">Сначала выберите файл</string>
     <string name="analyze_error_empty_name">Дайте чек-листу название</string>
-    <string name="analyze_cost_info">Это действие стоит %1$d кредитов</string>
-    <string name="analyze_not_enough_credits">Недостаточно кредитов. Получите больше, чтобы продолжить.</string>
+    <string name="analyze_cost_info">Спишется кредитов: %1$d</string>
+    <string name="analyze_not_enough_credits">Не хватает кредитов на новый список.</string>
 
     <!-- Запись голоса -->
     <string name="analyze_voice_tap_to_record">Нажмите для записи</string>
@@ -352,8 +352,8 @@
     <string name="analyze_voice_play">Воспроизвести запись</string>
     <string name="analyze_voice_delete">Удалить запись</string>
     <string name="analyze_voice_permission_required">Необходим доступ к микрофону</string>
-    <string name="analyze_voice_permission_denied">Доступ к микрофону запрещён. Разрешите его, чтобы записывать голос.</string>
-    <string name="analyze_voice_permission_denied_settings">Доступ к микрофону отключён. Включите его в настройках для записи голоса.</string>
+    <string name="analyze_voice_permission_denied">Разрешите микрофон, чтобы записать голос.</string>
+    <string name="analyze_voice_permission_denied_settings">Микрофон выключен. Включите его в настройках.</string>
     <string name="analyze_voice_permission_denied_site_settings">Разрешите доступ к микрофону в настройках сайта (значок замка в адресной строке) и попробуйте снова.</string>
     <string name="analyze_voice_try_again">Попробовать снова</string>
     <string name="analyze_voice_permission_granted">Микрофон включён. Нажмите запись, чтобы начать.</string>
@@ -361,7 +361,7 @@
     <string name="analyze_voice_recording_failed">Не удалось записать звук. Попробуйте ещё раз.</string>
     <string name="analyze_voice_playback_failed">Не удалось воспроизвести запись. Попробуйте ещё раз.</string>
     <string name="analyze_voice_open_settings">Открыть настройки</string>
-    <string name="analyze_error_no_recording">Запишите голосовое сообщение для анализа</string>
+    <string name="analyze_error_no_recording">Сначала запишите голос</string>
 
     <!-- Выбор цели заполнения -->
     <string name="fill_target_title">Куда заполнить?</string>
@@ -385,7 +385,7 @@
 
     <!-- Экран деталей чек-листа -->
     <string name="checklist_not_found">Чек-лист не найден</string>
-    <string name="checklist_not_found_description">Не удалось открыть чек-лист — возможно, он повреждён или загружен не полностью. Можно удалить его, чтобы убрать из списка.</string>
+    <string name="checklist_not_found_description">Чек-лист не открылся: возможно, он повреждён. Его можно удалить.</string>
     <string name="checklist_not_found_delete_message">Удалить этот чек-лист? Действие нельзя отменить.</string>
     <string name="checklist_edit_title">Редактировать чек-лист</string>
     <string name="checklist_edit">Редактировать</string>
@@ -413,15 +413,15 @@
     <string name="fills_default_name">Основное</string>
     <string name="checklist_add_fill_dialog_title">Новое заполнение</string>
     <string name="checklist_fill_name_label">Название заполнения</string>
-    <string name="checklist_fill_name_placeholder">Например, Квартира на Ленина</string>
+    <string name="checklist_fill_name_placeholder">Например, квартира на Ленина</string>
     <string name="reorder">Изменить порядок</string>
     <string name="done">Готово</string>
-    <string name="delete_item">Удалить элемент</string>
+    <string name="delete_item">Удалить задачу</string>
     <string name="undo">Отменить</string>
     <string name="more_options">Дополнительно</string>
     <string name="separate_completed">Отделить выполненные</string>
-    <string name="auto_delete_completed">Удалять элементы после выполнения</string>
-    <string name="delete_completed_items">Удалить выполненные элементы</string>
+    <string name="auto_delete_completed">Удалять сразу после выполнения</string>
+    <string name="delete_completed_items">Удалить выполненные</string>
     <string name="completed_count">Выполнено (%1$d)</string>
     <string name="delete_checklist">Удалить чек-лист</string>
     <string name="collapse">Свернуть</string>
@@ -435,7 +435,7 @@
     <string name="folder_progress">%1$d/%2$d</string>
     <string name="folder_actions_title">Действия с папкой</string>
     <string name="folder_reminder">Напоминание</string>
-    <string name="folder_reminder_active">Напоминание установлено</string>
+    <string name="folder_reminder_active">Напоминание включено</string>
     <string name="folder_reminder_unavailable">Эта папка больше недоступна.</string>
     <string name="folder_rename">Переименовать</string>
     <string name="folder_rename_title">Переименовать папку</string>
@@ -445,9 +445,9 @@
     <string name="folder_delete">Удалить папку</string>
     <string name="folder_delete_title">Удалить папку?</string>
     <string name="folder_delete_message_empty">Удалить эту папку?</string>
-    <string name="folder_delete_message_one">Будет удалена папка и 1 элемент внутри. Это действие нельзя отменить.</string>
+    <string name="folder_delete_message_one">Удалится папка и 1 задача в ней. Это действие нельзя отменить.</string>
     <!-- Количество в скобках: строка не plurals, а «%1$d элементов» неверно для 2–4 -->
-    <string name="folder_delete_message_other">Будет удалена папка и элементы внутри (%1$d). Это действие нельзя отменить.</string>
+    <string name="folder_delete_message_other">Удалится папка и задачи в ней (%1$d). Это действие нельзя отменить.</string>
     <string name="move_to_folder_title">Переместить в…</string>
     <string name="move_to_root">Верхний уровень</string>
     <string name="move_here_current">Сейчас здесь</string>
@@ -457,7 +457,7 @@
     <string name="folders_toggle">Папки</string>
     <string name="folders_toggle_weekly_hint">Недоступно в недельном виде</string>
     <string name="folders_disable_title">Отключить папки?</string>
-    <string name="folders_disable_message">Папки исчезнут, а все элементы перейдут на верхний уровень. Сами элементы сохранятся.</string>
+    <string name="folders_disable_message">Папки исчезнут, а все задачи останутся в списке.</string>
     <string name="folders_disable_confirm">Отключить</string>
     <string name="folders_disable_cancel">Отмена</string>
 
@@ -466,8 +466,8 @@
 
     <!-- Экран деталей заполнения -->
     <string name="fill_not_found">Заполнение не найдено</string>
-    <string name="fill_complete_title">Всё выполнено!</string>
-    <string name="fill_complete_description">Отличная работа!</string>
+    <string name="fill_complete_title">Всё готово</string>
+    <string name="fill_complete_description">Всё отмечено</string>
     <string name="fill_edit_title">Редактировать заполнение</string>
     <string name="fill_add_note">Добавить заметку</string>
     <string name="fill_note_dialog_title">Заметка</string>
@@ -485,9 +485,9 @@
     <string name="detail_item_sheet_action_edit_note">Редактировать заметку</string>
     <string name="detail_item_sheet_action_delete">Удалить элемент</string>
     <string name="detail_item_sheet_action_open_link">Открыть ссылку</string>
-    <string name="detail_item_sheet_subtitle_no_reminder">Нажмите, чтобы установить</string>
+    <string name="detail_item_sheet_subtitle_no_reminder">Нажмите, чтобы поставить</string>
     <string name="detail_item_sheet_subtitle_no_note">Нажмите, чтобы добавить</string>
-    <string name="detail_item_sheet_edit_text_hint">Текст элемента</string>
+    <string name="detail_item_sheet_edit_text_hint">Текст пункта</string>
 
     <!-- Шторка деталей элемента — вложения. Ключи существовали в en и hi, но не здесь: раздел
          рисовался только на экране чек-листа, и по-русски он показывал английский текст. Теперь ту
@@ -503,16 +503,16 @@
     <string name="attachment_fullscreen_close_cd">Закрыть</string>
     <string name="attachment_fullscreen_delete_cd">Удалить вложение</string>
     <string name="attachment_fullscreen_counter">%1$d из %2$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">Бесплатно: 3 вложения на элемент. С Премиум — без ограничений.</string>
+    <string name="attachment_premium_limit_reached_snackbar">Бесплатно: 3 вложения на задачу. С Премиум без ограничений.</string>
     <string name="attachment_load_error">Не удалось загрузить вложение</string>
     <string name="attachment_size_too_large_snackbar">Вложение слишком большое (максимум 10 МБ)</string>
     <string name="attachment_deleted_snackbar">Вложение удалено</string>
 
     <!-- Приоритет элемента (звезда) -->
-    <string name="item_priority_mark">Отметить как важный</string>
-    <string name="item_priority_unmark">Снять пометку важного</string>
-    <string name="item_priority_action">Важный</string>
-    <string name="fill_note_placeholder">Добавьте заметку к этому элементу...</string>
+    <string name="item_priority_mark">Отметить важной</string>
+    <string name="item_priority_unmark">Снять отметку «Важное»</string>
+    <string name="item_priority_action">Важное</string>
+    <string name="fill_note_placeholder">Добавьте заметку...</string>
     <string name="fill_cover_change">Изменить обложку</string>
     <string name="fill_cover_remove">Удалить обложку</string>
 
@@ -533,7 +533,7 @@
     <string name="limit_fill_count">%1$d/%2$d заполнений</string>
 
     <!-- Кредиты ИИ -->
-    <string name="credits_display">%1$d кредитов</string>
+    <string name="credits_display">Кредитов: %1$d</string>
     <string name="credits_get_more">Получить кредиты</string>
     <string name="credits_pro_badge">PRO</string>
     <string name="credits_your_credits">Ваши кредиты ИИ</string>
@@ -608,12 +608,12 @@
     <string name="splash_loading">Подготовка...</string>
 
     <!-- Ошибки (используются во ViewModel) -->
-    <string name="error_add_at_least_one_item">Добавьте хотя бы один элемент</string>
+    <string name="error_add_at_least_one_item">Добавьте хотя бы один пункт</string>
     <string name="error_create_checklist_failed">Не удалось создать чек-лист</string>
     <string name="error_generate_pdf_failed">Не удалось создать PDF</string>
     <string name="error_no_data_available">Данные недоступны</string>
     <string name="error_template_not_found">Шаблон не найден</string>
-    <string name="error_template_load_failed">Не удалось загрузить шаблон</string>
+    <string name="error_template_load_failed">Не удалось открыть шаблон</string>
     <string name="error_fill_not_found">Основное заполнение не найдено</string>
     <string name="error_save_failed">Не удалось сохранить</string>
     <string name="error_create_fill_failed">Не удалось создать заполнение</string>
@@ -621,9 +621,9 @@
     <string name="create_error_name_required">Введите название чек-листа</string>
     <string name="fill_error_name_required">Введите название</string>
     <string name="analyze_error_select_checklist">Выберите чек-лист</string>
-    <string name="analyze_error_analysis_failed">Не удалось проанализировать</string>
+    <string name="analyze_error_analysis_failed">Не удалось составить список</string>
     <string name="analyze_error_network">Проблема с подключением. Проверьте интернет и попробуйте снова</string>
-    <string name="analyze_error_user_not_ready">Выполняем вход… попробуйте ещё раз через минуту</string>
+    <string name="analyze_error_user_not_ready">Входим в аккаунт… Попробуйте через минуту</string>
     <!-- Имена по умолчанию (используются во ViewModel) -->
     <string name="default_checklist_name">Новый чек-лист</string>
     <string name="default_fill_name">AI-заполнение</string>
@@ -636,7 +636,7 @@
     <string name="share_screen_title">Поделиться чек-листом</string>
     <string name="share_select_format">Выберите формат</string>
     <string name="share_as_text">Обычный текст</string>
-    <string name="share_as_text_description">Удобный для копирования формат для сообщений</string>
+    <string name="share_as_text_description">Удобно вставить в сообщение</string>
     <string name="share_as_pdf">Документ PDF</string>
     <string name="share_as_pdf_description">Форматированный документ с флажками</string>
     <string name="share_button">Поделиться</string>
@@ -646,13 +646,13 @@
     <!-- Шторка обратной связи -->
     <string name="feedback_only_title">Оставить отзыв</string>
     <string name="feedback_only_description">Расскажите, что думаете</string>
-    <string name="feedback_thanks_message">Спасибо за отзыв!</string>
+    <string name="feedback_thanks_message">Спасибо за отзыв</string>
 
     <!-- CSAT-опрос -->
     <string name="csat_title">Как вам Gisti?</string>
     <string name="csat_not_good">Не нравится</string>
     <string name="csat_okay">Нормально</string>
-    <string name="csat_love_it">Обожаю!</string>
+    <string name="csat_love_it">Обожаю</string>
     <string name="csat_whats_the_problem">В чём главная проблема?</string>
     <string name="csat_what_could_be_better">Что можно улучшить?</string>
     <!-- Чипы «Не нравится» -->
@@ -671,11 +671,11 @@
     <string name="csat_submit">Отправить</string>
 
     <!-- Напоминания -->
-    <string name="reminder_set_reminder">Установить напоминание</string>
+    <string name="reminder_set_reminder">Поставить напоминание</string>
     <string name="reminder_in_one_hour">Через 1 час</string>
     <string name="reminder_tomorrow_morning">Завтра утром</string>
     <string name="reminder_tomorrow_evening">Завтра вечером</string>
-    <string name="reminder_pick_date_time">Выбрать дату &amp; время</string>
+    <string name="reminder_pick_date_time">Выбрать дату и время</string>
     <string name="reminder_remove">Удалить напоминание</string>
     <string name="add_to_google_calendar">Добавить в Google Календарь</string>
     <string name="calendar_app_not_found">Не удалось открыть календарь</string>
@@ -705,13 +705,13 @@
     </plurals>
     <string name="reminder_exact_alarm_title">Включить точные напоминания</string>
     <string name="reminder_exact_alarm_step1">Нажмите «Открыть настройки» ниже</string>
-    <string name="reminder_exact_alarm_step2">Найдите «Будильники &amp; напоминания»</string>
+    <string name="reminder_exact_alarm_step2">Найдите «Будильники и напоминания»</string>
     <string name="reminder_exact_alarm_step3">Включите для Gisti</string>
     <string name="reminder_exact_alarm_description">Без этого напоминания могут приходить с небольшой задержкой.</string>
     <string name="reminder_exact_alarm_dont_show">Больше не показывать</string>
     <string name="reminder_exact_alarm_open_settings">Открыть настройки</string>
     <string name="reminder_exact_alarm_skip">Пропустить</string>
-    <string name="reminder_exact_alarm_granted">Точные напоминания включены!</string>
+    <string name="reminder_exact_alarm_granted">Точные напоминания включены</string>
     <string name="reminder_exact_alarm_denied">Напоминания могут приходить с небольшой задержкой</string>
 
     <!-- Full-screen (alarm-style) reminder -->
@@ -734,7 +734,7 @@
     <string name="reminder_notification_permission_title">Включить уведомления</string>
     <string name="reminder_notification_permission_description">Разрешите Gisti уведомлять вас, когда наступит время напоминания, чтобы не пропустить важный чек-лист.</string>
     <string name="reminder_notification_permission_feature1">Получайте уведомления в точно заданное время</string>
-    <string name="reminder_notification_permission_feature2">Видите название чек-листа и оставшиеся элементы</string>
+    <string name="reminder_notification_permission_feature2">Видите название чек-листа и оставшиеся пункты</string>
     <string name="reminder_notification_permission_feature3">Нажмите на уведомление, чтобы сразу перейти</string>
     <string name="reminder_notification_permission_enable">Включить уведомления</string>
     <string name="reminder_notification_permission_skip">Не сейчас</string>
@@ -844,7 +844,7 @@
     <string name="checklist_item_deleted">«%1$s» удалён</string>
 
     <!-- Экран поделиться — предпросмотр -->
-    <string name="share_items_progress">%1$d/%2$d элементов</string>
+    <string name="share_items_progress">%1$d из %2$d</string>
 
     <!-- Онбординг — интерактивный — шаг настройки -->
 
@@ -856,7 +856,7 @@
 
     <!-- Настройка виджета -->
     <string name="widget_config_title">Выбрать чек-лист</string>
-    <string name="widget_config_items_count">%1$d элементов</string>
+    <string name="widget_config_items_count">Пунктов: %1$d</string>
     <string name="widget_config_empty_title">Чек-листов пока нет</string>
     <string name="widget_config_empty_description">Сначала создайте чек-лист в приложении, затем вернитесь для настройки виджета.</string>
 
@@ -1159,7 +1159,7 @@
     <!-- Экран «Сегодня» -->
     <string name="today_title">Сегодня</string>
     <string name="today_empty_state_title">Всё чисто</string>
-    <string name="today_empty_state_description">На сегодня ничего не запланировано. Добавьте задачу — она попадёт во Входящие.</string>
+    <string name="today_empty_state_description">На сегодня ничего не запланировано. Новая задача попадёт во Входящие.</string>
     <!-- Вариант для экранов без поля быстрого ввода: не обещает кнопку, которой там нет -->
     <string name="today_empty_state_description_no_capture">На сегодня ничего не запланировано. Здесь появятся задачи с напоминанием.</string>
     <string name="today_all_done_title">Всё готово</string>
@@ -1168,7 +1168,7 @@
     <string name="today_task_captured_message">Добавлено во Входящие</string>
     <string name="today_task_captured_action">Открыть Входящие</string>
     <string name="today_no_checklists_title">Здесь пока пусто</string>
-    <string name="today_no_checklists_description">Добавьте первую задачу — она попадёт во Входящие.</string>
+    <string name="today_no_checklists_description">Добавьте первую задачу, она попадёт во Входящие.</string>
     <string name="calendar_empty_description">Задачи со сроком появятся здесь. Добавьте задачу и выберите, когда её сделать.</string>
     <string name="calendar_error_title">Не удалось загрузить календарь</string>
     <string name="calendar_error_retry">Повторить</string>
@@ -1218,25 +1218,25 @@
     <!-- Комбо: "По %1$s в %2$s" — %1$s = день недели, %2$s = HH:MM -->
     <string name="smart_add_chip_combined_weekday_repeat">По %1$s в %2$s</string>
     <!-- Подсказки Smart Add: показываются когда пользователь добавляет неполную фразу -->
-    <string name="smart_add_hint_add_item_text">Добавь текст пункта — например «созвон каждое воскресенье в 12»</string>
-    <string name="smart_add_hint_add_time">Допиши время — например «в 12» или «в 7 утра»</string>
+    <string name="smart_add_hint_add_item_text">Напишите и саму задачу, например «созвон каждое воскресенье в 12»</string>
+    <string name="smart_add_hint_add_time">Допишите время, например «в 12» или «в 7 утра»</string>
 
     <!-- Чипы meta-данных пункта (read-only индикаторы под текстом в ChecklistItemCard) -->
     <string name="item_chip_priority">Важное</string>
 
     <!-- AI-чат: заголовок, ввод, действия -->
-    <string name="chat_title">AI-чат</string>
+    <string name="chat_title">ИИ-чат</string>
     <string name="chat_input_placeholder">Сообщение Gisti</string>
     <string name="chat_send_action">Отправить</string>
-    <string name="chat_typing_indicator_a11y">AI печатает…</string>
-    <string name="chat_help_action">О стоимости</string>
-    <string name="chat_credits_label">Осталось %1$d кредитов · ≈ 0–3</string>
+    <string name="chat_typing_indicator_a11y">ИИ печатает…</string>
+    <string name="chat_help_action">Как тратятся кредиты</string>
+    <string name="chat_credits_label">Кредитов: %1$d, сообщение стоит 0–3</string>
     <string name="chat_credits_balance">%1$d</string>
-    <string name="chat_pricing_caption">≈ 0–3 кредита за запрос</string>
+    <string name="chat_pricing_caption">0–3 кредита за сообщение</string>
     <string name="chat_pricing_caption_action">Почему?</string>
 
     <!-- AI-чат: preview card -->
-    <string name="chat_preview_cancelled_message">Действие отменено.</string>
+    <string name="chat_preview_cancelled_message">Хорошо, отменил.</string>
     <!-- D2 переиспользует как contentDescription ряда назначения. -->
     <string name="chat_preview_checklist_label">В чек-лист: %1$s</string>
     <!-- D2 переиспользует как label поля правки при создании чек-листа. -->
@@ -1253,7 +1253,7 @@
     <string name="chat_choice_action_move_reminders">Перенести %1$s</string>
     <!-- D2 память выбора — только по опту, никогда не предотмечено; раскрывается после тапа. -->
     <string name="chat_choice_remember">Запомнить выбор</string>
-    <string name="chat_result_remembered_list">Теперь добавляю в «%1$s» по умолчанию — изменить можно в настройках чата.</string>
+    <string name="chat_result_remembered_list">Теперь добавляю в «%1$s». Изменить можно в настройках чата.</string>
     <string name="chat_settings_default_list_title">Список по умолчанию</string>
     <string name="chat_settings_default_list_subtitle">Новые пункты из чата попадают в «%1$s».</string>
     <string name="chat_settings_default_list_reset">Спрашивать каждый раз</string>
@@ -1272,7 +1272,7 @@
     <!-- Пикер переноса, когда лимит чипов прячет списки: показано %1$s из %2$s. У премиума списков
          неограниченно, поэтому молча урезанный пикер читается как «список пропал». -->
     <string name="chat_choice_which_list_truncated">В какой список? Показаны %1$s из %2$s.</string>
-    <string name="chat_choice_apply_actions">Выполнить эти действия?</string>
+    <string name="chat_choice_apply_actions">Сделать всё это?</string>
     <string name="chat_choice_action_add">Добавить</string>
     <string name="chat_choice_action_delete">Удалить</string>
     <string name="chat_choice_action_complete">Готово</string>
@@ -1300,10 +1300,10 @@
     <string name="chat_choice_undo">Отменить</string>
     <string name="chat_choice_move_to_list">В другой список</string>
     <string name="chat_choice_executing_undo">Отменяю…</string>
-    <string name="chat_result_undone_add">Убрал «%1$s» обратно.</string>
+    <string name="chat_result_undone_add">Убрал «%1$s» из списка.</string>
     <string name="chat_result_undone_complete">Снял отметку с «%1$s».</string>
     <string name="chat_result_moved_to">Перенёс «%1$s» в %2$s.</string>
-    <string name="chat_undo_item_gone">Этого пункта уже нет — отменять нечего.</string>
+    <string name="chat_undo_item_gone">Этого пункта уже нет, отменять нечего.</string>
     <string name="chat_move_no_other_lists">Больше нет списков, куда перенести.</string>
     <!-- ToolCallPreviewRenderer: строка-объект действия. -->
     <string name="chat_preview_in_list">(в %1$s)</string>
@@ -1330,15 +1330,15 @@
     <string name="month_december">декабря</string>
 
     <!-- AI-чат: подсказки и сообщения -->
-    <string name="chat_unknown_intent_hint">Не понял запрос. Попробуйте «добавь молоко в покупки» или «напомни в пятницу в 18».</string>
-    <string name="chat_ask_ai_fallback">Спросить AI</string>
+    <string name="chat_unknown_intent_hint">Я не понял. Попробуйте «добавь молоко в покупки» или «напомни в пятницу в 18».</string>
+    <string name="chat_ask_ai_fallback">Спросить ИИ</string>
     <!-- Плашка «кредиты кончились» над полем ввода AI-чата (копирайт @design-expert). -->
     <string name="chat_out_of_credits_free_title">Бесплатные кредиты закончились</string>
     <string name="chat_out_of_credits_free_body">В Pro — до %1$s в день</string>
     <string name="chat_out_of_credits_free_body_no_amount">В Pro кредиты пополняются каждый день</string>
     <string name="chat_out_of_credits_cta_pro">Оформить Pro</string>
-    <string name="chat_out_of_credits_low_title">Не хватает AI-кредитов</string>
-    <string name="chat_out_of_credits_premium_title">AI-кредиты на сегодня закончились</string>
+    <string name="chat_out_of_credits_low_title">Не хватает кредитов ИИ</string>
+    <string name="chat_out_of_credits_premium_title">Кредиты ИИ на сегодня закончились</string>
     <string name="chat_out_of_credits_guest_title">Войдите, чтобы спросить Gisti</string>
     <string name="chat_out_of_credits_guest_body">Бесплатно, через аккаунт Google</string>
     <string name="chat_out_of_credits_not_sent">Не отправлено.</string>
@@ -1348,19 +1348,19 @@
         <item quantity="many">%1$s: нужно %2$d кредитов</item>
         <item quantity="other">%1$s: нужно %2$d кредита</item>
     </plurals>
-    <string name="credits_inline_needs_no_amount">%1$s: нужны AI-кредиты</string>
+    <string name="credits_inline_needs_no_amount">%1$s: нужны кредиты ИИ</string>
     <string name="credits_inline_balance">У вас %1$d</string>
     <string name="credits_inline_cta_premium">Премиум</string>
 
     <!-- AI-чат: pricing bottom sheet -->
-    <string name="chat_pricing_sheet_title">Как AI-чат списывает кредиты</string>
-    <string name="chat_pricing_layer1_title">Каждый ответ — 0–3 кредита</string>
-    <string name="chat_pricing_layer1_detail">Каждое сообщение обрабатывает AI в облаке. Цена зависит от запроса:</string>
-    <string name="chat_pricing_layer2_title">Команды — 1 кредит</string>
-    <string name="chat_pricing_layer2_detail">Добавить, найти, удалить, отметить, напоминания, массовые изменения.</string>
-    <string name="chat_pricing_layer3_title">Открытые вопросы — 3 кредита</string>
-    <string name="chat_pricing_layer3_detail">«Что мне сделать на неделе?», планирование, итоги. Полное AI-рассуждение.</string>
-    <string name="chat_pricing_apply_note">Действия на запись (добавить / удалить / поставить) всегда показывают предпросмотр. Кредиты списываются когда мы поняли запрос, а не при подтверждении.</string>
+    <string name="chat_pricing_sheet_title">Как чат тратит кредиты</string>
+    <string name="chat_pricing_layer1_title">Каждый ответ стоит 0–3 кредита</string>
+    <string name="chat_pricing_layer1_detail">Каждое сообщение читает ИИ в облаке. Цена зависит от просьбы:</string>
+    <string name="chat_pricing_layer2_title">Простые просьбы: 1 кредит</string>
+    <string name="chat_pricing_layer2_detail">Добавить, найти, удалить, отметить, напомнить, изменить сразу несколько.</string>
+    <string name="chat_pricing_layer3_title">Вопросы и планы: 3 кредита</string>
+    <string name="chat_pricing_layer3_detail">«Что мне сделать на неделе?», планы, итоги.</string>
+    <string name="chat_pricing_apply_note">Gisti спросит, прежде чем что-то менять. Кредиты списываются, когда он прочитал сообщение, даже если вы потом отмените.</string>
     <string name="chat_pricing_got_it">Понятно</string>
 
     <!-- Настройки AI-чата -->
@@ -1369,7 +1369,7 @@
     <string name="chat_settings_balance_label">Баланс кредитов</string>
     <string name="chat_settings_get_more">Получить больше</string>
     <string name="chat_settings_deep_thinking_title">Глубокое мышление</string>
-    <string name="chat_settings_deep_thinking_subtitle">Все запросы идут сразу к продвинутой модели (3 кредита за ответ). Без локального роутинга. Чтобы отвечать на вопросы о ваших списках, она также отправляет названия чек-листов и текст нескольких недавно добавленных пунктов.</string>
+    <string name="chat_settings_deep_thinking_subtitle">Ответы умнее, каждый стоит 3 кредита. Чтобы отвечать на вопросы о ваших списках, отправляются и названия чек-листов, и текст нескольких недавно добавленных пунктов.</string>
     <string name="chat_settings_response_language_title">Язык ответа</string>
     <string name="chat_settings_response_language_auto">Авто</string>
     <string name="chat_settings_response_language_subtitle_auto">Подстраивается под язык сообщения</string>
@@ -1377,38 +1377,38 @@
     <string name="chat_settings_clear_chat">Очистить историю чата</string>
 
     <!-- AI-чат: навигация и snackbar-сообщения -->
-    <string name="nav_ai_chat">AI-чат</string>
+    <string name="nav_ai_chat">ИИ-чат</string>
     <string name="main_open_ai_chat">Открыть AI-ассистент</string>
     <string name="main_action_ai_chat">AI чат</string>
-    <string name="chat_requires_premium">Это действие доступно только в Premium.</string>
-    <string name="chat_ambiguous_match">Вы имели в виду: %1$s? Уточните, пожалуйста.</string>
+    <string name="chat_requires_premium">Для этого нужен Premium.</string>
+    <string name="chat_ambiguous_match">Что вы имели в виду: %1$s?</string>
     <string name="chat_not_found">Ничего не найдено: %1$s</string>
     <string name="chat_assistant_welcome">Привет! Я помогу управлять чек-листами. Попробуйте «добавь молоко в покупки» или «напомни в пятницу в 18».</string>
     <string name="chat_generic_error">Что-то пошло не так. Попробуйте ещё раз.</string>
-    <string name="chat_apply_error">Не удалось применить изменение. Попробуйте ещё раз.</string>
-    <string name="chat_extract_fail">Понял запрос, но не смог извлечь детали. Уточните, пожалуйста.</string>
+    <string name="chat_apply_error">Не получилось изменить. Попробуйте ещё раз.</string>
+    <string name="chat_extract_fail">Общий смысл понятен, а детали нет. Скажите чуть точнее.</string>
     <!-- Результаты команд AI-чата -->
     <string name="chat_dispatch_added">Добавлено «%1$s».</string>
     <string name="chat_dispatch_added_to">Добавлено «%1$s» в %2$s.</string>
     <string name="chat_dispatch_deleted">Удалено «%1$s» из %2$s.</string>
-    <string name="chat_dispatch_item_not_found">В %2$s не нашёл пункт «%1$s».</string>
-    <string name="chat_dispatch_completed">Отметил «%1$s» как выполнено в %2$s.</string>
-    <string name="chat_dispatch_already_done">«%1$s» уже отмечено как выполнено.</string>
+    <string name="chat_dispatch_item_not_found">Не нашёл «%1$s» в «%2$s».</string>
+    <string name="chat_dispatch_completed">Отметил «%1$s» в «%2$s».</string>
+    <string name="chat_dispatch_already_done">«%1$s» уже отмечено.</string>
     <string name="chat_dispatch_created_empty">Создан чек-лист «%1$s».</string>
     <string name="chat_dispatch_created_with_one">Создан чек-лист «%1$s» с одним пунктом.</string>
-    <string name="chat_dispatch_created_with_many">Создан чек-лист «%1$s» с %2$s пунктами.</string>
+    <string name="chat_dispatch_created_with_many">Создан чек-лист «%1$s», пунктов: %2$s.</string>
     <!-- %2$s — полный локализованный момент («Понедельник, 20 июля в 09:00») из ChatDateFormatter,
          та же строка, что показал preview: без расхождения между «предложил» и «сделал». -->
     <string name="chat_dispatch_reminder_set">Напоминание для «%1$s»: %2$s.</string>
-    <string name="chat_dispatch_no_reminders_on_day">Напоминаний не найдено на %1$s.</string>
+    <string name="chat_dispatch_no_reminders_on_day">На %1$s напоминаний нет.</string>
     <string name="chat_dispatch_moved_one">Перенёс 1 напоминание на %1$s.</string>
-    <string name="chat_dispatch_moved_many">Перенёс %1$s напоминаний на %2$s.</string>
-    <string name="chat_dispatch_find_blank">Уточни, что искать.</string>
+    <string name="chat_dispatch_moved_many">Перенёс напоминания (%1$s) на %2$s.</string>
+    <string name="chat_dispatch_find_blank">Что найти?</string>
     <string name="chat_dispatch_find_no_match">По запросу «%1$s» ничего не найдено.</string>
-    <string name="chat_dispatch_find_success">Найдено %1$s пунктов: %2$s</string>
-    <string name="chat_dispatch_operation_failed">Операция не удалась: %1$s</string>
-    <string name="chat_dispatch_no_checklists">Чек-листов пока нет. Создай первый.</string>
-    <string name="chat_dispatch_no_checklist_match">Чек-лист «%1$s» не найден.</string>
+    <string name="chat_dispatch_find_success">Нашёл %1$s: %2$s</string>
+    <string name="chat_dispatch_operation_failed">Не получилось: %1$s</string>
+    <string name="chat_dispatch_no_checklists">Списков пока нет. Создайте первый.</string>
+    <string name="chat_dispatch_no_checklist_match">Не нашёл список «%1$s».</string>
     <string name="chat_dispatch_fill_load_failed">Не удалось открыть заполнение чек-листа «%1$s».</string>
     <!-- clear_completed_items tool. %1$s — количество удалённых пунктов, %2$s — название чек-листа. -->
     <string name="chat_dispatch_completed_items_removed">Удалено выполненных пунктов из %2$s: %1$s.</string>
@@ -1416,12 +1416,12 @@
     <!-- move_item tool. %1$s — текст пункта, %2$s — чек-лист назначения. -->
     <string name="chat_dispatch_moved_item">&#171;%1$s&#187; перенесено в %2$s</string>
     <string name="chat_dispatch_move_same_list">&#171;%1$s&#187; уже в %2$s</string>
-    <string name="chat_dispatch_move_blocked">Оставил &#171;%1$s&#187; на месте — при переносе пропало бы напоминание или вложение. Перенесите вручную, чтобы их сохранить.</string>
+    <string name="chat_dispatch_move_blocked">Оставил «%1$s» на месте: при переносе пропало бы напоминание или вложение. Перенесите вручную.</string>
     <string name="chat_insufficient_credits">Недостаточно кредитов для AI-ответа. Пополните баланс или оформите Premium.</string>
-    <string name="chat_completion_error">AI не смог ответить. Попробуйте ещё раз.</string>
+    <string name="chat_completion_error">Gisti не смог ответить. Попробуйте ещё раз.</string>
     <string name="chat_error_offline">Нет связи. Вопрос сохранён здесь, а списки работают как обычно.</string>
-    <string name="chat_error_service">ИИ-сервис сейчас не отвечает. Попробуйте чуть позже.</string>
-    <string name="chat_error_timeout">Ответ не пришёл вовремя. Попробуйте ещё раз.</string>
+    <string name="chat_error_service">Gisti сейчас не отвечает. Попробуйте чуть позже.</string>
+    <string name="chat_error_timeout">Ответ шёл слишком долго. Попробуйте ещё раз.</string>
     <string name="chat_error_message_too_long">Сообщение слишком длинное. Отправьте покороче или разбейте на несколько частей.</string>
     <string name="chat_retry">Повторить</string>
     <string name="chat_history_load_error">Не удалось загрузить историю чата.</string>
@@ -1433,24 +1433,24 @@
     <string name="chat_feedback_placeholder">Что было не так? Чего не хватило?</string>
     <string name="chat_feedback_submit">Отправить</string>
     <string name="chat_feedback_cancel">Отмена</string>
-    <string name="chat_feedback_submitted">Спасибо за обратную связь!</string>
-    <string name="chat_feedback_blank_hint">Введите текст отзыва</string>
+    <string name="chat_feedback_submitted">Спасибо за отзыв</string>
+    <string name="chat_feedback_blank_hint">Сначала напишите отзыв</string>
     <string name="chat_open_checklist">Открыть чек-лист</string>
 
     <!-- AI Chat — attachment flow strings (Phase 1) -->
-    <string name="chat_attach_no_files">Файлы не прикреплены. Сначала выберите файл.</string>
+    <string name="chat_attach_no_files">Сначала выберите файл.</string>
     <string name="chat_attach_limit_reached">Достигнут лимит вложений. Перейдите на Premium для безлимитных вложений.</string>
     <string name="chat_attach_unsupported_type">Неподдерживаемый тип файла: %1$s.</string>
-    <string name="chat_attach_analyze_empty">Из «%1$s» не удалось извлечь пункты чек-листа.</string>
-    <string name="chat_attach_analyze_failed">Не удалось проанализировать «%1$s». Попробуйте ещё раз.</string>
+    <string name="chat_attach_analyze_empty">В «%1$s» не нашлось пунктов для списка.</string>
+    <string name="chat_attach_analyze_failed">Не удалось прочитать «%1$s». Попробуйте ещё раз.</string>
     <string name="chat_attach_store_failed">Не удалось сохранить «%1$s». Проверьте разрешения.</string>
     <string name="chat_recording_cancelled">Запись отменена.</string>
     <string name="chat_mic_hold_to_record">Микрофон включён. Удерживайте кнопку, чтобы записать.</string>
     <string name="chat_recording_failed">Не удалось записать звук. Попробуйте ещё раз.</string>
-    <string name="chat_dispatch_created_from_attachment">Создан чек-лист «%1$s» с %2$s пунктами.</string>
+    <string name="chat_dispatch_created_from_attachment">Создан чек-лист «%1$s», пунктов: %2$s.</string>
     <string name="chat_dispatch_attached_one">«%1$s» прикреплён к «%2$s» в %3$s.</string>
-    <string name="chat_dispatch_attached_many">%1$s файлов прикреплено к «%2$s» в %3$s.</string>
-    <string name="chat_dispatch_added_many_to">Добавил %1$s пунктов в «%2$s».</string>
+    <string name="chat_dispatch_attached_many">Прикрепил к «%2$s» в «%3$s» файлов: %1$s.</string>
+    <string name="chat_dispatch_added_many_to">Добавил в «%2$s» пунктов: %1$s.</string>
     <string name="chat_dispatch_renamed">Переименовал «%1$s» в «%2$s».</string>
     <string name="chat_dispatch_add_empty">Нечего добавлять.</string>
     <!-- Phase 3 UI strings: attachment + voice input -->
@@ -1464,8 +1464,8 @@
     <string name="chat_voice_too_short">Запись слишком короткая. Удерживайте кнопку дольше.</string>
     <string name="chat_recording_in_progress">Запись…</string>
     <string name="chat_transcribing">Расшифровываю…</string>
-    <string name="chat_transcribe_empty">Не удалось распознать речь. Попробуй ещё раз.</string>
-    <string name="chat_transcribe_error">Не удалось расшифровать. Проверь соединение и попробуй ещё раз.</string>
+    <string name="chat_transcribe_empty">Не удалось расслышать. Попробуйте ещё раз.</string>
+    <string name="chat_transcribe_error">Не удалось распознать голос. Проверьте интернет и попробуйте ещё раз.</string>
     <string name="chat_input_transcribing_placeholder">Распознаю речь…</string>
     <string name="chat_attachment_remove">Удалить вложение</string>
     <string name="chat_attachment_source_chooser_title">Прикрепить</string>
@@ -1475,9 +1475,9 @@
     <string name="chat_attachment_source_audio">Аудио файл</string>
     <string name="chat_mic_permission_denied">Разрешите доступ к микрофону в настройках</string>
     <string name="chat_input_placeholder_with_attachment">Опишите, что сделать с вложением…</string>
-    <string name="chat_features_help_action">Как пользоваться AI Chat</string>
-    <string name="chat_features_sheet_title">Что умеет AI Chat</string>
-    <string name="chat_features_intro">Общайтесь с чеклистами обычным языком — ассистент сам поймёт, что вы хотите. Точные формулировки не нужны.</string>
+    <string name="chat_features_help_action">Что умеет Gisti</string>
+    <string name="chat_features_sheet_title">Что умеет Gisti</string>
+    <string name="chat_features_intro">Просто скажите своими словами, что нужно.</string>
     <string name="chat_features_section_items">Пункты</string>
     <string name="chat_features_section_create">Создание</string>
     <string name="chat_features_section_reminders">Напоминания</string>
@@ -1485,18 +1485,18 @@
     <string name="chat_features_case_add">Добавить пункт</string>
     <string name="chat_features_case_complete">Отметить выполненным</string>
     <string name="chat_features_case_delete">Удалить пункт</string>
-    <string name="chat_features_case_create">Создать чеклист</string>
+    <string name="chat_features_case_create">Создать чек-лист</string>
     <string name="chat_features_case_from_attachment">Создать из фото или PDF</string>
     <string name="chat_features_case_reminder">Поставить напоминание</string>
     <string name="chat_features_case_find">Найти пункт</string>
     <string name="chat_features_case_ask">Спросить что угодно</string>
-    <string name="chat_features_example_create">Создай чеклист «Покупки» с молоком, хлебом, маслом</string>
+    <string name="chat_features_example_create">Создай чек-лист «Покупки» с молоком, хлебом, маслом</string>
     <string name="chat_features_example_add">Добавь масло в покупки</string>
     <string name="chat_features_example_complete">Отметь молоко выполненным</string>
     <string name="chat_features_example_delete">Удали хлеб из покупок</string>
     <string name="chat_features_example_reminder">Напомни в 18:00 про молоко</string>
     <string name="chat_features_example_find">Найди, где у меня молоко</string>
-    <string name="chat_features_example_from_attachment">Создай чеклист из этого фото, PDF или текста</string>
+    <string name="chat_features_example_from_attachment">Создай чек-лист из этого фото, PDF или текста</string>
     <string name="chat_features_example_ask">Что собрать в поездку в первую очередь?</string>
     <string name="chat_empty_title">Что поможем отметить?</string>
     <string name="chat_empty_subtitle">Спросите своими словами или начните с примера.</string>
@@ -1511,11 +1511,11 @@
     <string name="detail_pane_placeholder">Выберите чек-лист, чтобы увидеть детали</string>
 
     <!-- Google Auth / Sync -->
-    <string name="sync_banner_title">Синхронизируйте чеклисты</string>
+    <string name="sync_banner_title">Синхронизируйте чек-листы</string>
     <string name="sync_banner_description">Войдите через Google, чтобы открывать списки с любого устройства</string>
     <string name="sync_banner_dismiss">Скрыть баннер синхронизации</string>
-    <string name="web_credits_banner_title">Получите 100 бесплатных AI-кредитов</string>
-    <string name="web_credits_banner_description">Войдите через Google, чтобы использовать AI</string>
+    <string name="web_credits_banner_title">Получите 100 бесплатных кредитов ИИ</string>
+    <string name="web_credits_banner_description">Войдите через Google, чтобы использовать ИИ</string>
 
     <!-- Web app (React, web/) — strings only the browser app uses -->
     <string name="web_skip_to_content">Перейти к содержимому</string>
@@ -1532,7 +1532,7 @@
     <string name="drawer_sign_in">Войти</string>
     <string name="drawer_account">Аккаунт</string>
     <string name="drawer_sign_out">Выйти</string>
-    <string name="google_sign_in_success">Вход выполнен</string>
+    <string name="google_sign_in_success">Вы вошли</string>
     <string name="google_sign_in_failed">Не удалось войти. Попробуйте снова.</string>
     <string name="sign_in_no_account">На устройстве нет аккаунта Google. Добавьте его в настройках устройства и попробуйте снова.</string>
     <string name="sign_in_cancelled">Вход отменён.</string>
@@ -1542,7 +1542,7 @@
     <!-- Agent plan-card (Phase 2d: agentic loop) -->
     <string name="chat_agent_plan_header">Выполнить эти действия?</string>
     <string name="chat_agent_plan_apply">Выполнить все</string>
-    <string name="chat_agent_round_limit">Я выполнил несколько шагов, но достиг лимита за один запрос. Напишите, что ещё нужно сделать.</string>
+    <string name="chat_agent_round_limit">Сделал часть и остановился. Напишите, что ещё нужно.</string>
 
     <!-- Chat dock / expandable sheet (App-level sheet host) -->
     <string name="chat_dock_ask_about">Спросить про &#171;%1$s&#187;…</string>
@@ -1563,7 +1563,7 @@
     <string name="chat_panel_open_full">На весь экран</string>
     <string name="chat_panel_help_description">Помощь по чату</string>
     <string name="chat_panel_collapse">Свернуть чат</string>
-    <string name="chat_panel_greeting">Привет! Я Gisti. Спроси меня что угодно о своих списках.</string>
+    <string name="chat_panel_greeting">Привет, я Gisti. Спрашивайте что угодно о своих списках.</string>
     <string name="chat_panel_scrim_description">Нажмите, чтобы закрыть чат</string>
 
     <!-- Первый чеклист (A/B авто-создание) -->
@@ -1575,12 +1575,12 @@
     <string name="add_to_checklist_empty_description">Создайте первый чек-лист, чтобы добавить выделенный текст.</string>
     <string name="add_to_checklist_create_new">Создать чек-лист</string>
     <string name="add_to_checklist_item_count">%1$d пунктов</string>
-    <string name="fill_checklist_picker_title">Выберите чек-лист для заполнения</string>
+    <string name="fill_checklist_picker_title">Какой чек-лист заполнить?</string>
     <string name="fill_checklist_picker_subtitle">Выберите чек-лист, и ИИ заполнит его по выделенному тексту</string>
     <string name="fill_checklist_picker_empty_description">Сначала создайте чек-лист, затем ИИ сможет заполнить его по вашему тексту.</string>
     <string name="app_update_downloaded_message">Обновление загружено</string>
     <string name="app_update_downloaded_restart">Перезапустить</string>
-    <string name="mcp_title">Gisti MCP</string>
+    <string name="mcp_title">Claude и другие приложения</string>
     <string name="mcp_hero_title">Управляйте чек-листами прямо из Claude.</string>
     <string name="mcp_hero_body">Читайте, создавайте и меняйте их в чате, даже когда Gisti закрыт.</string>
     <string name="mcp_value_read">Читайте свои чек-листы в Claude</string>
@@ -1611,13 +1611,13 @@
     <string name="inbox_empty_title">Во входящих пусто</string>
     <string name="inbox_empty_description">Всё, что вы записываете, сначала попадает сюда. Добавьте задачу сейчас, а разложить по проектам можно позже.</string>
     <string name="inbox_project_empty_description">В этом проекте пока нет задач.</string>
-    <string name="inbox_ai_entry_title">Превратите контент в чек-лист</string>
+    <string name="inbox_ai_entry_title">Составить список по фото или файлу</string>
     <string name="inbox_empty_ai_hint">Сфотографируйте заметку, дайте PDF или ссылку — или просто скажите.</string>
     <string name="capture_dock_ai_entry_title">Или создайте чек-лист из:</string>
     <string name="inbox_open_project_action">Открыть проект</string>
     <string name="inbox_task_sheet_move">Перенести в проект</string>
     <string name="inbox_task_sheet_delete">Удалить задачу</string>
-    <string name="inbox_reminder_permission_denied">Для напоминаний нужно разрешение на уведомления — без него ничего не покажется.</string>
+    <string name="inbox_reminder_permission_denied">Разрешите уведомления, иначе напоминания не придут.</string>
     <string name="inbox_reminder_time_in_past">Выберите время в будущем.</string>
     <string name="inbox_move_picker_title">Перенести в</string>
     <string name="inbox_move_picker_empty">Проектов пока нет</string>
@@ -1645,8 +1645,8 @@
     <string name="inbox_project_delete">Удалить проект</string>
     <string name="inbox_project_name_required">Название проекта не может быть пустым</string>
     <string name="inbox_open_failed">Не удалось открыть Входящие. Попробуйте ещё раз.</string>
-    <string name="inbox_checklist_rename_failed">Не удалось переименовать чек-лист. Попробуйте снова.</string>
-    <string name="inbox_checklist_delete_failed">Не удалось удалить чек-лист. Попробуйте снова.</string>
+    <string name="inbox_checklist_rename_failed">Не удалось переименовать проект. Попробуйте снова.</string>
+    <string name="inbox_checklist_delete_failed">Не удалось удалить проект. Попробуйте снова.</string>
 
     <!-- Настройки отображения -->
     <string name="inbox_display_title">Отображение</string>
@@ -1757,7 +1757,7 @@
     <string name="due_chip_clear_a11y">Удалить напоминание</string>
     <string name="source_a11y_ai">Создано Gisti</string>
     <string name="source_a11y_email">Из письма</string>
-    <string name="source_a11y_webhook">Из вебхука</string>
+    <string name="source_a11y_webhook">Из другого приложения</string>
     <string name="source_a11y_messenger">Из мессенджера</string>
 
     <!-- ─── Метки срока (DueLabelFormatter) ──────────────────────────────────────────────────
@@ -1769,7 +1769,7 @@
     <!-- %1$s = месяц, %2$s = число; в русском они идут в обратном порядке. -->
     <string name="due_date">%2$s %1$s</string>
     <string name="due_overdue_day">Просрочено %1$s</string>
-    <string name="due_someday">Когда-нибудь</string>
+    <string name="due_someday">Без даты</string>
     <string name="due_repeat_daily">Ежедневно %1$s</string>
     <string name="due_repeat_weekly">%1$s %2$s</string>
     <string name="due_repeat_weekly_named">Еженедельно %1$s %2$s</string>
@@ -1808,7 +1808,7 @@
     <string name="due_planner_pick_date">Своя дата</string>
     <string name="due_planner_time">Время</string>
     <string name="due_planner_repeat">Повтор</string>
-    <string name="due_rail_repeat_replaced">Повтор снят — у задачи может быть либо повтор, либо одна дата</string>
+    <string name="due_rail_repeat_replaced">Повтор снят: у задачи либо повтор, либо одна дата</string>
     <string name="due_planner_repeat_off">Выкл.</string>
     <string name="due_planner_done">Готово</string>
     <!-- Notifications-off banner + activation reminder sheet (2026-10-14) -->
@@ -1822,18 +1822,18 @@
     <string name="notif_banner_dismiss">Скрыть подсказку об уведомлениях</string>
     <string name="notif_granted_snackbar">Уведомления включены. Напоминания придут вовремя.</string>
     <string name="activation_sheet_title">Напомнить про этот список?</string>
-    <string name="activation_sheet_body">Выберите время — его можно поменять потом.</string>
+    <string name="activation_sheet_body">Выберите время. Его можно поменять потом.</string>
     <string name="activation_sheet_today">Сегодня, %1$s</string>
     <string name="activation_sheet_tomorrow">Завтра, %1$s</string>
     <string name="activation_sheet_cta">Напомнить</string>
-    <string name="activation_sheet_caption_permission">Дальше разрешите уведомления — иначе напоминание не придёт.</string>
+    <string name="activation_sheet_caption_permission">Дальше разрешите уведомления, иначе напоминание не придёт.</string>
     <string name="activation_sheet_reminder_set">Напоминание на %1$s</string>
     <string name="activation_sheet_title_task">Напомнить про эту задачу?</string>
     <string name="activation_sheet_today_lower">сегодня, %1$s</string>
     <string name="activation_sheet_tomorrow_lower">завтра, %1$s</string>
     <string name="activation_sheet_reminder_failed">Не удалось поставить напоминание. Поставьте его из списка.</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Вопрос или дело</string>
+    <string name="nav_ask_pill_label">Вопрос или задача</string>
     <string name="nav_ask_pill_attach_description">Прикрепить файл</string>
     <string name="nav_ask_pill_call_description">Голосовой звонок с Gisti</string>
     <string name="inbox_header_date">%1$s, %3$d %2$s</string>
@@ -1956,12 +1956,12 @@
     <string name="drawer_item_telegram">Telegram</string>
     <string name="telegram_title">Telegram</string>
     <string name="telegram_hero_title">Ваши чек-листы в Telegram</string>
-    <string name="telegram_hero_body">Отправьте боту Gisti что угодно — и получите чек-лист в том же аккаунте, что и в приложении.</string>
-    <string name="telegram_benefit_capture">Заметка, фото или голос — и готов чек-лист</string>
+    <string name="telegram_hero_body">Отправьте боту Gisti что угодно и получите чек-лист в том же аккаунте.</string>
+    <string name="telegram_benefit_capture">Отправьте заметку, фото или голос и получите чек-лист</string>
     <string name="telegram_benefit_lists">Открывайте списки и отмечайте пункты прямо в чате</string>
-    <string name="telegram_benefit_sync">Один аккаунт — всё синхронизируется с приложением</string>
+    <string name="telegram_benefit_sync">Аккаунт один, всё синхронизируется с приложением</string>
     <string name="telegram_signin_title">Войдите, чтобы подключить Telegram</string>
-    <string name="telegram_signin_body">Бот работает с вашим аккаунтом Google — чек-листы везде одни и те же.</string>
+    <string name="telegram_signin_body">Бот работает с вашим аккаунтом Google, поэтому чек-листы везде одни и те же.</string>
     <string name="telegram_signin_cta">Войти</string>
     <string name="telegram_connect_cta">Подключить Telegram</string>
     <string name="telegram_connect_hint">Откроется Telegram. Нажмите «Запустить» в боте, чтобы завершить.</string>
@@ -2002,26 +2002,26 @@
     <string name="telegram_promo_title">Напоминания и ИИ-чат в Telegram</string>
     <string name="telegram_promo_cta_short">Подключить</string>
     <string name="telegram_promo_body">Получайте напоминания сообщениями и превращайте любое сообщение в чек-лист.</string>
-    <string name="telegram_promo_body_web">В веб-версии нет уведомлений — бот пришлёт их в Telegram.</string>
+    <string name="telegram_promo_body_web">В веб-версии нет уведомлений, поэтому бот пришлёт их в Telegram.</string>
     <string name="telegram_promo_dismiss_cd">Скрыть подсказку о Telegram</string>
     <string name="reminder_channel_title">Куда приходят все напоминания</string>
     <string name="reminder_channel_caption">Для всех напоминаний, не только для этого.</string>
     <string name="reminder_channel_save_failed_short">Не сохранилось. Попробуйте ещё раз.</string>
     <string name="reminder_channel_connect_title">Напоминания в Telegram</string>
-    <string name="reminder_channel_connect_body">Подключите бота Gisti — для всех напоминаний</string>
+    <string name="reminder_channel_connect_body">Подключите бота Gisti для всех напоминаний</string>
     <string name="reminder_channel_show_options">Показать варианты</string>
     <string name="reminder_channel_hide_options">Скрыть варианты</string>
     <string name="reminder_channel_expanded_sd">Развёрнуто</string>
     <string name="reminder_channel_collapsed_sd">Свёрнуто</string>
     <string name="telegram_reminders_disconnect_note">Напоминания снова будут приходить уведомлениями на телефон.</string>
-    <string name="telegram_reminders_benefit">Напоминания приходят сообщениями — отмечайте прямо в чате</string>
+    <string name="telegram_reminders_benefit">Напоминания приходят сообщениями, отмечайте прямо в чате</string>
     <string name="telegram_open_failed">Не удалось открыть Telegram на этом устройстве.</string>
     <string name="telegram_link_expired">Ссылка устарела. Отправьте боту /start, чтобы получить новую.</string>
     <string name="telegram_link_failed">Не удалось подключить Telegram. Откройте ссылку из бота ещё раз.</string>
-    <string name="analysis_notification_channel_results">Результаты AI</string>
-    <string name="analysis_notification_channel_results_desc">Когда чек-лист, созданный AI, готов</string>
-    <string name="analysis_notification_channel_progress">Идёт анализ</string>
-    <string name="analysis_notification_progress_title">Анализируем ваш материал</string>
+    <string name="analysis_notification_channel_results">Списки от ИИ</string>
+    <string name="analysis_notification_channel_results_desc">Когда готов чек-лист от ИИ</string>
+    <string name="analysis_notification_channel_progress">Список составляется</string>
+    <string name="analysis_notification_progress_title">Читаем то, что вы добавили</string>
     <string name="analysis_notification_checklist_ready_title">Чек-лист готов</string>
     <string name="analysis_notification_tap_to_open">Нажмите, чтобы открыть</string>
     <string name="analysis_notification_fill_ready_title">Ответы готовы к проверке</string>
@@ -2029,25 +2029,25 @@
     <string name="analysis_notification_failed_body">Нажмите, чтобы узнать подробности</string>
     <string name="analyze_failed_title">Не удалось создать чек-лист</string>
     <string name="analyze_error_nothing_found">Не нашли, из чего сделать чек-лист. Попробуйте более чёткое фото или другой текст.</string>
-    <string name="analyze_error_input_too_large">Файл слишком большой для анализа. Попробуйте файл поменьше или фото страницы.</string>
+    <string name="analyze_error_input_too_large">Файл слишком большой. Попробуйте файл поменьше или фото страницы.</string>
     <string name="analyze_error_input_unreadable">Не удалось прочитать этот файл. Выберите его ещё раз.</string>
-    <string name="analyze_error_interrupted">Страница перезагрузилась до конца анализа. Выберите файл ещё раз.</string>
+    <string name="analyze_error_interrupted">Страница перезагрузилась, список не готов. Выберите файл ещё раз.</string>
     <string name="analyze_error_server">У нас что-то пошло не так. Попробуйте ещё раз чуть позже.</string>
-    <string name="analyze_change_input">Изменить материал</string>
+    <string name="analyze_change_input">Выбрать другое</string>
     <string name="analyze_try_again">Попробовать снова</string>
     <string name="analyze_failed_get_pro">Оформить Pro</string>
-    <string name="analyze_too_many_jobs">У вас уже идут анализы: %1$d. Дождитесь, пока один закончится.</string>
+    <string name="analyze_too_many_jobs">Уже составляем списки: %1$d. Дождитесь, пока один будет готов.</string>
     <string name="analyze_loading_slow">Большие файлы могут обрабатываться до минуты</string>
-    <string name="analyze_waiting_leave_hint">Можно уйти с экрана — мы сообщим, когда будет готово</string>
+    <string name="analyze_waiting_leave_hint">Можно уйти с экрана, мы сообщим, когда будет готово</string>
     <string name="analyze_continue_in_background">Продолжить в фоне</string>
     <string name="analyze_waiting_network_title">Ждём подключения</string>
-    <string name="analyze_waiting_network_description">Анализ начнётся сам, когда появится интернет</string>
-    <string name="analyze_waiting_notify_rationale">Разрешите уведомления — сообщим, когда будет готово</string>
+    <string name="analyze_waiting_network_description">Начнём сами, когда появится интернет</string>
+    <string name="analyze_waiting_notify_rationale">Разрешите уведомления, и мы сообщим, когда будет готово</string>
     <plurals name="analyze_jobs_in_progress">
-        <item quantity="one">%1$d анализ в процессе</item>
-        <item quantity="few">%1$d анализа в процессе</item>
-        <item quantity="many">%1$d анализов в процессе</item>
-        <item quantity="other">%1$d анализа в процессе</item>
+        <item quantity="one">Составляем %1$d список</item>
+        <item quantity="few">Составляем %1$d списка</item>
+        <item quantity="many">Составляем %1$d списков</item>
+        <item quantity="other">Составляем %1$d списка</item>
     </plurals>
     <string name="analyze_ready_snackbar">«%1$s» готов</string>
     <string name="analyze_ready_open">Открыть</string>
@@ -2062,7 +2062,7 @@
     <string name="analyze_ready_view">Смотреть</string>
     <string name="analyze_failed_snackbar">Не удалось создать чек-лист</string>
     <string name="analyze_details">Подробнее</string>
-    <string name="analyze_interrupted_snackbar">Анализ прерван перезагрузкой страницы</string>
+    <string name="analyze_interrupted_snackbar">Страница перезагрузилась, список не готов</string>
     <string name="analyze_error_checklist_gone">Этого чек-листа больше нет.</string>
     <string name="analyze_error_invalid_input">Не получилось использовать этот материал. Попробуйте другой текст, ссылку или файл.</string>
     <string name="onboarding_try_ai_nothing_found">Gisti не нашёл, из чего сделать список. Попробуйте описать иначе.</string>
@@ -2070,17 +2070,17 @@
     <!-- Home Deck (DESIGN_SPEC home-desk-2026-11-27 §8) -->
     <string name="desk_header_date">%1$s, %2$s</string>
     <plurals name="desk_headline_left">
-        <item quantity="one">%1$d дело на сегодня</item>
-        <item quantity="few">%1$d дела на сегодня</item>
-        <item quantity="many">%1$d дел на сегодня</item>
-        <item quantity="other">%1$d дела на сегодня</item>
+        <item quantity="one">%1$d задача на сегодня</item>
+        <item quantity="few">%1$d задачи на сегодня</item>
+        <item quantity="many">%1$d задач на сегодня</item>
+        <item quantity="other">%1$d задачи на сегодня</item>
     </plurals>
     <string name="desk_headline_all_done">На сегодня всё сделано</string>
     <plurals name="desk_headline_tomorrow">
-        <item quantity="one">%1$d дело на завтра</item>
-        <item quantity="few">%1$d дела на завтра</item>
-        <item quantity="many">%1$d дел на завтра</item>
-        <item quantity="other">%1$d дела на завтра</item>
+        <item quantity="one">%1$d задача на завтра</item>
+        <item quantity="few">%1$d задачи на завтра</item>
+        <item quantity="many">%1$d задач на завтра</item>
+        <item quantity="other">%1$d задачи на завтра</item>
     </plurals>
     <string name="desk_headline_nothing">Ничего не запланировано</string>
     <string name="desk_view_toggle_a11y">Вид</string>
@@ -2149,10 +2149,10 @@
     <string name="desk_left">Ещё %1$d</string>
     <string name="desk_week_open_day_a11y">Открыть %1$s %2$d</string>
     <plurals name="desk_week_items_a11y">
-        <item quantity="one">%1$d дело</item>
-        <item quantity="few">%1$d дела</item>
-        <item quantity="many">%1$d дел</item>
-        <item quantity="other">%1$d дела</item>
+        <item quantity="one">%1$d задача</item>
+        <item quantity="few">%1$d задачи</item>
+        <item quantity="many">%1$d задач</item>
+        <item quantity="other">%1$d задачи</item>
     </plurals>
     <string name="desk_capture_title">Новый чек-лист из</string>
     <string name="desk_capture_photo">Фото</string>
@@ -2180,12 +2180,12 @@
     <string name="desk_error_body">Ваши списки в сохранности.</string>
     <string name="desk_menu_a11y">Действия с виджетом</string>
     <string name="desk_menu_tile_a11y">Действия с виджетом «%1$s»</string>
-    <string name="desk_menu_export">На главный экран телефона</string>
+    <string name="desk_menu_export">На экран телефона</string>
     <string name="desk_menu_resize">Размер</string>
     <string name="desk_menu_voice">Изменить голосом</string>
     <string name="desk_menu_edit">Изменить главную</string>
     <string name="desk_menu_remove">Убрать с главной</string>
-    <string name="desk_menu_brief_off">Выключить утреннюю сводку</string>
+    <string name="desk_menu_brief_off">Выключить утренний порядок</string>
     <string name="desk_size_small">Маленький</string>
     <string name="desk_size_square">Квадрат</string>
     <string name="desk_size_wide">Широкий</string>
@@ -2198,9 +2198,9 @@
     <string name="desk_kind_capture">Быстрое создание</string>
     <string name="desk_kind_projects">Проекты</string>
     <string name="desk_edit_title">Изменить главную</string>
-    <string name="desk_edit_sub">Перетащите, чтобы переместить · угол — размер</string>
+    <string name="desk_edit_sub">Тяните виджет, чтобы переместить, за угол, чтобы растянуть</string>
     <string name="desk_edit_done">Готово</string>
-    <string name="desk_edit_section_brief">Утренняя сводка</string>
+    <string name="desk_edit_section_brief">Утренний порядок</string>
     <string name="desk_edit_section_widgets">Ваши виджеты</string>
     <string name="desk_edit_brief_sub">Обновляется каждое утро</string>
     <string name="desk_edit_fixed">Закреплено</string>
@@ -2216,7 +2216,7 @@
     <string name="desk_a11y_resize_to">Размер: %1$s</string>
     <string name="desk_gallery_title">Добавить виджет</string>
     <string name="desk_gallery_desc_today">Ваш день по времени. Отмечайте прямо здесь.</string>
-    <string name="desk_gallery_desc_next_reminder">Ближайшее дело со временем и кнопкой «Готово».</string>
+    <string name="desk_gallery_desc_next_reminder">Ближайшая задача со временем и кнопкой «Готово».</string>
     <string name="desk_gallery_desc_checklist">Один список, отмечайте прямо здесь.</string>
     <string name="desk_gallery_desc_progress">Сколько сделано в одном списке.</string>
     <string name="desk_gallery_desc_week">Следующие семь дней одним взглядом.</string>
@@ -2226,14 +2226,14 @@
     <string name="desk_gallery_presets">Наборы</string>
     <string name="desk_gallery_presets_all">Все</string>
     <string name="desk_gallery_choose_list">Выберите список</string>
-    <string name="desk_export_title">На главный экран телефона</string>
-    <string name="desk_export_sub">%1$s · на главном экране телефона</string>
+    <string name="desk_export_title">На экран телефона</string>
+    <string name="desk_export_sub">%1$s · на экране телефона</string>
     <string name="desk_export_resize">Удерживайте на экране, чтобы изменить размер</string>
     <string name="desk_export_add">Добавить на экран</string>
     <string name="desk_export_free">Бесплатно · обновляется вместе со списками</string>
-    <string name="desk_export_manual_title">Добавьте с главного экрана</string>
+    <string name="desk_export_manual_title">Добавьте с экрана телефона</string>
     <string name="desk_export_manual_body">Лаунчер этого телефона не умеет добавлять виджеты из приложения.</string>
-    <string name="desk_export_manual_step1">Нажмите и удерживайте пустое место на главном экране.</string>
+    <string name="desk_export_manual_step1">Нажмите и удерживайте пустое место на экране телефона.</string>
     <string name="desk_export_manual_step2">Нажмите «Виджеты».</string>
     <string name="desk_export_manual_step3">Найдите Gisti и перетащите виджет на место.</string>
     <string name="desk_export_manual_ok">Понятно</string>
@@ -2250,13 +2250,13 @@
     <string name="desk_snack_restored">Главная восстановлена из аккаунта</string>
     <string name="desk_msg_save_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="desk_msg_item_update_failed">Не удалось обновить пункт. Попробуйте ещё раз.</string>
-    <string name="desk_msg_pinned">Виджет на главном экране</string>
+    <string name="desk_msg_pinned">Виджет на экране телефона</string>
     <string name="desk_msg_export_failed">Не удалось добавить</string>
     <string name="desk_msg_home_full">На главной нет места. Сначала уберите виджет.</string>
     <string name="desk_msg_updated_elsewhere">Главная обновлена с другого устройства</string>
     <string name="desk_msg_example_failed">Не удалось создать список. Попробуйте ещё раз.</string>
     <string name="desk_msg_item_gone">Этот пункт удалён.</string>
-    <string name="desk_pin_offer">Вынести «Сегодня» на главный экран телефона?</string>
+    <string name="desk_pin_offer">Вынести «Сегодня» на экран телефона?</string>
     <string name="desk_pin_add">Добавить</string>
     <string name="desk_pin_dismiss_a11y">Не сейчас</string>
     <!-- Home hints (DESIGN_SPEC home-hints-2026-12-23 §10) -->
@@ -2285,9 +2285,9 @@
     <string name="onb_starter_fitness">Тренировка дома</string>
     <string name="onb_starter_travel">Поездка на выходные</string>
     <string name="onb_starter_routines">Утро</string>
-    <string name="onb_q2_title">Одно дело</string>
-    <string name="onb_q2_body">Оно появится на главной. Напоминание — по желанию.</string>
-    <string name="onb_q2_field">Дело</string>
+    <string name="onb_q2_title">Одна задача</string>
+    <string name="onb_q2_body">Она появится на главной. Напоминание по желанию.</string>
+    <string name="onb_q2_field">Задача</string>
     <string name="onb_q2_verb_call">Позвонить…</string>
     <string name="onb_q2_verb_buy">Купить…</string>
     <string name="onb_q2_verb_pay">Оплатить…</string>
@@ -2301,7 +2301,7 @@
     <string name="onb_q2_preview">На главной</string>
     <string name="onb_q2_cta">Добавить и напомнить</string>
     <string name="onb_q2_cta_no_reminder">Добавить</string>
-    <string name="onb_q2_empty_error">Напишите одно дело или нажмите «Пропустить».</string>
+    <string name="onb_q2_empty_error">Напишите одну задачу или нажмите «Пропустить».</string>
     <string name="desk_tag_new">Новый</string>
     <string name="desk_tag_smaller">Меньше</string>
     <string name="desk_tag_bigger">Больше</string>
@@ -2339,16 +2339,16 @@
     <string name="desk_tile_gone_pick">Выберите другой.</string>
     <string name="desk_gallery_sub">Это примеры. В них появятся ваши списки.</string>
     <plurals name="desk_things">
-        <item quantity="one">%1$d дело</item>
-        <item quantity="few">%1$d дела</item>
-        <item quantity="many">%1$d дел</item>
-        <item quantity="other">%1$d дела</item>
+        <item quantity="one">%1$d задача</item>
+        <item quantity="few">%1$d задачи</item>
+        <item quantity="many">%1$d задач</item>
+        <item quantity="other">%1$d задачи</item>
     </plurals>
     <plurals name="desk_week_count">
-        <item quantity="one">%1$d дело на неделе</item>
-        <item quantity="few">%1$d дела на неделе</item>
-        <item quantity="many">%1$d дел на неделе</item>
-        <item quantity="other">%1$d дела на неделе</item>
+        <item quantity="one">%1$d задача на неделе</item>
+        <item quantity="few">%1$d задачи на неделе</item>
+        <item quantity="many">%1$d задач на неделе</item>
+        <item quantity="other">%1$d задачи на неделе</item>
     </plurals>
     <plurals name="desk_progress_to_go">
         <item quantity="one">Впереди %1$d</item>
@@ -2553,7 +2553,7 @@
     <string name="next_task_mark_done">Отметить выполненным: %1$s</string>
     <string name="next_task_moved">Перенесено на %1$s</string>
     <string name="empty_first_row">О чём нельзя забыть?</string>
-    <string name="empty_first_item">Добавьте первый пункт</string>
+    <string name="empty_first_item">Добавьте первую задачу</string>
     <string name="empty_first_today">Добавьте что-нибудь на сегодня</string>
     <string name="empty_try_1">Позвонить маме вечером</string>
     <string name="empty_try_2">Купить молоко и яйца</string>
@@ -2564,7 +2564,7 @@
     <string name="empty_have_link">Ссылка на страницу</string>
     <string name="empty_have_voice">Сказать голосом</string>
     <string name="empty_ask_gisti_list">Пусть список составит Gisti</string>
-    <string name="empty_ask_gisti_query">Напиши пункты для этого чеклиста по его названию.</string>
+    <string name="empty_ask_gisti_query">Напиши пункты для этого чек-листа по его названию.</string>
     <plurals name="chat_start_left">
         <item quantity="one">На сегодня осталась %1$d задача. С чего начнём?</item>
         <item quantity="few">На сегодня осталось %1$d задачи. С чего начнём?</item>
@@ -2582,11 +2582,11 @@
     </plurals>
     <string name="chat_start_list">Составить список за меня</string>
     <string name="chat_start_list_reason">Поездка, ужин, переезд</string>
-    <string name="chat_composer_hint">Вопрос или дело</string>
+    <string name="chat_composer_hint">Вопрос или задача</string>
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">Про &#171;%1$s&#187;</string>
     <!-- design refresh: home -->
-    <string name="empty_or_pick_undated">Или возьмите дело без даты</string>
+    <string name="empty_or_pick_undated">Или возьмите задачу без даты</string>
     <string name="next_task_in_hours">Через %1$d ч</string>
     <string name="next_task_time_in_hours">%1$s, через %2$d ч</string>
     <string name="next_task_minutes_ago">%1$d мин назад</string>
@@ -2636,10 +2636,10 @@
     <string name="project_colour_7">Серый</string>
     <!-- refresh2: analyze -->
     <plurals name="analyze_review_title_photo">
-        <item quantity="one">%1$d дело в вашей записке</item>
-        <item quantity="few">%1$d дела в вашей записке</item>
-        <item quantity="many">%1$d дел в вашей записке</item>
-        <item quantity="other">%1$d дела в вашей записке</item>
+        <item quantity="one">%1$d пункт в вашей записке</item>
+        <item quantity="few">%1$d пункта в вашей записке</item>
+        <item quantity="many">%1$d пунктов в вашей записке</item>
+        <item quantity="other">%1$d пункта в вашей записке</item>
     </plurals>
     <plurals name="analyze_review_title_file">
         <item quantity="one">%1$d пункт в этом файле</item>
@@ -2710,10 +2710,10 @@
     <string name="carry_over_hide">Скрыть до завтра</string>
     <string name="carry_over_today">Сегодня</string>
     <string name="carry_over_tomorrow">Завтра</string>
-    <string name="carry_over_someday">Когда-нибудь</string>
+    <string name="carry_over_someday">Без даты</string>
     <string name="carry_over_moved_today">Перенесено на сегодня</string>
     <string name="carry_over_moved_tomorrow">Перенесено на завтра</string>
-    <string name="carry_over_moved_someday">Перенесено в «Когда-нибудь»</string>
+    <string name="carry_over_moved_someday">Дата снята</string>
     <string name="carry_over_failed">Не получилось перенести. Попробуйте ещё раз.</string>
     <string name="remind_ask_today">Напомнить в %1$s?</string>
     <string name="remind_ask_tomorrow">Напомнить завтра в %1$s?</string>
@@ -2721,7 +2721,7 @@
     <string name="remind_ask_body">Одно уведомление, и больше ничего.</string>
     <string name="remind_ask_yes">Да, напомнить</string>
     <string name="remind_ask_not_now">Не сейчас</string>
-    <string name="remind_denied_body">Я не могу напоминать о делах. Разрешите это в настройках или держите сегодняшний день на экране телефона.</string>
+    <string name="remind_denied_body">Я не могу напоминать о задачах. Разрешите это в настройках или держите сегодняшний день на экране телефона.</string>
     <string name="remind_denied_add_widget">Добавить виджет</string>
 
     <!-- refresh2: project -->
@@ -2748,7 +2748,7 @@
     <string name="calendar_add_for_day">Добавить на этот день</string>
     <string name="calendar_added_to">Добавлено в «%1$s»</string>
     <string name="evening_title">Перенести остаток</string>
-    <string name="evening_someday">Потом</string>
+    <string name="evening_someday">Без даты</string>
     <string name="evening_drop">Удалить</string>
     <string name="evening_done">На сегодня всё</string>
     <string name="evening_close">Закрыть</string>
@@ -2763,22 +2763,22 @@
     <string name="night_summary_hint">Одно уведомление, не больше</string>
     <string name="night_summary_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
     <plurals name="calendar_day_tasks">
-        <item quantity="one">%1$d дело</item>
-        <item quantity="few">%1$d дела</item>
-        <item quantity="many">%1$d дел</item>
-        <item quantity="other">%1$d дела</item>
+        <item quantity="one">%1$d задача</item>
+        <item quantity="few">%1$d задачи</item>
+        <item quantity="many">%1$d задач</item>
+        <item quantity="other">%1$d задачи</item>
     </plurals>
     <plurals name="evening_left">
-        <item quantity="one">Осталось %1$d дело</item>
-        <item quantity="few">Осталось %1$d дела</item>
-        <item quantity="many">Осталось %1$d дел</item>
-        <item quantity="other">Осталось %1$d дела</item>
+        <item quantity="one">Осталась %1$d задача</item>
+        <item quantity="few">Осталось %1$d задачи</item>
+        <item quantity="many">Осталось %1$d задач</item>
+        <item quantity="other">Осталось %1$d задачи</item>
     </plurals>
     <plurals name="night_done_today">
-        <item quantity="one">Сегодня сделано %1$d дело.</item>
-        <item quantity="few">Сегодня сделано %1$d дела.</item>
-        <item quantity="many">Сегодня сделано %1$d дел.</item>
-        <item quantity="other">Сегодня сделано %1$d дела.</item>
+        <item quantity="one">Сегодня сделана %1$d задача.</item>
+        <item quantity="few">Сегодня сделано %1$d задачи.</item>
+        <item quantity="many">Сегодня сделано %1$d задач.</item>
+        <item quantity="other">Сегодня сделано %1$d задачи.</item>
     </plurals>
     <!-- refresh2: chat -->
     <string name="chat_start_next">Дальше: %1$s, %2$s</string>
@@ -2816,7 +2816,7 @@
     <string name="overview_telegram_connected">Подключён</string>
     <string name="morning_summary">Утренняя сводка</string>
     <string name="morning_summary_on">Присылать</string>
-    <string name="morning_summary_hint">Одно уведомление с делами на день. Дел нет, уведомления нет.</string>
+    <string name="morning_summary_hint">Одно уведомление с задачами на день. Задач нет, уведомления нет.</string>
     <string name="morning_summary_off">Выкл.</string>
     <string name="morning_summary_other">Другое</string>
     <string name="add_widget_title">Сегодня, не открывая приложение</string>
@@ -2861,10 +2861,10 @@
     <string name="plate_add_short">Добавить</string>
     <!-- lighter screens: the strip above the list, the empty page, done tasks -->
     <plurals name="carry_over_strip">
-        <item quantity="one">%1$d дело со вчера</item>
-        <item quantity="few">%1$d дела со вчера</item>
-        <item quantity="many">%1$d дел со вчера</item>
-        <item quantity="other">%1$d дела со вчера</item>
+        <item quantity="one">%1$d задача со вчера</item>
+        <item quantity="few">%1$d задачи со вчера</item>
+        <item quantity="many">%1$d задач со вчера</item>
+        <item quantity="other">%1$d задачи со вчера</item>
     </plurals>
     <string name="carry_over_strip_action">На сегодня</string>
     <string name="remind_ask_strip_action">Напомнить</string>
