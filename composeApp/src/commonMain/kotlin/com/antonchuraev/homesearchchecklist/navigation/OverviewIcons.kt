@@ -21,7 +21,7 @@ internal object OverviewIcons {
             "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0 -17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17",
         )
     }
-    val Theme by lazy { line("Theme", "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0 -17zM12 3.5v17M12 8l5.8-2M12 12.5h8.3M12 17l5.5 1.2") }
+    val Theme by lazy { line("Theme", "M20 14.2A8.3 8.3 0 1 1 9.8 4A7.6 7.6 0 0 0 20 14.2z") }
     val Plug by lazy { line("Plug", "M9 3.5v5M15 3.5v5M6.5 8.5h11V12a5.5 5.5 0 01-11 0zM12 17.5v3") }
     val Message by lazy { line("Message", "M4 5.5h16v11h-8l-4.5 3.5v-3.5H4z") }
     val Star by lazy { line("Star", "M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z") }
