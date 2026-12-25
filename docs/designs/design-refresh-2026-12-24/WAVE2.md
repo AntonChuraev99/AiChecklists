@@ -53,5 +53,5 @@ project screen the line "Ask Gisti about this list" is pinned together with it. 
 
 ## Mascot
 
-Working choice: variant 1, a blue cloud that holds the golden tick. Bitmap poses `idle, listen, think, happy, sleep` and `tiny` for sizes up
-to 40 dp, behind the existing `GistiCloud` API. The owner may still pick another one, so only the files change then.
+The owner chose variant 2 on 2026-12-25: a blue cloud with a golden tick for a tuft. Bitmap poses `idle, listen, think, happy, sleep`
+and `tiny` for sizes up to 40 dp, behind the `GistiCloud` API. Variant 1 (the cloud holds the tick) was the working choice until then.

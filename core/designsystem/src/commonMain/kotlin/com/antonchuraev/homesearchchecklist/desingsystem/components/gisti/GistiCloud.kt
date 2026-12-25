@@ -50,15 +50,15 @@ enum class GistiCloudMood {
 }
 
 /**
- * Gisti, the mascot: a blue cloud holding a golden tick, drawn from bitmap poses.
+ * Gisti, the mascot: a blue cloud with a golden tick for a tuft, drawn from bitmap poses.
  *
  * Decorative: it has no semantics, the control around it carries the label.
  *
  * Up to 40dp the simplified `tiny` picture is drawn whatever the [mood]; above that each mood has its
  * own pose, and a change of mood crossfades when [animated].
  *
- * The layout footprint is `width` x `width * 0.75`. The character is about `width * 0.9` tall, so it is
- * drawn centred on that footprint and overhangs it by about `width * 0.08` above and below. Do not put a
+ * The layout footprint is `width` x `width * 0.75`. The character is about `width * 0.96` tall, so it is
+ * drawn centred on that footprint and overhangs it by about `width * 0.11` above and below. Do not put a
  * clipping modifier (`clip`, `Modifier.alpha`) on [modifier]; use [alpha] to dim it.
  *
  * @param width character width.
@@ -155,7 +155,7 @@ private fun rememberMoodPhase(mood: GistiCloudMood): State<Float> =
 
 private val TinyUpTo = 40.dp
 private const val HeightRatio = 0.75f
-private const val FrameLift = 0.05f
+private const val FrameLift = 0.02f
 
 private const val RestMillis = 4000
 private const val ListenMillis = 1100

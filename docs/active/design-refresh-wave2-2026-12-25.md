@@ -55,3 +55,17 @@ Plan and contracts: [WAVE2.md](../designs/design-refresh-2026-12-24/WAVE2.md). F
 - 2026-12-25, main: checked the older screenshot goldens against HEAD; the pixel-identical ones are restored, the rest show the new design.
 - 2026-12-25, feature-expert: a question from Gisti is plain text with large answer tiles (board ChatAsk) -> done. The input stays hidden
   while a question is open, as before; the mock shows it.
+- 2026-12-25, core-expert: `origin/master` merged (one reminder limit, the web on React with the shared Kotlin store) -> done. Stop and
+  "Save as a task" now live in `ChatSessionController`; `ItemReminderWriter` only adds analytics to `ReminderCoordinator`; web tokens
+  accept eight project colours. Web UI keeps its offline text under a key of its own (`web_error_offline`).
+- 2026-12-25, main: the owner picked mascot 2, the cloud with a tick for a tuft; the bitmaps behind `GistiCloud` are replaced.
+- 2026-12-25, review of the whole branch (two readers): four defects confirmed in the code and sent to feature-expert -> started:
+  items added from a photo to a weekly project have no weekday and stay invisible; a date dismissed in the chat draft also
+  switches off the date of the next draft; the next-task card in Inbox ignores the chosen project colour; moving overdue tasks
+  skips the free reminder limit.
+  At release: add the morning summary and the project colour and emoji to the feature list the assistant reads (rule ai-chat), then redeploy the functions.
+- 2026-12-25, feature-expert: the four review defects fixed, red tests first -> done. The weekday rule is one function
+  (`Checklist.weekdayForNewTask`), also used by the chat, the call and My day; the carry-over limit is one function
+  (`CarryOverUseCase.fitsReminderLimit`), all or nothing. Left for later, older than this branch: "Share" into a weekly list
+  (`AddToChecklistPickerViewModel`) has the same weekday gap. Desk tiles and launcher widgets still colour a project by its id,
+  not by the chosen colour.
