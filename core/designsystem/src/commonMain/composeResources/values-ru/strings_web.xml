@@ -7,6 +7,7 @@
     <!-- Shell -->
     <string name="web_search_or_ask">Найти или спросить…</string>
     <string name="web_offline_banner">Нет сети. Изменения сохраняются на этом устройстве и синхронизируются, когда связь вернётся.</string>
+    <string name="web_error_offline">Похоже, нет интернета. Проверьте соединение и попробуйте ещё раз.</string>
     <string name="web_plan_free">Бесплатный тариф</string>
     <string name="web_plan_premium">Премиум</string>
     <string name="web_upgrade_unlimited">Безлимит в Премиум</string>

@@ -7,6 +7,7 @@
     <!-- Shell -->
     <string name="web_search_or_ask">खोजें या पूछें…</string>
     <string name="web_offline_banner">आप ऑफ़लाइन हैं। बदलाव इस डिवाइस पर सेव होते हैं और कनेक्शन लौटने पर सिंक हो जाएंगे।</string>
+    <string name="web_error_offline">लगता है आप ऑफ़लाइन हैं। अपना कनेक्शन जांचें और फिर से आज़माएं।</string>
     <string name="web_plan_free">फ्री प्लान</string>
     <string name="web_plan_premium">प्रीमियम</string>
     <string name="web_upgrade_unlimited">अनलिमिटेड के लिए अपग्रेड करें</string>
