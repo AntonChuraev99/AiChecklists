@@ -1,6 +1,6 @@
 ---
 title: "Design refresh, wave 2: pinned add line, project look, carry-over, mascot"
-summary: "One pinned line adds a task on every tab, the user picks a project's colour and emoji, overdue tasks move all or nothing within the free limit, the mascot is a cloud with a tick tuft."
+summary: "A pinned button adds a task above the Ask line, the user picks a project's colour and emoji, overdue tasks move all or nothing within the free limit, the mascot is a cloud with a tick tuft."
 date: 2026-12-25
 type: decision
 modules: [core/designsystem, feature/home, feature/checklist, feature/aichat, feature/analyze, feature/voicecall, composeApp]
@@ -21,9 +21,11 @@ apart, the chat start was one grey block, and many mock screens were not in the 
 
 ## Decision
 
-1. **Adding a task is pinned to the bottom, never a list row.** The line above the tabs opens `QuickCaptureDock` on Inbox and
-   Calendar, where the target is known. On Projects and Overview it opens the chat, because there is no list to add to. A project
-   screen has the same plate with "Ask Gisti about this list" above it. This replaces point 3 of the first wave.
+1. **Adding a task is pinned to the bottom, never a list row, and has its own button.** "Add task" (`PinnedAddTask`) sits above the
+   Ask line on Inbox and Calendar and opens `QuickCaptureDock`; a page whose first row already adds (empty Inbox, empty My day)
+   hides it. The Ask line is the chat on every tab. For one build the line itself opened the capture dock on Inbox and Calendar:
+   the owner rejected it the same day, because one line with two meanings hid the chat. A project screen has the same plate with
+   "Ask Gisti about this list" above it. This replaces point 3 of the first wave.
 2. **Colour and emoji of a project are the user's choice** (`ProjectLookSheet`), and `ProjectMark` draws them. There is no
    automatic colour dot in the tabs: the owner rejected it as generic. Storage has three states (chosen, unknown, taken off),
    see `ProjectAppearanceColumns.kt`, so a client without the fields cannot erase a choice.
