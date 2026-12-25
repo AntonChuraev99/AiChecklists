@@ -7,7 +7,7 @@ import androidx.compose.ui.tooling.preview.Preview
  * Use in place of [@Preview] on top-level screen functions so visual regressions
  * caught by the layout engine show up immediately in Android Studio Preview pane.
  *
- * Sizes mirror the Playwright screenshot pipeline in playwright/playwright.config.ts.
+ * Sizes mirror the Playwright screenshot pipeline of the former Compose/wasm web app.
  */
 @Preview(name = "Phone (360x800)", widthDp = 360, heightDp = 800)
 @Preview(name = "Tablet portrait (800x1280)", widthDp = 800, heightDp = 1280)

@@ -27,11 +27,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     // Kotlin/JS (IR) — consumed by :shared, the React web app's data library.
     js {
         browser()

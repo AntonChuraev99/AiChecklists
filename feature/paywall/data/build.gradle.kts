@@ -5,7 +5,7 @@
 // re-exports it with `api`; the app's data Koin graph in :shared aggregates it
 // (ADR docs/decisions/2026-11-18-web-react-shared-kotlin-js-library.md, phase 3 step 3.1b).
 //
-// Both web targets (wasmJs, js) share `webMain`: no RevenueCat, a stub PaywallRepository — premium on
+// The js (web) target uses `webMain`: no RevenueCat, a stub PaywallRepository — premium on
 // the web is the Firestore flag only (ADR §9, D5).
 
 plugins {
@@ -27,11 +27,6 @@ kotlin {
             baseName = "FeaturePaywallData"
             isStatic = true
         }
-    }
-
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
     }
 
     // Kotlin/JS (IR) — consumed by :shared, the React web app's data library (ADR 2026-11-18, step 3.3a).
@@ -83,14 +78,11 @@ kotlin {
         iosSimulatorArm64Main {
             dependsOn(iosMain)
         }
-        // webMain: wasmJs + js — no RevenueCat, stub PaywallRepository. maybeCreate: the default
+        // webMain: js — no RevenueCat, stub PaywallRepository. maybeCreate: the default
         // hierarchy template also names a `webMain`; with the explicit dependsOn above it is not
         // applied, so this is normally a fresh source set.
         val webMain = maybeCreate("webMain").apply {
             dependsOn(commonMain.get())
-        }
-        wasmJsMain {
-            dependsOn(webMain)
         }
         jsMain {
             dependsOn(webMain)

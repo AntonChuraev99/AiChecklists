@@ -9,7 +9,7 @@
 // Source sets:
 // - commonMain — what every target, `js` included, compiles: the data graph
 //                (`sharedCommonDataModule`) and the moved composeApp code (step 3.3a).
-// - appMain    — android + iOS + wasmJs (the Compose apps): `sharedDataModule` = the common graph
+// - appMain    — android + iOS (the Compose apps): `sharedDataModule` = the common graph
 //                plus the Remote Config and Google auth SDK providers (core:*:impl).
 // - jsMain     — the React web app: TypeScript ports (`ports/`), the port-backed Remote Config,
 //                auth, Firestore and analytics implementations, and `sharedJsDataModule`.
@@ -34,11 +34,6 @@ kotlin {
             baseName = "Shared"
             isStatic = true
         }
-    }
-
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
     }
 
     js {
@@ -84,7 +79,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        // android + iOS + wasmJs: the SDK-backed Remote Config and Google auth providers.
+        // android + iOS: the SDK-backed Remote Config and Google auth providers.
         val appMain by creating {
             dependsOn(commonMain.get())
             dependencies {
@@ -122,12 +117,6 @@ kotlin {
         }
         iosSimulatorArm64Test {
             dependsOn(iosTest)
-        }
-        wasmJsMain {
-            dependsOn(appMain)
-        }
-        wasmJsTest {
-            dependsOn(appTest)
         }
         jsMain.dependencies {
             // WebWorkerSQLiteDriver — the TS side creates the sqlite-wasm Worker and passes it in.

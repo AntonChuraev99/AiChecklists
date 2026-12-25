@@ -26,9 +26,9 @@ const REDIRECT_HOSTS = new Set([
 const FIREBASE_AUTH_HOST = "aichecklists-40230.firebaseapp.com";
 
 // Digital Asset Links for Android App Links on app.gisti-ai.com. Served by the WORKER
-// (not a static asset) so it survives every wasm rebuild — the assets dir is build
+// (not a static asset) so it survives every web rebuild — the assets dir is build
 // output and gets wiped — and is never shadowed by the SPA not_found fallback (which
-// would return the empty-canvas index.html and fail Google's verifier). Lets the gallery
+// would return index.html and fail Google's verifier). Lets the gallery
 // deep-link (https://app.gisti-ai.com/?g=create&template=…) open the installed app.
 // Fingerprints:
 //  [0] Play App Signing key SHA-256 — matches Play Console → App integrity → "Digital Asset
@@ -51,7 +51,7 @@ const ASSETLINKS_JSON = JSON.stringify([
 ]);
 
 // robots.txt for app.gisti-ai.com. Served by the WORKER for the same reason as
-// assetlinks.json above: the assets dir is wasm build output (wiped every rebuild) and the
+// assetlinks.json above: the assets dir is web build output (wiped every rebuild) and the
 // SPA not_found fallback would otherwise answer /robots.txt with index.html.
 //
 // That fallback is exactly the bug this fixes (found 2026-07-28): the subdomain had NO
@@ -125,7 +125,7 @@ export default {
     // without asking the server → users miss the new build and newly-added strings or
     // drawables render empty (recurring; fresh in incognito, stale in a returning
     // profile). With the existing ETag, revalidation is a cheap 304 when unchanged and
-    // pulls fresh bytes the moment they change. Hashed wasm/js keep their immutable
+    // pulls fresh bytes the moment they change. Hashed js/wasm assets keep their immutable
     // caching — their URL changes on every build, so they can never go stale.
     const isComposeResource = url.pathname.includes("/composeResources/");
     const isHtml = (assetResponse.headers.get("content-type") || "").includes("text/html");

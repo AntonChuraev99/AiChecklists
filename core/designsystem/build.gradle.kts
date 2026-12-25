@@ -34,11 +34,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     sourceSets {
         commonMain.dependencies {
             // `api`, not `implementation`, for the same reason as `haze` below: this module's
@@ -57,7 +52,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.compose.adaptive)
             implementation(libs.compose.ui.tooling.preview)
-            // Haze 1.7.2 (stable) — backdrop blur for the glass chat dock (Android + wasmJs/Skiko, KMP, no
+            // Haze 1.7.2 (stable) — backdrop blur for the glass chat dock (Android, KMP, no
             // expect/actual). Single module: blur + HazeStyle/HazeTint live in core `haze`. (2.0-alpha split
             // blur into haze-blur + blurEffect{} but did not render the backdrop in this project — reverted.)
             //

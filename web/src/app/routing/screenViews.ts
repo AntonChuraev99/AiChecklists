@@ -1,5 +1,5 @@
 // `screen_view` of the web app: path → screen. Names are the app's `AnalyticsScreens`
-// (core/common/api AnalyticsEvents.kt), so one series spans Android, the wasm app and this one.
+// (core/common/api AnalyticsEvents.kt), so one series spans Android, the former Compose/wasm web app and this one.
 // The last group has no screen_view in the app and is named in the same style.
 
 export type ScreenName =

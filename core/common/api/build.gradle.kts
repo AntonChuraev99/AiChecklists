@@ -22,11 +22,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     // Kotlin/JS (IR) — consumed only by :shared, the React web app's data library (ADR 2026-11-18).
     js {
         browser()
@@ -37,7 +32,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
 
-            // Room 3.0 runtime — supports all KMP targets (Android, iOS, wasmJs)
+            // Room 3.0 runtime — supports all KMP targets (Android, iOS, js)
             implementation(libs.room3.runtime)
         }
 
@@ -81,15 +76,6 @@ kotlin {
         }
         iosSimulatorArm64Main {
             dependsOn(iosMain)
-        }
-
-        wasmJsMain.dependencies {
-            // WebWorkerSQLiteDriver for web — OPFS persistence via sqlite-wasm worker
-            implementation(libs.sqlite3.web)
-            // org.w3c.dom.Worker (WebWorkerSQLiteDriver's ctor param). sqlite-web 2.7.1 moved the
-            // browser declarations to kotlinx-browser and exposes it only on its RUNTIME variant,
-            // so the compile classpath needs it declared explicitly.
-            implementation(libs.kotlinx.browser)
         }
 
         commonTest.dependencies {

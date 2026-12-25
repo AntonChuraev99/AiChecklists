@@ -13,7 +13,8 @@ ALLOWED_ORIGINS = {
     # The www alias 301-redirects to the apex before the app loads;
     # kept in the whitelist as belt-and-braces.
     "https://www.gisti-ai.com",
-    # Local wasmJs dev server (./gradlew composeApp:wasmJsBrowserDevelopmentRun).
+    # Local web dev server (Vite, web/vite.config.ts — port kept from the former
+    # Compose/wasm dev server so the OPFS origin stays the same).
     "http://localhost:9090",
 }
 

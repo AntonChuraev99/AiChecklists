@@ -1,5 +1,5 @@
 // The one Firebase app of the React web app (npm `firebase`, modular API) — the TypeScript twin of
-// the wasm app's `init.js` header. Keys come from Vite env (`web/.env.local`, written from
+// the former Compose/wasm web app's `init.js` header. Keys come from Vite env (`web/.env.local`, written from
 // local.properties by `scripts/write-env-local.mjs`; CI passes them as env), never from a tracked file.
 import { initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 

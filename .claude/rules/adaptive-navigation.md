@@ -22,7 +22,7 @@ The app renders on phone (Compact), tablet (Medium), desktop/foldable (Expanded)
 
 Back stack is `NavBackStack` (`SnapshotStateList<NavKey>`), mutated directly by `AppNavigatorImpl`. `NavDisplay` recomposes synchronously on every mutation — no Channel race, no `LaunchedEffect` timing issues. Routes are `@Serializable` objects implementing `AppNavRoute` (kotlinx.serialization). `SavedStateHandle[Route::field.name]` is unreliable in Nav3 alpha → always forward via `entry<Route> { route -> Composable(field = route.field) }` + Koin `parametersOf`.
 
-**Key adaptive composables:** `AdaptiveNavigationShell` (`composeApp/.../navigation/`); `AppScaffold` (`CenterAlignedTopAppBar` on Compact, `MediumTopAppBar` + `exitUntilCollapsedScrollBehavior` on Medium/Expanded); `AdaptiveContentWidth` (`Modifier.adaptiveContentWidth(maxWidthDp=720)`); `AdaptiveSheetOrDialog` (`ModalBottomSheet` on Compact, `AlertDialog` on Expanded); `AppWindowSizeClass` (expect/actual — `androidx.window` Android, `window.innerWidth` wasmJs, `LocalWindowInfo` iOS).
+**Key adaptive composables:** `AdaptiveNavigationShell` (`composeApp/.../navigation/`); `AppScaffold` (`CenterAlignedTopAppBar` on Compact, `MediumTopAppBar` + `exitUntilCollapsedScrollBehavior` on Medium/Expanded); `AdaptiveContentWidth` (`Modifier.adaptiveContentWidth(maxWidthDp=720)`); `AdaptiveSheetOrDialog` (`ModalBottomSheet` on Compact, `AlertDialog` on Expanded); `AppWindowSizeClass` (expect/actual — `androidx.window` Android, `LocalWindowInfo` iOS).
 
 ## RULE: adding a new top-level (drawer) destination — update ALL THREE
 
