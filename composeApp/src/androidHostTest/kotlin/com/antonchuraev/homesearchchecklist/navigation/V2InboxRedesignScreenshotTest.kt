@@ -23,7 +23,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -272,7 +271,6 @@ class V2InboxRedesignScreenshotTest {
             onCreateDockDismiss = {},
             anchorChecklistId = anchor,
             onPlanDayClick = if (planDay) ({}) else null,
-            creditsSource = CreditsChipSource.V2_INBOX,
         )
     }
 

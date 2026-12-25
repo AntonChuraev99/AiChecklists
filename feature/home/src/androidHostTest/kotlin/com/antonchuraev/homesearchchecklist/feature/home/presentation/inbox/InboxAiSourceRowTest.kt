@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -85,6 +86,9 @@ class InboxAiSourceRowTest {
             voice = stringResource(Res.string.empty_have_voice)
             InboxUnderTest(state = inboxContent(tasks = emptyList()))
         }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("inbox_empty_sources").performClick()
         composeTestRule.waitForIdle()
 
         // Named materials, not one generic "Analyze" door. The generic door is what recorded ZERO
@@ -199,6 +203,8 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("inbox_empty_sources").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(voice).performClick()
         composeTestRule.waitForIdle()
 

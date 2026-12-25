@@ -60,7 +60,6 @@ class HomeHintNodTest {
                         selected = if (shown.desk) HomeView.Desk else HomeView.Inbox,
                         motion = moving,
                         onSelect = { pane = if (it == HomeView.Desk) HomeHeaderScene.DESK else HomeHeaderScene.LIST },
-                        creditsSource = null,
                     )
                 },
             )

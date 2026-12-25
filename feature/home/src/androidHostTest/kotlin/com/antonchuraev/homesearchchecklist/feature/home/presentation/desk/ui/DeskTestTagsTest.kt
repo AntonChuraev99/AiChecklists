@@ -91,7 +91,6 @@ class DeskTestTagsTest {
                             selected = HomeView.Desk,
                             motion = remember { HomeViewMotion(HomePane(desk = true, transient = false, resolved = true)) },
                             onSelect = {},
-                            creditsSource = null, // no Koin here
                         )
                     }
                 }

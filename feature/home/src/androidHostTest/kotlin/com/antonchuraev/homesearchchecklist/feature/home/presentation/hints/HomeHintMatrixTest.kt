@@ -61,7 +61,7 @@ import java.util.Locale
 /**
  * Every hint on the real pages of the Home tab, over a stand-in of the shell's plate (DESIGN_SPEC
  * home-hints-2026-12-23 §16): the words are whole, the row stands 12dp above the plate and below the switch, and the
- * last task and the last tile scroll clear of it. Frames, the four hints side by side: `build/ux-report/home-hints/`.
+ * last task and the last tile scroll clear of it. Frames, the hints side by side: `build/ux-report/home-hints/`.
  *
  *   ./gradlew :feature:home:testAndroidHostTest --tests "com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintMatrixTest"
  */
@@ -199,6 +199,7 @@ class HomeHintMatrixTest(private val lang: String, private val fontScale: Float,
             HomeHintId.Switch to HomeView.Desk,
             HomeHintId.Add to HomeView.Desk,
             HomeHintId.Phone to HomeView.Desk,
+            HomeHintId.Cloud to HomeView.Inbox,
         )
 
         private fun longInbox() = HomeHeaderScene.inboxContent().let { content ->

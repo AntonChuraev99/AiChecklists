@@ -71,6 +71,8 @@ import kotlin.test.assertTrue
  *     the paywall under a shared or wrong source would be invisible in Amplitude in exactly the same
  *     way an absent chip is, which is the failure mode that let this ship.
  *
+ * The Inbox gave its chip up on 2026-12-26 (SPEC lighter-screens): it keeps one row for the date and the switch.
+ *
  * The fourth tab (Overview) lives in `composeApp` and is pinned by `OverviewCreditsChipTest` there.
  *
  * Run:
@@ -110,47 +112,17 @@ class V2CreditsChipTest {
 
     // ── Inbox ────────────────────────────────────────────────────────────────
 
-    @Test
-    fun inboxTab_drawsTheCreditsChip_andTapsOpenThePaywallAsTheInboxSurface() {
-        var chipLabel = ""
-        composeTestRule.setContent {
-            chipLabel = stringResource(Res.string.credits_display, 5)
-            AppTheme(darkTheme = false) {
-                InboxScreen(
-                    state = inboxContent(),
-                    contentBottomPadding = 0.dp,
-                    onIntent = {},
-                    snackbarHostState = SnackbarHostState(),
-                    swallowRootBack = false,
-                    createDockOpen = false,
-                    onCreateDockDismiss = {},
-                    creditsSource = CreditsChipSource.V2_INBOX,
-                )
-            }
-        }
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithContentDescription(chipLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription(chipLabel).performClick()
-        composeTestRule.waitForIdle()
-
-        assertEquals(listOf(false to "v2_inbox_credits_chip"), entryPoint.opened)
-    }
-
     /**
-     * Anti-regression, not a nicety: the chip must not cost the Inbox its other actions. Since the
-     * Home header of 2026-12-23 (owner's choice, variant A) display options live inside ⋮, so the
-     * whole way to them is pinned: ⋮ is there after the chip, it opens, and the item works.
+     * The Inbox has no chip since the lighter screens of 2026-12-26 (SPEC: credits live on Overview and in
+     * the chat). Its other action must survive that: ⋮ is there, it opens, and display options work.
      */
     @Test
-    fun inboxTab_keepsItsExistingToolbarActions_andPutsTheChipFirst() {
-        var chipLabel = ""
+    fun inboxTab_keepsItsMenu() {
         var displayOptions = ""
         var more = ""
         var state by mutableStateOf(inboxContent())
         val intents = mutableListOf<InboxIntent>()
         composeTestRule.setContent {
-            chipLabel = stringResource(Res.string.credits_display, 5)
             displayOptions = stringResource(Res.string.inbox_display_options)
             more = stringResource(Res.string.desk_overflow_a11y)
             AppTheme(darkTheme = false) {
@@ -162,22 +134,12 @@ class V2CreditsChipTest {
                     swallowRootBack = false,
                     createDockOpen = false,
                     onCreateDockDismiss = {},
-                    creditsSource = CreditsChipSource.V2_INBOX,
                 )
             }
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithContentDescription(more).assertIsDisplayed()
-
-        val chipLeft = composeTestRule.onNodeWithContentDescription(chipLabel)
-            .fetchSemanticsNode().boundsInRoot.left
-        val moreLeft = composeTestRule.onNodeWithContentDescription(more)
-            .fetchSemanticsNode().boundsInRoot.left
-        assertTrue(
-            chipLeft < moreLeft,
-            "the credits chip is the leading action; chip left=$chipLeft, more left=$moreLeft",
-        )
 
         intents.clear()
         composeTestRule.onNodeWithContentDescription(more).performClick()
@@ -190,9 +152,8 @@ class V2CreditsChipTest {
         assertTrue(InboxIntent.OnDisplayOptionsClick in intents, "display options must open; sent: $intents")
     }
 
-    /** No source = the control arm's Inbox does not exist, but previews and tests do. */
     @Test
-    fun inboxTab_withoutASource_drawsNoChip() {
+    fun inboxTab_drawsNoChip() {
         var chipLabel = ""
         composeTestRule.setContent {
             chipLabel = stringResource(Res.string.credits_display, 5)

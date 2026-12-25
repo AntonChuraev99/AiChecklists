@@ -52,7 +52,7 @@ class HomeHintRulesTest {
 
     // §3
 
-    @Test fun baseline_shows() = assertEquals(HomeHintId.Switch, decideHomeHint(base()))
+    @Test fun baseline_shows() = assertEquals(HomeHintId.Cloud, decideHomeHint(base()))
     @Test fun openedFromOutside_nothing() = assertNull(decideHomeHint(base().copy(openedByUser = false)))
     @Test fun touchedBefore_nothing() = assertNull(decideHomeHint(base().copy(touched = true)))
     @Test fun oneHintPerOpening() = assertNull(decideHomeHint(base().copy(spent = true)))
@@ -66,7 +66,7 @@ class HomeHintRulesTest {
         HomeOffer.entries.forEach { offer ->
             assertNull(decideHomeHint(base().copy(offers = HomeOfferDay(today, setOf(offer)))), offer.key)
         }
-        assertEquals(HomeHintId.Switch, decideHomeHint(base().copy(offers = HomeOfferDay(today - 1, setOf(HomeOffer.Telegram)))))
+        assertEquals(HomeHintId.Cloud, decideHomeHint(base().copy(offers = HomeOfferDay(today - 1, setOf(HomeOffer.Telegram)))))
     }
 
     // §4
@@ -81,8 +81,9 @@ class HomeHintRulesTest {
 
     @Test
     fun longTimeUser_order() {
-        assertEquals(HomeHintId.Switch, decideHomeHint(base()))
-        val onDesk = base().finished(HomeHintId.Switch).copy(view = HomeView.Desk)
+        assertEquals(HomeHintId.Cloud, decideHomeHint(base()))
+        assertEquals(HomeHintId.Switch, decideHomeHint(base().finished(HomeHintId.Cloud)))
+        val onDesk = base().finished(HomeHintId.Cloud, HomeHintId.Switch).copy(view = HomeView.Desk)
         assertEquals(HomeHintId.Phone, decideHomeHint(onDesk))
         assertEquals(HomeHintId.Add, decideHomeHint(onDesk.finished(HomeHintId.Phone)))
     }
@@ -97,8 +98,17 @@ class HomeHintRulesTest {
 
     @Test
     fun switch_onlyWhereItLeadsAway() {
-        assertEquals(HomeHintId.Phone, decideHomeHint(base().copy(view = HomeView.Desk)), "a long-time user already on the desk")
+        assertEquals(HomeHintId.Phone, decideHomeHint(base().finished(HomeHintId.Cloud).copy(view = HomeView.Desk)), "a long-time user already on the desk")
         assertNull(decideHomeHint(newUser().finished(HomeHintId.Add, HomeHintId.Phone).copy(view = HomeView.Inbox)))
+    }
+
+    /** News of one update: said on one day only, on whichever view is open, and never to a new user. */
+    @Test
+    fun cloud_once_onEitherView_onlyForLongTimeUsers() {
+        assertEquals(HomeHintId.Cloud, decideHomeHint(base().copy(view = HomeView.Desk)))
+        val seen = base().run { copy(record = record.afterShown(HomeHintId.Cloud.key, today - 1)) }
+        assertEquals(HomeHintId.Switch, decideHomeHint(seen))
+        assertFalse(HomeHintId.Cloud in homeHintOrder(newUser().record, today))
     }
 
     @Test fun addAndPhone_onlyOnTheDesk() = assertNull(decideHomeHint(newUser().copy(view = HomeView.Inbox)))

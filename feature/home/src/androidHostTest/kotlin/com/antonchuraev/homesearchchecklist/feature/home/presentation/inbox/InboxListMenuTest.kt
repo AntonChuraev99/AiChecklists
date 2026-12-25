@@ -252,7 +252,6 @@ class InboxListMenuTest {
                         selected = HomeView.Inbox,
                         motion = remember { HomeViewMotion(HomePane(desk = false, transient = false, resolved = true)) },
                         onSelect = {},
-                        creditsSource = null,
                     )
                 }
             }

@@ -508,6 +508,7 @@ class StoreListingFramesScreenshotTest {
                 onAddItem = {},
                 captureDockOpen = false,
                 onOpenProjects = {},
+                onOpenChat = {},
             )
         }
     }
@@ -550,7 +551,6 @@ class StoreListingFramesScreenshotTest {
             swallowRootBack = false,
             createDockOpen = false,
             onCreateDockDismiss = {},
-            creditsSource = CreditsChipSource.V2_INBOX,
             sharedHeader = sharedHeader,
         )
     }

@@ -169,7 +169,6 @@ class HomeHeaderScene {
         swallowRootBack = false,
         createDockOpen = dockOpen,
         onCreateDockDismiss = { dockOpen = false },
-        creditsSource = "list_own_chip",
         sharedHeader = shared,
     )
 

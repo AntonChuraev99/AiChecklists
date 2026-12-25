@@ -2,6 +2,9 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -71,11 +74,12 @@ class InboxTitleLocaleTest {
     fun englishUi_inboxStoredInRussian_showsInbox() {
         showInboxStoredAsRussian()
 
-        // Header + page chip, both localized; the project chip keeps its own name.
+        // The page's tab on screen and the page's name for TalkBack, both localized; the project keeps its own.
+        assertPaneNamed("Inbox")
         assertEquals(
-            2,
+            1,
             composeTestRule.onAllNodesWithText("Inbox").fetchSemanticsNodes().size,
-            "the header and the Inbox chip must both read the English name",
+            "the Inbox tab must read the English name",
         )
         assertTrue(
             composeTestRule.onAllNodesWithText(STORED_RU_NAME).fetchSemanticsNodes().isEmpty(),
@@ -91,14 +95,19 @@ class InboxTitleLocaleTest {
     fun russianUi_inboxStoredInRussian_showsVhodyashchie() {
         showInboxStoredAsRussian()
 
+        assertPaneNamed(STORED_RU_NAME)
         assertEquals(
-            2,
+            1,
             composeTestRule.onAllNodesWithText(STORED_RU_NAME).fetchSemanticsNodes().size,
-            "under Russian the header and the chip read the Russian name",
+            "under Russian the tab reads the Russian name",
         )
         composeTestRule.onNodeWithText(PROJECT_NAME).assertIsDisplayed()
 
         composeTestRule.onRoot().captureRoboImage("src/androidHostTest/roborazzi/InboxTitleLocale_ru.png")
+    }
+
+    private fun assertPaneNamed(name: String) {
+        composeTestRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, name)).assertCountEquals(1)
     }
 
     private fun showInboxStoredAsRussian() {

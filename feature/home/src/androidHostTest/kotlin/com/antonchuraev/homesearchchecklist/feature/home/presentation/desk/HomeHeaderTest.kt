@@ -4,12 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,8 +22,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,7 +77,6 @@ class HomeHeaderTest {
 
     @Test
     fun noHeaderControlLeavesTheEdge_andTheSwitchKeepsItsPlace_atEveryWidthAndFontScale() {
-        scene.credits.value = CreditsBadge(credits = 0, isPremium = false)
         show()
         for (width in listOf(320, 360, 412)) for (scale in listOf(1f, 1.3f, 1.5f, 2f)) {
             scene.widthDp = width
@@ -88,30 +88,49 @@ class HomeHeaderTest {
                 val frame = node(HomeHeaderScene.TAG)
                 val list = node("desk_view_toggle_list")
                 val desk = node("desk_view_toggle_home")
-                val chip = rule.onNodeWithContentDescription("Получить кредиты").assertIsDisplayed().fetchSemanticsNode()
                 val more = rule.onNodeWithContentDescription("Ещё").assertIsDisplayed().fetchSemanticsNode()
                 val px = rule.density.density
-                for (n in listOf(list, desk, chip, more)) {
+                for (n in listOf(list, desk, more)) {
                     assertTrue("$name: starts inside", n.left >= frame.left)
                     assertTrue("$name: ends inside, ${n.right} of ${frame.right}", n.right <= frame.right)
                     assertTrue("$name: 48dp high", n.touchBoundsInRoot.height >= 48 * px - 1f)
                 }
                 assertEquals("$name: ⋮ is whole", 48f, more.touchBoundsInRoot.width / px, 0.5f)
-                assertTrue("$name: chip before ⋮", chip.right <= more.left + 0.5f)
+                // The desk's ⋮ stands beside the switch, the list's one under it, at the end of the tabs.
+                if (pane.desk) {
+                    assertTrue("$name: ⋮ before the switch", more.right <= list.left + 0.5f)
+                } else {
+                    assertTrue("$name: ⋮ under the switch", more.positionInRoot.y >= list.positionInRoot.y + list.size.height)
+                }
                 assertTrue("$name: sides do not overlap", list.right <= desk.left + 0.5f)
-                if (!pane.desk) assertTitleWhole(name)
+                assertDateWhole(name, before = if (pane.desk) more.left else list.left)
+                if (!pane.desk) assertPageNamed(name)
                 Triple(list.positionInRoot.y, list.left, desk.right)
             }
             assertEquals("${width}dp × $scale: one switch, one place", tops[0], tops[1])
         }
     }
 
-    private fun assertTitleWhole(name: String) {
+    /** The date is drawn, not laid out as text, so its ink is looked for: some of it, and none in the last dp before its neighbour. */
+    private fun assertDateWhole(name: String, before: Float) {
+        val frame = rule.onNodeWithTag(HomeHeaderScene.TAG).captureToImage().toPixelMap()
+        val left = node(HomeHeaderScene.TAG).left
+        val end = (before - left).toInt()
+        val ground = frame[2, 2]
+        fun ink(xs: IntRange) = xs.any { x -> (0 until (64 * rule.density.density).toInt()).any { y -> frame[x, y] != ground } }
+        assertTrue("$name: no date", ink(0 until end - 4))
+        assertFalse("$name: the date runs into its neighbour", ink(end - 3 until end))
+    }
+
+    /** Where am I: the selected tab says the page's name, whole. */
+    private fun assertPageNamed(name: String) {
         val lines = mutableListOf<TextLayoutResult>()
-        // The project chip says "Входящие" too; the title is the heading.
-        rule.onNode(hasText("Входящие") and isHeading())
+        rule.onNode(hasText("Входящие") and isSelected(), useUnmergedTree = false).assertIsDisplayed()
+        rule.onNode(hasText("Входящие") and hasAnyAncestor(isSelected()), useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
-        assertFalse("$name: the title is cut", lines.single().isLineEllipsized(0))
+        assertFalse("$name: the page's name is cut", lines.first().isLineEllipsized(0))
+        val tab = rule.onNode(hasText("Входящие") and isSelected()).fetchSemanticsNode()
+        assertTrue("$name: the page's name leaves the row", tab.boundsInRoot.width >= tab.size.width - 1f)
     }
 
     @Test
@@ -129,36 +148,21 @@ class HomeHeaderTest {
         assertEquals("glyphs only at 320dp × 1.3", 52f, openWidthDp(), 0.6f)
     }
 
-    /** Row 1 has no room for any date at 320dp with the long chip: the count line takes it. */
-    @Test
-    fun date_movesToTheCountLine_whenNoFormFitsRowOne() {
-        scene.credits.value = CreditsBadge(credits = 0, isPremium = false)
-        show()
-        assertEquals(false, scene.host.listDateMoved)
-        scene.widthDp = 320
-        scene.fontScale = 1.5f
-        rule.waitForIdle()
-        assertEquals(true, scene.host.listDateMoved)
-        rule.onAllNodes(hasText("Ср, 23 дек. · 6 задач")).assertCountEquals(1)
-    }
-
     // ── Roles ─────────────────────────────────────────────────────────────────
 
     @Test
-    fun oneSwitch_oneMenu_andTheChipReportsTheViewItIsOn() {
+    fun oneSwitch_oneMenu_onBothViews_andNoCreditsChip() {
         show()
         rule.onNodeWithTag("desk_view_toggle_list").assertIsSelected()
         rule.onAllNodesWithTag("desk_more_options").assertCountEquals(0) // the list's ⋮ must not carry it
-        rule.onNodeWithContentDescription("80 кредитов").performClick()
+        rule.onAllNodesWithContentDescription("80 кредитов").assertCountEquals(0)
 
         rule.onNodeWithTag("desk_view_toggle_home").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("desk_view_toggle_home").assertIsSelected()
         rule.onNodeWithTag("desk_view_toggle_list").assertIsNotSelected()
         rule.onAllNodesWithTag("desk_more_options").assertCountEquals(1)
-        rule.onNodeWithContentDescription("80 кредитов").performClick()
-
-        assertEquals(listOf(CreditsChipSource.V2_INBOX, CreditsChipSource.V2_DESK), scene.opened)
+        rule.onAllNodesWithContentDescription("80 кредитов").assertCountEquals(0)
     }
 
     @Test
@@ -191,7 +195,8 @@ class HomeHeaderTest {
         scene.pane = HomeHeaderScene.BORROWED
         rule.waitForIdle()
         rule.onAllNodesWithTag("desk_view_toggle_home").assertCountEquals(0)
-        rule.onAllNodesWithContentDescription("80 кредитов").assertCountEquals(1)
+        // Its own ⋮ stays, at the end of its tabs.
+        rule.onNodeWithContentDescription("Ещё").assertIsDisplayed()
 
         scene.pane = HomeHeaderScene.DESK
         rule.waitForIdle()

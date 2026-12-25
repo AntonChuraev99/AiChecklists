@@ -50,7 +50,7 @@ import java.util.Locale
 /**
  * Screenshot matrix of the Inbox Telegram promo (`docs/designs/telegram-channel-banner-2026-11-21/
  * spec.md` §8): the real Inbox screen with the nav bar under it, so the fold check is honest (A2:
- * 320 × 640 × 2.0 RU — the first task must be above the fold), plus the card alone at large font.
+ * 320 × 640 × 2.0 RU — the first task must be above the fold), plus the strip alone with its details at large font.
  *
  *   ./gradlew :feature:home:recordRoborazziAndroidHostTest --tests "*TelegramPromoBannerScreenshotTest*"
  */
@@ -78,7 +78,7 @@ class TelegramPromoBannerScreenshotTest(
         /** Empty Inbox: the VM never shows the promo there (rule 7) — the slot is empty. */
         HiddenEmpty,
 
-        /** The card alone, Android body. */
+        /** The strip alone, and the sheet its text opens. */
         CardAndroid,
     }
 
@@ -121,13 +121,15 @@ class TelegramPromoBannerScreenshotTest(
                             .padding(vertical = AppDimens.SpacingLg),
                         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLg),
                     ) {
-                        TelegramPromoBanner(
-                            onOpenTelegram = {},
-                            onDismiss = {},
+                        InboxStripView(
+                            InboxStrip.Telegram,
+                            nowMillis = FIXED_NOW_MILLIS,
+                            actions = NoActions,
                             modifier = Modifier
                                 .adaptiveContentWidth()
                                 .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
                         )
+                        InboxStripSheetContent(InboxStrip.Telegram, FIXED_NOW_MILLIS, NoActions, onDismiss = {})
                     }
                     else -> Column(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -209,6 +211,8 @@ class TelegramPromoBannerScreenshotTest(
             .toInstant(TimeZone.currentSystemDefault())
             .toEpochMilliseconds()
 
+        private val NoActions = InboxStripActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+
         private const val PHONE = "w320dp-h640dp-xhdpi"
         private const val PIXEL = "w411dp-h891dp-xhdpi"
         private const val WEB = "w1024dp-h768dp-mdpi"
@@ -229,7 +233,7 @@ class TelegramPromoBannerScreenshotTest(
             add(row("Visible_1024_fs1.0_light", WEB, 1.0f, false, Fixture.Visible)) // A6 width
             add(row("NotificationsWin_320_fs1.0_light", PHONE, 1.0f, false, Fixture.NotificationsWin)) // A5
             add(row("HiddenEmpty_320_fs1.0_light", PHONE, 1.0f, false, Fixture.HiddenEmpty))
-            // The card alone: the large-font forms.
+            // The strip and its details: the large-font forms.
             add(row("CardAndroid_ru_320_fs2.0_light", "ru-$PHONE", 2.0f, false, Fixture.CardAndroid))
             add(row("CardAndroid_hi_320_fs2.0_dark", "hi-$PHONE", 2.0f, true, Fixture.CardAndroid))
         }

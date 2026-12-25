@@ -9,24 +9,45 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
+import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.DeskDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationsBannerUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
@@ -37,6 +58,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.Toda
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -45,12 +67,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.lang.reflect.Proxy
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * The lighter task list and the plate with "Add task" inside the REAL v2 shell, on the window / theme /
@@ -77,10 +103,12 @@ class LighterScreensShotsTest(private val frame: Frame) {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val defaultLocale: Locale = Locale.getDefault()
+    private val defaultZone: TimeZone = TimeZone.getDefault()
 
     @Before
     fun setUp() {
         Locale.setDefault(Locale.forLanguageTag(frame.locale))
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         RuntimeEnvironment.setQualifiers(frame.qualifiers)
         RuntimeEnvironment.setFontScale(frame.fontScale)
         stopKoin()
@@ -89,14 +117,61 @@ class LighterScreensShotsTest(private val frame: Frame) {
                 module {
                     single<AnalyticsTracker> { NoopAnalytics }
                     single<AppLogger> { NoopLogger }
+                    homeTab()
                 },
             )
         }
     }
 
+    /** What [HomeTabRoute] asks for: the list is the stored view, the desk is not seeded, hints are off. */
+    private fun Module.homeTab() {
+        single {
+            HomeViewHolder(
+                prefs = stub<HomeViewPrefsRepository>("getHomeView" to HomeView.Inbox.storageKey),
+                analytics = get(),
+                logger = get(),
+                deskSupported = true,
+            )
+        }
+        single {
+            DeskRepository(
+                deskDao = stub<DeskDao>("observeTiles" to flowOf(emptyList<Any>()), "observeState" to flowOf(null)),
+                transactionRunner = ChecklistTransactionRunner { it() },
+                pullSettled = flowOf(true),
+                logger = get(),
+            )
+        }
+        single { stub<ChecklistRepository>("observeInbox" to flowOf(null)) }
+        viewModel {
+            HomeHintViewModel(
+                journal = HomeHintJournal(stub<HintsRepository>(), get(), enabled = false, nowMs = { NOW }),
+                session = HomeLaunchSession { NOW },
+                facts = { error("hints are off") },
+                widgetOffer = stub<WidgetOfferGate>(),
+                analytics = get(),
+                logger = get(),
+                nowMs = { NOW },
+                onHome = flowOf(true),
+            )
+        }
+    }
+
+    /** [answers] by method name; any other call fails the capture. */
+    private inline fun <reified T : Any> stub(vararg answers: Pair<String, Any>): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf<Class<*>>(T::class.java)) { self, method, args ->
+            when (method.name) {
+                // Compose compares it as a `remember` key.
+                "equals" -> self === args[0]
+                "hashCode" -> System.identityHashCode(self)
+                else -> answers.firstOrNull { it.first == method.name }?.second
+                    ?: error("${T::class.simpleName}.${method.name} is not expected")
+            }
+        } as T
+
     @After
     fun tearDown() {
         Locale.setDefault(defaultLocale)
+        TimeZone.setDefault(defaultZone)
         RuntimeEnvironment.setFontScale(1f)
         stopKoin()
     }
@@ -118,7 +193,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
         InboxTask(
             item = ChecklistFillItem(text = text, checked = false)
                 .withPriority(priority)
-                .let { if (repeat == null) it.withReminderAt(at) else it.withRepeatRule(repeat, 0, checkNotNull(at)) }
+                .let { if (repeat == null) it.withReminderAt(at) else it.withRepeatRule(repeat, (checkNotNull(at) / MINUTE % 1440).toInt(), at) }
                 .withAlarmEnabled(alarm),
         )
 
@@ -126,12 +201,32 @@ class LighterScreensShotsTest(private val frame: Frame) {
         task(passport, NOW - DAY),
         task(dentist, NOW + 40 * MINUTE),
         task(long, NOW + 3 * HOUR),
-        task(plants, NOW + 6 * HOUR, repeat = ReminderRepeatRule(RepeatType.DAILY)),
+        task(plants, NOW + 13 * HOUR, repeat = ReminderRepeatRule(RepeatType.DAILY)),
         task(gift, NOW + 8 * HOUR, alarm = false),
         task(filter, NOW + DAY),
         task(idea),
         task(t("Read about bread", "Прочитать про хлеб"), priority = 1),
     )
+
+    private fun done(text: String) = InboxTask(item = ChecklistFillItem(text = text, checked = true))
+
+    private val project = InboxPage(
+        checklistId = 2L,
+        title = t("Repairs", "Ремонт"),
+        isInbox = false,
+        tasks = listOf(
+            task(t("Choose the tiles for the bathroom", "Выбрать плитку в ванную")),
+            task(t("Call the plumber", "Позвонить сантехнику"), NOW + 7 * HOUR),
+            task(t("Order the kitchen", "Заказать кухню"), NOW + 3 * DAY),
+            task(t("Measure the hallway", "Замерить коридор")),
+            done(t("Find a designer", "Найти дизайнера")),
+            done(t("Agree on the budget", "Согласовать бюджет")),
+        ),
+        colorIndex = 0,
+        emoji = "\uD83D\uDD28",
+    )
+
+    private fun projectPage(page: InboxPage) = inbox(dated).let { it.copy(pages = listOf(it.pages[0], page, it.pages[2]), selectedPage = 1) }
 
     private fun inbox(tasks: List<InboxTask>) = InboxScreenState.Content(
         pages = listOf(
@@ -153,6 +248,78 @@ class LighterScreensShotsTest(private val frame: Frame) {
 
     @Test
     fun inboxEmpty() = shell("inbox_empty", V2Destination.Inbox) { Inbox(inbox(emptyList())) }
+
+    @Test
+    fun projectPage() = shell("project_page", V2Destination.Inbox) { Inbox(projectPage(project), anchor = 2L) }
+
+    @Test
+    fun projectPageDoneOpen() {
+        shell("project_page_done_before", V2Destination.Inbox) { Inbox(projectPage(project), anchor = 2L) }
+        rule.mainClock.autoAdvance = true
+        // Below the fold on a small window: the list is the inner of the two scrollers.
+        repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.3f) } }
+        rule.onNodeWithTag("inbox_done_fold").performClick()
+        rule.waitForIdle()
+        repeat(3) { rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.3f) } }
+        rule.waitForIdle()
+        save("project_page_done")
+    }
+
+    @Test
+    fun projectPageEmpty() = shell("project_page_empty", V2Destination.Inbox) { Inbox(projectPage(project.copy(tasks = emptyList())), anchor = 2L) }
+
+    // The strips, one frame each.
+
+    @Test
+    fun stripMorning() = shell("strip_morning", V2Destination.Inbox) {
+        Inbox(inbox(dated).copy(carryOver = CarryOverUi(List(3) { CarryOverTask("$it", "Task $it", "Inbox", listIsInbox = true) })))
+    }
+
+    @Test
+    fun stripRemind() = shell("strip_remind", V2Destination.Inbox) { Inbox(inbox(dated).copy(reminderAskAt = NOW + 12 * HOUR)) }
+
+    @Test
+    fun stripNotifications() = shell("strip_notifications", V2Destination.Inbox) {
+        Inbox(inbox(dated).copy(notificationsBanner = NotificationsBannerUi(reminderVariant = true, settingsRequired = false)))
+    }
+
+    @Test
+    fun stripDenied() = shell("strip_denied", V2Destination.Inbox) {
+        Inbox(inbox(dated).copy(notificationsBanner = NotificationsBannerUi(reminderVariant = true, settingsRequired = true)))
+    }
+
+    @Test
+    fun stripTelegram() = shell("strip_telegram", V2Destination.Inbox) { Inbox(inbox(dated).copy(telegramPromoVisible = true)) }
+
+    /** An empty Inbox that still has something to say: the start block gives the strip its room. */
+    @Test
+    fun stripOverEmpty() = shell("strip_empty", V2Destination.Inbox) {
+        Inbox(inbox(emptyList()).copy(notificationsBanner = NotificationsBannerUi(reminderVariant = false, settingsRequired = false)))
+    }
+
+    @Test
+    fun stripDetails() {
+        shell("strip_details_before", V2Destination.Inbox) {
+            Inbox(inbox(dated).copy(notificationsBanner = NotificationsBannerUi(reminderVariant = true, settingsRequired = true)))
+        }
+        openSheet("inbox_strip_details", "strip_details")
+    }
+
+    @Test
+    fun emptySources() {
+        shell("inbox_empty_before", V2Destination.Inbox) { Inbox(inbox(emptyList())) }
+        openSheet("inbox_empty_sources", "inbox_empty_sources")
+    }
+
+    private fun openSheet(tag: String, name: String) {
+        rule.mainClock.autoAdvance = true
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onAllNodes(isRoot()).onLast().captureRoboImage(
+            "build/ux-report/lighter-screens/${name}_${frame.name.lowercase()}.png",
+            roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),
+        )
+    }
 
     /** The end of a long list: its last row ends above the plate. */
     @Test
@@ -195,7 +362,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
         due("a", passport, NOW - 2 * HOUR),
         due("b", dentist, NOW + 40 * MINUTE),
         due("c", long, NOW + 3 * HOUR),
-        due("d", plants, NOW + 6 * HOUR, repeat = ReminderRepeatRule(RepeatType.DAILY)),
+        due("d", plants, NOW + 13 * HOUR, repeat = ReminderRepeatRule(RepeatType.DAILY)),
         due("e", gift, NOW + 8 * HOUR, alarm = false),
         MyDayTask("f", 2L, null, null, null, t("Groceries", "Продукты"), false, NOW + 9 * HOUR, false),
     )
@@ -214,8 +381,18 @@ class LighterScreensShotsTest(private val frame: Frame) {
         alarmEnabled = alarm,
     )
 
+    /** Through the Home tab, as App.kt mounts it: the tab draws the header with the switch. */
     @Composable
-    private fun Inbox(state: InboxScreenState.Content, layout: InboxLayout = InboxLayout.CARDS) = InboxScreen(
+    private fun Inbox(state: InboxScreenState.Content, layout: InboxLayout = InboxLayout.CARDS, anchor: Long = 1L) = HomeTabRoute(
+        inbox = { sharedHeader, _, _ -> InboxPages(state, layout, anchor, sharedHeader) },
+        onAddItem = {},
+        captureDockOpen = false,
+        onOpenProjects = {},
+        onOpenChat = {},
+    )
+
+    @Composable
+    private fun InboxPages(state: InboxScreenState.Content, layout: InboxLayout, anchor: Long, header: HomeHeaderHost?) = InboxScreen(
         state = state.copy(displayOptions = InboxDisplayOptions(layout = layout)),
         contentBottomPadding = V2ShellMetrics.FabBandPadding,
         onIntent = {},
@@ -223,8 +400,10 @@ class LighterScreensShotsTest(private val frame: Frame) {
         swallowRootBack = false,
         createDockOpen = false,
         onCreateDockDismiss = {},
-        anchorChecklistId = 1L,
+        anchorChecklistId = anchor,
         onAddWidget = {},
+        sharedHeader = header,
+        projectStart = ProjectStartActions(onAskGisti = { _, _ -> }, onVoice = { _, _ -> }),
     )
 
     @Composable
