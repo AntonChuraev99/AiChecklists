@@ -1,0 +1,418 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
+
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.carry_over_failed
+import aichecklists.core.designsystem.generated.resources.carry_over_tomorrow
+import aichecklists.core.designsystem.generated.resources.evening_close
+import aichecklists.core.designsystem.generated.resources.evening_done
+import aichecklists.core.designsystem.generated.resources.evening_drop
+import aichecklists.core.designsystem.generated.resources.evening_left
+import aichecklists.core.designsystem.generated.resources.evening_someday
+import aichecklists.core.designsystem.generated.resources.evening_title
+import aichecklists.core.designsystem.generated.resources.inbox_reminder_permission_denied
+import aichecklists.core.designsystem.generated.resources.night_done_today
+import aichecklists.core.designsystem.generated.resources.night_dropped
+import aichecklists.core.designsystem.generated.resources.night_moved
+import aichecklists.core.designsystem.generated.resources.night_summary_failed
+import aichecklists.core.designsystem.generated.resources.night_summary_hint
+import aichecklists.core.designsystem.generated.resources.night_summary_title
+import aichecklists.core.designsystem.generated.resources.night_title
+import aichecklists.core.designsystem.generated.resources.night_tomorrow
+import aichecklists.core.designsystem.generated.resources.night_tomorrow_empty
+import aichecklists.core.designsystem.generated.resources.night_undo_failed
+import aichecklists.core.designsystem.generated.resources.night_undone
+import aichecklists.core.designsystem.generated.resources.undo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** "Move what's left · 3 still open": the door to the end of the day, on "My day" after 18:00. */
+@Composable
+internal fun EveningCard(left: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = AppShapeTokens.Group,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier.fillMaxWidth().testTag(EveningCardTag),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd),
+        ) {
+            GistiCloud(width = 44.dp, mood = GistiCloudMood.Sleep)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.evening_title), style = MaterialTheme.typography.titleMedium)
+                Text(pluralStringResource(Res.plurals.evening_left, left, left), style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+/** The two full-window screens of the evening, over the shell's own bottom bar. */
+@Composable
+internal fun EveningHost(
+    state: EveningState,
+    onIntent: (EveningIntent) -> Unit,
+    onSummaryToggle: (Boolean) -> Unit,
+) {
+    val night = state.night
+    val wrapUp = state.wrapUp
+    if (night != null) {
+        FullWindow(GistiColors.inboxSolid, GistiColors.onSolid, onDismiss = { onIntent(EveningIntent.CloseNight) }) {
+            NightContent(night, onIntent, onSummaryToggle)
+        }
+    } else if (wrapUp != null) {
+        FullWindow(
+            MaterialTheme.colorScheme.background,
+            MaterialTheme.colorScheme.onBackground,
+            onDismiss = { onIntent(EveningIntent.CloseWrapUp) },
+        ) { WrapUpContent(wrapUp, onIntent) }
+    }
+}
+
+/** A sheet of the full height rather than a Dialog: it is the one that draws under the system bars. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FullWindow(container: Color, content: Color, onDismiss: () -> Unit, body: @Composable () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetMaxWidth = Dp.Unspecified,
+        sheetGesturesEnabled = false,
+        shape = RectangleShape,
+        containerColor = container,
+        contentColor = content,
+        scrimColor = BottomSheetDefaults.ScrimColor,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) { body() }
+}
+
+/** The `WrapUp` board: one choice per task, "Tomorrow" by default, applied together. */
+@Composable
+internal fun WrapUpContent(state: WrapUpState, onIntent: (EveningIntent) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .adaptiveContentWidth()
+            .padding(horizontal = AppDimens.SpacingMd),
+    ) {
+        Surface(
+            onClick = { onIntent(EveningIntent.CloseWrapUp) },
+            enabled = !state.saving,
+            shape = CircleShape,
+            color = AppSurface.card(),
+            modifier = Modifier.padding(top = AppDimens.SpacingSm).size(48.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(Res.string.evening_close))
+            }
+        }
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = AppDimens.SpacingSm).testTag(WrapUpListTag),
+        ) {
+            item(key = "title") {
+                Text(
+                    text = stringResource(Res.string.evening_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp).semantics { heading() },
+                )
+            }
+            items(state.tasks, key = { it.id }) { task ->
+                ChoiceCard(task, enabled = !state.saving) { onIntent(EveningIntent.Choose(task.id, it)) }
+            }
+        }
+        if (state.failed) {
+            Text(
+                text = stringResource(Res.string.carry_over_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 8.dp, top = AppDimens.SpacingSm).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        PillButton(
+            text = stringResource(Res.string.evening_done),
+            container = MaterialTheme.colorScheme.primary,
+            content = MaterialTheme.colorScheme.onPrimary,
+            busy = state.saving,
+            onClick = { onIntent(EveningIntent.Finish) },
+            modifier = Modifier.padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingLg),
+        )
+    }
+}
+
+@Composable
+private fun ChoiceCard(task: EveningTask, enabled: Boolean, onChoose: (EveningChoice) -> Unit) {
+    Surface(shape = RoundedCornerShape(28.dp), color = AppSurface.card(), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp)) {
+            Text(
+                text = task.info.itemText,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
+            )
+            Row(
+                Modifier.fillMaxWidth().clip(AppShapeTokens.Pill).background(AppSurface.recessed()).selectableGroup(),
+            ) {
+                EveningChoice.entries.forEach { choice ->
+                    val chosen = task.choice == choice
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(AppShapeTokens.Pill)
+                            .background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .selectable(selected = chosen, enabled = enabled, role = Role.RadioButton) { onChoose(choice) }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when (choice) {
+                                    EveningChoice.Tomorrow -> Res.string.carry_over_tomorrow
+                                    EveningChoice.Someday -> Res.string.evening_someday
+                                    EveningChoice.Drop -> Res.string.evening_drop
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The `Night` board: what was done, how tomorrow starts, the way back, the morning summary. */
+@Composable
+internal fun NightContent(
+    state: NightState,
+    onIntent: (EveningIntent) -> Unit,
+    onSummaryToggle: (Boolean) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .adaptiveContentWidth()
+            .padding(horizontal = AppDimens.SpacingXl),
+    ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+            Spacer(Modifier.size(AppDimens.SpacingXl))
+            GistiCloud(width = 148.dp, mood = GistiCloudMood.Sleep, animated = true)
+            Text(
+                text = stringResource(Res.string.night_title),
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.padding(top = AppDimens.SpacingXl).semantics { heading() },
+            )
+            Text(
+                text = nightSummaryText(state),
+                style = MaterialTheme.typography.titleMedium,
+                color = GistiColors.onSolid.copy(alpha = SOFT_ALPHA),
+                modifier = Modifier.padding(top = AppDimens.SpacingSm),
+            )
+            AppliedRow(state) { onIntent(EveningIntent.Undo) }
+            Spacer(Modifier.size(AppDimens.SpacingLg))
+        }
+        state.summary?.let { SummaryCard(it, onSummaryToggle) }
+        PillButton(
+            text = stringResource(Res.string.evening_close),
+            container = GistiColors.onSolid,
+            content = GistiColors.inboxSolid,
+            onClick = { onIntent(EveningIntent.CloseNight) },
+            modifier = Modifier.padding(top = AppDimens.SpacingMd, bottom = AppDimens.SpacingLg),
+        )
+    }
+}
+
+@Composable
+private fun nightSummaryText(state: NightState): String {
+    val done = if (state.doneToday > 0) pluralStringResource(Res.plurals.night_done_today, state.doneToday, state.doneToday) else null
+    val next = state.tomorrow
+        ?.let { stringResource(Res.string.night_tomorrow, TodayViewModel.formatTime(it.at), it.title) }
+        ?: stringResource(Res.string.night_tomorrow_empty)
+    return listOfNotNull(done, next).joinToString(" ")
+}
+
+/** What was just moved and deleted, with "Undo" beside it: it stays until the screen is closed. */
+@Composable
+private fun AppliedRow(state: NightState, onUndo: () -> Unit) {
+    if (state.undo == NightUndo.None) return
+    val text = when (state.undo) {
+        NightUndo.Undone -> stringResource(Res.string.night_undone)
+        NightUndo.Failed -> stringResource(Res.string.night_undo_failed)
+        else -> listOfNotNull(
+            if (state.moved > 0) stringResource(Res.string.night_moved, state.moved) else null,
+            if (state.dropped > 0) stringResource(Res.string.night_dropped, state.dropped) else null,
+        ).joinToString(", ")
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+        modifier = Modifier.padding(top = AppDimens.SpacingLg).heightIn(min = 48.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (state.undo == NightUndo.Available || state.undo == NightUndo.Running) {
+            Surface(
+                onClick = onUndo,
+                enabled = state.undo == NightUndo.Available,
+                shape = AppShapeTokens.Pill,
+                color = GistiColors.onSolid.copy(alpha = CARD_ALPHA),
+                contentColor = GistiColors.onSolid,
+            ) {
+                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(Res.string.undo), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(summary: NightSummary, onToggle: (Boolean) -> Unit) {
+    val time = "${(summary.timeMinutes / 60).toString().padStart(2, '0')}:${(summary.timeMinutes % 60).toString().padStart(2, '0')}"
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = GistiColors.onSolid.copy(alpha = CARD_ALPHA),
+        contentColor = GistiColors.onSolid,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+            modifier = Modifier
+                .toggleable(value = summary.enabled, role = Role.Switch, onValueChange = onToggle)
+                .padding(horizontal = 20.dp, vertical = AppDimens.SpacingLg),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(Res.string.night_summary_title, time), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = stringResource(
+                        when (summary.problem) {
+                            NightSummaryProblem.PermissionDenied -> Res.string.inbox_reminder_permission_denied
+                            NightSummaryProblem.SaveFailed -> Res.string.night_summary_failed
+                            null -> Res.string.night_summary_hint
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GistiColors.onSolid.copy(alpha = SOFT_ALPHA),
+                )
+            }
+            // The brand-blue track is lost on the night blue: the switch is drawn in the card's own pair.
+            MaterialTheme(
+                colorScheme = MaterialTheme.colorScheme.copy(
+                    primary = GistiColors.onSolid,
+                    onPrimary = GistiColors.inboxSolid,
+                    outline = GistiColors.onSolid,
+                    outlineVariant = Color.Transparent,
+                ),
+            ) {
+                AppSwitch(checked = summary.enabled, onCheckedChange = null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillButton(
+    text: String,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = !busy,
+        shape = AppShapeTokens.Pill,
+        color = container,
+        contentColor = content,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(Modifier.heightIn(min = 60.dp).padding(horizontal = AppDimens.SpacingLg), contentAlignment = Alignment.Center) {
+            if (busy) {
+                CircularProgressIndicator(color = content, modifier = Modifier.size(24.dp))
+            } else {
+                Text(text, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+internal const val EveningCardTag = "my_day_evening_card"
+internal const val WrapUpListTag = "wrap_up_list"
+private const val SOFT_ALPHA = 0.8f
+private const val CARD_ALPHA = 0.14f

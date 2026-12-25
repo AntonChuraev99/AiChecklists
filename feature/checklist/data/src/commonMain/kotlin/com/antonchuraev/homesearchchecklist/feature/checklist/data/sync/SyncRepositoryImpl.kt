@@ -11,6 +11,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.colorIndexOrNull
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.emojiOrNull
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
@@ -449,7 +451,11 @@ class SyncRepositoryImpl(
             log("merge: NEW '${remote.name}' cloudId=${remote.cloudId}")
             val domainChecklist = remote.toDomain()
             val localId = checklistDao.insert(
-                domainChecklist.toInsertEntity(isInbox = resolveIsInbox(remote, local = null)),
+                domainChecklist.toInsertEntity(
+                    isInbox = resolveIsInbox(remote, local = null),
+                    colorIndex = remote.colorIndex,
+                    emoji = remote.emoji,
+                ),
             )
             for (fillData in remote.fills) {
                 fillDao.insert(fillData.toInsertEntity(checklistId = localId))
@@ -479,6 +485,9 @@ class SyncRepositoryImpl(
             val updated = remote.toDomain().toUpdateEntity(
                 localId = local.id,
                 isInbox = resolveIsInbox(remote, local = local),
+                // Not in the document = its writer does not know the field, not "the user took it off".
+                colorIndex = remote.colorIndex ?: local.colorIndex,
+                emoji = remote.emoji ?: local.emoji,
             )
             checklistDao.update(updated)
             // Merge fills by cloudId: insert ones the cloud has but we don't, and
@@ -716,6 +725,8 @@ class SyncRepositoryImpl(
         isDeleted = isDeleted,
         isInbox = isInbox,
         fills = fills,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
 
     /** Fill analogue of [toSyncData] — see there for why [cloudId] is a required parameter. */
@@ -750,6 +761,8 @@ class SyncRepositoryImpl(
         updatedAt = updatedAt,
         isDeleted = isDeleted,
         isInbox = isInbox,
+        colorIndex = colorIndexOrNull(colorIndex),
+        emoji = emojiOrNull(emoji),
     )
 
     /**
@@ -757,9 +770,12 @@ class SyncRepositoryImpl(
      *   [resolveIsInbox] arrived at: a cloud document may carry the flag while this device already
      *   has an Inbox row of its own, and inserting a second flagged row makes one of the two
      *   unreachable.
+     * @param colorIndex the STORED value, not the domain one, which has lost "taken off". [emoji] too.
      */
     private fun Checklist.toInsertEntity(
         isInbox: Boolean = this.isInbox,
+        colorIndex: Int?,
+        emoji: String?,
     ) = com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity(
         name = name,
         items = items,
@@ -780,6 +796,8 @@ class SyncRepositoryImpl(
         syncStatus = SyncStatus.SYNCED.value,
         isDeleted = isDeleted,
         isInbox = isInbox,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
 
     /**
@@ -788,10 +806,13 @@ class SyncRepositoryImpl(
      *   build (or the MCP worker) writes a document with no `isInbox`; it decodes to false, and a
      *   plain overwrite here would silently demote the system Inbox to an ordinary checklist that
      *   then pops up in the Projects list. Never let a remote `false` clear a local `true`.
+     * @param colorIndex the STORED value, not the domain one, which has lost "taken off". [emoji] too.
      */
     private fun Checklist.toUpdateEntity(
         localId: Long,
         isInbox: Boolean = this.isInbox,
+        colorIndex: Int?,
+        emoji: String?,
     ) = com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity(
         id = localId,
         name = name,
@@ -813,6 +834,8 @@ class SyncRepositoryImpl(
         syncStatus = SyncStatus.SYNCED.value,
         isDeleted = isDeleted,
         isInbox = isInbox,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
 
     private fun FillSyncData.toInsertEntity(checklistId: Long) =

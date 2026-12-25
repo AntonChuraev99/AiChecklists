@@ -34,8 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -50,8 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,13 +62,18 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPlanNudgeDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Disc behind the phase icon of [JobStatusBody] (the former LoadingContent geometry). */
+/** Gisti while a job runs or waits for the network. */
+private val StatusCloudWidth = 132.dp
+
+/** Disc behind the error icon of a failed job. */
 private val StatusDiscSize = 88.dp
 private val StatusIconSize = 44.dp
 private val StatusSpinnerStroke = 3.dp
@@ -80,7 +81,7 @@ private val InProgressSpinnerStroke = 2.dp
 private val InProgressRowMinHeight = 40.dp
 
 /**
- * Centered body of a running or failed analysis: disc + icon, title, text, and a spinner while the
+ * Centered body of a running or failed analysis: Gisti (or an error icon), title, text, and a spinner while the
  * job runs. Scrolls instead of sliding under the dock at fontScale 2.0, and still centres when it
  * fits — `heightIn(min = maxHeight)` after `verticalScroll` (a plain fillMaxSize does not centre
  * inside a scroll).
@@ -93,30 +94,18 @@ internal fun JobStatusBody(phase: AnalyzeJobPhase, slowHint: Boolean) {
     val failed = phase as? AnalyzeJobPhase.Failed
     val networkWait = (phase as? AnalyzeJobPhase.Waiting)?.waitingForNetwork == true
 
-    val icon: ImageVector
-    val iconTint: Color
-    val discColor: Color
     val title: String
     val body: String
     when {
         failed != null -> {
-            icon = Icons.Outlined.ErrorOutline
-            iconTint = MaterialTheme.colorScheme.error
-            discColor = AppSurface.recessed()
             title = stringResource(Res.string.analyze_failed_title)
             body = failed.message
         }
         networkWait -> {
-            icon = Icons.Outlined.CloudOff
-            iconTint = MaterialTheme.colorScheme.primary
-            discColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
             title = stringResource(Res.string.analyze_waiting_network_title)
             body = stringResource(Res.string.analyze_waiting_network_description)
         }
         else -> {
-            icon = Icons.Outlined.AutoAwesome
-            iconTint = MaterialTheme.colorScheme.primary
-            discColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
             title = stringResource(Res.string.analyze_loading)
             body = stringResource(
                 if (slowHint) Res.string.analyze_loading_slow else Res.string.analyze_loading_description,
@@ -139,18 +128,26 @@ internal fun JobStatusBody(phase: AnalyzeJobPhase, slowHint: Boolean) {
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingLg, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(StatusDiscSize)
-                    .clip(CircleShape)
-                    .background(discColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(StatusIconSize),
-                    tint = iconTint,
+            if (failed != null) {
+                Box(
+                    modifier = Modifier
+                        .size(StatusDiscSize)
+                        .clip(CircleShape)
+                        .background(AppSurface.recessed()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(StatusIconSize),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            } else {
+                GistiCloud(
+                    width = StatusCloudWidth,
+                    mood = if (networkWait) GistiCloudMood.Sleep else GistiCloudMood.Think,
+                    animated = true,
                 )
             }
 

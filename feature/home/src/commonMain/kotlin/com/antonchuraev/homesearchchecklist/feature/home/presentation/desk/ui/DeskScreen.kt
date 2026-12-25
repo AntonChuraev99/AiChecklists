@@ -378,7 +378,8 @@ fun DeskContent(
     WhilePageShown {
         BottomChromeOverrideEffect(
             when {
-                !compact -> null
+                // The bar is drawn in the page there, and takes the plate's place all the same.
+                !compact -> if (editBar != null || aiBarShown) BottomChrome.Hidden else null
                 editBar != null -> BottomChrome.Replace(editBar)
                 aiBarShown -> BottomChrome.Replace(aiBar)
                 aiEntry -> BottomChrome.Extend(aiRow)
@@ -673,7 +674,7 @@ fun DeskContent(
 
             WhilePageShown {
                 if (studio?.describing == true) {
-                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.Close) }) {
+                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.Close) }, scrollable = false) {
                         DeskAiDescribeContent(
                             studio = studio,
                             env = env,
@@ -686,7 +687,7 @@ fun DeskContent(
                     }
                 }
                 studio?.listChoices?.let { choices ->
-                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.CloseLists) }) {
+                    AdaptiveSheetOrDialog(onDismiss = { onAi(DeskAiAction.CloseLists) }, scrollable = false) {
                         DeskAiListsContent(choices, onPick = { onAi(DeskAiAction.PickList(it)) })
                     }
                 }
@@ -731,7 +732,6 @@ fun DeskContent(
                                 onIntent(DeskIntent.AddPreset(it.id))
                             },
                             onSeeAllPresets = {},
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
                             ownWidget = if (!content.aiWidgetAvailable || editing) {
                                 null
                             } else {
@@ -763,7 +763,6 @@ fun DeskContent(
                                 onLocalChange(local.copy(exportTileId = null))
                                 onIntent(DeskIntent.RequestExport(exportTile.placement.id))
                             },
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
                     }
                 }

@@ -148,8 +148,6 @@ class V2ShellBottomBarScreenshotTest {
                         onOpenChat = {},
                         onOpenSettings = {},
                         onOpenUpdates = {},
-                        showCreateFab = true,
-                        onOpenCreate = {},
                         barVisible = barVisible,
                         captureOpen = captureOpen,
                         overlayContent = null,
@@ -158,7 +156,6 @@ class V2ShellBottomBarScreenshotTest {
                         onOpenChatVoice = {},
                         // The production shape since 2026-11-04: App.kt wires the "+" (attach);
                         // the call button only once the voice-call feature lands, hence opt-in.
-                        onOpenChatAttach = {},
                         onStartVoiceCall = if (withCall) ({}) else null,
                         content = {
                             InboxStub(captureOpen = captureOpen, listUnderBar = listUnderBar)

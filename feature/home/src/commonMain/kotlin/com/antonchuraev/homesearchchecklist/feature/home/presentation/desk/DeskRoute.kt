@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
 
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.desk_edit_section_brief
 import aichecklists.core.designsystem.generated.resources.desk_gallery_choose_list
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,13 +55,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChecklistRtl
-import androidx.compose.material3.HorizontalDivider
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 
 /**
@@ -263,8 +258,8 @@ fun DeskRoute(
 
 /**
  * The shared v1 item sheet on the desk — [ItemSheetHost], the SAME host the Inbox uses, so every row
- * (reminder, note, rename, links, attachments, priority, delete) behaves identically. The desk adds one
- * host row, "Open list", hidden for the system Inbox (it has no detail screen).
+ * (reminder, note, rename, links, attachments, priority, delete) behaves identically. Its Project row opens
+ * the list, except for the system Inbox (it has no detail screen).
  *
  * Shows nothing until the row is read ([DeskScreenState.Content.itemSheetUi] null for those frames).
  */
@@ -275,21 +270,15 @@ private fun DeskItemSheet(content: DeskScreenState.Content?, onIntent: (DeskInte
         ui = ui,
         onAction = { onIntent(DeskIntent.ItemSheet(it)) },
         telegramSurface = AnalyticsEvents.Telegram.SURFACE_ITEM,
-        hostActions = if (content.itemSheetCanOpenList) {
-            {
-                ItemDetailsSheetRow(
-                    icon = Icons.Outlined.ChecklistRtl,
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = stringResource(Res.string.inbox_open_project_action),
-                    subtitle = null,
-                    showChevron = true,
-                    onClick = { onIntent(DeskIntent.OpenItemSheetList) },
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        onCheckedChange = content.itemSheet?.let { target ->
+            { checked ->
+                onIntent(DeskIntent.CloseItemSheet)
+                onIntent(DeskIntent.ToggleItem(target.checklistId, target.fillId, target.fillItemId, checked, DeskItemSurface.Sheet))
             }
-        } else {
-            null
         },
+        onAlarmChange = { onIntent(DeskIntent.ItemSheetAlarm(it)) },
+        project = content.itemSheetProject?.copy(clickLabel = stringResource(Res.string.inbox_open_project_action)),
+        onProjectClick = if (content.itemSheetCanOpenList) ({ onIntent(DeskIntent.OpenItemSheetList) }) else null,
     )
 }
 
@@ -324,7 +313,7 @@ private fun DeskListPickerSheet(
         title = { Text(stringResource(Res.string.desk_gallery_choose_list), style = MaterialTheme.typography.titleLarge) },
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = AppDimens.SpacingLg),
+            Modifier.fillMaxWidth().padding(bottom = AppDimens.SpacingLg),
         ) {
             if (picker.choices.isEmpty()) {
                 Text(

@@ -134,7 +134,7 @@ export function TaskDetailsPanel({
 type ReminderField = 'reminder' | 'repeat';
 
 function errorMessageOf(t: Messages, error: { kind: string }): string {
-  return error.kind === 'offline' ? t.chat_error_offline() : t.inbox_task_update_failed();
+  return error.kind === 'offline' ? t.web_error_offline() : t.inbox_task_update_failed();
 }
 
 function DetailsBody({ task, folders, onGone }: { task: TaskDto; folders: FolderDto[]; onGone: () => void }) {

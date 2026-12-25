@@ -1,7 +1,9 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.projects
 
 import com.antonchuraev.homesearchchecklist.core.common.api.Intent
+import com.antonchuraev.homesearchchecklist.core.common.api.SideEffect
 import com.antonchuraev.homesearchchecklist.core.common.api.State
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 
 /**
  * One row of the Projects tab.
@@ -58,6 +60,13 @@ data class ProjectRow(
      * match the set that gets rendered.
      */
     val isEmpty: Boolean,
+    /** Text of the task the project screen shows first: important before the rest, then list order. */
+    val nextTitle: String? = null,
+    /** The project's own colour and emoji; null = not chosen. */
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
+    /** Cover of the default fill, when it has one. */
+    val coverImagePath: String? = null,
 ) {
     /**
      * Share of leaf items already checked, 0f..1f — the only definition of this screen's progress.
@@ -92,7 +101,16 @@ sealed interface ProjectsScreenState : State {
      *   own tab, and listing it here would offer two doors to one place while making it look like an
      *   ordinary project. Enforced upstream by `ChecklistRepository.projects`.
      */
-    data class Content(val projects: List<ProjectRow>) : ProjectsScreenState
+    data class Content(
+        val projects: List<ProjectRow>,
+        /** The open "Colour and emoji" sheet; null = closed. */
+        val look: ProjectLookUi? = null,
+    ) : ProjectsScreenState
+}
+
+sealed interface ProjectsSideEffect : SideEffect {
+    /** The chosen colour or emoji was not written; the card already shows the previous one. */
+    data object LookNotSaved : ProjectsSideEffect
 }
 
 sealed interface ProjectsIntent : Intent {
@@ -102,6 +120,15 @@ sealed interface ProjectsIntent : Intent {
     /** Empty-state CTA and toolbar action — both go to the create flow. */
     data object OnCreateChecklistClick : ProjectsIntent
 
+    /** The ready-made lists: the row under the projects, and the empty state. */
+    data object OnTemplatesClick : ProjectsIntent
+
     /** Re-subscribes the checklist stream after [ProjectsScreenState.Error]. */
     data object OnRetry : ProjectsIntent
+
+    /** Long press on a card (or its accessibility action). */
+    data class OnProjectLookClick(val checklistId: Long) : ProjectsIntent
+    data class OnProjectColorSelected(val colorIndex: Int?) : ProjectsIntent
+    data class OnProjectEmojiSelected(val emoji: String?) : ProjectsIntent
+    data object OnProjectLookDismiss : ProjectsIntent
 }

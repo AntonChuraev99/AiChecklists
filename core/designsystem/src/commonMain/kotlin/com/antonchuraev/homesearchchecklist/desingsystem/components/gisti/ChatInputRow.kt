@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -193,19 +192,6 @@ fun ChatInputRow(
         else -> defaultPlaceholder
     }
 
-    // The host exposes the input as a plain String, but we render with a TextFieldValue so we
-    // control the caret. Default String-valued TextField collapses the caret to position 0 when
-    // the value changes programmatically — so prompt-chip prefill ("Remind me to ") and
-    // clear-after-send would land the caret at the START. We adopt external string changes with
-    // the caret at the END. Plain typing round-trips the same string back in, so the
-    // LaunchedEffect is a no-op mid-edit and never fights the user's cursor.
-    var textFieldValue by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    LaunchedEffect(text) {
-        if (text != textFieldValue.text) {
-            textFieldValue = TextFieldValue(text, TextRange(text.length))
-        }
-    }
-
     // UI-local: drives the focus ring on the pill (the host callback below is unchanged).
     var isFieldFocused by remember { mutableStateOf(false) }
 
@@ -312,76 +298,23 @@ fun ChatInputRow(
             Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
         }
 
-        // [2] Center text field — borderless Telegram-style.
-        // Indicator + container colors are transparent so the field blends into the row;
-        // placeholder swaps when attachments are pending.
-        TextField(
-            value = textFieldValue,
-            onValueChange = if (isRecording || isTranscribing) { _ -> } else { newValue ->
-                textFieldValue = newValue
-                if (newValue.text != text) onTextChange(newValue.text)
+        // [2] Center text field — borderless Telegram-style (shared with [ChatComposerCard]).
+        ChatComposerField(
+            text = text,
+            onTextChange = onTextChange,
+            onSend = onSend,
+            placeholder = placeholder,
+            canSend = canSend,
+            isEnabled = isEnabled,
+            isRecording = isRecording,
+            isTranscribing = isTranscribing,
+            itemCreate = simpleSendOnly,
+            focusRequester = focusRequester,
+            onFocusChanged = {
+                isFieldFocused = it
+                onFocusChanged?.invoke(it)
             },
-            placeholder = {
-                // Up to TWO lines (B pass 2 §2.1, iteration-10 open item): at 320dp the RU hint
-                // "Сообщение Gisti" beside the credits chip truncated to "Сооб…" on one line — a
-                // wrapped hint reads, a clipped one does not. The pill grows (heightIn, never a fixed
-                // height). Ellipsis only past the second line; typed text still grows to 4 lines.
-                // While transcribing the hint is a STATUS, not an invitation to type: full-strength
-                // onSurface (the idle hint is the weaker onSurfaceVariant) and a polite live region so
-                // TalkBack announces it once instead of leaving a silent disabled field.
-                // The status may wrap to a second line at large font scales — a cut-off
-                // «Recogni…» is not a status; the idle hint gets the same two lines (see above).
-                ChatInputPlaceholder(
-                    text = placeholder,
-                    color = if (isTranscribing) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = if (isTranscribing) {
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    } else {
-                        Modifier
-                    },
-                )
-            },
-            singleLine = false,
-            maxLines = 4,
-            enabled = isEnabled && !isRecording && !isTranscribing,
-            modifier = Modifier
-                .weight(1f)
-                .let { base -> focusRequester?.let { base.focusRequester(it) } ?: base }
-                .onFocusChanged {
-                    isFieldFocused = it.isFocused
-                    onFocusChanged?.invoke(it.isFocused)
-                },
-            // Item-create (simpleSendOnly): Enter/Done adds the item (parity with the removed inline
-            // field) and the first letter auto-capitalizes (Sentences). AI-chat path is unchanged.
-            keyboardOptions = KeyboardOptions(
-                capitalization = if (simpleSendOnly) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
-                imeAction = when {
-                    simpleSendOnly -> ImeAction.Done
-                    canSend -> ImeAction.Send
-                    else -> ImeAction.Default
-                },
-            ),
-            keyboardActions = if (simpleSendOnly) {
-                KeyboardActions(onDone = { if (canSend) onSend() })
-            } else {
-                KeyboardActions.Default
-            },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-            ),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                errorIndicatorColor = Color.Transparent,
-            ),
+            modifier = Modifier.weight(1f),
         )
 
         // [3] Attach file button (moved to trailing side, next to Mic/Send — Telegram pattern).
@@ -448,6 +381,106 @@ fun ChatInputRow(
 }
 
 /**
+ * The composer's borderless text field: indicator and container colours are transparent so it blends
+ * into whatever surface hosts it ([ChatInputRow]'s pill, [ChatComposerCard]'s first line).
+ */
+@Composable
+private fun ChatComposerField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit,
+    placeholder: String,
+    canSend: Boolean,
+    isEnabled: Boolean,
+    isRecording: Boolean,
+    isTranscribing: Boolean,
+    itemCreate: Boolean,
+    focusRequester: FocusRequester?,
+    onFocusChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // The host exposes the input as a plain String, but we render with a TextFieldValue so we
+    // control the caret. Default String-valued TextField collapses the caret to position 0 when
+    // the value changes programmatically — so prompt-chip prefill ("Remind me to ") and
+    // clear-after-send would land the caret at the START. We adopt external string changes with
+    // the caret at the END. Plain typing round-trips the same string back in, so the
+    // LaunchedEffect is a no-op mid-edit and never fights the user's cursor.
+    var textFieldValue by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    LaunchedEffect(text) {
+        if (text != textFieldValue.text) {
+            textFieldValue = TextFieldValue(text, TextRange(text.length))
+        }
+    }
+
+    TextField(
+        value = textFieldValue,
+        onValueChange = if (isRecording || isTranscribing) { _ -> } else { newValue ->
+            textFieldValue = newValue
+            if (newValue.text != text) onTextChange(newValue.text)
+        },
+        placeholder = {
+            // Up to TWO lines (B pass 2 §2.1, iteration-10 open item): at 320dp the RU hint
+            // "Сообщение Gisti" beside the credits chip truncated to "Сооб…" on one line — a
+            // wrapped hint reads, a clipped one does not. The pill grows (heightIn, never a fixed
+            // height). Ellipsis only past the second line; typed text still grows to 4 lines.
+            // While transcribing the hint is a STATUS, not an invitation to type: full-strength
+            // onSurface (the idle hint is the weaker onSurfaceVariant) and a polite live region so
+            // TalkBack announces it once instead of leaving a silent disabled field.
+            // The status may wrap to a second line at large font scales — a cut-off
+            // «Recogni…» is not a status; the idle hint gets the same two lines (see above).
+            ChatInputPlaceholder(
+                text = placeholder,
+                color = if (isTranscribing) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = if (isTranscribing) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                },
+            )
+        },
+        singleLine = false,
+        maxLines = 4,
+        enabled = isEnabled && !isRecording && !isTranscribing,
+        modifier = modifier
+            .let { base -> focusRequester?.let { base.focusRequester(it) } ?: base }
+            .onFocusChanged {
+                onFocusChanged(it.isFocused)
+            },
+        // Item-create: Enter/Done adds the item (parity with the removed inline
+        // field) and the first letter auto-capitalizes (Sentences). AI-chat path is unchanged.
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (itemCreate) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+            imeAction = when {
+                itemCreate -> ImeAction.Done
+                canSend -> ImeAction.Send
+                else -> ImeAction.Default
+            },
+        ),
+        keyboardActions = if (itemCreate) {
+            KeyboardActions(onDone = { if (canSend) onSend() })
+        } else {
+            KeyboardActions.Default
+        },
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+        ),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+        ),
+    )
+}
+
+/**
  * The field hint: up to TWO lines, but only ever broken BETWEEN words.
  *
  * At 320dp × fontScale 1.5 the RU word «Сообщение» alone is wider than the slot left between the
@@ -457,7 +490,7 @@ fun ChatInputRow(
  * own constraints, so the decision follows the real width, font scale and locale.
  */
 @Composable
-private fun ChatInputPlaceholder(
+internal fun ChatInputPlaceholder(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
@@ -524,7 +557,7 @@ sealed interface ChatInputLeading {
 }
 
 /**
- * Credits chip in the input's leading slot: a 32dp `primaryContainer` pill (sparkle 16dp in
+ * Credits chip in the input's leading slot: a 32dp `primaryContainer` pill (cloud 20dp in
  * `primary` + the balance in `labelLarge` Bold `onPrimaryContainer`) inside a 48dp target. Grows with
  * the text at large font scales (`heightIn`, never a fixed height).
  *
@@ -559,17 +592,13 @@ private fun CreditsLeadingChip(
                 .heightIn(min = 32.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                // 8 + 20dp cloud: as wide as the old 10 + 16dp glyph, the 320dp placeholder needs it.
+                .padding(horizontal = 8.dp, vertical = 6.dp)
                 .clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
-                modifier = Modifier.size(16.dp),
-            )
+            GistiCloud(width = 20.dp, alpha = contentAlpha)
             Text(
                 text = balance.toString(),
                 style = MaterialTheme.typography.labelLarge,

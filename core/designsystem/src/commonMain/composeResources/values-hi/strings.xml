@@ -1424,7 +1424,7 @@
     <string name="chat_completion_error">AI जवाब नहीं दे सका। कृपया फिर से आज़माएं।</string>
     <!-- Connectivity-aware chat error messages (F1). Split by failure kind so an offline user
          is not told "the AI couldn't respond". All three offer a Retry button (chat_retry). -->
-    <string name="chat_error_offline">लगता है आप ऑफ़लाइन हैं। अपना कनेक्शन जांचें और फिर से आज़माएं।</string>
+    <string name="chat_error_offline">कनेक्शन नहीं है। आपका सवाल यहाँ सहेजा गया है और आपकी सूचियाँ पहले की तरह काम करती हैं।</string>
     <string name="chat_error_service">AI सेवा अभी जवाब नहीं दे रही है। कृपया थोड़ी देर में फिर से आज़माएं।</string>
     <string name="chat_error_timeout">अनुरोध का समय समाप्त हो गया। कृपया फिर से आज़माएं।</string>
     <!-- The server ANSWERED and refused the message (HTTP 400) — no Retry, since the identical
@@ -1820,7 +1820,7 @@
     <string name="activation_sheet_tomorrow_lower">कल, %1$s</string>
     <string name="activation_sheet_reminder_failed">रिमाइंडर सेट नहीं हो सका। सूची से सेट करें।</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Gisti से पूछें या टास्क जोड़ें</string>
+    <string name="nav_ask_pill_label">पूछें या टास्क जोड़ें</string>
     <string name="nav_ask_pill_attach_description">फ़ाइल अटैच करें</string>
     <string name="nav_ask_pill_call_description">Gisti के साथ वॉइस कॉल</string>
     <string name="inbox_header_date">%1$s, %3$d %2$s</string>
@@ -1909,10 +1909,6 @@
     <string name="voice_call_action_close">बंद करें</string>
     <string name="voice_call_summary_title">कॉल खत्म हुई</string>
     <string name="voice_call_summary_dropped_title">कॉल कट गई</string>
-    <plurals name="voice_call_summary_meta">
-        <item quantity="one">%1$s · %2$d कार्रवाई</item>
-        <item quantity="other">%1$s · %2$d कार्रवाइयाँ</item>
-    </plurals>
     <string name="voice_call_summary_nothing">इस कॉल में कुछ नहीं बना</string>
     <string name="voice_call_summary_done">हो गया</string>
     <string name="voice_call_summary_call_again">फिर कॉल करें</string>
@@ -2463,4 +2459,289 @@
     <string name="desk_ai_update_line">इस विजेट को नया वर्शन चाहिए।</string>
     <string name="desk_snack_changed">%1$s बदला गया</string>
     <string name="desk_snack_changed_generic">विजेट बदला गया</string>
+
+    <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
+    <string name="nav_ask_pill_cloud_description">Gisti के साथ चैट खोलें</string>
+    <string name="nav_ask_pill_add_to">%1$s में जोड़ें</string>
+    <string name="my_day_tab">मेरा दिन</string>
+    <plurals name="my_day_left">
+        <item quantity="one">%1$d बाकी</item>
+        <item quantity="other">%1$d बाकी</item>
+    </plurals>
+    <string name="my_day_all_done">सब पूरा</string>
+    <plurals name="my_day_done_today">
+        <item quantity="one">आज %1$d टास्क पूरा हुआ</item>
+        <item quantity="other">आज %1$d टास्क पूरे हुए</item>
+    </plurals>
+    <string name="next_task_done">पूरा हुआ</string>
+    <string name="next_task_later">1 घंटे बाद</string>
+    <string name="next_task_in_minutes">%1$d मिनट में</string>
+    <string name="next_task_time_in_minutes">%1$s, %2$d मिनट में</string>
+    <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
+    <string name="next_task_moved">%1$s पर ले जाया गया</string>
+    <string name="empty_first_row">क्या नहीं भूलना है?</string>
+    <string name="empty_first_item">पहला आइटम जोड़ें</string>
+    <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
+    <string name="empty_try_title">इनमें से कुछ आज़माएँ</string>
+    <string name="empty_try_1">शाम को माँ को कॉल करना</string>
+    <string name="empty_try_2">दूध और अंडे खरीदना</string>
+    <string name="empty_try_3">कल 18:00 बजे जिम</string>
+    <string name="empty_have_title">पहले से कहीं लिखा है?</string>
+    <string name="empty_have_photo">कागज़ की सूची की फ़ोटो</string>
+    <string name="empty_have_file">PDF या फ़ाइल</string>
+    <string name="empty_have_link">पेज का लिंक</string>
+    <string name="empty_have_voice">बोलकर बताएँ</string>
+    <string name="empty_ask_gisti_list">Gisti से सूची बनवाएँ</string>
+    <string name="empty_ask_gisti_query">इस चेकलिस्ट के नाम के आधार पर इसके आइटम लिखें।</string>
+    <plurals name="chat_start_left">
+        <item quantity="one">आज %1$d बाकी है। कहाँ से शुरू करें?</item>
+        <item quantity="other">आज %1$d बाकी हैं। कहाँ से शुरू करें?</item>
+    </plurals>
+    <string name="chat_start_clear">आज के लिए कुछ बाकी नहीं। क्या सोच रहे हैं?</string>
+    <string name="chat_start_plan">सब कुछ आज में फ़िट करें</string>
+    <string name="chat_start_wait">देखें क्या रुक सकता है</string>
+    <plurals name="chat_start_wait_reason">
+        <item quantity="one">%1$d टास्क की तारीख नहीं है</item>
+        <item quantity="other">%1$d टास्क की तारीख नहीं है</item>
+    </plurals>
+    <string name="chat_start_list">मेरे लिए सूची लिखें</string>
+    <string name="chat_start_list_reason">यात्रा, डिनर, घर बदलना</string>
+    <string name="chat_composer_hint">पूछें या टास्क जोड़ें</string>
+    <!-- Quiet line above the composer: the list this chat is about. -->
+    <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
+    <!-- design refresh: home -->
+    <string name="empty_or_start_faster">या जल्दी शुरू करें</string>
+    <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
+    <string name="next_task_in_hours">%1$d घंटे में</string>
+    <string name="next_task_time_in_hours">%1$s, %2$d घंटे में</string>
+    <string name="next_task_minutes_ago">%1$d मिनट पहले</string>
+    <string name="next_task_time_minutes_ago">%1$s, %2$d मिनट पहले</string>
+    <string name="next_task_now">अभी</string>
+    <string name="my_day_finished">आपने सब पूरा कर लिया</string>
+    <string name="my_day_marked_done">पूरा हुआ मार्क किया</string>
+    <!-- refresh2: call -->
+    <string name="voice_call_timer_of">%2$s में से %1$s</string>
+    <string name="voice_call_timer_of_free">मुफ़्त %2$s में से %1$s</string>
+    <string name="voice_call_who_gisti">Gisti</string>
+    <string name="voice_call_who_you">आप</string>
+    <string name="voice_call_control_mic_on">माइक चालू</string>
+    <string name="voice_call_control_mic_off">माइक बंद</string>
+    <string name="voice_call_mark_new">नया</string>
+    <string name="voice_call_mark_new_list">नई सूची</string>
+    <string name="voice_call_mark_items">+%1$d</string>
+    <string name="voice_call_mark_updated">अपडेट</string>
+    <string name="voice_call_mark_reminder">%1$s %2$s</string>
+    <string name="voice_call_undo_running">वापस ले रहे हैं…</string>
+    <string name="voice_call_undo_done">वापस लिया गया</string>
+    <string name="voice_call_undo_gone">पहले ही हटाया गया</string>
+    <string name="voice_call_undo_failed">वापस नहीं हुआ</string>
+    <string name="voice_call_undo_retry">फिर कोशिश करें</string>
+    <plurals name="voice_call_summary_changes">
+        <item quantity="one">%1$d बदलाव, आपके कहे से।</item>
+        <item quantity="other">%1$d बदलाव, सब आपके कहे से।</item>
+    </plurals>
+    <!-- refresh2: project-look -->
+    <string name="project_look_title">रंग और इमोजी</string>
+    <string name="project_look_hint">टैब, कार्ड और कैलेंडर में दिखता है</string>
+    <string name="project_look_colour">रंग</string>
+    <string name="project_look_emoji">इमोजी</string>
+    <string name="project_look_remove">हटाएँ</string>
+    <string name="project_look_own">अपना, कीबोर्ड से</string>
+    <string name="project_look_emoji_only">कीबोर्ड पर कोई इमोजी चुनें</string>
+    <string name="project_look_failed">सेव नहीं हुआ। फिर कोशिश करें</string>
+    <string name="project_colour_0">हरा</string>
+    <string name="project_colour_1">नीला</string>
+    <string name="project_colour_2">टेराकोटा</string>
+    <string name="project_colour_3">बैंगनी</string>
+    <string name="project_colour_4">गुलाबी</string>
+    <string name="project_colour_5">एम्बर</string>
+    <string name="project_colour_6">फ़िरोज़ी</string>
+    <string name="project_colour_7">स्लेटी</string>
+    <!-- refresh2: analyze -->
+    <plurals name="analyze_review_title_photo">
+        <item quantity="one">आपके नोट में %1$d चीज़</item>
+        <item quantity="other">आपके नोट में %1$d चीज़ें</item>
+    </plurals>
+    <plurals name="analyze_review_title_file">
+        <item quantity="one">इस फ़ाइल में %1$d चीज़</item>
+        <item quantity="other">इस फ़ाइल में %1$d चीज़ें</item>
+    </plurals>
+    <plurals name="analyze_review_title_link">
+        <item quantity="one">इस पेज पर %1$d चीज़</item>
+        <item quantity="other">इस पेज पर %1$d चीज़ें</item>
+    </plurals>
+    <plurals name="analyze_review_title_voice">
+        <item quantity="one">आपने %1$d चीज़ कही</item>
+        <item quantity="other">आपने %1$d चीज़ें कहीं</item>
+    </plurals>
+    <string name="analyze_review_from">स्रोत: %1$s</string>
+    <string name="analyze_review_from_photo">आपकी फ़ोटो से</string>
+    <string name="analyze_review_from_voice">आपकी रिकॉर्डिंग से</string>
+    <string name="analyze_review_photo_description">आपकी जोड़ी हुई फ़ोटो</string>
+    <string name="analyze_review_note_new">ये नई सूची में जाएँगी। जो नहीं चाहिए, उस पर टैप करें।</string>
+    <string name="analyze_review_note_project">ये “%1$s” में जाएँगी। जो नहीं चाहिए, उस पर टैप करें।</string>
+    <string name="analyze_review_note_one_there">“%1$s” पहले से “%2$s” में है। जो नहीं चाहिए, उस पर टैप करें।</string>
+    <plurals name="analyze_review_note_some_there">
+        <item quantity="one">इनमें से %1$d पहले से “%2$s” में है। जो नहीं चाहिए, उस पर टैप करें।</item>
+        <item quantity="other">इनमें से %1$d पहले से “%2$s” में हैं। जो नहीं चाहिए, उस पर टैप करें।</item>
+    </plurals>
+    <string name="analyze_review_already_in">पहले से “%1$s” में है</string>
+    <string name="analyze_review_change_project">प्रोजेक्ट बदलें</string>
+    <string name="analyze_review_add_to">“%2$s” में %1$d जोड़ें</string>
+    <plurals name="analyze_review_make_list">
+        <item quantity="one">सूची बनाएँ, %1$d आइटम</item>
+        <item quantity="other">सूची बनाएँ, %1$d आइटम</item>
+    </plurals>
+    <string name="analyze_review_make_new_instead">इसके बजाय नई सूची बनाएँ</string>
+    <string name="analyze_review_add_to_project">किसी प्रोजेक्ट में जोड़ें</string>
+    <string name="analyze_review_picker_title">इन्हें कहाँ रखें?</string>
+    <string name="analyze_review_picker_new">नई सूची</string>
+    <plurals name="analyze_review_room_left">
+        <item quantity="one">अब %1$d आइटम की जगह है। कुछ हटाएँ।</item>
+        <item quantity="other">अब %1$d आइटम की जगह है। कुछ हटाएँ।</item>
+    </plurals>
+    <string name="analyze_review_no_room">यह सूची भर गई है। कुछ हटाएँ या नई सूची बनाएँ।</string>
+    <string name="analyze_review_leave_title">पहले यह सूची सहेजें?</string>
+    <string name="analyze_review_leave_text">यह अभी कहीं सहेजी नहीं गई है।</string>
+    <string name="analyze_review_leave_save">नई सूची के रूप में सहेजें</string>
+    <string name="analyze_review_leave_discard">बिना सहेजे निकलें</string>
+    <string name="analyze_voice_idle_title">जो भी चाहिए, बोल दें</string>
+    <string name="analyze_voice_done">हो गया</string>
+
+    <!-- refresh2: capture -->
+    <string name="capture_ask_gisti">Gisti से पूछें</string>
+    <string name="capture_ask_gisti_a11y">इसके बारे में Gisti से पूछें</string>
+    <string name="capture_project_a11y">प्रोजेक्ट: %1$s. बदलें</string>
+    <string name="capture_picker_title">प्रोजेक्ट में जोड़ें</string>
+    <string name="capture_sources_inline">या इनसे सूची</string>
+    <string name="carry_over_move">आज पर ले जाएँ</string>
+    <string name="carry_over_choose">चुनें</string>
+    <string name="carry_over_sheet_title">कल से</string>
+    <string name="carry_over_hide">कल तक छिपाएँ</string>
+    <string name="carry_over_today">आज</string>
+    <string name="carry_over_tomorrow">कल</string>
+    <string name="carry_over_someday">कभी</string>
+    <string name="carry_over_moved_today">आज पर ले जाया गया</string>
+    <string name="carry_over_moved_tomorrow">कल पर ले जाया गया</string>
+    <string name="carry_over_moved_someday">कभी में ले जाया गया</string>
+    <string name="carry_over_failed">ले जाया नहीं जा सका। फिर कोशिश करें।</string>
+    <string name="remind_ask_today">%1$s बजे याद दिलाएँ?</string>
+    <string name="remind_ask_tomorrow">कल %1$s बजे याद दिलाएँ?</string>
+    <string name="remind_ask_date">%1$s को %2$s बजे याद दिलाएँ?</string>
+    <string name="remind_ask_body">सिर्फ़ एक सूचना, और कुछ नहीं।</string>
+    <string name="remind_ask_yes">हाँ, याद दिलाएँ</string>
+    <string name="remind_ask_not_now">अभी नहीं</string>
+    <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के काम फ़ोन की स्क्रीन पर रखें।</string>
+    <string name="remind_denied_add_widget">विजेट जोड़ें</string>
+    <plurals name="carry_over_title">
+        <item quantity="one">कल का %1$d काम बाकी है</item>
+        <item quantity="other">कल के %1$d काम बाकी हैं</item>
+    </plurals>
+
+    <!-- refresh2: project -->
+    <string name="projects_next">अगला: %1$s</string>
+    <string name="detail_progress_short">%1$d बाकी, %2$d पूरे</string>
+    <string name="detail_progress_all_done">सभी %1$d पूरे</string>
+    <string name="detail_completed_count">पूरे हुए · %1$d</string>
+
+    <!-- refresh2: calendar -->
+    <string name="calendar_month_1">जनवरी</string>
+    <string name="calendar_month_2">फ़रवरी</string>
+    <string name="calendar_month_3">मार्च</string>
+    <string name="calendar_month_4">अप्रैल</string>
+    <string name="calendar_month_5">मई</string>
+    <string name="calendar_month_6">जून</string>
+    <string name="calendar_month_7">जुलाई</string>
+    <string name="calendar_month_8">अगस्त</string>
+    <string name="calendar_month_9">सितंबर</string>
+    <string name="calendar_month_10">अक्टूबर</string>
+    <string name="calendar_month_11">नवंबर</string>
+    <string name="calendar_month_12">दिसंबर</string>
+    <string name="calendar_pick_date">तारीख चुनें</string>
+    <string name="calendar_day_empty">कुछ भी तय नहीं</string>
+    <string name="calendar_add_for_day">इस दिन के लिए जोड़ें</string>
+    <string name="calendar_added_to">%1$s में जोड़ा गया</string>
+    <string name="evening_title">बचे काम आगे बढ़ाएं</string>
+    <string name="evening_someday">कभी</string>
+    <string name="evening_drop">हटाएं</string>
+    <string name="evening_done">आज के लिए बस</string>
+    <string name="evening_close">बंद करें</string>
+    <string name="night_title">शुभ रात्रि</string>
+    <string name="night_tomorrow">कल की शुरुआत %1$s बजे: %2$s.</string>
+    <string name="night_tomorrow_empty">कल के लिए अभी कुछ तय नहीं.</string>
+    <string name="night_moved">आगे बढ़ाए: %1$d</string>
+    <string name="night_dropped">हटाए: %1$d</string>
+    <string name="night_undone">सब वापस आ गया</string>
+    <string name="night_undo_failed">सब वापस नहीं आया. अपनी सूचियां देखें.</string>
+    <string name="night_summary_title">सुबह %1$s बजे दिन दिखाएं</string>
+    <string name="night_summary_hint">सिर्फ़ एक सूचना</string>
+    <string name="night_summary_failed">सहेजा नहीं जा सका. फिर कोशिश करें.</string>
+    <plurals name="calendar_day_tasks">
+        <item quantity="one">%1$d काम</item>
+        <item quantity="other">%1$d काम</item>
+    </plurals>
+    <plurals name="evening_left">
+        <item quantity="one">%1$d काम बाकी</item>
+        <item quantity="other">%1$d काम बाकी</item>
+    </plurals>
+    <plurals name="night_done_today">
+        <item quantity="one">आज %1$d काम पूरा.</item>
+        <item quantity="other">आज %1$d काम पूरे.</item>
+    </plurals>
+    <!-- refresh2: chat -->
+    <string name="chat_start_next">अगला: %1$s, %2$s</string>
+    <string name="chat_plus_description">फ़ोटो, फ़ाइल या लिंक जोड़ें</string>
+    <string name="chat_plus_title">मैसेज में जोड़ें</string>
+    <string name="chat_plus_link">लिंक पेस्ट करें</string>
+    <string name="chat_plus_link_reason">Gisti पेज से सूची बनाएगा</string>
+    <string name="chat_plus_new_list_reason">खुद बनाएँ, बिना क्रेडिट</string>
+    <string name="chat_recording">सुन रहा हूँ…</string>
+    <string name="chat_working">Gisti काम कर रहा है…</string>
+    <string name="chat_record_cancel">रिकॉर्डिंग रद्द करें</string>
+    <string name="chat_record_finish">रिकॉर्डिंग पूरी करें</string>
+    <string name="chat_stop">रोकें</string>
+    <string name="chat_save_as_task">काम के रूप में सहेजें</string>
+    <string name="chat_tasks_always_free">काम जोड़ना हमेशा मुफ़्त है।</string>
+    <string name="chat_task_no_date">कोई तारीख नहीं</string>
+    <!-- refresh2: overview -->
+    <string name="overview_sync_ok">Google से सिंक है</string>
+    <string name="overview_sync_busy">सिंक हो रहा है…</string>
+    <string name="overview_sync_error">सिंक नहीं हो पाया</string>
+    <string name="overview_sync_guest">साइन इन नहीं है</string>
+    <string name="overview_plan_free">मुफ़्त प्लान</string>
+    <string name="overview_plan_premium">Premium</string>
+    <string name="overview_plan_projects">प्रोजेक्ट</string>
+    <string name="overview_plan_reminders">रिमाइंडर</string>
+    <string name="overview_plan_credits">क्रेडिट बचे</string>
+    <string name="overview_plan_see">Premium देखें</string>
+    <string name="overview_plan_manage">सदस्यता प्रबंधित करें</string>
+    <string name="overview_guest_title">फ़ोन बदलने पर भी अपनी सूचियाँ रखें</string>
+    <string name="overview_guest_body">अभी वे सिर्फ़ यहीं हैं। साइन इन करें और वे किसी भी डिवाइस पर मिल जाएँगी।</string>
+    <string name="overview_guest_sign_in">Google से साइन इन करें</string>
+    <string name="overview_row_widgets">विजेट</string>
+    <string name="overview_row_voice">Gisti की आवाज़</string>
+    <string name="overview_row_mcp">दूसरे AI ऐप में Gisti</string>
+    <string name="overview_telegram_connected">कनेक्ट है</string>
+    <string name="morning_summary">सुबह का सारांश</string>
+    <string name="morning_summary_on">भेजें</string>
+    <string name="morning_summary_hint">दिन के टास्क की एक सूचना। कुछ न हो तो सूचना नहीं।</string>
+    <string name="morning_summary_off">बंद</string>
+    <string name="morning_summary_other">अन्य</string>
+    <string name="add_widget_title">ऐप खोले बिना आज के काम</string>
+    <string name="add_widget_button">फ़ोन स्क्रीन पर जोड़ें</string>
+    <string name="add_widget_preview">Today विजेट की झलक</string>
+
+    <!-- refresh2: tasksheet -->
+    <string name="task_sheet_remind_at">%1$s पर याद दिलाएं</string>
+    <string name="task_sheet_project">प्रोजेक्ट</string>
+    <string name="task_sheet_yes">हां</string>
+    <string name="task_sheet_no">नहीं</string>
+    <string name="task_sheet_pick">चुनें</string>
+    <string name="task_sheet_pick_date">तारीख</string>
+    <string name="task_sheet_add_note">नोट जोड़ें</string>
+    <string name="task_sheet_mark_not_done">"%1$s" को अधूरा चिह्नित करें</string>
+    <plurals name="task_sheet_attachments">
+        <item quantity="one">%1$d अटैचमेंट</item>
+        <item quantity="other">%1$d अटैचमेंट</item>
+    </plurals>
 </resources>

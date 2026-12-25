@@ -3,8 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
-import kotlinx.datetime.TimeZone
-import kotlin.time.Instant
 
 /**
  * Which ONE modal surface of the Inbox item sheet is on screen.
@@ -75,6 +73,13 @@ private fun resolveItemSheetSurface(
 }
 
 /**
+ * The page [taskId] is on. A task is written into ITS list, never into the selected page's: a sync can
+ * shift the pager under an open sheet.
+ */
+internal fun List<InboxPage>.pageOf(taskId: String): InboxPage? =
+    firstOrNull { page -> page.tasks.any { it.fillItemId == taskId } }
+
+/**
  * Seeds the repeat editor from the rule already stored on [item], or null when it carries none.
  *
  * Reading the stored rule back is what makes the repeat tab an EDITOR rather than a fresh form:
@@ -99,25 +104,6 @@ internal fun repeatConfigOf(
         timeMinute = minutes % 60,
     )
 }
-
-/**
- * First fire time for a repeat scheduled at [timeOfDayMinutes]: today when that time is still ahead,
- * otherwise the same time tomorrow.
- *
- * [now] is a parameter rather than `Clock.System.now()` so the boundary (saving a 09:00 daily repeat
- * AT 09:00) is pinned by a test. Getting it wrong in the "already past" direction hands AlarmManager
- * a trigger in the past, which it fires immediately — a daily reminder that rings the instant it is
- * created and then never again today.
- */
-internal fun firstRepeatTriggerAt(
-    timeOfDayMinutes: Int,
-    now: Instant,
-    timeZone: TimeZone,
-): Long = com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt(
-    timeOfDayMinutes = timeOfDayMinutes,
-    now = now,
-    timeZone = timeZone,
-)
 
 /** 09:00 — the repeat editor's default time when the stored rule carries none. */
 internal const val DEFAULT_REPEAT_TIME_MINUTES = 9 * 60

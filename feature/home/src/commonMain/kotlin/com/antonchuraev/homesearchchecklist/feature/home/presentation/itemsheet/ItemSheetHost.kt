@@ -12,6 +12,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentFullscreenViewer
@@ -41,6 +42,9 @@ import org.koin.compose.koinInject
  *
  * @param telegramSurface the reminder sheet's Telegram-delivery analytics surface.
  * @param hostActions host-only rows above the delete row (Inbox: Move / Open project; desk: Open list).
+ * @param onCheckedChange the host's own tick (with its undo and message); null hides the check.
+ * @param onAlarmChange the "Remind me" switch → [ItemSheetController.setAlarmEnabled]; null hides it.
+ * @param project the list the task lives in; [onProjectClick] opens the host's move picker or the list.
  * @param hostSurface a host-only surface ([InboxItemSheetSurface.MOVE_PICKER] on the Inbox).
  */
 @Composable
@@ -49,6 +53,10 @@ internal fun ItemSheetHost(
     onAction: (ItemSheetAction) -> Unit,
     telegramSurface: String,
     hostActions: (@Composable () -> Unit)? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    onAlarmChange: ((Boolean) -> Unit)? = null,
+    project: ItemSheetProject? = null,
+    onProjectClick: (() -> Unit)? = null,
     hostSurface: @Composable (InboxItemSheetSurface) -> Unit = {},
 ) {
     // ── Attachment pickers ───────────────────────────────────────────────────────────────────
@@ -111,6 +119,16 @@ internal fun ItemSheetHost(
             onAddFileClick = { onAction(ItemSheetAction.AddFileAttachment) },
             canAddAttachment = ui.canAddAttachment,
             hostActions = hostActions,
+            onCheckedChange = onCheckedChange,
+            dueActions = ItemSheetDueActions(
+                onSetDate = { onAction(ItemSheetAction.ReminderPresetSelected(it)) },
+                onClearDate = { onAction(ItemSheetAction.ReminderRemove) },
+                onPickDate = { onAction(ItemSheetAction.CustomDateRequested) },
+                onRepeatClick = { onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT)) },
+                onAlarmChange = onAlarmChange,
+            ),
+            project = project,
+            onProjectClick = onProjectClick,
         )
     }
 

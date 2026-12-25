@@ -17,20 +17,29 @@ import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.core.common.impl.AndroidAppLogger
 import com.antonchuraev.homesearchchecklist.csat.ObservableAnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.DeviceIdProvider
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.push.PushTokenRepositoryAndroid
 import com.antonchuraev.homesearchchecklist.push.PushTokenRetryWorker
+import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.PushTimingResolver
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
 import com.antonchuraev.homesearchchecklist.sync.AndroidFirestoreSyncDataSource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
+import org.koin.core.scope.Scope
 import org.koin.dsl.module
 
 /**
@@ -112,9 +121,54 @@ actual fun platformModule(): Module = module {
     // available in composeApp). RetentionPushReceiver pulls these via GlobalContext at fire time.
     single { RetentionPrefs(get()) }
     single { PushTimingResolver(remoteConfig = get(), prefs = get(), analytics = get(), logger = get()) }
-    single { RetentionPushScheduler(context = AppContextHolder.context, timingResolver = get()) }
+    single {
+        RetentionPushScheduler(
+            context = AppContextHolder.context,
+            timingResolver = get(),
+            morningSummary = get(),
+            morningPrefs = get(),
+        )
+    }
+    // Makes the morning summary setting work: MorningSummaryRepository looks it up on use.
+    single<MorningSummaryAlarm> { get<RetentionPushScheduler>() }
+    // ChecklistReminderScheduler comes from :androidApp, so this resolves only in the running app.
+    single {
+        MorningSummary(
+            context = AppContextHolder.context,
+            repository = get(),
+            reminderScheduler = get(),
+            settings = get(),
+            alarm = get(),
+            prefs = get(),
+            languages = get(),
+            analytics = get(),
+            logger = get(),
+            limits = { limitsForBackground(logger = get()) },
+        )
+    }
 
     // Small icon of the background-analysis notifications (feature:analyze cannot reach this
     // module's drawables) — the same one every app notification uses.
     single { AnalysisNotificationStyle(smallIconRes = R.drawable.ic_checkbox_checked) }
 }
+
+/**
+ * The limits read by a process that a notification may have just started: the stored premium flag is
+ * not loaded yet and nobody has asked RevenueCat, so the first value would call a paying user free.
+ *
+ * @return null when RevenueCat did not answer in time: better one free move too many than a payer refused.
+ */
+private suspend fun Scope.limitsForBackground(logger: AppLogger): UserLimits? {
+    val user = get<UserDataRepository>().getUserDataFlow()
+    withTimeoutOrNull(PREMIUM_WAIT_MILLIS) { user.first { it.userId.isNotBlank() } }
+    if (!user.value.isPremium) {
+        withTimeoutOrNull(PREMIUM_WAIT_MILLIS) { get<PaywallRepository>().refreshSubscriptionStatus() } ?: run {
+            logger.warning("MorningSummary", "subscription unknown in the background, no limit applied")
+            return null
+        }
+    }
+    return get<GetUserLimitsUseCase>().invoke().first()
+}
+
+/** Twice this still leaves time to answer within a broadcast receiver's ten seconds. */
+private const val PREMIUM_WAIT_MILLIS = 2_000L

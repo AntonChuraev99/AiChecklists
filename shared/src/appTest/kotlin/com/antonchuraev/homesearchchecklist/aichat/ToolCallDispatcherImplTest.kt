@@ -18,6 +18,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
@@ -604,6 +605,49 @@ class ToolCallDispatcherImplTest {
         assertEquals("arm 1/11/fill_1@$FAR_AHEAD", scheduler.log.last())
     }
 
+    // ── A weekly list draws no row without a day ──────────────────────────────
+
+    /** "Покупки" (id 1) with [items] and an empty weekly "Неделя" (id 2). */
+    private fun weeklyRepo(vararg items: ChecklistFillItem) = FakeChecklistRepository(
+        seedChecklists = listOf(
+            Checklist(id = 1L, name = "Покупки", items = emptyList()),
+            Checklist(id = 2L, name = "Неделя", items = emptyList(), viewMode = ChecklistViewMode.Weekly),
+        ),
+        seedFills = listOf(
+            ChecklistFill(id = 11L, checklistId = 1L, name = "Покупки", items = items.toList(), isDefault = true),
+            ChecklistFill(id = 22L, checklistId = 2L, name = "Неделя", items = emptyList(), isDefault = true),
+        ),
+    )
+
+    private suspend fun daysIn(repo: FakeChecklistRepository): List<Int?> {
+        assertEquals(repo.checklist(2L).items.map { it.weekday }, repo.fill(22L).items.map { it.weekday })
+        return repo.fill(22L).items.map { it.weekday }
+    }
+
+    @Test
+    fun addToAWeeklyList_givesEveryRowADay() = runTest {
+        val repo = weeklyRepo()
+        val dispatcher = buildDispatcher(repo)
+        dispatcher.dispatch(ToolCall.AddItem(checklistHint = "Неделя", itemText = "Молоко"))
+        dispatcher.dispatch(ToolCall.AddItems(checklistHint = "Неделя", itemTexts = listOf("Хлеб", "Сыр")))
+        val days = daysIn(repo)
+        assertEquals(3, days.size)
+        assertTrue(days.all { it != null }, "days: $days")
+    }
+
+    @Test
+    fun moveToAWeeklyList_keepsTheRowsDay_orGivesItOne() = runTest {
+        val repo = weeklyRepo(fillItem("a", "Молоко").withWeekday(3), fillItem("b", "Хлеб"))
+        val dispatcher = buildDispatcher(repo)
+        for (text in listOf("Молоко", "Хлеб")) {
+            dispatcher.dispatch(ToolCall.MoveItem(itemText = text, toChecklistHint = "Неделя", fromChecklistHint = "Покупки"))
+        }
+        val days = daysIn(repo)
+        assertEquals(2, days.size)
+        assertEquals(3, days.first())
+        assertNotNull(days.last())
+    }
+
     // ── Reminders: the alarm follows the date ─────────────────────────────────
 
     private fun setReminder(at: Long) = ToolCall.SetItemReminder(checklistHint = "Покупки", itemText = "Молоко", at = at)
@@ -781,6 +825,48 @@ class ToolCallDispatcherImplTest {
         ).dispatch(setReminder(FAR_AHEAD))
 
         assertIs<DispatchOutcome.Success>(outcome)
+    }
+
+    /** The caller knows the exact row: a task with a similar text earlier in the list is not it. */
+    @Test
+    fun setItemReminder_withFillItemId_setsThatRow_notTheFirstTextMatch() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко"), fillItem("fill_2", "Молоко")))
+        val scheduler = RecordingScheduler()
+
+        buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD).copy(fillItemId = "fill_2"))
+
+        assertEquals(mapOf("item 1/11/fill_2" to FAR_AHEAD), scheduler.armed)
+        assertEquals(null, repo.fill(11L).items.first { it.id == "fill_1" }.reminderAt)
+    }
+
+    /** The named row is gone: no other task with a similar text may get its date. */
+    @Test
+    fun setItemReminder_withFillItemIdOfAGoneRow_isNotFoundAndTouchesNoOtherTask() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко и хлеб")))
+        val before = repo.fill(11L)
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler)
+            .dispatch(setReminder(FAR_AHEAD).copy(fillItemId = "gone"))
+
+        assertEquals("chat_dispatch_item_not_found", assertIs<DispatchOutcome.NotFound>(outcome).messageKey)
+        assertEquals(before, repo.fill(11L))
+        assertEquals(emptyMap(), scheduler.armed)
+    }
+
+    /** An undone task must not ring: its alarm goes with the row. */
+    @Test
+    fun undo_addedItem_cancelsTheAlarmOfTheRemovedTask() = runTest {
+        val repo = shoppingRepo()
+        val scheduler = RecordingScheduler()
+        val dispatcher = buildDispatcher(repo, scheduler = scheduler)
+        val handle = dispatcher.dispatch(ToolCall.AddItem(checklistHint = "Покупки", itemText = "Молоко")).addedHandle()
+        dispatcher.dispatch(setReminder(FAR_AHEAD))
+        assertEquals(mapOf("item 1/11/${handle.fillItemId}" to FAR_AHEAD), scheduler.armed, "precondition: it rings")
+
+        dispatcher.undo(handle)
+
+        assertEquals(emptyMap(), scheduler.armed)
     }
 
     private fun moveDay(from: Long, to: Long) =

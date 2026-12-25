@@ -27,6 +27,10 @@ object AnalyzeEventParams {
 
     /** `ai_analyze_result_opened`: the user opened a finished job's outcome ([VIA] / [OUTCOME]). */
     const val EVENT_RESULT_OPENED = "ai_analyze_result_opened"
+
+    /** Items of a reviewed list were added to an existing project. */
+    const val EVENT_ADDED_TO_PROJECT = "ai_analyze_added_to_project"
+
     const val VIA = "via"
     const val OUTCOME = "outcome"
 

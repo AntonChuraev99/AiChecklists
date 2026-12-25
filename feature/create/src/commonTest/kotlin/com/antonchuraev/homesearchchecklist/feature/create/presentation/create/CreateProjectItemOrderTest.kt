@@ -68,6 +68,25 @@ class CreateProjectItemOrderTest {
         useProjectForm = true,
     )
 
+    // ── The project's colour and emoji ───────────────────────────────────────
+
+    /** The look is a draft like the name: nothing is written before Create, then it is on the new row. */
+    @Test
+    fun look_isWrittenWithTheNewProject() = testScope.runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onIntent(CreateChecklistIntent.OnNameChange("Garden"))
+        viewModel.onIntent(CreateChecklistIntent.OnColorSelected(2))
+        viewModel.onIntent(CreateChecklistIntent.OnEmojiSelected("🌱"))
+        advanceUntilIdle()
+        assertNull(repository.lastAddedChecklist)
+
+        viewModel.onIntent(CreateChecklistIntent.OnSaveClick)
+        advanceUntilIdle()
+        val persisted = assertNotNull(repository.lastAddedChecklist)
+        assertEquals<Pair<Int?, String?>>(2 to "🌱", persisted.colorIndex to persisted.emoji)
+    }
+
     // ── C10. New tasks are appended, not prepended ───────────────────────────
 
     /**

@@ -6,16 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
@@ -40,14 +37,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_about_list
+import aichecklists.core.designsystem.generated.resources.chat_composer_hint
+import aichecklists.core.designsystem.generated.resources.chat_tasks_always_free
+import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatComposerCard
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.ChatSurfaceTone
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalChatSurfaceTone
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatInputLeading
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AttachmentSource
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatChoice
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatMessage
@@ -61,19 +66,18 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.com
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.AiChatPricingHelpSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentChipStrip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBanner
-import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerDefaults
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ctaIntent
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatFeedbackSheet
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatRecordingOverlay
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatResponseLanguageSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatSettingsSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatInputRow
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatHeaderNavigation
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatTaskCard
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatThinkingRow
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatMessageBubble
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.AiChoiceResponse
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.AttachedChoiceActions
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatTypingIndicator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,6 +85,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * AI Chat screen — stateless composable.
@@ -88,19 +93,7 @@ import kotlinx.datetime.toLocalDateTime
  * Receives [state] from the ViewModel (or a mock for previews) and emits
  * user actions via [onIntent]. The ViewModel is wired by android-expert in Phase B.
  *
- * Layout (top → bottom):
- * ```
- * ChatHeader (TopAppBar: back · avatar · "Gisti" / subtitle · settings)
- * ───────────────────────────────────────────────────────
- * LazyColumn (messages, weight=1f)
- *   ↳ ChatMessageBubble per message
- *   ↳ AiChoiceResponse (if state.pendingChoice != null, as last sticky item)
- * ───────────────────────────────────────────────────────
- * ChatRecordingOverlay (AnimatedVisibility, above the plate)
- * bottom-chrome plate (SheetTop, owns the nav-bar inset):
- *   ChatAttachmentChipStrip (AnimatedVisibility, above input)
- *   ChatInputRow (leading = credits chip → pricing sheet; pinned above IME)
- * ```
+ * [ChatHeader] over [ChatContent] on the page background (design refresh 2026-12-24 §3).
  *
  * When [state.showPricingSheet] is true, [AiChatPricingHelpSheet] is overlaid.
  *
@@ -120,6 +113,8 @@ fun ChatScreen(
     onVoiceRecordingCancelled: (() -> Unit)? = null,
     outOfCreditsNudge: Int = 0,
     modifier: Modifier = Modifier,
+    voiceLevel: (() -> Float)? = null,
+    onNewList: (() -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -131,58 +126,33 @@ fun ChatScreen(
     // Drag-cancel state for recording overlay label
     var isDragCancel by remember { mutableStateOf(false) }
 
-    // Recording duration timer — ticks every 1s while isRecording is true.
-    // Local to Screen because the ViewModel doesn't need this value.
-    var recordingDurationMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(state.isRecording) {
-        if (state.isRecording) {
-            recordingDurationMs = 0L
-            while (true) {
-                delay(1_000L)
-                recordingDurationMs += 1_000L
-            }
-        } else {
-            recordingDurationMs = 0L
-        }
-    }
-
-    // Day divider visibility: "Today" pill appears only if the most recent message
-    // is from today.
-    val showTodayDivider = remember(state.messages) {
-        val last = state.messages.lastOrNull() ?: return@remember false
-        val tz = TimeZone.currentSystemDefault()
-        val startOfToday = kotlin.time.Clock.System.now()
-            .toLocalDateTime(tz).date
-            .atStartOfDayIn(tz)
-            .toEpochMilliseconds()
-        last.timestamp >= startOfToday
-    }
-
-    // Total item count for scroll / IME anchor fix (passed to ChatContent).
-    val totalItemCount = state.messages.size +
-        (if (state.pendingChoice != null) 1 else 0) +
-        (if (state.isProcessing && state.pendingChoice == null) 1 else 0)
+    val recordingDurationMs = rememberRecordingDurationMs(state.isRecording)
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
         containerColor = MaterialTheme.colorScheme.surface,
-        // The bottom inset is owned by the input plate (it paints the bottom chrome down through the
-        // system-nav zone, B §3.3), so the scaffold only pads top + sides. The snackbar host pads the
-        // nav bar itself, since the scaffold no longer reserves it.
+        // The bottom inset is owned by [ChatContent] (composer), the top one by [ChatHeader]. The
+        // snackbar host pads the nav bar itself, since the scaffold does not reserve it.
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets
-            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            .only(WindowInsetsSides.Horizontal),
         snackbarHost = {
             SnackbarHost(snackbarHostState, modifier = Modifier.navigationBarsPadding())
         },
         topBar = {
             ChatHeader(
+                navigation = if (drawerState != null) ChatHeaderNavigation.Menu else ChatHeaderNavigation.Back,
+                onNavigationClick = {
+                    if (drawerState != null) {
+                        scope.launch { drawerState.open() }
+                    } else {
+                        onIntent(ChatScreenIntent.OnBackClick)
+                    }
+                },
+                creditBalance = state.creditBalance,
+                onCreditsClick = { onIntent(ChatScreenIntent.OnHelpClick) },
                 onSettingsClick = { onIntent(ChatScreenIntent.OnSettingsClick) },
-                onBackClick = { onIntent(ChatScreenIntent.OnBackClick) },
-                onMenuClick = if (drawerState != null) {
-                    { scope.launch { drawerState.open() } }
-                } else null,
             )
         },
     ) { scaffoldPadding ->
@@ -190,18 +160,19 @@ fun ChatScreen(
             state = state,
             onIntent = onIntent,
             listState = listState,
-            snackbarHostState = snackbarHostState,
-            showTodayDivider = showTodayDivider,
-            totalItemCount = totalItemCount,
             recordingDurationMs = recordingDurationMs,
             isDragCancel = isDragCancel,
             onDragCancelChanged = { isDragCancel = it },
             onAttachmentSourceSheet = { showAttachmentSourceSheet = true },
+            onPhotoClick = {
+                onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image))
+                onAttachmentSourcePicked?.invoke(AttachmentSource.Image)
+            },
             onVoiceRecordingStarted = onVoiceRecordingStarted,
             onVoiceRecordingStopped = onVoiceRecordingStopped,
             onVoiceRecordingCancelled = onVoiceRecordingCancelled,
-            onNavigateToPaywall = onNavigateToPaywall,
             outOfCreditsNudge = outOfCreditsNudge,
+            voiceLevel = voiceLevel,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(scaffoldPadding),
@@ -210,6 +181,7 @@ fun ChatScreen(
 
     // Attachment source sheet — presented above scaffold when user taps the clip icon
     if (showAttachmentSourceSheet) {
+        val linkPrefill = stringResource(Res.string.main_prompt_link_prefill)
         ChatAttachmentSourceSheet(
             onSourceSelected = { source ->
                 showAttachmentSourceSheet = false
@@ -217,9 +189,42 @@ fun ChatScreen(
                 onAttachmentSourcePicked?.invoke(source)
             },
             onDismiss = { showAttachmentSourceSheet = false },
+            onLink = { onIntent(ChatScreenIntent.OnPrefillInput(linkPrefill, false)) },
+            onNewList = onNewList,
         )
     }
 
+    ChatInfoSheets(state = state, onIntent = onIntent, onNavigateToPaywall = onNavigateToPaywall)
+
+    // Feedback sheet overlay — opens when user taps the RateReview icon on an assistant bubble
+    state.feedbackTarget?.let { target ->
+        val previousUserQuestion = remember(state.messages, target.id) {
+            val idx = state.messages.indexOfFirst { it.id == target.id }
+            state.messages.take(idx.coerceAtLeast(0)).lastOrNull { it.role == ChatRole.User }?.content
+        }
+        ChatFeedbackSheet(
+            target = target,
+            previousUserQuestion = previousUserQuestion,
+            feedbackText = state.feedbackText,
+            isSubmitting = state.isSubmittingFeedback,
+            onTextChange = { onIntent(ChatScreenIntent.OnFeedbackTextChange(it)) },
+            onSubmit = { onIntent(ChatScreenIntent.OnFeedbackSubmit) },
+            onDismiss = { onIntent(ChatScreenIntent.OnFeedbackDismiss) },
+        )
+    }
+}
+
+/**
+ * The sheets behind the chat's header: pricing (credits), settings, features help and the reply
+ * language. Hosted by [ChatScreen] and by the app-level chat page, so both offer the same settings.
+ */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+fun ChatInfoSheets(
+    state: ChatScreenState,
+    onIntent: (ChatScreenIntent) -> Unit,
+    onNavigateToPaywall: (() -> Unit)?,
+) {
     // Pricing sheet overlay — conditionally shown above the scaffold
     if (state.showPricingSheet) {
         AiChatPricingHelpSheet(
@@ -275,197 +280,228 @@ fun ChatScreen(
             onDismiss = { onIntent(ChatScreenIntent.OnResponseLanguagePickerDismiss) },
         )
     }
-
-    // Feedback sheet overlay — opens when user taps the RateReview icon on an assistant bubble
-    state.feedbackTarget?.let { target ->
-        val previousUserQuestion = remember(state.messages, target.id) {
-            val idx = state.messages.indexOfFirst { it.id == target.id }
-            state.messages.take(idx.coerceAtLeast(0)).lastOrNull { it.role == ChatRole.User }?.content
-        }
-        ChatFeedbackSheet(
-            target = target,
-            previousUserQuestion = previousUserQuestion,
-            feedbackText = state.feedbackText,
-            isSubmitting = state.isSubmittingFeedback,
-            onTextChange = { onIntent(ChatScreenIntent.OnFeedbackTextChange(it)) },
-            onSubmit = { onIntent(ChatScreenIntent.OnFeedbackSubmit) },
-            onDismiss = { onIntent(ChatScreenIntent.OnFeedbackDismiss) },
-        )
-    }
 }
 
-// ---------------------------------------------------------------------------
-// ChatContent — embeddable chat body (messages + input).
-// Extracted so it can be hosted both inside ChatScreen (full-screen) and inside
-// GistiChatSheet (expandable bottom-sheet at App.kt level).
-//
-// Preserves ALL existing LaunchedEffects (reverseLayout IME scroll-anchor fix),
-// imePadding() lives on the root Column so the sheet host sets
-// contentWindowInsets = WindowInsets(0) to avoid double-inset.
-// ---------------------------------------------------------------------------
+/** Milliseconds since the recording started, ticking once a second; 0 while not recording. */
+@Composable
+private fun rememberRecordingDurationMs(isRecording: Boolean): Long {
+    var durationMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isRecording) {
+        durationMs = 0L
+        while (isRecording) {
+            delay(1_000L)
+            durationMs += 1_000L
+        }
+    }
+    return durationMs
+}
+
+/** The "Today" pill is drawn only when the newest message is from today. */
+@Composable
+private fun rememberShowTodayDivider(messages: List<ChatMessage>): Boolean = remember(messages) {
+    val last = messages.lastOrNull() ?: return@remember false
+    val tz = TimeZone.currentSystemDefault()
+    val startOfToday = kotlin.time.Clock.System.now()
+        .toLocalDateTime(tz).date
+        .atStartOfDayIn(tz)
+        .toEpochMilliseconds()
+    last.timestamp >= startOfToday
+}
 
 /**
- * Stateless chat body: messages list + input row + overlays.
+ * The chat page under its header: conversation (or [ChatStart]), draft card, out-of-credits
+ * card and the two-line composer (it shows the recording itself), all on the page background.
  *
- * All scroll / IME / recording local state is hoisted from the caller so that
- * [ChatScreen] (full-screen) and the App-level sheet host can share the same
- * composable without duplicating state setup.
+ * Shared by [ChatScreen] and by the app-level chat page, so the two cannot drift. It owns the bottom
+ * insets: `imePadding` on the root and the navigation bar under the composer (consumed, so the two are
+ * never added together). The mic measures cancel-vs-commit in WINDOW coordinates, so the page may move
+ * under the finger while the keyboard leaves.
  *
- * The caller is responsible for:
- *  - Creating [listState] via [rememberLazyListState]
- *  - Computing [showTodayDivider] and [totalItemCount]
- *  - Providing [recordingDurationMs] (ticked externally, driven by [state.isRecording])
- *  - Wiring [onAttachmentSourceSheet] to show the source sheet sibling
+ * @param startActions What the start rows do; null → the chat's own defaults (see [ChatStartActions]).
+ * @param onAttachmentSourceSheet Opens the attachment source sheet the host draws.
+ * @param onPhotoClick Opens the image picker directly.
+ * @param voiceLevel Loudness of the recording, 0..1; null → the composer shows only the time.
+ * @param aboutListName Name of the list this chat is bound to; null → no line (nothing in particular).
  */
 @Composable
 fun ChatContent(
     state: ChatScreenState,
     onIntent: (ChatScreenIntent) -> Unit,
     listState: androidx.compose.foundation.lazy.LazyListState,
-    snackbarHostState: SnackbarHostState,
-    showTodayDivider: Boolean,
-    totalItemCount: Int,
     recordingDurationMs: Long,
     isDragCancel: Boolean,
     onDragCancelChanged: (Boolean) -> Unit,
     onAttachmentSourceSheet: () -> Unit,
+    onPhotoClick: () -> Unit,
     onVoiceRecordingStarted: (() -> Unit)?,
     onVoiceRecordingStopped: (() -> Unit)?,
     onVoiceRecordingCancelled: (() -> Unit)?,
-    onNavigateToPaywall: (() -> Unit)?,
     modifier: Modifier = Modifier,
     outOfCreditsNudge: Int = 0,
+    onCallClick: (() -> Unit)? = null,
+    inputFocusRequester: FocusRequester? = null,
+    startActions: ChatStartActions? = null,
+    aboutListName: String? = null,
+    voiceLevel: (() -> Float)? = null,
 ) {
-    // The mic press-and-hold gesture measures cancel-vs-commit in WINDOW coordinates (see
-    // ChatInputRow), so it stays correct even when this input Column slides down as the keyboard
-    // dismisses on record-start — plain `.imePadding()` is enough, no inset freeze required.
-    Column(
-        modifier = modifier
-            .imePadding(),
-    ) {
-        // (The "≈ 0–3 credits · Why?" pricing band is gone — B §3.3: the credits chip in the input
-        // opens the same pricing sheet.)
+    val startVoice = {
+        onIntent(ChatScreenIntent.OnVoiceRecordingStarted)
+        onVoiceRecordingStarted?.invoke()
+        Unit
+    }
+    val start = startActions ?: ChatStartActions(onPhoto = onPhotoClick)
+    // Message + choice + typing count — the list's scroll-anchor key.
+    val totalItemCount = state.messages.size +
+        (if (state.pendingChoice != null) 1 else 0) +
+        (if (state.isProcessing && state.pendingChoice == null) 1 else 0)
+    CompositionLocalProvider(LocalChatSurfaceTone provides ChatSurfaceTone.Page) {
+        Column(modifier = modifier.imePadding()) {
+            ChatBody(
+                state = state,
+                onIntent = onIntent,
+                listState = listState,
+                showTodayDivider = rememberShowTodayDivider(state.messages),
+                totalItemCount = totalItemCount,
+                startActions = start.copy(
+                    onFile = start.onFile ?: { onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Pdf)) },
+                    // A second start would drop the recording in progress; the composer shows it already.
+                    onVoice = start.onVoice ?: { if (!state.isRecording && !state.isTranscribing) startVoice() },
+                ),
+                // The conversation keeps the composer's column on a wide window.
+                modifier = Modifier.weight(1f).align(Alignment.CenterHorizontally).adaptiveContentWidth(),
+            )
 
-        // Body — occupies all remaining vertical space. [ChatBody] shows the localized empty-state
-        // (greeting + suggestion cards that PREFILL the composer) while the conversation is empty and
-        // the [ChatMessageList] once it has content. Shared with the App-level FULL chat overlay so
-        // both surfaces behave identically (reverseLayout + IME scroll-anchor fix live in the list).
-        ChatBody(
-            state = state,
-            onIntent = onIntent,
-            listState = listState,
-            showTodayDivider = showTodayDivider,
-            totalItemCount = totalItemCount,
-            modifier = Modifier.weight(1f),
-        )
-
-        // Recording overlay — slides in from bottom when mic is active
-        ChatRecordingOverlay(
-            isRecording = state.isRecording,
-            durationMs = recordingDurationMs,
-            isDragCancel = isDragCancel,
-        )
-
-        // Input plate (B §3.3, the mock's bottom chrome): the cool chrome tone with the 28dp
-        // SheetTop corners, painted down through the system-nav zone. It owns the nav-bar inset; the
-        // keyboard inset is already consumed by the root Column's imePadding, so with the keyboard up
-        // navigationBarsPadding adds nothing (no double inset). The plate PROVIDES the chat tone, so
-        // the pill / chips inside resolve to their bottom-chrome values (AppChatColors).
-        // While a QUESTION is pending the input is hidden (see ChatInputPlateContent); with nothing
-        // to hold, an empty plate would read as a stray sliver of chrome — only the nav-bar inset stays.
-        // The out-of-credits banner stays in the plate above a question's chips too.
-        val plateHasContent = state.pendingChoice == null || state.pendingChoice.isPostAction ||
-            state.pendingAttachments.isNotEmpty() || state.outOfCredits != null
-        if (!plateHasContent) {
-            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-        } else CompositionLocalProvider(LocalChatSurfaceTone provides ChatSurfaceTone.BottomChrome) {
-            Surface(
-                color = AppSurface.bottomChrome(),
-                shape = AppShapeTokens.SheetTop,
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .adaptiveContentWidth()
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
             ) {
-                Column(modifier = Modifier.navigationBarsPadding().padding(top = AppDimens.SpacingXs)) {
-                    ChatInputPlateContent(
-                        state = state,
-                        onIntent = onIntent,
-                        onDragCancelChanged = onDragCancelChanged,
-                        onAttachmentSourceSheet = onAttachmentSourceSheet,
-                        onVoiceRecordingStarted = onVoiceRecordingStarted,
-                        onVoiceRecordingStopped = onVoiceRecordingStopped,
-                        onVoiceRecordingCancelled = onVoiceRecordingCancelled,
-                        outOfCreditsNudge = outOfCreditsNudge,
-                    )
-                }
+                if (aboutListName != null) AboutListLine(aboutListName)
+                ChatComposerArea(
+                    state = state,
+                    onIntent = onIntent,
+                    onDragCancelChanged = onDragCancelChanged,
+                    onAttachmentSourceSheet = onAttachmentSourceSheet,
+                    recordingDurationMs = recordingDurationMs,
+                    voiceLevel = voiceLevel,
+                    isDragCancel = isDragCancel,
+                    onVoiceRecordingStarted = startVoice,
+                    onVoiceRecordingStopped = onVoiceRecordingStopped,
+                    onVoiceRecordingCancelled = onVoiceRecordingCancelled,
+                    onCallClick = onCallClick,
+                    inputFocusRequester = inputFocusRequester,
+                    outOfCreditsNudge = outOfCreditsNudge,
+                )
             }
         }
     }
 }
 
-/** Attachment chips + the input row, inside ChatContent's bottom-chrome plate. */
+/** Which list the next message is about. Stays through the start, the conversation and a question. */
 @Composable
-private fun ChatInputPlateContent(
+private fun AboutListLine(name: String) {
+    Text(
+        text = stringResource(Res.string.chat_about_list, name),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        // The conversation's text edge: 12dp card edge + 8dp.
+        modifier = Modifier
+            .padding(start = 20.dp, end = 20.dp, top = AppDimens.SpacingSm)
+            .testTag("chat_about_list"),
+    )
+}
+
+/** Draft card, out-of-credits card and the composer. */
+@Composable
+private fun ChatComposerArea(
     state: ChatScreenState,
     onIntent: (ChatScreenIntent) -> Unit,
     onDragCancelChanged: (Boolean) -> Unit,
     onAttachmentSourceSheet: () -> Unit,
-    onVoiceRecordingStarted: (() -> Unit)?,
+    recordingDurationMs: Long,
+    voiceLevel: (() -> Float)?,
+    isDragCancel: Boolean,
+    onVoiceRecordingStarted: () -> Unit,
     onVoiceRecordingStopped: (() -> Unit)?,
     onVoiceRecordingCancelled: (() -> Unit)?,
+    onCallClick: (() -> Unit)?,
+    inputFocusRequester: FocusRequester?,
     outOfCreditsNudge: Int,
 ) {
-        // Out-of-credits notice (DESIGN_SPEC 2026-11-26 §6): first child of the input slot, above
-        // the attachment strip. The plate has no horizontal padding of its own → default gutter.
-        val inputVisible = state.pendingChoice == null || state.pendingChoice.isPostAction
-        OutOfCreditsBanner(
-            state = state.outOfCredits,
-            nudgeKey = outOfCreditsNudge,
-            onCtaClick = { state.outOfCredits?.ctaIntent()?.let(onIntent) },
-            contentPadding = OutOfCreditsBannerDefaults.contentPadding(inputBelow = inputVisible),
+    // Hidden while a QUESTION is pending: its options (incl. the escape one, which dismisses → the
+    // composer returns) are the only interaction, so a parallel text field is noise. A post-action
+    // offer (Undo / move) is NOT a question — it has no escape, so hiding the composer there left no
+    // way out but Back. Sending a new message clears the offer.
+    val inputVisible = state.pendingChoice == null || state.pendingChoice.isPostAction
+    val task = state.visibleTaskSuggestion
+    if (task != null) {
+        ChatTaskCard(
+            task = task,
+            onAdd = { onIntent(ChatScreenIntent.OnAddDraftAsTask) },
+            onClearDate = { onIntent(ChatScreenIntent.OnDismissDraftDate) },
         )
-
-        // Pending attachment chips
+    }
+    OutOfCreditsBanner(
+        state = state.outOfCredits,
+        nudgeKey = outOfCreditsNudge,
+        onCtaClick = { state.outOfCredits?.ctaIntent()?.let(onIntent) },
+        // The card shares the composer's edges.
+        contentPadding = PaddingValues(
+            start = AppDimens.SpacingMd,
+            end = AppDimens.SpacingMd,
+            top = AppDimens.SpacingSm,
+            bottom = if (inputVisible) 0.dp else AppDimens.SpacingSm,
+        ),
+    )
+    if (inputVisible && state.outOfCredits != null) {
+        Text(
+            text = stringResource(Res.string.chat_tasks_always_free),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = AppDimens.SpacingSm),
+        )
+    }
+    val attachments: @Composable () -> Unit = {
         ChatAttachmentChipStrip(
             attachments = state.pendingAttachments,
             onRemove = { path -> onIntent(ChatScreenIntent.OnRemoveAttachment(path)) },
+            // The remove badge hangs 6dp over the thumbnail's corner.
+            contentPadding = PaddingValues(start = AppDimens.SpacingLg, end = AppDimens.SpacingLg, top = AppDimens.SpacingMd),
+            cornerRadius = 14.dp,
         )
-
-        // Input row — pinned above the keyboard. Hidden while a QUESTION is pending: its chips
-        // (incl. the "Something else" escape, which dismisses → input returns) are the only
-        // interaction, so a parallel text field is noise.
-        // A post-action offer (Undo / move) is NOT a question — it has no escape chip, so hiding
-        // the input there left no way out but Back (which collapses the dock). Keep typing enabled;
-        // sending a new message clears the offer.
-        if (inputVisible) {
-            ChatInputRow(
-                text = state.inputText,
-                onTextChange = { onIntent(ChatScreenIntent.OnInputChange(it)) },
-                onSend = { onIntent(ChatScreenIntent.OnSendClick) },
-                onAttachFileClick = onAttachmentSourceSheet,
-                onVoiceRecordingStarted = {
-                    onIntent(ChatScreenIntent.OnVoiceRecordingStarted)
-                    onVoiceRecordingStarted?.invoke()
-                },
-                onVoiceRecordingStopped = {
-                    onVoiceRecordingStopped?.invoke()
-                },
-                onVoiceRecordingCancelled = {
-                    onVoiceRecordingCancelled?.invoke()
-                },
-                // B §2.10: the credits chip replaces the "?" here (features help moved to Settings).
-                // It opens the pricing sheet — the same intent the removed "Why?" band fired.
-                leading = ChatInputLeading.Credits(
-                    balance = state.creditBalance,
-                    onClick = { onIntent(ChatScreenIntent.OnHelpClick) },
-                ),
-                onHelpClick = { onIntent(ChatScreenIntent.OnFeaturesHelpClick) },
-                hasAttachments = state.pendingAttachments.isNotEmpty(),
-                isEnabled = !state.isProcessing,
-                canSend = state.canSend,
-                isRecording = state.isRecording,
-                isTranscribing = state.isTranscribing,
-                onDragCancelChanged = onDragCancelChanged,
-            )
-        }
+    }
+    if (!inputVisible) {
+        attachments()
+    } else {
+        ChatComposerCard(
+            text = state.inputText,
+            onTextChange = { onIntent(ChatScreenIntent.OnInputChange(it)) },
+            onSend = { onIntent(ChatScreenIntent.OnSendClick) },
+            placeholder = stringResource(Res.string.chat_composer_hint),
+            onPlusClick = onAttachmentSourceSheet,
+            onVoiceRecordingStarted = onVoiceRecordingStarted,
+            onVoiceRecordingStopped = { onVoiceRecordingStopped?.invoke() },
+            onVoiceRecordingCancelled = { onVoiceRecordingCancelled?.invoke() },
+            hasAttachments = state.pendingAttachments.isNotEmpty(),
+            attachments = attachments,
+            isWorking = state.isProcessing,
+            onStop = { onIntent(ChatScreenIntent.OnStopAnswer) },
+            canSend = state.canSend,
+            isRecording = state.isRecording,
+            isTranscribing = state.isTranscribing,
+            recordingDurationMs = recordingDurationMs,
+            voiceLevel = voiceLevel,
+            isDragCancel = isDragCancel,
+            highlight = task?.date?.let { it.start until it.end },
+            onDragCancelChanged = onDragCancelChanged,
+            focusRequester = inputFocusRequester,
+            onCallClick = onCallClick,
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -522,17 +558,8 @@ fun ChatMessageList(
             }
     }
 
-    // B §2.9 — UI-local, derived from the message list (no new state):
-    //  - avatar only on the LAST assistant message of a consecutive assistant run; a trailing
-    //    assistant block rendered after the messages (typing indicator, or a pending choice WITH a
-    //    prompt bubble) carries the run's avatar itself, so the last message then goes without;
-    //  - feedback row always on the newest assistant reply, on older ones only after a tap
-    //    (`revealedActionsFor`, one reply at a time).
-    val trailingAssistantBlock = (state.isProcessing && state.pendingChoice == null) ||
-        state.pendingChoice?.choice?.prompt?.isNotBlank() == true
-    val avatarMessageIds = remember(state.messages, trailingAssistantBlock) {
-        assistantRunTailIds(state.messages, trailingAssistantBlock)
-    }
+    // UI-local, derived from the message list: the feedback row stays on the newest reply and shows
+    // on an older one only after a tap (`revealedActionsFor`, one reply at a time).
     val latestAssistantId = remember(state.messages) {
         state.messages.lastOrNull { it.role == ChatRole.Assistant }?.id
     }
@@ -550,14 +577,15 @@ fun ChatMessageList(
         state = listState,
         reverseLayout = true,
         contentPadding = PaddingValues(
-            horizontal = AppDimens.ScreenPaddingHorizontal,
+            // Cards and bubbles share the composer's 12dp edges; plain text sits 8dp further in.
+            horizontal = AppDimens.SpacingMd,
             vertical = AppDimens.SpacingMd,
         ),
         verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
     ) {
         if (state.isProcessing && state.pendingChoice == null) {
             item(key = "__typing") {
-                ChatTypingIndicator()
+                ChatThinkingRow(modifier = Modifier.padding(horizontal = AppDimens.SpacingSm))
             }
         }
 
@@ -574,6 +602,7 @@ fun ChatMessageList(
                     onMemoryToggle = { enabled ->
                         onIntent(ChatScreenIntent.OnChoiceMemoryToggle(enabled))
                     },
+                    onPage = true,
                 )
             }
         }
@@ -596,7 +625,10 @@ fun ChatMessageList(
                 onRetry = message.retryText?.let { text ->
                     { onIntent(ChatScreenIntent.OnRetryClick(text)) }
                 },
-                showAvatar = isAssistant && message.id in avatarMessageIds,
+                onSaveAsTask = message.retryText?.let {
+                    { onIntent(ChatScreenIntent.OnSaveAsTask(message.id)) }
+                },
+                onPage = true,
                 isLatestAssistant = isAssistant && message.id == latestAssistantId,
                 actionsRevealed = revealedActionsFor == message.id,
                 onToggleActions = {
@@ -609,6 +641,7 @@ fun ChatMessageList(
                             onSelect = { id -> onIntent(ChatScreenIntent.OnChoiceSelected(id)) },
                             onEditChange = { onIntent(ChatScreenIntent.OnChoiceEditChange(it)) },
                             onEditConfirm = { onIntent(ChatScreenIntent.OnChoiceEditConfirmed) },
+                            onPage = true,
                         )
                     }
                 },

@@ -30,7 +30,7 @@ export const REQUIRED_ROLES = [
   'outline', 'outlineVariant', 'scrim', 'surfaceBright', 'surfaceDim',
 ];
 
-export const AVATAR_HUES = ['green', 'blue', 'peach', 'lilac', 'pink', 'amber'];
+export const AVATAR_HUES = ['green', 'blue', 'peach', 'lilac', 'pink', 'amber', 'teal', 'slate'];
 
 export class TokenSourceError extends Error {}
 

@@ -339,6 +339,9 @@ object AnalyticsEvents {
          */
         const val DISMISSED = "push_dismissed"
 
+        /** Client, a button inside the notification (move_all / undo of the morning summary). Fires without opening the app. */
+        const val ACTION_TAPPED = "push_action_tapped"
+
         /**
          * Client, sampled on app start: system notifications enabled + per-channel
          * importance. Android has NO channel-disable callback, so we poll on start to
@@ -376,6 +379,9 @@ object AnalyticsEvents {
          * push_type = comeback + campaign_id = "local_comeback".
          */
         const val COMEBACK = "comeback"
+
+        /** The summary the user turned on in Overview, at the time they chose. */
+        const val MORNING_SUMMARY = "morning_summary"
     }
 
     /**
@@ -731,6 +737,12 @@ object AnalyticsEvents {
 
         /** An action card opened its checklist (ends the call); `kind`, `from` (in_call / summary). */
         const val ACTION_OPENED = "voice_call_action_opened"
+
+        /**
+         * A call action was taken back from the final screen; `action_type`. Separate from the chat's
+         * undo event: a call logs no auto-applied event, so it would skew the chat's regret rate.
+         */
+        const val ACTION_UNDONE = "voice_call_action_undone"
     }
 
     // ─── Paywall & purchase funnel ───────────────────────────────────────────

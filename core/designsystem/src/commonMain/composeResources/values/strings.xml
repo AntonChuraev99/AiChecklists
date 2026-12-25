@@ -1459,7 +1459,7 @@
     <string name="chat_completion_error">AI couldn't respond. Please try again.</string>
     <!-- Connectivity-aware chat error messages (F1). Split by failure kind so an offline user
          is not told "the AI couldn't respond". All three offer a Retry button (chat_retry). -->
-    <string name="chat_error_offline">You appear to be offline. Check your connection and try again.</string>
+    <string name="chat_error_offline">No connection. Your question is saved here, and your lists work as usual.</string>
     <string name="chat_error_service">The AI service isn't responding right now. Please try again in a moment.</string>
     <string name="chat_error_timeout">The request timed out. Please try again.</string>
     <!-- The server ANSWERED and refused the message (HTTP 400) — deliberately NOT one of the three
@@ -1970,7 +1970,7 @@
     <string name="activation_sheet_tomorrow_lower">tomorrow, %1$s</string>
     <string name="activation_sheet_reminder_failed">Couldn't set the reminder. Set it from the list instead.</string>
     <!-- Redesign B "Soft & tactile" (2026-10-16) -->
-    <string name="nav_ask_pill_label">Ask Gisti or add a task</string>
+    <string name="nav_ask_pill_label">Ask or add a task</string>
     <string name="nav_ask_pill_attach_description">Attach a file</string>
     <string name="nav_ask_pill_call_description">Voice call with Gisti</string>
     <string name="inbox_header_date">%1$s, %2$s %3$d</string>
@@ -2059,10 +2059,6 @@
     <string name="voice_call_action_close">Close</string>
     <string name="voice_call_summary_title">Call ended</string>
     <string name="voice_call_summary_dropped_title">Call dropped</string>
-    <plurals name="voice_call_summary_meta">
-        <item quantity="one">%1$s · %2$d action</item>
-        <item quantity="other">%1$s · %2$d actions</item>
-    </plurals>
     <string name="voice_call_summary_nothing">Nothing was created in this call</string>
     <string name="voice_call_summary_done">Done</string>
     <string name="voice_call_summary_call_again">Call again</string>
@@ -2630,4 +2626,289 @@
     <string name="desk_ai_update_line">This widget needs a newer version.</string>
     <string name="desk_snack_changed">%1$s changed</string>
     <string name="desk_snack_changed_generic">Widget changed</string>
+
+    <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
+    <string name="nav_ask_pill_cloud_description">Open the chat with Gisti</string>
+    <string name="nav_ask_pill_add_to">Add to %1$s</string>
+    <string name="my_day_tab">My day</string>
+    <plurals name="my_day_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="my_day_all_done">All done</string>
+    <plurals name="my_day_done_today">
+        <item quantity="one">%1$d task done today</item>
+        <item quantity="other">%1$d tasks done today</item>
+    </plurals>
+    <string name="next_task_done">Done</string>
+    <string name="next_task_later">1 hour later</string>
+    <string name="next_task_in_minutes">In %1$d min</string>
+    <string name="next_task_time_in_minutes">%1$s, in %2$d min</string>
+    <string name="next_task_mark_done">Mark "%1$s" as done</string>
+    <string name="next_task_moved">Moved to %1$s</string>
+    <string name="empty_first_row">What don't you want to forget?</string>
+    <string name="empty_first_item">Add the first item</string>
+    <string name="empty_first_today">Add something for today</string>
+    <string name="empty_try_title">Try one of these</string>
+    <string name="empty_try_1">Call mum tonight</string>
+    <string name="empty_try_2">Buy milk and eggs</string>
+    <string name="empty_try_3">Gym tomorrow at 18:00</string>
+    <string name="empty_have_title">Already have it somewhere?</string>
+    <string name="empty_have_photo">Photo of a paper list</string>
+    <string name="empty_have_file">PDF or file</string>
+    <string name="empty_have_link">Link to a page</string>
+    <string name="empty_have_voice">Say it out loud</string>
+    <string name="empty_ask_gisti_list">Let Gisti write the list</string>
+    <string name="empty_ask_gisti_query">Write the items for this checklist, based on its name.</string>
+    <plurals name="chat_start_left">
+        <item quantity="one">%1$d left today. Where do we start?</item>
+        <item quantity="other">%1$d left today. Where do we start?</item>
+    </plurals>
+    <string name="chat_start_clear">Nothing due today. What's on your mind?</string>
+    <string name="chat_start_plan">Fit everything into today</string>
+    <string name="chat_start_wait">Find what can wait</string>
+    <plurals name="chat_start_wait_reason">
+        <item quantity="one">%1$d task has no date</item>
+        <item quantity="other">%1$d tasks have no date</item>
+    </plurals>
+    <string name="chat_start_list">Write a list for me</string>
+    <string name="chat_start_list_reason">A trip, a dinner, a move</string>
+    <string name="chat_composer_hint">Ask or add a task</string>
+    <!-- Quiet line above the composer: the list this chat is about. -->
+    <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
+    <!-- design refresh: home -->
+    <string name="empty_or_start_faster">Or start faster</string>
+    <string name="empty_or_pick_undated">Or pick one without a date</string>
+    <string name="next_task_in_hours">In %1$d h</string>
+    <string name="next_task_time_in_hours">%1$s, in %2$d h</string>
+    <string name="next_task_minutes_ago">%1$d min ago</string>
+    <string name="next_task_time_minutes_ago">%1$s, %2$d min ago</string>
+    <string name="next_task_now">Now</string>
+    <string name="my_day_finished">You finished everything</string>
+    <string name="my_day_marked_done">Marked as done</string>
+    <!-- refresh2: call -->
+    <string name="voice_call_timer_of">%1$s of %2$s</string>
+    <string name="voice_call_timer_of_free">%1$s of %2$s free</string>
+    <string name="voice_call_who_gisti">Gisti</string>
+    <string name="voice_call_who_you">You</string>
+    <string name="voice_call_control_mic_on">Mic on</string>
+    <string name="voice_call_control_mic_off">Mic off</string>
+    <string name="voice_call_mark_new">New</string>
+    <string name="voice_call_mark_new_list">New list</string>
+    <string name="voice_call_mark_items">+%1$d</string>
+    <string name="voice_call_mark_updated">Updated</string>
+    <string name="voice_call_mark_reminder">%1$s %2$s</string>
+    <string name="voice_call_undo_running">Undoing…</string>
+    <string name="voice_call_undo_done">Undone</string>
+    <string name="voice_call_undo_gone">Already removed</string>
+    <string name="voice_call_undo_failed">Couldn't undo</string>
+    <string name="voice_call_undo_retry">Try again</string>
+    <plurals name="voice_call_summary_changes">
+        <item quantity="one">%1$d change, from what you said.</item>
+        <item quantity="other">%1$d changes, all from what you said.</item>
+    </plurals>
+    <!-- refresh2: project-look -->
+    <string name="project_look_title">Colour and emoji</string>
+    <string name="project_look_hint">Shows in tabs, cards and the calendar</string>
+    <string name="project_look_colour">Colour</string>
+    <string name="project_look_emoji">Emoji</string>
+    <string name="project_look_remove">Remove</string>
+    <string name="project_look_own">Your own, from the keyboard</string>
+    <string name="project_look_emoji_only">Pick an emoji on the keyboard</string>
+    <string name="project_look_failed">Couldn't save the look. Try again</string>
+    <string name="project_colour_0">Green</string>
+    <string name="project_colour_1">Blue</string>
+    <string name="project_colour_2">Terracotta</string>
+    <string name="project_colour_3">Violet</string>
+    <string name="project_colour_4">Pink</string>
+    <string name="project_colour_5">Amber</string>
+    <string name="project_colour_6">Teal</string>
+    <string name="project_colour_7">Slate</string>
+    <!-- refresh2: analyze -->
+    <plurals name="analyze_review_title_photo">
+        <item quantity="one">%1$d thing on your note</item>
+        <item quantity="other">%1$d things on your note</item>
+    </plurals>
+    <plurals name="analyze_review_title_file">
+        <item quantity="one">%1$d thing in this file</item>
+        <item quantity="other">%1$d things in this file</item>
+    </plurals>
+    <plurals name="analyze_review_title_link">
+        <item quantity="one">%1$d thing on this page</item>
+        <item quantity="other">%1$d things on this page</item>
+    </plurals>
+    <plurals name="analyze_review_title_voice">
+        <item quantity="one">%1$d thing you said</item>
+        <item quantity="other">%1$d things you said</item>
+    </plurals>
+    <string name="analyze_review_from">From %1$s</string>
+    <string name="analyze_review_from_photo">From your photo</string>
+    <string name="analyze_review_from_voice">From your recording</string>
+    <string name="analyze_review_photo_description">The photo you added</string>
+    <string name="analyze_review_note_new">They go into a new list. Tap anything you want to leave out.</string>
+    <string name="analyze_review_note_project">They go into %1$s. Tap anything you want to leave out.</string>
+    <string name="analyze_review_note_one_there">%1$s is already in %2$s. Tap anything you want to leave out.</string>
+    <plurals name="analyze_review_note_some_there">
+        <item quantity="one">%1$d of them is already in %2$s. Tap anything you want to leave out.</item>
+        <item quantity="other">%1$d of them are already in %2$s. Tap anything you want to leave out.</item>
+    </plurals>
+    <string name="analyze_review_already_in">Already in %1$s</string>
+    <string name="analyze_review_change_project">Change project</string>
+    <string name="analyze_review_add_to">Add %1$d to %2$s</string>
+    <plurals name="analyze_review_make_list">
+        <item quantity="one">Make a list, %1$d item</item>
+        <item quantity="other">Make a list, %1$d items</item>
+    </plurals>
+    <string name="analyze_review_make_new_instead">Make a new list instead</string>
+    <string name="analyze_review_add_to_project">Add to a project</string>
+    <string name="analyze_review_picker_title">Where do they go?</string>
+    <string name="analyze_review_picker_new">New list</string>
+    <plurals name="analyze_review_room_left">
+        <item quantity="one">There's room for %1$d more item. Leave something out.</item>
+        <item quantity="other">There's room for %1$d more items. Leave something out.</item>
+    </plurals>
+    <string name="analyze_review_no_room">This list is full. Leave something out or make a new list.</string>
+    <string name="analyze_review_leave_title">Save this list first?</string>
+    <string name="analyze_review_leave_text">It isn't saved anywhere yet.</string>
+    <string name="analyze_review_leave_save">Save as a new list</string>
+    <string name="analyze_review_leave_discard">Leave without saving</string>
+    <string name="analyze_voice_idle_title">Say everything you need</string>
+    <string name="analyze_voice_done">Done</string>
+
+    <!-- refresh2: capture -->
+    <string name="capture_ask_gisti">Ask Gisti</string>
+    <string name="capture_ask_gisti_a11y">Ask Gisti about this text</string>
+    <string name="capture_project_a11y">Project: %1$s. Change</string>
+    <string name="capture_picker_title">Add to project</string>
+    <string name="capture_sources_inline">Or a list from</string>
+    <string name="carry_over_move">Move to today</string>
+    <string name="carry_over_choose">Choose</string>
+    <string name="carry_over_sheet_title">From yesterday</string>
+    <string name="carry_over_hide">Hide until tomorrow</string>
+    <string name="carry_over_today">Today</string>
+    <string name="carry_over_tomorrow">Tomorrow</string>
+    <string name="carry_over_someday">Someday</string>
+    <string name="carry_over_moved_today">Moved to today</string>
+    <string name="carry_over_moved_tomorrow">Moved to tomorrow</string>
+    <string name="carry_over_moved_someday">Moved to Someday</string>
+    <string name="carry_over_failed">Couldn't move. Try again.</string>
+    <string name="remind_ask_today">Remind you at %1$s?</string>
+    <string name="remind_ask_tomorrow">Remind you tomorrow at %1$s?</string>
+    <string name="remind_ask_date">Remind you on %1$s at %2$s?</string>
+    <string name="remind_ask_body">One notification, nothing else.</string>
+    <string name="remind_ask_yes">Yes, remind me</string>
+    <string name="remind_ask_not_now">Not now</string>
+    <string name="remind_denied_body">I can't remind you about tasks. Allow it in settings, or keep today on your phone screen.</string>
+    <string name="remind_denied_add_widget">Add widget</string>
+    <plurals name="carry_over_title">
+        <item quantity="one">%1$d thing stayed from yesterday</item>
+        <item quantity="other">%1$d things stayed from yesterday</item>
+    </plurals>
+
+    <!-- refresh2: project -->
+    <string name="projects_next">Next: %1$s</string>
+    <string name="detail_progress_short">%1$d left, %2$d done</string>
+    <string name="detail_progress_all_done">All %1$d done</string>
+    <string name="detail_completed_count">Completed · %1$d</string>
+
+    <!-- refresh2: calendar -->
+    <string name="calendar_month_1">January</string>
+    <string name="calendar_month_2">February</string>
+    <string name="calendar_month_3">March</string>
+    <string name="calendar_month_4">April</string>
+    <string name="calendar_month_5">May</string>
+    <string name="calendar_month_6">June</string>
+    <string name="calendar_month_7">July</string>
+    <string name="calendar_month_8">August</string>
+    <string name="calendar_month_9">September</string>
+    <string name="calendar_month_10">October</string>
+    <string name="calendar_month_11">November</string>
+    <string name="calendar_month_12">December</string>
+    <string name="calendar_pick_date">Choose a date</string>
+    <string name="calendar_day_empty">Nothing planned</string>
+    <string name="calendar_add_for_day">Add for this day</string>
+    <string name="calendar_added_to">Added to %1$s</string>
+    <string name="evening_title">Move what's left</string>
+    <string name="evening_someday">Someday</string>
+    <string name="evening_drop">Drop</string>
+    <string name="evening_done">Done for today</string>
+    <string name="evening_close">Close</string>
+    <string name="night_title">Good night</string>
+    <string name="night_tomorrow">Tomorrow starts at %1$s with %2$s.</string>
+    <string name="night_tomorrow_empty">Nothing planned for tomorrow yet.</string>
+    <string name="night_moved">Moved: %1$d</string>
+    <string name="night_dropped">Deleted: %1$d</string>
+    <string name="night_undone">Everything is back</string>
+    <string name="night_undo_failed">Not everything came back. Check your lists.</string>
+    <string name="night_summary_title">Show me tomorrow at %1$s</string>
+    <string name="night_summary_hint">One notification, no more</string>
+    <string name="night_summary_failed">Couldn't save. Try again.</string>
+    <plurals name="calendar_day_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="evening_left">
+        <item quantity="one">%1$d still open</item>
+        <item quantity="other">%1$d still open</item>
+    </plurals>
+    <plurals name="night_done_today">
+        <item quantity="one">%1$d done today.</item>
+        <item quantity="other">%1$d done today.</item>
+    </plurals>
+    <!-- refresh2: chat -->
+    <string name="chat_start_next">Next: %1$s, %2$s</string>
+    <string name="chat_plus_description">Add a photo, file or link</string>
+    <string name="chat_plus_title">Add to the message</string>
+    <string name="chat_plus_link">Paste a link</string>
+    <string name="chat_plus_link_reason">Gisti turns the page into a list</string>
+    <string name="chat_plus_new_list_reason">By hand, no credits</string>
+    <string name="chat_recording">Listening…</string>
+    <string name="chat_working">Gisti is working…</string>
+    <string name="chat_record_cancel">Cancel recording</string>
+    <string name="chat_record_finish">Finish recording</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_save_as_task">Save as a task</string>
+    <string name="chat_tasks_always_free">Adding tasks is always free.</string>
+    <string name="chat_task_no_date">No date</string>
+    <!-- refresh2: overview -->
+    <string name="overview_sync_ok">Synced with Google</string>
+    <string name="overview_sync_busy">Syncing…</string>
+    <string name="overview_sync_error">Couldn't sync</string>
+    <string name="overview_sync_guest">Not signed in</string>
+    <string name="overview_plan_free">Free plan</string>
+    <string name="overview_plan_premium">Premium</string>
+    <string name="overview_plan_projects">projects</string>
+    <string name="overview_plan_reminders">reminders</string>
+    <string name="overview_plan_credits">credits left</string>
+    <string name="overview_plan_see">See Premium</string>
+    <string name="overview_plan_manage">Manage subscription</string>
+    <string name="overview_guest_title">Keep your lists if you change phones</string>
+    <string name="overview_guest_body">Right now they live only here. Sign in and they come back on any device.</string>
+    <string name="overview_guest_sign_in">Sign in with Google</string>
+    <string name="overview_row_widgets">Widgets</string>
+    <string name="overview_row_voice">Gisti's voice</string>
+    <string name="overview_row_mcp">Use Gisti in other AI apps</string>
+    <string name="overview_telegram_connected">Connected</string>
+    <string name="morning_summary">Morning summary</string>
+    <string name="morning_summary_on">Send it</string>
+    <string name="morning_summary_hint">One notification with your tasks for the day. Nothing due, nothing sent.</string>
+    <string name="morning_summary_off">Off</string>
+    <string name="morning_summary_other">Other</string>
+    <string name="add_widget_title">Today, without opening the app</string>
+    <string name="add_widget_button">Add to phone screen</string>
+    <string name="add_widget_preview">Preview of the Today widget</string>
+
+    <!-- refresh2: tasksheet -->
+    <string name="task_sheet_remind_at">Remind me at %1$s</string>
+    <string name="task_sheet_project">Project</string>
+    <string name="task_sheet_yes">Yes</string>
+    <string name="task_sheet_no">No</string>
+    <string name="task_sheet_pick">Pick</string>
+    <string name="task_sheet_pick_date">a date</string>
+    <string name="task_sheet_add_note">Add a note</string>
+    <string name="task_sheet_mark_not_done">Mark "%1$s" as not done</string>
+    <plurals name="task_sheet_attachments">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
 </resources>

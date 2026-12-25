@@ -29,10 +29,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
@@ -169,6 +171,9 @@ class ToolCallDispatcherImpl(
             // never a silent skip.
             return DispatchOutcome.NotFound("chat_undo_item_gone")
         }
+        // An undone task must not ring later.
+        fill.items.firstOrNull { it.id == handle.fillItemId }
+            ?.let { reminderScheduler.cancelItemAlarms(handle.checklistId, fill.id, it) }
         // BY ID — never `!it.text.contains(handle.itemText)`. A text filter would also delete the
         // user's OWN same-named rows that existed before the chat touched the list: an undo that
         // destroys data it never created. The id guard above does NOT protect against that — it
@@ -263,10 +268,12 @@ class ToolCallDispatcherImpl(
         // Every other add path links them; without the link the row renders as an UNLINKED legacy row
         // and folder-mode dumps it at the bottom regardless of its template position — that mismatch
         // is what makes later-added items look like they "land in the middle".
-        val newTemplateItem = ChecklistItem(text = toolCall.itemText, checked = false)
+        val weekday = checklist.weekdayForNewTask()
+        val newTemplateItem = ChecklistItem(text = toolCall.itemText, checked = false, weekday = weekday)
         val newFillItem = ChecklistFillItem(
             text = toolCall.itemText,
             checked = false,
+            weekday = weekday,
             templateItemId = newTemplateItem.id,
         )
         val updatedFill = fill.copy(items = fill.items + newFillItem)
@@ -429,7 +436,15 @@ class ToolCallDispatcherImpl(
 
         // An open item first: a done one with the same name never rings.
         val matches = fill.items.filter { it.text.contains(toolCall.itemText, ignoreCase = true) }
-        val matchingItem = matches.firstOrNull { !it.checked } ?: matches.firstOrNull()
+        // A named row that is gone is "not found": a task with a similar text must not get its date.
+        val rowId = toolCall.fillItemId
+        val matchingItem = (
+            if (rowId != null) {
+                fill.items.firstOrNull { it.id == rowId }
+            } else {
+                matches.firstOrNull { !it.checked } ?: matches.firstOrNull()
+            }
+            )
             ?: return DispatchOutcome.NotFound("chat_dispatch_item_not_found", listOf(toolCall.itemText, checklist.name))
 
         // An alarm for a moment that has passed rings at once, so refuse, as every reminder editor does.
@@ -758,9 +773,10 @@ class ToolCallDispatcherImpl(
 
         // Pair each template item with its fill row via templateItemId (see handleAddItem note) so the
         // rows are never unlinked legacy rows that folder-mode would dump at the bottom.
-        val newTemplateItems = toolCall.itemTexts.map { ChecklistItem(text = it, checked = false) }
+        val weekday = checklist.weekdayForNewTask()
+        val newTemplateItems = toolCall.itemTexts.map { ChecklistItem(text = it, checked = false, weekday = weekday) }
         val newFillItems = newTemplateItems.map {
-            ChecklistFillItem(text = it.text, checked = false, templateItemId = it.id)
+            ChecklistFillItem(text = it.text, checked = false, weekday = weekday, templateItemId = it.id)
         }
         val updatedFill = fill.copy(items = fill.items + newFillItems)
         checklistRepository.updateFill(updatedFill)
@@ -937,11 +953,13 @@ class ToolCallDispatcherImpl(
 
         // Template + fill in lockstep with a fresh templateItemId link — an unlinked fill row is
         // what makes later items "land in the middle" in folder mode (see handleAddItem).
-        val newTemplateItem = ChecklistItem(text = item.text, checked = item.checked)
+        val weekday = item.weekday ?: target.weekdayForNewTask()
+        val newTemplateItem = ChecklistItem(text = item.text, checked = item.checked, weekday = weekday)
         val newFillItem = ChecklistFillItem(
             text = item.text,
             checked = item.checked,
             note = item.note,
+            weekday = weekday,
             priority = item.priority,
             templateItemId = newTemplateItem.id,
             // A move is not a new tick: a checked item keeps the time it was completed.

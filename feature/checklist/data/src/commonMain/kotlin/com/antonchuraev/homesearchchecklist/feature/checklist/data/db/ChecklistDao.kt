@@ -147,6 +147,22 @@ interface ChecklistDao {
     @Query("UPDATE checklists SET foldersEnabled = :value WHERE id = :id")
     suspend fun setFoldersEnabled(id: Long, value: Boolean)
 
+    /**
+     * The one write of the project's colour and emoji. A null removes a choice that is there and stays
+     * NULL where there was none, so setting only the emoji never tells other devices that the colour
+     * was taken off (see `ProjectAppearanceColumns.kt`). Marks the row for sync in the same statement;
+     * a list waiting for deletion is not touched.
+     */
+    @Query("""
+        UPDATE checklists
+        SET colorIndex = COALESCE(:colorIndex, CASE WHEN colorIndex IS NULL THEN NULL ELSE $CLEARED_COLOR_INDEX END),
+            emoji = COALESCE(:emoji, CASE WHEN emoji IS NULL THEN NULL ELSE '$CLEARED_EMOJI' END),
+            syncStatus = 1,
+            updatedAt = :updatedAt
+        WHERE id = :id AND syncStatus != 2
+    """)
+    suspend fun updateAppearance(id: Long, colorIndex: Int?, emoji: String?, updatedAt: Long): Int
+
     @Query("UPDATE checklists SET position = :position WHERE id = :id")
     suspend fun updatePosition(id: Long, position: Int)
 

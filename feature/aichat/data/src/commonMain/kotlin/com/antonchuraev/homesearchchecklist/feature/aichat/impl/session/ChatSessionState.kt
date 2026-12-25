@@ -38,6 +38,9 @@ data class ChatSessionState(
     val outOfCredits: OutOfCreditsBannerState? = null,
 )
 
+/** The Inbox a task added without the AI goes to. */
+data class ChatTaskInbox(val id: Long, val name: String)
+
 /** One-shot outputs of a chat turn. The host renders each as visible feedback. */
 sealed interface ChatSessionEvent {
     /** Show a snackbar; [messageKey] is a string-resource name. */

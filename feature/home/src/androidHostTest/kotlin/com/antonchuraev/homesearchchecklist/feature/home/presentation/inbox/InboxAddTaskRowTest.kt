@@ -1,13 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.analyze_source_link_short
-import aichecklists.core.designsystem.generated.resources.analyze_source_pdf
-import aichecklists.core.designsystem.generated.resources.analyze_source_photo
-import aichecklists.core.designsystem.generated.resources.analyze_source_voice
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
-import aichecklists.core.designsystem.generated.resources.inbox_ai_entry_title
-import aichecklists.core.designsystem.generated.resources.inbox_project_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_quick_add_placeholder
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
@@ -42,17 +36,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import aichecklists.core.designsystem.generated.resources.empty_have_file
+import aichecklists.core.designsystem.generated.resources.empty_have_link
+import aichecklists.core.designsystem.generated.resources.empty_have_photo
+import aichecklists.core.designsystem.generated.resources.empty_have_voice
+import androidx.compose.ui.test.onNodeWithTag
 
 /**
  * The v2 Inbox must always offer a way to add a task, and EXACTLY ONE way at a time.
  *
  * The carrier depends on whether the page has anything on it, and that is the part these tests pin:
- *  - **with tasks** — a row at the END of the list, the Todoist anatomy the owner picked after seeing
- *    both variants rendered;
- *  - **empty** — inside the placeholder, with the trailing row withheld: on a project page the
- *    `EmptyState`'s own `action` slot (owner request, 2026-08-17); on the Inbox the same `AddTaskRow`
- *    inside the start card (concept C, 2026-11-16). Both carriers use the same string, so two at once
- *    means two identically-named nodes.
+ *  - **with tasks** — the pill of the shell's bottom plate, always in sight (owner, 2026-12-25: a row
+ *    at the end of the list went under that plate). The list itself has no add row;
+ *  - **empty** — the dashed first row at the top of the page, on the Inbox and on a project alike,
+ *    (design refresh, 2026-12-24).
  *
  * Tested through the real [InboxScreen] composable rather than through state, because every claim
  * here is about what is COMPOSED and where: "the row exists", "it is below the last task", "it is
@@ -97,123 +94,55 @@ class InboxAddTaskRowTest {
         stopKoin()
     }
 
-    // ── A1. Present as the LAST element of a non-empty list ──────────────────
-
-    /**
-     * Catches: no add-task row on the Inbox at all (today's state — capture is hidden behind the
-     * shell's floating "+"), and a row that is composed somewhere other than after the last task
-     * (pinned above the bar, or at the top of the list).
-     *
-     * The position is asserted geometrically rather than by list index because "last element" is a
-     * claim about what the user sees at the bottom of their tasks; a row rendered in the scaffold's
-     * bottomBar would pass an index check and still be the wrong anatomy.
-     */
-    @Test
-    fun inboxScreen_withTasks_showsAddTaskRowBelowTheLastTask() {
-        var addTaskLabel = ""
-        composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-            InboxUnderTest(
-                state = inboxContent(
-                    tasks = listOf(
-                        inboxTask(id = "t1", text = "First task"),
-                        inboxTask(id = "t2", text = "Second task"),
-                    ),
-                ),
-            )
-        }
-        composeTestRule.waitForIdle()
-
-        // Precondition, so a missing add-row can never be confused with a screen that failed to
-        // compose at all: the task list itself is on screen.
-        composeTestRule.onNodeWithText("Second task").assertIsDisplayed()
-
-        composeTestRule.onNodeWithText(addTaskLabel).assertIsDisplayed()
-
-        val lastTaskBottom = composeTestRule.onNodeWithText("Second task")
-            .fetchSemanticsNode().boundsInRoot.bottom
-        val addRowTop = composeTestRule.onNodeWithText(addTaskLabel)
-            .fetchSemanticsNode().boundsInRoot.top
-
-        assertTrue(
-            addRowTop >= lastTaskBottom,
-            "The add-task row must sit AFTER the last task (row top=$addRowTop, " +
-                "last task bottom=$lastTaskBottom)",
-        )
-    }
-
     // ── A2. On an EMPTY page the action is PART OF THE PLACEHOLDER ───────────
 
     /**
-     * The empty INBOX is one start card (concept C, owner 2026-11-16, rewritten with the owner's
-     * permission from the 2026-08-17 `EmptyState`-action anatomy). Three claims:
+     * The empty INBOX is a start, not a blank (design refresh, 2026-12-24; replaces the start card of
+     * 2026-11-16, which carried the sources above an "Add task" row). Three claims:
      *
-     *  1. **There is exactly ONE add-task control** on the page — unchanged invariant: the trailing row
-     *     stands down while the card carries the action, so no two nodes share the name "Add task".
-     *  2. **ONE card holds every way to create**: the card (`inbox_empty_start`) contains the four
-     *     material doors AND the add-task row ("все виды создания в одной карточке").
-     *  3. **Order C**: the doors sit ABOVE the add-task row.
-     *
-     * Replaces the description-to-button gap assertion: the Inbox no longer renders `EmptyState`, so
-     * "directly under the placeholder's description" has no description to measure from. Containment
-     * in the tagged card is the stronger form of "inside the placeholder".
+     *  1. **Exactly ONE add-task control** — unchanged invariant: the first row is the carrier and the
+     *     trailing "Add task" row stands down.
+     *  2. **ONE start block** (`inbox_empty_start`) holds the first row and the four material doors.
+     *  3. **The first row is on top**: adding a task is the main action of an empty Inbox.
      */
     @Test
-    fun inboxScreen_withEmptyInbox_hostsTheAddTaskActionInsideThePlaceholder() {
+    fun inboxScreen_withEmptyInbox_startsWithTheFirstRow_andKeepsTheSourcesBelow() {
         var addTaskLabel = ""
-        var heading = ""
         val sources = mutableListOf<String>()
         composeTestRule.setContent {
             addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-            heading = stringResource(Res.string.inbox_ai_entry_title)
             sources.clear()
-            sources += stringResource(Res.string.analyze_source_photo)
-            sources += stringResource(Res.string.analyze_source_pdf)
-            sources += stringResource(Res.string.analyze_source_link_short)
-            sources += stringResource(Res.string.analyze_source_voice)
+            sources += stringResource(Res.string.empty_have_photo)
+            sources += stringResource(Res.string.empty_have_file)
+            sources += stringResource(Res.string.empty_have_link)
+            sources += stringResource(Res.string.empty_have_voice)
             InboxUnderTest(state = inboxContent(tasks = emptyList()))
         }
         composeTestRule.waitForIdle()
 
-        // Precondition: the empty Inbox card really is what is on screen right now.
-        composeTestRule.onNodeWithText(heading).assertIsDisplayed()
+        assertFirstRowIsTheOnlyAddControl(addTaskLabel)
 
-        // 1. Exactly one add-task control on the page.
-        assertEquals(
-            1,
-            composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size,
-            "exactly ONE control named \"$addTaskLabel\" may be on an empty Inbox — the start card is " +
-                "the carrier there, and the trailing row must stand down",
-        )
-
-        // 2. The card holds the four doors and the add-task row.
-        val inCard = hasAnyAncestor(hasTestTag(InboxEmptyStartTag))
-        val addInCard = composeTestRule.onAllNodes(hasText(addTaskLabel) and inCard).fetchSemanticsNodes()
-        assertEquals(1, addInCard.size, "the add-task row must be INSIDE the start card")
-        composeTestRule.onNode(hasText(addTaskLabel) and inCard).assertIsDisplayed()
-        val addTop = addInCard.single().boundsInRoot.top
+        val inStart = hasAnyAncestor(hasTestTag(InboxEmptyStartTag))
+        val firstRow = composeTestRule.onAllNodes(hasTestTag(FirstRowTag) and inStart).fetchSemanticsNodes()
+        assertEquals(1, firstRow.size, "the first row must be INSIDE the start block")
+        val firstRowBottom = firstRow.single().boundsInRoot.bottom
 
         sources.forEach { source ->
-            val nodes = composeTestRule.onAllNodes(hasText(source) and inCard).fetchSemanticsNodes()
-            assertEquals(1, nodes.size, "the \"$source\" door must be INSIDE the start card, exactly once")
-            // 3. Order C: doors above the add-task row.
-            val sourceBottom = nodes.single().boundsInRoot.bottom
+            val nodes = composeTestRule.onAllNodes(hasText(source) and inStart).fetchSemanticsNodes()
+            assertEquals(1, nodes.size, "the \"$source\" door must be INSIDE the start block, exactly once")
             assertTrue(
-                sourceBottom <= addTop,
-                "the \"$source\" door must sit ABOVE the add-task row (door bottom=$sourceBottom, " +
-                    "add-task top=$addTop)",
+                nodes.single().boundsInRoot.top >= firstRowBottom,
+                "the \"$source\" door must sit BELOW the first row",
             )
         }
     }
 
     /** Same guarantee on a PROJECT page — its empty state is a different branch of the same `when`. */
     @Test
-    fun inboxScreen_withEmptyProjectPage_hostsTheAddTaskActionInsideThePlaceholder() {
+    fun inboxScreen_withEmptyProjectPage_startsWithTheFirstRow() {
         var addTaskLabel = ""
-        var emptyDescription = ""
         composeTestRule.setContent {
             addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-            emptyDescription = stringResource(Res.string.inbox_project_empty_description)
             InboxUnderTest(
                 state = InboxScreenState.Content(
                     pages = listOf(
@@ -224,16 +153,27 @@ class InboxAddTaskRowTest {
         }
         composeTestRule.waitForIdle()
 
-        assertAddTaskActionSitsInsideThePlaceholder(addTaskLabel, emptyDescription)
+        assertFirstRowIsTheOnlyAddControl(addTaskLabel)
     }
 
-    /**
-     * With TASKS on the page the placeholder is gone, so the trailing row is the only carrier — and
-     * still the only one. The mirror image of the assertion above: it is what fails if a future edit
-     * "helpfully" leaves the empty-state button composed once the list fills up.
-     */
+    /** The first row reports the same intent as the trailing row, so the host raises the same dock. */
     @Test
-    fun inboxScreen_withTasks_hasExactlyOneAddTaskControl() {
+    fun inboxScreen_tappingTheFirstRow_reportsTheAddTaskIntent() {
+        val raised = mutableListOf<InboxIntent>()
+        composeTestRule.setContent {
+            InboxUnderTest(state = inboxContent(tasks = emptyList()), onIntent = { raised += it })
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(FirstRowTag).performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, raised.count { it is InboxIntent.OnAddTaskRowClick })
+    }
+
+    /** With tasks the list has no add row: the pill of the shell's plate is the one control. */
+    @Test
+    fun inboxScreen_withTasks_hasNoAddRowInTheList() {
         var addTaskLabel = ""
         composeTestRule.setContent {
             addTaskLabel = stringResource(Res.string.inbox_add_task_row)
@@ -241,40 +181,18 @@ class InboxAddTaskRowTest {
         }
         composeTestRule.waitForIdle()
 
-        assertEquals(
-            1,
-            composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size,
-            "one action, one control: with tasks on the page the trailing row is the carrier and the " +
-                "placeholder is not composed at all",
-        )
+        composeTestRule.onNodeWithText("First task").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag(FirstRowTag).assertDoesNotExist()
     }
 
-    private fun assertAddTaskActionSitsInsideThePlaceholder(
-        addTaskLabel: String,
-        emptyDescription: String,
-    ) {
+    private fun assertFirstRowIsTheOnlyAddControl(addTaskLabel: String) {
+        composeTestRule.onNodeWithTag(FirstRowTag).assertIsDisplayed()
         assertEquals(
-            1,
+            0,
             composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size,
-            "exactly ONE control named \"$addTaskLabel\" may be on an empty page — the placeholder's " +
-                "action slot is the carrier there, and the trailing row must stand down",
-        )
-        composeTestRule.onNodeWithText(addTaskLabel).assertIsDisplayed()
-
-        val descriptionBottom = composeTestRule.onNodeWithText(emptyDescription)
-            .fetchSemanticsNode().boundsInRoot.bottom
-        val actionTop = composeTestRule.onNodeWithText(addTaskLabel)
-            .fetchSemanticsNode().boundsInRoot.top
-        val gap = actionTop - descriptionBottom
-        val budget = with(composeTestRule.density) { PlaceholderActionGapBudget.toPx() }
-
-        assertTrue(
-            gap in 0f..budget,
-            "The add-task action must be the placeholder's own action slot, i.e. directly under its " +
-                "description (EmptyState puts SpacingXl between them). Measured gap=${gap}px, " +
-                "budget=${budget}px ($PlaceholderActionGapBudget). A gap far above the budget means " +
-                "the control is a separate row placed AFTER the height-capped empty-state box — the " +
-                "anatomy this change replaced.",
+            "the first row is the add-task control of an empty page, so the trailing " +
+                "\"$addTaskLabel\" row must stand down",
         )
     }
 
@@ -301,16 +219,14 @@ class InboxAddTaskRowTest {
      * but a plain field also lets the test body inspect it.
      */
     @Test
-    fun inboxScreen_tappingAddTaskRow_opensTheQuickCaptureDock() {
-        var addTaskLabel = ""
+    fun inboxScreen_tappingTheFirstRow_opensTheQuickCaptureDock() {
         var placeholder = ""
         val raisedIntents = mutableListOf<InboxIntent>()
         var dockOpen by mutableStateOf(false)
         composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
             placeholder = stringResource(Res.string.inbox_quick_add_placeholder)
             InboxUnderTest(
-                state = inboxContent(tasks = listOf(inboxTask(id = "t1", text = "First task"))),
+                state = inboxContent(tasks = emptyList()),
                 createDockOpen = dockOpen,
                 onIntent = { intent ->
                     raisedIntents += intent
@@ -321,7 +237,7 @@ class InboxAddTaskRowTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(addTaskLabel).performClick()
+        composeTestRule.onNodeWithTag(FirstRowTag).performClick()
         composeTestRule.waitForIdle()
 
         assertTrue(
@@ -476,14 +392,7 @@ class InboxAddTaskRowTest {
     }
 
     private companion object {
-        /**
-         * How far below the placeholder's description the add-task action may start.
-         *
-         * `EmptyState` puts `SpacingXl` (24dp) there; the budget is twice that so the assertion does
-         * not have to be re-tuned every time that rhythm is, while staying an order of magnitude below
-         * what the previous anatomy produced (the row sat after a box sized to 60% of the viewport —
-         * ~175dp on this frame).
-         */
-        val PlaceholderActionGapBudget = 48.dp
+        /** `FirstRowCard`'s own tag. */
+        const val FirstRowTag = "empty_first_row"
     }
 }

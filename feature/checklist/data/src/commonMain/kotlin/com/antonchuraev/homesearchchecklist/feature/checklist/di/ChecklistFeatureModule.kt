@@ -26,6 +26,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
 import com.antonchuraev.homesearchchecklist.feature.sharing.domain.formatter.ChecklistFormatter
@@ -60,6 +62,9 @@ val checklistFeatureModule = module {
     // Needs a ChecklistReminderScheduler binding — resolved lazily, so a platform without one
     // (web until 3.3) only fails if it actually asks for the coordinator.
     factory { ReminderCoordinator(repository = get(), scheduler = get()) }
+    // The same writes with their analytics event. Stateless, like the use case below.
+    factory { ItemReminderWriter(coordinator = get(), analytics = get()) }
+    factory { CarryOverUseCase(repository = get(), reminderWriter = get(), logger = get()) }
     // Stateless — a factory, not a single: the Inbox screen's ViewModel is the only caller and the
     // use case itself is idempotent, so there is nothing worth keeping alive between screens.
     factory { EnsureInboxUseCase(repository = get(), analytics = get(), logger = get()) }

@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatAttachment
 
@@ -31,6 +33,11 @@ fun ChatAttachmentChipStrip(
     attachments: List<ChatAttachment>,
     onRemove: (String) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(
+        horizontal = AppDimens.ScreenPaddingHorizontal,
+        vertical = AppDimens.SpacingSm,
+    ),
+    cornerRadius: Dp = 12.dp,
 ) {
     AnimatedVisibility(
         visible = attachments.isNotEmpty(),
@@ -40,14 +47,12 @@ fun ChatAttachmentChipStrip(
         LazyRow(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-            contentPadding = PaddingValues(
-                horizontal = AppDimens.ScreenPaddingHorizontal,
-                vertical = AppDimens.SpacingSm,
-            ),
+            contentPadding = contentPadding,
         ) {
             items(attachments, key = { it.sourcePath }) { attachment ->
                 ChatAttachmentChip(
                     attachment = attachment,
+                    cornerRadius = cornerRadius,
                     onRemove = { onRemove(attachment.sourcePath) },
                 )
             }

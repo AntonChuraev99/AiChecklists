@@ -179,6 +179,8 @@ class CreateChecklistViewModel(
                         weeklyMode = checklist.viewMode == ChecklistViewMode.Weekly,
                         foldersEnabled = checklist.foldersEnabled,
                         separateCompleted = checklist.separateCompleted,
+                        colorIndex = checklist.colorIndex,
+                        emoji = checklist.emoji,
                         autoDeleteCompleted = checklist.autoDeleteCompleted,
                     )
                 }
@@ -194,6 +196,10 @@ class CreateChecklistViewModel(
             is CreateChecklistIntent.OnNameChange -> _screenState.update {
                 it.copy(name = intent.name, nameError = null, nameInvalid = false)
             }
+            CreateChecklistIntent.OnLookClick -> _screenState.update { it.copy(lookSheetOpen = true) }
+            CreateChecklistIntent.OnLookDismiss -> _screenState.update { it.copy(lookSheetOpen = false) }
+            is CreateChecklistIntent.OnColorSelected -> _screenState.update { it.copy(colorIndex = intent.colorIndex) }
+            is CreateChecklistIntent.OnEmojiSelected -> _screenState.update { it.copy(emoji = intent.emoji) }
             is CreateChecklistIntent.OnNewItemTextChange -> _screenState.update {
                 it.copy(newItemText = intent.text)
             }
@@ -692,6 +698,8 @@ class CreateChecklistViewModel(
                 foldersEnabled = state.foldersEnabled && !state.weeklyMode,
                 separateCompleted = state.separateCompleted,
                 autoDeleteCompleted = state.autoDeleteCompleted,
+                colorIndex = state.colorIndex,
+                emoji = state.emoji,
             )
             // Save tapped before the async load landed. `updateChecklist` writes the WHOLE entity,
             // so re-read it and touch ONLY what the user demonstrably typed: the settings fields in
@@ -745,6 +753,8 @@ class CreateChecklistViewModel(
             foldersEnabled = state.foldersEnabled,
             separateCompleted = state.separateCompleted,
             autoDeleteCompleted = state.autoDeleteCompleted,
+            colorIndex = state.colorIndex,
+            emoji = state.emoji,
         )
         val checklistId = checklistRepository.addChecklist(checklist)
         // SOURCE stays MANUAL on purpose — it is the reference value of every live create
@@ -759,6 +769,18 @@ class CreateChecklistViewModel(
         ))
         applyStagedReminder(checklistId, state)
         landOnCreatedProject(checklistId)
+    }
+
+    /** The Weekly use case creates a bare list. The list exists by now, so a failure here must not lose it. */
+    private suspend fun applyStagedLook(checklistId: Long, state: CreateChecklistState) {
+        if (state.colorIndex == null && state.emoji == null) return
+        try {
+            checklistRepository.updateChecklistAppearance(checklistId, state.colorIndex, state.emoji)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(LOG_TAG, "colour and emoji of the new weekly project $checklistId not saved: ${e.message}", e)
+        }
     }
 
     private suspend fun createWeeklyProject(state: CreateChecklistState) {
@@ -780,6 +802,7 @@ class CreateChecklistViewModel(
                     AnalyticsParams.FORM_VARIANT to formVariant,
                     AnalyticsParams.LIST_KIND to ChecklistViewMode.Weekly.toCreatedListKind().wire,
                 ))
+                applyStagedLook(result.checklistId, state)
                 applyStagedReminder(result.checklistId, state)
                 landOnCreatedProject(result.checklistId)
             }

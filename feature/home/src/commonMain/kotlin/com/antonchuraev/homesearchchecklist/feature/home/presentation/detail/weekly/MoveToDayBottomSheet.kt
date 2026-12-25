@@ -15,9 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +30,7 @@ import aichecklists.core.designsystem.generated.resources.cancel
 import aichecklists.core.designsystem.generated.resources.selected
 import aichecklists.core.designsystem.generated.resources.weekly_move_to_day_title
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import org.jetbrains.compose.resources.stringResource
@@ -56,11 +55,8 @@ internal fun MoveToDayBottomSheet(
     onDaySelected: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
+    AppModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         // Level 4 "Modal" of the depth ladder: a modal sheet is separated by its scrim, not by
         // depth, so it carries no elevation — and it steps ONE container away from the page rather
         // than sharing the page's `surface`, which is what lets a card inside it (level 1) still

@@ -1,5 +1,8 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar
 
+import org.jetbrains.compose.resources.stringResource
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
+import aichecklists.core.designsystem.generated.resources.Res
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -16,6 +19,21 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.Toda
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import org.koin.compose.viewmodel.koinViewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
+import org.koin.compose.koinInject
 
 /**
  * Route composable for the Calendar destination.
@@ -85,6 +103,13 @@ fun CalendarRoute(
      * passes nothing, exactly as it does for [captureEnabled].
      */
     creditsSource: String? = null,
+    /**
+     * The plate's "+ Add task" (v2 shell). The host raises the dock AND reports the tap
+     * (`source = "pinned_bar"`), so nothing is emitted here. Null = no such button.
+     */
+    onPinnedAddClick: (() -> Unit)? = null,
+    /** Hands the dock's text to the AI chat; null hides "Ask Gisti" (the classic layout). */
+    onAskGisti: ((AskGistiRequest) -> Unit)? = null,
     todayViewModel: TodayViewModel = koinViewModel(),
     calendarViewModel: CalendarViewModel = koinViewModel(),
 ) {
@@ -92,6 +117,15 @@ fun CalendarRoute(
     val calendarState by calendarViewModel.screenState.collectAsStateWithLifecycle()
     val draft by todayViewModel.draft.collectAsStateWithLifecycle()
     val due by todayViewModel.due.collectAsStateWithLifecycle()
+    // The v2 shell's page only: the classic Calendar keeps its Today agenda and starts no clock.
+    val myDay = if (captureEnabled) todayViewModel.myDay.collectAsStateWithLifecycle().value else null
+    val week = if (captureEnabled) calendarViewModel.week.collectAsStateWithLifecycle().value else CalendarWeekState.Loading
+    val captureTargets = if (captureEnabled) todayViewModel.captureTargets.collectAsStateWithLifecycle().value else emptyList()
+    val captureTargetId by todayViewModel.captureTargetId.collectAsStateWithLifecycle()
+    val evening = if (captureEnabled) todayViewModel.evening.collectAsStateWithLifecycle().value else EveningState()
+    val itemSheet = if (captureEnabled) todayViewModel.itemSheet.collectAsStateWithLifecycle().value else null
+    val itemSheetProject = if (captureEnabled) todayViewModel.itemSheetProject.collectAsStateWithLifecycle().value else null
+    val attachmentOpener: AttachmentOpener = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(todayViewModel) {
@@ -108,6 +142,17 @@ fun CalendarRoute(
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         todayViewModel.sendIntent(TodayIntent.OnOpenCapturedChecklist)
+                    }
+                }
+                is TodaySideEffect.OpenAttachment -> attachmentOpener.openExternally(effect.path, effect.mimeType)
+                is TodaySideEffect.ShowUndoDone -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = effect.text,
+                        actionLabel = effect.actionLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        todayViewModel.sendIntent(TodayIntent.OnUndoDone(effect.task))
                     }
                 }
             }
@@ -150,6 +195,64 @@ fun CalendarRoute(
         },
         onTodayRetry = { todayViewModel.sendIntent(TodayIntent.OnRefresh) },
         creditsSource = creditsSource,
+        onPinnedAddClick = onPinnedAddClick,
         onCalendarIntent = calendarViewModel::sendIntent,
+        myDay = myDay,
+        onMyDayIntent = todayViewModel::sendIntent,
+        week = week,
+        captureTargets = captureTargets,
+        captureTargetId = captureTargetId,
+        onAskGisti = onAskGisti?.let { ask ->
+            {
+                val text = draft.text.trim()
+                val project = captureTargets.firstOrNull { it.checklistId == captureTargetId && !it.isInbox }
+                ask(
+                    AskGistiRequest(
+                        text = text,
+                        checklistId = project?.checklistId,
+                        projectName = project?.title,
+                        onAccepted = { todayViewModel.sendIntent(TodayIntent.OnDraftHandedToChat(text)) },
+                    ),
+                )
+            }
+        },
+        evening = evening,
+    )
+
+    if (itemSheet != null) {
+        ItemSheetHost(
+            ui = itemSheet,
+            onAction = { todayViewModel.sendIntent(TodayIntent.OnItemSheet(it)) },
+            telegramSurface = AnalyticsEvents.Telegram.SURFACE_ITEM,
+            onCheckedChange = { todayViewModel.sendIntent(TodayIntent.OnItemSheetTick(it)) },
+            onAlarmChange = { todayViewModel.sendIntent(TodayIntent.OnItemSheetAlarm(it)) },
+            project = itemSheetProject?.copy(clickLabel = stringResource(Res.string.inbox_open_project_action)),
+            onProjectClick = { todayViewModel.sendIntent(TodayIntent.OnItemSheetOpenList) },
+        )
+    }
+
+    // The morning summary is a notification: ask first, so an "on" switch is never a promise nobody keeps.
+    val onEvening: (EveningIntent) -> Unit = { todayViewModel.sendIntent(TodayIntent.OnEvening(it)) }
+    var waitingForSettings by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberNotificationPermissionController { result ->
+        onEvening(if (result.granted) EveningIntent.SetSummary(true) else EveningIntent.SummaryPermissionDenied)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (waitingForSettings) {
+            waitingForSettings = false
+            val allowed = permission.nextAction() == NotificationPermissionAction.AlreadyEnabled
+            onEvening(if (allowed) EveningIntent.SetSummary(true) else EveningIntent.SummaryPermissionDenied)
+        }
+    }
+    EveningHost(
+        state = evening,
+        onIntent = onEvening,
+        onSummaryToggle = { on ->
+            if (!on) {
+                onEvening(EveningIntent.SetSummary(false))
+            } else if (permission.request() == NotificationPermissionAction.Settings) {
+                waitingForSettings = true
+            }
+        },
     )
 }

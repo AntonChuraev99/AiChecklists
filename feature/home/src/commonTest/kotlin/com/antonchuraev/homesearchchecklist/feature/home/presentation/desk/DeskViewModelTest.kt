@@ -326,6 +326,8 @@ class DeskViewModelTest {
         assertEquals(item.id, content.itemSheetUi?.item?.id)
         // The system Inbox has no detail screen: no "Open list" row.
         assertEquals(false, content.itemSheetCanOpenList)
+        assertEquals(INBOX_ID, content.itemSheetProject?.checklistId)
+        assertEquals(true, content.itemSheetProject?.isInbox)
     }
 
     @Test

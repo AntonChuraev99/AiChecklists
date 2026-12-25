@@ -72,6 +72,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
@@ -334,6 +335,7 @@ class DeskViewModel(
                 )
                 val view = buildDeskView(input)
                 latestView = view
+                val sheetList = sheetUi.first?.let { t -> data.lists.firstOrNull { it.checklist.id == t.checklistId }?.checklist }
                 DeskScreenState.Content(
                     todayEpochDay = view.todayEpochDay,
                     headline = view.headline,
@@ -344,9 +346,8 @@ class DeskViewModel(
                     editMode = ui.editMode,
                     itemSheet = sheetUi.first,
                     itemSheetUi = sheetUi.second,
-                    itemSheetCanOpenList = sheetUi.first?.let { t ->
-                        data.lists.firstOrNull { it.checklist.id == t.checklistId }?.checklist?.isInbox == false
-                    } == true,
+                    itemSheetCanOpenList = sheetList?.isInbox == false,
+                    itemSheetProject = sheetList?.let { ItemSheetProject(it.id, it.name, it.isInbox, it.colorIndex, it.emoji) },
                     snackbar = ui.snackbar,
                     listPicker = ui.listPicker,
                     pinOffer = ui.pinOffer && ui.editMode == null,
@@ -439,6 +440,7 @@ class DeskViewModel(
 
             is DeskIntent.OpenChecklist -> emit(DeskSideEffect.OpenChecklist(intent.checklistId, intent.fillId))
             DeskIntent.OpenItemSheetList -> openItemSheetList()
+            is DeskIntent.ItemSheetAlarm -> sheet.setAlarmEnabled(intent.enabled)
             is DeskIntent.StartNewRound -> startNewRound(intent.checklistId)
             is DeskIntent.AddItemToChecklist -> addItemToChecklist(intent.checklistId, intent.fillId)
             is DeskIntent.OpenExample -> materialize(intent.tileId, ExampleTouch.Open)
@@ -1466,6 +1468,7 @@ internal fun DeskItemSurface.wire(): String = when (this) {
     DeskItemSurface.Checklist -> AnalyticsEvents.Desk.SURFACE_DESK_CHECKLIST
     DeskItemSurface.Reminder -> AnalyticsEvents.Desk.SURFACE_DESK_REMINDER
     DeskItemSurface.Week -> AnalyticsEvents.Desk.SURFACE_DESK_WEEK
+    DeskItemSurface.Sheet -> "desk_item_sheet"
 }
 
 internal fun DeskCaptureKind.wire(): String = when (this) {

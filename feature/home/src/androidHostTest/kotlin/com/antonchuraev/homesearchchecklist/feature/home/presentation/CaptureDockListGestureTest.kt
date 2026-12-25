@@ -324,8 +324,10 @@ class CaptureDockListGestureTest {
                 )
             }
         }
-        // v2 Standard's list ends with the "Ask Gisti about this list" row, then SpacingLg.
-        assertListEndsAboveDock(DetailContentTag, lastElement = "Ask Gisti about this list", gapDp = 16f)
+        // v2 Standard's list ends with its last task ("Ask Gisti" lives in the bottom plate), then SpacingLg.
+        assertListEndsAboveDock(DetailContentTag, lastElement = "Row 30", gapDp = 16f) {
+            centredRowBottom("Row 30", previous = "Row 29")
+        }
     }
 
     @Test

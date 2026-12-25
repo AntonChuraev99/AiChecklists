@@ -72,7 +72,15 @@ sealed interface AnalysisJobTarget {
      * `onAiChecklistCreated` vs `onUserChecklistCreated` at delivery time.
      */
     @Serializable
-    data class NewChecklist(val fromActivationHero: Boolean) : AnalysisJobTarget
+    data class NewChecklist(
+        val fromActivationHero: Boolean,
+        /**
+         * True = nothing is written by the job: the list waits in [AnalysisJobOutcome.ListReady] until
+         * the user picks what to keep and where it goes. The default keeps jobs stored by older builds
+         * decodable and creating their checklist directly.
+         */
+        val review: Boolean = false,
+    ) : AnalysisJobTarget
 
     /**
      * `analyze_and_fill_checklist` → nothing is written by the job; the result waits in
@@ -143,6 +151,20 @@ sealed interface AnalysisJobOutcome {
         val suggestedItems: List<ChecklistItem>,
         val fillItems: List<ChecklistFillItem>,
         val summary: String?,
+    ) : AnalysisJobOutcome
+
+    /**
+     * A new list the user has not saved yet ([AnalysisJobTarget.NewChecklist.review]). It is paid for,
+     * so the job is acknowledged only after the list was saved or thrown away on purpose.
+     */
+    @Serializable
+    data class ListReady(
+        val suggestedItems: List<ChecklistItem>,
+        val suggestedName: String,
+        val summary: String?,
+        val hasFolders: Boolean,
+        /** False when [suggestedName] is our own default: it says nothing about where the list belongs. */
+        val isNameFromAi: Boolean = true,
     ) : AnalysisJobOutcome
 }
 

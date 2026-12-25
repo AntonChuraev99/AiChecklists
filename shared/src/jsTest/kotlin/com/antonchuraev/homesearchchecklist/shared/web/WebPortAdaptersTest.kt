@@ -161,6 +161,21 @@ class WebPortAdaptersTest {
         assertEquals(1_766_000_000_000L, restored.completedAt)
     }
 
+    /** The web has no UI for a project's look, and its full-document write must still carry it, "taken off" included. */
+    @Test
+    fun theProjectsLookSurvivesTheUploadAndTheDownload() {
+        for ((colorIndex, emoji) in listOf(4 to "\uD83C\uDFE0", -1 to "", null to null)) {
+            val checklist = ChecklistSyncData(cloudId = "c1", name = "Trip", itemsJson = "[]", colorIndex = colorIndex, emoji = emoji)
+
+            val uploaded = Json.parseToJsonElement(encodeBatch("users/u/checklists", listOf(checklist)))
+                .jsonArray.single().jsonObject["data"]!!.jsonObject
+
+            assertEquals(colorIndex != null, "colorIndex" in uploaded)
+            assertEquals(emoji != null, "emoji" in uploaded)
+            assertEquals(checklist, Json.decodeFromString<ChecklistSyncData>(uploaded.toString()))
+        }
+    }
+
     // ── Analytics ───────────────────────────────────────────────────────────────────────────
 
     @Test

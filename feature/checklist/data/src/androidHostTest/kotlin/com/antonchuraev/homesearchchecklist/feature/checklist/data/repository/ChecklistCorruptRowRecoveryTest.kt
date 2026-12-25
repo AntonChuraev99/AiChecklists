@@ -48,7 +48,7 @@ class ChecklistCorruptRowRecoveryTest {
 
     private companion object {
         /**
-         * Identity hash of the CURRENT schema version (schemas/.../20.json → database.identityHash).
+         * Identity hash of the CURRENT schema version (schemas/.../21.json → database.identityHash).
          *
          * Must match so Room trusts the existing (drifted) table instead of migrating or recreating
          * it — which is the whole point of this test: it exercises the READ path over a table whose
@@ -58,10 +58,10 @@ class ChecklistCorruptRowRecoveryTest {
          * test would fail on Room's schema check before ever reaching the recovery code.
          *
          * So this constant and the `PRAGMA user_version` below must be bumped together with every
-         * schema version. Last bump: 19 → 20 (`desk_tile` + `desk_state`).
+         * schema version. Last bump: 20 → 21 (`colorIndex` + `emoji`).
          */
-        const val CURRENT_SCHEMA_IDENTITY_HASH = "16214fa27bea9b7daf577f53a167d3d2"
-        const val CURRENT_SCHEMA_VERSION = 20
+        const val CURRENT_SCHEMA_IDENTITY_HASH = "be3228549e7cb2a0787e4431b7815fbb"
+        const val CURRENT_SCHEMA_VERSION = 21
     }
 
     private val dbFiles = mutableListOf<File>()
@@ -104,7 +104,7 @@ class ChecklistCorruptRowRecoveryTest {
                     "`syncStatus` INTEGER NOT NULL, `isDeleted` INTEGER NOT NULL, " +
                     // Present so the table matches the current entity everywhere EXCEPT the one
                     // deliberate drift (nullable name/items) this test is about.
-                    "`isInbox` INTEGER NOT NULL)"
+                    "`isInbox` INTEGER NOT NULL, `colorIndex` INTEGER, `emoji` TEXT)"
             )
 
             // Room identity bookkeeping — makes the production open path trust this file as version 18.

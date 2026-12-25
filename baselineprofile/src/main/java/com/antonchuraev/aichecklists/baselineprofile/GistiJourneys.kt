@@ -34,7 +34,7 @@ private const val TAB_INBOX = "Inbox"
 private const val TAB_CALENDAR = "Calendar"
 private const val TAB_PROJECTS = "Projects"
 private const val TAB_OVERVIEW = "Overview"
-private const val ASK_PILL = "Ask Gisti or add a task"
+private const val ASK_PILL = "Ask or add a task"
 
 /** Empty-Inbox primary button: opens the capture dock with the keyboard. NOT a task row. */
 private const val ADD_TASK = "Add task"

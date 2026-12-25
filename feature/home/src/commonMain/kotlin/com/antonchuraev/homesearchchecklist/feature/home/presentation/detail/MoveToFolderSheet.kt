@@ -61,6 +61,7 @@ internal fun MoveToFolderSheet(
     AdaptiveSheetOrDialog(
         onDismiss = onDismiss,
         title = { Text(stringResource(Res.string.move_to_folder_title)) },
+        scrollable = false,
     ) {
         Column(
             modifier = Modifier

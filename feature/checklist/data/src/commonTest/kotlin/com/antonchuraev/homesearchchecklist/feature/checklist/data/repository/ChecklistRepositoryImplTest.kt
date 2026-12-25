@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -604,6 +605,88 @@ class ChecklistRepositoryImplTest {
         )
     }
 
+    // ─── Tests: project colour, emoji, repeat rule and done tasks on the reminder entries ──
+
+    @Test
+    fun observeRemindersInRange_carriesTheProjectLookAndTheRepeatRule_onBothKinds() = runTest {
+        val rule = ReminderRepeatRule(type = RepeatType.DAILY)
+        checklistDao.checklists.add(
+            Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow()
+                .copy(colorIndex = 3, emoji = "🧳", repeatRule = rule, repeatTimeOfDayMinutes = 540, repeatNextAt = TONIGHT),
+        )
+        checklistDao.checklists.add(
+            Checklist(id = 2L, name = "Home", items = emptyList()).toEntityRow()
+                .copy(colorIndex = -1, emoji = "", reminderAt = TONIGHT),
+        )
+        val daily = ChecklistFillItem(text = "Water", checked = false).withRepeatRule(rule, 600, TONIGHT)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(daily)))
+
+        val byList = newRepo().observeRemindersInRange(DAY_START, DAY_END).first().groupBy { it.checklistId }
+
+        val trip = byList.getValue(1L)
+        assertEquals(setOf(3 to "🧳"), trip.map { it.colorIndex to it.emoji }.toSet())
+        assertEquals(setOf<Pair<ReminderRepeatRule?, Int?>>(rule to 540, rule to 600), trip.map { it.repeatRule to it.repeatTimeOfDayMinutes }.toSet())
+        val home = byList.getValue(2L).single()
+        assertEquals(null to null, home.colorIndex to home.emoji, "taken off reads as not chosen")
+        assertEquals(null, home.repeatRule)
+    }
+
+    @Test
+    fun observeRemindersInRangeWithDone_addsDoneTasks_aRepeatingOneOnlyOnTheDayItWasTicked() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Home", items = emptyList()).toEntityRow())
+        val open = ChecklistFillItem(text = "Open", checked = false).withReminderAt(TONIGHT)
+        val done = ChecklistFillItem(text = "Done", checked = true).withReminderAt(TONIGHT)
+        val doneDaily = ChecklistFillItem(text = "Daily", checked = true)
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.DAILY), 18 * 60, TONIGHT)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(open, done, doneDaily)))
+        val weekEnd = DAY_END + 6 * 86_400_000L
+
+        fun List<TodayReminderInfo>.rows() = filterIsInstance<TodayReminderInfo.ItemLevel>().map { it.itemText to it.isDone }
+
+        assertEquals(listOf("Open" to false), newRepo().observeRemindersInRange(DAY_START, weekEnd).first().rows())
+        assertEquals(
+            listOf("Open" to false, "Done" to true, "Daily" to true),
+            newRepo().observeRemindersInRangeWithDone(DAY_START, weekEnd).first().rows(),
+        )
+    }
+
+    // ─── Tests: updateChecklistAppearance ────────────────────────────────────
+
+    @Test
+    fun updateChecklistAppearance_normalizesTheEmoji_andRejectsANegativeColor() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow())
+        val repo = newRepo()
+
+        repo.updateChecklistAppearance(1L, colorIndex = 0, emoji = " 🧳🏠 ")
+        repo.updateChecklistAppearance(1L, colorIndex = null, emoji = "  ")
+        assertFailsWith<IllegalArgumentException> { repo.updateChecklistAppearance(1L, colorIndex = -1, emoji = null) }
+
+        assertEquals(
+            listOf<Triple<Long, Int?, String?>>(Triple(1L, 0, "🧳"), Triple(1L, null, null)),
+            checklistDao.appearanceWrites,
+        )
+    }
+
+    /** A screen saves the copy it opened with; a choice made since, or a removal, must survive it. */
+    @Test
+    fun savingAnOlderCopyOfTheList_keepsTheStoredColorAndEmoji() = runTest {
+        val older = Checklist(id = 1L, name = "Trip", items = emptyList(), colorIndex = 1, emoji = "🏠")
+        val fill = ChecklistFill(id = 10L, checklistId = 1L, name = "", items = emptyList(), isDefault = true)
+        val saves: List<suspend ChecklistRepositoryImpl.() -> Unit> = listOf(
+            { updateChecklist(older) },
+            { updateChecklistTemplate(older) },
+            { reorderItems(fill, older) },
+        )
+        for (save in saves) {
+            for (stored in listOf(3 to "🧳", -1 to "", null to null)) {
+                checklistDao.checklists.clear()
+                checklistDao.checklists.add(older.toEntityRow().copy(colorIndex = stored.first, emoji = stored.second))
+                newRepo().save()
+                assertEquals(stored, checklistDao.checklists.single().let { it.colorIndex to it.emoji })
+            }
+        }
+    }
+
     // ─── Checklist-level reminder edits must reach the cloud ─────────────────
 
     /**
@@ -771,6 +854,7 @@ class ChecklistRepositoryImplTest {
      */
     private class FakeChecklistDao : ChecklistDao {
         val checklists = mutableListOf<ChecklistEntity>()
+        val appearanceWrites = mutableListOf<Triple<Long, Int?, String?>>()
 
         /**
          * Stand-in for Room's InvalidationTracker: every write to the table bumps the counter and the
@@ -822,6 +906,11 @@ class ChecklistRepositoryImplTest {
         override suspend fun setSeparateCompleted(id: Long, value: Boolean) {}
         override suspend fun setAutoDeleteCompleted(id: Long, value: Boolean) {}
         override suspend fun setFoldersEnabled(id: Long, value: Boolean) {}
+        // The SQL itself runs in ChecklistAppearanceDaoTest (host SQLite).
+        override suspend fun updateAppearance(id: Long, colorIndex: Int?, emoji: String?, updatedAt: Long): Int {
+            appearanceWrites += Triple(id, colorIndex, emoji)
+            return checklists.count { it.id == id }
+        }
         override suspend fun updatePosition(id: Long, position: Int) {}
         override suspend fun incrementAllPositions() {}
         override suspend fun getAllOrderedByPosition(): List<ChecklistEntity> = emptyList()

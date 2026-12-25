@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_help_action
 import aichecklists.core.designsystem.generated.resources.chat_pricing_caption
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -31,7 +31,7 @@ import org.jetbrains.compose.resources.stringResource
  * - **Inner padding**: top 10, right 8, bottom 10, left 16 (asymmetric — leading
  *   text gets more breathing room than the trailing icon button)
  * - **Background**: `surfaceContainerLow`, 12dp corner radius (rounded rectangle)
- * - **Leading sparkle icon**: 16dp, tinted `primary` — signals AI-related info
+ * - **Leading cloud**: 20dp — the credits' mark, as in the header
  * - **Caption**: `bodySmall` (12sp / 16 line / 0.4 letterSpacing), `onSurfaceVariant`,
  *   takes `weight(1f)` so the help icon stays right-aligned
  * - **Trailing help icon**: 20dp icon inside 32dp IconButton (hit zone), `onSurfaceVariant`
@@ -63,12 +63,7 @@ fun ChatPricingRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = Icons.Outlined.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
+            GistiCloud(width = 20.dp)
             Text(
                 text = stringResource(Res.string.chat_pricing_caption),
                 style = MaterialTheme.typography.bodySmall,

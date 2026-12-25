@@ -1,8 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,10 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Stop
@@ -39,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -68,6 +65,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSec
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.InputDataType
@@ -538,24 +537,21 @@ private fun FileInputSection(
             else -> selectText
         }
 
-        AppButtonSecondary(
+        StartActionRow(
+            icon = when (type) {
+                InputDataType.PHOTO -> Icons.Outlined.Image
+                InputDataType.PDF -> Icons.Outlined.PictureAsPdf
+                else -> Icons.Outlined.Description
+            },
             text = buttonText,
             onClick = { filePickerLauncher.launch() },
-            modifier = Modifier.fillMaxWidth()
+            position = GroupPosition.Single,
+            supporting = selectedFilePath?.let { "$selectedText ${selectedFileName ?: it.substringAfterLast("/")}" },
         )
-
-        selectedFilePath?.let {
-            AppCard {
-                Text(
-                    text = "$selectedText ${selectedFileName ?: it.substringAfterLast("/")}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
     }
 }
 
+@OptIn(ExperimentalTime::class)
 @Composable
 private fun VoiceInputSection(
     isRecording: Boolean,
@@ -712,70 +708,35 @@ private fun VoiceInputSection(
                 }
             }
         } else {
-            // Recording button
-            Box(
-                modifier = Modifier
-                    .size(120.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isRecording) {
-                            MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                        }
-                    )
-                    .border(
-                        width = 3.dp,
-                        color = if (isRecording) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.material3.IconButton(
-                    onClick = {
-                        if (isRecording) {
-                            audioRecorderLauncher.stop()
-                            onStopRecording()
-                        } else {
-                            onStartRecording()
-                            audioRecorderLauncher.start()
-                        }
-                    },
-                    modifier = Modifier.size(80.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isRecording) Icons.Outlined.Stop else Icons.Outlined.Mic,
-                        contentDescription = if (isRecording) {
-                            stringResource(Res.string.analyze_voice_stop)
-                        } else {
-                            stringResource(Res.string.analyze_voice_tap_to_record)
-                        },
-                        modifier = Modifier.size(48.dp),
-                        tint = if (isRecording) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
+            // The time counts what the recorder really captures: it stands still under the permission dialog.
+            var elapsedMs by remember { mutableStateOf(0L) }
+            LaunchedEffect(isRecording) {
+                elapsedMs = 0L
+                var startedAt: Long? = null
+                while (isRecording) {
+                    if (audioRecorderLauncher.isRecording()) {
+                        val now = Clock.System.now().toEpochMilliseconds()
+                        elapsedMs = now - (startedAt ?: now.also { startedAt = it })
+                    }
+                    delay(200)
                 }
             }
-
-            Text(
-                text = if (isRecording) {
-                    stringResource(Res.string.analyze_voice_recording)
-                } else {
-                    stringResource(Res.string.analyze_voice_tap_to_record)
+            VoiceRecordingCard(
+                isRecording = isRecording,
+                elapsedMs = elapsedMs,
+                level = audioRecorderLauncher.level,
+                onStart = {
+                    onStartRecording()
+                    audioRecorderLauncher.start()
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isRecording) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                onDone = {
+                    audioRecorderLauncher.stop()
+                    onStopRecording()
+                },
+                onCancel = {
+                    audioRecorderLauncher.cancel()
+                    onStopRecording()
+                },
             )
         }
     }
@@ -858,13 +819,6 @@ internal fun VoicePermissionBlockedCard(
     }
 }
 
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
-}
-
 /**
  * "This action costs N credits • M credits". [balance] is already net of the credits running jobs
  * hold. Unknown cost ([aiActionCost] null): only "M credits" — never a made-up number. The balance
@@ -883,13 +837,6 @@ private fun CostInfoRow(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Outlined.AutoAwesome,
-            contentDescription = null,
-            modifier = Modifier.size(AppDimens.IconSizeSm),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.size(AppDimens.SpacingXs))
         // ONE text, so a narrow screen at a large font wraps it as a sentence. Three Texts in a Row
         // squeezed the balance into a one-letter-wide column at 320dp × 1.5 (RU).
         val costPart = aiActionCost?.let { stringResource(Res.string.analyze_cost_info, it) }

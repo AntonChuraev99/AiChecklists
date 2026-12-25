@@ -4,7 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -196,6 +201,11 @@ private const val DockHeightSettleFrames: Int = 2
  * @param chips prompt-chip row hosted inside the dock's morph.
  * @param onExpandedChanged reported when the dock settles to / away from Expanded — the host seeds the
  *   chat context and fires the open analytics off it, exactly as MainScreen does in the control arm.
+ * @param pageContent the full-height chat (design refresh 2026-12-24 §3) — what the app uses. Non-null
+ *   replaces the half-height dock and its full overlay with ONE surface that travels between the
+ *   bottom edge and the whole area, so there is no halfway stop in either direction. The state
+ *   machine is the same one: `Peek` is then "below the screen", `Expanded` is "covers it". The content
+ *   calls `onClose` from its chevron and puts `headerDrag` on its header (swipe down to close).
  */
 @Composable
 fun V2ChatDockOverlay(
@@ -208,12 +218,13 @@ fun V2ChatDockOverlay(
         @Composable () -> Unit,
         ChatDockItemCreateOverride?,
         () -> Unit,
-    ) -> Unit,
-    chatFullContent: @Composable (DockFullExpandState, Int) -> Unit,
-    peekPlaceholder: String,
-    chips: @Composable () -> Unit,
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    chatFullContent: @Composable (DockFullExpandState, Int) -> Unit = { _, _ -> },
+    peekPlaceholder: String = "",
+    chips: @Composable () -> Unit = {},
     onExpandedChanged: (Boolean) -> Unit = {},
     onClosingChanged: (Boolean) -> Unit = {},
+    pageContent: (@Composable (onClose: () -> Unit, headerDrag: Modifier) -> Unit)? = null,
 ) {
     if (!visible) return
 
@@ -451,6 +462,15 @@ fun V2ChatDockOverlay(
     // so the gesture bar continues the sheet. See AppSurface.chatSheet.
     val dockColor = AppSurface.chatSheet()
 
+    if (pageContent != null) {
+        ChatPageSurface(
+            state = dockState,
+            scrimAlpha = { emergence.value * V2ChatMotion.ScrimAlpha },
+            content = { headerDrag -> pageContent({ closing = true }, headerDrag) },
+        )
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         // Tap-to-dismiss scrim. No ripple: the feedback is the dock sliding away, and an indication
         // ring on a full-screen surface reads as a glitch.
@@ -549,3 +569,57 @@ fun V2ChatDockOverlay(
     // Sibling of the anchor Box so it covers the top bar too (it applies its own statusBarsPadding).
     chatFullContent(fullState, dockHeightPx)
 }
+
+/**
+ * The page plane of [V2ChatDockOverlay]: an opaque surface over the whole area, moved by the drag
+ * state's offset. The offset is read in the layer block only, so neither the entrance nor a drag
+ * recomposes or re-measures the conversation.
+ */
+@Composable
+private fun ChatPageSurface(
+    state: AnchoredDraggableState<DockAnchor>,
+    scrimAlpha: () -> Float,
+    content: @Composable (headerDrag: Modifier) -> Unit,
+) {
+    val scrimColor = MaterialTheme.colorScheme.scrim
+    val headerDrag = Modifier.anchoredDraggable(
+        state = state,
+        orientation = Orientation.Vertical,
+        flingBehavior = AnchoredDraggableDefaults.flingBehavior(
+            state = state,
+            positionalThreshold = { distance -> distance * PageCloseFraction },
+            // No bounce: the page would lift off the bottom edge.
+            animationSpec = tween(V2ChatMotion.OpenMs, easing = V2ChatMotion.EnterEasing),
+        ),
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind { drawRect(color = scrimColor, alpha = scrimAlpha()) },
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { size ->
+                    state.updateAnchors(
+                        DraggableAnchors {
+                            DockAnchor.Expanded at 0f
+                            DockAnchor.Peek at size.height.toFloat()
+                        },
+                        // A resize repositions the page, it never decides to open or close it.
+                        newTarget = state.targetValue,
+                    )
+                }
+                .graphicsLayer {
+                    val offset = state.offset
+                    translationY = if (offset.isNaN()) size.height else offset
+                },
+        ) {
+            content(headerDrag)
+        }
+    }
+}
+
+/** Share of the height the header must be pulled down before letting go closes the page. */
+private const val PageCloseFraction: Float = 0.25f

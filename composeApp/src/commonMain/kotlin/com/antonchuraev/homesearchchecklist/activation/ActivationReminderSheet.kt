@@ -103,7 +103,7 @@ fun ActivationReminderSheet(
     onSkip: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
+    AdaptiveSheetOrDialog(onDismiss = onDismiss, scrollable = false) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

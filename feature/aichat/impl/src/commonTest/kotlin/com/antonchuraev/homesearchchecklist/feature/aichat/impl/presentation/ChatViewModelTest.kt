@@ -2027,6 +2027,51 @@ class ChatViewModelTest {
         assertFalse(vm.screenState.value.isProcessing)
     }
 
+    // ─── Start-screen rows: a reasoning prefill sent as is skips the classifier ──────────────
+
+    @Test
+    fun reasoningPrefill_sentUnchanged_goesStraightToAgent() = runTest {
+        val repo = FakeAiChatRepository(
+            agentStepResults = listOf(AgentStepResult.Final(content = "Here is a plan.", creditsRemaining = 97)),
+        )
+        val vm = makeVm(repo = repo)
+        testScheduler.advanceUntilIdle()
+
+        vm.sendIntent(ChatScreenIntent.OnPrefillInput("Find what can wait", forceAgent = true))
+        testScheduler.advanceUntilIdle()
+        assertEquals("Find what can wait", vm.screenState.value.inputText)
+        assertEquals(0, repo.agentStepCallCount, "a prefill never sends by itself")
+
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, repo.classifyCallCount)
+        assertEquals(1, repo.agentStepCallCount)
+    }
+
+    @Test
+    fun reasoningPrefill_editedBeforeSend_isAnOrdinaryMessage() = runTest {
+        val repo = FakeAiChatRepository()
+        val vm = makeVm(repo = repo)
+        testScheduler.advanceUntilIdle()
+
+        vm.sendIntent(ChatScreenIntent.OnPrefillInput("Find what can wait", forceAgent = true))
+        vm.sendIntent(ChatScreenIntent.OnInputChange("Add milk"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, repo.classifyCallCount)
+    }
+
+    @Test
+    fun chatOpened_countsUndatedTasksForTheStartScreen() = runTest {
+        val vm = makeVm(checklistRepo = inboxCheckistRepo())
+        testScheduler.advanceUntilIdle()
+        assertNull(vm.screenState.value.start, "no numbers before the chat is opened")
+
+        vm.sendIntent(ChatScreenIntent.OnChatOpened("dock"))
+        testScheduler.advanceUntilIdle()
+        assertEquals(ChatStartSummary(leftToday = 0, undated = 1), vm.screenState.value.start)
+    }
+
     @Test
     fun prefillAndSend_whileAgentPlanAwaitsDecision_replacesPlanWithNewTurn() = runTest {
         val repo = planThenAnswerRepo()

@@ -132,7 +132,6 @@ class DeskAiEntryInShellTest(private val lang: String, private val fontScale: Fl
                 onOpenSettings = {},
                 onOpenUpdates = {},
                 onOpenChatVoice = {},
-                onOpenChatAttach = {},
                 onStartVoiceCall = {},
             ) {
                 Box(Modifier.fillMaxSize().background(AppSurface.ground()).testTag(DESK)) {

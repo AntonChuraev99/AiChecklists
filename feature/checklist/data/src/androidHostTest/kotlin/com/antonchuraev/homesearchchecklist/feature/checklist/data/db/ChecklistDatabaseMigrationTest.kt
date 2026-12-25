@@ -18,11 +18,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * MIGRATION_19_20 from the EXPORTED version-19 schema (FEATURE_SPEC §5.1 / §13 "Room").
+ * MIGRATION_19_20 (FEATURE_SPEC §5.1 / §13 "Room") and MIGRATION_20_21 from the EXPORTED schema of the
+ * version they start at.
  *
- * The file DB is built from `schemas/.../19.json` exactly as Room would have created it (every table,
- * index and Room's identity row at `user_version = 19`), holding one checklist + fill. Opening it with
- * the production builder runs the migration and then Room's own schema VALIDATION against version 20 —
+ * The file DB is built from `schemas/.../<version>.json` exactly as Room would have created it (every table,
+ * index and Room's identity row at that `user_version`), holding one checklist + fill. Opening it with
+ * the production builder runs the migration and then Room's own schema VALIDATION against the current version —
  * a migration DDL that drifts from the generated one fails the open here instead of silently dropping
  * tables in production (`fallbackToDestructiveMigration(dropAllTables = false)`).
  */
@@ -43,7 +44,7 @@ class ChecklistDatabaseMigrationTest {
     @Test
     fun migrate19To20_keepsData_andCreatesDeskTables() = runTest {
         val path = File.createTempFile("checklist_migration_", ".db").apply { delete() }.also { dbFiles += it }.absolutePath
-        seedVersion19(path)
+        seedDatabase(path, version = 19)
 
         val db = ChecklistDatabase.getRoomDatabase(
             Room.databaseBuilder<ChecklistDatabase>(name = path, factory = { ChecklistDatabaseConstructor.initialize() })
@@ -71,6 +72,41 @@ class ChecklistDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate20To21_keepsData_andAddsTheProjectColorAndEmoji() = runTest {
+        val path = File.createTempFile("checklist_migration_", ".db").apply { delete() }.also { dbFiles += it }.absolutePath
+        seedDatabase(path, version = 20)
+
+        val db = ChecklistDatabase.getRoomDatabase(
+            Room.databaseBuilder<ChecklistDatabase>(name = path, factory = { ChecklistDatabaseConstructor.initialize() })
+                .setDriver(BundledSQLiteDriver()),
+        )
+        try {
+            val dao = db.checklistDao()
+            val migrated = dao.getAllActive().single()
+            assertEquals("Groceries", migrated.name)
+            assertEquals(null to null, migrated.colorIndex to migrated.emoji)
+            assertEquals(1, db.checklistFillDao().getAllDefaultFills().size)
+
+            assertEquals(1, dao.updateAppearance(1L, colorIndex = 2, emoji = "🛒", updatedAt = 7L))
+            assertEquals(2 to "🛒", dao.getById(1L)!!.let { it.colorIndex to it.emoji })
+        } finally {
+            db.close()
+        }
+    }
+
+    /** The migrated columns equal the generated ones, so Room's validation has nothing to reject. */
+    @Test
+    fun migration20To21_addsExactlyTheExportedColumns() {
+        fun columns(version: Int) = schema(version)["database"]!!.jsonObject["entities"]!!.jsonArray
+            .map { it.jsonObject }.single { it.string("tableName") == "checklists" }["fields"]!!.jsonArray
+            .map { it.jsonObject }.associate { it.string("columnName") to (it.string("affinity") to it["notNull"]?.jsonPrimitive?.content) }
+        val added = columns(21) - columns(20).keys
+        assertEquals(setOf("colorIndex", "emoji"), added.keys)
+        assertEquals("INTEGER" to "TEXT", added.getValue("colorIndex").first to added.getValue("emoji").first)
+        assertEquals(columns(20), columns(21) - added.keys)
+    }
+
+    @Test
     fun migrationDdl_isTheGeneratedDdl() {
         // Belt and braces next to Room's validation: the hand-written DDL equals schemas/20.json.
         val entities = schema(20)["database"]!!.jsonObject["entities"]!!.jsonArray.map { it.jsonObject }
@@ -82,8 +118,8 @@ class ChecklistDatabaseMigrationTest {
         assertEquals(index.string("createSql").replace("\${TABLE_NAME}", "desk_tile"), DESK_TILE_KEY_INDEX_SQL)
     }
 
-    private fun seedVersion19(path: String) {
-        val database = schema(19)["database"]!!.jsonObject
+    private fun seedDatabase(path: String, version: Int) {
+        val database = schema(version)["database"]!!.jsonObject
         val connection = BundledSQLiteDriver().open(path)
         try {
             database["entities"]!!.jsonArray.map { it.jsonObject }.forEach { entity ->
@@ -94,7 +130,7 @@ class ChecklistDatabaseMigrationTest {
                 }
             }
             database["setupQueries"]!!.jsonArray.forEach { connection.execSQL(it.jsonPrimitive.content) }
-            connection.execSQL("PRAGMA user_version = 19")
+            connection.execSQL("PRAGMA user_version = $version")
             connection.execSQL(
                 "INSERT INTO checklists (id, name, items, repeatOccurrenceCount, reminderFullScreen, " +
                     "separateCompleted, position, autoDeleteCompleted, viewMode, foldersEnabled, updatedAt, " +

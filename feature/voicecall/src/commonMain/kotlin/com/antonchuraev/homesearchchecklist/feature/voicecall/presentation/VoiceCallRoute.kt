@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.antonchuraev.homesearchchecklist.feature.voicecall.platform.LightSystemBarIcons
 import com.antonchuraev.homesearchchecklist.feature.voicecall.platform.VoiceCallPlatform
 import com.antonchuraev.homesearchchecklist.feature.voicecall.platform.rememberVoiceCallPlatform
 import org.jetbrains.compose.resources.stringResource
@@ -69,6 +70,7 @@ fun VoiceCallRoute(
     }
 
     if (uiState == VoiceCallUiState.Closed) return
+    LightSystemBarIcons()
 
     // A rotation keeps the call; a real trip to the background pauses it. ON_START also re-probes the
     // permission (the user may have turned it on in the app settings).

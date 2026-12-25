@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEngine
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.core.module.dsl.viewModel
@@ -18,7 +19,8 @@ import kotlin.time.Instant
  * `voiceModule`, Android only — on web and iOS the entry is hidden and nothing resolves the factory),
  * `VoiceTurnGateway` and `VoiceSessionGateway` (`:feature:aichat:data` `aiChatDataModule`, both a
  * `factory`: one conversation and one session transport per call),
- * [VoiceCallLanguage] (composeApp: the app language).
+ * [VoiceCallLanguage] (composeApp: the app language), [VoiceCallSpeedStore] (composeApp, optional:
+ * without it every call starts at the normal speed).
  */
 val voiceCallFeatureModule = module {
     viewModel {
@@ -36,6 +38,8 @@ val voiceCallFeatureModule = module {
             logger = get(),
             languageTag = { language.tag() },
             formatLocalTime = ::formatLocalClock,
+            toolDispatcher = get(),
+            speed = getOrNull<VoiceCallSpeedStore>(),
         )
     }
 }
@@ -44,6 +48,9 @@ val voiceCallFeatureModule = module {
 fun interface VoiceCallLanguage {
     fun tag(): String
 }
+
+/** Where the speech speed is kept between calls; bound by the app. */
+class VoiceCallSpeedStore(val slower: Flow<Boolean>, val save: suspend (Boolean) -> Unit)
 
 /** `HH:mm` of [epochMs] in the device time zone (ASCII digits, as the timer). */
 internal fun formatLocalClock(epochMs: Long): String {

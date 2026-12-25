@@ -1,7 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.antonchuraev.homesearchchecklist.core.common.api.Intent
 import com.antonchuraev.homesearchchecklist.core.common.api.State
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSource
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 
@@ -61,8 +64,40 @@ data class AnalyzeResultPreviewScreenState(
      * result. Used for the indented read-only preview and for creating the checklist when
      * [useFolders] is true. Empty for a flat (legacy) AI response.
      */
-    val structuredItems: List<ChecklistItem> = emptyList()
+    val structuredItems: List<ChecklistItem> = emptyList(),
+    /** Set while a new, not yet saved list is looked through; null in fill mode. */
+    val reviewSource: ReviewSource? = null,
+    /** The analysed photo; null for other sources and while it loads. */
+    val photo: ImageBitmap? = null,
+    /** Every project the list can be added to (never the system Inbox). */
+    val projects: List<Checklist> = emptyList(),
+    /** Where the items go; null = a new list named [checklistName]. */
+    val targetProject: Checklist? = null,
+    /** `matchKey`s of what is still to do in [targetProject]. */
+    val targetOpenKeys: Set<String> = emptySet(),
+    /** Remote Config `max_checklist_items`. */
+    val maxItems: Int = Int.MAX_VALUE,
+    /** The user's taps, aligned with [editableItems]; null = not touched. */
+    val choices: List<Boolean?> = emptyList(),
+    val isProjectPickerOpen: Boolean = false,
+    /** "Save this list first?" on the way out of a review. */
+    val isLeaveDialogOpen: Boolean = false,
 ) : State {
+    val isReview: Boolean get() = reviewSource != null
+
+    /** [editableItems] as the review shows them. */
+    val rows: List<ReviewRow> = reviewRows(editableItems, choices, targetOpenKeys)
+
+    /** Folders are kept only by a new list; a project gets the plain items. */
+    val showsFolders: Boolean get() = useFolders && targetProject == null
+
+    /** How many items the main button saves. */
+    val selectedCount: Int
+        get() = if (showsFolders) structuredItems.count { !it.isFolder } else rows.count { it.included }
+
+    val roomLeft: Int get() = roomFor(targetProject, maxItems)
+    val isOverLimit: Boolean get() = isReview && selectedCount > roomLeft
+
     /**
      * True when the soft cap actually held something back, so the UI shows the recommendation
      * line + the "show N more" section. Only meaningful on the flat path.
@@ -90,4 +125,22 @@ sealed interface AnalyzeResultPreviewScreenIntent : Intent {
 
     /** Add every held-back overflow item into the included set (include all). */
     data object OnAddAllOverflowItems : AnalyzeResultPreviewScreenIntent
+
+    /** Leave a reviewed row out, or take it back. */
+    data class OnToggleItem(val index: Int) : AnalyzeResultPreviewScreenIntent
+
+    data object OnOpenProjectPicker : AnalyzeResultPreviewScreenIntent
+    data object OnDismissProjectPicker : AnalyzeResultPreviewScreenIntent
+
+    /** Null = "make a new list". */
+    data class OnProjectSelected(val checklistId: Long?) : AnalyzeResultPreviewScreenIntent
+
+    /** "Save this list first?": stay on the screen. */
+    data object OnDismissLeaveDialog : AnalyzeResultPreviewScreenIntent
+
+    /** "Save this list first?": save as a new list. */
+    data object OnSaveBeforeLeave : AnalyzeResultPreviewScreenIntent
+
+    /** "Save this list first?": throw the list away. */
+    data object OnLeaveWithoutSaving : AnalyzeResultPreviewScreenIntent
 }

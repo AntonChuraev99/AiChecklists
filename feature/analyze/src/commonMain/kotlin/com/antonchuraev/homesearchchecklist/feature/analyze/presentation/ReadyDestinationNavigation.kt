@@ -15,8 +15,8 @@ fun AppNavigator.navigateToReadyDestination(destination: ReadyDestination) {
     when (destination) {
         // Plain push, never clearBackStack: the user is somewhere else in the app.
         is ReadyDestination.ChecklistDetail -> navigateToChecklistDetail(destination.checklistId)
-        // onOpen already rebuilt AnalyzeResultHolder from the persisted FillReady outcome.
-        ReadyDestination.FillPreview -> navigateToAnalyzeResultPreview()
+        // onOpen already rebuilt AnalyzeResultHolder from the persisted outcome.
+        ReadyDestination.FillPreview, ReadyDestination.ListReview -> navigateToAnalyzeResultPreview()
         // Back to Analyze ATTACHED to the failed job (AnalysisJobHandoff): reason, buttons and the
         // captured input are restored by the screen; "Try again" reuses the captured payload.
         is ReadyDestination.AnalyzeRetry -> {

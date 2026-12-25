@@ -13,6 +13,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistF
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistItemConverters
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ReminderConverters
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.colorIndexOrNull
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.emojiOrNull
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toChecklistSafe
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toEntity
@@ -27,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRoundReset
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.expandInRange
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.normalizeProjectEmoji
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.flow.Flow
@@ -199,10 +202,7 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun updateChecklist(checklist: Checklist) {
-        checklistDao.update(checklist.toEntity().copy(
-            updatedAt = currentTimeMillis(),
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        ))
+        transactionRunner.withTransaction { writeChecklistRow(checklist, currentTimeMillis()) }
 
         // Sync default fill items with updated checklist items.
         // Reconcile by the stable templateItemId link, falling back to text for legacy fill
@@ -236,10 +236,25 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun updateChecklistTemplate(checklist: Checklist) {
-        checklistDao.update(checklist.toEntity().copy(
-            updatedAt = currentTimeMillis(),
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        ))
+        transactionRunner.withTransaction { writeChecklistRow(checklist, currentTimeMillis()) }
+    }
+
+    /**
+     * Writes the list's row as edited, with the STORED colour and emoji: the caller's copy may be older
+     * than the last choice, and a domain null cannot say "taken off" (see `ProjectAppearanceColumns.kt`).
+     * Call it inside a transaction.
+     */
+    private suspend fun writeChecklistRow(checklist: Checklist, now: Long) {
+        val edited = checklist.toEntity()
+        val stored = checklistDao.getById(checklist.id)
+        checklistDao.update(
+            edited.copy(
+                updatedAt = now,
+                syncStatus = SyncStatus.PENDING_UPLOAD.value,
+                colorIndex = if (stored != null) stored.colorIndex else edited.colorIndex,
+                emoji = if (stored != null) stored.emoji else edited.emoji,
+            ),
+        )
     }
 
     override suspend fun deleteChecklist(checklist: Checklist) {
@@ -281,6 +296,12 @@ class ChecklistRepositoryImpl(
         // setSeparateCompleted/setAutoDeleteCompleted). touchForSync also bumps updatedAt for
         // other devices' Last-Write-Wins merge and skips rows already PENDING_DELETE.
         checklistDao.touchForSync(checklistId, currentTimeMillis())
+    }
+
+    override suspend fun updateChecklistAppearance(checklistId: Long, colorIndex: Int?, emoji: String?) {
+        require(colorIndex == null || colorIndex >= 0) { "colorIndex must not be negative: $colorIndex" }
+        val updated = checklistDao.updateAppearance(checklistId, colorIndex, normalizeProjectEmoji(emoji), currentTimeMillis())
+        if (updated == 0) logger.warning(TAG, "updateChecklistAppearance: checklist $checklistId is gone, nothing written")
     }
 
     // One-shot reminders
@@ -714,12 +735,7 @@ class ChecklistRepositoryImpl(
                     syncStatus = SyncStatus.PENDING_UPLOAD.value,
                 )
             )
-            checklistDao.update(
-                checklist.toEntity().copy(
-                    updatedAt = now,
-                    syncStatus = SyncStatus.PENDING_UPLOAD.value,
-                )
-            )
+            writeChecklistRow(checklist, now)
         }
     }
 
@@ -765,7 +781,13 @@ class ChecklistRepositoryImpl(
     // as long as the screen prints it via `checklistDisplayName`, keyed on `TodayReminderInfo.isInbox`
     // (the stored `checklistName` is frozen in the language that created the row).
 
-    override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> {
+    override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
+        observeReminders(fromMs, toMs, includeDone = false)
+
+    override fun observeRemindersInRangeWithDone(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
+        observeReminders(fromMs, toMs, includeDone = true)
+
+    private fun observeReminders(fromMs: Long, toMs: Long, includeDone: Boolean): Flow<List<TodayReminderInfo>> {
         // We cannot express per-item reminders as a SQL predicate — fill items are stored as one JSON
         // blob per row, not as columns — so both tables are scanned in memory on every tick.
         //
@@ -783,7 +805,7 @@ class ChecklistRepositoryImpl(
             checklistDao.observeChecklists(),
             fillDao.observeAllDefaultFills(),
         ) { checklistEntities, fillEntities ->
-            buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs)
+            buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs, includeDone)
         }
             // Two observable sources mean a single capture ticks this twice (the fill insert, then the
             // parent touch that updateFill does for sync), and most writes to either table change
@@ -796,7 +818,7 @@ class ChecklistRepositoryImpl(
     override suspend fun getRemindersInRange(fromMs: Long, toMs: Long): List<TodayReminderInfo> {
         val checklistEntities = checklistDao.observeChecklists().first()
         val fillEntities = fillDao.getAllDefaultFills()
-        return buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs)
+        return buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs, includeDone = false)
     }
 
     /**
@@ -820,6 +842,7 @@ class ChecklistRepositoryImpl(
         fillEntities: List<ChecklistFillEntity>,
         fromMs: Long,
         toMs: Long,
+        includeDone: Boolean,
     ): List<TodayReminderInfo> {
         val result = mutableListOf<TodayReminderInfo>()
 
@@ -856,6 +879,10 @@ class ChecklistRepositoryImpl(
                     reminderAt = reminderAt,
                     isRecurring = false,
                     isInbox = entity.isInbox,
+                    colorIndex = colorIndexOrNull(entity.colorIndex),
+                    emoji = emojiOrNull(entity.emoji),
+                    repeatRule = rule,
+                    repeatTimeOfDayMinutes = entity.repeatTimeOfDayMinutes,
                 )
             }
             occurrences.forEach { occurrenceMs ->
@@ -865,6 +892,10 @@ class ChecklistRepositoryImpl(
                     reminderAt = occurrenceMs,
                     isRecurring = true,
                     isInbox = entity.isInbox,
+                    colorIndex = colorIndexOrNull(entity.colorIndex),
+                    emoji = emojiOrNull(entity.emoji),
+                    repeatRule = rule,
+                    repeatTimeOfDayMinutes = entity.repeatTimeOfDayMinutes,
                 )
             }
         }
@@ -873,13 +904,18 @@ class ChecklistRepositoryImpl(
         for (fillEntity in fillEntities) {
             val parent = parentById[fillEntity.checklistId] ?: continue
             val checklistName = parent.name
+            val colorIndex = colorIndexOrNull(parent.colorIndex)
+            val emoji = emojiOrNull(parent.emoji)
+            val folderIds = parent.items.filter { it.isFolder }.map { it.id }.toSet()
             for (item in fillEntity.items) {
                 // A done item keeps its reminder fields, but nothing about it is still due.
-                if (item.checked) continue
+                if (item.checked && !includeDone) continue
                 // Recurring — same expansion pattern as checklist-level.
                 val itemRule = item.repeatRule
                 val itemRepeatNextAt = item.repeatNextAt
-                val itemOccurrences = if (itemRule != null && itemRepeatNextAt != null) {
+                val itemOccurrences = if (itemRule != null && itemRepeatNextAt != null && item.checked) {
+                    listOf(itemRepeatNextAt).filter { it in fromMs..toMs }
+                } else if (itemRule != null && itemRepeatNextAt != null) {
                     itemRule.expandInRange(
                         startTriggerMillis = itemRepeatNextAt,
                         startOccurrenceCount = item.repeatOccurrenceCount,
@@ -903,6 +939,12 @@ class ChecklistRepositoryImpl(
                         isRecurring = false,
                         priority = item.priority,
                         isInbox = parent.isInbox,
+                        colorIndex = colorIndex,
+                        emoji = emoji,
+                        repeatRule = itemRule,
+                        repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
+                        isDone = item.checked,
+                        isFolder = item.templateItemId in folderIds,
                     )
                 }
                 itemOccurrences.forEach { occurrenceMs ->
@@ -916,6 +958,12 @@ class ChecklistRepositoryImpl(
                         isRecurring = true,
                         priority = item.priority,
                         isInbox = parent.isInbox,
+                        colorIndex = colorIndex,
+                        emoji = emoji,
+                        repeatRule = itemRule,
+                        repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
+                        isDone = item.checked,
+                        isFolder = item.templateItemId in folderIds,
                     )
                 }
             }

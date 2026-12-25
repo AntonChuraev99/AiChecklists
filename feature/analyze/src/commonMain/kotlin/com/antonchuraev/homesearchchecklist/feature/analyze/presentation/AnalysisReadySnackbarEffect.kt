@@ -104,6 +104,9 @@ private suspend fun ReadySnackbar.toVisuals(fontScale: Float): AnalysisReadySnac
             is ReadyAnalysis.ChecklistCreated ->
                 getString(Res.string.analyze_ready_snackbar, truncateForSnackbar(item.checklistName)) to
                     getString(Res.string.analyze_ready_open)
+            is ReadyAnalysis.ListReady ->
+                getString(Res.string.analyze_ready_snackbar, truncateForSnackbar(item.listName)) to
+                    getString(Res.string.analyze_ready_review)
             is ReadyAnalysis.FillReady ->
                 getString(Res.string.analyze_ready_fill_snackbar, truncateForSnackbar(item.checklistName)) to
                     getString(Res.string.analyze_ready_review)

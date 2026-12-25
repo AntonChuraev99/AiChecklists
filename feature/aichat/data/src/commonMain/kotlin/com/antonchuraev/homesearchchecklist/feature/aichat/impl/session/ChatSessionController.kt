@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.DateInputMethod
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AgentToolResult
@@ -140,6 +141,8 @@ class ChatSessionController(
     private val storeEntitlementSource: StoreEntitlementSource? = null,
     // "web" → a not-Google-linked user gets the Guest banner (sign in) instead of Free (upsell).
     private val platformName: String = getPlatformName(),
+    // Where [addTask] writes; creates the Inbox if there is none. Null = this host has no such button.
+    private val taskInbox: (suspend () -> ChatTaskInbox?)? = null,
 ) {
 
     private val _state = MutableStateFlow(ChatSessionState())
@@ -201,6 +204,21 @@ class ChatSessionController(
      * would still log `banner_shown` from the wallet read at startup.
      */
     private var chatOpenedOnce: Boolean = false
+
+    /**
+     * Token of the turn that owns the screen. Bumped by every turn start and by "Stop"; a turn whose
+     * token is no longer current writes neither state nor replies. The Job is not cancelled on purpose:
+     * a tool call in progress must finish (half an add is worse than a whole one), and the HTTP layer
+     * reports a cancelled call as "no connection".
+     */
+    private var activeTurn = 0
+
+    private fun beginTurn(): Int = ++activeTurn
+
+    private fun isStopped(turn: Int): Boolean = turn != activeTurn
+
+    /** One add at a time: a second tap on Add must not write the task twice. */
+    private var isAddingTask = false
 
     init {
         // Seed the thread from persisted history. On web the OPFS driver is often not ready at
@@ -588,6 +606,14 @@ class ChatSessionController(
         -> null
     }
 
+    /** The balance after this step, if the server reported one. */
+    private fun AgentStepResult.creditsRemainingOrNull(): Int? = when (this) {
+        is AgentStepResult.ToolCalls -> creditsRemaining
+        is AgentStepResult.Final -> creditsRemaining
+        is AgentStepResult.Options -> creditsRemaining
+        else -> null
+    }
+
     /** The server AI flow tag carried by a step result, if any. */
     private fun AgentStepResult.aiFlowOrNull(): String? = when (this) {
         is AgentStepResult.ToolCalls -> aiFlow
@@ -817,6 +843,7 @@ class ChatSessionController(
         // The files sent with THIS message — the AttachToItem branch builds its ToolCall from
         // them (the host has already cleared its composer by then).
         val sentAttachments = attachments
+        val turn = beginTurn()
         updateMessages { it + userMsg }
         _state.value = _state.value.copy(isProcessing = true)
 
@@ -849,9 +876,10 @@ class ChatSessionController(
                 runCatching {
                     withContext(NonCancellable) { chatHistoryRepository.append(taggedUserMsg) }
                     val locale = localeProvider.current()
-                    runAgentTurn(text, locale)
+                    runAgentTurn(text, locale, turn)
                 }.onFailure { e ->
                     logger.error(TAG, "handleSend(forceAgent) failed", e)
+                    if (isStopped(turn)) return@launch
                     emitTransportError(e, retryText = text, routedLayer = RoutingLayer.FullChat)
                     trackResponseReceived(RoutingLayer.FullChat, outcome = "error")
                     _state.value = _state.value.copy(isProcessing = false)
@@ -888,6 +916,12 @@ class ChatSessionController(
                 // doesn't drop the user message between state.messages and Room.
                 withContext(NonCancellable) { chatHistoryRepository.append(taggedUserMsg) }
 
+                if (isStopped(turn)) {
+                    // Nothing was changed yet. An empty wallet is still worth its banner.
+                    if (classification.intent is ChatIntent.InsufficientCredits) latchRefusal()
+                    return@runCatching
+                }
+
                 when (val intent = classification.intent) {
                     // Out of credits — answer with the truth, not the "I didn't catch that" hint,
                     // and offer the paywall. No askAiForText here on purpose: "Ask AI" asks an
@@ -914,13 +948,14 @@ class ChatSessionController(
                     // Layer 3 — open-ended conversation, no tool call preview.
                     // Always routed through the stateless agent loop (chat_agent CF).
                     ChatIntent.FreeForm -> {
-                        runAgentTurn(text, locale)
+                        runAgentTurn(text, locale, turn)
                     }
 
                     // Read intent — dispatch inline, no preview
                     ChatIntent.FindItems -> {
                         val query = extractQuery(text)
                         val outcome = toolCallDispatcher.dispatch(ToolCall.FindItemsQuery(query))
+                        if (isStopped(turn)) return@runCatching
                         handleOutcomeInline(outcome, routedLayer = classification.layer)
                         trackResponseReceived(classification.layer, outcome = "answer")
                         _state.value = _state.value.copy(isProcessing = false)
@@ -939,7 +974,7 @@ class ChatSessionController(
                             // Escalate to Layer 3 (full chat) which has conversation history and can
                             // understand what the user is referring to from previous messages.
                             logger.info(TAG, "ToolCall null for ${intent::class.simpleName} — escalating to Layer 3 (agent)")
-                            runAgentTurn(text, locale)
+                            runAgentTurn(text, locale, turn)
                             return@runCatching
                         }
                         // P5: bias list-less commands to the currently-open checklist. Resolved to
@@ -960,14 +995,16 @@ class ChatSessionController(
                             // that no longer exists resolves to null and we fall through to asking
                             // — the safe direction.
                             val remembered = rememberedDefault()
+                            if (isStopped(turn)) return@runCatching
                             if (remembered != null) {
                                 val routed = toolCall.withTarget(remembered.id, remembered.name) ?: toolCall
-                                dispatchReversible(routed, sourceLayer = classification.layer)
+                                dispatchReversible(routed, sourceLayer = classification.layer, turn = turn)
                                 return@runCatching
                             }
                             val names = runCatching {
                                 checklistRepository.projects.first().map { it.name }
                             }.getOrDefault(emptyList())
+                            if (isStopped(turn)) return@runCatching
                             if (names.size >= 2) {
                                 showWhichListChoice(toolCall, names, sourceLayer = classification.layer)
                                 return@runCatching
@@ -978,8 +1015,9 @@ class ChatSessionController(
                         // confirmation question costs the user a round-trip and buys nothing:
                         // apply immediately and offer Undo afterwards. Everything else
                         // (delete / create / reminder / attach) still asks first.
+                        if (isStopped(turn)) return@runCatching
                         if (toolCall is ToolCall.AddItem || toolCall is ToolCall.CompleteItem) {
-                            dispatchReversible(toolCall, sourceLayer = classification.layer)
+                            dispatchReversible(toolCall, sourceLayer = classification.layer, turn = turn)
                             return@runCatching
                         }
                         showWriteChoice(toolCall, originalText = text, sourceLayer = classification.layer)
@@ -1012,11 +1050,13 @@ class ChatSessionController(
                         }
                         // P5: bias to the open checklist when the user didn't name a list.
                         val toolCall = biasToolCallToContext(builtToolCall)
+                        if (isStopped(turn)) return@runCatching
                         showWriteChoice(toolCall, originalText = text, sourceLayer = classification.layer)
                     }
                 }
             }.onFailure { e ->
                 logger.error(TAG, "handleSend failed", e)
+                if (isStopped(turn)) return@launch
                 // routedLayer = null (same as trackResponseReceived below): a catch-all failure here
                 // could have died in classify, dispatch or the agent — no single tier is honest.
                 emitTransportError(e, retryText = text, routedLayer = null)
@@ -1147,6 +1187,8 @@ class ChatSessionController(
                 // Null for a candidate the repository could not resolve — the row falls back to
                 // the list icon rather than borrowing a neighbour's colour.
                 seedId = candidate.id,
+                colorIndex = candidate.colorIndex,
+                emoji = candidate.emoji,
             )
         }
         val escape = ChoiceOption(
@@ -1279,6 +1321,8 @@ class ChatSessionController(
         val name: String,
         val itemCount: Int,
         val updatedAt: Long,
+        val colorIndex: Int?,
+        val emoji: String?,
     )
 
     /**
@@ -1311,6 +1355,8 @@ class ChatSessionController(
                     // "Shopping • 12" disagree with what the list shows.
                     itemCount = checklist?.items?.count { it.type == ChecklistNodeType.ITEM } ?: 0,
                     updatedAt = checklist?.updatedAt ?: 0L,
+                    colorIndex = checklist?.colorIndex,
+                    emoji = checklist?.emoji,
                 )
             }
             .sortedByDescending { it.updatedAt }
@@ -1354,8 +1400,12 @@ class ChatSessionController(
      * `chat_dispatch_added_to` copy already names both the item and the list), so it is persisted
      * to Room like any other reply — the chips are a transient offer on top, not the record.
      */
-    private suspend fun dispatchReversible(toolCall: ToolCall, sourceLayer: RoutingLayer) {
+    private suspend fun dispatchReversible(toolCall: ToolCall, sourceLayer: RoutingLayer, turn: Int) {
         val outcome = toolCallDispatcher.dispatch(toolCall)
+        if (isStopped(turn)) {
+            reportAppliedAfterStop(listOf(outcome), sourceLayer)
+            return
+        }
 
         // The hint matched several lists → we cannot auto-apply into a guess. Fall back to the
         // ask-first path. Handled here rather than via handleOutcomeInline so the picker is
@@ -1397,7 +1447,7 @@ class ChatSessionController(
      * @param includeUndo false after a move: the original row no longer exists, so "Undo" would be
      *  a lie ("undo" what — the move? the add?). Moving again (including back) covers the need.
      */
-    private suspend fun showReversibleChips(handle: UndoHandle, includeUndo: Boolean = true) {
+    private suspend fun showReversibleChips(handle: UndoHandle, includeUndo: Boolean = true, includeMove: Boolean = true) {
         val options = buildList {
             if (includeUndo) {
                 add(
@@ -1409,7 +1459,7 @@ class ChatSessionController(
                     ),
                 )
             }
-            if (handle is UndoHandle.AddedItem) {
+            if (includeMove && handle is UndoHandle.AddedItem) {
                 add(
                     ChoiceOption(
                         id = CHOICE_MOVE_TO_LIST,
@@ -1479,6 +1529,8 @@ class ChatSessionController(
                         role = ChoiceRole.Default,
                         action = ChoiceAction.MoveTo(handle, list.name),
                         seedId = list.id,
+                        colorIndex = list.colorIndex,
+                        emoji = list.emoji,
                     )
                 }
                 val prompt = if (candidates.size > names.size) {
@@ -1720,6 +1772,7 @@ class ChatSessionController(
             routedLayer = RoutingLayer.FullChat,
         )
         clearChoice()
+        val turn = beginTurn()
         _state.value = _state.value.copy(isProcessing = true)
         _turnStartMs = nowMillis()
 
@@ -1737,9 +1790,10 @@ class ChatSessionController(
                 updateMessages { it + userMsg }
                 withContext(NonCancellable) { chatHistoryRepository.append(userMsg) }
                 val locale = localeProvider.current()
-                runAgentTurn(text, locale)
+                runAgentTurn(text, locale, turn)
             }.onFailure { e ->
                 logger.error(TAG, "sendOptionAsTurn failed", e)
+                if (isStopped(turn)) return@launch
                 _events.emit(ChatSessionEvent.ShowAssistantMessage("chat_generic_error", routedLayer = RoutingLayer.FullChat))
                 trackResponseReceived(RoutingLayer.FullChat, outcome = "error")
                 _state.value = _state.value.copy(isProcessing = false)
@@ -1880,6 +1934,7 @@ class ChatSessionController(
         }
 
         clearChoice()
+        val turn = beginTurn()
         _state.value = _state.value.copy(isProcessing = true)
 
         scope.launch {
@@ -1894,6 +1949,10 @@ class ChatSessionController(
                             skipLayer1 = true,
                         )
                         logger.debug(TAG, "Escalate re-classify → ${classification.intent::class.simpleName} layer=${classification.layer}")
+                        if (isStopped(turn)) {
+                            if (classification.intent is ChatIntent.InsufficientCredits) latchRefusal()
+                            return@runCatching
+                        }
 
                         when (val intent = classification.intent) {
                             // Same 402 as the send path, and the same rule: say the wallet is
@@ -1903,11 +1962,12 @@ class ChatSessionController(
                             ChatIntent.InsufficientCredits -> emitInsufficientCredits(classification.layer)
 
                             ChatIntent.FreeForm,
-                            is ChatIntent.Unknown -> runAgentTurn(originalText, locale)
+                            is ChatIntent.Unknown -> runAgentTurn(originalText, locale, turn)
 
                             ChatIntent.FindItems -> {
                                 val query = extractQuery(originalText)
                                 val outcome = toolCallDispatcher.dispatch(ToolCall.FindItemsQuery(query))
+                                if (isStopped(turn)) return@runCatching
                                 handleOutcomeInline(outcome, routedLayer = classification.layer)
                                 _state.value = _state.value.copy(isProcessing = false)
                             }
@@ -1926,6 +1986,7 @@ class ChatSessionController(
                                     return@runCatching
                                 }
                                 val toolCall = biasToolCallToContext(builtToolCall)
+                                if (isStopped(turn)) return@runCatching
                                 showWriteChoice(toolCall, originalText = originalText, sourceLayer = classification.layer)
                             }
 
@@ -1938,7 +1999,7 @@ class ChatSessionController(
 
                     RoutingLayer.Classifier -> {
                         logger.info(TAG, "escalateChoice: Classifier source → escalating to Layer3 (agent)")
-                        runAgentTurn(originalText, locale)
+                        runAgentTurn(originalText, locale, turn)
                     }
 
                     RoutingLayer.FullChat -> {
@@ -1949,6 +2010,7 @@ class ChatSessionController(
                 }
             }.onFailure { e ->
                 logger.error(TAG, "escalateChoice failed", e)
+                if (isStopped(turn)) return@launch
                 _events.emit(ChatSessionEvent.ShowAssistantMessage("chat_generic_error", routedLayer = sourceLayer))
                 _state.value = _state.value.copy(isProcessing = false)
             }
@@ -1973,6 +2035,7 @@ class ChatSessionController(
             routedLayer = RoutingLayer.Local,
             attachments = attachments,
         )
+        val turn = beginTurn()
         updateMessages { it + userMsg }
         _state.value = _state.value.copy(
             isProcessing = true,
@@ -1994,11 +2057,13 @@ class ChatSessionController(
         scope.launch {
             runCatching {
                 withContext(NonCancellable) { chatHistoryRepository.append(userMsg) }
+                if (isStopped(turn)) return@runCatching
                 val toolCall = ToolCall.CreateChecklistFromAttachment(attachments)
                 // No original text → escape is Dismiss (handled inside showWriteChoice).
                 showWriteChoice(toolCall, originalText = "", sourceLayer = RoutingLayer.Local)
             }.onFailure { e ->
                 logger.error(TAG, "handleSendAttachmentsOnly failed", e)
+                if (isStopped(turn)) return@launch
                 trackResponseReceived(RoutingLayer.Local, outcome = "error")
                 _events.emit(ChatSessionEvent.ShowAssistantMessage("chat_generic_error", routedLayer = RoutingLayer.Local))
                 _state.value = _state.value.copy(isProcessing = false)
@@ -2179,7 +2244,7 @@ class ChatSessionController(
      *
      * [isProcessing] is true during step()/dispatch; false while the plan-card is interactive.
      */
-    private suspend fun runAgentTurn(userInput: String, locale: ChatLocale) {
+    private suspend fun runAgentTurn(userInput: String, locale: ChatLocale, turn: Int) {
         // ── 1. Seed transcript from history ──────────────────────────────────
         val checklistsSummary = buildChecklistsSummary()
         // P5: resolve the open checklist once for the whole turn so the agent biases
@@ -2247,6 +2312,8 @@ class ChatSessionController(
         // Bound the on-disk table. We persist far more turns than we send (the send is windowed
         // to MAX_TURNS) so the memory is deep, but not unbounded. Prunes whole turns, never rows.
         agentTranscriptRepository.pruneToRecentTurns(PERSISTED_TURNS_LIMIT)
+        // Stopped before the first round: no request, no charge.
+        if (isStopped(turn)) return
 
         // ── 2. Agent loop ────────────────────────────────────────────────────
         val transcript = seedTranscript
@@ -2274,6 +2341,18 @@ class ChatSessionController(
                 // which mirrors the persisted preference loaded in init {}.
                 responseLanguage = _state.value.responseLanguage,
             )
+
+            if (isStopped(turn)) {
+                // A late answer is not shown. The first round is billed on the server either way, so
+                // the balance it reports is kept: the header must not promise credits already spent.
+                logger.info(TAG, "runAgentTurn: stopped by the user, dropped ${stepResult::class.simpleName}")
+                stepResult.creditsRemainingOrNull()?.let { balance ->
+                    _state.value = _state.value.copy(creditBalance = balance)
+                    recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                }
+                if (stepResult == AgentStepResult.InsufficientCredits) latchRefusal()
+                return
+            }
 
             // A/B: mirror the server-assigned model arm into the sticky user-property + persist it via
             // the shared tracker. Deterministic per user, so it normally runs once per session (the
@@ -2314,6 +2393,7 @@ class ChatSessionController(
                         }
                         readOnlyResults.add(AgentToolResult(call.id, call.name, resultJson))
                     }
+                    if (isStopped(turn)) return
 
                     // Dispatch mutating calls — show choice block if any.
                     val mutatingResults = mutableListOf<AgentToolResult>()
@@ -2370,6 +2450,10 @@ class ChatSessionController(
                             ),
                             kind = ChoiceKind.Batch,
                         )
+                        if (isStopped(turn)) {
+                            _pendingAgentDecision = null
+                            return
+                        }
                         _state.value = _state.value.copy(
                             isProcessing = false,
                             pendingChoice = PendingChoice(choice = batchChoice, batchItems = planItems),
@@ -2397,7 +2481,10 @@ class ChatSessionController(
                             isProcessing = true,
                         )
 
+                        val applied = mutableListOf<DispatchOutcome>()
                         for (call in mutatingCalls) {
+                            // Stopped halfway: what is done stays done, the rest does not run.
+                            if (isStopped(turn)) break
                             val resultJson = if (!approved) {
                                 AgentToolResultSerializer.declinedResult()
                             } else {
@@ -2408,13 +2495,14 @@ class ChatSessionController(
                                     buildJsonObjectError("unknown_tool", call.name)
                                 } else {
                                     val outcome = toolCallDispatcher.dispatch(toolCall)
+                                    applied += outcome
                                     // A bulk clear whose target name is ambiguous cannot be resolved
                                     // by the model either (two same-named lists are indistinguishable
                                     // to Gemini too). Hand it to the client which-list picker — its
                                     // id-carrying chips re-dispatch inline via executeChoice — and end
                                     // the turn. Scoped to ClearCompleted so every other tool keeps
                                     // serializing its verdict back to the agent unchanged.
-                                    if (toolCall is ToolCall.ClearCompleted && outcome is DispatchOutcome.AmbiguousMatch) {
+                                    if (!isStopped(turn) && toolCall is ToolCall.ClearCompleted && outcome is DispatchOutcome.AmbiguousMatch) {
                                         showWhichListChoice(toolCall, outcome.candidates, sourceLayer = null)
                                         return
                                     }
@@ -2422,6 +2510,10 @@ class ChatSessionController(
                                 }
                             }
                             mutatingResults.add(AgentToolResult(call.id, call.name, resultJson))
+                        }
+                        if (isStopped(turn)) {
+                            reportAppliedAfterStop(applied, RoutingLayer.FullChat)
+                            return
                         }
                     }
 
@@ -2459,6 +2551,7 @@ class ChatSessionController(
                             results = toolResults,
                         )
                     }
+                    if (isStopped(turn)) return
                     round++
                 }
 
@@ -3539,19 +3632,139 @@ class ChatSessionController(
         // The "Ask AI" button lives on an Unknown bubble in the HISTORY, so it stays tappable
         // while a later turn runs or waits on its plan card — same one-turn-at-a-time gate as Send.
         if (!admitNewTurn(source = "ask_ai")) return
+        val turn = beginTurn()
         _state.value = _state.value.copy(isProcessing = true)
         scope.launch {
             runCatching {
                 val locale = localeProvider.current()
                 // Text is already in chat history from handleSend.
                 // Always routed through the stateless agent loop (chat_agent CF).
-                runAgentTurn(text, locale)
+                runAgentTurn(text, locale, turn)
             }.onFailure { e ->
                 logger.error(TAG, "handleAskAiFallback failed", e)
+                if (isStopped(turn)) return@launch
                 emitTransportError(e, retryText = text, routedLayer = RoutingLayer.FullChat)
                 _state.value = _state.value.copy(isProcessing = false)
             }
         }
+    }
+
+    // ─── Stop ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Stops WAITING for the answer: the server cannot be interrupted, so the turn it already started is
+     * billed once and its late answer is dropped (see [activeTurn]). The user's message stays.
+     */
+    fun stopAnswer() {
+        if (!_state.value.isProcessing) {
+            logger.info(TAG, "stop ignored: no turn in flight")
+            return
+        }
+        activeTurn++
+        trackResponseReceived(routedLayer = null, outcome = OUTCOME_STOPPED)
+        _state.value = _state.value.copy(isProcessing = false)
+    }
+
+    /**
+     * A tool call was already running when the user tapped Stop. What it changed stays, so say what it
+     * was and offer Undo, unless a newer turn or question owns the screen by now.
+     */
+    private suspend fun reportAppliedAfterStop(outcomes: List<DispatchOutcome>, layer: RoutingLayer) {
+        val done = outcomes.filterIsInstance<DispatchOutcome.Success>()
+        done.forEach { handleOutcomeInline(it, routedLayer = layer) }
+        val undo = done.lastOrNull { it.undo != null }?.undo ?: return
+        offerUndoIfIdle(undo, layer)
+    }
+
+    private suspend fun offerUndoIfIdle(undo: UndoHandle, layer: RoutingLayer, includeMove: Boolean = true) {
+        val state = _state.value
+        if (state.isProcessing || state.pendingChoice?.isPostAction == false) return
+        _choiceSourceLayer = layer
+        showReversibleChips(undo, includeMove = includeMove)
+    }
+
+    // ─── A task without the AI ────────────────────────────────────────────────
+
+    /** "Save as a task" under a failed answer: the question goes to the Inbox, no network needed. */
+    fun saveFailedMessageAsTask(messageId: String) {
+        val text = _state.value.messages.firstOrNull { it.id == messageId }?.retryText
+        val input = text?.lines()?.joinToString(" ") { it.trim() }?.trim()
+        if (input.isNullOrEmpty()) {
+            logger.warning(TAG, "save as task ignored: message $messageId has no text to save")
+            return
+        }
+        // No date here: there is no card to show it on first, and a reminder nobody saw is a surprise.
+        addTask(input, dueAt = null) {
+            // Saved: the same buttons again would only make a duplicate.
+            updateMessage(messageId) { it.copy(retryText = null) }
+        }
+    }
+
+    /**
+     * Adds [text] to the Inbox, with a reminder at [dueAt] if there is one, through the same tools the
+     * agent uses, but without the agent: no request and no credits. Every end has a visible answer: the
+     * reply with Undo, or an error. [onAdded] runs once the task is written.
+     */
+    fun addTask(text: String, dueAt: Long?, onAdded: () -> Unit) {
+        if (isAddingTask) {
+            logger.info(TAG, "add task ignored: the previous one is still being written")
+            return
+        }
+        isAddingTask = true
+        scope.launch {
+            runCatching {
+                val inbox = checkNotNull(checkNotNull(taskInbox) { "no task capture" }()) { "no Inbox" }
+                val added = toolCallDispatcher.dispatch(
+                    ToolCall.AddItem(checklistHint = inbox.name, itemText = text, checklistId = inbox.id),
+                )
+                if (added !is DispatchOutcome.Success) {
+                    handleOutcomeInline(added)
+                    return@runCatching
+                }
+                onAdded()
+                _state.value.pendingChoice?.takeIf { it.isPostAction }?.let { clearChoice() }
+                handleOutcomeInline(added, routedLayer = RoutingLayer.Local)
+                trackTaskAdded(dueAt)
+                if (dueAt != null) {
+                    val reminder = toolCallDispatcher.dispatch(
+                        ToolCall.SetItemReminder(
+                            checklistHint = inbox.name,
+                            itemText = text,
+                            at = dueAt,
+                            checklistId = inbox.id,
+                            fillItemId = (added.undo as? UndoHandle.AddedItem)?.fillItemId,
+                        ),
+                    )
+                    handleOutcomeInline(reminder, routedLayer = RoutingLayer.Local)
+                }
+                // A move re-adds the text without its date, so a dated task offers Undo only.
+                added.undo?.let { offerUndoIfIdle(it, RoutingLayer.Local, includeMove = dueAt == null) }
+            }.onFailure { e ->
+                logger.error(TAG, "addTask failed — ${e.message}", e)
+                _events.emit(ChatSessionEvent.ShowSnackbar("chat_generic_error"))
+            }
+            isAddingTask = false
+        }
+    }
+
+    private fun trackTaskAdded(dueAt: Long?) {
+        analytics.event(
+            AnalyticsEvents.Inbox.QUICK_ADDED,
+            buildMap {
+                put(AnalyticsParams.SOURCE, "chat")
+                put(AnalyticsParams.HAS_DUE_DATE, (dueAt != null).toString())
+                put(
+                    AnalyticsParams.DATE_INPUT_METHOD,
+                    (if (dueAt != null) DateInputMethod.PARSED_FROM_TEXT else DateInputMethod.NONE).wire,
+                )
+                dueAt?.let {
+                    val tz = TimeZone.currentSystemDefault()
+                    val today = Clock.System.now().toLocalDateTime(tz).date.toEpochDays()
+                    val due = Instant.fromEpochMilliseconds(it).toLocalDateTime(tz).date.toEpochDays()
+                    put(AnalyticsParams.DUE_DATE_OFFSET_DAYS, (due - today).toInt())
+                }
+            },
+        )
     }
 
     private fun updateMessages(transform: (List<ChatMessage>) -> List<ChatMessage>) {
@@ -3611,6 +3824,9 @@ class ChatSessionController(
          * the refusal latch. Errors, input rejections and refusals do not.
          */
         val ANSWERED_OUTCOMES = setOf("answer", "preview", "action", "options")
+
+        /** `outcome` of a turn the user stopped waiting for. */
+        const val OUTCOME_STOPPED = "stopped"
 
         /** `reason` of `ai_chat_out_of_credits_banner_shown`. */
         const val BANNER_REASON_OPEN = "open"

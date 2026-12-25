@@ -14,6 +14,8 @@ import aichecklists.core.designsystem.generated.resources.voice_call_control_cap
 import aichecklists.core.designsystem.generated.resources.voice_call_control_end
 import aichecklists.core.designsystem.generated.resources.voice_call_control_end_a11y
 import aichecklists.core.designsystem.generated.resources.voice_call_control_mic
+import aichecklists.core.designsystem.generated.resources.voice_call_control_mic_off
+import aichecklists.core.designsystem.generated.resources.voice_call_control_mic_on
 import aichecklists.core.designsystem.generated.resources.voice_call_control_mic_state_off
 import aichecklists.core.designsystem.generated.resources.voice_call_control_mic_state_on
 import aichecklists.core.designsystem.generated.resources.voice_call_orb_finish_a11y
@@ -24,6 +26,10 @@ import aichecklists.core.designsystem.generated.resources.voice_call_speed_slowe
 import aichecklists.core.designsystem.generated.resources.voice_call_speed_title
 import aichecklists.core.designsystem.generated.resources.voice_call_timer_a11y
 import aichecklists.core.designsystem.generated.resources.voice_call_timer_left
+import aichecklists.core.designsystem.generated.resources.voice_call_timer_of
+import aichecklists.core.designsystem.generated.resources.voice_call_timer_of_free
+import aichecklists.core.designsystem.generated.resources.voice_call_who_gisti
+import aichecklists.core.designsystem.generated.resources.voice_call_who_you
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
@@ -43,7 +49,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -68,9 +73,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,13 +87,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSoftIconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPresenceOrb
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppElevation
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
@@ -94,10 +100,11 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalIsDarkTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.CallControlDock
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.CallDockLabels
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.CallMascot
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.CallTimerPill
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.ReplyCaptions
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.StagePlan
-import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.UserPartialBubble
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.UserCaptions
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceActionCard
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceCallBanner
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceCallDefaults
@@ -107,10 +114,12 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The running call (DESIGN_SPEC §1). Portrait: top row → banner → stage (layout budget) → dock.
- * Landscape with height < 480dp: orb column (30 %) · content · vertical dock rail.
+ * The running call (design refresh, board Call). Portrait: header (status · timer · speed) → banner →
+ * stage (mascot, hint, captions, action cards) → dock. Landscape with height < 480dp: mascot column
+ * (30 %) · content · vertical dock rail.
  *
- * @param compactCards `fontScale ≥ 1.5` on a < 360dp window: the action card goes one line per text.
+ * @param compactCards `fontScale ≥ 1.5` on a < 360dp window: one-line card titles.
+ * @param largeCaptions a window tall and wide enough for the 28sp captions.
  */
 @Composable
 internal fun InCallContent(
@@ -120,28 +129,35 @@ internal fun InCallContent(
     voiceLevel: () -> Float,
     landscape: Boolean,
     compactCards: Boolean,
+    largeCaptions: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // The card that was on screen when the call UI appeared does not "appear" again (rotation).
     var seenActionId by rememberSaveable { mutableStateOf(state.transcript.lastAction?.id) }
-    val transcript: @Composable () -> Unit = {
-        CallTranscript(
-            state = state,
-            compactCards = compactCards,
-            seenActionId = seenActionId,
-            onSeen = { seenActionId = it },
-            onAction = onAction,
-        )
+    val card: @Composable () -> Unit = {
+        state.transcript.lastAction?.let { action ->
+            AppearingActionCard(
+                action = action,
+                compact = compactCards,
+                animate = action.id != seenActionId,
+                onSeen = { seenActionId = it },
+                onAction = onAction,
+                modifier = Modifier.padding(top = AppDimens.SpacingSm),
+            )
+        }
     }
+    val previousCard: (@Composable () -> Unit)? = state.transcript.previousAction?.let { action ->
+        { ActionCard(action, compactCards, onAction) }
+    }
+    val captions: @Composable () -> Unit = { CallCaptions(state, largeCaptions) }
     val orb: @Composable () -> Unit = { CallOrb(state, onAction, micLevel, voiceLevel) }
-    val title = statusTitle(state.phase)
     val hint = statusHint(state)
     val actions: @Composable () -> Unit = { StatusActions(state.phase, onAction) }
     val dock: @Composable (Boolean) -> Unit = { vertical ->
         CallControlDock(
             micOn = state.micOn,
             captionsOn = state.captionsOn,
-            labels = dockLabels(),
+            labels = dockLabels(state.micOn),
             onMic = { onAction(VoiceCallAction.MicToggled) },
             onEnd = { onAction(VoiceCallAction.EndClicked) },
             onCaptions = { onAction(VoiceCallAction.CaptionsToggled) },
@@ -167,12 +183,11 @@ internal fun InCallContent(
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 CallTopRow(state, onAction)
                 BannerSlot(state.banner, onAction)
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = AppDimens.SpacingLg),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    StatusBlock(title = title, hint = hint, dot = false, actions = actions)
-                    Box(Modifier.weight(1f, fill = false)) { transcript() }
+                Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = AppDimens.SpacingLg)) {
+                    StatusBlock(hint = hint, dot = false, actions = actions)
+                    Box(Modifier.weight(1f)) { captions() }
+                    card()
+                    Spacer(Modifier.size(AppDimens.SpacingLg))
                 }
             }
             dock(true)
@@ -185,13 +200,18 @@ internal fun InCallContent(
                 hasHint = hint != null,
                 status = { variant ->
                     StatusBlock(
-                        title = title,
-                        hint = hint.takeIf { variant == StatusVariant.StageWithHint },
+                        // "Tap to interrupt" is worth less than caption lines on a stage this short.
+                        hint = hint.takeIf {
+                            variant == StatusVariant.StageWithHint ||
+                                (variant == StatusVariant.Dot && state.phase != VoiceCallPhaseUi.Speaking)
+                        },
                         dot = variant == StatusVariant.Dot,
                         actions = actions,
                     )
                 },
-                transcript = transcript,
+                captions = captions,
+                card = card,
+                previousCard = previousCard,
                 orb = orb,
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = AppDimens.SpacingLg),
             )
@@ -201,8 +221,9 @@ internal fun InCallContent(
 }
 
 @Composable
-private fun dockLabels() = CallDockLabels(
+private fun dockLabels(micOn: Boolean) = CallDockLabels(
     mic = stringResource(Res.string.voice_call_control_mic),
+    micVisible = stringResource(if (micOn) Res.string.voice_call_control_mic_on else Res.string.voice_call_control_mic_off),
     micOn = stringResource(Res.string.voice_call_control_mic_state_on),
     micOff = stringResource(Res.string.voice_call_control_mic_state_off),
     end = stringResource(Res.string.voice_call_control_end),
@@ -214,34 +235,57 @@ private fun dockLabels() = CallDockLabels(
 
 // ── Z1 top row ──────────────────────────────────────────────────────────────
 
+/**
+ * «Gisti is speaking · 0:42 of 5:00 free · speed». The timer and the speed button keep their place in
+ * every phase; a status too long for the rest of the line goes to its own line below.
+ */
 @Composable
 private fun CallTopRow(state: VoiceCallUiState.InCall, onAction: (VoiceCallAction) -> Unit) {
-    Row(
+    val timer = state.timer
+    // TalkBack gets words ("1 minute 48 seconds"), not the visual clock it would read digit by digit.
+    val elapsedSpoken = spokenDuration(timer.elapsedSec)
+    val a11y = timer.remainingSec
+        ?.let { stringResource(Res.string.voice_call_timer_a11y, elapsedSpoken, spokenDuration(it)) }
+        ?: elapsedSpoken
+    Layout(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = VoiceCallDefaults.TopRowHeight)
             .padding(start = AppDimens.SpacingLg, end = AppDimens.SpacingSm, top = AppDimens.SpacingSm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val elapsed = formatCallClock(state.timer.elapsedSec)
-        val remainingClock = state.timer.remainingSec?.let { formatCallClock(it) }
-        val remaining = remainingClock?.let { stringResource(Res.string.voice_call_timer_left, it) }
-        // TalkBack gets words ("1 minute 48 seconds"), not the visual clock it would read digit by digit.
-        val elapsedSpoken = spokenDuration(state.timer.elapsedSec)
-        val a11y = state.timer.remainingSec
-            ?.let { stringResource(Res.string.voice_call_timer_a11y, elapsedSpoken, spokenDuration(it)) }
-            ?: elapsedSpoken
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            CallTimerPill(
-                elapsed = elapsed,
-                remaining = remaining,
-                live = state.timer.live,
-                warning = state.timer.warning,
-                a11y = a11y,
-            )
+        content = {
+            StatusTitle(statusTitle(state.phase))
+            CallTimerPill(variants = timerVariants(timer), live = timer.live, warning = timer.warning, a11y = a11y)
+            SpeedMenu(state.rate, onAction)
+        },
+    ) { (titleM, timerM, speedM), constraints ->
+        val w = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = AppDimens.SpacingSm.roundToPx()
+        val speed = speedM.measure(loose)
+        val free = w - speed.width - gap
+        // Never depends on the status, so the clock does not change its form from phase to phase.
+        val timerP = timerM.measure(loose.copy(maxWidth = (free * TIMER_FRACTION).toInt()))
+        val left = free - timerP.width - gap
+        val rowH = maxOf(speed.height, timerP.height, (VoiceCallDefaults.TopRowHeight - AppDimens.SpacingSm).roundToPx())
+        val inline = titleM.maxIntrinsicWidth(constraints.maxHeight) <= left
+        val title = titleM.measure(loose.copy(maxWidth = if (inline) left else w))
+        layout(w, if (inline) maxOf(rowH, title.height) else rowH + title.height) {
+            title.placeRelative(0, if (inline) (rowH - title.height) / 2 else rowH)
+            timerP.placeRelative(w - speed.width - gap - timerP.width, (rowH - timerP.height) / 2)
+            speed.placeRelative(w - speed.width, (rowH - speed.height) / 2)
         }
-        SpeedMenu(state.rate, onAction)
     }
+}
+
+/** From the fullest text to the shortest; in the last minute the rest matters more than the total. */
+@Composable
+private fun timerVariants(timer: CallTimerUi): List<String> {
+    val elapsed = formatCallClock(timer.elapsedSec)
+    val left = timer.remainingSec?.let { stringResource(Res.string.voice_call_timer_left, formatCallClock(it)) }
+    val total = timer.totalSec?.let { formatCallClock(it) }
+    if (left == null || total == null) return listOf(elapsed)
+    if (timer.warning) return listOf("$elapsed · $left", left, formatCallClock(timer.remainingSec))
+    val short = stringResource(Res.string.voice_call_timer_of, elapsed, total)
+    return if (timer.free) listOf(stringResource(Res.string.voice_call_timer_of_free, elapsed, total), short, left) else listOf(short, left)
 }
 
 @Composable
@@ -255,6 +299,7 @@ private fun SpeedMenu(rate: VoiceSpeechRateUi, onAction: (VoiceCallAction) -> Un
             icon = Icons.Outlined.Speed,
             contentDescription = "$title: ${if (rate == VoiceSpeechRateUi.Normal) normal else slower}",
             onClick = { open = true },
+            modifier = Modifier.testTag("voicecall_speed"),
         )
         DropdownMenu(
             expanded = open,
@@ -276,7 +321,7 @@ private fun SpeedMenu(rate: VoiceSpeechRateUi, onAction: (VoiceCallAction) -> Un
                         open = false
                         onAction(VoiceCallAction.RateSelected(value))
                     },
-                    modifier = Modifier.semantics {
+                    modifier = Modifier.testTag("voicecall_speed_${value.name.lowercase()}").semantics {
                         role = Role.RadioButton
                         this.selected = selected
                     },
@@ -354,21 +399,25 @@ private fun CallBanner(banner: VoiceCallBannerUi, onAction: (VoiceCallAction) ->
 
 private enum class StatusVariant { StageWithHint, StageNoHint, Dot }
 
-private enum class StageSlot { Dot, Transcript, StatusHint, StatusNoHint, Orb }
+private enum class StageSlot { Dot, Captions, Card, PreviousCard, StatusHint, StatusNoHint, Orb }
 
 /**
- * The layout budget of Z3 in ONE measure pass (DESIGN_SPEC §1.1): the transcript keeps its natural
- * height (capped so the dot-mode status always fits), the status keeps its title, the hint goes
- * first, and the orb takes whatever is left — or collapses into a 56dp dot by the title.
+ * The layout budget of the stage in ONE measure pass (DESIGN_SPEC §1.1): the newest action card and the
+ * captions keep their natural height (capped so the dot-mode row always fits), the hint goes first, and
+ * the mascot takes whatever is left, or collapses into a 56dp dot. Top to bottom: mascot, hint,
+ * captions, air, cards. An older card appears only while the mascot stays comfortably large.
  *
- * The orb is composed once, in one slot, and only its measured box changes: a font-scale change or
+ * The mascot is composed once, in one slot, and only its measured box changes: a font-scale change or
  * a rotation never restarts its animations.
  */
+@Suppress("LongParameterList")
 @Composable
 private fun CallStage(
     hasHint: Boolean,
     status: @Composable (StatusVariant) -> Unit,
-    transcript: @Composable () -> Unit,
+    captions: @Composable () -> Unit,
+    card: @Composable () -> Unit,
+    previousCard: (@Composable () -> Unit)?,
     orb: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -379,51 +428,74 @@ private fun CallStage(
         val w = constraints.maxWidth
         val h = constraints.maxHeight
         val loose = Constraints(maxWidth = w)
-        val gap = AppDimens.SpacingSm.roundToPx()
+        val threshold = VoiceCallDefaults.OrbHintThreshold.roundToPx()
 
         val dot = subcompose(StageSlot.Dot, dotContent).first().measure(loose)
-        val transcriptCap = (h - dot.height).coerceAtLeast(0)
-        val tr = subcompose(StageSlot.Transcript, transcript).firstOrNull()
-            ?.measure(Constraints(maxWidth = w, maxHeight = transcriptCap))
-        val trH = tr?.height ?: 0
+        val cardP = subcompose(StageSlot.Card, card).firstOrNull()
+            ?.measure(Constraints(maxWidth = w, maxHeight = (h - dot.height).coerceAtLeast(0)))
+        val cardH = cardP?.height ?: 0
+        val captionsP = subcompose(StageSlot.Captions, captions).firstOrNull()
+            ?.measure(Constraints(maxWidth = w, maxHeight = (h - dot.height - cardH).coerceAtLeast(0)))
+        val captionsH = captionsP?.height ?: 0
 
         val withHint = if (hasHint) subcompose(StageSlot.StatusHint, hintContent).first().measure(loose) else null
-        var noHint: androidx.compose.ui.layout.Placeable? = null
-        val plan = planStage(
+        var noHint: Placeable? = null
+        fun plan(transcriptPx: Int) = planStage(
             heightPx = h,
             widthPx = w,
-            transcriptPx = trH,
+            transcriptPx = transcriptPx,
             statusWithHintPx = withHint?.height,
             statusNoHintPx = {
-                subcompose(StageSlot.StatusNoHint, noHintContent).first().measure(loose).also { noHint = it }.height
+                val p = noHint ?: subcompose(StageSlot.StatusNoHint, noHintContent).first().measure(loose)
+                noHint = p
+                p.height
             },
-            gapPx = gap,
+            gapPx = AppDimens.SpacingSm.roundToPx(),
             haloExtent = VoiceCallDefaults.HaloExtent,
             maxPx = VoiceCallDefaults.OrbMax.roundToPx(),
             minPx = VoiceCallDefaults.OrbMin.roundToPx(),
-            hintThresholdPx = VoiceCallDefaults.OrbHintThreshold.roundToPx(),
+            hintThresholdPx = threshold,
         )
-        when (plan) {
-            is StagePlan.Orb -> {
-                val statusP = if (plan.showHint) withHint!! else noHint!!
-                val box = (plan.diameterPx * VoiceCallDefaults.HaloExtent).toInt()
-                val orbP = subcompose(StageSlot.Orb, orb).first().measure(Constraints.fixed(box, box))
-                val stageH = h - trH - statusP.height
-                layout(w, h) {
-                    orbP.place((w - box) / 2, ((stageH - box) / 2).coerceAtLeast(0))
-                    statusP.place((w - statusP.width) / 2, stageH)
-                    tr?.place(0, h - trH)
-                }
+
+        var plan = plan(captionsH + cardH)
+        var previous: Placeable? = null
+        val roomy = (plan as? StagePlan.Orb)?.let { ((it.diameterPx - threshold) * VoiceCallDefaults.HaloExtent) >= cardH } == true
+        if (previousCard != null && roomy) {
+            val p = subcompose(StageSlot.PreviousCard, previousCard).first().measure(loose)
+            val shrunk = plan(captionsH + cardH + p.height)
+            if (shrunk is StagePlan.Orb) {
+                plan = shrunk
+                previous = p
             }
-            StagePlan.Dot -> {
-                val box = (VoiceCallDefaults.DotSize * VoiceCallDefaults.HaloExtent).roundToPx()
-                val orbP = subcompose(StageSlot.Orb, orb).first().measure(Constraints.fixed(box, box))
-                layout(w, h) {
-                    dot.place(0, 0)
-                    orbP.place(0, ((dot.height - box) / 2).coerceAtLeast(0))
-                    tr?.place(0, dot.height)
-                }
+        }
+
+        val current = plan
+        val dotMode = current !is StagePlan.Orb
+        val diameter = (current as? StagePlan.Orb)?.diameterPx ?: VoiceCallDefaults.DotSize.roundToPx()
+        val box = (diameter * VoiceCallDefaults.HaloExtent).toInt()
+        val orbP = subcompose(StageSlot.Orb, orb).first().measure(Constraints.fixed(box, box))
+        val statusP = when {
+            current !is StagePlan.Orb -> dot
+            current.showHint -> withHint!!
+            else -> noHint!!
+        }
+        layout(w, h) {
+            val previousH = previous?.height ?: 0
+            if (dotMode) {
+                dot.placeRelative(0, 0)
+                orbP.placeRelative(0, ((dot.height - box) / 2).coerceAtLeast(0))
+                captionsP?.placeRelative(0, dot.height)
+            } else {
+                val spare = (h - box - statusP.height - captionsH - cardH - previousH).coerceAtLeast(0)
+                val y = minOf(spare / 2, VoiceCallDefaults.StageTopGap.roundToPx())
+                // The spot, not its invisible halo, lines up with the text; the halo stays on screen.
+                val x = -minOf((box - diameter) / 2, AppDimens.SpacingLg.roundToPx())
+                orbP.placeRelative(x, y)
+                statusP.placeRelative(0, y + box)
+                captionsP?.placeRelative(0, y + box + statusP.height)
             }
+            previous?.placeRelative(0, h - cardH - previousH)
+            cardP?.placeRelative(0, h - cardH)
         }
     }
 }
@@ -438,15 +510,13 @@ private fun CallOrb(
     val phase = state.phase
     val interrupt = phase == VoiceCallPhaseUi.Speaking && state.interruptible
     val finish = phase is VoiceCallPhaseUi.Listening && state.manualEndOfTurn
-    GistiPresenceOrb(
+    CallMascot(
         mode = orbMode(phase),
         level = when (phase) {
             VoiceCallPhaseUi.Speaking -> voiceLevel
             is VoiceCallPhaseUi.Listening -> micLevel
             else -> ZeroLevel
         },
-        size = VoiceCallDefaults.OrbMax,
-        modifier = Modifier.fillMaxSize(),
         onClick = if (interrupt || finish) {
             { onAction(VoiceCallAction.OrbClicked) }
         } else {
@@ -462,36 +532,23 @@ private fun CallOrb(
 }
 
 /**
- * Status title (+ hint, + the phase's own button). In dot-mode a 73dp space on the start edge
- * holds the orb, which [CallStage] places there.
+ * What to do now (hint, and the phase's own button). In dot-mode a 73dp space on the start edge holds
+ * the mascot, which [CallStage] places there.
  */
 @Composable
-private fun StatusBlock(title: String, hint: String?, dot: Boolean, actions: @Composable () -> Unit) {
-    if (dot) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-        ) {
-            Spacer(Modifier.size(VoiceCallDefaults.DotSize * VoiceCallDefaults.HaloExtent))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)) {
-                StatusTitle(title, TextAlign.Start)
-                actions()
-            }
-        }
-    } else {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-        ) {
-            StatusTitle(title, TextAlign.Center)
+private fun StatusBlock(hint: String?, dot: Boolean, actions: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+    ) {
+        if (dot) Spacer(Modifier.size(VoiceCallDefaults.DotSize * VoiceCallDefaults.HaloExtent))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)) {
             if (hint != null) {
                 Text(
                     text = hint,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
                 )
             }
             actions()
@@ -501,25 +558,21 @@ private fun StatusBlock(title: String, hint: String?, dot: Boolean, actions: @Co
 
 /** The only status live region; a cross-fade on text change, no flicker when the text is the same. */
 @Composable
-private fun StatusTitle(title: String, align: TextAlign) {
+private fun StatusTitle(title: String) {
     val reduced = LocalReducedMotion.current
     Crossfade(
         targetState = title,
         animationSpec = if (reduced) tween(AppMotion.ReducedMotionMillis) else AppMotion.effectsDefaultTween(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = title
-                liveRegion = LiveRegionMode.Polite
-            },
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = title
+            liveRegion = LiveRegionMode.Polite
+        },
         label = "statusTitle",
     ) { text ->
         Text(
             text = text,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            textAlign = align,
-            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -531,52 +584,38 @@ private fun StatusActions(phase: VoiceCallPhaseUi, onAction: (VoiceCallAction) -
             AppButtonSecondary(
                 text = stringResource(Res.string.voice_call_action_cancel_turn),
                 onClick = { onAction(VoiceCallAction.CancelTurnClicked) },
-                modifier = Modifier.padding(top = AppDimens.SpacingXs),
+                modifier = Modifier.testTag("voicecall_cancel_turn").padding(top = AppDimens.SpacingXs),
             )
         phase is VoiceCallPhaseUi.Paused ->
             AppButton(
                 text = stringResource(Res.string.voice_call_action_resume),
                 onClick = { onAction(VoiceCallAction.ResumeClicked) },
                 icon = Icons.Filled.PlayArrow,
-                modifier = Modifier.padding(top = AppDimens.SpacingXs),
+                modifier = Modifier.testTag("voicecall_resume").padding(top = AppDimens.SpacingXs),
             )
     }
 }
 
-// ── Z3c transcript ──────────────────────────────────────────────────────────
+// ── captions and cards ─────────────────────────────────────────────────────
 
+/** Gisti's reply while it speaks (captions on), or the user's words while they speak and Gisti thinks. */
 @Composable
-private fun CallTranscript(
-    state: VoiceCallUiState.InCall,
-    compactCards: Boolean,
-    seenActionId: String?,
-    onSeen: (String) -> Unit,
-    onAction: (VoiceCallAction) -> Unit,
-) {
+private fun CallCaptions(state: VoiceCallUiState.InCall, large: Boolean) {
     val t = state.transcript
     val phase = state.phase
-    val showBubble = t.userText != null &&
-        ((phase is VoiceCallPhaseUi.Listening && phase.hearing) || phase is VoiceCallPhaseUi.Thinking)
+    val userText = t.userText
     val reply = t.reply
-    val captions = reply.takeIf { state.captionsOn && phase == VoiceCallPhaseUi.Speaking }
-    if (t.lastAction == null && !showBubble && captions == null) return
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = AppDimens.SpacingMd, bottom = AppDimens.SpacingSm),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm, Alignment.Bottom),
-    ) {
-        t.lastAction?.let { action ->
-            AppearingActionCard(action, compactCards, animate = action.id != seenActionId, onSeen, onAction)
-        }
-        if (showBubble) UserPartialBubble(text = t.userText.orEmpty(), modifier = Modifier.weight(1f, fill = false))
-        if (captions != null) {
-            ReplyCaptions(
-                spoken = captions.spokenPart,
-                pending = captions.pendingPart,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
+    val modifier = Modifier.padding(top = AppDimens.SpacingMd, bottom = AppDimens.SpacingXs)
+    when {
+        userText != null && ((phase is VoiceCallPhaseUi.Listening && phase.hearing) || phase is VoiceCallPhaseUi.Thinking) ->
+            UserCaptions(who = stringResource(Res.string.voice_call_who_you), text = userText, large = large, modifier = modifier)
+        reply != null && state.captionsOn && phase == VoiceCallPhaseUi.Speaking -> ReplyCaptions(
+            who = stringResource(Res.string.voice_call_who_gisti),
+            spoken = reply.spokenPart,
+            pending = reply.pendingPart,
+            large = large,
+            modifier = modifier,
+        )
     }
 }
 
@@ -588,6 +627,7 @@ private fun AppearingActionCard(
     animate: Boolean,
     onSeen: (String) -> Unit,
     onAction: (VoiceCallAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val reduced = LocalReducedMotion.current
     val haptic = LocalHapticFeedback.current
@@ -603,7 +643,7 @@ private fun AppearingActionCard(
         action = action,
         compact = compact,
         onAction = onAction,
-        modifier = Modifier.graphicsLayer {
+        modifier = modifier.graphicsLayer {
             val p = appear.value
             alpha = p.coerceIn(0f, 1f)
             if (!reduced) {
@@ -615,25 +655,25 @@ private fun AppearingActionCard(
     )
 }
 
-/** An action card wired to [VoiceCallAction.ActionCardClicked]; shared by the call and the summary. */
+/** An action card wired to [VoiceCallAction.ActionCardClicked]. */
 @Composable
-internal fun ActionCard(
+private fun ActionCard(
     action: VoiceActionUi,
     compact: Boolean,
     onAction: (VoiceCallAction) -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val kind = actionKindLabel(action)
-    VoiceActionCard(
-        action = action,
-        kindLabel = kind,
-        a11yLabel = actionA11yLabel(action, kind),
-        compact = compact,
-        onClick = action.checklistId?.let { { onAction(VoiceCallAction.ActionCardClicked(action.id)) } },
-        modifier = modifier,
-    )
-}
+) = VoiceActionCard(
+    title = action.title,
+    mark = actionMark(action),
+    a11yLabel = actionA11yLabel(action, actionKindLabel(action)),
+    compact = compact,
+    onClick = action.checklistId?.let { { onAction(VoiceCallAction.ActionCardClicked(action.id)) } },
+    modifier = modifier,
+)
 
 private val ZeroLevel: () -> Float = { 0f }
 private const val CARD_START_SCALE = 0.96f
 private const val LANDSCAPE_ORB_FRACTION = 0.3f
+
+/** The clock never takes more than this share of the header line next to the speed button. */
+private const val TIMER_FRACTION = 0.6f

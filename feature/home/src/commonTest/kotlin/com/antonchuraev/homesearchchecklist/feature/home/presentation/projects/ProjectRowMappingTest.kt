@@ -7,6 +7,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -473,6 +474,73 @@ class ProjectRowMappingTest {
 
         assertEquals(4, row.openCount)
         assertEquals(0, row.reminderCount)
+    }
+
+    // ── next task, look and cover ────────────────────────────────────────────
+
+    @Test
+    fun nextTitle_isTheFirstOpenTask() {
+        val row = toProjectRow(checklist(id = 40, name = "Groceries", templateItems = 3), fill(checked = listOf(true, false, false)))
+
+        assertEquals("item 1", row.nextTitle)
+    }
+
+    /** The project screen floats important tasks, so the card names the row that screen opens with. */
+    @Test
+    fun nextTitle_importantGoesFirst_thenListOrder() {
+        val row = toProjectRow(
+            checklist(id = 41, name = "Groceries", templateItems = 0),
+            fill(checked = emptyList()).copy(
+                items = listOf(
+                    ChecklistFillItem(text = "Milk", checked = false),
+                    ChecklistFillItem(text = "Done", checked = true, priority = 1),
+                    ChecklistFillItem(text = "Candles", checked = false, priority = 1),
+                    ChecklistFillItem(text = "Plates", checked = false, priority = 1),
+                ),
+            ),
+        )
+
+        assertEquals("Candles", row.nextTitle)
+    }
+
+    @Test
+    fun nextTitle_skipsFoldersAndBlankTexts() {
+        val folder = ChecklistItem(text = "Packing", type = ChecklistNodeType.FOLDER)
+        val row = toProjectRow(
+            Checklist(id = 42, name = "Trip", items = listOf(folder)),
+            fill(checked = emptyList()).copy(
+                items = listOf(
+                    ChecklistFillItem(text = folder.text, checked = false, templateItemId = folder.id),
+                    ChecklistFillItem(text = " ", checked = false),
+                    ChecklistFillItem(text = "Passport", checked = false),
+                ),
+            ),
+        )
+
+        assertEquals("Passport", row.nextTitle)
+    }
+
+    @Test
+    fun nextTitle_finishedOrEmpty_isNull_andNoFillReadsTheTemplate() {
+        assertEquals(null, toProjectRow(checklist(id = 43, name = "Packed", templateItems = 2), fill(checked = listOf(true, true))).nextTitle)
+        assertEquals(null, toProjectRow(checklist(id = 44, name = "Blank", templateItems = 0), fill(checked = emptyList())).nextTitle)
+        assertEquals("item 0", toProjectRow(checklist(id = 45, name = "Move", templateItems = 2), fill = null).nextTitle)
+    }
+
+    @Test
+    fun look_andCover_areCarried_andAnOpenSheetWins() {
+        val styled = checklist(id = 46, name = "Trip", templateItems = 1).copy(colorIndex = 4, emoji = "\u2708")
+        val row = toProjectRow(styled, fill(checked = listOf(false)).copy(coverImagePath = "/cover.jpg"))
+        assertEquals(4, row.colorIndex)
+        assertEquals("\u2708", row.emoji)
+        assertEquals("/cover.jpg", row.coverImagePath)
+
+        val look = ProjectLookUi(checklistId = 46, name = "Trip", colorIndex = 1, emoji = null)
+        val other = row.copy(checklistId = 47)
+        val shown = ProjectsScreenState.Content(listOf(row, other)).withLook(look) as ProjectsScreenState.Content
+        assertEquals(listOf(1, 4), shown.projects.map { it.colorIndex })
+        assertEquals(listOf(null, "\u2708"), shown.projects.map { it.emoji })
+        assertEquals(look, shown.look)
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Pendin
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -262,6 +263,8 @@ sealed interface ChecklistDetailState : State {
         // One-shot trigger to launch the item-create file picker (cleared right after it launches,
         // mirroring triggerImagePicker/triggerFilePicker).
         val triggerItemCreatePicker: Boolean = false,
+        // The open "Colour and emoji" sheet; null = closed. While open, the header shows its choice.
+        val projectLook: ProjectLookUi? = null,
     ) : ChecklistDetailState {
         /** The limit the locked reminder banners name; null while limits are loading and for premium. */
         val freeReminderLimit: Int? get() = userLimits?.takeUnless { it.isPremium }?.maxRecurringReminders
@@ -282,6 +285,12 @@ sealed interface ChecklistDetailIntent : Intent {
 
     // Checklist actions
     data object OnEditChecklistClick : ChecklistDetailIntent
+
+    /** "Colour and emoji" of the project: the menu row and the mark by the title. Written at once. */
+    data object OnProjectLookClick : ChecklistDetailIntent
+    data class OnProjectColorSelected(val colorIndex: Int?) : ChecklistDetailIntent
+    data class OnProjectEmojiSelected(val emoji: String?) : ChecklistDetailIntent
+    data object OnProjectLookDismiss : ChecklistDetailIntent
     data object OnShareClick : ChecklistDetailIntent
     data object OnDeleteChecklistClick : ChecklistDetailIntent
     data object OnConfirmDeleteChecklist : ChecklistDetailIntent
@@ -589,6 +598,18 @@ sealed interface ChecklistDetailIntent : Intent {
     data class OnRemoveItemReminder(val itemId: String) : ChecklistDetailIntent
     data object OnDismissItemReminderSheet : ChecklistDetailIntent
     data class OnItemReminderTabSelected(val tab: ReminderTab) : ChecklistDetailIntent
+
+    /** A due tile of the task sheet: the date in one tap, the sheet stays. */
+    data class OnItemDateSet(val itemId: String, val atMillis: Long) : ChecklistDetailIntent
+
+    /** "Pick a date" of the task sheet; the picker returns to the sheet. */
+    data class OnItemDatePick(val itemId: String) : ChecklistDetailIntent
+
+    /** The task sheet's Repeat row: the reminder sheet on its Repeat tab. */
+    data class OnItemRepeatClick(val itemId: String) : ChecklistDetailIntent
+
+    /** The task sheet's "Remind me" switch. */
+    data class OnItemAlarmChange(val itemId: String, val enabled: Boolean) : ChecklistDetailIntent
 
     // ── Per-item full-screen (alarm-style) reminder ──
     /** Toggle the "full-screen reminder" switch inside the per-item reminder sheet. */

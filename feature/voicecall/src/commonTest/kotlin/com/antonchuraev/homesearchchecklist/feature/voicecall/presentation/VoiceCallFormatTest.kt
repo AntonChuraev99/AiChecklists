@@ -43,4 +43,12 @@ class VoiceCallFormatTest {
         assertFalse(CallTimerUi(remainingSec = 61).warning)
         assertFalse(CallTimerUi(remainingSec = null).warning)
     }
+
+    @Test
+    fun timerTotal_isElapsedPlusRest_andDoesNotTwitchOnAHeartbeatCorrection() {
+        assertEquals(300, CallTimerUi(elapsedSec = 42, remainingSec = 258).totalSec)
+        assertEquals(300, CallTimerUi(elapsedSec = 42, remainingSec = 260).totalSec)
+        assertEquals(300, CallTimerUi(elapsedSec = 42, remainingSec = 256).totalSec)
+        assertEquals(null, CallTimerUi(elapsedSec = 42).totalSec)
+    }
 }

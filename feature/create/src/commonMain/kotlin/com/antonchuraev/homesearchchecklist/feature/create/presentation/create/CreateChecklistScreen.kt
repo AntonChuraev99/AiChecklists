@@ -10,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ExpandMore
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Lock
@@ -65,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -72,6 +76,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
@@ -95,9 +101,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
 import com.antonchuraev.homesearchchecklist.desingsystem.components.InlineAddItemRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
@@ -465,42 +474,46 @@ private fun CreateChecklistContent(
 
             item(key = "name") {
                 val error = state.nameError
-                AppTextField(
-                    value = state.name,
-                    onValueChange = { onIntent(CreateChecklistIntent.OnNameChange(it)) },
-                    placeholder = stringResource(Res.string.create_project_name_placeholder),
-                    singleLine = true,
-                    showClearButton = true,
-                    enabled = !state.isSubmitting,
-                    // Driven by the flag, not by the text: a rejected submit whose copy failed to
-                    // resolve must still highlight the field rather than look like a dead tap.
-                    isError = state.nameInvalid,
-                    errorMessage = error,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        // Weekly projects have no task section, so there is nothing for Next to move
-                        // to; offering it would be a key that visibly does nothing.
-                        imeAction = if (state.weeklyMode) ImeAction.Done else ImeAction.Next,
-                    ),
-                    // Explicit target: the default traversal would hand focus to the next focusable
-                    // node, which is the clickable template row, not the task input.
-                    keyboardActions = KeyboardActions(
-                        onDone = { keyboard?.hide() },
-                        onNext = {
-                            scope.launch {
-                                // The inline row is the LAST item of the list and only holds its
-                                // FocusRequester while composed — off-screen, requestFocus throws.
-                                val last = listState.layoutInfo.totalItemsCount - 1
-                                if (last >= 0) runCatching { listState.scrollToItem(last) }
-                                runCatching { taskFocusRequester.requestFocus() }
-                                    .onFailure { logger.warning(LOG_TAG, "task focus rejected: ${it.message}") }
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)) {
+                    LookTile(state = state, onClick = { onIntent(CreateChecklistIntent.OnLookClick) })
+                    AppTextField(
+                        value = state.name,
+                        onValueChange = { onIntent(CreateChecklistIntent.OnNameChange(it)) },
+                        placeholder = stringResource(Res.string.create_project_name_placeholder),
+                        singleLine = true,
+                        showClearButton = true,
+                        enabled = !state.isSubmitting,
+                        // Driven by the flag, not by the text: a rejected submit whose copy failed to
+                        // resolve must still highlight the field rather than look like a dead tap.
+                        isError = state.nameInvalid,
+                        errorMessage = error,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            // Weekly projects have no task section, so there is nothing for Next to move
+                            // to; offering it would be a key that visibly does nothing.
+                            imeAction = if (state.weeklyMode) ImeAction.Done else ImeAction.Next,
+                        ),
+                        // Explicit target: the default traversal would hand focus to the next focusable
+                        // node, which is the clickable template row, not the task input.
+                        keyboardActions = KeyboardActions(
+                            onDone = { keyboard?.hide() },
+                            onNext = {
+                                scope.launch {
+                                    // The inline row is the LAST item of the list and only holds its
+                                    // FocusRequester while composed — off-screen, requestFocus throws.
+                                    val last = listState.layoutInfo.totalItemsCount - 1
+                                    if (last >= 0) runCatching { listState.scrollToItem(last) }
+                                    runCatching { taskFocusRequester.requestFocus() }
+                                        .onFailure { logger.warning(LOG_TAG, "task focus rejected: ${it.message}") }
+                                }
                             }
-                        }
-                    ),
-                    modifier = Modifier
-                        .focusRequester(nameFocusRequester)
-                        .semantics { if (error != null) error(error) },
-                )
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(nameFocusRequester)
+                            .semantics { if (error != null) error(error) },
+                    )
+                }
             }
 
             if (!state.isEditMode) {
@@ -599,6 +612,39 @@ private fun CreateChecklistContent(
     }
 
     ReminderUi(state = state, onIntent = onIntent)
+
+    if (state.lookSheetOpen) {
+        ProjectLookSheet(
+            name = state.name.ifBlank { stringResource(Res.string.create_project_name_placeholder) },
+            autoKey = state.editChecklistId ?: 0L,
+            colorIndex = state.colorIndex,
+            emoji = state.emoji,
+            onColorChange = { onIntent(CreateChecklistIntent.OnColorSelected(it)) },
+            onEmojiChange = { onIntent(CreateChecklistIntent.OnEmojiSelected(it)) },
+            onDismiss = { onIntent(CreateChecklistIntent.OnLookDismiss) },
+        )
+    }
+}
+
+/** The project's mark before its name; empty = a recessed tile with a smiley. Opens "Colour and emoji". */
+@Composable
+private fun LookTile(state: CreateChecklistState, onClick: () -> Unit) {
+    val description = stringResource(Res.string.project_look_title)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(AppSurface.recessed())
+            .clickable(enabled = !state.isSubmitting, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+    ) {
+        if (state.colorIndex == null && state.emoji == null) {
+            Icon(Icons.Outlined.EmojiEmotions, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            ProjectMark(colorIndex = state.colorIndex, emoji = state.emoji, autoKey = 0L, size = 56.dp)
+        }
+    }
 }
 
 // ── Reminder ────────────────────────────────────────────────────────────────────────────────────

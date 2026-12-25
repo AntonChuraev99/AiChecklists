@@ -133,6 +133,21 @@ interface ChecklistRepository {
      */
     suspend fun setFoldersEnabled(checklistId: Long, value: Boolean)
 
+    /**
+     * Sets the project's colour and emoji in ONE write, marked for sync; items and fills are not
+     * touched. BOTH values are replaced: null means "not chosen", so pass the current value of the one
+     * that does not change. Removing a choice reaches the user's other devices.
+     *
+     * This is the only way to change them: [updateChecklist] and [updateChecklistTemplate] keep what is
+     * stored, so a screen that saves an older copy of the list cannot undo a fresh choice.
+     *
+     * @param colorIndex index in the project palette, not negative (else [IllegalArgumentException]).
+     * @param emoji trimmed and cut to one sign, see `normalizeProjectEmoji`; blank = not chosen.
+     *
+     * Default no-op so the many inline test fakes need not override it.
+     */
+    suspend fun updateChecklistAppearance(checklistId: Long, colorIndex: Int?, emoji: String?) {}
+
     // One-shot reminders (independent of repeat)
     suspend fun setReminder(checklistId: Long, reminderAt: Long?)
 
@@ -233,6 +248,19 @@ interface ChecklistRepository {
      * deliberate choice, not a missed filter.
      */
     fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>>
+
+    /**
+     * [observeRemindersInRange] plus the tasks that are already done (`isDone = true`), for a calendar
+     * that keeps them on their day.
+     *
+     * A done one-shot is on its own date. A done REPEATING task gives one entry, the occurrence it was
+     * ticked at: its series stands still until it is unticked, so later days would promise something
+     * that will not ring.
+     *
+     * The default body exists only for test doubles and has no done tasks.
+     */
+    fun observeRemindersInRangeWithDone(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
+        observeRemindersInRange(fromMs, toMs)
 
     /**
      * One-shot version of [observeRemindersInRange] for use in suspend contexts.

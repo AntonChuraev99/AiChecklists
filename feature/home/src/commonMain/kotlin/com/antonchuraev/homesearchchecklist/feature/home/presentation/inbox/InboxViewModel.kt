@@ -2,6 +2,12 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
+import aichecklists.core.designsystem.generated.resources.carry_over_failed
+import aichecklists.core.designsystem.generated.resources.carry_over_moved_someday
+import aichecklists.core.designsystem.generated.resources.carry_over_moved_today
+import aichecklists.core.designsystem.generated.resources.carry_over_moved_tomorrow
+import aichecklists.core.designsystem.generated.resources.project_look_failed
+import aichecklists.core.designsystem.generated.resources.undo
 import aichecklists.core.designsystem.generated.resources.inbox_open_failed
 import aichecklists.core.designsystem.generated.resources.error_save_failed
 import aichecklists.core.designsystem.generated.resources.inbox_task_update_failed
@@ -24,6 +30,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
@@ -34,6 +42,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -57,14 +67,20 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionResult
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationsBannerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
@@ -100,11 +116,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
@@ -114,6 +130,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
 
 private const val TAG = "InboxViewModel"
 
@@ -172,6 +193,8 @@ class InboxViewModel(
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
     // One offer per day on Home, shared with the hints. Null in tests = every banner by its own rules only.
     private val homeHints: HomeHintJournal? = null,
+    // "Stayed from yesterday". Null (tests), or no datastore = no card.
+    private val carryOver: CarryOverSource? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -247,21 +270,41 @@ class InboxViewModel(
     )
 
     /**
-     * The toolbar overflow's three mutually-exclusive surfaces, held as ONE value.
+     * The small menu of the system Inbox and the dialogs of a project, held as ONE value: they are never
+     * open at once. The project's settings sheet is [projectMenu].
      *
-     * Grouped rather than kept as three sibling flows for two reasons. Kotlin's typed `combine` tops
-     * out at five sources, and — more importantly — these three can never be open at once: the menu
-     * closes when it launches a dialog. Three independent booleans make the illegal state
-     * ("menu and delete dialog both up") representable and reachable through any missed transition.
+     * @property targetId the project a dialog is about, fixed when it opens.
      */
     private data class ListMenuState(
+        val targetId: Long? = null,
         val menuOpen: Boolean = false,
         val renameDraft: String? = null,
         val deleteConfirmationOpen: Boolean = false,
+        val look: ProjectLookUi? = null,
     )
+
+    /** Where the open capture dock puts the task. */
+    private data class CaptureState(val targetId: Long? = null, val pickerOpen: Boolean = false)
+
+    private val _capture = MutableStateFlow(CaptureState())
+    private val lookWrites = Mutex()
 
     private val _listMenu = MutableStateFlow(ListMenuState())
     private val _displayOptionsOpen = MutableStateFlow(false)
+
+    /** The writes of the project's settings sheet, shared with the project's own screen. */
+    private val menuWriter = ProjectMenuWriter(repository, reminderCoordinator, analytics, SOURCE_OVERFLOW)
+
+    private val projectMenu = ProjectMenuController(
+        scope = viewModelScope,
+        repository = repository,
+        writer = menuWriter,
+        navigator = navigator,
+        logger = logger,
+        limits = { _userLimits.value },
+        fillLimitPaywallSource = PAYWALL_SOURCE_FILL_LIMIT,
+        onMessage = ::emitFormatted,
+    )
 
     /**
      * Non-null while the tab cannot be loaded at all — see [InboxScreenState.Error].
@@ -326,6 +369,33 @@ class InboxViewModel(
     }
     private val notificationsBannerFlow: StateFlow<NotificationsBannerUi?> =
         notificationsBanner?.banner ?: MutableStateFlow<NotificationsBannerUi?>(null)
+
+    private val carryOverCard: CarryOverController? = if (carryOver == null || datastore == null) {
+        null
+    } else {
+        CarryOverController(
+            scope = viewModelScope,
+            source = carryOver,
+            datastore = datastore,
+            clock = _now,
+            logger = logger,
+            canAddReminder = { _userLimits.value.canAddReminder(it) },
+            onReminderLimit = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_CARRY_OVER) },
+            onMoved = ::emitMoved,
+            onFailed = { emitMessage(Res.string.carry_over_failed) },
+        )
+    }
+
+    private val reminderAsk: ReminderAskController? = datastore?.let { store ->
+        ReminderAskController(
+            scope = viewModelScope,
+            datastore = store,
+            clock = _now,
+            supported = reminderScheduler.supportsSystemNotifications,
+            enabled = { reminderScheduler.areNotificationsEnabled() },
+            logger = logger,
+        )
+    }
 
     private val displayState = combine(
         displayPrefs.observeDisplayOptions(),
@@ -536,6 +606,15 @@ class InboxViewModel(
         val nowMillis: Long,
     )
 
+    private data class Notices(
+        val menu: ListMenuState,
+        val projectMenu: ProjectMenuStep?,
+        val banner: NotificationsBannerUi?,
+        val promo: TelegramPromoDecision?,
+        val carryOver: CarryOverUi?,
+        val reminderAskAt: Long?,
+    )
+
     override val screenState: StateFlow<InboxScreenState> = combine(
         // Pages arrive from the repository in TEMPLATE order; the display options are applied here,
         // at the edge, so every consumer downstream (the count in the toolbar, the task sheet, the
@@ -553,15 +632,20 @@ class InboxViewModel(
         // The staged task and the surfaces its due rail has open, paired for the same reason as the
         // sheet below: typed `combine` tops out at five sources, and these two are read together on
         // every frame the dock is up.
-        combine(_draft, dueController.state) { draft, due -> draft to due },
+        combine(_draft, dueController.state, _capture) { draft, due, capture -> Triple(draft, due, capture) },
         // Paired so the whole state still fits typed `combine`'s five-source ceiling; the sheet and
         // the limits that gate two of its rows belong to one interaction, so pairing costs no clarity.
         combine(sheet.state, _userLimits) { sheetState, limits -> sheetState to limits },
         // Grouped with the two banners to stay within the five-source ceiling.
-        combine(_listMenu, notificationsBannerFlow, telegramPromoEval) { menu, banner, promo ->
-            Triple(menu, banner, promo?.decision)
-        },
-    ) { list, selected, (draft, due), (itemSheet, userLimits), (listMenu, notificationsBanner, telegramPromoDecision) ->
+        combine(
+            combine(_listMenu, projectMenu.step) { menu, step -> menu to step },
+            notificationsBannerFlow,
+            telegramPromoEval,
+            carryOverCard?.ui ?: CarryOverController.None,
+            reminderAsk?.dueAt ?: flowOf(null),
+        ) { (menu, step), banner, promo, carried, askAt -> Notices(menu, step, banner, promo?.decision, carried, askAt) },
+    ) { list, selected, (draft, due, capture), (itemSheet, userLimits), notices ->
+        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried, askAt) = notices
         val (pages, display, loadError, nowMillis) = list
         val displayOptions = display.options
         val displayOptionsOpen = display.sheetOpen
@@ -577,6 +661,7 @@ class InboxViewModel(
             // row and silently retarget quick-add at nothing.
             val safeSelected = selected.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
             val current = pages.getOrNull(safeSelected)
+            val dialogPage = pages.firstOrNull { it.checklistId == listMenu.targetId }
             InboxScreenState.Content(
                 pages = pages,
                 selectedPage = safeSelected,
@@ -598,14 +683,13 @@ class InboxViewModel(
                 isPremium = userLimits?.isPremium == true,
                 maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
                     ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT,
-                // Opens on EVERY page: display options live in it. The header drops the project's own
-                // items on the Inbox, reading the page from this same state.
                 listMenuOpen = listMenu.menuOpen,
-                // The dialogs stay forced shut on the Inbox: it cannot be renamed or deleted, and the
-                // page can change under an open one (a project deleted on another device shifts the
-                // pager), which would leave a live "Delete checklist" pointed at the Inbox.
-                renameDraft = listMenu.renameDraft.takeIf { current?.isInbox == false },
-                deleteConfirmationOpen = listMenu.deleteConfirmationOpen && current?.isInbox == false,
+                projectMenu = projectMenuStep?.takeIf { step -> pages.any { it.checklistId == step.checklistId } },
+                dialogTargetId = listMenu.targetId,
+                // Shut on the Inbox, which cannot be renamed or deleted, and when a sync takes the project
+                // from under the dialog.
+                renameDraft = listMenu.renameDraft.takeIf { dialogPage?.isInbox == false },
+                deleteConfirmationOpen = listMenu.deleteConfirmationOpen && dialogPage?.isInbox == false,
                 displayOptions = displayOptions,
                 displayOptionsOpen = displayOptionsOpen,
                 nowMillis = nowMillis,
@@ -616,6 +700,11 @@ class InboxViewModel(
                 telegramPromoVisible = telegramPromoDecision == TelegramPromoDecision.Show,
                 telegramPromoTracksSlot = telegramPromoDecision == TelegramPromoDecision.Show ||
                     telegramPromoDecision == TelegramPromoDecision.AutoRest,
+                captureTargetId = capture.targetId,
+                capturePickerOpen = capture.pickerOpen,
+                projectLook = listMenu.look,
+                carryOver = carried,
+                reminderAskAt = askAt,
                 planNudgeDismissed = display.planNudgeDismissedAt > 0L &&
                     nowMillis - display.planNudgeDismissedAt < PLAN_NUDGE_SNOOZE_MILLIS,
             )
@@ -760,7 +849,14 @@ class InboxViewModel(
                 // Any successful emission clears the error, whoever fixed it. Without this a failed
                 // ensureInbox followed by the row arriving from a sync on another device would pin
                 // the tab on Error over a problem that no longer exists.
-                if (pages != null) _loadError.value = null
+                if (pages != null) {
+                    _loadError.value = null
+                    // A project deleted on another device takes its sheet and dialogs with it, for good:
+                    // they must not come back if the project does.
+                    val ids = pages.map { it.checklistId }.toSet()
+                    projectMenu.onProjects(ids)
+                    _listMenu.update { if (it.targetId == null || it.targetId in ids) it else ListMenuState() }
+                }
             }
         }
     }
@@ -780,15 +876,39 @@ class InboxViewModel(
 
             // Analytics ONLY — raising the dock is the host's job (see InboxRoute).
             //
-            // The emit moved here from the shell's "+" FAB handler, which is being deleted along with
-            // the FAB. Same EVENT name on purpose: `nav_create_fab_tapped` counts "the user reached
-            // for the manual create affordance", and renaming it when that affordance changed shape
-            // would split one series into two that cannot be summed. Only the SOURCE moves, from
-            // "fab" to "inline_row" — which is exactly what that param was added for.
+            // Same EVENT name as the "+" FAB and the inline row before it: it counts "the user reached
+            // for the manual create affordance"; only the SOURCE says which one.
             InboxIntent.OnAddTaskRowClick -> analytics.event(
                 AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
-                mapOf(AnalyticsParams.SOURCE to SOURCE_INLINE_ROW),
+                mapOf(AnalyticsParams.SOURCE to SOURCE_PINNED_BAR),
             )
+            InboxIntent.OnCapturePickerOpen -> _capture.update { it.copy(pickerOpen = true) }
+            InboxIntent.OnCapturePickerDismiss -> _capture.update { it.copy(pickerOpen = false) }
+            is InboxIntent.OnCaptureTargetSelected -> _capture.value = CaptureState(targetId = intent.checklistId)
+            InboxIntent.OnCaptureDockClosed -> _capture.value = CaptureState()
+            InboxIntent.OnAskGistiClick -> Unit // the route's: the chat belongs to the host
+            is InboxIntent.OnDraftHandedToChat -> onDraftHandedToChat(intent.text)
+
+            is InboxIntent.OnProjectLookClick -> openProjectLook(intent.checklistId)
+            is InboxIntent.OnProjectColorSelected -> changeProjectLook { it.copy(colorIndex = intent.colorIndex) }
+            is InboxIntent.OnProjectEmojiSelected -> changeProjectLook { it.copy(emoji = intent.emoji) }
+            InboxIntent.OnProjectLookDismiss -> _listMenu.value = ListMenuState()
+
+            InboxIntent.OnCarryOverMoveAll -> carryOverCard?.moveAllToToday()
+            InboxIntent.OnCarryOverChoose -> carryOverCard?.openChooser()
+            is InboxIntent.OnCarryOverToggle -> carryOverCard?.toggle(intent.itemId)
+            is InboxIntent.OnCarryOverMoveChosen -> carryOverCard?.moveChosen(intent.target)
+            InboxIntent.OnCarryOverChooserDismiss -> carryOverCard?.closeChooser()
+            InboxIntent.OnCarryOverHide -> carryOverCard?.hideForToday()
+            is InboxIntent.OnCarryOverUndo -> carryOverCard?.undo(intent.moves)
+
+            is InboxIntent.OnReminderAskYes -> if (intent.action == NotificationPermissionAction.SystemDialog) {
+                analytics.notificationPermissionRequested(NotificationPermissionSource.INBOX)
+            }
+            is InboxIntent.OnReminderAskResult -> onReminderAskResult(intent.result)
+            InboxIntent.OnReminderAskNotNow -> declineReminderAsk()
+            is InboxIntent.OnExampleClick -> onExampleClick(intent.text)
+            is InboxIntent.OnProjectStartTapped -> analytics.projectStartTapped(intent.kind, SOURCE_PROJECT_EMPTY)
             // Report BEFORE navigating, and unconditionally. The tap is the fact being measured:
             // if navigation later fails or the user backs straight out, "someone reached for
             // Analyze" still has to be true in the data — that is the whole reason the funnel
@@ -804,7 +924,11 @@ class InboxViewModel(
                 )
                 navigator.navigateToAnalyzeWithInput(intent.kind, intent.source)
             }
-            is InboxIntent.OnTaskCheckedChanged -> setTaskChecked(intent.taskId, intent.checked)
+            is InboxIntent.OnTaskCheckedChanged -> setTaskChecked(
+                taskId = intent.taskId,
+                checked = intent.checked,
+                source = if (intent.fromNextCard) SOURCE_NEXT_CARD else SOURCE_INBOX_TAB,
+            )
             // A fresh sheet state, not a copy: every sub-surface (note draft, reminder tab, custom
             // picker) belongs to the PREVIOUS task.
             is InboxIntent.OnTaskDetailsClick -> sheet.open(intent.taskId)
@@ -824,6 +948,7 @@ class InboxViewModel(
             InboxIntent.OnTaskNoteSave -> sheet.onAction(ItemSheetAction.NoteSave)
             InboxIntent.OnTaskNoteDismiss -> sheet.onAction(ItemSheetAction.NoteDismiss)
             InboxIntent.OnTaskReminderClick -> sheet.onAction(ItemSheetAction.ReminderClick)
+            is InboxIntent.OnTaskAlarmChanged -> sheet.setAlarmEnabled(intent.enabled)
             is InboxIntent.OnReminderTabSelected -> sheet.onAction(ItemSheetAction.ReminderTabSelected(intent.tab))
             is InboxIntent.OnReminderPresetSelected ->
                 sheet.onAction(ItemSheetAction.ReminderPresetSelected(intent.triggerAtMillis))
@@ -855,7 +980,10 @@ class InboxViewModel(
             InboxIntent.OnCustomPickerDismiss -> sheet.onAction(ItemSheetAction.CustomPickerDismiss)
 
             // ── Notifications-off banner ─────────────────────────────────────────────────
-            is InboxIntent.OnNotificationsStatusCheck -> notificationsBanner?.onStatusCheck(intent.settingsRequired)
+            is InboxIntent.OnNotificationsStatusCheck -> {
+                reminderAsk?.onStatusCheck(intent.settingsRequired)
+                notificationsBanner?.onStatusCheck(intent.settingsRequired)
+            }
             is InboxIntent.OnNotificationsBannerCta -> notificationsBanner?.onCta(intent.action)
             is InboxIntent.OnNotificationsBannerPermissionResult -> notificationsBanner?.onPermissionResult(intent.result)
             InboxIntent.OnNotificationsBannerDismiss -> notificationsBanner?.onDismiss()
@@ -915,34 +1043,46 @@ class InboxViewModel(
 
             InboxIntent.OnRetryLoad -> retryLoad()
 
-            InboxIntent.OnListMenuOpen -> _listMenu.value = ListMenuState(menuOpen = true)
+            InboxIntent.OnListMenuOpen -> {
+                val page = currentPage()
+                if (page == null || page.isInbox) {
+                    _listMenu.value = ListMenuState(menuOpen = true)
+                } else {
+                    projectMenu.open(page.checklistId)
+                    analytics.event(AnalyticsEvents.DetailUi.OVERFLOW_MENU_OPENED, mapOf(AnalyticsParams.SOURCE to SOURCE_OVERFLOW))
+                }
+            }
             InboxIntent.OnListMenuDismiss -> _listMenu.value = ListMenuState()
+            is InboxIntent.OnProjectMenu -> projectMenu.onAction(intent.action)
 
             InboxIntent.OnOpenCurrentChecklist -> {
-                val page = currentPage()
+                val page = menuPage()
                 if (page == null) {
-                    // Cannot happen while the menu is reachable (it only renders over a page), but a
-                    // silent return here would be a dead menu row — log it rather than swallow it.
+                    // Cannot happen while the row is reachable, but a silent return would be a dead row.
                     logger.warning(TAG, "open-current skipped: no settled page")
                 } else {
                     closeSheets()
-                    _listMenu.value = ListMenuState()
+                    projectMenu.close()
                     navigator.navigateToChecklistDetail(page.checklistId)
                 }
             }
 
-            // Seeded from the CURRENT page rather than from an empty string: renaming is almost
-            // always an edit of the existing name, and an empty field would make the user retype it.
-            InboxIntent.OnRenameChecklistClick -> _listMenu.value = ListMenuState(
-                renameDraft = currentPage()?.title.orEmpty(),
-            )
+            // Seeded with the name: renaming is almost always an edit of the existing one.
+            InboxIntent.OnRenameChecklistClick -> {
+                val page = menuPage()
+                projectMenu.close()
+                _listMenu.value = ListMenuState(targetId = page?.checklistId, renameDraft = page?.title.orEmpty())
+            }
 
             is InboxIntent.OnRenameDraftChanged -> _listMenu.update { it.copy(renameDraft = intent.text) }
             InboxIntent.OnConfirmRenameChecklist -> renameChecklist()
             InboxIntent.OnDismissRenameChecklist -> _listMenu.value = ListMenuState()
 
-            InboxIntent.OnDeleteChecklistClick ->
-                _listMenu.value = ListMenuState(deleteConfirmationOpen = true)
+            InboxIntent.OnDeleteChecklistClick -> {
+                val page = menuPage()
+                projectMenu.close()
+                _listMenu.value = ListMenuState(targetId = page?.checklistId, deleteConfirmationOpen = true)
+            }
 
             InboxIntent.OnConfirmDeleteChecklist -> deleteChecklist()
             InboxIntent.OnDismissDeleteChecklist -> _listMenu.value = ListMenuState()
@@ -975,6 +1115,17 @@ class InboxViewModel(
         val pages = _pages.value ?: return null
         return pages.getOrNull(_selectedPage.value.coerceIn(0, (pages.size - 1).coerceAtLeast(0)))
     }
+
+    private fun pageOf(checklistId: Long): InboxPage? = _pages.value?.firstOrNull { it.checklistId == checklistId }
+
+    /** The project the open settings sheet belongs to; without one, the page on screen. */
+    private fun menuPage(): InboxPage? {
+        val step = projectMenu.step.value ?: return currentPage()
+        return pageOf(step.checklistId)
+    }
+
+    /** The project the open rename or delete dialog is about. */
+    private fun dialogPage(): InboxPage? = _listMenu.value.targetId?.let(::pageOf)
 
     // ── Writes ───────────────────────────────────────────────────────────────────────────────
 
@@ -1062,16 +1213,14 @@ class InboxViewModel(
     }
 
     /**
-     * Appends the trimmed quick-add text to the CURRENTLY VISIBLE page's checklist.
-     *
-     * Targeting the visible page is what makes the pager pay for itself: page 0 is "capture into the
-     * Inbox", pages 1..n are "quick-add to this project", with no extra UI.
+     * Appends the trimmed quick-add text to the project the dock's chip names: the page on screen until
+     * the user picks another one ([InboxScreenState.Content.capturePage]).
      */
     private fun addTask() {
         val content = screenState.value as? InboxScreenState.Content ?: return
         val draft = content.draft
         val text = draft.text.trim()
-        val page = content.pages.getOrNull(content.selectedPage)
+        val page = content.capturePage
         if (text.isEmpty() || page == null) {
             // Defensive only: the Add affordance is disabled while the text is blank, and the screen
             // hides the whole quick-add row while there are no pages, so neither half can normally be
@@ -1104,7 +1253,7 @@ class InboxViewModel(
 
                 // Template item FIRST so the fill row can carry its stable id from birth — the link
                 // is what keeps move/delete/edit from having to guess by text later.
-                val weekday = weekdayFor(checklist)
+                val weekday = checklist.weekdayForNewTask()
                 val priority = if (draft.important) 1 else 0
                 // Priority rides BOTH halves of the pair: the template feeds the edit screen and the
                 // fill feeds every list, and a star on only one of them is the template↔fill desync
@@ -1159,6 +1308,7 @@ class InboxViewModel(
                 // with it — a planner left expanded would sit over a fresh draft claiming a date it
                 // does not have, and would keep the AI source row hidden while it did.
                 dueController.reset()
+                dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(it, currentTimeMillis()) }
                 analytics.event(
                     AnalyticsEvents.Inbox.QUICK_ADDED,
                     buildMap {
@@ -1194,9 +1344,13 @@ class InboxViewModel(
      * The write itself is [ItemCheckWriter] — shared with the Home desk so the two v2 check surfaces
      * cannot drift (FEATURE_SPEC §11.2 "the same write as Inbox").
      */
-    private fun setTaskChecked(taskId: String, checked: Boolean) {
-        val content = screenState.value as? InboxScreenState.Content ?: return
-        val page = content.pages.getOrNull(content.selectedPage) ?: return
+    private fun setTaskChecked(taskId: String, checked: Boolean, source: String) {
+        val page = _pages.value?.pageOf(taskId)
+        if (page == null) {
+            logger.warning(TAG, "check toggle: task $taskId is on no page")
+            emitMessage(Res.string.inbox_task_update_failed)
+            return
+        }
 
         viewModelScope.launch {
             runCatching {
@@ -1205,7 +1359,7 @@ class InboxViewModel(
                     fillId = null,
                     itemId = taskId,
                     checked = checked,
-                    source = SOURCE_INBOX_TAB,
+                    source = source,
                 )
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -1219,6 +1373,21 @@ class InboxViewModel(
 
     /** The shared tick write (see [setTaskChecked]); built from this VM's own collaborators. */
     private val checkWriter = ItemCheckWriter(repository, reminderScheduler, analytics, logger)
+
+    /** The example the draft holds now, so a second example replaces it and the user's own text stays. */
+    private var draftExample: String? = null
+
+    private fun onExampleClick(text: String) {
+        analytics.event(
+            AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
+            mapOf(AnalyticsParams.SOURCE to SOURCE_EMPTY_EXAMPLE),
+        )
+        val draft = _draft.value
+        if (draft.text.isBlank() || draft.text == draftExample) {
+            draftExample = text
+            _draft.value = draft.copy(text = text)
+        }
+    }
 
     /**
      * Triage: pull the task out of the source checklist and append it to [targetChecklistId].
@@ -1269,7 +1438,7 @@ class InboxViewModel(
                 // A Weekly-view target groups its rows by ISO weekday, so a weekday-null row there is
                 // rendered by NO day section (see [weekdayFor]). Preserve the day the task already
                 // had — a Weekly→Weekly move keeps it — and only fall back to today when it has none.
-                val targetWeekday = moved.weekday ?: weekdayFor(target)
+                val targetWeekday = moved.weekday ?: target.weekdayForNewTask()
 
                 val newTemplateItem = ChecklistItem(
                     text = moved.text,
@@ -1312,7 +1481,7 @@ class InboxViewModel(
     // ── Toolbar overflow: whole-checklist actions ────────────────────────────────────────────
 
     /**
-     * Renames the CURRENT page's checklist.
+     * Renames the project the dialog was opened for.
      *
      * Guarded against the system Inbox at three layers — the menu is not offered there
      * ([screenState] forces it shut), and [decideRename] re-checks — because the page under an open
@@ -1323,7 +1492,7 @@ class InboxViewModel(
      * and a vanished target is what told the user "Enter a name" about a name they had entered.
      */
     private fun renameChecklist() {
-        val page = currentPage()
+        val page = dialogPage()
         when (val decision = decideRename(_listMenu.value.renameDraft, page)) {
             RenameDecision.BlankName -> {
                 // Blank input is a user action like any other: closing the dialog with no word about
@@ -1373,7 +1542,7 @@ class InboxViewModel(
     }
 
     /**
-     * Deletes the CURRENT page's checklist, alarms first.
+     * Deletes the project the dialog was opened for, alarms first.
      *
      * The two `cancel*` calls are not optional bookkeeping: alarms are held by the platform
      * scheduler keyed on the checklist id, so deleting the row without cancelling leaves a reminder
@@ -1384,7 +1553,7 @@ class InboxViewModel(
      * simply loses a page; [screenState] clamps the index and the anchor in the UI re-anchors.
      */
     private fun deleteChecklist() {
-        val page = currentPage()
+        val page = dialogPage()
         if (page == null || page.isInbox) {
             logger.warning(TAG, "checklist delete skipped: page=${page?.checklistId} isInbox=${page?.isInbox}")
             _listMenu.value = ListMenuState()
@@ -1399,19 +1568,9 @@ class InboxViewModel(
             runCatching {
                 val checklist = repository.getChecklistById(page.checklistId)
                     ?: error("Checklist ${page.checklistId} not found")
-                reminderCoordinator.disarmChecklist(checklist.id)
-                repository.deleteChecklist(checklist)
-                checklist
-            }.onSuccess { checklist ->
+                menuWriter.deleteProject(checklist, itemCount = page.tasks.size, source = SOURCE_OVERFLOW)
+            }.onSuccess {
                 _listMenu.value = ListMenuState()
-                analytics.event(
-                    AnalyticsEvents.Checklist.DELETED,
-                    mapOf(
-                        AnalyticsParams.CHECKLIST_ID to checklist.id.toString(),
-                        AnalyticsParams.ITEM_COUNT to page.tasks.size.toString(),
-                        AnalyticsParams.SOURCE to "inbox_overflow",
-                    ),
-                )
                 emitMessage(Res.string.inbox_checklist_deleted_message)
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -1428,10 +1587,97 @@ class InboxViewModel(
         sheet.close()
     }
 
-    /** Resolves [resource] off the UI thread and pushes it to the screen's snackbar host. */
-    private fun emitMessage(resource: StringResource) {
+    /** The chat took the draft. Text typed since then is the user's next thought and stays. */
+    private fun onDraftHandedToChat(text: String) {
+        if (_draft.value.text.trim() != text.trim()) return
+        _draft.value = _draft.value.cleared()
+        applyCaptureSeed(captureSeed.reseed(_draft.value))
+        dueController.reset()
+    }
+
+    private fun openProjectLook(checklistId: Long?) {
+        val page = if (checklistId == null) menuPage() else pageOf(checklistId)
+        projectMenu.close()
+        if (page == null || page.isInbox) {
+            logger.warning(TAG, "project look skipped: page=${page?.checklistId} isInbox=${page?.isInbox}")
+            return
+        }
+        _listMenu.value = ListMenuState(look = ProjectLookUi(page.checklistId, page.title, page.colorIndex, page.emoji))
+    }
+
+    /** Written at once, the sheet has no Save. A failed write puts the previous mark back. */
+    private fun changeProjectLook(change: (ProjectLookUi) -> ProjectLookUi) {
+        val before = _listMenu.value.look ?: return
+        val after = change(before)
+        _listMenu.update { it.copy(look = after) }
         viewModelScope.launch {
-            val text = getString(resource)
+            try {
+                // In order: two quick taps must not land the other way round.
+                lookWrites.withLock { repository.updateChecklistAppearance(after.checklistId, after.colorIndex, after.emoji) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "project look of ${after.checklistId} not saved: ${e.message}", e)
+                _listMenu.update { if (it.look == after) it.copy(look = before) else it }
+                emitMessage(Res.string.project_look_failed)
+            }
+        }
+    }
+
+    private fun onReminderAskResult(result: NotificationPermissionResult) {
+        // Settings were opened instead of a dialog: nothing was asked, ON_RESUME reads the answer.
+        if (result.openedSettings) return
+        analytics.notificationPermissionResult(
+            source = NotificationPermissionSource.INBOX,
+            granted = result.granted,
+            permanentlyDenied = result.permanentlyDenied,
+        )
+        if (!result.granted) {
+            // The banner follows with "Open settings" once the dialog cannot come up again.
+            if (result.permanentlyDenied) {
+                reminderAsk?.onDeclined(currentTimeMillis())
+                notificationsBanner?.onStatusCheck(settingsRequired = true)
+            } else {
+                declineReminderAsk()
+            }
+            return
+        }
+        reminderAsk?.onGranted()
+        if (notificationsBannerFlow.value != null) {
+            notificationsBanner?.onGrantedElsewhere() // says it itself
+        } else {
+            emitMessage(Res.string.notif_granted_snackbar)
+        }
+    }
+
+    /** The general banner would ask the same thing again right away, so it rests for this session too. */
+    private fun declineReminderAsk() {
+        reminderAsk?.onDeclined(currentTimeMillis())
+        notificationsBannerSession.suppressForSession()
+        viewModelScope.launch { notificationsBanner?.refresh() }
+    }
+
+    private fun emitMoved(target: CarryOverTarget, moves: List<CarryOverMove>) {
+        viewModelScope.launch {
+            val text = getString(
+                when (target) {
+                    CarryOverTarget.Today -> Res.string.carry_over_moved_today
+                    CarryOverTarget.Tomorrow -> Res.string.carry_over_moved_tomorrow
+                    CarryOverTarget.Someday -> Res.string.carry_over_moved_someday
+                },
+            )
+            val undo = getString(Res.string.undo)
+            _sideEffect.subscriptionCount.first { it > 0 }
+            _sideEffect.emit(InboxSideEffect.ShowMoved(text, undo, moves))
+        }
+    }
+
+    /** Resolves [resource] off the UI thread and pushes it to the screen's snackbar host. */
+    private fun emitMessage(resource: StringResource) = emitFormatted(resource, emptyList())
+
+    private fun emitFormatted(resource: StringResource, args: List<Any>) {
+        viewModelScope.launch {
+            val text = getString(resource, *args.toTypedArray())
             // A MutableSharedFlow with no replay DROPS emissions while nobody collects, and one
             // message is produced from `init` — the ensureInbox failure — which can beat the screen's
             // collector to the channel. Waiting for the first subscriber makes that message
@@ -1440,28 +1686,6 @@ class InboxViewModel(
             _sideEffect.emit(InboxSideEffect.ShowMessage(text))
         }
     }
-
-    /**
-     * ISO weekday (1=Mon..7=Sun) to stamp on a row written into [checklist]: today for a Weekly-view
-     * checklist, null for a Standard one.
-     *
-     * `WeeklyChecklistDetailContent` renders one section per ISO day and filters
-     * `items.weekday == weekday`, so a weekday-NULL row inside a Weekly checklist is drawn by NO
-     * section: it exists in the template and the fill, shows up in this pager, and is invisible and
-     * unmanageable the moment the user opens that project. Defaulting to today matches the Weekly
-     * screen's own per-day add row rather than hiding Weekly projects from the pager and the move
-     * picker (which would silently drop whole projects out of the Inbox tab).
-     *
-     * Both sides of the pair must get the SAME value — the template feeds the edit screen, the fill
-     * feeds the detail screen, and a weekday on only one of them is the same invisibility bug one
-     * screen later.
-     */
-    private fun weekdayFor(checklist: Checklist): Int? =
-        if (checklist.viewMode == ChecklistViewMode.Weekly) {
-            Clock.System.todayIn(TimeZone.currentSystemDefault()).dayOfWeek.isoDayNumber
-        } else {
-            null
-        }
 
     /**
      * Projects one checklist + its default fill into a pager page.
@@ -1479,6 +1703,15 @@ class InboxViewModel(
             tasks = fill?.items.orEmpty()
                 .filterNot { item -> item.templateItemId?.let { it in folderTemplateIds } == true }
                 .map(::InboxTask),
+            colorIndex = colorIndex,
+            emoji = emoji,
+            menu = ProjectMenuSettings(
+                separateCompleted = separateCompleted,
+                autoDeleteCompleted = autoDeleteCompleted,
+                foldersEnabled = foldersEnabled,
+                weekly = viewMode == ChecklistViewMode.Weekly,
+                hasCompleted = fill?.items.orEmpty().any { it.checked },
+            ),
         )
     }
 
@@ -1515,6 +1748,15 @@ class InboxViewModel(
          */
         const val PAYWALL_SOURCE_DOCK_REPEAT = "inbox_capture_repeat_limit"
 
+        /** Paywall attribution for "Fill checklist" of a project page at the free limit of fills. */
+        const val PAYWALL_SOURCE_FILL_LIMIT = "inbox_fill_limit"
+
+        /** `source` of what was done from the project's settings sheet here. */
+        const val SOURCE_OVERFLOW = "inbox_overflow"
+
+        /** Paywall attribution for the "stayed from yesterday" card when its tasks need more free reminders. */
+        const val PAYWALL_SOURCE_CARRY_OVER = "carry_over_reminder_limit"
+
         /**
          * Stamped on every emit this screen shares with the control arm (`item_checked`,
          * `item_unchecked`, `item_auto_deleted`, `fill_completed`).
@@ -1532,20 +1774,37 @@ class InboxViewModel(
         const val SOURCE_INBOX_TAB = "inbox_tab"
 
         /**
-         * Wire value of [AnalyticsParams.SOURCE] on `nav_create_fab_tapped` since the floating "+"
-         * was replaced by the inline row at the end of the list.
-         *
-         * The old value `"fab"` is NOT reused: the two are the same intent reached through different
-         * affordances, and keeping them apart is the only way to read whether moving capture into the
-         * list changed how often people start one. Both values live under one event, so the total is
-         * still comparable across the change.
+         * Wire value of [AnalyticsParams.SOURCE] on `nav_create_fab_tapped` since adding moved to the
+         * bottom plate. Before: `"fab"`, then `"inline_row"`; old values are never reused.
          *
          * Duplicated as a literal in `TodayViewModel` (the Calendar tab lost the same FAB and reports
          * the same source); a shared constant would have to live in `core:common:api` next to the
          * event name, which is where it belongs if a third surface ever appears.
          */
-        const val SOURCE_INLINE_ROW = "inline_row"
+        const val SOURCE_PINNED_BAR = "pinned_bar"
+
+        /** `nav_create_fab_tapped` from an example row of the empty Inbox. */
+        const val SOURCE_EMPTY_EXAMPLE = "empty_example"
+
+        /** `item_checked` from the next-task card, beside [SOURCE_INBOX_TAB] for a row. */
+        const val SOURCE_NEXT_CARD = "inbox_next_card"
+
+        /** `ai_entry_tapped` from an empty project page. */
+        const val SOURCE_PROJECT_EMPTY = "project_empty"
     }
+}
+
+/** The app's [CarryOverSource]; [source] is the reminder events' `source`. */
+internal fun CarryOverUseCase.asSource(source: String = "carry_over"): CarryOverSource = object : CarryOverSource {
+    override fun observe(now: Instant) = observeStayedFromYesterday(now)
+    override suspend fun fits(
+        tasks: List<TodayReminderInfo.ItemLevel>,
+        target: CarryOverTarget,
+        canAddReminder: suspend (activeCount: Int) -> Boolean,
+    ) = fitsReminderLimit(tasks.associateWith { target }, canAddReminder = canAddReminder)
+    override suspend fun move(tasks: List<TodayReminderInfo.ItemLevel>, target: CarryOverTarget) =
+        move(tasks, target, source)
+    override suspend fun undo(moves: List<CarryOverMove>) = undo(moves, source)
 }
 
 /**

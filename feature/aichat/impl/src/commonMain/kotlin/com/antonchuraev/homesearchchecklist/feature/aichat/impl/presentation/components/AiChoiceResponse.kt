@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_choice_edit_label
@@ -75,6 +78,7 @@ import aichecklists.core.designsystem.generated.resources.chat_preview_new_list_
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceAction
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceKind
@@ -101,7 +105,7 @@ import org.jetbrains.compose.resources.stringResource
  *          ├─────────────────────────────┤  1dp contentOutline, full bubble width
  *          │ [Primary] [Default] Cancel   │  FlowRow — Escape LAST, as a ghost in the same flow
  *          │   — or —                     │
- *          │ ● Shopping        12 • 3 Jul │  OptionRows when the options are destinations
+ *          │ Shopping          12 • 3 Jul │  OptionRows when the options are destinations
  *          │ ● Groceries                8 │
  *          │ Cancel                       │
  *          └─────────────────────────────┘
@@ -119,6 +123,9 @@ import org.jetbrains.compose.resources.stringResource
  *                 An explicit parameter, NOT a BoxWithConstraints measurement: both surfaces can
  *                 be the same width on the same phone, so width cannot tell them apart. Caps how
  *                 many preview rows render before the overflow line.
+ * @param onPage   The full-height chat (design refresh 2026-12-24 §3): a full-width white card on the
+ *                 page instead of a bubble beside the avatar, with the confirm option spanning it.
+ *                 A question ([isQuestion]) has no card there: text and [ChoiceTiles].
  * @param onSelect    Called with a chip's option id when tapped.
  * @param onEditChange Called as the user types in the inline edit field.
  * @param onEditConfirm Called when the user confirms the inline edit (primary chip).
@@ -135,6 +142,7 @@ fun AiChoiceResponse(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     onMemoryToggle: (Boolean) -> Unit = {},
+    onPage: Boolean = false,
 ) {
     val choice = pending.choice
 
@@ -144,7 +152,34 @@ fun AiChoiceResponse(
             slideInVertically(animationSpec = tween(400)) { it / 12 },
         exit = fadeOut(animationSpec = tween(200)),
     ) {
-        if (choice.prompt.isNotBlank()) {
+        if (choice.prompt.isNotBlank() && onPage && pending.editText == null && isQuestion(choice)) {
+            QuestionOnPage(
+                pending = pending,
+                compact = compact,
+                onSelect = onSelect,
+                onMemoryToggle = onMemoryToggle,
+                modifier = modifier,
+            )
+        } else if (choice.prompt.isNotBlank() && onPage) {
+            // Design refresh 2026-12-24 §3: one white card on the page, full width, no avatar — the
+            // confirm button spans it. Same rows, memory switch, executing state and callbacks.
+            Surface(
+                shape = AppShapeTokens.Group,
+                color = AppChatColors.raised(),
+                modifier = modifier.fillMaxWidth(),
+            ) {
+                ChoiceTurnContent(
+                    pending = pending,
+                    compact = compact,
+                    onSelect = onSelect,
+                    onEditChange = onEditChange,
+                    onEditConfirm = onEditConfirm,
+                    onMemoryToggle = onMemoryToggle,
+                    widePrimary = true,
+                    modifier = Modifier.fillMaxWidth().animateContentSize().padding(vertical = AppDimens.SpacingXs),
+                )
+            }
+        } else if (choice.prompt.isNotBlank()) {
             // B §2.9: no sender label — the avatar sits BESIDE the bubble (this block is always the
             // newest assistant turn, so it is the last of its run and carries it).
             Row(
@@ -164,56 +199,139 @@ fun AiChoiceResponse(
                 ) {
                     // Hug the content (B mock): without the intrinsic cap a short question with two
                     // chips would stretch to the 300dp limit.
-                    Column(
+                    ChoiceTurnContent(
+                        pending = pending,
+                        compact = compact,
+                        onSelect = onSelect,
+                        onEditChange = onEditChange,
+                        onEditConfirm = onEditConfirm,
+                        onMemoryToggle = onMemoryToggle,
+                        widePrimary = false,
                         modifier = Modifier
                             .width(IntrinsicSize.Max)
                             .animateContentSize(),
-                    ) {
-                        Column(
-                            // The question speaks as one unit; each object row then overrides with
-                            // its own role-carrying description (see ObjectRow). The actions below
-                            // stay separate targets.
-                            modifier = Modifier.semantics(mergeDescendants = true) {},
-                        ) {
-                            ChoiceHeader(prompt = choice.prompt, kind = choice.kind)
-                            if (choice.objectRows.isNotEmpty()) {
-                                ObjectRows(
-                                    rows = choice.objectRows,
-                                    compact = compact,
-                                    modifier = Modifier.padding(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 4.dp),
-                                )
-                            }
-                            // Agent batch: numbered steps. Untouched by D2 — object rows assume ONE
-                            // typed object, a batch is N heterogeneous ones.
-                            pending.batchItems?.let { items ->
-                                BatchActionList(
-                                    items = items,
-                                    modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 6.dp),
-                                )
-                            }
-                        }
-                        ChoiceTurnActions(
-                            pending = pending,
-                            onSelect = onSelect,
-                            onEditChange = onEditChange,
-                            onEditConfirm = onEditConfirm,
-                            onMemoryToggle = onMemoryToggle,
-                        )
-                    }
+                    )
                 }
             }
         } else {
             // Stand-alone fallback (no message to attach to): the actions under the avatar slot.
-            Column(modifier = modifier.fillMaxWidth().padding(start = ChatAvatarLayout.Slot)) {
+            Column(modifier = modifier.fillMaxWidth().padding(start = if (onPage) AppDimens.SpacingSm else ChatAvatarLayout.Slot)) {
                 ChoiceActionsArea(
                     pending = pending,
                     onSelect = onSelect,
                     onEditChange = onEditChange,
                     onEditConfirm = onEditConfirm,
                     contentPadding = false,
+                    onPlane = onPage,
                 )
             }
         }
+    }
+}
+
+/** "Which list?" on the page: the question as a reply, what it is about, the tiles, a quiet Cancel. */
+@Composable
+private fun QuestionOnPage(
+    pending: PendingChoice,
+    compact: Boolean,
+    onSelect: (optionId: String) -> Unit,
+    onMemoryToggle: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
+    val choice = pending.choice
+    // 8dp in: on the edge of the plain replies above.
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingSm)) {
+        Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            ChatMarkdownText(
+                markdown = choice.prompt,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (choice.objectRows.isNotEmpty()) {
+                ObjectRows(rows = choice.objectRows, compact = compact, modifier = Modifier.padding(top = AppDimens.SpacingXs))
+            }
+        }
+        if (pending.showMemoryToggle) {
+            MemoryRow(
+                checked = pending.rememberChoice,
+                enabled = pending.executingId == null,
+                onCheckedChange = onMemoryToggle,
+                inset = 0.dp,
+            )
+        }
+        Spacer(modifier = Modifier.height(if (pending.showMemoryToggle) AppDimens.SpacingXs else AppDimens.SpacingMd))
+        QuestionAnswers(pending = pending, onSelect = onSelect)
+    }
+}
+
+/** The tiles and the escape under them. */
+@Composable
+private fun QuestionAnswers(pending: PendingChoice, onSelect: (optionId: String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        ChoiceTiles(
+            options = pending.choice.options,
+            executingId = pending.executingId,
+            executingLabel = pending.executingLabel ?: stringResource(Res.string.chat_choice_executing_default),
+            onSelect = onSelect,
+        )
+        pending.choice.escape?.let { escape ->
+            AiChoiceChip(
+                label = escape.label,
+                role = escape.role,
+                onClick = { onSelect(escape.id) },
+                enabled = pending.executingId == null,
+                maxLines = 1,
+                // The ghost's own 12dp inset would push its words off the text edge.
+                modifier = Modifier.offset(x = (-12).dp),
+            )
+        }
+    }
+}
+
+/** The proposal itself: header, object rows or batch steps, then the actions. Shared by bubble and card. */
+@Composable
+private fun ChoiceTurnContent(
+    pending: PendingChoice,
+    compact: Boolean,
+    onSelect: (optionId: String) -> Unit,
+    onEditChange: (String) -> Unit,
+    onEditConfirm: () -> Unit,
+    onMemoryToggle: (Boolean) -> Unit,
+    widePrimary: Boolean,
+    modifier: Modifier,
+) {
+    val choice = pending.choice
+    Column(modifier = modifier) {
+        Column(
+            // The question speaks as one unit; each object row then overrides with its own
+            // role-carrying description (see ObjectRow). The actions below stay separate targets.
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+        ) {
+            ChoiceHeader(prompt = choice.prompt, kind = choice.kind)
+            if (choice.objectRows.isNotEmpty()) {
+                ObjectRows(
+                    rows = choice.objectRows,
+                    compact = compact,
+                    modifier = Modifier.padding(start = 14.dp, top = 6.dp, end = 14.dp, bottom = 4.dp),
+                )
+            }
+            // Agent batch: numbered steps. Untouched by D2 — object rows assume ONE typed object, a
+            // batch is N heterogeneous ones.
+            pending.batchItems?.let { items ->
+                BatchActionList(
+                    items = items,
+                    modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 6.dp),
+                )
+            }
+        }
+        ChoiceTurnActions(
+            pending = pending,
+            onSelect = onSelect,
+            onEditChange = onEditChange,
+            onEditConfirm = onEditConfirm,
+            onMemoryToggle = onMemoryToggle,
+            widePrimary = widePrimary,
+        )
     }
 }
 
@@ -222,6 +340,8 @@ fun AiChoiceResponse(
  * reply that already said the outcome (or asked the question) carries its Undo / Move / answer
  * options inside its own bubble, under the divider the bubble draws. Same chips, same callbacks,
  * same executing state as the stand-alone block.
+ *
+ * @param onPage The reply has no bubble (full-height chat): the actions sit on the page.
  */
 @Composable
 fun AttachedChoiceActions(
@@ -229,13 +349,15 @@ fun AttachedChoiceActions(
     onSelect: (optionId: String) -> Unit,
     onEditChange: (String) -> Unit = {},
     onEditConfirm: () -> Unit = {},
+    onPage: Boolean = false,
 ) {
     ChoiceActionsArea(
         pending = pending,
         onSelect = onSelect,
         onEditChange = onEditChange,
         onEditConfirm = onEditConfirm,
-        contentPadding = true,
+        contentPadding = !onPage,
+        onPlane = onPage,
     )
 }
 
@@ -253,6 +375,7 @@ private fun ChoiceTurnActions(
     onEditChange: (String) -> Unit,
     onEditConfirm: () -> Unit,
     onMemoryToggle: (Boolean) -> Unit,
+    widePrimary: Boolean,
 ) {
     val isExecuting = pending.executingId != null
     val isEditing = pending.editText != null
@@ -264,7 +387,9 @@ private fun ChoiceTurnActions(
             onCheckedChange = onMemoryToggle,
         )
     }
-    HorizontalDivider(
+    if (widePrimary) {
+        Spacer(modifier = Modifier.height(if (showMemory) 0.dp else AppDimens.SpacingXs))
+    } else HorizontalDivider(
         thickness = 1.dp,
         color = AppChatColors.contentOutline(),
         // The memory row brings its own 48dp line box; a bare divider after content needs air.
@@ -276,6 +401,7 @@ private fun ChoiceTurnActions(
         onEditChange = onEditChange,
         onEditConfirm = onEditConfirm,
         contentPadding = true,
+        widePrimary = widePrimary,
     )
 }
 
@@ -285,6 +411,9 @@ private fun ChoiceTurnActions(
  *
  * @param contentPadding True inside a bubble (12dp sides, 10 top, 12 bottom; option rows run
  *  edge-to-edge and own their insets). False for the stand-alone fallback, which sits on the plane.
+ * @param onPlane The chips sit on the full-height page itself, so the Default ones take the raised fill.
+ * @param widePrimary The page card: the confirm option spans the card on its own line, the rest wrap
+ *  under it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -294,6 +423,8 @@ private fun ChoiceActionsArea(
     onEditChange: (String) -> Unit,
     onEditConfirm: () -> Unit,
     contentPadding: Boolean,
+    widePrimary: Boolean = false,
+    onPlane: Boolean = false,
 ) {
     val choice = pending.choice
     val isExecuting = pending.executingId != null
@@ -330,6 +461,12 @@ private fun ChoiceActionsArea(
             }
         }
 
+        onPlane && isQuestion(choice) -> QuestionAnswers(
+            pending = pending,
+            onSelect = onSelect,
+            modifier = Modifier.padding(top = AppDimens.SpacingXs),
+        )
+
         usesOptionRows(choice.kind, choice.options) -> Column(
             modifier = Modifier.padding(
                 top = if (contentPadding) AppDimens.SpacingXs else 0.dp,
@@ -359,14 +496,31 @@ private fun ChoiceActionsArea(
 
         else -> {
             val fallbackLoading = stringResource(Res.string.chat_choice_executing_default)
-            FlowRow(
-                modifier = chipAreaModifier,
+            val wide = choice.options.firstOrNull {
+                widePrimary && (it.role == ChoiceRole.Primary || it.role == ChoiceRole.Destructive)
+            }
+            if (wide != null) {
+                ChoiceChipFor(
+                    wide, pending.executingId, pending.executingLabel, fallbackLoading, !isExecuting, onSelect,
+                    modifier = Modifier.fillMaxWidth().padding(start = side, end = side, top = AppDimens.SpacingXs),
+                    centered = true,
+                )
+            }
+            if (wide == null || choice.options.size > 1 || choice.escape != null) FlowRow(
+                modifier = if (wide == null) {
+                    chipAreaModifier
+                } else {
+                    Modifier.padding(start = side, end = side, bottom = AppDimens.SpacingXs)
+                },
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
                 // Tighter vertical rhythm between wrapped chip rows (4dp) than the horizontal gap.
                 verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
             ) {
-                choice.options.forEach { option ->
-                    ChoiceChipFor(option, pending.executingId, pending.executingLabel, fallbackLoading, !isExecuting, onSelect)
+                choice.options.filterNot { it === wide }.forEach { option ->
+                    ChoiceChipFor(
+                        option, pending.executingId, pending.executingLabel, fallbackLoading, !isExecuting, onSelect,
+                        onPlane = onPlane,
+                    )
                 }
                 choice.escape?.let { escape ->
                     AiChoiceChip(
@@ -571,6 +725,7 @@ private fun MemoryRow(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    inset: Dp = 14.dp,
 ) {
     Row(
         modifier = Modifier
@@ -582,7 +737,7 @@ private fun MemoryRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .padding(horizontal = 14.dp, vertical = AppDimens.SpacingXs),
+            .padding(horizontal = inset, vertical = AppDimens.SpacingXs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
     ) {
@@ -597,12 +752,11 @@ private fun MemoryRow(
 }
 
 /**
- * Destination options as rows (spec §2.1 OptionRows): leading project dot (the checklist's avatar
- * colour, [GistiColors.avatarContent] of [ChoiceOption.seedId]; a list icon when there is no seed),
- * label `bodyLarge` (2 lines, then ellipsis) and the meta trailing — never dropped, it is what tells
- * two identically named lists apart. Inset dividers between rows start under the label.
+ * Destination options as rows: label `bodyLarge` (2 lines, then ellipsis) at the start and the meta
+ * trailing — never dropped, it is what tells two identically named lists apart. No colour marks
+ * (owner, design refresh 2026-12-24); dividers between rows start at the text edge.
  *
- * Tap = execute, like a chip. The executing row swaps its dot for a spinner and its label for the
+ * Tap = execute, like a chip. The executing row swaps its meta for a spinner and its label for the
  * executing label; every other row dims to 38% and stops taking taps.
  */
 @Composable
@@ -615,8 +769,7 @@ private fun OptionRows(
     inset: Boolean,
 ) {
     val fallbackLoading = stringResource(Res.string.chat_choice_executing_default)
-    val start = if (inset) OptionRowStart else 0.dp
-    val end = if (inset) 14.dp else 0.dp
+    val start = if (inset) OptionRowInset else 0.dp
     options.forEachIndexed { index, option ->
         val isThisLoading = executingId == option.id
         val dim = if (blockInteractive || isThisLoading) 1f else DisabledAlpha
@@ -630,33 +783,11 @@ private fun OptionRows(
                     onClickLabel = option.label,
                     onClick = { onSelect(option.id) },
                 )
-                .padding(start = start, end = end, top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm)
+                .padding(start = start, end = start, top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm)
                 .alpha(dim),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OptionRowGap),
         ) {
-            val seed = option.seedId
-            Box(modifier = Modifier.size(OptionLeadSlot), contentAlignment = Alignment.Center) {
-                when {
-                    isThisLoading -> CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(OptionLeadSlot),
-                    )
-                    seed != null -> Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(GistiColors.avatarContent(seed)),
-                    )
-                    else -> Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.FormatListBulleted,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(OptionLeadSlot),
-                    )
-                }
-            }
             Text(
                 text = if (isThisLoading) (executingLabel ?: fallbackLoading) else option.label,
                 style = MaterialTheme.typography.bodyLarge,
@@ -666,7 +797,13 @@ private fun OptionRows(
                 modifier = Modifier.weight(1f),
             )
             val meta = option.meta
-            if (meta != null && !isThisLoading) {
+            if (isThisLoading) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(OptionSpinnerSize),
+                )
+            } else if (meta != null) {
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall,
@@ -679,7 +816,7 @@ private fun OptionRows(
             HorizontalDivider(
                 thickness = 1.dp,
                 color = AppChatColors.contentOutline(),
-                modifier = Modifier.padding(start = start + OptionLeadSlot + OptionRowGap),
+                modifier = Modifier.padding(start = start),
             )
         }
     }
@@ -693,9 +830,15 @@ private fun ChoiceChipFor(
     fallbackLoading: String,
     blockInteractive: Boolean,
     onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onPlane: Boolean = false,
+    centered: Boolean = false,
 ) {
     val isThisLoading = executingId == option.id
     AiChoiceChip(
+        modifier = modifier,
+        onPlane = onPlane,
+        centered = centered,
         label = option.label,
         role = option.role,
         onClick = { onSelect(option.id) },
@@ -830,7 +973,7 @@ private const val PREVIEW_CAP_FULL = 6
 
 private val ChoiceBubbleMaxWidth = 300.dp
 private val KindTileSize = 28.dp
-private val OptionRowStart = 12.dp
-private val OptionLeadSlot = 18.dp
+private val OptionRowInset = 14.dp
+private val OptionSpinnerSize = 18.dp
 private val OptionRowGap = 10.dp
 private const val DisabledAlpha = 0.38f

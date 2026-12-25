@@ -1,0 +1,166 @@
+package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
+
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Test
+import java.lang.reflect.Proxy
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Dates set from the item sheet itself (tiles, "Pick a date", the "Remind me" switch), no reminder sheet open. */
+class ItemSheetDueTest {
+
+    private val later = System.currentTimeMillis() + 3_600_000L
+    private val task = ChecklistFillItem(text = "Pay the rent", checked = false)
+    private var fill = fillOf(task)
+    private val rung = mutableListOf<Long>()
+    private val events = mutableListOf<Pair<String, String>>()
+    private var permission = true
+    private var limits: UserLimits? = null
+    private var activeReminders = 0
+
+    private val sheet = ItemSheetController(
+        scope = CoroutineScope(Dispatchers.Unconfined),
+        repository = fake<ChecklistRepository> { name, args ->
+            when (name) {
+                "getChecklistById" -> Checklist(id = 1L, name = "Home", items = emptyList())
+                "getFillById" -> fill
+                // One of the places is a list's own repeat: only the sum reaches the limit.
+                "countActiveReminders" -> activeReminders - 1
+                "countActiveRepeatSchedules" -> 1
+                "updateFill" -> { fill = args[0] as ChecklistFill; Unit }
+                else -> error("ChecklistRepository.$name")
+            }
+        },
+        reminderScheduler = fake<ChecklistReminderScheduler> { name, args ->
+            when (name) {
+                "hasNotificationPermission" -> permission
+                "scheduleItemReminder" -> { rung += args[3] as Long; Unit }
+                else -> Unit
+            }
+        },
+        analytics = fake<AnalyticsTracker> { name, args ->
+            if (name == "event") {
+                @Suppress("UNCHECKED_CAST")
+                events += args[0] as String to (args[1] as Map<String, Any>)[AnalyticsParams.SOURCE].toString()
+            }
+            Unit
+        },
+        logger = fake<AppLogger> { _, _ -> Unit },
+        attachmentStorage = fake<AttachmentStoragePort> { name, _ -> error(name) },
+        calendarEventLauncher = fake<CalendarEventLauncher> { name, _ -> error(name) },
+        config = ItemSheetHostConfig(tag = "Test", analyticsSource = "test", permissionSource = "test", deletedEvent = null),
+        userLimits = { limits },
+        rows = { id -> fill.items.find { it.id == id }?.let { ItemSheetRow(checklistId = 1L, fillId = 11L, item = it) } },
+        onMessage = { error("unexpected message $it") },
+        onOpenAttachment = { _, _ -> },
+        onUpgradeClick = {},
+    )
+
+    @Test
+    fun aTileSetsTheDateWithItsAlarmAndTheSecondTapTakesItOff() {
+        open(task)
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(later))
+        assertEquals(task.withReminderAt(later), stored)
+        assertEquals(listOf(later), rung)
+
+        sheet.onAction(ItemSheetAction.ReminderRemove)
+        assertEquals(task, stored)
+        assertEquals(
+            listOf(AnalyticsEvents.Reminder.ITEM_SET to "test", AnalyticsEvents.Reminder.ITEM_REMOVED to "test"),
+            events,
+        )
+    }
+
+    @Test
+    fun aTileKeepsTheTasksFullScreenAndItsMutedAlarm() {
+        val muted = task.withReminderAt(later).withReminderFullScreen(true).withAlarmEnabled(false)
+        open(muted)
+        permission = false
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(later + 60_000L))
+        assertEquals(muted.withReminderAt(later + 60_000L), stored)
+        assertEquals(emptyList(), rung)
+        assertEquals(false, sheet.state.value.notificationPermissionOpen, "a date without an alarm needs no permission")
+    }
+
+    @Test
+    fun withoutThePermissionTheDateIsKeptAndThePermissionIsAsked() {
+        permission = false
+        open(task)
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(later))
+        assertEquals(later, stored.reminderAt)
+        assertTrue(sheet.state.value.notificationPermissionOpen)
+    }
+
+    /** Two served values, so that a number written in the code cannot pass. */
+    @Test
+    fun atTheServedLimitATileAndThePickerOpenTheLockedSheetInstead() {
+        for (limit in listOf(5, 7)) {
+            limits = UserLimits(
+                maxChecklists = 5, maxFillsPerChecklist = 5, currentChecklistCount = 1, isPremium = false,
+                maxRecurringReminders = limit,
+            )
+            for (action in listOf(ItemSheetAction.ReminderPresetSelected(later), ItemSheetAction.CustomDateRequested)) {
+                activeReminders = limit
+                open(task)
+                sheet.onAction(action)
+                assertEquals(limit, sheet.state.value.reminder?.lockedAtLimit)
+                assertNull(sheet.state.value.customPicker)
+                assertNull(stored.reminderAt)
+            }
+            activeReminders = limit - 1
+            open(task)
+            sheet.onAction(ItemSheetAction.CustomDateRequested)
+            assertNotNull(sheet.state.value.customPicker)
+        }
+    }
+
+    @Test
+    fun theSwitchMutesTheDateAndRingsItAgain() {
+        open(task.withReminderAt(later))
+        sheet.setAlarmEnabled(false)
+        assertEquals(task.withReminderAt(later).withAlarmEnabled(false), stored)
+        assertEquals(emptyList(), rung)
+
+        sheet.setAlarmEnabled(true)
+        assertEquals(task.withReminderAt(later), stored)
+        assertEquals(listOf(later), rung)
+        assertEquals(listOf("test_alarm_off", "test_alarm_on"), events.map { it.second })
+    }
+
+    @Test
+    fun theRepeatRowOpensTheReminderSheetOnRepeat() {
+        open(task)
+        sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+        assertEquals(ReminderTab.REPEAT, sheet.state.value.reminder?.tab)
+        assertNotNull(sheet.state.value.reminder?.pendingRepeatConfig, "Save needs a rule to store")
+    }
+
+    private val stored get() = fill.items.single()
+
+    private fun open(item: ChecklistFillItem) {
+        fill = fillOf(item)
+        sheet.open(item.id)
+    }
+
+    private fun fillOf(item: ChecklistFillItem) =
+        ChecklistFill(id = 11L, checklistId = 1L, name = "", items = listOf(item), isDefault = true)
+
+    private inline fun <reified T : Any> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args -> answer(method.name, args ?: emptyArray()) } as T
+}

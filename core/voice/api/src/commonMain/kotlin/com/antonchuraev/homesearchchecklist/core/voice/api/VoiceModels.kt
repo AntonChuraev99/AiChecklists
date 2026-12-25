@@ -225,8 +225,46 @@ data class SpokenSummary(val sentences: Int, val truncated: Boolean, val source:
  * @property kind stable machine kind of the action, e.g. `checklist_created`, `item_added`; the UI picks an icon by it.
  * @property targetId id of the thing the action touched (checklist id), `null` when there is nothing to open.
  * @property count how many things the action touched when it is more than one (`items_added`), `null` otherwise.
+ * @property undo how to take the action back, `null` when it cannot be undone.
+ * @property reminderAtEpochMs when the reminder this action set will ring, `null` for other actions.
  */
-data class VoiceAgentAction(val title: String, val kind: String, val targetId: String? = null, val count: Int? = null)
+data class VoiceAgentAction(
+    val title: String,
+    val kind: String,
+    val targetId: String? = null,
+    val count: Int? = null,
+    val undo: VoiceUndo? = null,
+    val reminderAtEpochMs: Long? = null,
+)
+
+/**
+ * Id-based snapshot of a reversible action of a call: the voice layer's mirror of the chat's undo handle
+ * (`:core:voice` does not see `:feature:aichat`). Rows are addressed by id, never by [itemText].
+ */
+sealed interface VoiceUndo {
+    val checklistId: Long
+    val fillId: Long
+    val fillItemId: String
+    val itemText: String
+
+    /** One added item: undo removes the fill row and its template row. */
+    data class AddedItem(
+        override val checklistId: Long,
+        val checklistName: String,
+        override val fillId: Long,
+        override val fillItemId: String,
+        val templateItemId: String,
+        override val itemText: String,
+    ) : VoiceUndo
+
+    /** One checked-off item: undo unchecks it. */
+    data class CompletedItem(
+        override val checklistId: Long,
+        override val fillId: Long,
+        override val fillItemId: String,
+        override val itemText: String,
+    ) : VoiceUndo
+}
 
 /** What the server is doing on a turn before the first sentence. */
 enum class VoiceTurnProgress {

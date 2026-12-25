@@ -40,6 +40,8 @@ kotlin {
             implementation(projects.core.common.api)
             implementation(projects.core.remoteconfig.api)
             implementation(projects.core.voice.api)
+            // ToolCallDispatcher: Undo of a change the call made runs the chat's own undo.
+            implementation(projects.feature.aichat.api)
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)

@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice
 
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceUndo
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.ClientTurnId
 import com.antonchuraev.homesearchchecklist.core.voice.api.InterruptedTurn
@@ -334,5 +335,23 @@ class ChatAgentVoiceTurnGatewayTest {
             VoiceAgentAction("Groceries 2", VoiceActionMapper.KIND_UPDATED, "3"),
             VoiceActionMapper.toAction(DispatchOutcome.Success("chat_dispatch_renamed", listOf("Groceries", "Groceries 2"), 3)),
         )
+    }
+
+    @Test
+    fun actionCard_carriesTheUndoHandleAndTheReminderTime() {
+        val added = DispatchOutcome.Success(
+            "chat_dispatch_added_to",
+            listOf("Milk", "Groceries"),
+            3,
+            undo = UndoHandle.AddedItem(3, "Groceries", 30, "row", "tpl", "Milk"),
+        )
+        assertEquals(VoiceUndo.AddedItem(3, "Groceries", 30, "row", "tpl", "Milk"), VoiceActionMapper.toAction(added)?.undo)
+
+        val reminder = ToolCall.SetItemReminder(checklistHint = null, itemText = "Milk", at = 42L)
+        val set = DispatchOutcome.Success("chat_dispatch_reminder_set", listOf("Milk", "Fri"), 3)
+        assertEquals(42L, VoiceActionMapper.toAction(set, reminder)?.reminderAtEpochMs)
+
+        val done = DispatchOutcome.Success("chat_dispatch_completed", listOf("Milk", "Groceries"), 3)
+        assertEquals(null, VoiceActionMapper.toAction(done, reminder)?.reminderAtEpochMs)
     }
 }

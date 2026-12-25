@@ -129,6 +129,25 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.Toda
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.hostsAddTaskAction
 import kotlinx.coroutines.launch
+import aichecklists.core.designsystem.generated.resources.calendar_pick_date
+import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
+import aichecklists.core.designsystem.generated.resources.today_section_today
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.rememberUpdatedState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLargeHeader
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSourcesRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskDateRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.weekdayAbbrRes
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.toMyDayTask
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -137,6 +156,15 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import aichecklists.core.designsystem.generated.resources.my_day_tab
+import androidx.compose.foundation.layout.PaddingValues
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PinnedAddTaskChrome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
 
 /** The page under the capture dock (tab row + pager) — the region a dock must never resize. */
 internal const val CalendarContentTag = "calendar_content"
@@ -264,7 +292,25 @@ fun CalendarScreen(
      * v2 hosts pass [CreditsChipSource.V2_CALENDAR]; the control arm passes nothing.
      */
     creditsSource: String? = null,
+    /** "+ Add task" in the v2 shell's plate; null = the host has no plate (classic layout). */
+    onPinnedAddClick: (() -> Unit)? = null,
+    /** The v2 "My day" page. Null (the classic Calendar) = the Today agenda under Material tabs. */
+    myDay: MyDayState? = null,
+    onMyDayIntent: (TodayIntent) -> Unit = {},
+    /** The v2 Calendar page of a phone. */
+    week: CalendarWeekState = CalendarWeekState.Loading,
+    /** Where a capture can go and the list picked for it (null = the Inbox); v2 only. */
+    captureTargets: List<CaptureTarget> = emptyList(),
+    captureTargetId: Long? = null,
+    /** Hands the dock's text to the chat; null hides "Ask Gisti". */
+    onAskGisti: (() -> Unit)? = null,
+    evening: EveningState = EveningState(),
 ) {
+    val v2 = myDay != null
+    // The chosen day of the week view; null follows today, so midnight moves it by itself.
+    var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var datePickerOpen by rememberSaveable { mutableStateOf(false) }
+    var projectPickerOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -300,7 +346,9 @@ fun CalendarScreen(
     //     button there is no way to add a task at rail width at all") false. Gating here rather than
     //     widening the host's flag keeps that comment true and costs no capture path: every window
     //     size still has exactly one way into the dock.
-    val captureRowVisible = if (captureEnabled && !captureVisible) {
+    //
+    // v2 has no row here: its "+ Add task" sits in the shell's plate, at every width.
+    val captureRowVisible = if (!v2 && captureEnabled && !captureVisible) {
         rememberAppWindowSizeClass() == AppWindowSizeClass.Compact
     } else {
         false
@@ -353,8 +401,27 @@ fun CalendarScreen(
             dockWasOpen = true
         } else if (dockWasOpen) {
             dockWasOpen = false
+            projectPickerOpen = false
+            if (v2) onMyDayIntent(TodayIntent.OnCaptureDockClosed)
             onDueIntent(DraftDueIntent.OnPlannerCollapse)
         }
+    }
+
+    // ── The v2 Calendar page: its day, its header, what a capture there is for ───────────────────
+    val today = (week as? CalendarWeekState.Content)?.days?.today
+        ?: remember { Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(TimeZone.currentSystemDefault()).date }
+    val selectedDay = pickedEpochDay?.let(LocalDate::fromEpochDays) ?: today
+    val firstDay = remember { localeFirstDayOfWeek() }
+    val weekView = v2 && rememberAppWindowSizeClass() == AppWindowSizeClass.Compact
+    val selectDay: (LocalDate) -> Unit = { day -> pickedEpochDay = day.takeIf { it != today }?.toEpochDays() }
+    if (weekView) {
+        val currentOnCalendarIntent by rememberUpdatedState(onCalendarIntent)
+        val currentOnMyDayIntent by rememberUpdatedState(onMyDayIntent)
+        val shownWeek = weekStart(selectedDay, firstDay).toEpochDays()
+        LaunchedEffect(shownWeek) { currentOnCalendarIntent(CalendarIntent.OnWeekShown(shownWeek)) }
+        // Only a later day has something to say: today is the draft's own default, a past day takes nothing.
+        val captureDay = selectedDay.takeIf { captureVisible && pagerState.currentPage == 1 && it > today }?.toEpochDays()
+        LaunchedEffect(captureDay) { currentOnMyDayIntent(TodayIntent.OnCaptureDayChanged(captureDay)) }
     }
 
     // Root box: the scaffold, then — siblings drawn over it — the dock's scrim (over the WHOLE
@@ -376,7 +443,7 @@ fun CalendarScreen(
                     highlightRange = draft.smartAddHighlightRange(),
                     // Same as the Inbox tab (owner decision O3): keyboard down while the planner
                     // is open, back on Done.
-                    inputSuspended = due.plannerExpanded,
+                    inputSuspended = due.plannerExpanded || projectPickerOpen,
                     // The due rail, the same one the Inbox tab mounts. This tab draws the day's
                     // reminders, so its draft still arrives with a preset already applied
                     // ("Tonight", or "In 1 hour" once the evening has started) — the rail shows
@@ -417,7 +484,11 @@ fun CalendarScreen(
                         // see [CollapsibleSourceRow]. The two docks must behave identically here:
                         // a row that stays put on one tab and vanishes on the other is the drift
                         // this shared component exists to prevent.
-                        CollapsibleSourceRow(collapsed = due.plannerExpanded) {
+                        if (v2) {
+                            CollapsibleSourceRow(collapsed = due.plannerExpanded || draft.text.isNotBlank()) {
+                                CaptureSourcesRow(onSelect = onAiSourceTapped)
+                            }
+                        } else CollapsibleSourceRow(collapsed = due.plannerExpanded) {
                             SourceRowSection(
                                 title = stringResource(Res.string.capture_dock_ai_entry_title),
                                 style = SourceRowSectionStyle.Dock,
@@ -425,11 +496,40 @@ fun CalendarScreen(
                             )
                         }
                     },
+                    actionRow = if (!v2) null else {
+                        {
+                            val target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
+                                ?: captureTargets.firstOrNull { it.isInbox }
+                            CaptureActionRow(
+                                canAdd = draft.text.isNotBlank(),
+                                onAdd = onQuickAddSubmit,
+                                onAskGisti = onAskGisti,
+                            ) {
+                                if (target != null) CaptureProjectChip(target, onClick = { projectPickerOpen = true })
+                            }
+                        }
+                    },
                 )
             }
         }
+        val entryActions = remember(onMyDayIntent, onCalendarIntent) {
+            CalendarEntryActions(
+                onOpen = { info ->
+                    // A list's own reminder and a folder open the list, as before; a task opens its sheet.
+                    if (info is TodayReminderInfo.ItemLevel && !info.isFolder) {
+                        onMyDayIntent(TodayIntent.OnOpenTask(info.checklistId, info.fillId, info.itemId))
+                    } else {
+                        onCalendarIntent(CalendarIntent.OnReminderClick(info))
+                    }
+                },
+                onTick = { info -> onMyDayIntent(TodayIntent.OnCalendarTick(info.toMyDayTask(), done = !info.isDone)) },
+            )
+        }
+        // v2 only: the title names the page. A derived read, so it changes on a page change, not a frame.
+        val onMyDayPage by remember { derivedStateOf { pagerState.currentPage == 0 } }
         AppScaffold(
-            title = stringResource(Res.string.calendar_title),
+            // v2 draws its own large header inside the page.
+            title = if (v2) null else stringResource(Res.string.calendar_title),
             navigationIcon = if (drawerState != null) {
                 {
                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -445,7 +545,7 @@ fun CalendarScreen(
             // entry point, like its three siblings. Flat emission, not a Row: `AppScaffold` forwards
             // the slot into Material's `actions: RowScope.() -> Unit`.
             actions = {
-                if (creditsSource != null) {
+                if (creditsSource != null && !v2) {
                     CreditsToolbarAction(source = creditsSource)
                 }
             },
@@ -456,21 +556,22 @@ fun CalendarScreen(
                     .fillMaxSize()
                     .testTag(CalendarContentTag),
             ) {
-                PrimaryTabRow(
-                    selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.background,
-                ) {
-                    Tab(
-                        selected = pagerState.currentPage == 0,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                        text = { Text(stringResource(Res.string.today_title)) },
-                    )
-                    Tab(
-                        selected = pagerState.currentPage == 1,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                        text = { Text(stringResource(Res.string.calendar_nav_label)) },
+                if (v2) {
+                    CalendarHeader(
+                        onMyDayPage = onMyDayPage,
+                        myDay = myDay,
+                        day = selectedDay.takeIf { weekView },
+                        isToday = selectedDay == today,
+                        onToday = { selectDay(today) },
+                        onPickDate = { datePickerOpen = true },
+                        creditsSource = creditsSource,
                     )
                 }
+                CalendarTabs(
+                    v2 = myDay != null,
+                    selected = pagerState.currentPage,
+                    onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+                )
                 HorizontalPager(
                     state = pagerState,
                     // Tap-outside-to-dismiss for the capture dock. Without it BACK is the ONLY way out
@@ -514,8 +615,15 @@ fun CalendarScreen(
                         ),
                 ) { page ->
                     when (page) {
-                        0 -> TodayBody(
-                            state = todayState,
+                        0 -> if (myDay is MyDayState.Content) MyDayBody(
+                            content = myDay,
+                            onIntent = onMyDayIntent,
+                            onAddTask = if (captureEnabled && !captureVisible) onAddTaskRowClick else null,
+                            evening = evening,
+                            contentBottomPadding = bodyBottomPadding,
+                            dockReservePx = bodyDockReserve,
+                        ) else TodayBody(
+                            state = if (myDay == MyDayState.Loading) TodayScreenState.Loading else todayState,
                             onReminderClick = onTodayReminderClick,
                             onRetry = onTodayRetry,
                             contentBottomPadding = bodyBottomPadding,
@@ -534,7 +642,19 @@ fun CalendarScreen(
                             // pinned row is withheld by.
                             onAddTaskClick = if (captureRowVisible) onAddTaskRowClick else null,
                         )
-                        1 -> CalendarTabBody(
+                        1 -> if (weekView) CalendarWeekPage(
+                            state = week,
+                            today = today,
+                            selected = selectedDay,
+                            firstDay = firstDay,
+                            onSelect = selectDay,
+                            onRetry = { onCalendarIntent(CalendarIntent.OnRetry) },
+                            entryActions = entryActions,
+                            onAddForDay = if (captureEnabled && !captureVisible) onAddTaskRowClick else null,
+                            contentBottomPadding = bodyBottomPadding,
+                            dockReservePx = bodyDockReserve,
+                        ) else CalendarTabBody(
+                            entryActions = entryActions.takeIf { v2 },
                             state = calendarState,
                             onIntent = onCalendarIntent,
                             contentBottomPadding = bodyBottomPadding,
@@ -545,7 +665,7 @@ fun CalendarScreen(
                             // dock already up, rail/drawer width where the shell keeps its own "+").
                             // The body then narrows it further to the states
                             // `CalendarState.hostsAddTaskAction()` names.
-                            onAddTaskClick = if (captureRowVisible) onAddTaskRowClick else null,
+                            onAddTaskClick = if (captureRowVisible || (v2 && captureEnabled && !captureVisible)) onAddTaskRowClick else null,
                         )
                     }
                 }
@@ -593,8 +713,21 @@ fun CalendarScreen(
                 // inside a gesture; the settled states — the only ones a screenshot or a test observes
                 // — always hold exactly one control.
                 val pageHostsAddTask = when (pagerState.currentPage) {
-                    0 -> todayState.hostsAddTaskAction()
+                    0 -> when (myDay) {
+                        is MyDayState.Content -> myDay.showsFirstRow
+                        MyDayState.Loading -> false
+                        MyDayState.Failed, null -> todayState.hostsAddTaskAction()
+                    }
                     else -> calendarState.hostsAddTaskAction()
+                }
+                // v2: the same action in the shell's plate, unless the visible page already offers it.
+                if (onPinnedAddClick != null && v2) {
+                    val pageHasOwnAdd = when {
+                        pagerState.currentPage == 0 -> myDay is MyDayState.Content && myDay.showsFirstRow
+                        weekView -> week is CalendarWeekState.Content && week.days.hasOwnAdd(selectedDay, today)
+                        else -> calendarState.hostsAddTaskAction()
+                    }
+                    PinnedAddTaskChrome(visible = !captureVisible && !pageHasOwnAdd, onClick = onPinnedAddClick)
                 }
                 if (captureRowVisible && !pageHostsAddTask) {
                     AddTaskRow(
@@ -645,6 +778,92 @@ fun CalendarScreen(
     // renders in its own window, so its position in the tree decides nothing visually, but keeping it
     // out of the scrimmed subtree keeps it from ever being dimmed.
     DraftDueSheetHost(draft = draft, due = due, onIntent = onDueIntent)
+
+    if (datePickerOpen) {
+        CalendarDatePicker(selected = selectedDay, onPick = selectDay, onDismiss = { datePickerOpen = false })
+    }
+    if (projectPickerOpen) {
+        CaptureProjectPicker(
+            targets = captureTargets,
+            onSelect = { id ->
+                onMyDayIntent(TodayIntent.OnCaptureTargetSelected(id))
+                projectPickerOpen = false
+            },
+            onDismiss = { projectPickerOpen = false },
+            selectedId = captureTargetId ?: captureTargets.firstOrNull { it.isInbox }?.checklistId,
+        )
+    }
+}
+
+/** The v2 header: the day's count over "My day", the year and the month over the week. */
+@Composable
+private fun CalendarHeader(
+    onMyDayPage: Boolean,
+    myDay: MyDayState?,
+    day: LocalDate?,
+    isToday: Boolean,
+    onToday: () -> Unit,
+    onPickDate: () -> Unit,
+    creditsSource: String?,
+) {
+    val width = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).adaptiveContentWidth()
+    val credits: @Composable RowScope.() -> Unit = { if (creditsSource != null) CreditsToolbarAction(source = creditsSource) }
+    if (onMyDayPage || day == null) {
+        AppLargeHeader(
+            overline = null,
+            title = if (onMyDayPage) myDayTitle(myDay) else stringResource(Res.string.calendar_title),
+            modifier = width,
+            actions = credits,
+        )
+        return
+    }
+    AppLargeHeader(
+        overline = day.year.toString(),
+        title = stringResource(monthTitleRes(day)),
+        modifier = width,
+        onTitleClick = onPickDate,
+        titleTrailing = {
+            Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(Res.string.calendar_pick_date))
+        },
+        actions = {
+            if (!isToday) AppButtonText(text = stringResource(Res.string.today_section_today), onClick = onToday)
+            credits()
+        },
+    )
+}
+
+/** The page switch: the app's own page tabs in the v2 shell, Material tabs in the classic Calendar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarTabs(v2: Boolean, selected: Int, onSelect: (Int) -> Unit) {
+    if (v2) {
+        AppPageTabRow(
+            pages = listOf(
+                PageTab(stringResource(Res.string.my_day_tab)),
+                PageTab(stringResource(Res.string.calendar_nav_label)),
+            ),
+            selectedIndex = selected,
+            onSelect = onSelect,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .adaptiveContentWidth(),
+            contentPadding = PaddingValues(horizontal = AppDimens.ScreenPaddingHorizontal),
+        )
+        return
+    }
+    PrimaryTabRow(selectedTabIndex = selected, containerColor = MaterialTheme.colorScheme.background) {
+        Tab(
+            selected = selected == 0,
+            onClick = { onSelect(0) },
+            text = { Text(stringResource(Res.string.today_title)) },
+        )
+        Tab(
+            selected = selected == 1,
+            onClick = { onSelect(1) },
+            text = { Text(stringResource(Res.string.calendar_nav_label)) },
+        )
+    }
 }
 
 /**
@@ -663,6 +882,8 @@ private fun CalendarTabBody(
     contentBottomPadding: Dp = 0.dp,
     dockReservePx: () -> Int = NoDockReserve,
     onAddTaskClick: (() -> Unit)? = null,
+    /** Non-null = the v2 look: entries on project-coloured cards. */
+    entryActions: CalendarEntryActions? = null,
 ) {
     val onAddTask: (() -> Unit)? = onAddTaskClick?.takeIf { state.hostsAddTaskAction() }
 
@@ -670,6 +891,7 @@ private fun CalendarTabBody(
         CalendarState.Loading -> CalendarLoadingContent()
         is CalendarState.Content -> CalendarContent(
             state = state,
+            entryActions = entryActions,
             onIntent = onIntent,
             contentBottomPadding = contentBottomPadding,
             dockReservePx = dockReservePx,
@@ -703,6 +925,7 @@ private fun CalendarContent(
     onIntent: (CalendarIntent) -> Unit,
     contentBottomPadding: Dp = 0.dp,
     dockReservePx: () -> Int = NoDockReserve,
+    entryActions: CalendarEntryActions? = null,
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -779,6 +1002,7 @@ private fun CalendarContent(
         // ---- Top banner: week grid (free for everyone — monetization TBD) ----
         WeekGridContent(
             agenda = state.agenda,
+            v2 = entryActions != null,
             currentVisibleEpochDay = firstVisibleEpochDay,
             onCellClick = { epochDay ->
                 tappedEpochDay = epochDay
@@ -821,6 +1045,7 @@ private fun CalendarContent(
             agenda = state.agenda,
             listState = listState,
             highlightedEpochDay = tappedEpochDay,
+            entryActions = entryActions,
             onReminderClick = { info -> onIntent(CalendarIntent.OnReminderClick(info)) },
             contentBottomPadding = contentBottomPadding,
             dockReservePx = dockReservePx,
@@ -839,6 +1064,7 @@ private fun AgendaListContent(
     highlightedEpochDay: Long?,
     onReminderClick: (TodayReminderInfo) -> Unit,
     modifier: Modifier = Modifier,
+    entryActions: CalendarEntryActions? = null,
     contentBottomPadding: Dp = 0.dp,
     dockReservePx: () -> Int = NoDockReserve,
 ) {
@@ -861,7 +1087,16 @@ private fun AgendaListContent(
             when (agendaItem) {
                 is AgendaItem.DateHeader -> {
                     stickyHeader(key = "header:${agendaItem.epochDay}") {
-                        CalendarDateHeader(
+                        if (entryActions != null) CalendarDateHeader(
+                            header = agendaItem.copy(
+                                label = if (agendaItem.epochDay == Long.MIN_VALUE) {
+                                    stringResource(Res.string.calendar_section_past_due)
+                                } else {
+                                    deskHeaderDate(agendaItem.epochDay)
+                                },
+                            ),
+                            isHighlighted = agendaItem.epochDay == highlightedEpochDay,
+                        ) else CalendarDateHeader(
                             header = agendaItem,
                             isHighlighted = agendaItem.epochDay == highlightedEpochDay,
                         )
@@ -873,7 +1108,12 @@ private fun AgendaListContent(
                         is TodayReminderInfo.ChecklistLevel -> "reminder:${info.reminderAt}:${info.checklistId}"
                     }
                     item(key = reminderKey) {
-                        CalendarReminderRow(
+                        if (entryActions != null) CalendarEntryRow(
+                            entry = agendaItem.info,
+                            showTime = true,
+                            withDate = false,
+                            actions = entryActions,
+                        ) else CalendarReminderRow(
                             info = agendaItem.info,
                             onClick = { onReminderClick(agendaItem.info) },
                         )
@@ -1088,6 +1328,7 @@ private fun WeekGridContent(
     onPrevWeekClick: () -> Unit,
     onNextWeekClick: () -> Unit,
     modifier: Modifier = Modifier,
+    v2: Boolean = false,
 ) {
     // Anchor the displayed week on the agenda's currently-visible date.
     // Falls back to "today" when nothing is visible yet (initial composition).
@@ -1110,7 +1351,7 @@ private fun WeekGridContent(
         }
         .toSet()
 
-    val weekLabel = buildString {
+    val weekLabel = if (v2) deskDateRange(monday, sunday) else buildString {
         append(formatShortDate(monday))
         append(" — ")
         append(formatShortDate(sunday))
@@ -1140,7 +1381,7 @@ private fun WeekGridContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = weekLabel,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = if (v2) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -1184,6 +1425,7 @@ private fun WeekGridContent(
                         hasReminder = hasReminder,
                         isCurrentScroll = isCurrentScroll,
                         minSide = cellSide,
+                        v2 = v2,
                         onClick = { onCellClick(cellEpochDay) },
                         modifier = Modifier.weight(1f),
                     )
@@ -1268,10 +1510,13 @@ private fun WeekGridCell(
     minSide: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    v2: Boolean = false,
 ) {
     // Tappable on today, past-with-history, or future-with-reminders.
     val isInteractive = hasReminder || isToday
     val bgColor = when {
+        v2 && isToday -> MaterialTheme.colorScheme.primary
+        v2 -> AppSurface.card()
         isToday -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
@@ -1279,6 +1524,7 @@ private fun WeekGridCell(
     // Future days without reminders are also dimmed (nothing scheduled).
     // Today stays full-opacity (primaryContainer signals it).
     val textColor = when {
+        v2 && isToday -> MaterialTheme.colorScheme.onPrimary
         isToday -> MaterialTheme.colorScheme.onPrimaryContainer
         isPast -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
         !isInteractive -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
@@ -1286,7 +1532,11 @@ private fun WeekGridCell(
     }
 
     // Weekday letter: Mon → "M", Tue → "T", etc.
-    val weekdayLetter = date.dayOfWeek.name.first().toString()
+    val weekdayLetter = if (v2) {
+        stringResource(weekdayAbbrRes(date.dayOfWeek.isoDayNumber))
+    } else {
+        date.dayOfWeek.name.first().toString()
+    }
 
     Column(
         modifier = modifier
@@ -1335,7 +1585,7 @@ private fun WeekGridCell(
                 modifier = Modifier
                     .size(6.dp)
                     .background(
-                        MaterialTheme.colorScheme.primary.copy(
+                        (if (v2 && isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary).copy(
                             alpha = if (isPast) 0.45f else 1f,
                         ),
                         CircleShape,

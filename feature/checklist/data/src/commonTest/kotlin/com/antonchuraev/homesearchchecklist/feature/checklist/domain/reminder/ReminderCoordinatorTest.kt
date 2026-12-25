@@ -10,6 +10,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderChange
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import kotlin.test.Test
@@ -155,6 +156,40 @@ class ReminderCoordinatorTest {
             listOf("repo.updateFill(70)", "alarm.scheduleItemRepeat(7,70,${task.id},$tomorrow0700)"),
             log,
         )
+    }
+
+    @Test
+    fun setItemReminders_disarmsAllThenWritesOnceThenArmsOnlyWhatRings() = runTest {
+        val moved = ChecklistFillItem(text = "Pay rent", checked = false).withReminderAt(1_000L)
+        val muted = ChecklistFillItem(text = "Buy milk", checked = false)
+        val undated = ChecklistFillItem(text = "Call mom", checked = false).withReminderAt(2_000L)
+        val untouched = ChecklistFillItem(text = "Read", checked = true)
+        val fill = fillOf(moved).copy(items = listOf(moved, muted, untouched, undated))
+
+        val written = coordinator.setItemReminders(
+            7L,
+            fill,
+            listOf(
+                ItemReminderChange(moved, reminderAt = 9_000L),
+                ItemReminderChange(muted, reminderAt = 9_500L, alarmEnabled = false),
+                ItemReminderChange(undated, reminderAt = null),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${moved.id})",
+                "alarm.cancelItemRepeat(7,70,${moved.id})",
+                "alarm.cancelItemReminder(7,70,${undated.id})",
+                "alarm.cancelItemRepeat(7,70,${undated.id})",
+                "repo.updateFill(70)",
+                "alarm.scheduleItemReminder(7,70,${moved.id},9000)",
+            ),
+            log,
+        )
+        assertEquals(listOf(9_000L, 9_500L, null), written.map { it.reminderAt })
+        assertEquals(listOf(true, false, true), written.map { it.alarmEnabled })
+        assertEquals(listOf(written[0], written[1], untouched, written[2]), repository.lastFill!!.items)
     }
 
     @Test

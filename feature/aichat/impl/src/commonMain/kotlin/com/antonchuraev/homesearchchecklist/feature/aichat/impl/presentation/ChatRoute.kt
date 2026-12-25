@@ -515,6 +515,7 @@ fun ChatRoute(
         onIntent = viewModel::sendIntent,
         drawerState = drawerState,
         outOfCreditsNudge = outOfCreditsNudge,
+        voiceLevel = audioRecorder.level,
         // ChatScreen's own paywall entry point is the credits chip in the top bar — an unprompted
         // tap, NOT a user who ran out mid-turn (that one arrives as the NavigateToPaywall effect
         // above, carrying its own source). Tagging both the same is what merged the two.

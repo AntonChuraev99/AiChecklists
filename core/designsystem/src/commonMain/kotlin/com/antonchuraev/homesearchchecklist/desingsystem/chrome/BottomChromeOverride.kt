@@ -43,9 +43,10 @@ sealed interface BottomChrome {
      * The plate stays and grows upwards: the screen's [content] sits inside it, above the Ask pill.
      *
      * Equality is the lambda's identity, as in [Replace]. The shell paints the chrome under [content] and
-     * measures it with the plate. It leaves [content]'s bottom gap to the pill's own top padding.
+     * measures it with the plate. The space under [content] is the pill's own top padding: [content]
+     * adds none, and [gapBelow] replaces the default 12dp where the row needs to sit closer.
      */
-    data class Extend(val content: @Composable () -> Unit) : BottomChrome
+    data class Extend(val content: @Composable () -> Unit, val gapBelow: Dp? = null) : BottomChrome
 }
 
 /**
@@ -78,7 +79,7 @@ class BottomChromeOverrideState {
      * Height of what the shell currently draws in the bottom slot, outside the content area: the
      * plate, [BottomChrome.Extend]'s row included, or the [BottomChrome.Replace] content plus its
      * navigation-bar strip. `0.dp` while the
-     * plate is hidden, on a pushed route, and on Medium/Expanded windows (no plate there).
+     * plate is hidden and on a pushed route.
      *
      * The shell's content slot already ENDS at the top of that slot (the shell consumes this height
      * as a window inset), so a hosted screen does not need to reserve it again for scroll padding;

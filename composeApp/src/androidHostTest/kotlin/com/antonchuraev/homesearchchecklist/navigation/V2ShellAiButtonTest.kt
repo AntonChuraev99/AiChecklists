@@ -5,12 +5,16 @@ import aichecklists.core.designsystem.generated.resources.calendar_nav_label
 import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
 import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
 import aichecklists.core.designsystem.generated.resources.nav_tab_overview
 import aichecklists.core.designsystem.generated.resources.nav_tab_projects
+import androidx.compose.foundation.clickable
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideEffect
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,6 +73,7 @@ class V2ShellAiButtonTest {
 
     private companion object {
         const val CONTENT_MARKER = "SCREEN CONTENT UNDER THE SHELL"
+        const val PLATE_ROW = "plate row"
         const val CONTENT_TAG = "hostedContent"
     }
 
@@ -86,7 +91,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var inboxLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
             V2ShellUnderTest()
         }
@@ -115,7 +120,7 @@ class V2ShellAiButtonTest {
     fun compactShell_askPillIsAnnouncedAsAButton() {
         var pillLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
@@ -134,7 +139,7 @@ class V2ShellAiButtonTest {
     fun compactShell_contentEndsAboveThePlate() {
         var pillLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
@@ -151,16 +156,14 @@ class V2ShellAiButtonTest {
     // ── No floating "+" on Compact ───────────────────────────────────────────
 
     /**
-     * `showCreateFab = true` is passed on purpose — App.kt still reports "this tab can take a
-     * capture" for the Inbox. Compact must not turn that into a floating button: the inline
-     * add-task row in the list is the capture affordance.
+     * Capture is the plate's pill; a floating "+" beside it would be a second control for one action.
      */
     @Test
     fun compactShell_onTheInboxTab_rendersNoFloatingCreateFab() {
         var createLabel = ""
         composeTestRule.setContent {
             createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
-            V2ShellUnderTest(showCreateFab = true)
+            V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
 
@@ -168,7 +171,7 @@ class V2ShellAiButtonTest {
         assertEquals(
             0,
             composeTestRule.onAllNodesWithContentDescription(createLabel).fetchSemanticsNodes().size,
-            "Compact must not render a floating create FAB — capture is the inline add-task row",
+            "Compact must not render a floating create FAB — capture is the pill",
         )
     }
 
@@ -186,7 +189,7 @@ class V2ShellAiButtonTest {
         var voiceCount = 0
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
@@ -212,7 +215,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var openChatCount = 0
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(onOpenChat = { openChatCount++ })
         }
         composeTestRule.waitForIdle()
@@ -263,7 +266,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         composeTestRule.setContent {
             micLabel = stringResource(Res.string.chat_dock_mic_description)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(onOpenChatVoice = null)
         }
         composeTestRule.waitForIdle()
@@ -277,34 +280,35 @@ class V2ShellAiButtonTest {
     }
 
     /**
-     * The leading "+" (2026-11-04) is its own target and its own action: it reaches
-     * `onOpenChatAttach` only — never the plain open, never voice — and is announced as a button.
+     * The leading cloud (2026-12-24, it replaced the "+") is its own target and its own action: it
+     * reaches `onOpenChatCloud` only — never the plain open, never voice — and is announced as a
+     * button.
      */
     @Test
-    fun compactShell_tapOnThePlus_opensAttach_only() {
-        var attachLabel = ""
+    fun compactShell_tapOnTheCloud_opensTheCloudEntry_only() {
+        var cloudLabel = ""
         var openChatCount = 0
         var voiceCount = 0
-        var attachCount = 0
+        var cloudCount = 0
         composeTestRule.setContent {
-            attachLabel = stringResource(Res.string.nav_ask_pill_attach_description)
+            cloudLabel = stringResource(Res.string.nav_ask_pill_cloud_description)
             V2ShellUnderTest(
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
-                onOpenChatAttach = { attachCount++ },
+                onOpenChatCloud = { cloudCount++ },
             )
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(attachLabel)
+        composeTestRule.onNodeWithContentDescription(cloudLabel)
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals(1, attachCount, "The + must open the attach entry exactly once")
-        assertEquals(0, openChatCount, "The + must not ALSO fire the plain chat open")
-        assertEquals(0, voiceCount, "The + must not start voice")
+        assertEquals(1, cloudCount, "The cloud must open its entry exactly once")
+        assertEquals(0, openChatCount, "The cloud must not ALSO fire the plain chat open")
+        assertEquals(0, voiceCount, "The cloud must not start voice")
     }
 
     /** The trailing call circle routes to `onStartVoiceCall` only, and is announced as a button. */
@@ -335,7 +339,7 @@ class V2ShellAiButtonTest {
         assertEquals(0, voiceCount, "The call button must not start voice input")
     }
 
-    /** Null entries draw nothing: no dead "+" and no dead call button. */
+    /** The pill has no "+" any more (attaching lives in the composer), and a null call draws no button. */
     @Test
     fun compactShell_withoutAttachOrCallEntries_drawsNeither() {
         var attachLabel = ""
@@ -343,7 +347,7 @@ class V2ShellAiButtonTest {
         composeTestRule.setContent {
             attachLabel = stringResource(Res.string.nav_ask_pill_attach_description)
             callLabel = stringResource(Res.string.nav_ask_pill_call_description)
-            V2ShellUnderTest(onOpenChatAttach = null, onStartVoiceCall = null)
+            V2ShellUnderTest(onStartVoiceCall = null)
         }
         composeTestRule.waitForIdle()
 
@@ -414,7 +418,7 @@ class V2ShellAiButtonTest {
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             micLabel = stringResource(Res.string.chat_dock_mic_description)
             V2ShellUnderTest(
                 captureOpen = true,
@@ -451,7 +455,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var micLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             micLabel = stringResource(Res.string.chat_dock_mic_description)
             V2ShellUnderTest(chatOpen = true)
         }
@@ -462,15 +466,52 @@ class V2ShellAiButtonTest {
         composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
     }
 
-    // ── Medium and Expanded are untouched ────────────────────────────────────
+    // ── The pill is the chat; adding is the screen's row above it ────────────
 
-    /**
-     * The plate is Compact-only. At rail width the AI button stays in the rail HEADER (left edge)
-     * with the create FAB, keeps its "Ask Gisti" name, and there is no pill.
-     */
+    /** The pill and the cloud open the chat; a row the screen puts into the plate keeps its own tap. */
+    @Test
+    fun askPill_isTheChat_andTheRowAboveItOpensCapture() {
+        var pillLabel = ""
+        var cloudLabel = ""
+        var capture = 0
+        var chat = 0
+        composeTestRule.setContent {
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
+            cloudLabel = stringResource(Res.string.nav_ask_pill_cloud_description)
+            V2ShellUnderTest(onOpenChat = { chat++ }, plateRow = { Text(PLATE_ROW, Modifier.clickable { capture++ }) })
+        }
+        composeTestRule.waitForIdle()
+
+        val row = composeTestRule.onNodeWithText(PLATE_ROW).assertIsDisplayed()
+        assertTrue(
+            row.fetchSemanticsNode().boundsInRoot.bottom <=
+                composeTestRule.onNodeWithText(pillLabel).fetchSemanticsNode().boundsInRoot.top,
+        )
+        row.performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1 to 0, capture to chat)
+
+        composeTestRule.onNodeWithText(pillLabel).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1 to 1, capture to chat)
+
+        composeTestRule.onNodeWithContentDescription(cloudLabel).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1 to 2, capture to chat)
+    }
+
+    // ── Medium and Expanded: the same plate under the content pane ───────────
+
+    /** Rail width: tabs in the rail, the plate (without tabs) under the pane, no second "+" anywhere. */
     @Test
     @Config(sdk = [34], qualifiers = "w800dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
-    fun mediumShell_keepsTheRailWithBothButtons() {
+    fun mediumShell_hasThePlateUnderThePane_andTheMascotInTheRail() = assertWideShell()
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
+    fun expandedShell_hasThePlateUnderThePane_andTheMascotInTheDrawer() = assertWideShell()
+
+    private fun assertWideShell() {
         var chatLabel = ""
         var createLabel = ""
         var pillLabel = ""
@@ -478,55 +519,33 @@ class V2ShellAiButtonTest {
         composeTestRule.setContent {
             chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
             createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             tabs.clear()
             tabs += stringResource(Res.string.nav_tab_inbox)
             tabs += stringResource(Res.string.calendar_nav_label)
             tabs += stringResource(Res.string.nav_tab_projects)
             tabs += stringResource(Res.string.nav_tab_overview)
-            V2ShellUnderTest(showCreateFab = true)
+            V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(chatLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription(createLabel).assertIsDisplayed()
-        tabs.forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
-        composeTestRule.onNodeWithText(pillLabel).assertDoesNotExist()
+        val root = composeTestRule.onRoot().fetchSemanticsNode().size
+        val mascot = composeTestRule.onNodeWithContentDescription(chatLabel).assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(mascot.center.x < root.width / 3f && mascot.top < root.height / 4f, "mascot at $mascot")
+        composeTestRule.onNodeWithContentDescription(createLabel).assertDoesNotExist()
 
-        val rootWidth = composeTestRule.onRoot().fetchSemanticsNode().size.width
-        val chatCentreX = composeTestRule.onNodeWithContentDescription(chatLabel)
-            .fetchSemanticsNode().boundsInRoot.center.x
-        assertTrue(
-            chatCentreX < rootWidth / 4f,
-            "At Medium the AI button stays in the rail header on the leading edge " +
-                "(centre=$chatCentreX, window width=$rootWidth)",
-        )
-    }
-
-    /** Expanded keeps the permanent drawer: two extended FABs, four tabs, Updates and Settings. */
-    @Test
-    @Config(sdk = [34], qualifiers = "w1000dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
-    fun expandedShell_keepsThePermanentDrawerWithBothButtons() {
-        var chatLabel = ""
-        var createLabel = ""
-        var inboxLabel = ""
-        var overviewLabel = ""
-        composeTestRule.setContent {
-            chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
-            createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
-            inboxLabel = stringResource(Res.string.nav_tab_inbox)
-            overviewLabel = stringResource(Res.string.nav_tab_overview)
-            V2ShellUnderTest(showCreateFab = true)
+        val pill = composeTestRule.onNodeWithText(pillLabel).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val pane = composeTestRule.onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(pill.top >= pane.bottom, "pill=$pill must be under the pane=$pane")
+        val tolerance = with(composeTestRule.density) { 4.dp.toPx() }
+        assertTrue(abs(pill.center.x - pane.center.x) <= tolerance, "pill=$pill must be centred in $pane")
+        assertTrue(pill.width <= with(composeTestRule.density) { 640.dp.toPx() } + 1f, "pill width ${pill.width}")
+        // One set of tabs, in the side bar: never a second one in the plate.
+        tabs.forEach {
+            val tab = composeTestRule.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(tab.right <= pane.left, "$it must be in the side bar ($tab)")
         }
-        composeTestRule.waitForIdle()
-
-        // Matched on the UNMERGED tree: M3's ExtendedFloatingActionButton wraps its text slot in
-        // `clearAndSetSemantics`, so the label never reaches the button's merged node.
-        composeTestRule.onNodeWithText(chatLabel, useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText(createLabel, useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText(inboxLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithText(overviewLabel).assertIsDisplayed()
-        composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
     }
 
     // ── Harness ──────────────────────────────────────────────────────────────
@@ -534,14 +553,14 @@ class V2ShellAiButtonTest {
     @Composable
     private fun V2ShellUnderTest(
         selectedTab: String = V2Destination.Inbox,
-        showCreateFab: Boolean = false,
         captureOpen: Boolean = false,
         chatOpen: Boolean = false,
         onOpenChat: () -> Unit = {},
         onOpenChatVoice: (() -> Unit)? = {},
-        onOpenChatAttach: (() -> Unit)? = null,
+        onOpenChatCloud: () -> Unit = onOpenChat,
         onStartVoiceCall: (() -> Unit)? = null,
         onNavigate: (String) -> Unit = {},
+        plateRow: (@Composable () -> Unit)? = null,
     ) {
         AppTheme(darkTheme = false) {
             V2NavigationShell(
@@ -550,16 +569,15 @@ class V2ShellAiButtonTest {
                 onOpenChat = onOpenChat,
                 onOpenSettings = {},
                 onOpenUpdates = {},
-                showCreateFab = showCreateFab,
-                onOpenCreate = {},
                 barVisible = true,
                 chatOpen = chatOpen,
                 captureOpen = captureOpen,
                 overlayContent = null,
                 onOpenChatVoice = onOpenChatVoice,
-                onOpenChatAttach = onOpenChatAttach,
+                onOpenChatCloud = onOpenChatCloud,
                 onStartVoiceCall = onStartVoiceCall,
                 content = {
+                    if (plateRow != null) BottomChromeOverrideEffect(BottomChrome.Extend(plateRow))
                     Box(modifier = Modifier.fillMaxSize().testTag(CONTENT_TAG)) {
                         Text(CONTENT_MARKER)
                     }

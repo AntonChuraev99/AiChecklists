@@ -1,10 +1,13 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +24,22 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+
+/**
+ * What the capture dock hands to the chat.
+ *
+ * @param text the draft, trimmed; empty = just open the chat with the keyboard.
+ * @param checklistId the project picked in the dock, null for the system Inbox.
+ * @param onAccepted call once the message is in the chat: only then the draft is cleared, so a refused
+ *   turn never loses what the user typed.
+ */
+data class AskGistiRequest(
+    val text: String,
+    val checklistId: Long?,
+    val projectName: String?,
+    val onAccepted: () -> Unit,
+)
 
 /**
  * Route composable for the v2 Inbox tab.
@@ -47,14 +66,14 @@ import org.koin.compose.viewmodel.koinViewModel
  *   up; a flag private to this screen would leave that chrome floating over the dock it raised.
  * @param onCreateDockDismiss fired when the user dismisses the dock (BACK, scrim tap). The host
  *   clears [createDockOpen]; this screen never hides the dock on its own.
- * @param onAddTaskRowClick the inline "add task" row at the end of the list was tapped — the host
+ * @param onAddTaskRowClick the plate's "+ Add task" or the first row of an empty page was tapped — the host
  *   must RAISE [createDockOpen] (and close any other bottom dock first, since two of them cannot
  *   share the bottom edge). Deliberately without a default, matching [createDockOpen] above: a host
  *   that forgets it renders a row that looks tappable and does nothing, which is exactly the dead
  *   affordance this arm already shipped once on the rail.
  *
  *   ⚠️ The host must NOT emit `nav_create_fab_tapped` in this callback — [InboxViewModel] already
- *   does, with `source = "inline_row"`. Emitting there as well double-counts the series.
+ *   does, with `source = "pinned_bar"`. Emitting there as well double-counts the series.
  * @param homeSignal monotonic counter the shell increments every time the Inbox TAB is tapped. The
  *   pager page lives in the screen and survives the tab's pop-to-root, so without this signal the tab
  *   named "Inbox" reopens whatever project page was last swiped to. A counter rather than a Boolean:
@@ -100,6 +119,15 @@ fun InboxRoute(
      * touch is taken back then.
      */
     captureRequest: CaptureRequest? = null,
+    /** The host's faster ways to fill an empty project page; null (or a null action) = not drawn. */
+    projectStart: ProjectStartActions? = null,
+    /**
+     * "Ask Gisti" in the capture dock: the host closes the dock and opens the chat with the request.
+     * No default, for the same reason as [createDockOpen].
+     */
+    onAskGisti: (AskGistiRequest) -> Unit,
+    /** Opens the "add a widget" flow from the "Notifications are off" card; null = no such button. */
+    onAddWidget: (() -> Unit)? = null,
     viewModel: InboxViewModel = koinViewModel(),
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
@@ -134,6 +162,11 @@ fun InboxRoute(
                     is InboxSideEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
                     // Handing a file to the platform viewer is an ACTION, so it is done once, here, on
                     // arrival — not held in state and re-fired on every recomposition.
+                    is InboxSideEffect.ShowMoved -> {
+                        // With an action the default duration is Indefinite.
+                        val answer = snackbarHostState.showSnackbar(effect.text, effect.actionLabel, duration = SnackbarDuration.Long)
+                        if (answer == SnackbarResult.ActionPerformed) viewModel.sendIntent(InboxIntent.OnCarryOverUndo(effect.moves))
+                    }
                     is InboxSideEffect.OpenAttachmentExternally ->
                         attachmentOpener.openExternally(effect.path, effect.mimeType)
                 }
@@ -150,9 +183,24 @@ fun InboxRoute(
     // `viewModel::sendIntent`, which is a stable instance, and replacing it with a fresh lambda every
     // composition would hand the screen a new value each time — i.e. re-invalidate the whole tab on
     // any recomposition of this route, for a callback that never changes.
+    val askGisti by rememberUpdatedState(onAskGisti)
     val onIntent = remember(viewModel, onAddTaskRowClick) {
         { intent: InboxIntent ->
-            if (intent is InboxIntent.OnAddTaskRowClick) onAddTaskRowClick()
+            if (intent is InboxIntent.OnAskGistiClick) {
+                (viewModel.screenState.value as? InboxScreenState.Content)?.let { content ->
+                    val text = content.draft.text.trim()
+                    val project = content.capturePage?.takeUnless { it.isInbox }
+                    askGisti(
+                        AskGistiRequest(
+                            text = text,
+                            checklistId = project?.checklistId,
+                            projectName = project?.title,
+                            onAccepted = { viewModel.sendIntent(InboxIntent.OnDraftHandedToChat(text)) },
+                        ),
+                    )
+                }
+            }
+            if (intent is InboxIntent.OnAddTaskRowClick || intent is InboxIntent.OnExampleClick) onAddTaskRowClick()
             viewModel.sendIntent(intent)
         }
     }
@@ -175,5 +223,7 @@ fun InboxRoute(
         onAnchorChecklistChanged = onAnchorChecklistChanged,
         creditsSource = creditsSource,
         sharedHeader = sharedHeader,
+        projectStart = projectStart,
+        onAddWidget = onAddWidget,
     )
 }

@@ -30,6 +30,16 @@ object VoiceCallPreviewFixtures {
         checklistId = "c3",
     )
 
+    private val fridayEvening =
+        VoiceReminderUi(isoDayOfWeek = 5, month = 1, dayOfMonth = 1, hour = 20, minute = 0, withinWeek = true)
+
+    /** A reminder, an added task, a checked task and a list: the first two of the last three can be undone. */
+    private fun undoActions(milk: VoiceUndoUi, plants: VoiceUndoUi) = listOf(
+        milkTask.copy(undo = milk),
+        VoiceActionUi("a5", VoiceActionKind.Updated, "Water the plants", checklistId = "c1", undo = plants),
+        VoiceActionUi("a6", VoiceActionKind.Updated, "Call the bank", checklistId = "c1", reminder = fridayEvening),
+    )
+
     /** 350 chars, the voice prompt's ceiling. */
     private const val LONG_REPLY =
         "I created the checklist Trip to Kazan with tickets, hotel, documents and a charger. " +
@@ -37,7 +47,7 @@ object VoiceCallPreviewFixtures {
             "museum passes on the list so you do not forget them at home. Would you like me to " +
             "add the packing list for warm weather too, or keep it short for now and move on?"
 
-    private val liveTimer = CallTimerUi(elapsedSec = 108, remainingSec = 192, live = true)
+    private val liveTimer = CallTimerUi(elapsedSec = 108, remainingSec = 192, live = true, free = true)
 
     private fun inCall(phase: VoiceCallPhaseUi, block: VoiceCallUiState.InCall.() -> VoiceCallUiState.InCall = { this }) =
         VoiceCallUiState.InCall(phase = phase, timer = liveTimer).block()
@@ -62,6 +72,20 @@ object VoiceCallPreviewFixtures {
     val speakingCardLongTitle = speakingCardCaptions.copy(
         transcript = speakingCardCaptions.transcript.copy(lastAction = longTitleAction),
     )
+    /** Board Call of the design refresh: two actions, a short reply. */
+    val speakingTwoCards = inCall(VoiceCallPhaseUi.Speaking) {
+        copy(
+            firstTurn = false,
+            timer = CallTimerUi(elapsedSec = 42, remainingSec = 258, live = true, free = true),
+            transcript = VoiceTranscriptUi(
+                reply = VoiceReplyUi("Done. Plants are on Friday at eight.", spokenChars = 30),
+                lastAction = VoiceActionUi("a6", VoiceActionKind.TaskAdded, "Wrapping paper", checklistId = "c2"),
+                previousAction = VoiceActionUi(
+                    "a5", VoiceActionKind.Updated, "Water the plants", checklistId = "c1", reminder = fridayEvening,
+                ),
+            ),
+        )
+    }
     val speakingCaptionsOff = speakingCardCaptions.copy(captionsOn = false)
     val speakingNoBargeIn = speakingCaptions.copy(interruptible = false)
     val muted = inCall(VoiceCallPhaseUi.Muted) {
@@ -77,7 +101,7 @@ object VoiceCallPreviewFixtures {
     val limitWarningFree = inCall(VoiceCallPhaseUi.Listening(hearing = false)) {
         copy(
             firstTurn = false,
-            timer = CallTimerUi(elapsedSec = 250, remainingSec = 50, live = true),
+            timer = CallTimerUi(elapsedSec = 250, remainingSec = 50, live = true, free = true),
             banner = VoiceCallBannerUi.LimitWarning(VoicePlanUi.Free, minutesLeft = 1),
         )
     }
@@ -99,7 +123,7 @@ object VoiceCallPreviewFixtures {
     val summary = VoiceCallUiState.Summary(
         reason = VoiceCallSummaryReason.User,
         durationSec = 134,
-        actions = listOf(tripChecklist, milkTask),
+        actions = listOf(tripChecklist, milkTask, itemsAdded),
         callAgainAvailable = true,
         freeSecondsLeft = 166,
     )
@@ -111,6 +135,10 @@ object VoiceCallPreviewFixtures {
     val summaryDropped = summary.copy(reason = VoiceCallSummaryReason.Dropped)
     val summaryCallCap = summary.copy(reason = VoiceCallSummaryReason.CallCap, durationSec = 600, freeSecondsLeft = null)
     val summaryNoMinutes = summary.copy(callAgainAvailable = false, freeSecondsLeft = null)
+
+    val summaryUndo = summary.copy(actions = undoActions(VoiceUndoUi.Available, VoiceUndoUi.Available))
+    val summaryUndone = summary.copy(actions = undoActions(VoiceUndoUi.Done, VoiceUndoUi.InProgress))
+    val summaryUndoFailed = summary.copy(actions = undoActions(VoiceUndoUi.Failed, VoiceUndoUi.Gone))
 
     val limitFree = VoiceCallUiState.LimitReached(plan = VoicePlanUi.Free, actions = listOf(tripChecklist))
     val limitFreeAtStart = VoiceCallUiState.LimitReached(plan = VoicePlanUi.Free)
@@ -132,6 +160,7 @@ object VoiceCallPreviewFixtures {
         "speaking_captions" to speakingCaptions,
         "speaking_card_captions" to speakingCardCaptions,
         "speaking_card_long_title" to speakingCardLongTitle,
+        "speaking_two_cards" to speakingTwoCards,
         "speaking_captions_off" to speakingCaptionsOff,
         "speaking_no_barge_in" to speakingNoBargeIn,
         "muted" to muted,
@@ -150,6 +179,9 @@ object VoiceCallPreviewFixtures {
         "err_server" to errServer,
         "err_flag_off" to errFlagOff,
         "summary" to summary,
+        "summary_undo" to summaryUndo,
+        "summary_undone" to summaryUndone,
+        "summary_undo_failed" to summaryUndoFailed,
         "summary_many" to summaryMany,
         "summary_nothing" to summaryNothing,
         "summary_dropped" to summaryDropped,

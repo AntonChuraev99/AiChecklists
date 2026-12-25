@@ -166,6 +166,49 @@
         <item quantity="other">%1$d items still waiting in %2$s</item>
     </plurals>
 
+    <!-- Morning summary: the nearest task with its time, and what stayed from the days before. -->
+    <string name="morning_summary_next">%1$s at %2$s</string>
+    <string name="morning_summary_next_then">%1$s at %2$s, then %3$s</string>
+    <string name="morning_summary_inbox">Inbox</string>
+    <plurals name="morning_summary_today_count">
+        <item quantity="one">%1$d thing today</item>
+        <item quantity="other">%1$d things today</item>
+    </plurals>
+    <plurals name="morning_summary_stayed">
+        <item quantity="one">%1$d thing stayed from yesterday</item>
+        <item quantity="other">%1$d things stayed from yesterday</item>
+    </plurals>
+    <plurals name="morning_summary_move_question">
+        <item quantity="one">Move it to today?</item>
+        <item quantity="other">Move them to today?</item>
+    </plurals>
+    <plurals name="morning_summary_stayed_move">
+        <item quantity="one">%1$d thing stayed from yesterday. Move it to today?</item>
+        <item quantity="other">%1$d things stayed from yesterday. Move them to today?</item>
+    </plurals>
+    <string name="morning_summary_move_one">Move to today</string>
+    <string name="morning_summary_move_all">Move all %1$d</string>
+    <string name="morning_summary_open_today">Open today</string>
+    <string name="morning_summary_moved">Moved to today</string>
+    <plurals name="morning_summary_moved_count">
+        <item quantity="one">%1$d thing is in today\'s list</item>
+        <item quantity="other">%1$d things are in today\'s list</item>
+    </plurals>
+    <plurals name="morning_summary_not_moved_count">
+        <item quantity="one">%1$d thing couldn\'t be moved. Open today to try again.</item>
+        <item quantity="other">%1$d things couldn\'t be moved. Open today to try again.</item>
+    </plurals>
+    <string name="morning_summary_undo">Undo</string>
+    <string name="morning_summary_nothing_left">Nothing left to move</string>
+    <string name="morning_summary_nothing_left_body">These tasks are already done or have a new date.</string>
+    <string name="morning_summary_failed">Couldn\'t move the tasks</string>
+    <string name="morning_summary_undo_failed">Couldn\'t undo</string>
+    <string name="morning_summary_failed_body">Nothing was changed. Try again.</string>
+    <string name="morning_summary_undo_gone_body">The tasks were changed since then. Open today to see them.</string>
+    <string name="morning_summary_no_room">Not enough free reminders</string>
+    <string name="morning_summary_no_room_body">Nothing was moved. Open the app to move fewer tasks.</string>
+    <string name="morning_summary_choose_in_app">Open the app to choose what to move.</string>
+
     <!-- ACTION_PROCESS_TEXT selection-toolbar menu labels (must stay short) -->
     <string name="process_text_create_ai">Checklist from text</string>
     <string name="process_text_add_to_existing">Add to checklist</string>

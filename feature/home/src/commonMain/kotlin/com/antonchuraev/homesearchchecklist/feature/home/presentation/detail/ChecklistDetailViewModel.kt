@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
@@ -18,10 +19,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
@@ -29,6 +28,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.tree.ChecklistTree
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
@@ -39,6 +39,16 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.com
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.switchAlarm
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.FoldersTap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.allowsOneMoreFill
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.flattened
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.foldersTap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.withNewFolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectLookEditor
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -46,6 +56,7 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUs
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
 import org.jetbrains.compose.resources.getString
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +76,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissi
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerController
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.*
 
@@ -173,9 +183,32 @@ class ChecklistDetailViewModel(
      */
     private var recurringNudgeCheckStarted = false
 
+    /** The shared write of a task's date and its alarm. */
+    private val reminderWriter = ItemReminderWriter(reminderCoordinator, analyticsTracker)
+
+    /** The settings sheet's writes, shared with the project pages of the Inbox tab. */
+    private val menuWriter = ProjectMenuWriter(repository, reminderCoordinator, analyticsTracker)
+
+    private val lookEditor = ProjectLookEditor(viewModelScope, repository, logger) {
+        updateContentState { it.copy(snackbarMessage = SNACKBAR_PROJECT_LOOK_FAILED) }
+    }
+
     init {
         loadData()
         observeInputForParsing()
+        viewModelScope.launch {
+            lookEditor.look.collect { look -> updateContentState { it.copy(projectLook = look) } }
+        }
+    }
+
+    /** The system Inbox has no look of its own, like everywhere else in the app. */
+    private fun openProjectLook() {
+        val checklist = (_screenState.value as? ChecklistDetailState.Content)?.checklist
+        if (checklist == null || checklist.isInbox) {
+            logger.warning(TAG, "project look skipped: checklist=${checklist?.id} isInbox=${checklist?.isInbox}")
+            return
+        }
+        lookEditor.open(ProjectLookUi(checklist.id, checklist.name, checklist.colorIndex, checklist.emoji))
     }
 
     /**
@@ -466,6 +499,10 @@ class ChecklistDetailViewModel(
         when (intent) {
             ChecklistDetailIntent.OnBackClick -> navigator.onBack()
             ChecklistDetailIntent.OnEditChecklistClick -> navigator.navigateToEditChecklist(checklistId)
+            ChecklistDetailIntent.OnProjectLookClick -> openProjectLook()
+            is ChecklistDetailIntent.OnProjectColorSelected -> lookEditor.setColor(intent.colorIndex)
+            is ChecklistDetailIntent.OnProjectEmojiSelected -> lookEditor.setEmoji(intent.emoji)
+            ChecklistDetailIntent.OnProjectLookDismiss -> lookEditor.dismiss()
             ChecklistDetailIntent.OnShareClick -> navigator.navigateToShareChecklist(checklistId)
             ChecklistDetailIntent.OnDeleteChecklistClick -> updateContentState { it.copy(showDeleteConfirmation = true) }
             ChecklistDetailIntent.OnConfirmDeleteChecklist -> deleteChecklist()
@@ -570,27 +607,10 @@ class ChecklistDetailViewModel(
                 saveReminder(intent.triggerAtMillis)
                 updateContentState { it.copy(showReminderSheet = false) }
             }
-            ChecklistDetailIntent.OnCustomDateRequested -> {
-                val tz = TimeZone.currentSystemDefault()
-                val todayDate = Clock.System.now().toLocalDateTime(tz).date
-                val todayUtcMidnight = LocalDateTime(todayDate, LocalTime(0, 0))
-                    .toInstant(TimeZone.UTC).toEpochMilliseconds()
-                updateContentState {
-                    it.copy(
-                        // Capture which scope opened the picker (item vs checklist) BEFORE
-                        // clearing the item sheet, so OnTimeSelected routes the save correctly.
-                        // null itemReminderSheetFor => checklist-level picker.
-                        customPickerItemId = it.itemReminderSheetFor,
-                        itemReminderSheetFor = null,
-                        showReminderSheet = false,
-                        showCustomPicker = true,
-                        customPickerDateMillis = null,
-                        customPickerMinDateMillis = todayUtcMidnight,
-                        customPickerInitialHour = 9,
-                        isCustomTimeInPast = false
-                    )
-                }
-            }
+            // The scope that opened the picker (item or checklist) is captured BEFORE the item sheet is
+            // cleared, so OnTimeSelected routes the save. null itemReminderSheetFor = the checklist.
+            ChecklistDetailIntent.OnCustomDateRequested ->
+                openCustomPicker((_screenState.value as? ChecklistDetailState.Content)?.itemReminderSheetFor)
             is ChecklistDetailIntent.OnDateSelected -> {
                 val tz = TimeZone.currentSystemDefault()
                 val nowLocal = Clock.System.now().toLocalDateTime(tz)
@@ -643,7 +663,10 @@ class ChecklistDetailViewModel(
                 // branch a custom date+time chosen from the item sheet was saved on the whole
                 // checklist (the shared picker carries no scope of its own).
                 val itemId = content.customPickerItemId
-                if (itemId != null) {
+                if (itemId != null && itemId == content.itemDetailsSheetFor) {
+                    // Picked from the task sheet itself, which is still open behind the picker.
+                    setItemDate(itemId, triggerAt)
+                } else if (itemId != null) {
                     saveItemReminder(
                         itemId, triggerAt, repeatRule = null, repeatTimeOfDayMinutes = null,
                         fullScreen = content.itemReminderFullScreen
@@ -900,6 +923,10 @@ class ChecklistDetailViewModel(
                 intent.fullScreen
             )
             is ChecklistDetailIntent.OnRemoveItemReminder -> removeItemReminder(intent.itemId)
+            is ChecklistDetailIntent.OnItemDateSet -> setItemDate(intent.itemId, intent.atMillis)
+            is ChecklistDetailIntent.OnItemDatePick -> openItemDatePicker(intent.itemId)
+            is ChecklistDetailIntent.OnItemRepeatClick -> handleItemReminderClick(intent.itemId, ReminderTab.REPEAT)
+            is ChecklistDetailIntent.OnItemAlarmChange -> setItemAlarm(intent.itemId, intent.enabled)
             ChecklistDetailIntent.OnDismissItemReminderSheet -> {
                 updateContentState {
                     it.copy(
@@ -1103,14 +1130,7 @@ class ChecklistDetailViewModel(
                 autoDeleteCompleted = if (newValue) false else it.autoDeleteCompleted,
             )
         }
-        viewModelScope.launch {
-            repository.setSeparateCompleted(checklistId, newValue)
-            if (newValue) repository.setAutoDeleteCompleted(checklistId, false)
-        }
-        analyticsTracker.event(
-            "separate_completed_toggled",
-            mapOf("enabled" to newValue.toString())
-        )
+        viewModelScope.launch { menuWriter.setSeparateCompleted(checklistId, newValue) }
     }
 
     private fun toggleAutoDeleteCompleted() {
@@ -1122,14 +1142,7 @@ class ChecklistDetailViewModel(
                 separateCompleted = if (newValue) false else it.separateCompleted,
             )
         }
-        viewModelScope.launch {
-            repository.setAutoDeleteCompleted(checklistId, newValue)
-            if (newValue) repository.setSeparateCompleted(checklistId, false)
-        }
-        analyticsTracker.event(
-            "auto_delete_completed_toggled",
-            mapOf("enabled" to newValue.toString())
-        )
+        viewModelScope.launch { menuWriter.setAutoDeleteCompleted(checklistId, newValue) }
     }
 
     /**
@@ -1147,34 +1160,18 @@ class ChecklistDetailViewModel(
      */
     private fun toggleFoldersEnabled() {
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
-        val enabling = !state.foldersEnabled
-
-        // Mutual exclusion: never enable folders on a Weekly checklist.
-        if (enabling && state.checklist.viewMode == ChecklistViewMode.Weekly) {
-            updateContentState { it.copy(showOverflowSheet = false) }
-            return
+        when (state.checklist.foldersTap(state.foldersEnabled)) {
+            FoldersTap.BlockedByWeekly -> updateContentState { it.copy(showOverflowSheet = false) }
+            FoldersTap.ConfirmFlatten ->
+                updateContentState { it.copy(showOverflowSheet = false, showFlattenFoldersConfirm = true) }
+            FoldersTap.Enable -> setFoldersEnabled(true)
+            FoldersTap.Disable -> setFoldersEnabled(false)
         }
+    }
 
-        if (enabling) {
-            updateContentState { it.copy(foldersEnabled = true) }
-            viewModelScope.launch {
-                repository.setFoldersEnabled(checklistId, true)
-            }
-            analyticsTracker.event(AnalyticsEvents.Folder.ENABLED_TOGGLED, mapOf("enabled" to "true"))
-            return
-        }
-
-        // Disabling: confirm first if there are folders to flatten.
-        val hasFolders = state.checklist.items.any { it.type == ChecklistNodeType.FOLDER }
-        if (hasFolders) {
-            updateContentState { it.copy(showOverflowSheet = false, showFlattenFoldersConfirm = true) }
-        } else {
-            updateContentState { it.copy(foldersEnabled = false) }
-            viewModelScope.launch {
-                repository.setFoldersEnabled(checklistId, false)
-            }
-            analyticsTracker.event(AnalyticsEvents.Folder.ENABLED_TOGGLED, mapOf("enabled" to "false"))
-        }
+    private fun setFoldersEnabled(enabled: Boolean) {
+        updateContentState { it.copy(foldersEnabled = enabled) }
+        viewModelScope.launch { menuWriter.setFoldersEnabled(checklistId, enabled) }
     }
 
     /**
@@ -1198,39 +1195,15 @@ class ChecklistDetailViewModel(
      */
     private fun confirmDisableFolders() {
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
-        val fill = state.defaultFill
-
-        val folderIds = state.checklist.items
-            .filter { it.type == ChecklistNodeType.FOLDER }
-            .map { it.id }
-            .toSet()
-
-        // Template: remove folders, flatten survivors to root.
-        val flattenedItems = state.checklist.items
-            .filterNot { it.id in folderIds }
-            .map { if (it.parentId != null) it.withParentId(null) else it }
-        val updatedChecklist = state.checklist.copy(items = flattenedItems, foldersEnabled = false)
-
-        // Fill: cancel folder-reminder alarms, then drop the folders' placeholder rows.
-        val fillItemsToCancel = fill?.items.orEmpty().filter { fillItem ->
-            val templateId = fillItem.templateItemId
-            templateId != null && templateId in folderIds && fillItem.hasActiveReminder
-        }
-        val updatedFill = fill?.let { f ->
-            val keptItems = f.items.filterNot { fillItem ->
-                val templateId = fillItem.templateItemId
-                templateId != null && templateId in folderIds
-            }
-            f.copy(items = keptItems)
-        }
+        val flat = state.checklist.flattened(state.defaultFill)
 
         val viewingFolder = currentFolderId != null
 
         updateContentState {
-            val snapshot = buildFolderState(updatedChecklist, updatedFill)
+            val snapshot = buildFolderState(flat.checklist, flat.fill)
             it.copy(
-                checklist = updatedChecklist,
-                defaultFill = updatedFill ?: it.defaultFill,
+                checklist = flat.checklist,
+                defaultFill = flat.fill ?: it.defaultFill,
                 foldersEnabled = false,
                 currentFolderId = snapshot.currentFolderId,
                 currentFolderTitle = snapshot.currentFolderTitle,
@@ -1242,22 +1215,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            // Cancel alarms for folders that carried a reminder (keyed by the folder's FILL id).
-            if (fill != null) {
-                for (folderRow in fillItemsToCancel) {
-                    reminderCoordinator.disarmItem(checklistId, fill.id, folderRow.id)
-                }
-            }
-            if (updatedFill != null) repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
-            repository.setFoldersEnabled(checklistId, false)
-            analyticsTracker.event(
-                AnalyticsEvents.Folder.FLATTENED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    "removed_folders" to folderIds.size.toString(),
-                ),
-            )
+            menuWriter.flattenFolders(flat)
             if (viewingFolder) navigator.onBack()
         }
     }
@@ -1275,7 +1233,6 @@ class ChecklistDetailViewModel(
         // was NOT checked. The persistence itself (the identical dual-write) now lives in the repo.
         val completedLinkIds = completedItems.mapNotNull { it.templateItemId }.toSet()
         val completedLegacyTexts = completedItems.filter { it.templateItemId == null }.map { it.text }.toSet()
-        val remainingFillCount = fill.items.count { !it.checked }
 
         val updatedChecklistItems = state.checklist.items.filterNot { templateItem ->
             templateItem.id in completedLinkIds || templateItem.text in completedLegacyTexts
@@ -1287,12 +1244,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            repository.deleteCompletedItems(checklistId)
-            analyticsTracker.event(AnalyticsEvents.Item.COMPLETED_ITEMS_DELETED, mapOf(
-                AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                "deleted_count" to completedItems.size.toString(),
-                "remaining_count" to remainingFillCount.toString()
-            ))
+            menuWriter.deleteCompleted(checklistId)
         }
     }
 
@@ -1659,20 +1611,7 @@ class ChecklistDetailViewModel(
 
         viewModelScope.launch {
             val folderName = getString(Res.string.folder_default_name)
-            val newFolder = ChecklistItem(
-                text = folderName,
-                type = ChecklistNodeType.FOLDER,
-                parentId = currentFolderId,
-            )
-            val folderFillRow = ChecklistFillItem(
-                text = folderName,
-                checked = false,
-                note = null,
-                templateItemId = newFolder.id,
-            )
-
-            val updatedChecklist = state.checklist.copy(items = state.checklist.items + newFolder)
-            val updatedFill = fill.copy(items = fill.items + folderFillRow)
+            val (updatedChecklist, updatedFill) = state.checklist.withNewFolder(fill, folderName, currentFolderId)
 
             // Optimistically reflect the new folder; buildFolderState re-derives the folder list
             // from the updated template + fill so the new row shows immediately.
@@ -1691,16 +1630,7 @@ class ChecklistDetailViewModel(
                 }
             }
 
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
-
-            analyticsTracker.event(
-                AnalyticsEvents.Folder.CREATED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                    "depth" to (if (currentFolderId == null) "root" else "nested"),
-                )
-            )
+            menuWriter.saveNewFolder(updatedChecklist, updatedFill, nested = currentFolderId != null)
         }
     }
 
@@ -2202,12 +2132,10 @@ class ChecklistDetailViewModel(
         val state = _screenState.value
         if (state !is ChecklistDetailState.Content) return
 
-        val limits = state.userLimits
-        val totalFills = state.additionalFillsCount + 1
-        if (limits != null && !limits.canCreateFill(totalFills)) {
-            updateContentState { it.copy(showFillLimitDialog = true) }
-        } else {
+        if (state.userLimits.allowsOneMoreFill(state.additionalFillsCount)) {
             onAllowed()
+        } else {
+            updateContentState { it.copy(showFillLimitDialog = true) }
         }
     }
 
@@ -2227,24 +2155,7 @@ class ChecklistDetailViewModel(
         updateContentState { it.copy(isCreatingFill = true, fillNameError = null) }
 
         viewModelScope.launch {
-            val fillItems = state.checklist.items.map { item ->
-                ChecklistFillItem(
-                    text = item.text,
-                    checked = false,
-                    note = null,
-                    templateItemId = item.id,
-                )
-            }
-
-            val newFill = ChecklistFill(
-                checklistId = checklistId,
-                name = name,
-                items = fillItems,
-                createdAt = currentTimeMillis(),
-                isDefault = false
-            )
-
-            val fillId = repository.addFill(newFill)
+            val fillId = menuWriter.createFill(state.checklist, name)
             updateContentState { it.copy(showAddFillDialog = false, isCreatingFill = false) }
 
             navigator.navigateToFillDetail(fillId)
@@ -2259,13 +2170,11 @@ class ChecklistDetailViewModel(
         loadDataJob?.cancel()
 
         viewModelScope.launch {
-            reminderCoordinator.disarmChecklist(state.checklist.id)
-            repository.deleteChecklist(state.checklist)
-            analyticsTracker.event(AnalyticsEvents.Checklist.DELETED, mapOf(
-                AnalyticsParams.CHECKLIST_ID to state.checklist.id.toString(),
-                AnalyticsParams.ITEM_COUNT to (state.defaultFill?.items?.size ?: 0).toString(),
-                AnalyticsParams.SOURCE to "overflow_menu"
-            ))
+            menuWriter.deleteProject(
+                checklist = state.checklist,
+                itemCount = state.defaultFill?.items?.size ?: 0,
+                source = "overflow_menu",
+            )
             // The whole checklist is gone — pop ALL of its levels (root + any folder drill-down
             // entries) back to the main list. navigator.onBack() only popped one entry, leaving the
             // user on the deleted checklist's parent folder level when invoked from inside a folder.
@@ -2440,8 +2349,13 @@ class ChecklistDetailViewModel(
         navigator.navigateToPaywall(source = AnalyticsEvents.Reminder.LIMIT_SOURCE_CHECKLIST_DETAIL)
     }
 
+    /** A reminder of ONE task is being set, from its reminder sheet or from the task sheet's due tiles. */
+    private fun isItemReminderFlow(): Boolean =
+        (_screenState.value as? ChecklistDetailState.Content)
+            ?.let { it.itemReminderSheetFor != null || it.itemDetailsSheetFor != null } == true
+
     private fun currentPermissionSource(): String =
-        if ((_screenState.value as? ChecklistDetailState.Content)?.itemReminderSheetFor != null) {
+        if (isItemReminderFlow()) {
             NotificationPermissionSource.ITEM_REMINDER
         } else {
             NotificationPermissionSource.CHECKLIST_REMINDER
@@ -2463,11 +2377,25 @@ class ChecklistDetailViewModel(
         }
         reminderPermissionSource = null
         if (intent.granted) notificationsBanner.onGrantedElsewhere()
+        answerTaskSheetPermission(intent.granted)
         reopenReminderSheetAfterPermission()
     }
 
     private fun handleNotificationPermissionSkip() {
+        answerTaskSheetPermission(granted = false)
         reopenReminderSheetAfterPermission()
+    }
+
+    /** A due tile has already saved its date when it asks: a "no" must say that nothing will ring. */
+    private fun answerTaskSheetPermission(granted: Boolean) {
+        val content = _screenState.value as? ChecklistDetailState.Content ?: return
+        if (content.itemDetailsSheetFor == null) return
+        if (granted) {
+            viewModelScope.launch { maybeShowExactAlarmInstruction() }
+        } else {
+            logger.warning(TAG_REMINDER, "notification permission denied: the task's reminder will not be shown")
+            updateContentState { it.copy(snackbarMessage = SNACKBAR_REMINDER_PERMISSION_DENIED) }
+        }
     }
 
     /**
@@ -2481,7 +2409,7 @@ class ChecklistDetailViewModel(
      * sheet and let a reminder be saved on the whole checklist instead of the item.
      */
     private fun reopenReminderSheetAfterPermission() {
-        val isItemFlow = (_screenState.value as? ChecklistDetailState.Content)?.itemReminderSheetFor != null
+        val isItemFlow = isItemReminderFlow()
         updateContentState {
             it.copy(showNotificationPermissionSheet = false, showReminderSheet = !isItemFlow)
         }
@@ -3076,31 +3004,16 @@ class ChecklistDetailViewModel(
 
     // ─── Per-item reminder handlers ───────────────────────────────────────
 
-    private fun handleItemReminderClick(itemId: String) {
+    /** @param initialTab null follows what the task has. */
+    private fun handleItemReminderClick(itemId: String, initialTab: ReminderTab? = null) {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             val item = state.defaultFill?.items?.firstOrNull { it.id == itemId } ?: return@launch
-            val limits = awaitUserLimits()
 
             // Close item details sheet before opening reminder sheet (Approach A)
             updateContentState { it.copy(itemDetailsSheetFor = null) }
 
-            // Free-tier gate: only for new reminders (item has none that can still ring)
-            val isAtLimit = !item.isReminderActive(currentTimeMillis()) && !canAddReminder(limits)
-
-            if (isAtLimit) {
-                // Show locked banner inside the sheet — skip notification permission check
-                // since the user cannot create a reminder until they upgrade.
-                updateContentState {
-                    it.copy(
-                        itemReminderSheetFor = itemId,
-                        activeItemReminderTab = ReminderTab.ONCE,
-                        itemReminderSheetLocked = true,
-                        itemReminderFullScreen = item.reminderFullScreen,
-                    )
-                }
-                return@launch
-            }
+            if (lockedAtItemReminderLimit(item)) return@launch
 
             if (!reminderScheduler.hasNotificationPermission()) {
                 // Reuse notification permission sheet; after granting, we reopen the item sheet
@@ -3108,14 +3021,15 @@ class ChecklistDetailViewModel(
                 updateContentState {
                     it.copy(
                         itemReminderSheetFor = itemId,
-                        activeItemReminderTab = ReminderTab.ONCE,
+                        activeItemReminderTab = initialTab ?: ReminderTab.ONCE,
                         itemReminderSheetLocked = false,
                         showNotificationPermissionSheet = true,
                         itemReminderFullScreen = item.reminderFullScreen,
                     )
                 }
+                if (initialTab == ReminderTab.REPEAT) seedItemRepeat(itemId)
             } else {
-                val defaultTab = if (item.repeatRule != null && item.reminderAt == null) {
+                val defaultTab = initialTab ?: if (item.repeatRule != null && item.reminderAt == null) {
                     ReminderTab.REPEAT
                 } else {
                     ReminderTab.ONCE
@@ -3128,10 +3042,117 @@ class ChecklistDetailViewModel(
                         itemReminderFullScreen = item.reminderFullScreen,
                     )
                 }
-                if (defaultTab == ReminderTab.REPEAT) {
+                if (initialTab == ReminderTab.REPEAT) {
+                    seedItemRepeat(itemId)
+                } else if (defaultTab == ReminderTab.REPEAT) {
                     initItemRepeatTabIfNeeded(itemId)
                 }
             }
+        }
+    }
+
+    /**
+     * The free reminder limit, one gate for every way to date a task here. True when [item] may not get a
+     * new reminder: its reminder sheet is then up in the locked state, with the way to Premium. No
+     * permission is asked then: there is nothing to ring until the upgrade.
+     */
+    private suspend fun lockedAtItemReminderLimit(item: ChecklistFillItem): Boolean {
+        val isAtLimit = !item.isReminderActive(currentTimeMillis()) &&
+            !canAddReminder(awaitUserLimits())
+        if (!isAtLimit) return false
+        updateContentState {
+            it.copy(
+                itemDetailsSheetFor = null,
+                itemReminderSheetFor = item.id,
+                activeItemReminderTab = ReminderTab.ONCE,
+                itemReminderSheetLocked = true,
+                itemReminderFullScreen = item.reminderFullScreen,
+            )
+        }
+        return true
+    }
+
+    /** The Repeat tab opened on purpose: a task without a series starts from the default one. */
+    private fun seedItemRepeat(itemId: String) {
+        initItemRepeatTabIfNeeded(itemId)
+        updateContentState {
+            if (it.pendingRepeatConfig != null) it else it.copy(pendingRepeatConfig = PendingRepeatConfig())
+        }
+    }
+
+    // ─── Task sheet: date, picker, alarm ──────────────────────────────────
+
+    /**
+     * Runs [block] on the stored row of [itemId]; a failure is logged and told, never swallowed.
+     * [what] names the caller in the log only.
+     */
+    private fun withItem(what: String, itemId: String, block: suspend (ChecklistFill, ChecklistFillItem) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val fill = (_screenState.value as? ChecklistDetailState.Content)?.defaultFill
+                val item = fill?.items?.firstOrNull { it.id == itemId } ?: error("task $itemId is not in the list")
+                block(fill, item)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG_REMINDER, "$what failed: ${e.message}", e)
+                updateContentState { it.copy(snackbarMessage = SNACKBAR_ITEM_UPDATE_FAILED) }
+            }
+        }
+    }
+
+    /**
+     * The limit first, then the write, then the permission: the date stays even when the answer is no.
+     * The task sheet stays open, so the chosen tile is seen.
+     */
+    private fun setItemDate(itemId: String, at: Long) = withItem("set date", itemId) { fill, item ->
+        if (at <= currentTimeMillis()) {
+            // AlarmManager fires a past trigger at once.
+            logger.warning(TAG_REMINDER, "tile date $at is already in the past")
+            updateContentState { it.copy(snackbarMessage = SNACKBAR_REMINDER_IN_PAST) }
+            return@withItem
+        }
+        if (lockedAtItemReminderLimit(item)) return@withItem
+        reminderWriter.moveDate(checklistId, fill, item, at, AnalyticsScreens.CHECKLIST_DETAIL)
+        if (item.alarmEnabled) askToRing()
+    }
+
+    private fun setItemAlarm(itemId: String, enabled: Boolean) = withItem("alarm switch", itemId) { fill, item ->
+        val written = reminderWriter.switchAlarm(
+            checklistId, fill, item, enabled, currentTimeMillis(), AnalyticsScreens.CHECKLIST_DETAIL,
+        )
+        check(written) { "task $itemId has no one-shot date" }
+        if (enabled) askToRing()
+    }
+
+    private suspend fun askToRing() {
+        if (reminderScheduler.hasNotificationPermission()) {
+            maybeShowExactAlarmInstruction()
+        } else {
+            updateContentState { it.copy(showNotificationPermissionSheet = true) }
+        }
+    }
+
+    private fun openItemDatePicker(itemId: String) = withItem("pick date", itemId) { _, item ->
+        if (lockedAtItemReminderLimit(item)) return@withItem
+        openCustomPicker(itemId)
+    }
+
+    private fun openCustomPicker(itemId: String?) {
+        val todayDate = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        updateContentState {
+            it.copy(
+                customPickerItemId = itemId,
+                itemReminderSheetFor = null,
+                showReminderSheet = false,
+                showCustomPicker = true,
+                customPickerDateMillis = null,
+                // The Material date picker works in UTC: "today" is UTC midnight.
+                customPickerMinDateMillis = LocalDateTime(todayDate, LocalTime(0, 0))
+                    .toInstant(TimeZone.UTC).toEpochMilliseconds(),
+                customPickerInitialHour = 9,
+                isCustomTimeInPast = false,
+            )
         }
     }
 
@@ -3166,23 +3187,18 @@ class ChecklistDetailViewModel(
         repeatTimeOfDayMinutes: Int?,
         fullScreen: Boolean
     ) {
-        viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            val fill = state.defaultFill ?: return@launch
-            val item = fill.items.firstOrNull { it.id == itemId } ?: return@launch
-
-            // Disarm prior schedule(s) (switching between types) → persist the fill row (reminder
-            // fields live only on ChecklistFillItem, not the template) → arm the new alarms.
-            reminderCoordinator.setItemReminder(
+        withItem("save reminder", itemId) { fill, item ->
+            reminderWriter.write(
                 checklistId = checklistId,
                 fill = fill,
-                item = item,
+                // A series always rings: it has no switch to turn a muted date back on.
+                target = if (repeatRule != null) item.withAlarmEnabled(true) else item,
                 reminderAt = reminderAt,
+                source = AnalyticsScreens.CHECKLIST_DETAIL,
                 repeatRule = repeatRule,
                 repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
                 fullScreen = fullScreen,
             )
-
             updateContentState {
                 it.copy(
                     itemReminderSheetFor = null,
@@ -3190,12 +3206,6 @@ class ChecklistDetailViewModel(
                     repeatRuleSummary = null
                 )
             }
-
-            analyticsTracker.event(AnalyticsEvents.Reminder.ITEM_SET, mapOf(
-                AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
-                "has_repeat" to (repeatRule != null).toString()
-            ))
-
             maybeShowExactAlarmInstruction()
         }
     }
@@ -3599,9 +3609,18 @@ class ChecklistDetailViewModel(
     companion object {
         /** Log tag for the attachment add + display path (diagnostic observability). */
         private const val TAG = "Attachments"
+        private const val TAG_REMINDER = "ItemReminder"
+
+        /** A write on one task failed; nothing changed. */
+        const val SNACKBAR_ITEM_UPDATE_FAILED = "item_update_failed"
+        /** The date is saved, but without the notification permission it will not ring. */
+        const val SNACKBAR_REMINDER_PERMISSION_DENIED = "reminder_permission_denied"
+        const val SNACKBAR_REMINDER_IN_PAST = "reminder_in_past"
 
         const val PREF_EXACT_ALARM_DONT_SHOW = "exact_alarm_dont_show"
         const val SNACKBAR_EXACT_GRANTED = "exact_alarm_granted"
+        /** The chosen colour or emoji was not written; the header is back to the previous one. */
+        const val SNACKBAR_PROJECT_LOOK_FAILED = "project_look_failed"
         const val SNACKBAR_NOTIFICATIONS_ON = "notifications_on"
         const val SNACKBAR_EXACT_DENIED = "exact_alarm_denied"
         /** Device-global suppress flag for the full-screen-intent instruction sheet ("don't show again"). */

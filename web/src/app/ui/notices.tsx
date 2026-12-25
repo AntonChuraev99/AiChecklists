@@ -65,5 +65,5 @@ export function LimitNotice({ limit, className }: { limit: LimitReason; classNam
 }
 
 export function errorMessage(t: Messages, error: StoreError, fallback: string): string {
-  return error.kind === 'offline' ? t.chat_error_offline() : fallback;
+  return error.kind === 'offline' ? t.web_error_offline() : fallback;
 }

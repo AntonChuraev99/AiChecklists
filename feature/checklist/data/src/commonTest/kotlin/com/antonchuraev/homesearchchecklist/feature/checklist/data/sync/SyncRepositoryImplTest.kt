@@ -496,6 +496,56 @@ class SyncRepositoryImplTest {
         assertTrue(dao.checklists.single { it.cloudId == "c1" }.isInbox)
     }
 
+    // ─── Tests: the project's colour and emoji ───────────────────────────
+    //
+    // "The document has no such field" (an older writer) and "the user took it off" must not be the
+    // same thing: the first keeps the local choice, the second removes it on every device.
+
+    /** Pulls [remote] over a synced local row and returns its stored colour and emoji. */
+    private suspend fun TestScope.appearanceAfterMerge(local: Pair<Int?, String?>?, remote: Pair<Int?, String?>): Pair<Int?, String?> {
+        dao.checklists.clear()
+        if (local != null) {
+            dao.checklists.add(localSynced(1L, "c1", "Trip", updatedAt = 100L).copy(colorIndex = local.first, emoji = local.second))
+        }
+        firestore.fetchResult = AppResult.Success(
+            listOf(remote("c1", "Trip", updatedAt = 200L).copy(colorIndex = remote.first, emoji = remote.second)),
+        )
+        val repo = newRepo()
+        auth.currentUserOverride = testUser
+        repo.pullAndMerge()
+        return dao.checklists.single().let { it.colorIndex to it.emoji }
+    }
+
+    @Test
+    fun mergeRemote_appearance_absentFieldKeepsTheChoice_clearedRemovesIt_newValueWins() = runTest {
+        assertEquals(3 to "🧳", appearanceAfterMerge(local = 3 to "🧳", remote = null to null), "an older writer")
+        assertEquals(5 to "🏠", appearanceAfterMerge(local = 3 to "🧳", remote = 5 to "🏠"), "another device chose")
+        assertEquals(-1 to "", appearanceAfterMerge(local = 3 to "🧳", remote = -1 to ""), "another device took it off")
+        assertEquals(5 to "🧳", appearanceAfterMerge(local = 3 to "🧳", remote = 5 to null), "the two are independent")
+    }
+
+    @Test
+    fun mergeRemote_appearance_newListArrivesAsStored() = runTest {
+        assertEquals(5 to "🏠", appearanceAfterMerge(local = null, remote = 5 to "🏠"))
+        assertEquals(-1 to "", appearanceAfterMerge(local = null, remote = -1 to ""))
+    }
+
+    @Test
+    fun push_appearance_goesOutAsStored_takenOffIncluded() = runTest {
+        dao.checklists.add(localPendingUpload(1L, "c1", "Chosen").copy(colorIndex = 3, emoji = "🧳"))
+        dao.checklists.add(localPendingUpload(2L, "c2", "Taken off").copy(colorIndex = -1, emoji = ""))
+        dao.checklists.add(localPendingUpload(3L, "c3", "Never chosen"))
+        val repo = newRepo()
+        auth.currentUserOverride = testUser
+
+        repo.pushPendingChanges()
+
+        assertEquals(
+            mapOf("c1" to (3 to "🧳"), "c2" to (-1 to ""), "c3" to (null to null)),
+            firestore.uploaded.associate { it.cloudId to (it.colorIndex to it.emoji) },
+        )
+    }
+
     // ─── Tests: the system Inbox stays SINGLE across the create/pull race ──
     //
     // ensureInbox() dedupes against the LOCAL database only. A cold start that roots at the Inbox tab
@@ -1308,6 +1358,7 @@ class SyncRepositoryImplTest {
         override suspend fun setSeparateCompleted(id: Long, value: Boolean) {}
         override suspend fun setAutoDeleteCompleted(id: Long, value: Boolean) {}
         override suspend fun setFoldersEnabled(id: Long, value: Boolean) {}
+        override suspend fun updateAppearance(id: Long, colorIndex: Int?, emoji: String?, updatedAt: Long): Int = 0
         override suspend fun updatePosition(id: Long, position: Int) {}
         override suspend fun incrementAllPositions() {}
         override suspend fun getAllOrderedByPosition(): List<ChecklistEntity> = emptyList()

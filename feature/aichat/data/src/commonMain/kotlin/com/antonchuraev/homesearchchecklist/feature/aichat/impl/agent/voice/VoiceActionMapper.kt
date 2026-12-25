@@ -1,7 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.agent.voice
 
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceAgentAction
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceUndo
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ToolCall
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.UndoHandle
 
 /**
  * A dispatched tool call → the card the call screen shows ("Created checklist «Trip»"), or `null` when
@@ -19,13 +22,22 @@ internal object VoiceActionMapper {
     const val KIND_ITEMS_ADDED = "items_added"
     const val KIND_UPDATED = "updated"
 
-    fun toAction(outcome: DispatchOutcome): VoiceAgentAction? {
+    /** @param toolCall what was dispatched: the reminder time lives there, not in the outcome's text. */
+    fun toAction(outcome: DispatchOutcome, toolCall: ToolCall? = null): VoiceAgentAction? {
         if (outcome !is DispatchOutcome.Success) return null
         val args = outcome.args
         val target = outcome.linkedChecklistId?.toString()
         fun action(kind: String, titleIndex: Int, count: Int? = null): VoiceAgentAction? {
             val title = args.getOrNull(titleIndex)?.takeIf { it.isNotBlank() } ?: return null
-            return VoiceAgentAction(title = title, kind = kind, targetId = target, count = count)
+            return VoiceAgentAction(
+                title = title,
+                kind = kind,
+                targetId = target,
+                count = count,
+                undo = outcome.undo?.toVoiceUndo(),
+                reminderAtEpochMs = (toolCall as? ToolCall.SetItemReminder)?.at
+                    ?.takeIf { outcome.messageKey == "chat_dispatch_reminder_set" },
+            )
         }
         return when (outcome.messageKey) {
             // args: [name] / [name, count]
@@ -58,5 +70,11 @@ internal object VoiceActionMapper {
             // Searches, "already done", "nothing to clear", "same list": nothing changed.
             else -> null
         }
+    }
+
+    private fun UndoHandle.toVoiceUndo(): VoiceUndo = when (this) {
+        is UndoHandle.AddedItem ->
+            VoiceUndo.AddedItem(checklistId, checklistName, fillId, fillItemId, templateItemId, itemText)
+        is UndoHandle.CompletedItem -> VoiceUndo.CompletedItem(checklistId, fillId, fillItemId, itemText)
     }
 }

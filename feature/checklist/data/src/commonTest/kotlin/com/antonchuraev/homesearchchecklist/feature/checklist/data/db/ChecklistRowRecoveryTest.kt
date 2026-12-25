@@ -36,6 +36,8 @@ class ChecklistRowRecoveryTest {
         viewMode: String? = ChecklistViewMode.Standard.name,
         repeatRule: String? = null,
         isInbox: Boolean = false,
+        colorIndex: Int? = null,
+        emoji: String? = null,
     ) = ChecklistRow(
         id = id,
         name = name,
@@ -57,6 +59,8 @@ class ChecklistRowRecoveryTest {
         syncStatus = 0,
         isDeleted = false,
         isInbox = isInbox,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
 
     @Test
@@ -137,5 +141,18 @@ class ChecklistRowRecoveryTest {
             row(isInbox = false).toChecklistSafe(itemConverters, reminderConverters, logger).isInbox,
             "an ordinary checklist must never be mapped as the Inbox",
         )
+    }
+
+    /** Same tripwire for the project's colour and emoji; "taken off" is not a choice for the UI. */
+    @Test
+    fun toChecklistSafe_carriesColorAndEmoji_andReadsTakenOffAsNotChosen() {
+        fun map(colorIndex: Int?, emoji: String?) =
+            row(colorIndex = colorIndex, emoji = emoji)
+                .toChecklistSafe(itemConverters, reminderConverters, RecordingLogger())
+                .let { it.colorIndex to it.emoji }
+
+        assertEquals(3 to "🧳", map(3, "🧳"))
+        assertEquals(null to null, map(CLEARED_COLOR_INDEX, CLEARED_EMOJI))
+        assertEquals(null to null, map(null, null))
     }
 }

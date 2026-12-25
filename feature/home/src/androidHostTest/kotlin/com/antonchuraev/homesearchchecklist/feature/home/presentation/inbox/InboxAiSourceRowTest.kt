@@ -2,7 +2,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.analyze_source_photo
-import aichecklists.core.designsystem.generated.resources.analyze_source_voice
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -35,6 +34,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import aichecklists.core.designsystem.generated.resources.empty_have_photo
+import aichecklists.core.designsystem.generated.resources.empty_have_voice
 
 /**
  * The v2 Inbox's second door into Analyze.
@@ -80,8 +81,8 @@ class InboxAiSourceRowTest {
         var photo = ""
         var voice = ""
         composeTestRule.setContent {
-            photo = stringResource(Res.string.analyze_source_photo)
-            voice = stringResource(Res.string.analyze_source_voice)
+            photo = stringResource(Res.string.empty_have_photo)
+            voice = stringResource(Res.string.empty_have_voice)
             InboxUnderTest(state = inboxContent(tasks = emptyList()))
         }
         composeTestRule.waitForIdle()
@@ -190,7 +191,7 @@ class InboxAiSourceRowTest {
         val intents = mutableListOf<InboxIntent>()
         var voice = ""
         composeTestRule.setContent {
-            voice = stringResource(Res.string.analyze_source_voice)
+            voice = stringResource(Res.string.empty_have_voice)
             InboxUnderTest(
                 state = inboxContent(tasks = emptyList()),
                 onIntent = { intents += it },

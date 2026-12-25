@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -25,9 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ChecklistRtl
@@ -35,10 +35,9 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.DrawerState
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -48,6 +47,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.RippleConfiguration
@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -103,10 +104,9 @@ import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
 import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
-import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_content_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
 import aichecklists.core.designsystem.generated.resources.nav_tab_overview
@@ -119,6 +119,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppNavBarIte
 import com.antonchuraev.homesearchchecklist.desingsystem.components.calendarNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBar
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBarStyle
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.inboxNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.overviewNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.projectsNavBarItem
@@ -183,11 +184,11 @@ object V2ShellMetrics {
     const val AskPillTraversalIndex: Float = -1f
 
     /**
-     * Seed for the plate's height before `onSizeChanged` lands: the 48dp pill + its 12dp top and 4dp
+     * Seed for the plate's height before `onSizeChanged` lands: the 64dp pill + its 12dp top and 4dp
      * bottom padding, on top of the bar's 80dp. Only a first-frame guess — the plate measures itself,
      * and a wrapped label (fontScale ≥ 1.3, RU/HI) makes it taller.
      */
-    val AskPillBand: Dp = 64.dp
+    val AskPillBand: Dp = 80.dp
 
     /**
      * The ONLY bottom reserve a Compact v2 tab screen needs: one 8dp breathing gap.
@@ -205,7 +206,7 @@ object V2ShellMetrics {
 
 /**
  * Upper bound on how long the Compact shell keeps the keyboard consumed for the hosted screen after
- * the chat dock starts closing (see `freezeHostedIme` in [V2ShellCompactBar]). Longer than the IME
+ * the chat dock starts closing (see `freezeHostedIme` in [V2ShellPane]). Longer than the IME
  * hide animation, short enough that a screen field taking the keyboard over is lifted promptly.
  */
 private const val ChatKeyboardReleaseTimeoutMs = 500L
@@ -223,7 +224,7 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * never in responsiveness):
  * - Compact (<600dp): the bottom PLATE — the Ask pill (AI chat entry) above four equal tabs
  *   (redesign B). Nothing floats over the content any more.
- * - Medium (600–839dp): [NavigationRail] whose header slot holds the chat FAB.
+ * - Medium (600–839dp): [NavigationRail] headed by Gisti's face; the plate, without tabs, under the content.
  * - Expanded (≥840dp): [PermanentNavigationDrawer] with the four tabs plus Settings / Updates,
  *   which have no tab of their own and would otherwise be unreachable at this size.
  *
@@ -245,15 +246,7 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * @param selectedTab one of [V2Destination]'s constants — the tab drawn as active.
  * @param onNavigate invoked with a [V2Destination] constant when the user picks a tab. Debounced
  *   here (see below), so App.kt may mutate the back stack unguarded.
- * @param onOpenChat the AI chat entry point. In v2 the bottom chat dock is gone, so this button (the
- *   Ask pill in the Compact plate, the rail header / drawer button on larger windows) is the only
- *   chat affordance on a tab screen. It opens the chat IN PLACE via [overlayContent], over whatever
- *   screen the user is on.
- * @param showCreateFab whether the manual "+" create FAB is offered alongside the AI one. **Medium
- *   and Expanded only** — Compact dropped the floating create button entirely (capture is an inline
- *   add-task row inside the list now), so this flag is inert there. True only where there is a task
- *   list to add to (the Inbox tab and its project pages).
- * @param onOpenCreate tapped "+". The host opens its create surface; the shell owns no create state.
+ * @param onOpenChat the AI chat, opened IN PLACE via [overlayContent] over whatever screen the user is on.
  * @param chatOpen whether the host's chat dock is currently up (and not already on its way out — the
  *   host drops this at the START of the dock's exit so the two movements overlap). Compact-only, and
  *   purely for MOTION: the Ask pill stays composed while it is true so it can hand off to the
@@ -263,10 +256,9 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  *   chrome: the whole plate (pill + bar) is off, and the dock becomes the
  *   app's bottom edge. That is an owner decision from a device run — "при создании чеклиста в открытом
  *   состоянии не должна быть видна нижняя навигация" — and it reverses the earlier arrangement in
- *   which the bar stayed lit under the dock. See [V2ShellCompactBar] for what the swap costs and for
+ *   which the bar stayed lit under the dock. See [V2ShellPane] for what the swap costs and for
  *   the strip that is left behind in the bar's place.
- *   On Medium/Expanded it hides the rail / drawer create button instead — that one really would float
- *   over its own dock.
+ *   The same at every width.
  * @param onOpenSettings / [onOpenUpdates] Expanded-only extras — destinations that are drawer items
  *   in the control arm and Overview-tab rows on Compact/Medium.
  * @param barVisible false hides the plate while a non-tab route (ChecklistDetail,
@@ -280,12 +272,12 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  *   through), while on Medium/Expanded it is confined to the CONTENT pane so the rail / permanent
  *   drawer stays visible, undimmed and tappable — spanning the whole window there hid the rail's
  *   lower half behind the dock panel and left its upper half bright above the scrim.
- * @param onOpenChatVoice Compact only: the Ask pill's mic — opens the chat dock already recording.
+ * @param onOpenChatVoice the Ask pill's mic — opens the chat dock already recording.
  *   Null (the default) draws NO mic: a mic that does nothing is a dead affordance, and the host
  *   wires the "start in voice" entry separately (feature work, owner decision 2026-10-16).
- * @param onOpenChatAttach Compact only: the Ask pill's leading "+" — opens the chat with the
- *   attachment source picker. Null keeps the sparkle tile in its place (no dead "+").
- * @param onStartVoiceCall Compact only: the Ask pill's trailing filled call button. Null (the
+ * @param onOpenChatCloud Gisti's face: the Ask pill's leading cloud and the rail / drawer header. Defaults to
+ *   [onOpenChat]; attachments are added from the chat composer.
+ * @param onStartVoiceCall the Ask pill's trailing filled call button. Null (the
  *   default) draws no call button.
  * @param content the NavDisplay renderer; always receives `null` for the drawer state.
  */
@@ -296,14 +288,12 @@ fun V2NavigationShell(
     onOpenChat: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    showCreateFab: Boolean = false,
-    onOpenCreate: () -> Unit = {},
     barVisible: Boolean = true,
     chatOpen: Boolean = false,
     captureOpen: Boolean = false,
     overlayContent: (@Composable () -> Unit)? = null,
     onOpenChatVoice: (() -> Unit)? = null,
-    onOpenChatAttach: (() -> Unit)? = null,
+    onOpenChatCloud: () -> Unit = onOpenChat,
     onStartVoiceCall: (() -> Unit)? = null,
     content: @Composable (drawerState: DrawerState?) -> Unit,
 ) {
@@ -328,8 +318,8 @@ fun V2NavigationShell(
 
     // The bottom-chrome contract (Home Deck §1.4): hosted screens may hide or replace the Compact
     // plate through [LocalBottomChromeOverride]. One holder for the shell's lifetime, provided around
-    // all three variants so a screen's registration survives a window resize; only Compact draws a
-    // plate, so on Medium/Expanded the registrations are inert and `plateHeight` stays 0.
+    // all three variants so a screen's registration survives a window resize. The plate is the same
+    // everywhere; Medium/Expanded only have no tabs in it.
     val bottomChromeOverride = remember { BottomChromeOverrideState() }
 
     // [overlayContent] is handed to each variant rather than drawn here, over all three: the shell's
@@ -340,51 +330,39 @@ fun V2NavigationShell(
     CompositionLocalProvider(LocalBottomChromeOverride provides bottomChromeOverride) {
         Box(modifier = Modifier.fillMaxSize()) {
             val windowSizeClass = rememberAppWindowSizeClass()
-            if (windowSizeClass != AppWindowSizeClass.Compact) {
-                SideEffect { bottomChromeOverride.reportPlateHeight(0.dp) }
-            }
-            when (windowSizeClass) {
-                AppWindowSizeClass.Compact -> V2ShellCompactBar(
+            // The content with the bottom plate under it; [tabs] only where the plate carries the navigation.
+            val pane: @Composable (tabs: (@Composable () -> Unit)?) -> Unit = { tabs ->
+                V2ShellPane(
                     bottomChromeOverride = bottomChromeOverride,
-                    selectedTab = selectedTab,
-                    onNavigate = ::guardedNavigate,
-                    onOpenChat = onOpenChat,
+                    onPillClick = onOpenChat,
                     onOpenChatVoice = onOpenChatVoice,
-                    onOpenChatAttach = onOpenChatAttach,
+                    onOpenChatCloud = onOpenChatCloud,
                     onStartVoiceCall = onStartVoiceCall,
                     barVisible = barVisible,
                     chatOpen = chatOpen,
                     captureOpen = captureOpen,
+                    tabs = tabs,
                     overlayContent = overlayContent,
                     content = content,
                 )
+            }
+            when (windowSizeClass) {
+                AppWindowSizeClass.Compact -> pane { V2ShellTabs(selectedTab, ::guardedNavigate) }
 
                 AppWindowSizeClass.Medium -> V2ShellRail(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
-                    onOpenChat = onOpenChat,
-                    // "A dock is up" is folded into showCreateFab here (and in the drawer below) rather
-                    // than hiding the rail's whole header: the rail is permanent chrome, so blanking it
-                    // while a dock is open would make the navigation itself flicker. Only the create
-                    // button — the one that would float over its own dock — goes away. Derived from the
-                    // two dock flags instead of taking a third parameter: one source of truth, so the
-                    // shell cannot be told "no dock is open" and "the chat is open" in the same call.
-                    showCreateFab = showCreateFab && !chatOpen && !captureOpen,
-                    onOpenCreate = onOpenCreate,
-                    overlayContent = overlayContent,
-                    content = content,
+                    onOpenChatCloud = onOpenChatCloud,
+                    pane = { pane(null) },
                 )
 
                 AppWindowSizeClass.Expanded -> V2ShellPermanent(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
-                    onOpenChat = onOpenChat,
-                    showCreateFab = showCreateFab && !chatOpen && !captureOpen,
-                    onOpenCreate = onOpenCreate,
+                    onOpenChatCloud = onOpenChatCloud,
                     onOpenSettings = onOpenSettings,
                     onOpenUpdates = onOpenUpdates,
-                    overlayContent = overlayContent,
-                    content = content,
+                    pane = { pane(null) },
                 )
             }
         }
@@ -395,9 +373,35 @@ fun V2NavigationShell(
 // Internal layout variants
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** The four tabs of the Compact plate. */
+@Composable
+private fun V2ShellTabs(selectedTab: String, onNavigate: (String) -> Boolean) {
+    val inboxLabel = stringResource(Res.string.nav_tab_inbox)
+    // Reuses the existing calendar label — a v2-specific duplicate key would drift in
+    // translation against the control arm's drawer item for the same destination.
+    val calendarLabel = stringResource(Res.string.calendar_nav_label)
+    val projectsLabel = stringResource(Res.string.nav_tab_projects)
+    val overviewLabel = stringResource(Res.string.nav_tab_overview)
+    // PERF: remembered on the labels, so a tab switch (which recomposes this bar for the new
+    // selectedTab) hands V2SplitNavigationBar the SAME list instance instead of a fresh one.
+    val items = remember(inboxLabel, calendarLabel, projectsLabel, overviewLabel) {
+        listOf(
+            inboxNavBarItem(inboxLabel),
+            calendarNavBarItem(calendarLabel),
+            projectsNavBarItem(projectsLabel),
+            overviewNavBarItem(overviewLabel),
+        )
+    }
+    V2SplitNavigationBar(
+        items = items,
+        selectedItemId = selectedTab,
+        onItemSelected = onNavigate,
+    )
+}
+
 /**
- * Compact: the bottom PLATE (redesign B "Soft & tactile") — the Ask pill above four equal tabs, on
- * one chrome surface.
+ * The hosted screen with the bottom PLATE under it (redesign B "Soft & tactile"): the Ask pill, and on
+ * Compact the four equal [tabs] below it, on one chrome surface.
  *
  * ## One node is the plate, and it carries three things together
  * `onSizeChanged`, the shoulder backdrop and the clipped chrome fill ([plate]) all sit on the
@@ -417,9 +421,9 @@ fun V2NavigationShell(
  * recomposition it always did.
  *
  * ## The pill and the chat dock
- * Tap anywhere on the pill → [onOpenChat]; the mic (drawn only when [onOpenChatVoice] is non-null)
- * → [onOpenChatVoice]; the leading "+" (only with [onOpenChatAttach], else the sparkle) →
- * [onOpenChatAttach]; the filled call circle (only with [onStartVoiceCall]) → [onStartVoiceCall].
+ * Tap anywhere on the pill → [onPillClick]; the mic (drawn only when [onOpenChatVoice] is non-null)
+ * → [onOpenChatVoice]; the leading cloud → [onOpenChatCloud]; the filled call circle (only with
+ * [onStartVoiceCall]) → [onStartVoiceCall].
  * The pill is one row tall: its label ellipsizes rather than growing the plate. While [chatOpen] the pill hands off to the dock: alpha 1→0 on the draw phase
  * (no scale — the pill is wide, a scaled pill reads as a zoom glitch), out of the a11y tree, and back
  * on `ButtonReturnMs` as soon as the dock begins its exit. It stays composed meanwhile, under
@@ -435,49 +439,29 @@ fun V2NavigationShell(
  * the frame the (taller, full-bleed) dock arrives.
  */
 @Composable
-private fun V2ShellCompactBar(
+private fun V2ShellPane(
     bottomChromeOverride: BottomChromeOverrideState,
-    selectedTab: String,
-    onNavigate: (String) -> Boolean,
-    onOpenChat: () -> Unit,
+    onPillClick: () -> Unit,
     onOpenChatVoice: (() -> Unit)?,
-    onOpenChatAttach: (() -> Unit)?,
+    onOpenChatCloud: () -> Unit,
     onStartVoiceCall: (() -> Unit)?,
     barVisible: Boolean,
     chatOpen: Boolean,
     captureOpen: Boolean,
+    tabs: (@Composable () -> Unit)?,
     overlayContent: (@Composable () -> Unit)?,
     content: @Composable (DrawerState?) -> Unit,
 ) {
-    val inboxLabel = stringResource(Res.string.nav_tab_inbox)
-    // Reuses the existing calendar label — a v2-specific duplicate key would drift in
-    // translation against the control arm's drawer item for the same destination.
-    val calendarLabel = stringResource(Res.string.calendar_nav_label)
-    val projectsLabel = stringResource(Res.string.nav_tab_projects)
-    val overviewLabel = stringResource(Res.string.nav_tab_overview)
-    // PERF: remembered on the labels, so a tab switch (which recomposes this bar for the new
-    // selectedTab) hands V2SplitNavigationBar the SAME list instance instead of a fresh one.
-    val items = remember(inboxLabel, calendarLabel, projectsLabel, overviewLabel) {
-        listOf(
-            inboxNavBarItem(inboxLabel),
-            calendarNavBarItem(calendarLabel),
-            projectsNavBarItem(projectsLabel),
-            overviewNavBarItem(overviewLabel),
-        )
-    }
-    // The VISIBLE label is the accessible name (owner decision 2026-10-16: "Ask Gisti or add a
-    // task"). A contentDescription that differs from what is on screen breaks voice control
-    // ("tap Ask Gisti or add a task" would find nothing), so the old "Ask Gisti" string stays on the
-    // rail / drawer buttons only.
-    val pillLabel = stringResource(Res.string.nav_ask_pill_label)
+    // The pill is the chat on every tab; adding a task is the screen's own row above it.
+    val pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
     // Reused from the chat dock's own mic — one action, one name.
     val micDescription = stringResource(Res.string.chat_dock_mic_description)
-    val attachDescription = stringResource(Res.string.nav_ask_pill_attach_description)
+    val cloudDescription = stringResource(Res.string.nav_ask_pill_cloud_description)
     val callDescription = stringResource(Res.string.nav_ask_pill_call_description)
 
     val density = LocalDensity.current
     val seedPlateHeightPx = with(density) {
-        (AppDimens.BottomBarHeight + V2ShellMetrics.AskPillBand).roundToPx()
+        (V2ShellMetrics.AskPillBand + if (tabs != null) AppDimens.BottomBarHeight else PillGapBelow - AppDimens.SpacingXs).roundToPx()
     } + WindowInsets.navigationBars.getBottom(density)
     var plateHeightPx by remember(seedPlateHeightPx) { mutableIntStateOf(seedPlateHeightPx) }
     val plateHeight = with(density) { plateHeightPx.toDp() }
@@ -624,44 +608,39 @@ private fun V2ShellCompactBar(
                                 .graphicsLayer { alpha = extended.value * (1f - handoff) },
                         ) { extension.content() }
                     }
-                    AskGistiBar(
-                        placeholder = pillLabel,
-                        onClick = onOpenChat,
-                        onMicClick = onOpenChatVoice,
-                        micContentDescription = micDescription,
-                        onAttachClick = onOpenChatAttach,
-                        attachContentDescription = attachDescription,
-                        onCallClick = onStartVoiceCall,
-                        callContentDescription = callDescription,
-                        style = AskGistiBarStyle.ChromePill,
-                        modifier = Modifier
-                            .padding(
-                                start = AppDimens.SpacingMd,
-                                end = AppDimens.SpacingMd,
-                                top = AppDimens.SpacingMd,
-                                bottom = AppDimens.SpacingXs,
-                            )
-                            // Outermost semantics: while the dock owns the screen the pill and its
-                            // mic leave the a11y tree; otherwise the pill group is read FIRST.
-                            .then(
-                                if (chatOpen) {
-                                    Modifier.clearAndSetSemantics { }
-                                } else {
-                                    Modifier.semantics {
-                                        isTraversalGroup = true
-                                        traversalIndex = V2ShellMetrics.AskPillTraversalIndex
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        val pillWidth = minOf(maxWidth - AppDimens.SpacingMd * 2, AskPillMaxWidth)
+                        AskGistiBar(
+                            placeholder = pillLabel,
+                            onClick = onPillClick,
+                            onMicClick = onOpenChatVoice,
+                            micContentDescription = micDescription,
+                            onCloudClick = onOpenChatCloud,
+                            cloudContentDescription = cloudDescription,
+                            onCallClick = onStartVoiceCall,
+                            callContentDescription = callDescription,
+                            style = AskGistiBarStyle.ChromePill,
+                            modifier = Modifier
+                                .padding(top = extension?.gapBelow ?: AppDimens.SpacingMd, bottom = if (tabs != null) AppDimens.SpacingXs else PillGapBelow)
+                                .width(pillWidth)
+                                // Outermost semantics: while the dock owns the screen the pill and its
+                                // mic leave the a11y tree; otherwise the pill group is read FIRST.
+                                .then(
+                                    if (chatOpen) {
+                                        Modifier.clearAndSetSemantics { }
+                                    } else {
+                                        Modifier.semantics {
+                                            isTraversalGroup = true
+                                            traversalIndex = V2ShellMetrics.AskPillTraversalIndex
+                                        }
                                     }
-                                }
-                            )
-                            // Draw-phase read (lambda form): the hand-off does not recompose the
-                            // shell, and with it the hosted screen.
-                            .graphicsLayer { alpha = 1f - handoff },
-                    )
-                    V2SplitNavigationBar(
-                        items = items,
-                        selectedItemId = selectedTab,
-                        onItemSelected = onNavigate,
-                    )
+                                )
+                                // Draw-phase read (lambda form): the hand-off does not recompose the
+                                // shell, and with it the hosted screen.
+                                .graphicsLayer { alpha = 1f - handoff },
+                        )
+                    }
+                    if (tabs != null) tabs() else Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
 
                 // The plate's replacement while the capture dock owns the bottom: nothing but the
@@ -680,7 +659,13 @@ private fun V2ShellCompactBar(
     }
 }
 
-/** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellCompactBar]; 0 at rest. */
+/** The pill never spans a tablet: a line of text with its controls a screen away from it is hard to aim at. */
+private val AskPillMaxWidth: Dp = 640.dp
+
+/** Below the pill where no tabs follow it. */
+private val PillGapBelow: Dp = 12.dp
+
+/** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellPane]; 0 at rest. */
 private fun Modifier.plate(color: Color, top: () -> Float): Modifier = this
     .graphicsLayer {
         val offset = top()
@@ -1011,102 +996,77 @@ private fun pillCovers(pill: Rect, bounds: Rect): Boolean {
     return bounds.left >= pill.left + capInset && bounds.right <= pill.right - capInset
 }
 
-/**
- * Medium: NavigationRail carrying the same four destinations, chat FAB in the rail header.
- *
- * Structure copied from `AdaptiveShellRail` so the two arms feel identical at this size; the
- * destination set differs, and so does the scroll wrapper — this rail carries two FABs the control
- * arm's does not and therefore has to survive a short window. There is no bottom bar here, which is
- * why App.kt passes `0.dp` as the v2 content bottom padding on anything wider than Compact.
- */
+/** Medium: a rail with the same four destinations, headed by Gisti's face (the chat, without the keyboard). */
 @Composable
 private fun V2ShellRail(
     selectedTab: String,
     onNavigate: (String) -> Unit,
-    onOpenChat: () -> Unit,
-    showCreateFab: Boolean,
-    onOpenCreate: () -> Unit,
-    overlayContent: (@Composable () -> Unit)?,
-    content: @Composable (DrawerState?) -> Unit,
+    onOpenChatCloud: () -> Unit,
+    pane: @Composable () -> Unit,
 ) {
     val inboxLabel = stringResource(Res.string.nav_tab_inbox)
     val calendarLabel = stringResource(Res.string.calendar_nav_label)
     val projectsLabel = stringResource(Res.string.nav_tab_projects)
     val overviewLabel = stringResource(Res.string.nav_tab_overview)
-    val fabDescription = stringResource(Res.string.nav_chat_fab_content_description)
-    val createFabDescription = stringResource(Res.string.nav_add_task_fab_content_description)
+    val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
+    val itemColors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+        indicatorColor = MaterialTheme.colorScheme.primary,
+    )
 
     Row(modifier = Modifier.fillMaxSize()) {
-        // The rail scrolls, for the same reason AppNavigationDrawerContent does: two 56dp FABs plus
-        // four labelled items need ~400dp, and a Medium window can be ~360dp tall (a small phone in
+        // The rail scrolls, for the same reason AppNavigationDrawerContent does: its header plus
+        // four labelled items need ~350dp, and a Medium window can be ~360dp tall (a small phone in
         // landscape), which clipped the last destinations with no way to reach them.
         //
         // The container colour is painted by THIS Box and not left to the rail's own Surface: the
         // Surface sits inside the scroll, so it is measured against the content height and would
         // leave the rest of the rail transparent. Consequence of scrolling: the rail's items are
         // top-aligned instead of vertically centred, because the rail now wraps its content — an
-        // acceptable trade for chrome that is reachable at every height, and it puts the FABs where
-        // M3 places a rail header anyway.
+        // acceptable trade for chrome that is reachable at every height.
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(AppSurface.bottomChrome())
                 .verticalScroll(rememberScrollState()),
         ) {
             NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = AppSurface.bottomChrome(),
                 header = {
-                    // Same colour role as the Compact raised button — one action, one look. It used
-                    // to be primaryContainer here and primary there, which made the flagship
-                    // affordance change emphasis with the window width and, worse, ranked it BELOW
-                    // the create button on the two sizes that show both.
-                    FloatingActionButton(
-                        onClick = onOpenChat,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    IconButton(
+                        onClick = onOpenChatCloud,
+                        modifier = Modifier.padding(vertical = AppDimens.SpacingMd).size(56.dp),
                     ) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = fabDescription)
+                        GistiCloud(
+                            width = 44.dp,
+                            modifier = Modifier.semantics { contentDescription = chatLabel },
+                        )
                     }
-                    // Kept at rail width on purpose: the redesign that replaced this button with an
-                    // inline add-task row was scoped to Compact, and a rail is not a list — it has
-                    // no row to put a capture in. Note the row DOES currently render at this width
-                    // too (feature/home does not gate it by window size), so the Inbox tab offers two
-                    // ways into the same dock on a tablet. That is a duplicated affordance, not a
-                    // lost one; whichever way the owner settles it, this comment is the place the
-                    // answer lands. Demoted to the CONTAINER role now that the AI button owns
-                    // `primary`: the two stay distinguishable, and the order of emphasis matches the
-                    // product's (chat first, manual create second).
-                    if (showCreateFab) {
-                        FloatingActionButton(
-                            onClick = onOpenCreate,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = createFabDescription)
-                        }
-                    }
-                    HorizontalDivider(modifier = Modifier.width(56.dp))
                 },
             ) {
                 NavigationRailItem(
+                    colors = itemColors,
                     selected = selectedTab == V2Destination.Inbox,
                     onClick = { onNavigate(V2Destination.Inbox) },
                     icon = { Icon(Icons.Outlined.Inbox, contentDescription = null) },
                     label = { Text(inboxLabel) },
                 )
                 NavigationRailItem(
+                    colors = itemColors,
                     selected = selectedTab == V2Destination.Calendar,
                     onClick = { onNavigate(V2Destination.Calendar) },
                     icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
                     label = { Text(calendarLabel) },
                 )
                 NavigationRailItem(
+                    colors = itemColors,
                     selected = selectedTab == V2Destination.Projects,
                     onClick = { onNavigate(V2Destination.Projects) },
                     icon = { Icon(Icons.Outlined.ChecklistRtl, contentDescription = null) },
                     label = { Text(projectsLabel) },
                 )
                 NavigationRailItem(
+                    colors = itemColors,
                     selected = selectedTab == V2Destination.Overview,
                     onClick = { onNavigate(V2Destination.Overview) },
                     icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
@@ -1115,12 +1075,8 @@ private fun V2ShellRail(
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            content(null)
-            // Inside the CONTENT box, not beside the rail: the dock and its scrim must stop at the
-            // rail's edge so the navigation stays lit and tappable while the chat is open.
-            overlayContent?.invoke()
-        }
+        // The docks and their scrim stop at the rail's edge: the navigation stays lit and tappable.
+        pane()
     }
 }
 
@@ -1136,13 +1092,10 @@ private fun V2ShellRail(
 private fun V2ShellPermanent(
     selectedTab: String,
     onNavigate: (String) -> Unit,
-    onOpenChat: () -> Unit,
-    showCreateFab: Boolean,
-    onOpenCreate: () -> Unit,
+    onOpenChatCloud: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    overlayContent: (@Composable () -> Unit)?,
-    content: @Composable (DrawerState?) -> Unit,
+    pane: @Composable () -> Unit,
 ) {
     val inboxLabel = stringResource(Res.string.nav_tab_inbox)
     val calendarLabel = stringResource(Res.string.calendar_nav_label)
@@ -1151,7 +1104,6 @@ private fun V2ShellPermanent(
     val settingsLabel = stringResource(Res.string.settings_title)
     val updatesLabel = stringResource(Res.string.update_feed_menu_item)
     val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
-    val createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
     val itemColors = NavigationDrawerItemDefaults.colors(
         unselectedTextColor = MaterialTheme.colorScheme.onSurface,
         unselectedIconColor = MaterialTheme.colorScheme.onSurface,
@@ -1164,7 +1116,7 @@ private fun V2ShellPermanent(
                 modifier = Modifier.widthIn(max = 280.dp),
             ) {
                 // The whole sheet scrolls as one region, exactly as AppNavigationDrawerContent does
-                // in the control arm. Two 56dp ExtendedFABs plus six rows overflow a SHORT Expanded
+                // in the control arm. A header plus six rows overflow a SHORT Expanded
                 // window — any phone rotated to landscape classifies as Expanded (e.g. 923x411dp),
                 // and a large font scale does it on a real tablet — which clipped the bottom rows.
                 // Updates and Settings are the ones that fall off, and Settings is the only route
@@ -1174,36 +1126,13 @@ private fun V2ShellPermanent(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    // primary/onPrimary, matching the rail header and the Compact raised button —
-                    // see the rail for why the AI action holds the loudest role at every width.
-                    ExtendedFloatingActionButton(
-                        onClick = onOpenChat,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                        text = { Text(chatLabel) },
-                        modifier = Modifier.padding(
-                            start = AppDimens.SpacingLg,
-                            end = AppDimens.SpacingLg,
-                            top = AppDimens.SpacingMd,
-                            bottom = if (showCreateFab) AppDimens.SpacingSm else AppDimens.SpacingMd,
-                        ),
-                    )
-                    // Same reasoning as the rail, colour role and the duplicated-affordance caveat
-                    // included: the inline-row redesign was scoped to Compact, a drawer has no list
-                    // row of its own, and this button sits one step below the AI one in emphasis.
-                    if (showCreateFab) {
-                        ExtendedFloatingActionButton(
-                            onClick = onOpenCreate,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                            text = { Text(createLabel) },
-                            modifier = Modifier.padding(
-                                start = AppDimens.SpacingLg,
-                                end = AppDimens.SpacingLg,
-                                bottom = AppDimens.SpacingMd,
-                            ),
+                    IconButton(
+                        onClick = onOpenChatCloud,
+                        modifier = Modifier.padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd).size(56.dp),
+                    ) {
+                        GistiCloud(
+                            width = 44.dp,
+                            modifier = Modifier.semantics { contentDescription = chatLabel },
                         )
                     }
                     NavigationDrawerItem(
@@ -1265,11 +1194,7 @@ private fun V2ShellPermanent(
             }
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            content(null)
-            // Inside the CONTENT box, not over the whole window: the permanent drawer must stay lit
-            // and tappable while the chat is open — Settings and Updates live only there.
-            overlayContent?.invoke()
-        }
+        // The docks stay inside this pane: Settings and Updates live only in the drawer.
+        pane()
     }
 }

@@ -122,6 +122,8 @@ object GistiColors {
         Color(0xFFF0EAFB), // lilac
         Color(0xFFFDEBF0), // pink
         Color(0xFFFFF8E1), // amber
+        Color(0xFFDFF1F2), // teal
+        Color(0xFFE8EBEE), // slate
     )
     private val tintsDark = listOf(
         Color(0xFF1B2A20),
@@ -130,6 +132,8 @@ object GistiColors {
         Color(0xFF241E34),
         Color(0xFF34202A),
         Color(0xFF332B16),
+        Color(0xFF122E30),
+        Color(0xFF282D33),
     )
     // Redesign B (2026-10-16): darkened so the monogram (which is TEXT) clears AA on its own tint —
     // 5.03–6.10:1, was 2.16–4.16:1. Same six hues in the same order.
@@ -140,6 +144,8 @@ object GistiColors {
         Color(0xFF6340B5),
         Color(0xFFA52F5C),
         Color(0xFF7E5800),
+        Color(0xFF0E6068),
+        Color(0xFF47535F),
     )
     private val tintContentDark = listOf(
         Color(0xFF7FD3A2),
@@ -148,6 +154,8 @@ object GistiColors {
         Color(0xFFB9A2EC),
         Color(0xFFE69BB6),
         Color(0xFFE6C76E),
+        Color(0xFF7CCBD2),
+        Color(0xFFB6C1CC),
     )
 
     /** Stable pale background tint for a checklist avatar tile, derived from [key]. */
@@ -155,7 +163,7 @@ object GistiColors {
     @ReadOnlyComposable
     fun avatarTint(key: Long): Color {
         val list = if (LocalIsDarkTheme.current) tintsDark else tintsLight
-        return list[paletteIndex(key, list.size)]
+        return list[paletteIndex(key, AutoPaletteSize)]
     }
 
     /** Stable saturated content color (icon/monogram) matching [avatarTint] for the same [key]. */
@@ -163,8 +171,61 @@ object GistiColors {
     @ReadOnlyComposable
     fun avatarContent(key: Long): Color {
         val list = if (LocalIsDarkTheme.current) tintContentDark else tintContentLight
-        return list[paletteIndex(key, list.size)]
+        return list[paletteIndex(key, AutoPaletteSize)]
     }
+
+    // ── Deep project fills (next-task card, 2026-12-24) ──
+    // White text on top: 6.6:1 or more on every fill, so one set serves both themes. Same six hues in
+    // the same order as the avatar palette above.
+    private val solids = listOf(
+        Color(0xFF14663A), // green
+        Color(0xFF0B4F9E), // blue
+        Color(0xFF9A3F0B), // terracotta (the palette's peach)
+        Color(0xFF54309C), // violet
+        Color(0xFFA3224F), // pink
+        Color(0xFF6B4A00), // amber
+        Color(0xFF0B5C63), // teal
+        Color(0xFF46515C), // slate
+    )
+
+    /** Text, icons and the button plate on top of [projectSolid] / [inboxSolid]. */
+    val onSolid: Color = Color(0xFFFFFDF9)
+
+    /** Deep fill of the system Inbox, which has no hue of its own: the brand blue. */
+    val inboxSolid: Color = solids[1]
+
+    /** Deep fill of a project, the same hue as [avatarContent] for the same [key]. */
+    fun projectSolid(key: Long): Color = solids[paletteIndex(key, AutoPaletteSize)]
+
+    // ── The user's project colour ──
+    // `colorIndex` is a position in the palette above and is STORED: never reorder. null = not chosen,
+    // the colour follows the id over the first [AutoPaletteSize] hues only.
+
+    /** Automatic colours stay on the six original hues, so no existing project changes colour. */
+    private const val AutoPaletteSize = 6
+
+    /** How many colours a colour picker offers: indices `0 until ProjectColorCount`. */
+    const val ProjectColorCount: Int = 8
+
+    /** Palette position of a project. A chosen index wins over the id and wraps if out of range. */
+    fun projectColorIndex(checklistId: Long, colorIndex: Int?): Int =
+        colorIndex?.mod(ProjectColorCount) ?: paletteIndex(checklistId, AutoPaletteSize)
+
+    /** Deep fill of a project; [onSolid] goes on top. */
+    fun projectSolid(checklistId: Long, colorIndex: Int?): Color =
+        solids[projectColorIndex(checklistId, colorIndex)]
+
+    /** Pale fill of a project (event card, emoji tile). */
+    @Composable
+    @ReadOnlyComposable
+    fun projectTint(checklistId: Long, colorIndex: Int?): Color =
+        paletteTint(projectColorIndex(checklistId, colorIndex))
+
+    /** Theme-aware saturated hue of a project: dots, bars, progress on the page. */
+    @Composable
+    @ReadOnlyComposable
+    fun projectContent(checklistId: Long, colorIndex: Int?): Color =
+        paletteContent(projectColorIndex(checklistId, colorIndex))
 
     /**
      * Palette tint by POSITION (0 green · 1 blue · 2 peach · 3 lilac · 4 pink · 5 amber), for UI that

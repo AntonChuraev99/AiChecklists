@@ -1,8 +1,9 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.empty_first_row
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -121,17 +122,17 @@ class InboxEmptyStartReportTest {
     @Test fun empty_411x914_fs20_hi() =
         shoot("empty_411x914_fs20_hi", w = 411, h = 914, fontScale = 2f, locale = HI)
 
-    // ── Rail / drawer: no Add task in the card ───────────────────────────────
+    // ── Rail / drawer: the side bar has no "+" any more, so the first row is there as on a phone ──
     @Test fun empty_600x960_rail_light() =
-        shoot("empty_600x960_rail_light", w = 600, h = 960, expectedAddTask = 0)
+        shoot("empty_600x960_rail_light", w = 600, h = 960)
     @Test fun empty_840x900_drawer_dark() =
-        shoot("empty_840x900_drawer_dark", w = 840, h = 900, dark = true, expectedAddTask = 0)
+        shoot("empty_840x900_drawer_dark", w = 840, h = 900, dark = true)
 
     // ── Dock open ────────────────────────────────────────────────────────────
     @Test fun empty_411x914_dockOpen() =
         shoot("empty_411x914_dockOpen", w = 411, h = 914, dockOpen = true, expectedAddTask = 0)
 
-    // ── Sparse (1–2 tasks): tiles under the trailing row ─────────────────────
+    // ── Sparse (1–2 tasks): tiles under the tasks ─────────────────────
     @Test fun sparse1_411x914_light() =
         shoot("sparse1_411x914_light", w = 411, h = 914, tasks = listOf("Buy bread"))
     @Test fun sparse2_411x914_dark() =
@@ -162,8 +163,11 @@ class InboxEmptyStartReportTest {
         var addTaskLabel = ""
         var pillLabel = ""
         composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label).take(PILL_PREFIX)
+            // An empty page adds through its first row, a page with tasks through the plate's button.
+            addTaskLabel = stringResource(
+                if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
+            )
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder).take(PILL_PREFIX)
             Themed(dark, fontScale) {
                 V2NavigationShell(
                     selectedTab = V2Destination.Inbox,
@@ -171,13 +175,10 @@ class InboxEmptyStartReportTest {
                     onOpenChat = {},
                     onOpenSettings = {},
                     onOpenUpdates = {},
-                    showCreateFab = true,
-                    onOpenCreate = {},
                     barVisible = true,
                     captureOpen = dockOpen,
                     overlayContent = null,
                     onOpenChatVoice = {},
-                    onOpenChatAttach = {},
                     onStartVoiceCall = null,
                     content = {
                         InboxScreen(

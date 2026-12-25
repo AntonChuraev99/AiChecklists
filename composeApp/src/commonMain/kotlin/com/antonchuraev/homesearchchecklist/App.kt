@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
@@ -55,7 +56,14 @@ import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolve
 import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxRoute
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskExportSpec
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
@@ -85,12 +93,10 @@ import androidx.compose.material3.Text
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalysisReadySnackbarEffect
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AppRootSnackbar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +128,6 @@ import aichecklists.core.designsystem.generated.resources.chat_dock_context_toda
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_move_blocked
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_move_same_list
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_moved_item
-import aichecklists.core.designsystem.generated.resources.chat_prompt_triage_inbox
 import aichecklists.core.designsystem.generated.resources.chat_prompt_triage_inbox_query
 import aichecklists.core.designsystem.generated.resources.chat_ambiguous_match
 import aichecklists.core.designsystem.generated.resources.chat_apply_error
@@ -186,6 +191,7 @@ import aichecklists.core.designsystem.generated.resources.chat_attach_store_fail
 import aichecklists.core.designsystem.generated.resources.chat_attach_unsupported_type
 import aichecklists.core.designsystem.generated.resources.chat_choice_dismissed_message
 import aichecklists.core.designsystem.generated.resources.chat_choice_edit_empty_hint
+import aichecklists.core.designsystem.generated.resources.empty_ask_gisti_query
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_attached_many
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_attached_one
 import aichecklists.core.designsystem.generated.resources.chat_result_moved_to
@@ -194,14 +200,7 @@ import aichecklists.core.designsystem.generated.resources.chat_result_undone_add
 import aichecklists.core.designsystem.generated.resources.chat_result_undone_complete
 import aichecklists.core.designsystem.generated.resources.chat_undo_item_gone
 import aichecklists.core.designsystem.generated.resources.chat_panel_greeting
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
-import aichecklists.core.designsystem.generated.resources.main_create_with_ai_action
 import aichecklists.core.designsystem.generated.resources.main_create_with_ai_prefill
-import aichecklists.core.designsystem.generated.resources.main_prompt_new_list
-import aichecklists.core.designsystem.generated.resources.main_prompt_photo
-import aichecklists.core.designsystem.generated.resources.main_prompt_remind
-import aichecklists.core.designsystem.generated.resources.main_prompt_link
-import aichecklists.core.designsystem.generated.resources.main_prompt_plan_day
 import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
 import aichecklists.core.designsystem.generated.resources.main_prompt_remind_prefill
 import aichecklists.core.designsystem.generated.resources.main_prompt_plan_day_query
@@ -238,8 +237,14 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.com
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.AttachedChoiceActions
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatFeedbackSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatInputRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatBody
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatContent
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatStartActions
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatInfoSheets
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatEmptyState
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatHeader
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatHeaderNavigation
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatMessageBubble
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatTypingIndicator
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatRecordingOverlay
@@ -252,10 +257,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockFu
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiExpandableDockContent
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiFullChatOverlay
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiAgendaPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDefaultPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiInboxPromptChips
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentChipStrip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBanner
@@ -333,7 +334,10 @@ import aichecklists.core.designsystem.generated.resources.voice_call_snackbar_ca
 import org.jetbrains.compose.resources.getString
 import org.koin.core.qualifier.named
 import org.koin.compose.KoinContext
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
+import com.antonchuraev.homesearchchecklist.navigation.handOverToChat
+import aichecklists.core.designsystem.generated.resources.desk_msg_pinned
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.GlobalContext
 
@@ -820,6 +824,8 @@ fun App() {
             val quickGenerateIdeasQuery = stringResource(Res.string.checklist_prompt_generate_ideas_query)
             val quickSummaryQuery = stringResource(Res.string.checklist_prompt_summary_query)
             val quickAddItemsQuery = stringResource(Res.string.checklist_prompt_add_items_query)
+            // An empty project's "Let Gisti write the list".
+            val writeListQuery = stringResource(Res.string.empty_ask_gisti_query)
             val quickChecklistRemindPrefill = stringResource(Res.string.checklist_prompt_remind_prefill)
 
             // Maps a home-screen prompt chip [GistiQuickAction] to its own chat flow.
@@ -1418,13 +1424,20 @@ fun App() {
             // It goes back to false on an interrupted exit (the user catches the dock and pulls it
             // up), which is why it is the overlay that owns the transitions and not, say, a timer.
             var v2ChatDockClosing by remember { mutableStateOf(false) }
+            // Whether the chat opens with the keyboard up. Set by the entries that mean "I want to
+            // type" next to `v2ChatDockOpen = true`; everything else (the cloud, the mic, a photo
+            // chip, a hand-off that already sends) opens the page as it is. Reset on close.
+            var v2ChatRaiseKeyboard by remember { mutableStateOf(false) }
             // One reset for every path that closes the dock from OUTSIDE the overlay — a route
             // change, a tab tap, opening the capture dock. Those unmount the overlay without it ever
             // finishing an exit, so its last report would stay latched and the NEXT open would skip
             // the hand-off animation. Keyed on the flag the overlay is mounted by, so there is
             // exactly one place to keep in sync instead of one per call site.
             LaunchedEffect(v2ChatDockOpen) {
-                if (!v2ChatDockOpen) v2ChatDockClosing = false
+                if (!v2ChatDockOpen) {
+                    v2ChatDockClosing = false
+                    v2ChatRaiseKeyboard = false
+                }
                 // Same single place for the dock's recording: a tap-started one (the Ask pill's mic)
                 // has no finger whose release would end it, so the dock leaving — by ANY path — must
                 // cancel it, or the microphone keeps running behind a closed dock. The cancel comes
@@ -1471,14 +1484,15 @@ fun App() {
             //
             // Analytics: the same event the FAB/pill emits, told apart by `source`; the dock's
             // ai_chat_opened (source="dock") and VOICE_STARTED follow on their usual paths.
-            val openChatInVoice: () -> Unit = {
+            // [checklistId] / [name] bind the chat to one project (its own bottom line, its empty
+            // screen); null = the tab's pill, about nothing in particular.
+            val openChatRecording: (String, Long?, String?) -> Unit = { source, checklistId, name ->
                 analyticsTracker.event(
                     AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
-                    mapOf(AnalyticsParams.SOURCE to "pill_mic"),
+                    mapOf(AnalyticsParams.SOURCE to source),
                 )
-                // Same context reset and capture-dock close as the pill's plain tap (onOpenChat).
-                chatSheetContextId = null
-                chatSheetContextLabel = null
+                chatSheetContextId = checklistId
+                chatSheetContextLabel = name
                 v2CreateDockOpen = false
                 v2ChatDockOpen = true
                 when (chatUiState.voiceEntryDecision()) {
@@ -1492,39 +1506,60 @@ fun App() {
                     )
                 }
             }
+            val openChatInVoice: () -> Unit = { openChatRecording("pill_mic", null, null) }
 
-            // The v2 Ask pill's leading "+": open the chat dock AND the attachment source picker in
-            // one tap. Pass it to V2NavigationShell as `onOpenChatAttach`.
-            //
-            // The picker is the same App-level `ChatAttachmentSourceSheet` the paperclip inside the
-            // open chat raises (a ModalBottomSheet — its own window, so it sits above the dock that
-            // opens under it), and the chosen source goes through the same
-            // `ChatScreenIntent.OnPickAttachment` into the singleton chat ViewModel the dock renders.
-            // Analytics: the pill's event, told apart by `source`.
-            val openChatWithAttach: () -> Unit = {
+            // The two faster ways to fill an EMPTY project, from its Inbox page and its own screen.
+            // Both land in the chat about that project, so the items go into it, not into a new list.
+            val projectStart = ProjectStartActions(
+                onAskGisti = { checklistId, name ->
+                    chatSheetContextId = checklistId
+                    chatSheetContextLabel = name
+                    v2CreateDockOpen = false
+                    v2ChatDockOpen = true
+                    // Seeded synchronously: the effect that mirrors the context runs only after
+                    // recomposition, too late for the message sent on the next line.
+                    chatViewModel.sendIntent(
+                        ChatScreenIntent.OnSetScreenContext(checklistId, ChatSurface.ChecklistDetail)
+                    )
+                    chatViewModel.sendIntent(ChatScreenIntent.OnPrefillAndSend(writeListQuery, forceAgent = true))
+                },
+                onVoice = { checklistId, name -> openChatRecording("project_empty_mic", checklistId, name) },
+            )
+
+            // The Ask pill's cloud: the same chat as the pill's text, without the keyboard — a look at
+            // the start screen or the last answer. Its own `source` keeps the two taps apart.
+            val openChatFromCloud: () -> Unit = {
                 analyticsTracker.event(
                     AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
-                    mapOf(AnalyticsParams.SOURCE to "pill_attach"),
+                    mapOf(AnalyticsParams.SOURCE to "pill_cloud"),
                 )
                 // Same context reset and capture-dock close as the pill's plain tap (onOpenChat).
                 chatSheetContextId = null
                 chatSheetContextLabel = null
                 v2CreateDockOpen = false
                 v2ChatDockOpen = true
-                // A pending QUESTION hides the dock's input row (chips are the only interaction, see
-                // the dock content below), so a file picked now would land in pendingAttachments with
-                // nothing on screen to show or send it. Same rule as the pill mic: open the dock onto
-                // the question and let its chips be the visible reason. A post-action offer keeps the
-                // input, so it does not block the picker.
-                val question = chatUiState.pendingChoice?.takeUnless { it.isPostAction }
-                if (question == null) {
-                    chatSheetAttachmentSheet = true
-                } else {
-                    logger.info(
-                        "ChatAttach",
-                        "Pill + opened the dock without the picker: a question is pending",
-                    )
-                }
+            }
+
+            // The chat from a project's own screen: its "Ask Gisti about this list" row (or the top-bar
+            // action of the weekly view) with the keyboard, its cloud without. Each entry has its own
+            // `source`: without one, chat opens from a project would have no event at all.
+            //
+            // Binds the chat to THIS checklist before opening it. `chatSheetContextId` is
+            // rememberSaveable and survives route changes, so without this the chat would have no
+            // context or still point at the list left behind. The name comes from the screen: the chat
+            // page shows it above the composer.
+            //
+            // Opens the page OVER the checklist instead of pushing the chat route: "what am I missing
+            // here?" only makes sense while "here" is one swipe away.
+            val openChatAboutList: (String, Boolean, Long, String) -> Unit = { source, raiseKeyboard, checklistId, name ->
+                analyticsTracker.event(
+                    AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
+                    mapOf(AnalyticsParams.SOURCE to source),
+                )
+                chatSheetContextId = checklistId
+                chatSheetContextLabel = name
+                v2ChatRaiseKeyboard = raiseKeyboard
+                v2ChatDockOpen = true
             }
 
             /**
@@ -1565,32 +1600,73 @@ fun App() {
                 }
             }
 
-            // Only Compact has a bottom bar + FAB to clear; the rail and the permanent drawer sit
-            // beside the content, so a non-zero inset there would just be dead space.
-            //
-            // The window-size read is nested INSIDE the v2 branch on purpose. App.kt read no
-            // window/configuration state at all before this experiment, and rememberAppWindowSizeClass()
-            // is not free: on Android it reads LocalConfiguration.current, so hoisting it would make
-            // this whole composable recompose on every configuration change; on a browser it would register a
-            // resize listener, so every browser resize would recompose the entire App body
-            // (sceneStrategy, entryProvider, every lambda) — a measurable behaviour change in the
-            // BASELINE arm, which must stay untouched. Conditional @Composable calls are perfectly
-            // legal: the runtime inserts and removes the group. The arm is latched at the first
-            // mounted shell, so the branch cannot oscillate either.
-            // ONE value for EVERY Compact v2 tab now — the raised AI button's overhang, ~30dp. The
-            // shell renders its bar outside the content slot AND consumes WindowInsets.navigationBars
-            // while the bar is visible, so a hosted screen never has to reserve either the bar or the
-            // system strip; the only chrome still covering content is the part of the centre circle
-            // that pokes above the bar.
-            //
-            // The second, larger constant this replaced (132dp, "AI + '+' + gaps") went away with the
-            // right-hand floating stack it existed for. Reintroducing a per-tab reserve is the exact
-            // mistake that once left a blank band under the last card on Projects — one value, every
-            // tab, is the whole rule.
-            val v2IsCompact =
-                navVariant == NavVariant.V2 &&
-                    rememberAppWindowSizeClass() == AppWindowSizeClass.Compact
-            val v2FabBandPadding = if (v2IsCompact) V2ShellMetrics.FabBandPadding else 0.dp
+            // The gap every v2 tab leaves above the shell's bottom plate, at every width. The plate itself is
+            // outside the content and its insets are consumed there, so nothing else is reserved.
+            val v2FabBandPadding = if (navVariant == NavVariant.V2) V2ShellMetrics.FabBandPadding else 0.dp
+
+            val homeViewHolder: HomeViewHolder = koinInject()
+            val openCapture: () -> Unit = {
+                analyticsTracker.event(
+                    AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
+                    mapOf(AnalyticsParams.SOURCE to "pinned_bar"),
+                )
+                // Both are bottom docks: never two at once.
+                v2ChatDockOpen = false
+                v2CreateDockOpen = true
+            }
+
+            // "Ask Gisti" in a capture dock: what was typed goes to the chat as a message, about the project
+            // the dock was aimed at. The dock keeps the text until the message is really in the chat.
+            val askGistiFromCapture: (AskGistiRequest) -> Unit = { request ->
+                analyticsTracker.event(
+                    AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
+                    mapOf(AnalyticsParams.SOURCE to "capture_dock"),
+                )
+                chatSheetContextId = request.checklistId
+                chatSheetContextLabel = request.projectName
+                v2CreateDockOpen = false
+                v2ChatRaiseKeyboard = request.text.isEmpty()
+                v2ChatDockOpen = true
+                if (request.text.isNotEmpty()) {
+                    // Synchronously, like projectStart above: the mirroring effect would be too late.
+                    chatViewModel.sendIntent(
+                        ChatScreenIntent.OnSetScreenContext(
+                            request.checklistId,
+                            chatSurfaceFor(navigator.backStack.toList(), navVariant, request.checklistId),
+                        )
+                    )
+                    scope.launch {
+                        val taken = handOverToChat(request.text, chatViewModel.screenState.map { it.messages }) {
+                            chatViewModel.sendIntent(ChatScreenIntent.OnPrefillAndSend(request.text, forceAgent = true))
+                        }
+                        if (taken) {
+                            request.onAccepted()
+                        } else {
+                            // The chat is busy with the previous turn. The user sees that, and the text waits in the dock.
+                            logger.warning("Capture", "Ask Gisti: the chat did not take the message, the draft stays")
+                        }
+                    }
+                }
+            }
+
+            // "Add widget" on the "Notifications are off" card: pin Today, or show how to do it by hand.
+            val widgetPinner: DeskWidgetPinner = koinInject()
+            val addTodayWidget: () -> Unit = {
+                scope.launch {
+                    val outcome = if (widgetPinner.isPinSupported()) {
+                        widgetPinner.requestPin(
+                            DeskExportSpec(DeskTileKind.Today, DeskTileKind.Today.defaultSize, DeskTileBinding.None, sourceTileId = null)
+                        )
+                    } else {
+                        DeskExportOutcome.Unsupported
+                    }
+                    when (outcome) {
+                        DeskExportOutcome.Pinned -> snackbarHostState.showSnackbar(getString(Res.string.desk_msg_pinned))
+                        DeskExportOutcome.Cancelled -> Unit
+                        DeskExportOutcome.Unsupported, DeskExportOutcome.Failed -> showWidgetInstruction = true
+                    }
+                }
+            }
 
             // Re-root the stack at Inbox once per process, the first time a tab route appears.
             // The control arm never executes this (guarded on navVariant).
@@ -2110,6 +2186,71 @@ fun App() {
                     )
                 }
 
+            // ── The v2 chat page (design refresh 2026-12-24 §3): the whole conversation over the current
+            // screen, hosted by V2ChatDockOverlay. The body is ChatContent — the same one the chat route
+            // renders — fed by the singleton ChatViewModel and the dock's recorder and pickers. The
+            // half-height dock below (chatDockContent / chatFullContent) stays for the control arm.
+            val v2ChatStartActions = ChatStartActions(
+                onPhoto = { onQuickAction(GistiQuickAction.PHOTO) },
+                onLink = { onQuickAction(GistiQuickAction.LINK) },
+                onRemind = { onQuickAction(GistiQuickAction.REMIND) },
+                onNewList = { navigator.navigateToCreateChecklistScreen() },
+                // The one row that follows the SCREEN: the Inbox is what it sorts.
+                onTriageInbox = { onQuickAction(GistiQuickAction.TRIAGE_INBOX) }
+                    .takeIf { chatSurface == ChatSurface.Inbox },
+            )
+            val v2ChatPageFocusRequester = remember { FocusRequester() }
+            val v2ChatPage: @Composable (() -> Unit, Modifier) -> Unit = { onClose, headerDrag ->
+                // Once per opening, in the frame the page starts to rise: page and keyboard are one
+                // movement. A question hides the field, then there is nothing to focus.
+                LaunchedEffect(Unit) {
+                    if (v2ChatRaiseKeyboard && (chatUiState.pendingChoice?.isPostAction != false)) {
+                        runCatching { v2ChatPageFocusRequester.requestFocus() }
+                            .onFailure { logger.warning("AiChat", "composer focus on open failed: ${it.message}") }
+                    }
+                }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    ChatHeader(
+                        navigation = ChatHeaderNavigation.Collapse,
+                        onNavigationClick = onClose,
+                        creditBalance = chatUiState.creditBalance,
+                        onCreditsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnHelpClick) },
+                        onSettingsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnSettingsClick) },
+                        modifier = headerDrag,
+                    )
+                    ChatContent(
+                        state = chatUiState,
+                        onIntent = { chatViewModel.sendIntent(it) },
+                        listState = rememberLazyListState(),
+                        recordingDurationMs = chatSheetRecordingMs,
+                        isDragCancel = chatSheetDragCancel,
+                        onDragCancelChanged = { chatSheetDragCancel = it },
+                        onAttachmentSourceSheet = { chatSheetAttachmentSheet = true },
+                        onPhotoClick = {
+                            chatViewModel.sendIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image))
+                        },
+                        // ChatContent sends OnVoiceRecordingStarted itself, so this is
+                        // startSheetVoicePress without its first line.
+                        onVoiceRecordingStarted = {
+                            sheetVoicePressGate.onPressStarted()
+                            sheetAudioRecorder.start()
+                        },
+                        onVoiceRecordingStopped = { endSheetVoicePress(false) },
+                        onVoiceRecordingCancelled = { endSheetVoicePress(true) },
+                        outOfCreditsNudge = dockOutOfCreditsNudge,
+                        onCallClick = startVoiceCallFromChat,
+                        inputFocusRequester = v2ChatPageFocusRequester,
+                        startActions = v2ChatStartActions,
+                        voiceLevel = sheetAudioRecorder.level,
+                        // Only a chat bound to one list says so: the mic, the cloud and "Let Gisti
+                        // write the list" aim it at that list, and nothing else on the page shows it.
+                        // Over a tab the start line already speaks about the day.
+                        aboutListName = chatSheetContextLabel.takeIf { chatSheetContextId != null },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                }
+            }
+
             // ── FULL chat overlay content (the expanded dock's third "floor") ──────────────────────
             // Rendered by each screen ABOVE its dock (so it covers the top bar) with a per-screen
             // DockFullExpandState. Same singleton ChatViewModel wiring as the dock, but chat-only (no
@@ -2128,14 +2269,8 @@ fun App() {
                     state = fullState,
                     dockStartHeightPx = dockHeightPx,
                     onCollapse = { scope.launch { fullState.close() } },
-                    // The overlay grows out of the dock, so it takes the dock's own fill: the warm
-                    // chat sheet under the v2 overlay (variant A), the bottom chrome under the
-                    // control-arm docks of MainScreen / ChecklistDetailScreen.
-                    containerColor = if (navVariant == NavVariant.V2) {
-                        AppSurface.chatSheet()
-                    } else {
-                        gistiDockColor()
-                    },
+                    // The overlay grows out of the control arm's dock, so it takes the dock's own fill.
+                    containerColor = gistiDockColor(),
                     historyContent = {
                         // ChatBody (not ChatMessageList directly) so the FULL overlay shows the SAME
                         // localized empty-state (greeting + suggestion cards that prefill the composer)
@@ -2272,6 +2407,10 @@ fun App() {
                                         // ViewModel — it needs a chat surface on screen or the tap is
                                         // invisible. That surface is now the shell's dock, opened over
                                         // this tab, instead of the pushed chat route it used to be.
+                                        // The keyboard only for the chips that leave a sentence to finish.
+                                        v2ChatRaiseKeyboard = action == GistiQuickAction.CREATE_WITH_AI ||
+                                            action == GistiQuickAction.LINK ||
+                                            action == GistiQuickAction.REMIND
                                         v2ChatDockOpen = true
                                     }
                                 } else {
@@ -2426,36 +2565,33 @@ fun App() {
                             // v2 restores chat access with one top-bar action. null in control = zero
                             // extra actions rendered, i.e. the control top bar is untouched.
                             onOpenChat = if (navVariant == NavVariant.V2) {
-                                {
-                                    // Instrumented with a distinct source: without this, chat opens
-                                    // from a project were the ONE chat entry point in v2 with no
-                                    // event at all (the shell FAB emits this, control emits
-                                    // ai_chat_opened(source="dock")), leaving the experiment's
-                                    // headline question — does the chat lose usage once it loses
-                                    // focus — unanswerable for detail screens.
-                                    analyticsTracker.event(
-                                        AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
-                                        mapOf(AnalyticsParams.SOURCE to "detail_toolbar"),
+                                { checklistId, name -> openChatAboutList("detail_toolbar", true, checklistId, name) }
+                            } else {
+                                null
+                            },
+                            onCloudClick = if (navVariant == NavVariant.V2) {
+                                { checklistId, name -> openChatAboutList("detail_cloud", false, checklistId, name) }
+                            } else {
+                                null
+                            },
+                            // The bottom line's mic and call, the same pair the tabs have. Only the
+                            // mic is about this list; the call carries no list context.
+                            onMicClick = if (navVariant == NavVariant.V2) {
+                                { checklistId, name -> openChatRecording("detail_mic", checklistId, name) }
+                            } else {
+                                null
+                            },
+                            onCallClick = if (navVariant == NavVariant.V2 && voiceCallAvailable) {
+                                { _, _ ->
+                                    voiceCallViewModel.onAction(
+                                        VoiceCallAction.Start(surface = VOICE_CALL_SURFACE_DETAIL)
                                     )
-                                    // Bind the dock to THIS checklist before opening it.
-                                    // `chatSheetContextId` is rememberSaveable and survives route
-                                    // changes, so without this the dock either had no context at
-                                    // all or was still pointing at the checklist a previous chip
-                                    // left behind — the banner would read 'Ask about "A"' over B.
-                                    // The name is not known here (App only sees route.checklistId),
-                                    // and a stale name is worse than none: null falls back to the
-                                    // generic banner while the id still targets the right list.
-                                    chatSheetContextId = route.checklistId
-                                    chatSheetContextLabel = null
-                                    // Opens the shell's dock OVER this checklist instead of pushing
-                                    // the chat route. Asking "what am I missing here?" only makes
-                                    // sense while "here" is still on screen — navigating away took
-                                    // the subject of the question with it.
-                                    v2ChatDockOpen = true
                                 }
                             } else {
                                 null
                             },
+                            projectStart = projectStart.takeIf { navVariant == NavVariant.V2 },
+                            onAskGisti = askGistiFromCapture.takeIf { navVariant == NavVariant.V2 },
                         )
                     }
 
@@ -2582,6 +2718,7 @@ fun App() {
                             // Inbox stay latched open behind the Calendar tab.
                             captureDockOpen = v2CreateDockOpen,
                             onCaptureDockDismiss = { v2CreateDockOpen = false },
+                            onAskGisti = askGistiFromCapture,
                             // The inline add-task row replaced the shell's "+" FAB here. Chat first:
                             // both are bottom docks and leaving the chat mounted would stack two of
                             // them on one screen — the mirror of what onOpenChat does to capture.
@@ -2596,6 +2733,9 @@ fun App() {
                             // Calendar and the standalone Today route have no capture affordance and
                             // get the neutral wording.
                             captureEnabled = navVariant == NavVariant.V2,
+                            // The plate's "+ Add task". openCapture reports source = "pinned_bar"
+                            // itself; the calendar's own empty-day rows stay "inline_row".
+                            onPinnedAddClick = openCapture.takeIf { navVariant == NavVariant.V2 },
                             // AI-credits chip = the paywall entry point, v2 ONLY. This entry is the
                             // one v2 tab the CONTROL arm also reaches (the v1 drawer pushes
                             // AppNavRoute.Calendar), so an unconditional chip here would plant a new
@@ -2641,14 +2781,13 @@ fun App() {
                         inbox = { sharedHeader, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
-                            // Raised by the screen's own capture affordance (the shell's Compact "+"
-                            // FAB is gone), cleared on dismiss. Owned by App so the shell can hide its
+                            // Raised by the plate's "+ Add task", cleared on dismiss. Owned by App so the shell can hide its
                             // remaining chrome while the dock is up (see the shell's captureOpen).
                             createDockOpen = v2CreateDockOpen,
                             onCreateDockDismiss = { v2CreateDockOpen = false },
                             // Same contract as the Calendar tab above: raise the dock, closing the
                             // chat first so two bottom surfaces never share the edge. InboxViewModel
-                            // owns the nav_create_fab_tapped emission (source = "inline_row").
+                            // owns the nav_create_fab_tapped emission (source = "pinned_bar").
                             onAddTaskRowClick = {
                                 v2ChatDockOpen = false
                                 v2CreateDockOpen = true
@@ -2675,6 +2814,9 @@ fun App() {
                             // "+ Add for today / tomorrow" on the desk: the dock arrives with that
                             // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
                             captureRequest = captureRequest,
+                            projectStart = projectStart,
+                            onAskGisti = askGistiFromCapture,
+                            onAddWidget = addTodayWidget.takeIf { homeViewHolder.deskSupported },
                         )
                         },
                       )
@@ -2848,7 +2990,7 @@ fun App() {
                     selectedTab = v2SelectedTab,
                     onNavigate = v2OnNavigate,
                     onOpenChatVoice = openChatInVoice,
-                    onOpenChatAttach = openChatWithAttach,
+                    onOpenChatCloud = openChatFromCloud,
                     onStartVoiceCall = startVoiceCall,
                     onOpenChat = {
                         // Tagged "fab" so it stays distinguishable from the detail screen's top-bar
@@ -2871,40 +3013,8 @@ fun App() {
                         // two would stack — capture input with the keyboard raised, under the chat's
                         // scrim. The mirror of what onOpenCreate does to the chat.
                         v2CreateDockOpen = false
+                        v2ChatRaiseKeyboard = true
                         v2ChatDockOpen = true
-                    },
-                    // MEDIUM AND EXPANDED ONLY since the bar redesign: Compact dropped the floating
-                    // "+" entirely (the inline add-task row in the list is the capture affordance
-                    // there), so the shell ignores this flag at that size. The rail and the permanent
-                    // drawer keep it — they have no list row to host a capture, and without a button
-                    // the Inbox would be read-only on a tablet.
-                    //
-                    // Where it still applies, it exists where a capture has an unambiguous target: the
-                    // Inbox tab (the visible page) and the Calendar tab (the system Inbox, with a
-                    // snackbar naming where it landed). On Overview / Projects it would be an
-                    // affordance with no target — a create button that has to ask "into what?" is a
-                    // worse entry point than no button.
-                    //
-                    // v2BarVisible is part of the condition, not decoration. v2SelectedTab is computed
-                    // with findLast, so it still reads Inbox while a ChecklistDetail or Settings sits
-                    // on top — and the dock this button opens lives inside InboxScreen, which is
-                    // disposed under a pushed route on anything but an Expanded two-pane. The Compact
-                    // shell hides all chrome on those routes anyway; the rail and the drawer do not,
-                    // so there the button rendered, was tapped, and NOTHING happened — no dock, no
-                    // message, no log. Feedback on every user action is a project invariant.
-                    showCreateFab = (
-                        v2SelectedTab == V2Destination.Inbox ||
-                            v2SelectedTab == V2Destination.Calendar
-                        ) && v2BarVisible,
-                    onOpenCreate = {
-                        analyticsTracker.event(
-                            AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
-                            mapOf(AnalyticsParams.SOURCE to "fab"),
-                        )
-                        // Closing the chat first: both surfaces are bottom docks, so leaving the chat
-                        // mounted would stack two of them on one screen.
-                        v2ChatDockOpen = false
-                        v2CreateDockOpen = true
                     },
                     onOpenSettings = { navigator.navigateToSettings() },
                     onOpenUpdates = { navigator.navigateToUpdateFeed() },
@@ -2926,49 +3036,7 @@ fun App() {
                         V2ChatDockOverlay(
                             visible = v2ChatDockOpen,
                             onDismissRequest = { v2ChatDockOpen = false },
-                            chatDockContent = chatDockContent,
-                            chatFullContent = chatFullContent,
-                            peekPlaceholder = stringResource(Res.string.main_ask_gisti_placeholder),
-                            chips = {
-                                // The chip set follows the SCREEN, so the capability the chat has
-                                // just gained on it is discoverable without typing. Projects /
-                                // Overview / a pushed detail route keep today's list unchanged.
-                                val createAiLabel = stringResource(Res.string.main_create_with_ai_action)
-                                val photoLabel = stringResource(Res.string.main_prompt_photo)
-                                val remindLabel = stringResource(Res.string.main_prompt_remind)
-                                val linkLabel = stringResource(Res.string.main_prompt_link)
-                                val planDayLabel = stringResource(Res.string.main_prompt_plan_day)
-                                val triageLabel = stringResource(Res.string.chat_prompt_triage_inbox)
-                                GistiPromptChips(
-                                    chips = when (chatSurface) {
-                                        ChatSurface.Inbox -> gistiInboxPromptChips(
-                                            triageLabel = triageLabel,
-                                            planDayLabel = planDayLabel,
-                                            createAiLabel = createAiLabel,
-                                            photoLabel = photoLabel,
-                                            linkLabel = linkLabel,
-                                        )
-                                        ChatSurface.Agenda -> gistiAgendaPromptChips(
-                                            planDayLabel = planDayLabel,
-                                            createAiLabel = createAiLabel,
-                                            photoLabel = photoLabel,
-                                            remindLabel = remindLabel,
-                                            linkLabel = linkLabel,
-                                        )
-                                        else -> gistiDefaultPromptChips(
-                                            createAiLabel = createAiLabel,
-                                            photoLabel = photoLabel,
-                                            remindLabel = remindLabel,
-                                            linkLabel = linkLabel,
-                                            planDayLabel = planDayLabel,
-                                        )
-                                    },
-                                    onChipClick = onQuickAction,
-                                    onNewListClick = { navigator.navigateToCreateChecklistScreen() },
-                                    newListLabel = stringResource(Res.string.main_prompt_new_list),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            },
+                            pageContent = { onClose, headerDrag -> v2ChatPage(onClose, headerDrag) },
                             // Starts the raised AI button's return in parallel with the dock's fade —
                             // see v2ChatDockClosing. `false` arrives when the user catches the dock
                             // on its way out, and the button leaves again.
@@ -3057,9 +3125,24 @@ fun App() {
                     chatSheetContextId = null
                     chatSheetContextLabel = null
                     v2CreateDockOpen = false
+                    v2ChatRaiseKeyboard = true
                     v2ChatDockOpen = true
                 },
             )
+
+            // Pricing, settings and reply language behind the v2 chat page's header. The chat ROUTE
+            // hosts the same sheets itself; a route change closes the page, so never both.
+            if (v2ChatDockOpen) {
+                ReadScope {
+                    ChatInfoSheets(
+                        state = chatUiState,
+                        onIntent = { chatViewModel.sendIntent(it) },
+                        onNavigateToPaywall = {
+                            navigator.navigateToPaywall(source = ChatScreenSideEffect.NavigateToPaywall.SOURCE_CREDITS_CHIP)
+                        },
+                    )
+                }
+            }
 
             // The expandable chat dock is now rendered PER-SCREEN (inside MainScreen /
             // ChecklistDetailScreen's GistiGlassChatDock) via the `chatDockContent` slot built
@@ -3078,6 +3161,8 @@ fun App() {
                         chatViewModel.sendIntent(ChatScreenIntent.OnPickAttachment(source))
                     },
                     onDismiss = { chatSheetAttachmentSheet = false },
+                    onLink = { chatViewModel.sendIntent(ChatScreenIntent.OnPrefillInput(quickLinkPrefill)) },
+                    onNewList = { navigator.navigateToCreateChecklistScreen() },
                 )
             }
 
@@ -3126,9 +3211,9 @@ fun App() {
 
             // Widget instruction overlay — triggered by gisti://widget_instruction deeplink
             if (showWidgetInstruction) {
-                ModalBottomSheet(
+                AppModalBottomSheet(
                     onDismissRequest = { showWidgetInstruction = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    scrollable = false,
                 ) {
                     WidgetInstructionOverlay(
                         onDone = { showWidgetInstruction = false }
@@ -3390,6 +3475,9 @@ private const val VOICE_CALL_SURFACE_PILL = "pill_call"
 
 /** `voice_call_tapped.surface` for the call button inside the chat composer (dock + full overlay). */
 private const val VOICE_CALL_SURFACE_CHAT = "chat_call"
+
+/** `surface` of a call started from a project's bottom line. */
+private const val VOICE_CALL_SURFACE_DETAIL = "detail_call"
 
 // `surface` of voice_call_* when the onboarding's Call started it (vs the Ask pill's button).
 private const val VOICE_CALL_SURFACE_ONBOARDING = "onboarding"

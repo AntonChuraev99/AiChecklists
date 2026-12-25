@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,9 +28,31 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_typing_indicator_a11y
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * "Gisti is thinking" on the full-height chat page: the small animated cloud and the status in words.
+ * No bubble — the answer that replaces it has none either.
+ */
+@Composable
+internal fun ChatThinkingRow(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GistiCloud(width = 32.dp, mood = GistiCloudMood.Think, animated = true)
+        Text(
+            text = stringResource(Res.string.chat_typing_indicator_a11y),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 /**
  * Animated typing indicator — three pulsing dots inside an assistant-style bubble.

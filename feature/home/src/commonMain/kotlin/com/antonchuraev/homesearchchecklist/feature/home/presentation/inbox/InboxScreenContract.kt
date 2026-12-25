@@ -15,11 +15,17 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeed
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
 
@@ -64,6 +70,21 @@ data class InboxPage(
     val title: String,
     val isInbox: Boolean,
     val tasks: List<InboxTask>,
+    /** The project's own colour and emoji; null = not chosen. */
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
+    /** What the project's settings sheet shows. */
+    val menu: ProjectMenuSettings = ProjectMenuSettings(),
+)
+
+internal fun InboxPage.toCaptureTarget() = CaptureTarget(checklistId, title, isInbox, colorIndex, emoji)
+
+/** The "Colour and emoji" sheet of one project. Each choice is written at once. */
+data class ProjectLookUi(
+    val checklistId: Long,
+    val name: String,
+    val colorIndex: Int?,
+    val emoji: String?,
 )
 
 /**
@@ -102,9 +123,10 @@ data class InboxCustomPickerUi(
 /** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
 internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
     sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
-        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || renameDraft != null ||
+        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
-        notificationsBanner != null || telegramPromoVisible
+        notificationsBanner != null || telegramPromoVisible ||
+        capturePickerOpen || projectLook != null || carryOver != null || reminderAskAt != null
 
 sealed interface InboxScreenState : State {
 
@@ -205,11 +227,12 @@ sealed interface InboxScreenState : State {
         val isPremium: Boolean = false,
         val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
 
-        /**
-         * The header's ⋮. Opens on every page: display options always, the current checklist's own
-         * actions (open, rename, delete) only on a project page — never on the system Inbox.
-         */
+        /** The ⋮ of the system Inbox page: display options alone. A project page opens [projectMenu]. */
         val listMenuOpen: Boolean = false,
+        /** The settings sheet of one project, or what one of its rows led to; null = closed. */
+        val projectMenu: ProjectMenuStep? = null,
+        /** The project [renameDraft] and [deleteConfirmationOpen] are about; null = the page on screen. */
+        val dialogTargetId: Long? = null,
         /**
          * Non-null while the rename dialog is up; holds the draft text, seeded with the current title.
          *
@@ -269,7 +292,25 @@ sealed interface InboxScreenState : State {
          * False = the Inbox header sends nothing, so screens without a promo raise no extra intents.
          */
         val telegramPromoTracksSlot: Boolean = false,
+
+        /** Project picked in the open capture dock; null = the page on screen. */
+        val captureTargetId: Long? = null,
+        val capturePickerOpen: Boolean = false,
+        /** Non-null while the "Colour and emoji" sheet is up. */
+        val projectLook: ProjectLookUi? = null,
+        /** The "stayed from yesterday" card of the Inbox page; null = not shown. */
+        val carryOver: CarryOverUi? = null,
+        /** Due time in "Remind you at …?"; null = no question. */
+        val reminderAskAt: Long? = null,
     ) : InboxScreenState {
+
+        /** Where the capture dock puts the next task. */
+        val capturePage: InboxPage?
+            get() = pages.firstOrNull { it.checklistId == captureTargetId } ?: pages.getOrNull(selectedPage)
+
+        /** The project the rename and delete dialogs are about. */
+        val dialogPage: InboxPage?
+            get() = if (dialogTargetId == null) pages.getOrNull(selectedPage) else pages.firstOrNull { it.checklistId == dialogTargetId }
 
         /** Whether one more attachment fits on an item that already has [currentCount] of them. */
         fun canAddAttachment(currentCount: Int): Boolean =
@@ -286,17 +327,67 @@ sealed interface InboxIntent : Intent {
     data object OnQuickAddSubmit : InboxIntent
 
     /**
-     * The inline "add task" row at the end of the list was tapped — the entry point that replaced the
-     * shell's floating "+" FAB.
+     * "Ask or add a task" on the shell's bottom plate was tapped, or the first row of an empty page.
      *
      * Raised through the normal intent channel even though the ViewModel cannot open the dock: the
      * dock's open flag is HOST state (the shell hides its own chrome while it is up), so `InboxRoute`
      * forwards this to the host AND to the ViewModel. The ViewModel's job here is the ANALYTICS —
-     * `nav_create_fab_tapped` with `source = "inline_row"`. That emit deliberately moved down here
+     * `nav_create_fab_tapped` with `source = "pinned_bar"`. That emit deliberately moved down here
      * from the shell: the "+" FAB it used to hang off is being deleted, and an event that lives on a
      * deleted button is an event that silently stops, which would break the series it belongs to.
      */
     data object OnAddTaskRowClick : InboxIntent
+
+    // ─── Capture dock: where the task goes, and the chat ──────────────────────
+    data object OnCapturePickerOpen : InboxIntent
+    data object OnCapturePickerDismiss : InboxIntent
+    data class OnCaptureTargetSelected(val checklistId: Long) : InboxIntent
+
+    /** The dock closed: the picked project is forgotten, the draft text is not. */
+    data object OnCaptureDockClosed : InboxIntent
+
+    /** "Ask Gisti" in the dock. The route hands the draft to the host's chat; see [InboxRoute]. */
+    data object OnAskGistiClick : InboxIntent
+
+    /** The chat holds [text] as a message now, so the draft may go, unless it was edited since. */
+    data class OnDraftHandedToChat(val text: String) : InboxIntent
+
+    // ─── Project colour and emoji ─────────────────────────────────────────────
+    /** @param checklistId null = the page on screen (the menu row); the tab's long press names its own. */
+    data class OnProjectLookClick(val checklistId: Long? = null) : InboxIntent
+    data class OnProjectColorSelected(val colorIndex: Int?) : InboxIntent
+    data class OnProjectEmojiSelected(val emoji: String?) : InboxIntent
+    data object OnProjectLookDismiss : InboxIntent
+
+    // ─── Stayed from yesterday ────────────────────────────────────────────────
+    data object OnCarryOverMoveAll : InboxIntent
+    data object OnCarryOverChoose : InboxIntent
+    data class OnCarryOverToggle(val itemId: String) : InboxIntent
+    data class OnCarryOverMoveChosen(val target: CarryOverTarget) : InboxIntent
+    data object OnCarryOverChooserDismiss : InboxIntent
+    data object OnCarryOverHide : InboxIntent
+    data class OnCarryOverUndo(val moves: List<CarryOverMove>) : InboxIntent
+
+    // ─── "Remind you at …?" ───────────────────────────────────────────────────
+    data class OnReminderAskYes(
+        val action: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction,
+    ) : InboxIntent
+    data class OnReminderAskResult(
+        val result: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionResult,
+    ) : InboxIntent
+    data object OnReminderAskNotNow : InboxIntent
+
+    /**
+     * One of the "Try one of these" rows of the empty Inbox. The host raises the capture dock, the
+     * ViewModel puts [text] into the draft; nothing is saved until the user taps "Add".
+     */
+    data class OnExampleClick(val text: String) : InboxIntent
+
+    /**
+     * A faster way to fill an empty PROJECT was tapped — analytics only, the host opens the screen.
+     * [kind] is the Analyze source, null for the chat with Gisti.
+     */
+    data class OnProjectStartTapped(val kind: AnalyzeInputKind?) : InboxIntent
 
     /**
      * A capture-dock chip was tapped (reminder preset or Important).
@@ -345,7 +436,12 @@ sealed interface InboxIntent : Intent {
         val source: AiEntrySource,
     ) : InboxIntent
 
-    data class OnTaskCheckedChanged(val taskId: String, val checked: Boolean) : InboxIntent
+    /** @param fromNextCard the tick came from the next-task card, not from a row (analytics source). */
+    data class OnTaskCheckedChanged(
+        val taskId: String,
+        val checked: Boolean,
+        val fromNextCard: Boolean = false,
+    ) : InboxIntent
 
     /** Right 70% of a task row — opens the item sheet. Per-item actions never live on the row. */
     data class OnTaskDetailsClick(val taskId: String) : InboxIntent
@@ -379,6 +475,9 @@ sealed interface InboxIntent : Intent {
 
     // ─── Item sheet: reminder / repeat ────────────────────────────────────────
     data object OnTaskReminderClick : InboxIntent
+
+    /** The "Remind me" switch: the date stays, only its alarm goes. */
+    data class OnTaskAlarmChanged(val enabled: Boolean) : InboxIntent
     data class OnReminderTabSelected(val tab: ReminderTab) : InboxIntent
     data class OnReminderPresetSelected(val triggerAtMillis: Long) : InboxIntent
     data object OnReminderRemove : InboxIntent
@@ -508,19 +607,17 @@ sealed interface InboxIntent : Intent {
      */
     data object OnRetryLoad : InboxIntent
 
+    /** ⋮ of the header: a small menu on the system Inbox, the project's settings sheet on its page. */
     data object OnListMenuOpen : InboxIntent
     data object OnListMenuDismiss : InboxIntent
 
-    /**
-     * Opens the current page's checklist in the detail screen.
-     *
-     * Distinct from [OnOpenProject], which carries an id: this one is raised from the toolbar menu,
-     * where the only meaningful target is whatever page the pager is settled on. Carrying an id
-     * captured when the menu OPENED would let a swipe underneath it navigate to the wrong checklist.
-     */
+    /** Something in the open settings sheet, or in what it led to; acts on the project it was opened for. */
+    data class OnProjectMenu(val action: ProjectMenuAction) : InboxIntent
+
+    // The rows only this host has. Like the shared ones, they act on the project the sheet was opened for.
     data object OnOpenCurrentChecklist : InboxIntent
 
-    /** Opens the rename dialog seeded with the current page's title. */
+    /** Opens the rename dialog seeded with the project's title. */
     data object OnRenameChecklistClick : InboxIntent
     data class OnRenameDraftChanged(val text: String) : InboxIntent
     data object OnConfirmRenameChecklist : InboxIntent
@@ -542,6 +639,13 @@ sealed interface InboxIntent : Intent {
  */
 sealed interface InboxSideEffect : SideEffect {
     data class ShowMessage(val text: String) : InboxSideEffect
+
+    /** Tasks were moved; tapping [actionLabel] sends [InboxIntent.OnCarryOverUndo] with [moves]. */
+    data class ShowMoved(
+        val text: String,
+        val actionLabel: String,
+        val moves: List<CarryOverMove>,
+    ) : InboxSideEffect
 
     /**
      * Hand a stored attachment to the platform's own viewer.

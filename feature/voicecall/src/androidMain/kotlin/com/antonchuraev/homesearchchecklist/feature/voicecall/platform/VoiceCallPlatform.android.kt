@@ -12,11 +12,15 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalIsDarkTheme
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallAction
 import org.koin.compose.koinInject
 
@@ -89,6 +93,21 @@ private class AndroidVoiceCallPlatform(
                 }
             }
             .isSuccess
+    }
+}
+
+@Composable
+actual fun LightSystemBarIcons() {
+    val view = LocalView.current
+    val appDark = LocalIsDarkTheme.current
+    DisposableEffect(view, appDark) {
+        val controller = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            controller?.isAppearanceLightStatusBars = !appDark
+            controller?.isAppearanceLightNavigationBars = !appDark
+        }
     }
 }
 

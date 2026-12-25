@@ -2,12 +2,14 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.di
 
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AiChatPreferencesRepository
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.format.ChatDateFormatter
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatTaskCapture
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatViewModel
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ResChatCopy
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ChatDateFormatterImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRendererImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatCopy
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -61,6 +63,8 @@ val aiChatFeatureModule = module {
             // getOrNull — a graph without the paywall module degrades to Firestore-only premium.
             storeEntitlementSource = getOrNull<StoreEntitlementSource>(),
             copy = get(),
+            // checklistFeatureModule: the Inbox and the date parser of the capture dock.
+            taskCapture = ChatTaskCapture(ensureInbox = get<EnsureInboxUseCase>()::invoke, dateParser = get()),
         )
     }
 }

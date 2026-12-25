@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +24,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -45,9 +44,9 @@ enum class AskGistiBarStyle {
     Card,
 
     /**
-     * Redesign B "Ask pill" inside the v2 bottom plate: min 48dp, full pill, raised on the bottom
-     * chrome ([AppSurface.bottomChromeRaised]) with a 1dp [AppChatColors.controlOutline] ring,
-     * 36dp circular sparkle, 48dp mic target.
+     * The Ask pill inside the v2 bottom plate: min 64dp, full pill, raised on the bottom chrome
+     * ([AppSurface.bottomChromeRaised]) with a 1dp [AppChatColors.controlOutline] ring, Gisti's
+     * cloud at the leading edge, mic and call at the trailing one.
      */
     ChromePill,
 }
@@ -63,19 +62,17 @@ enum class AskGistiBarStyle {
  *  - Height: 56dp, corner radius: 16dp
  *  - Background: `surfaceContainerLowest` (card)
  *  - Border: 1.5dp `outlineVariant`, no shadow
- *  - Left: [SparkleTile] 28dp
+ *  - Left: [GistiCloud] 32dp
  *  - Center: placeholder in `onSurfaceVariant`, or value in `onSurface`
  *  - Right: [IconButton] 40dp with Mic icon in `onSurfaceVariant`
  *
  * [AskGistiBarStyle.ChromePill] — redesign B (the v2 shell's Ask pill):
- *  - min height 48dp, shape [AppShapeTokens.Pill]
+ *  - min height 64dp, shape [AppShapeTokens.Pill]
  *  - container [AppSurface.bottomChromeRaised], 1dp [AppChatColors.controlOutline]
- *  - leading: a 48dp "+" target (36dp recessed circle) when [onAttachClick] is set, otherwise the
- *    36dp [SparkleTile]
+ *  - leading: the 40dp [GistiCloud] in a 48dp slot — its own button when [onCloudClick] is set,
+ *    otherwise part of the pill
  *  - label `bodyLarge` `onSurfaceVariant`, ONE line + ellipsis
- *  - trailing: mic (48dp target, neutral `onSurfaceVariant` glyph), then the call button — a 36dp
- *    `primary` circle (the same [AskPillDefaults.DiscSize] as the "+") with an `onPrimary`
- *    sound-wave glyph in a 48dp target
+ *  - trailing: mic (48dp target, neutral `onSurfaceVariant` glyph), then the 48dp [GistiCallButton]
  *
  * @param placeholder Text shown when [value] is null.
  * @param onClick Invoked when the pill body is tapped (opens chat).
@@ -84,9 +81,10 @@ enum class AskGistiBarStyle {
  * @param micContentDescription Accessibility label for the mic button — pass the existing chat mic
  *   string; required whenever [onMicClick] is non-null.
  * @param style [AskGistiBarStyle.Card] or [AskGistiBarStyle.ChromePill].
- * @param onAttachClick ChromePill only: the leading "+" (attach a file). Null keeps the sparkle —
- *   never a "+" that does nothing. Ignored by [AskGistiBarStyle.Card].
- * @param attachContentDescription Accessibility label for "+"; required when [onAttachClick] is set.
+ * @param onCloudClick ChromePill only: tap on the cloud (the chat with Gisti). Null leaves the cloud
+ *   as a mark inside the pill's own tap target. Ignored by [AskGistiBarStyle.Card].
+ * @param cloudContentDescription Accessibility label for the cloud; required when [onCloudClick] is
+ *   set.
  * @param onCallClick ChromePill only: the trailing filled call button. Null draws no call button.
  *   Ignored by [AskGistiBarStyle.Card].
  * @param callContentDescription Accessibility label for the call button; required when
@@ -101,8 +99,8 @@ fun AskGistiBar(
     micContentDescription: String = "",
     value: String? = null,
     style: AskGistiBarStyle = AskGistiBarStyle.Card,
-    onAttachClick: (() -> Unit)? = null,
-    attachContentDescription: String = "",
+    onCloudClick: (() -> Unit)? = null,
+    cloudContentDescription: String = "",
     onCallClick: (() -> Unit)? = null,
     callContentDescription: String = "",
 ) {
@@ -122,8 +120,8 @@ fun AskGistiBar(
             modifier = modifier,
             micContentDescription = micContentDescription,
             value = value,
-            onAttachClick = onAttachClick,
-            attachContentDescription = attachContentDescription,
+            onCloudClick = onCloudClick,
+            cloudContentDescription = cloudContentDescription,
             onCallClick = onCallClick,
             callContentDescription = callContentDescription,
         )
@@ -168,7 +166,7 @@ private fun AskGistiCardBar(
                 )
                 .padding(start = 14.dp, end = if (onMicClick != null) 4.dp else 14.dp),
         ) {
-            SparkleTile(size = 28.dp)
+            GistiCloud(width = 32.dp)
 
             Text(
                 text = value ?: placeholder,
@@ -188,7 +186,7 @@ private fun AskGistiCardBar(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Mic,
+                        imageVector = GistiIcons.Mic,
                         contentDescription = micContentDescription,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(AppDimens.IconSizeMd),
@@ -207,8 +205,8 @@ private fun AskGistiChromePill(
     modifier: Modifier,
     micContentDescription: String,
     value: String?,
-    onAttachClick: (() -> Unit)?,
-    attachContentDescription: String,
+    onCloudClick: (() -> Unit)?,
+    cloudContentDescription: String,
     onCallClick: (() -> Unit)?,
     callContentDescription: String,
 ) {
@@ -216,7 +214,7 @@ private fun AskGistiChromePill(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = AskPillDefaults.PillMinHeight),
         shape = AppShapeTokens.Pill,
         color = AppSurface.bottomChromeRaised(),
         border = BorderStroke(1.dp, AppChatColors.controlOutline()),
@@ -227,25 +225,28 @@ private fun AskGistiChromePill(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                // The pill area is ONE button; "+", mic and call are sibling nodes with their own
-                // role, so TalkBack reads "Attach a file, button", "Ask Gisti or add a task, button",
-                // "Voice input, button", "Voice call with Gisti, button".
+                // The pill area is ONE button; cloud, mic and call are sibling nodes with their own
+                // role, so TalkBack reads "Open the chat with Gisti, button", "Ask or add a task,
+                // button", "Voice input, button", "Voice call with Gisti, button".
                 .clickable(onClick = onClick, role = Role.Button)
-                .padding(
-                    // A 48dp "+" target already insets its 36dp circle by 6dp — the sparkle's inset.
-                    start = if (onAttachClick != null) 0.dp else 6.dp,
-                    end = if (hasTrailingAction) 0.dp else 16.dp,
-                ),
+                // 8dp keeps the 48dp call disc concentric with the 64dp pill's rounded end.
+                .padding(start = 8.dp, end = if (hasTrailingAction) 8.dp else 16.dp),
         ) {
-            if (onAttachClick != null) {
-                GistiAttachButton(
-                    onClick = onAttachClick,
-                    contentDescription = attachContentDescription,
-                )
+            if (onCloudClick != null) {
+                PillIconButton(
+                    onClick = onCloudClick,
+                    contentDescription = cloudContentDescription,
+                    modifier = Modifier.testTag("ask_pill_cloud"),
+                ) {
+                    GistiCloud(width = AskPillDefaults.CloudWidth)
+                }
             } else {
-                // Control path (no attach entry wired): keep the brand mark so the leading edge
-                // never goes empty. Part of the pill's own tap target.
-                SparkleTile(size = AskPillDefaults.DiscSize, cornerRadius = AskPillDefaults.DiscSize / 2)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(AskPillDefaults.TouchTarget),
+                ) {
+                    GistiCloud(width = AskPillDefaults.CloudWidth)
+                }
             }
 
             Text(
@@ -263,13 +264,17 @@ private fun AskGistiChromePill(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                    .padding(start = 8.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             )
 
             if (onMicClick != null) {
-                PillIconButton(onClick = onMicClick, contentDescription = micContentDescription) {
+                PillIconButton(
+                    onClick = onMicClick,
+                    contentDescription = micContentDescription,
+                    modifier = Modifier.testTag("ask_pill_mic"),
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.Mic,
+                        imageVector = GistiIcons.Mic,
                         contentDescription = null, // carried by the button node
                         // Neutral, like the reference: the filled call circle is the one accent.
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -279,15 +284,19 @@ private fun AskGistiChromePill(
             }
 
             if (onCallClick != null) {
-                GistiCallButton(onClick = onCallClick, contentDescription = callContentDescription)
+                GistiCallButton(
+                    onClick = onCallClick,
+                    contentDescription = callContentDescription,
+                    modifier = Modifier.testTag("ask_pill_call"),
+                )
             }
         }
     }
 }
 
 /**
- * The voice-call button of the Ask pill: a 36dp `primary` disc with an `onPrimary` sound-wave glyph
- * inside a 48dp target, announced as its own button.
+ * The voice-call button of the Ask pill: a 48dp `primary` disc with an `onPrimary` phone glyph,
+ * announced as its own button.
  *
  * Public so every call entry draws the SAME control (owner, layout-debug 2026-11-16: «звонок можно
  * начать с главного экрана или в чате») — the Ask pill on the home plate and the chat composer
@@ -312,10 +321,9 @@ fun GistiCallButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                // The SAME disc as the "+" at the other end of the pill (owner,
-                // layout-debug 2026-11-16: "эти 2 кнопки должны быть одинаковы" — the call
-                // disc was 40dp against the 36dp "+" and read as sitting higher).
-                .size(AskPillDefaults.DiscSize)
+                // The one accent of the pill fills its whole target; there is no "+" beside it any
+                // more to match in size (the 36dp pairing of 2026-11-16).
+                .size(AskPillDefaults.TouchTarget)
                 // primary / onPrimary: the M3 pair built for ≥3:1 in both themes
                 // (light #1565C0 / white, dark Blue80 / Blue10).
                 .background(
@@ -328,7 +336,7 @@ fun GistiCallButton(
                 ),
         ) {
             Icon(
-                imageVector = Icons.Filled.GraphicEq,
+                imageVector = GistiIcons.Call,
                 contentDescription = null, // carried by the button node
                 tint = if (enabled) {
                     MaterialTheme.colorScheme.onPrimary
@@ -341,25 +349,31 @@ fun GistiCallButton(
     }
 }
 
-/** Sizing shared by the Ask pill's round controls and every "+" attach button that copies it. */
+/** Sizing shared by the Ask pill's round controls and the chat composer's "+" and call buttons. */
 object AskPillDefaults {
     /** Touch target of every round control in the pill (and of [GistiAttachButton]). */
     val TouchTarget: Dp = 48.dp
 
-    /** Visible disc of the "+", the call button and the control-path sparkle — ONE size for all. */
+    /** Ask pill height floor: a 48dp control plus 8dp above and below. */
+    val PillMinHeight: Dp = 64.dp
+
+    /** Gisti's cloud at the pill's leading edge. */
+    val CloudWidth: Dp = 40.dp
+
+    /** Visible disc of the "+" ([GistiAttachButton]). */
     val DiscSize: Dp = 36.dp
 
-    /** The call glyph inside [DiscSize]; the "+" uses the standard 24dp icon. */
-    val CallGlyphSize: Dp = 20.dp
+    /** The phone glyph inside the call disc. */
+    val CallGlyphSize: Dp = 24.dp
 }
 
 /**
- * The "+" attach button of the Ask pill: a 36dp recessed disc with a "+" glyph inside a 48dp target,
- * announced as its own button.
+ * The "+" attach button: a 36dp recessed disc with a "+" glyph inside a 48dp target, announced as its
+ * own button.
  *
  * Public so every attach entry draws the SAME control (owner, layout-debug 2026-11-16: "кнопки
- * вложений должны везде совпадать") — the Ask pill on the home plate and the chat composer
- * (`ChatInputRow`) both call this rather than each drawing its own glyph.
+ * вложений должны везде совпадать") — the chat composer (`ChatInputRow`) and the checklist dock both
+ * call this rather than each drawing its own glyph.
  *
  * @param enabled false greys the glyph to the M3 disabled alpha and drops the click; the disc stays,
  *   so the composer does not change shape while a recording is in flight.

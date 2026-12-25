@@ -1,5 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTracker
@@ -23,14 +25,19 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSess
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionController.SendResult
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionEvent
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatSessionState
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.session.ChatTaskInbox
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.CreditsConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,7 +47,15 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
 
 /**
  * ViewModel for the AI Chat screen and dock — a THIN host over [ChatSessionController].
@@ -50,7 +65,8 @@ import kotlinx.coroutines.launch
  * `:feature:aichat:data`, shared with the React web app (web migration step 3.2d). This class
  * keeps only what is Android UI:
  *  - the UI-local fields of [ChatScreenState] (composer text, picked attachments, sheets, the
- *    feedback sheet, voice recording / transcription), merged with the thread in [screenState];
+ *    feedback sheet, voice recording / transcription, the start-screen numbers, the draft read as a
+ *    task), merged with the thread in [screenState];
  *  - string resolution: the [ChatCopy] port ([ResChatCopy]) and the assistant-reply round-trip
  *    (ChatRoute resolves [ChatScreenSideEffect.ShowAssistantMessage] and sends
  *    [ChatScreenIntent.AppendAssistantMessage] back);
@@ -77,6 +93,8 @@ class ChatViewModel(
     storeEntitlementSource: StoreEntitlementSource? = null,
     platformName: String = getPlatformName(),
     copy: ChatCopy = ResChatCopy(logger),
+    // Adding a task without the AI (the draft card, "Save as a task"). Null = the card never shows.
+    private val taskCapture: ChatTaskCapture? = null,
 ) : AppViewModel<ChatScreenState, ChatScreenIntent, ChatScreenSideEffect>() {
 
     // Voice input runs here (it fills the composer, a UI field) — kept as a separate handle.
@@ -102,6 +120,12 @@ class ChatViewModel(
         creditsConfigProvider = creditsConfigProvider,
         storeEntitlementSource = storeEntitlementSource,
         platformName = platformName,
+        taskInbox = taskCapture?.let { capture ->
+            suspend {
+                val name = getString(Res.string.inbox_checklist_name)
+                capture.ensureInbox(name)?.let { ChatTaskInbox(it, name) }
+            }
+        },
     )
 
     /** UI-local fields only; the thread fields of this copy are ignored (see [mergeState]). */
@@ -116,6 +140,14 @@ class ChatViewModel(
      * right before the intent) was dropped by the replay-less SharedFlow.
      */
     val sideEffect: Flow<ChatScreenSideEffect> = _sideEffect.asSharedFlow()
+
+    private var suggestionJob: Job? = null
+
+    /** The user took the date off the draft card: it stays off until the field is emptied. */
+    private var draftDateDismissed = false
+
+    /** Text of the last reasoning prefill (see [ChatScreenIntent.OnPrefillInput.forceAgent]), or null. */
+    private var agentPrefill: String? = null
 
     init {
         // Relay the session's events into [_sideEffect]. UNDISPATCHED: subscribed before the
@@ -137,16 +169,38 @@ class ChatViewModel(
 
     override fun onIntent(intent: ChatScreenIntent) {
         when (intent) {
-            is ChatScreenIntent.OnInputChange -> _ui.value = _ui.value.copy(inputText = intent.text)
+            is ChatScreenIntent.OnInputChange -> {
+                _ui.value = _ui.value.copy(inputText = intent.text)
+                refreshTaskSuggestion(intent.text)
+            }
+
+            ChatScreenIntent.OnStopAnswer -> session.stopAnswer()
+
+            ChatScreenIntent.OnAddDraftAsTask -> addDraftAsTask()
+
+            ChatScreenIntent.OnDismissDraftDate -> {
+                draftDateDismissed = true
+                refreshTaskSuggestion(_ui.value.inputText)
+            }
+
+            is ChatScreenIntent.OnSaveAsTask -> session.saveFailedMessageAsTask(intent.messageId)
 
             // Programmatic prefill from a quick-action chip — set text, no send.
-            is ChatScreenIntent.OnPrefillInput -> _ui.value = _ui.value.copy(inputText = intent.text)
+            is ChatScreenIntent.OnPrefillInput -> {
+                agentPrefill = intent.text.trim().takeIf { intent.forceAgent }
+                draftDateDismissed = false // another text, so another date
+                _ui.value = _ui.value.copy(inputText = intent.text)
+            }
 
             // forceAgent=true (checklist reasoning chips) bypasses classify(). A refused duplicate
             // leaves the composer as it was — the chip text must not wait there to be sent twice.
             is ChatScreenIntent.OnPrefillAndSend -> sendFromComposer(intent.text, _ui.value.pendingAttachments, intent.forceAgent)
 
-            ChatScreenIntent.OnSendClick -> sendFromComposer(_ui.value.inputText, _ui.value.pendingAttachments)
+            ChatScreenIntent.OnSendClick -> {
+                val text = _ui.value.inputText
+                val forceAgent = agentPrefill != null && agentPrefill == text.trim()
+                sendFromComposer(text, _ui.value.pendingAttachments, forceAgent)
+            }
 
             is ChatScreenIntent.OnChoiceEditChange -> session.editChoiceText(intent.text)
 
@@ -242,7 +296,11 @@ class ChatViewModel(
                 _ui.value = _ui.value.copy(showResponseLanguageSheet = false)
 
             is ChatScreenIntent.OnClearChat -> session.clearChat(
-                onCleared = { _ui.value = _ui.value.copy(showSettingsSheet = false) },
+                onCleared = {
+                    _ui.value = _ui.value.copy(showSettingsSheet = false)
+                    // The start screen is back, and the chat itself may have changed the counts.
+                    refreshStartSummary()
+                },
             )
 
             is ChatScreenIntent.OnOpenChecklist -> {
@@ -314,7 +372,10 @@ class ChatViewModel(
             ChatScreenIntent.OnScreenSurfaceCleared -> session.clearScreenSurface()
 
             // Fired once per open from ChatRoute / the dock — NOT from init.
-            is ChatScreenIntent.OnChatOpened -> session.chatOpened(intent.source)
+            is ChatScreenIntent.OnChatOpened -> {
+                session.chatOpened(intent.source)
+                refreshStartSummary()
+            }
 
             is ChatScreenIntent.OnChatClosed -> {
                 analytics.event(
@@ -329,10 +390,87 @@ class ChatViewModel(
     /** Hands the composer content to the session and clears the composer if it was taken. */
     private fun sendFromComposer(text: String, attachments: List<ChatAttachment>, forceAgent: Boolean = false) {
         when (session.send(text, attachments, forceAgent)) {
-            SendResult.Sent -> _ui.value = _ui.value.copy(inputText = "", pendingAttachments = emptyList())
+            SendResult.Sent -> {
+                clearDraft()
+                _ui.value = _ui.value.copy(pendingAttachments = emptyList())
+            }
             SendResult.SentAttachmentsOnly -> _ui.value = _ui.value.copy(pendingAttachments = emptyList())
             SendResult.Refused, SendResult.Blank -> Unit
         }
+    }
+
+    /**
+     * Counts what is left today and what has no date for the start screen. One read per open, not a
+     * live query: this ViewModel is app-scoped and would otherwise re-scan every list on each edit
+     * for a screen nobody is looking at. A failure keeps the last known numbers and is logged.
+     */
+    private fun refreshStartSummary() {
+        viewModelScope.launch {
+            runCatching {
+                val tz = TimeZone.currentSystemDefault()
+                val now = Clock.System.now()
+                val endOfToday = now.toLocalDateTime(tz).date
+                    .plus(1, DateTimeUnit.DAY).atStartOfDayIn(tz).toEpochMilliseconds()
+                val lists = checklistRepository.checklists.first()
+                    .mapNotNull { list -> checklistRepository.getDefaultFillOneShot(list.id)?.let { list to it } }
+                // No fill at all = nothing to count from, which is not the same as "nothing due".
+                if (lists.isEmpty()) null else chatStartSummary(lists, endOfToday, now.toEpochMilliseconds())
+            }.onSuccess { summary ->
+                _ui.value = _ui.value.copy(start = summary)
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logger.error(TAG, "refreshStartSummary failed — ${e.message}", e)
+            }
+        }
+    }
+
+    // ─── The draft as a task ──────────────────────────────────────────────────
+
+    /**
+     * Keeps the draft card in step with the field. The text part is immediate; the date is parsed after
+     * a pause, like Smart-Add in the capture dock, and a date already found survives further typing.
+     */
+    private fun refreshTaskSuggestion(input: String) {
+        suggestionJob?.cancel()
+        if (input.isBlank()) draftDateDismissed = false
+        val capture = taskCapture
+        if (capture == null || !isTaskLike(input)) {
+            _ui.value = _ui.value.copy(taskSuggestion = null)
+            return
+        }
+        val kept = _ui.value.taskSuggestion?.date?.takeIf { !draftDateDismissed && it.isStillIn(input) }
+        _ui.value = _ui.value.copy(taskSuggestion = chatTaskSuggestion(input, kept))
+        if (draftDateDismissed) return
+        suggestionJob = viewModelScope.launch {
+            delay(SMART_ADD_DEBOUNCE_MS)
+            val date = capture.dateIn(input)
+            _ui.update { state ->
+                if (state.inputText == input) state.copy(taskSuggestion = chatTaskSuggestion(input, date)) else state
+            }
+        }
+    }
+
+    private fun addDraftAsTask() {
+        val input = _ui.value.inputText
+        val capture = taskCapture
+        if (capture == null || screenState.value.visibleTaskSuggestion == null) {
+            logger.warning(TAG, "add draft as task ignored: no suggestion on screen")
+            return
+        }
+        // Parsed again here: the tap may land inside the debounce.
+        val date = if (draftDateDismissed) null else capture.dateIn(input)
+        val task = chatTaskSuggestion(input, date)
+        session.addTask(task.text, task.date?.at) {
+            // Only what was added is cleared: the user may already be typing the next one.
+            if (_ui.value.inputText == input) clearDraft()
+        }
+    }
+
+    /** Empties the field and forgets all about its text: a date cleared in one draft must not hide the next one's. */
+    private fun clearDraft() {
+        suggestionJob?.cancel()
+        draftDateDismissed = false
+        _ui.value = _ui.value.copy(inputText = "", taskSuggestion = null)
     }
 
     // ─── Feedback flow ────────────────────────────────────────────────────────
@@ -408,6 +546,7 @@ class ChatViewModel(
                     val currentInput = _ui.value.inputText
                     val merged = if (currentInput.isBlank()) outcome.transcript else "$currentInput ${outcome.transcript}"
                     _ui.value = _ui.value.copy(inputText = merged, isTranscribing = false)
+                    refreshTaskSuggestion(merged)
                 }
                 TranscriptionOutcome.EmptyTranscript -> {
                     analytics.event(name = AnalyticsEvents.Chat.VOICE_TRANSCRIBE_EMPTY)
@@ -465,6 +604,9 @@ class ChatViewModel(
 
         /** Same wire value as the session's refused-turn outcome (`ai_chat_voice_transcribe_failed`). */
         const val OUTCOME_INSUFFICIENT_CREDITS = "insufficient_credits"
+
+        /** The same pause as Smart-Add in the capture dock. */
+        const val SMART_ADD_DEBOUNCE_MS = 200L
 
         /** Free-tier attachment limit per chat message (mirrors item-attachments FREE_LIMIT = 3). */
         const val MAX_ATTACHMENTS_FREE = 3

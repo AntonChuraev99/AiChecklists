@@ -223,8 +223,6 @@ class V2BottomChromeNoBandTest {
                     onOpenChat = {},
                     onOpenSettings = {},
                     onOpenUpdates = {},
-                    showCreateFab = true,
-                    onOpenCreate = {},
                     barVisible = true,
                     captureOpen = captureOpen,
                     overlayContent = null,

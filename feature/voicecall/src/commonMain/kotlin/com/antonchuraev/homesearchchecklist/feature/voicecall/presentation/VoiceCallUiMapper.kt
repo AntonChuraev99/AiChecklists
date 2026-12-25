@@ -12,6 +12,11 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.UnavailableReason
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceAgentAction
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoicePlan
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionEndReason
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * What the ViewModel knows about the running call besides the engine's state.
@@ -20,11 +25,16 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionEndReason
  * @property manualEndOfTurn TalkBack mode of this call ([com.antonchuraev.homesearchchecklist.core.voice.api.CallConfig]).
  * @property quotaAtElapsedSec the call's elapsed seconds when the current [CallEngineState.quota] arrived:
  *   the timer counts down locally from it until the next heartbeat corrects it.
+ * @property undo undo states by action index; an undoable action without one is [VoiceUndoUi.Available].
+ * @property nowEpochMs "now", to tell whether a reminder's weekday is enough to name its day.
  */
 data class VoiceCallFacts(
     val captionsOn: Boolean = true,
     val manualEndOfTurn: Boolean = false,
     val quotaAtElapsedSec: Int = 0,
+    val undo: Map<Int, VoiceUndoUi> = emptyMap(),
+    val nowEpochMs: Long = 0,
+    val timeZone: TimeZone = TimeZone.currentSystemDefault(),
 )
 
 /**
@@ -47,7 +57,7 @@ object VoiceCallUiMapper {
         facts: VoiceCallFacts,
         formatLocalTime: (Long) -> String,
     ): VoiceCallUiState {
-        val actions = state.actions.mapIndexed(::actionUi)
+        val actions = state.actions.mapIndexed { index, action -> actionUi(index, action, facts) }
         return when (val stop = state.stop) {
             null -> inCall(state, facts, actions)
             is CallStop.LimitReached -> limit(stop, state, actions, formatLocalTime)
@@ -84,6 +94,7 @@ object VoiceCallUiMapper {
                 elapsedSec = state.elapsedSec,
                 remainingSec = remaining,
                 live = phase is VoiceCallPhaseUi.Listening || phase is VoiceCallPhaseUi.Thinking || phase == VoiceCallPhaseUi.Speaking,
+                free = quota?.plan == VoicePlan.Free,
             ),
             banner = banner,
             transcript = transcriptOf(state, phase, actions),
@@ -160,6 +171,7 @@ object VoiceCallUiMapper {
             userFinal = showUser && state.heardFinal,
             reply = reply,
             lastAction = actions.lastOrNull(),
+            previousAction = actions.getOrNull(actions.size - 2),
         )
     }
 
@@ -244,7 +256,7 @@ object VoiceCallUiMapper {
     }
 
     /** Wire kinds of `VoiceAgentAction.kind` (set by the turn gateway in feature/aichat). */
-    fun actionUi(index: Int, action: VoiceAgentAction): VoiceActionUi = VoiceActionUi(
+    fun actionUi(index: Int, action: VoiceAgentAction, facts: VoiceCallFacts = VoiceCallFacts()): VoiceActionUi = VoiceActionUi(
         id = "a$index",
         kind = when (action.kind) {
             KIND_CHECKLIST_CREATED -> VoiceActionKind.ChecklistCreated
@@ -255,7 +267,22 @@ object VoiceCallUiMapper {
         title = action.title,
         itemsCount = action.count?.takeIf { action.kind == KIND_ITEMS_ADDED },
         checklistId = action.targetId,
+        reminder = action.reminderAtEpochMs?.let { reminderUi(it, facts) },
+        undo = if (action.undo == null) null else facts.undo[index] ?: VoiceUndoUi.Available,
     )
+
+    private fun reminderUi(atEpochMs: Long, facts: VoiceCallFacts): VoiceReminderUi {
+        val at = Instant.fromEpochMilliseconds(atEpochMs).toLocalDateTime(facts.timeZone)
+        val today = Instant.fromEpochMilliseconds(facts.nowEpochMs).toLocalDateTime(facts.timeZone).date
+        return VoiceReminderUi(
+            isoDayOfWeek = at.dayOfWeek.isoDayNumber,
+            month = at.month.number,
+            dayOfMonth = at.day,
+            hour = at.hour,
+            minute = at.minute,
+            withinWeek = at.date.toEpochDays() - today.toEpochDays() in 0L..6L,
+        )
+    }
 
     private const val KIND_CHECKLIST_CREATED = "checklist_created"
     private const val KIND_ITEM_ADDED = "item_added"

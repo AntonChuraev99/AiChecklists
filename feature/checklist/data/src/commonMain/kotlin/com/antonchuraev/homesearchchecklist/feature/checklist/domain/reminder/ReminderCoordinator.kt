@@ -6,6 +6,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderChange
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.armItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlin.time.Clock
@@ -120,28 +121,52 @@ class ReminderCoordinator(
         repeatTimeOfDayMinutes: Int?,
         fullScreen: Boolean,
     ): ChecklistFillItem {
+        if (repeatRule == null || repeatTimeOfDayMinutes == null) {
+            return setItemReminders(checklistId, fill, listOf(ItemReminderChange(item, reminderAt, fullScreen))).single()
+        }
         disarmItemIfActive(checklistId, fill.id, item)
 
-        val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-            item.withRepeatRule(
-                repeatRule,
-                repeatTimeOfDayMinutes,
-                firstRepeatTriggerAt(repeatTimeOfDayMinutes, now(), timeZone()),
-            ).withReminderAt(reminderAt)
-        } else {
-            item.withReminderCleared().withReminderAt(reminderAt)
-        }.withReminderFullScreen(fullScreen).withChecked(false, atMillis = null)
+        val nextAt = firstRepeatTriggerAt(repeatTimeOfDayMinutes, now(), timeZone())
+        val updatedItem = item
+            .withRepeatRule(repeatRule, repeatTimeOfDayMinutes, nextAt)
+            .withReminderAt(reminderAt)
+            .withReminderFullScreen(fullScreen)
+            .withChecked(false, atMillis = null)
 
         repository.updateFill(fill.copy(items = fill.items.map { if (it.id == item.id) updatedItem else it }))
 
-        if (reminderAt != null) {
-            scheduler.scheduleItemReminder(checklistId, fill.id, item.id, reminderAt)
-        }
-        val nextAt = updatedItem.repeatNextAt
-        if (repeatRule != null && nextAt != null) {
-            scheduler.scheduleItemRepeat(checklistId, fill.id, item.id, nextAt)
-        }
+        armItem(checklistId, fill.id, item.id, reminderAt, nextAt)
         return updatedItem
+    }
+
+    /**
+     * One-shot dates of several tasks of one [fill] in ONE write of the row, so no change overwrites
+     * another: disarm all → write → arm those with [ItemReminderChange.ring]. The rules per task are
+     * those of [setItemReminder] without a repeat.
+     *
+     * @return the tasks as written, in the order of [changes].
+     */
+    suspend fun setItemReminders(
+        checklistId: Long,
+        fill: ChecklistFill,
+        changes: List<ItemReminderChange>,
+    ): List<ChecklistFillItem> {
+        if (changes.isEmpty()) return emptyList()
+        val updated = changes.map { change ->
+            change.target
+                .withChecked(false, atMillis = null)
+                .withReminderCleared()
+                .withReminderAt(change.reminderAt)
+                .withAlarmEnabled(change.alarmEnabled)
+                .withReminderFullScreen(change.fullScreen)
+        }
+        changes.forEach { disarmItemIfActive(checklistId, fill.id, it.target) }
+        val byId = updated.associateBy { it.id }
+        repository.updateFill(fill.copy(items = fill.items.map { byId[it.id] ?: it }))
+        changes.forEach { change ->
+            if (change.ring) armItem(checklistId, fill.id, change.target.id, change.reminderAt, repeatAt = null)
+        }
+        return updated
     }
 
     /**

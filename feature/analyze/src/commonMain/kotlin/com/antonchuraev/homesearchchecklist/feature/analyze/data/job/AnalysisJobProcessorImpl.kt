@@ -150,7 +150,15 @@ class AnalysisJobProcessorImpl(
                 fillItems = result.fillItems,
                 summary = result.summary,
             )
-            is AnalysisJobTarget.NewChecklist -> {
+            is AnalysisJobTarget.NewChecklist -> if (target.review) {
+                AnalysisJobOutcome.ListReady(
+                    suggestedItems = result.suggestedItems,
+                    suggestedName = result.suggestedName?.takeIf { it.isNotBlank() } ?: defaultChecklistName(),
+                    summary = result.summary,
+                    hasFolders = result.hasFolders,
+                    isNameFromAi = !result.suggestedName.isNullOrBlank(),
+                )
+            } else {
                 // Re-check under the store: a parallel run that already wrote the checklist wins.
                 val stillRunning = store.get(job.id)?.status is AnalysisJobStatus.Running
                 if (!stillRunning) {
@@ -202,8 +210,11 @@ class AnalysisJobProcessorImpl(
             AnalyticsEvents.Analyze.COMPLETED,
             AnalyzeEventParams.completed(job.analytics.inputType, job.analytics.source, result, appState = appState()),
         )
-        // The bytes are only kept for "Try again"; a success never retries.
-        payloadStore.delete(job.id)
+        // The bytes are only kept for "Try again"; a success never retries. The one exception is a photo
+        // waiting for review: its screen shows the picture, and acknowledge() deletes it.
+        val showsPhoto = outcome is AnalysisJobOutcome.ListReady &&
+            (job.input as? AnalysisJobInput.StoredFile)?.kind == StoredFileKind.PHOTO
+        if (!showsPhoto) payloadStore.delete(job.id)
         notifyIfBackground(done)
         return ProcessResult.Done
     }

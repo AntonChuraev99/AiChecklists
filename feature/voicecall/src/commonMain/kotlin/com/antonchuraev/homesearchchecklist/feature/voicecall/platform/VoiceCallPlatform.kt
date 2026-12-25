@@ -76,3 +76,10 @@ internal class UnsupportedVoiceCallPlatform(
 
     override fun isChangingConfigurations(): Boolean = false
 }
+
+/**
+ * Light status and navigation bar icons while in composition: the call is deep blue in both app themes.
+ * Leaving restores the icons of the app theme. No-op off Android.
+ */
+@Composable
+expect fun LightSystemBarIcons()

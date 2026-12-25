@@ -159,6 +159,19 @@ class RetentionPrefs(
     suspend fun lastForegroundMs(): Long =
         dataStore.observeString(KEY_LAST_FOREGROUND_MS, "").first().toLongOrNull() ?: 0L
 
+    // ─── Morning summary ───
+
+    /** True once the summary of [dateKey] was shown or had nothing to say. */
+    suspend fun isMorningHandledOn(dateKey: String): Boolean =
+        dataStore.observeString(KEY_MORNING_HANDLED_DATE, "").first() == dateKey
+
+    suspend fun markMorningHandled(dateKey: String) = dataStore.saveString(KEY_MORNING_HANDLED_DATE, dateKey)
+
+    /** What the last "Move all" moved, for its Undo; null when there is nothing to undo or it is unreadable. */
+    suspend fun morningUndo(): String? = dataStore.observeString(KEY_MORNING_UNDO, "").first().ifEmpty { null }
+
+    suspend fun saveMorningUndo(value: String?) = dataStore.saveString(KEY_MORNING_UNDO, value.orEmpty())
+
     private suspend fun comebackState(): String =
         dataStore.observeString(KEY_COMEBACK_STATE, COMEBACK_STATE_NONE).first()
 
@@ -166,6 +179,8 @@ class RetentionPrefs(
         const val KEY_HISTOGRAM = "retention_hour_histogram"
         const val KEY_LAST_ACTIVE_MS = "retention_last_active_ms"
         const val KEY_LAST_SHOWN_DATE = "retention_last_shown_date"
+        const val KEY_MORNING_HANDLED_DATE = "morning_summary_handled_date"
+        const val KEY_MORNING_UNDO = "morning_summary_undo"
         const val SEPARATOR = ","
 
         // Come-back one-shot arm state machine (persisted): none -> scheduled -> fired.

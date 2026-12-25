@@ -59,6 +59,7 @@ import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
+import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
@@ -397,6 +398,12 @@ class MainActivity : ComponentActivity() {
             DeskWidgetIntents.Destination.CapturePhoto -> openCapture(AnalyzeInputKind.PHOTO)
             DeskWidgetIntents.Destination.CapturePdf -> openCapture(AnalyzeInputKind.PDF)
             DeskWidgetIntents.Destination.CaptureLink -> openCapture(AnalyzeInputKind.WEB_LINK)
+            // Not a widget tap: no widget_opened. A button of a notification does not dismiss it by itself.
+            DeskWidgetIntents.Destination.MorningSummary -> {
+                androidx.core.app.NotificationManagerCompat.from(this).cancel(MorningSummary.NOTIFICATION_ID)
+                appNavigator.navigateToToday()
+                return
+            }
         }
         runCatching {
             analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))

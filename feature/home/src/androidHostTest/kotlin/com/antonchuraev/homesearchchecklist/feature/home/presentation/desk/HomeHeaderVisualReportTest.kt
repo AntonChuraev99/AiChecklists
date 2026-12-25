@@ -6,7 +6,6 @@ import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskFixtures
@@ -190,15 +189,12 @@ class HomeHeaderVisualReportTest {
     }
 
     @Test
-    fun projectPage_withItsMenu() {
+    fun projectPage_longName() {
         scene.inbox = HomeHeaderScene.inboxContent(selected = 1, projectTitle = "Ремонт квартиры на Садовой улице")
         scene.fontScale = 1.3f
         show()
         val page = frame(330)
-        scene.inbox = HomeHeaderScene.inboxContent(selected = 1, projectTitle = "Ремонт квартиры на Садовой улице", menuOpen = true)
-        rule.waitForIdle()
-        val menu = rule.onNode(isPopup()).captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-        sheet("project", 2, listOf("длинное имя" to page, "меню" to menu))
+        sheet("project", 1, listOf("длинное имя" to page))
     }
 
     /** The switch alone decides these frames: every spring stands at the same progress. */

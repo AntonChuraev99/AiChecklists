@@ -10,14 +10,24 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPu
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJob
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobAnalytics
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobInput
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobOutcome
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobStatus
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobTarget
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.StoredFileKind
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeResultHolder
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
@@ -39,6 +49,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -252,6 +263,176 @@ class AnalyzeResultPreviewViewModelTest {
         assertEquals(11, state.editableItems.size)
         assertEquals("Item 11", state.editableItems.last())
         assertEquals(listOf("Item 12"), state.overflowItems)
+    }
+
+    // ── Review of a new list: keep / leave out, project, limit ─────────────────
+
+    private val milk = ChecklistItem(text = "Oat milk")
+    private val groceries = Checklist(id = 7L, name = "Groceries", items = listOf(milk))
+
+    private fun seedReview(vararg texts: String, name: String = "Groceries", nameFromAi: Boolean = true) {
+        val outcome = AnalysisJobOutcome.ListReady(
+            suggestedItems = texts.map { ChecklistItem(text = it) },
+            suggestedName = name,
+            summary = null,
+            hasFolders = false,
+            isNameFromAi = nameFromAi,
+        )
+        AnalyzeResultHolder.setReview(
+            AnalysisJob(
+                id = "job",
+                createdAtMs = 1L,
+                input = AnalysisJobInput.StoredFile(StoredFileKind.PHOTO, "note.jpg", "image/jpeg"),
+                target = AnalysisJobTarget.NewChecklist(fromActivationHero = false, review = true),
+                analytics = AnalysisJobAnalytics("photo", "none"),
+                status = AnalysisJobStatus.Succeeded(outcome),
+            ),
+            outcome,
+        )
+    }
+
+    private fun reviewVm(repo: ProjectsRepository, maxItems: Long = 100L, navigator: AppNavigator = NoOpNavigator()) =
+        AnalyzeResultPreviewViewModel(
+            appNavigator = navigator,
+            checklistRepository = repo,
+            analyticsTracker = NoOpAnalyticsTracker(),
+            activationCoordinator = NoOpActivationCoordinator(),
+            remoteConfigProvider = object : RemoteConfigProvider by NoOpRemoteConfigProvider() {
+                override fun getLong(key: String, defaultValue: Long): Long =
+                    if (key == RemoteConfigKeys.MAX_CHECKLIST_ITEMS) maxItems else defaultValue
+            },
+            resolveString = { it.key },
+        )
+
+    @Test
+    fun review_sameNameProject_isSuggestedAndItsOpenItemsAreOff() = runTest {
+        seedReview("oat milk", "Eggs")
+        val viewModel = reviewVm(ProjectsRepository(groceries))
+        advanceUntilIdle()
+
+        val state = viewModel.screenState.value
+        assertEquals(7L, state.targetProject?.id)
+        assertEquals(listOf(false, true), state.rows.map { it.included })
+        assertEquals(1, state.selectedCount)
+    }
+
+    @Test
+    fun review_ourOwnDefaultName_suggestsNoProject() = runTest {
+        seedReview("Eggs", nameFromAi = false)
+        val viewModel = reviewVm(ProjectsRepository(groceries))
+        advanceUntilIdle()
+
+        assertEquals(null, viewModel.screenState.value.targetProject)
+    }
+
+    @Test
+    fun review_addToProject_writesFillAndTemplateOnceAndLinksThem() = runTest {
+        seedReview("Oat milk", "Eggs", "Bread")
+        val repo = ProjectsRepository(groceries)
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnToggleItem(2))
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Oat milk", "Eggs"), repo.template.items.map { it.text })
+        assertEquals(listOf("Oat milk", "Eggs"), repo.fill.items.map { it.text })
+        assertEquals(repo.template.items.last().id, repo.fill.items.last().templateItemId)
+        assertEquals(null, repo.added, "no new list next to the project")
+    }
+
+    @Test
+    fun review_addToAWeeklyProject_givesTheItemsADay_inBothHalves() = runTest {
+        seedReview("Eggs")
+        val repo = ProjectsRepository(groceries.copy(viewMode = ChecklistViewMode.Weekly))
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        val added = repo.fill.items.last()
+        assertEquals("Eggs", added.text)
+        assertNotNull(added.weekday, "a weekly list draws no row without a day")
+        assertEquals(added.weekday, repo.template.items.last().weekday)
+    }
+
+    @Test
+    fun review_makeNewListInstead_takesDuplicatesBackAndTouchesNoProject() = runTest {
+        seedReview("Oat milk", "Eggs")
+        val repo = ProjectsRepository(groceries)
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnProjectSelected(null))
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Oat milk", "Eggs"), repo.added?.items?.map { it.text })
+        assertEquals(1, repo.template.items.size)
+    }
+
+    @Test
+    fun review_overTheItemLimit_isNotWritten_untilSomethingIsLeftOut() = runTest {
+        seedReview("Eggs", "Bread")
+        val repo = ProjectsRepository(groceries)
+        val viewModel = reviewVm(repo, maxItems = 2L)
+        advanceUntilIdle()
+        assertTrue(viewModel.screenState.value.isOverLimit)
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+        assertEquals(1, repo.template.items.size)
+        assertEquals("analyze_review_no_room", viewModel.screenState.value.error)
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnToggleItem(0))
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+        assertEquals(listOf("Oat milk", "Bread"), repo.template.items.map { it.text })
+    }
+
+    @Test
+    fun review_back_asksFirst_andSavingKeepsTheList() = runTest {
+        seedReview("Eggs", name = "Party")
+        val repo = ProjectsRepository(groceries)
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnBackClick)
+        advanceUntilIdle()
+        assertTrue(viewModel.screenState.value.isLeaveDialogOpen)
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnSaveBeforeLeave)
+        advanceUntilIdle()
+        assertEquals("Party", repo.added?.name)
+    }
+
+    /** One project with its default fill, both writable. */
+    private class ProjectsRepository(project: Checklist) : NoopChecklistRepository() {
+        var template = project
+        var fill = ChecklistFill(
+            id = 70L,
+            checklistId = project.id,
+            name = "",
+            items = project.items.map { ChecklistFillItem(text = it.text, checked = false, templateItemId = it.id) },
+            isDefault = true,
+        )
+        var added: Checklist? = null
+        override val checklists: Flow<List<Checklist>> = flowOf(listOf(project))
+        override suspend fun getChecklistById(id: Long): Checklist? = template.takeIf { it.id == id }
+        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = flowOf(fill)
+        override suspend fun updateFill(fill: ChecklistFill) {
+            this.fill = fill
+        }
+        override suspend fun updateChecklistTemplate(checklist: Checklist) {
+            template = checklist
+        }
+        override suspend fun addChecklist(checklist: Checklist): Long {
+            added = checklist
+            return 99L
+        }
     }
 
     // ── Fakes ─────────────────────────────────────────────────────────────────

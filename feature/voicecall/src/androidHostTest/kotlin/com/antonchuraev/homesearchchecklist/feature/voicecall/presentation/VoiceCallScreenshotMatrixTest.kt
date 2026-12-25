@@ -133,6 +133,21 @@ class VoiceCallScreenshotMatrixTest(private val frame: Frame) {
                 f("speaking_card_long_title", 320, 640, false, "ru", 2.0f),
                 f("timer_max", 320, 640, false, "ru", 1.5f),
                 f("limit_warning_premium", 360, 640, true, "ru", 1.0f),
+                // Design refresh boards Call and Answer, plus the acceptance sizes.
+                f("speaking_two_cards", 390, 844, false, "en", 1.0f),
+                f("summary", 390, 844, false, "en", 1.0f),
+                f("speaking_two_cards", 360, 800, true, "en", 1.0f),
+                f("speaking_two_cards", 320, 640, false, "ru", 1.3f),
+                f("summary", 412, 915, false, "hi", 1.0f),
+                // Undo of a call action and the reminder time.
+                f("summary_undo", 360, 800, false, "en", 1.0f),
+                f("summary_undo", 360, 800, true, "en", 1.0f),
+                f("summary_undo", 320, 640, false, "ru", 1.3f),
+                f("summary_undo", 412, 915, false, "hi", 1.0f),
+                f("summary_undone", 360, 800, false, "en", 1.0f),
+                f("summary_undone", 360, 800, true, "en", 1.0f),
+                f("summary_undone", 320, 640, false, "ru", 1.3f),
+                f("summary_undo_failed", 320, 640, false, "ru", 1.3f),
             )
         }
     }
