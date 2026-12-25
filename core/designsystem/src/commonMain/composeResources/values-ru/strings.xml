@@ -2702,7 +2702,6 @@
     <string name="analyze_voice_done">Готово</string>
 
     <!-- refresh2: capture -->
-    <string name="nav_add_short">Новое дело</string>
     <string name="capture_ask_gisti">Спросить</string>
     <string name="capture_ask_gisti_a11y">Спросить Gisti об этом</string>
     <string name="capture_project_a11y">Проект: %1$s. Изменить</string>

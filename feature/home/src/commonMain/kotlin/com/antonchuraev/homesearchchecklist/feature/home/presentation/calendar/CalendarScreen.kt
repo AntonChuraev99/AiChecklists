@@ -162,6 +162,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRo
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PinnedAddTaskChrome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
 
@@ -291,6 +292,8 @@ fun CalendarScreen(
      * v2 hosts pass [CreditsChipSource.V2_CALENDAR]; the control arm passes nothing.
      */
     creditsSource: String? = null,
+    /** "+ Add task" in the v2 shell's plate; null = the host has no plate (classic layout). */
+    onPinnedAddClick: (() -> Unit)? = null,
     /** The v2 "My day" page. Null (the classic Calendar) = the Today agenda under Material tabs. */
     myDay: MyDayState? = null,
     onMyDayIntent: (TodayIntent) -> Unit = {},
@@ -344,7 +347,7 @@ fun CalendarScreen(
     //     widening the host's flag keeps that comment true and costs no capture path: every window
     //     size still has exactly one way into the dock.
     //
-    // v2 has no row at all: its door is the shell's plate, the same one on every tab and width.
+    // v2 has no row here: its "+ Add task" sits in the shell's plate, at every width.
     val captureRowVisible = if (!v2 && captureEnabled && !captureVisible) {
         rememberAppWindowSizeClass() == AppWindowSizeClass.Compact
     } else {
@@ -711,11 +714,20 @@ fun CalendarScreen(
                 // — always hold exactly one control.
                 val pageHostsAddTask = when (pagerState.currentPage) {
                     0 -> when (myDay) {
-                        is MyDayState.Content -> myDay.today.isEmpty() && !myDay.allDone
+                        is MyDayState.Content -> myDay.showsFirstRow
                         MyDayState.Loading -> false
                         MyDayState.Failed, null -> todayState.hostsAddTaskAction()
                     }
                     else -> calendarState.hostsAddTaskAction()
+                }
+                // v2: the same action in the shell's plate, unless the visible page already offers it.
+                if (onPinnedAddClick != null && v2) {
+                    val pageHasOwnAdd = when {
+                        pagerState.currentPage == 0 -> myDay is MyDayState.Content && myDay.showsFirstRow
+                        weekView -> week is CalendarWeekState.Content && week.days.hasOwnAdd(selectedDay, today)
+                        else -> calendarState.hostsAddTaskAction()
+                    }
+                    PinnedAddTaskChrome(visible = !captureVisible && !pageHasOwnAdd, onClick = onPinnedAddClick)
                 }
                 if (captureRowVisible && !pageHostsAddTask) {
                     AddTaskRow(

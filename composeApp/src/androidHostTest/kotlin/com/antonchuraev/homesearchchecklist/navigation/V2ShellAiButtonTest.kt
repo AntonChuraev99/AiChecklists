@@ -7,11 +7,14 @@ import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_conte
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
 import aichecklists.core.designsystem.generated.resources.nav_tab_overview
 import aichecklists.core.designsystem.generated.resources.nav_tab_projects
+import androidx.compose.foundation.clickable
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideEffect
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,6 +73,7 @@ class V2ShellAiButtonTest {
 
     private companion object {
         const val CONTENT_MARKER = "SCREEN CONTENT UNDER THE SHELL"
+        const val PLATE_ROW = "plate row"
         const val CONTENT_TAG = "hostedContent"
     }
 
@@ -87,7 +91,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var inboxLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
             V2ShellUnderTest()
         }
@@ -116,7 +120,7 @@ class V2ShellAiButtonTest {
     fun compactShell_askPillIsAnnouncedAsAButton() {
         var pillLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
@@ -135,7 +139,7 @@ class V2ShellAiButtonTest {
     fun compactShell_contentEndsAboveThePlate() {
         var pillLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest()
         }
         composeTestRule.waitForIdle()
@@ -185,7 +189,7 @@ class V2ShellAiButtonTest {
         var voiceCount = 0
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
@@ -211,7 +215,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var openChatCount = 0
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(onOpenChat = { openChatCount++ })
         }
         composeTestRule.waitForIdle()
@@ -262,7 +266,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         composeTestRule.setContent {
             micLabel = stringResource(Res.string.chat_dock_mic_description)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(onOpenChatVoice = null)
         }
         composeTestRule.waitForIdle()
@@ -414,7 +418,7 @@ class V2ShellAiButtonTest {
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             micLabel = stringResource(Res.string.chat_dock_mic_description)
             V2ShellUnderTest(
                 captureOpen = true,
@@ -451,7 +455,7 @@ class V2ShellAiButtonTest {
         var pillLabel = ""
         var micLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             micLabel = stringResource(Res.string.chat_dock_mic_description)
             V2ShellUnderTest(chatOpen = true)
         }
@@ -462,29 +466,38 @@ class V2ShellAiButtonTest {
         composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
     }
 
-    // ── The pill that adds a task ────────────────────────────────────────────
+    // ── The pill is the chat; adding is the screen's row above it ────────────
 
-    /** Where the pill adds a task, a tap captures and the leading cloud still opens the chat. */
+    /** The pill and the cloud open the chat; a row the screen puts into the plate keeps its own tap. */
     @Test
-    fun askPill_whereItAddsATask_opensCapture_andTheCloudStillOpensTheChat() {
+    fun askPill_isTheChat_andTheRowAboveItOpensCapture() {
         var pillLabel = ""
         var cloudLabel = ""
         var capture = 0
         var chat = 0
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             cloudLabel = stringResource(Res.string.nav_ask_pill_cloud_description)
-            V2ShellUnderTest(onOpenChat = { chat++ }, onAskPillClick = { capture++ })
+            V2ShellUnderTest(onOpenChat = { chat++ }, plateRow = { Text(PLATE_ROW, Modifier.clickable { capture++ }) })
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(pillLabel).performClick()
+        val row = composeTestRule.onNodeWithText(PLATE_ROW).assertIsDisplayed()
+        assertTrue(
+            row.fetchSemanticsNode().boundsInRoot.bottom <=
+                composeTestRule.onNodeWithText(pillLabel).fetchSemanticsNode().boundsInRoot.top,
+        )
+        row.performClick()
         composeTestRule.waitForIdle()
         assertEquals(1 to 0, capture to chat)
 
-        composeTestRule.onNodeWithContentDescription(cloudLabel).performClick()
+        composeTestRule.onNodeWithText(pillLabel).performClick()
         composeTestRule.waitForIdle()
         assertEquals(1 to 1, capture to chat)
+
+        composeTestRule.onNodeWithContentDescription(cloudLabel).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1 to 2, capture to chat)
     }
 
     // ── Medium and Expanded: the same plate under the content pane ───────────
@@ -506,7 +519,7 @@ class V2ShellAiButtonTest {
         composeTestRule.setContent {
             chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
             createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
-            pillLabel = stringResource(Res.string.nav_ask_pill_label)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             tabs.clear()
             tabs += stringResource(Res.string.nav_tab_inbox)
             tabs += stringResource(Res.string.calendar_nav_label)
@@ -547,7 +560,7 @@ class V2ShellAiButtonTest {
         onOpenChatCloud: () -> Unit = onOpenChat,
         onStartVoiceCall: (() -> Unit)? = null,
         onNavigate: (String) -> Unit = {},
-        onAskPillClick: (() -> Unit)? = null,
+        plateRow: (@Composable () -> Unit)? = null,
     ) {
         AppTheme(darkTheme = false) {
             V2NavigationShell(
@@ -556,8 +569,6 @@ class V2ShellAiButtonTest {
                 onOpenChat = onOpenChat,
                 onOpenSettings = {},
                 onOpenUpdates = {},
-                onAskPillClick = onAskPillClick,
-                askPillLabel = stringResource(Res.string.nav_ask_pill_label),
                 barVisible = true,
                 chatOpen = chatOpen,
                 captureOpen = captureOpen,
@@ -566,6 +577,7 @@ class V2ShellAiButtonTest {
                 onOpenChatCloud = onOpenChatCloud,
                 onStartVoiceCall = onStartVoiceCall,
                 content = {
+                    if (plateRow != null) BottomChromeOverrideEffect(BottomChrome.Extend(plateRow))
                     Box(modifier = Modifier.fillMaxSize().testTag(CONTENT_TAG)) {
                         Text(CONTENT_MARKER)
                     }

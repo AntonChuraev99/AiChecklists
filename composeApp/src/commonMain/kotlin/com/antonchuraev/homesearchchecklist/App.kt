@@ -62,7 +62,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
@@ -202,7 +201,6 @@ import aichecklists.core.designsystem.generated.resources.chat_result_undone_add
 import aichecklists.core.designsystem.generated.resources.chat_result_undone_complete
 import aichecklists.core.designsystem.generated.resources.chat_undo_item_gone
 import aichecklists.core.designsystem.generated.resources.chat_panel_greeting
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.main_create_with_ai_prefill
 import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
 import aichecklists.core.designsystem.generated.resources.main_prompt_remind_prefill
@@ -341,9 +339,6 @@ import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import com.antonchuraev.homesearchchecklist.navigation.handOverToChat
 import aichecklists.core.designsystem.generated.resources.desk_msg_pinned
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
-import aichecklists.core.designsystem.generated.resources.nav_add_short
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.GlobalContext
 
@@ -1610,17 +1605,7 @@ fun App() {
             // outside the content and its insets are consumed there, so nothing else is reserved.
             val v2FabBandPadding = if (navVariant == NavVariant.V2) V2ShellMetrics.FabBandPadding else 0.dp
 
-            // The Inbox (its open page) and the Calendar (the system Inbox) can take a task without asking
-            // "into what?". The widgets view, Projects and Overview cannot: there the pill is the chat.
             val homeViewHolder: HomeViewHolder = koinInject()
-            val homeView = homeViewHolder.view.collectAsStateWithLifecycle()
-            val homeListBorrowed = homeViewHolder.transientList.collectAsStateWithLifecycle()
-            val v2PillAddsTask by remember(navigator, homeViewHolder) {
-                derivedStateOf {
-                    val onDesk = homeViewHolder.deskSupported && homeView.value == HomeView.Desk && !homeListBorrowed.value
-                    v2SelectedTab == V2Destination.Calendar || (v2SelectedTab == V2Destination.Inbox && !onDesk)
-                }
-            }
             val openCapture: () -> Unit = {
                 analyticsTracker.event(
                     AnalyticsEvents.Nav.CREATE_FAB_TAPPED,
@@ -2749,6 +2734,9 @@ fun App() {
                             // Calendar and the standalone Today route have no capture affordance and
                             // get the neutral wording.
                             captureEnabled = navVariant == NavVariant.V2,
+                            // The plate's "+ Add task". openCapture reports source = "pinned_bar"
+                            // itself; the calendar's own empty-day rows stay "inline_row".
+                            onPinnedAddClick = openCapture.takeIf { navVariant == NavVariant.V2 },
                             // AI-credits chip = the paywall entry point, v2 ONLY. This entry is the
                             // one v2 tab the CONTROL arm also reaches (the v1 drawer pushes
                             // AppNavRoute.Calendar), so an unconditional chip here would plant a new
@@ -2794,7 +2782,7 @@ fun App() {
                         inbox = { sharedHeader, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
-                            // Raised by the pill of the shell's plate, cleared on dismiss. Owned by App so the shell can hide its
+                            // Raised by the plate's "+ Add task", cleared on dismiss. Owned by App so the shell can hide its
                             // remaining chrome while the dock is up (see the shell's captureOpen).
                             createDockOpen = v2CreateDockOpen,
                             onCreateDockDismiss = { v2CreateDockOpen = false },
@@ -3029,14 +3017,6 @@ fun App() {
                         v2ChatRaiseKeyboard = true
                         v2ChatDockOpen = true
                     },
-                    // Where a task has an unambiguous target the pill adds one, see v2PillAddsTask.
-                    onAskPillClick = openCapture.takeIf { v2PillAddsTask },
-                    askPillLabel = stringResource(
-                        if (v2PillAddsTask) Res.string.nav_ask_pill_label else Res.string.main_ask_gisti_placeholder,
-                    ),
-                    askPillShortLabel = stringResource(
-                        if (v2PillAddsTask) Res.string.nav_add_short else Res.string.main_ask_gisti_placeholder,
-                    ),
                     onOpenSettings = { navigator.navigateToSettings() },
                     onOpenUpdates = { navigator.navigateToUpdateFeed() },
                     barVisible = v2BarVisible,

@@ -36,6 +36,9 @@ sealed interface MyDayState {
 
         /** Nothing left, and something was done: the day is finished rather than empty. */
         val allDone: Boolean get() = today.isEmpty() && doneToday > 0
+
+        /** The page starts with its own add row ([MyDayBody]). */
+        val showsFirstRow: Boolean get() = today.isEmpty() && !allDone
     }
 }
 

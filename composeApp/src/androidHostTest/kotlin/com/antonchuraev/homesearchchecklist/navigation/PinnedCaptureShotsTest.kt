@@ -1,18 +1,17 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
-import aichecklists.core.designsystem.generated.resources.nav_add_short
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -23,7 +22,11 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
@@ -35,7 +38,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import org.jetbrains.compose.resources.stringResource
 import org.junit.After
 import org.junit.Assert.assertTrue
 import com.antonchuraev.homesearchchecklist.feature.create.presentation.create.CreateChecklistIntent
@@ -130,10 +132,10 @@ class PinnedCaptureShotsTest(private val frame: Frame) {
 
     private val base = InboxScreenState.Content(pages = listOf(inbox, groceries, work, plain), nowMillis = NOW)
 
-    /** Acceptance: the last of 40 tasks is fully above the plate. */
+    /** Acceptance: the last of 40 tasks is fully above the plate and its "Add task". */
     @Test
     fun list() {
-        val label = shot("list", base)
+        shot("list", base)
         val last = t("Task number 40", "Задача номер 40")
         // With a stopped clock the scroll below would never settle.
         rule.mainClock.autoAdvance = true
@@ -141,9 +143,37 @@ class PinnedCaptureShotsTest(private val frame: Frame) {
         rule.waitForIdle()
         rule.onNodeWithText(last).assertIsDisplayed()
         val bottom = rule.onNodeWithText(last).fetchSemanticsNode().boundsInRoot.bottom
-        val pill = rule.onAllNodesWithText(label.first).fetchSemanticsNodes().ifEmpty { rule.onAllNodesWithText(label.second).fetchSemanticsNodes() }
-        assertTrue("the last task ends at $bottom, the pill starts at ${pill.first().boundsInRoot.top}", bottom <= pill.first().boundsInRoot.top)
+        val addTop = rule.onNodeWithTag("plate_add_task").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("the last task ends at $bottom, \"Add task\" starts at $addTop", bottom <= addTop)
         save("list_end")
+    }
+
+    @Test
+    fun emptyPage() {
+        shot("empty_page", base.copy(pages = listOf(inbox.copy(tasks = emptyList()), groceries)))
+    }
+
+    /** "My day" with everything done: nothing on the page adds, so the plate does. */
+    @Test
+    fun calendarAllDone() { calendar("calendar_all_done", doneToday = 3) }
+
+    /** An empty day starts with its own add row: no second one in the plate. */
+    @Test
+    fun calendarEmptyDay() { calendar("calendar_empty_day", doneToday = 0) }
+
+    private fun calendar(name: String, doneToday: Int) = inShell(name, V2Destination.Calendar) {
+        CalendarScreen(
+            todayState = TodayScreenState.Loading,
+            calendarState = CalendarState.Empty,
+            drawerState = null,
+            onTodayReminderClick = { _, _ -> },
+            onTodayRetry = {},
+            onCalendarIntent = {},
+            contentBottomPadding = V2ShellMetrics.FabBandPadding,
+            captureEnabled = true,
+            onPinnedAddClick = {},
+            myDay = MyDayState.Content(nowMillis = NOW, today = emptyList(), doneToday = doneToday),
+        )
     }
 
     @Test
@@ -238,46 +268,46 @@ class PinnedCaptureShotsTest(private val frame: Frame) {
         CarryOverTask("c", t("Water the plants", "Полить цветы"), work.title),
     )
 
-    /** @return the pill's two labels. */
-    private fun shot(name: String, state: InboxScreenState.Content, dock: Boolean = false, windows: Boolean = false): Pair<String, String> {
-        var labels = "" to ""
+    private fun shot(name: String, state: InboxScreenState.Content, dock: Boolean = false, windows: Boolean = false) =
+        inShell(name, V2Destination.Inbox, dock, windows) {
+            InboxScreen(
+                state = state,
+                contentBottomPadding = V2ShellMetrics.FabBandPadding,
+                onIntent = {},
+                snackbarHostState = remember { SnackbarHostState() },
+                swallowRootBack = false,
+                createDockOpen = dock,
+                onCreateDockDismiss = {},
+                anchorChecklistId = state.pages[state.selectedPage].checklistId,
+                onAddWidget = {},
+            )
+        }
+
+    private fun inShell(
+        name: String,
+        tab: String,
+        dock: Boolean = false,
+        windows: Boolean = false,
+        screen: @Composable () -> Unit,
+    ) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            labels = stringResource(Res.string.nav_ask_pill_label) to stringResource(Res.string.nav_add_short)
             AppTheme(darkTheme = frame.dark) {
                 V2NavigationShell(
-                    selectedTab = V2Destination.Inbox,
+                    selectedTab = tab,
                     onNavigate = {},
                     onOpenChat = {},
                     onOpenSettings = {},
                     onOpenUpdates = {},
-                    onAskPillClick = {},
-                    askPillLabel = labels.first,
-                    askPillShortLabel = labels.second,
                     captureOpen = dock,
                     onOpenChatVoice = {},
                     onStartVoiceCall = {},
-                    content = {
-                        Box(Modifier.fillMaxSize()) {
-                            InboxScreen(
-                                state = state,
-                                contentBottomPadding = V2ShellMetrics.FabBandPadding,
-                                onIntent = {},
-                                snackbarHostState = remember { SnackbarHostState() },
-                                swallowRootBack = false,
-                                createDockOpen = dock,
-                                onCreateDockDismiss = {},
-                                anchorChecklistId = state.pages[state.selectedPage].checklistId,
-                                onAddWidget = {},
-                            )
-                        }
-                    },
+                    content = { Box(Modifier.fillMaxSize()) { screen() } },
                 )
             }
         }
         rule.mainClock.advanceTimeBy(2_000)
         save(name, windows)
-        return labels
     }
 
     private fun save(name: String, windows: Boolean = false) {

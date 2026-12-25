@@ -95,7 +95,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -105,10 +104,9 @@ import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
 import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
-import aichecklists.core.designsystem.generated.resources.nav_add_short
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
 import aichecklists.core.designsystem.generated.resources.nav_tab_overview
@@ -121,7 +119,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppNavBarIte
 import com.antonchuraev.homesearchchecklist.desingsystem.components.calendarNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBar
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBarStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskPillDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.inboxNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.overviewNavBarItem
@@ -250,9 +247,6 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * @param onNavigate invoked with a [V2Destination] constant when the user picks a tab. Debounced
  *   here (see below), so App.kt may mutate the back stack unguarded.
  * @param onOpenChat the AI chat, opened IN PLACE via [overlayContent] over whatever screen the user is on.
- * @param onAskPillClick tap on the bottom plate's pill where it adds a task: the host opens its capture
- *   dock. Null = the pill is the chat ([onOpenChat]). [askPillLabel] says which of the two;
- *   [askPillShortLabel] replaces it where it does not fit in one line.
  * @param chatOpen whether the host's chat dock is currently up (and not already on its way out — the
  *   host drops this at the START of the dock's exit so the two movements overlap). Compact-only, and
  *   purely for MOTION: the Ask pill stays composed while it is true so it can hand off to the
@@ -294,9 +288,6 @@ fun V2NavigationShell(
     onOpenChat: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
-    onAskPillClick: (() -> Unit)? = null,
-    askPillLabel: String = stringResource(Res.string.nav_ask_pill_label),
-    askPillShortLabel: String = stringResource(Res.string.nav_add_short),
     barVisible: Boolean = true,
     chatOpen: Boolean = false,
     captureOpen: Boolean = false,
@@ -343,9 +334,7 @@ fun V2NavigationShell(
             val pane: @Composable (tabs: (@Composable () -> Unit)?) -> Unit = { tabs ->
                 V2ShellPane(
                     bottomChromeOverride = bottomChromeOverride,
-                    pillLabel = askPillLabel,
-                    pillShortLabel = askPillShortLabel,
-                    onPillClick = onAskPillClick ?: onOpenChat,
+                    onPillClick = onOpenChat,
                     onOpenChatVoice = onOpenChatVoice,
                     onOpenChatCloud = onOpenChatCloud,
                     onStartVoiceCall = onStartVoiceCall,
@@ -452,8 +441,6 @@ private fun V2ShellTabs(selectedTab: String, onNavigate: (String) -> Boolean) {
 @Composable
 private fun V2ShellPane(
     bottomChromeOverride: BottomChromeOverrideState,
-    pillLabel: String,
-    pillShortLabel: String,
     onPillClick: () -> Unit,
     onOpenChatVoice: (() -> Unit)?,
     onOpenChatCloud: () -> Unit,
@@ -465,6 +452,8 @@ private fun V2ShellPane(
     overlayContent: (@Composable () -> Unit)?,
     content: @Composable (DrawerState?) -> Unit,
 ) {
+    // The pill is the chat on every tab; adding a task is the screen's own row above it.
+    val pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
     // Reused from the chat dock's own mic — one action, one name.
     val micDescription = stringResource(Res.string.chat_dock_mic_description)
     val cloudDescription = stringResource(Res.string.nav_ask_pill_cloud_description)
@@ -621,11 +610,8 @@ private fun V2ShellPane(
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         val pillWidth = minOf(maxWidth - AppDimens.SpacingMd * 2, AskPillMaxWidth)
-                        val controls = 1 + listOfNotNull(onOpenChatVoice, onStartVoiceCall).size
-                        val label = fittingLabel(pillLabel, pillShortLabel, pillWidth - PillTextInsets - AskPillDefaults.TouchTarget * controls)
                         AskGistiBar(
-                            placeholder = label,
-                            labelContentDescription = pillLabel.takeIf { it != label },
+                            placeholder = pillLabel,
                             onClick = onPillClick,
                             onMicClick = onOpenChatVoice,
                             micContentDescription = micDescription,
@@ -635,7 +621,7 @@ private fun V2ShellPane(
                             callContentDescription = callDescription,
                             style = AskGistiBarStyle.ChromePill,
                             modifier = Modifier
-                                .padding(top = AppDimens.SpacingMd, bottom = if (tabs != null) AppDimens.SpacingXs else PillGapBelow)
+                                .padding(top = extension?.gapBelow ?: AppDimens.SpacingMd, bottom = if (tabs != null) AppDimens.SpacingXs else PillGapBelow)
                                 .width(pillWidth)
                                 // Outermost semantics: while the dock owns the screen the pill and its
                                 // mic leave the a11y tree; otherwise the pill group is read FIRST.
@@ -673,26 +659,11 @@ private fun V2ShellPane(
     }
 }
 
-/** [label], or [short] where the full one does not fit [width] in one line. An ellipsis would hide "add a task". */
-@Composable
-private fun fittingLabel(label: String, short: String, width: Dp): String {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.bodyLarge
-    val density = LocalDensity.current
-    return remember(label, short, width, style, density, measurer) {
-        val fits = measurer.measure(label, style, maxLines = 1, softWrap = false).size.width <= with(density) { width.roundToPx() }
-        if (fits) label else short
-    }
-}
-
 /** The pill never spans a tablet: a line of text with its controls a screen away from it is hard to aim at. */
 private val AskPillMaxWidth: Dp = 640.dp
 
 /** Below the pill where no tabs follow it. */
 private val PillGapBelow: Dp = 12.dp
-
-/** The pill's paddings around its label: 8 + 8 at the ends, 8 + 4 beside the text. See `AskGistiBar`. */
-private val PillTextInsets: Dp = 28.dp
 
 /** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellPane]; 0 at rest. */
 private fun Modifier.plate(color: Color, top: () -> Float): Modifier = this

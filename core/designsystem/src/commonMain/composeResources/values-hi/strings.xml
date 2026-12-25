@@ -2609,7 +2609,6 @@
     <string name="analyze_voice_done">हो गया</string>
 
     <!-- refresh2: capture -->
-    <string name="nav_add_short">नया टास्क</string>
     <string name="capture_ask_gisti">Gisti से पूछें</string>
     <string name="capture_ask_gisti_a11y">इसके बारे में Gisti से पूछें</string>
     <string name="capture_project_a11y">प्रोजेक्ट: %1$s. बदलें</string>

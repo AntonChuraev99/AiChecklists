@@ -177,6 +177,10 @@ internal fun CalendarWeekPage(
     }
 }
 
+/** The selected day draws its own add button. Nothing can be planned for a day that has passed. */
+internal fun CalendarDays.hasOwnAdd(day: LocalDate, today: LocalDate): Boolean =
+    day >= today && byDay[day].isNullOrEmpty()
+
 // ── Week ─────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -342,8 +346,7 @@ private fun DayList(
         }
         if (entries.isEmpty()) {
             item(key = "empty") {
-                // Nothing can be planned for a day that has passed.
-                EmptyDay(onAddForDay.takeIf { selected >= today })
+                EmptyDay(onAddForDay.takeIf { days.hasOwnAdd(selected, today) })
             }
         }
         entryRows(entries, entryActions, withDate = false)

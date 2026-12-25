@@ -103,6 +103,11 @@ fun CalendarRoute(
      * passes nothing, exactly as it does for [captureEnabled].
      */
     creditsSource: String? = null,
+    /**
+     * The plate's "+ Add task" (v2 shell). The host raises the dock AND reports the tap
+     * (`source = "pinned_bar"`), so nothing is emitted here. Null = no such button.
+     */
+    onPinnedAddClick: (() -> Unit)? = null,
     /** Hands the dock's text to the AI chat; null hides "Ask Gisti" (the classic layout). */
     onAskGisti: ((AskGistiRequest) -> Unit)? = null,
     todayViewModel: TodayViewModel = koinViewModel(),
@@ -190,6 +195,7 @@ fun CalendarRoute(
         },
         onTodayRetry = { todayViewModel.sendIntent(TodayIntent.OnRefresh) },
         creditsSource = creditsSource,
+        onPinnedAddClick = onPinnedAddClick,
         onCalendarIntent = calendarViewModel::sendIntent,
         myDay = myDay,
         onMyDayIntent = todayViewModel::sendIntent,

@@ -43,9 +43,10 @@ sealed interface BottomChrome {
      * The plate stays and grows upwards: the screen's [content] sits inside it, above the Ask pill.
      *
      * Equality is the lambda's identity, as in [Replace]. The shell paints the chrome under [content] and
-     * measures it with the plate. It leaves [content]'s bottom gap to the pill's own top padding.
+     * measures it with the plate. The space under [content] is the pill's own top padding: [content]
+     * adds none, and [gapBelow] replaces the default 12dp where the row needs to sit closer.
      */
-    data class Extend(val content: @Composable () -> Unit) : BottomChrome
+    data class Extend(val content: @Composable () -> Unit, val gapBelow: Dp? = null) : BottomChrome
 }
 
 /**

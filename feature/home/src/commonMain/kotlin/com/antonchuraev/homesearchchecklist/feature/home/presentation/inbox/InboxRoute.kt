@@ -66,7 +66,7 @@ data class AskGistiRequest(
  *   up; a flag private to this screen would leave that chrome floating over the dock it raised.
  * @param onCreateDockDismiss fired when the user dismisses the dock (BACK, scrim tap). The host
  *   clears [createDockOpen]; this screen never hides the dock on its own.
- * @param onAddTaskRowClick the first row of an empty page was tapped — the host
+ * @param onAddTaskRowClick the plate's "+ Add task" or the first row of an empty page was tapped — the host
  *   must RAISE [createDockOpen] (and close any other bottom dock first, since two of them cannot
  *   share the bottom edge). Deliberately without a default, matching [createDockOpen] above: a host
  *   that forgets it renders a row that looks tappable and does nothing, which is exactly the dead

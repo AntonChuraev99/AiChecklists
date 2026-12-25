@@ -2776,7 +2776,6 @@
     <string name="analyze_voice_done">Done</string>
 
     <!-- refresh2: capture -->
-    <string name="nav_add_short">New task</string>
     <string name="capture_ask_gisti">Ask Gisti</string>
     <string name="capture_ask_gisti_a11y">Ask Gisti about this text</string>
     <string name="capture_project_a11y">Project: %1$s. Change</string>

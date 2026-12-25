@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeV
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PinnedAddTaskChrome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
@@ -1132,10 +1134,32 @@ private fun InboxContent(
             }
         }
 
+        // Hidden page (the desk is shown): no request, so the desk's own plate row stands.
+        if (pages.isNotEmpty()) {
+            WhilePageShown {
+                InboxPinnedAddTask(pagerState, pages, onClick = { latestOnIntent(InboxIntent.OnAddTaskRowClick) })
+            }
+        }
+
         // The capture DOCK is not here — it is an overlay drawn over this whole page (see
-        // InboxScreen), raised from the shell's plate. No imePadding() belongs anywhere in
+        // InboxScreen), raised from the plate's "+ Add task". No imePadding() belongs anywhere in
         // this content: the dock's overlay owns the keyboard inset.
     }
+}
+
+/** A page with nothing on it starts with its own add row ([InboxPageList]); the plate offers none. */
+private val InboxPage.showsEmptyStart: Boolean get() = tasks.isEmpty()
+
+/**
+ * The plate's "+ Add task" for the settled page. Its own scope: a page change recomposes this only.
+ */
+@Composable
+private fun InboxPinnedAddTask(pagerState: PagerState, pages: List<InboxPage>, onClick: () -> Unit) {
+    val latestPages by rememberUpdatedState(pages)
+    val visible by remember(pagerState) {
+        derivedStateOf { latestPages.getOrNull(pagerState.settledPage)?.showsEmptyStart == false }
+    }
+    PinnedAddTaskChrome(visible = visible, onClick = onClick)
 }
 
 /**
@@ -1204,8 +1228,8 @@ private fun InboxPageList(
     // carries exactly one inset and the empty state carries only its own.
     val rowInset = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizontal)
 
-    // The empty page's own first row; the plate's control is the add action everywhere else.
-    val emptyStateHostsAddTask = showAiSourceRow && page.tasks.isEmpty()
+    // The empty page's own first row; the plate's "+ Add task" is the add action everywhere else.
+    val emptyStateHostsAddTask = showAiSourceRow && page.showsEmptyStart
 
     // Hoisted out of the LazyColumn purely so the regroup below can ask whether the user's finger
     // is currently on the list. Same scope the implicit one lived in, so scroll position survives
@@ -1320,7 +1344,7 @@ private fun InboxPageList(
             //
             // While the capture dock is up it carries both the input and the sources, so the page
             // stands down to one quiet line: a blank page under the scrim would read as a failed load.
-            if (page.tasks.isEmpty()) {
+            if (page.showsEmptyStart) {
                 item(key = "empty_state", contentType = "empty_state") {
                     val onAddTask: (() -> Unit)? =
                         if (emptyStateHostsAddTask) ({ onIntent(InboxIntent.OnAddTaskRowClick) }) else null

@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.navigation
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.empty_first_row
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
+import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -134,11 +134,11 @@ class InboxEmptyStartReportTest {
 
     // ── Sparse (1–2 tasks): tiles under the tasks ─────────────────────
     @Test fun sparse1_411x914_light() =
-        shoot("sparse1_411x914_light", w = 411, h = 914, tasks = listOf("Buy bread"), expectedAddTask = 0)
+        shoot("sparse1_411x914_light", w = 411, h = 914, tasks = listOf("Buy bread"))
     @Test fun sparse2_411x914_dark() =
-        shoot("sparse2_411x914_dark", w = 411, h = 914, dark = true, tasks = listOf("Buy bread", "Call the vet"), expectedAddTask = 0)
+        shoot("sparse2_411x914_dark", w = 411, h = 914, dark = true, tasks = listOf("Buy bread", "Call the vet"))
     @Test fun sparse1_320x568_fs13_ru() =
-        shoot("sparse1_320x568_fs13_ru", w = 320, h = 568, fontScale = 1.3f, locale = RU, tasks = listOf("Купить хлеб"), expectedAddTask = 0)
+        shoot("sparse1_320x568_fs13_ru", w = 320, h = 568, fontScale = 1.3f, locale = RU, tasks = listOf("Купить хлеб"))
 
     // ── Each rung of the tile ladder, isolated ───────────────────────────────
     @Test fun tiles_rungs_en() = shootRungs("tiles_rungs_en", Locale.ENGLISH, 1f)
@@ -163,11 +163,11 @@ class InboxEmptyStartReportTest {
         var addTaskLabel = ""
         var pillLabel = ""
         composeTestRule.setContent {
-            // An empty page adds through its first row, a page with tasks through the plate's pill.
+            // An empty page adds through its first row, a page with tasks through the plate's button.
             addTaskLabel = stringResource(
                 if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
             )
-            pillLabel = stringResource(Res.string.nav_ask_pill_label).take(PILL_PREFIX)
+            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder).take(PILL_PREFIX)
             Themed(dark, fontScale) {
                 V2NavigationShell(
                     selectedTab = V2Destination.Inbox,
