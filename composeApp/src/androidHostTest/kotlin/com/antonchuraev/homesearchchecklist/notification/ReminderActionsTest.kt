@@ -248,7 +248,7 @@ class ReminderActionsTest {
     fun aListWithEverythingDone_hasNothingToMove() {
         put(task.withChecked(true, 1L))
         show(ReminderTarget(1L))
-        assertEquals("Home" to "All items completed!", said())
+        assertEquals("Home" to "All items done", said())
         assertEquals(emptyList(), buttons())
     }
 

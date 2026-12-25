@@ -53,12 +53,12 @@ class SharingExportFlowTest : BaseUiTest() {
 
         // Share screen should be displayed (use unique title to avoid multi-node match)
         composeTestRule
-            .onNodeWithText("Share Checklist")
+            .onNodeWithText("Share checklist")
             .assertIsDisplayed()
 
         // Format options should be visible
         composeTestRule
-            .onNodeWithText("Plain Text")
+            .onNodeWithText("Plain text")
             .assertIsDisplayed()
 
         composeTestRule
@@ -80,7 +80,7 @@ class SharingExportFlowTest : BaseUiTest() {
 
         // Select "Plain Text" format
         composeTestRule
-            .onNodeWithText("Plain Text")
+            .onNodeWithText("Plain text")
             .performClick()
         waitForIdle()
 

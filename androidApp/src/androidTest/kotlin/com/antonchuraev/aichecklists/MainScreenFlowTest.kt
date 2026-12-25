@@ -29,7 +29,7 @@ class MainScreenFlowTest : BaseUiTest() {
 
         // And: Create Checklist button is displayed
         composeTestRule
-            .onNodeWithText("Create Checklist")
+            .onNodeWithText("Create checklist")
             .assertIsDisplayed()
     }
 

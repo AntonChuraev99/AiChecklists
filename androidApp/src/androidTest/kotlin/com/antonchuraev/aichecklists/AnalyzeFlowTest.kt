@@ -67,7 +67,7 @@ class AnalyzeFlowTest : BaseUiTest() {
 
         // Analyze button should appear (disabled with 0 credits)
         composeTestRule
-            .onNodeWithText("Analyze")
+            .onNodeWithText("Make a list")
             .assertIsDisplayed()
     }
 
@@ -88,7 +88,7 @@ class AnalyzeFlowTest : BaseUiTest() {
 
         // Analyze button should appear
         composeTestRule
-            .onNodeWithText("Analyze")
+            .onNodeWithText("Make a list")
             .assertIsDisplayed()
     }
 
@@ -171,7 +171,7 @@ class AnalyzeFlowTest : BaseUiTest() {
 
         // Analyze button should be visible after selection
         composeTestRule
-            .onNodeWithText("Analyze")
+            .onNodeWithText("Make a list")
             .assertIsDisplayed()
     }
 }

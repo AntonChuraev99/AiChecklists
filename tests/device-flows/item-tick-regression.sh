@@ -88,7 +88,7 @@ tap 'text=/^Add task$/'
 expect_text "Or create a checklist from:"
 for t in "$TASK_A" "$TASK_B" "$TASK_C"; do
   type_into 'class=android.widget.EditText' "$t"
-  tap 'desc=/^Add item$/'
+  tap 'desc=/^Add$/'
 done
 expect_text "3 tasks"
 key back
@@ -181,7 +181,7 @@ step "Cleanup: delete the three tasks via the sheet"
 expect_text "2 tasks"
 for n in 3 2 1; do
   tap_first "$ROW_BODY"
-  tap 'text=/^Delete item$/'
+  tap 'text=/^Delete task$/'
   expect_gone '"content-desc":"Close sheet"'
 done
 expect_text "0 tasks"

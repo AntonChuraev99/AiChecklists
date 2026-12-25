@@ -155,14 +155,14 @@ class HomeHeaderTest {
         show()
         rule.onNodeWithTag("desk_view_toggle_list").assertIsSelected()
         rule.onAllNodesWithTag("desk_more_options").assertCountEquals(0) // the list's ⋮ must not carry it
-        rule.onAllNodesWithContentDescription("80 кредитов").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Кредитов: 80").assertCountEquals(0)
 
         rule.onNodeWithTag("desk_view_toggle_home").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("desk_view_toggle_home").assertIsSelected()
         rule.onNodeWithTag("desk_view_toggle_list").assertIsNotSelected()
         rule.onAllNodesWithTag("desk_more_options").assertCountEquals(1)
-        rule.onAllNodesWithContentDescription("80 кредитов").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Кредитов: 80").assertCountEquals(0)
     }
 
     @Test

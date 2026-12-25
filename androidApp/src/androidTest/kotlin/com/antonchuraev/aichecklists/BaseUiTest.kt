@@ -81,7 +81,7 @@ abstract class BaseUiTest {
      */
     protected fun waitForSplashToComplete(timeoutMillis: Long = 20000) {
         waitUntil(timeoutMillis) {
-            composeTestRule.onAllNodesWithText("Getting things ready...")
+            composeTestRule.onAllNodesWithText("Getting ready...")
                 .fetchSemanticsNodes().isEmpty()
         }
         waitForIdle()
@@ -152,14 +152,14 @@ abstract class BaseUiTest {
         try {
             composeTestRule.onNodeWithText("Skip").performClick()
             waitUntil(10000) {
-                composeTestRule.onAllNodesWithText("Create Checklist")
+                composeTestRule.onAllNodesWithText("Create checklist")
                     .fetchSemanticsNodes().isNotEmpty()
             }
             waitForIdle()
         } catch (e: AssertionError) {
             // Onboarding might already be completed
             waitUntil(10000) {
-                composeTestRule.onAllNodesWithText("Create Checklist")
+                composeTestRule.onAllNodesWithText("Create checklist")
                     .fetchSemanticsNodes().isNotEmpty()
             }
         }
@@ -172,8 +172,8 @@ abstract class BaseUiTest {
      * After this call, "e.g., Project Tasks" placeholder is visible.
      */
     protected fun navigateToCreateForm() {
-        waitForButton("Create Checklist")
-        composeTestRule.onNodeWithText("Create Checklist").performClick()
+        waitForButton("Create checklist")
+        composeTestRule.onNodeWithText("Create checklist").performClick()
         waitForIdle()
         waitForButton("Create Manually")
         composeTestRule.onNodeWithText("Create Manually").performClick()
@@ -186,8 +186,8 @@ abstract class BaseUiTest {
      * Flow: Main → Templates screen → "Create with AI" → Analyze screen
      */
     protected fun navigateToAnalyze() {
-        waitForButton("Create Checklist")
-        composeTestRule.onNodeWithText("Create Checklist").performClick()
+        waitForButton("Create checklist")
+        composeTestRule.onNodeWithText("Create checklist").performClick()
         waitForIdle()
         waitForButton("Create with AI")
         composeTestRule.onNodeWithText("Create with AI").performClick()
@@ -202,10 +202,10 @@ abstract class BaseUiTest {
      */
     protected fun addItemToChecklist(text: String) {
         composeTestRule
-            .onNode(hasText("Add new item..."))
+            .onNode(hasText("Add a task..."))
             .performTextInput(text)
         composeTestRule
-            .onNode(hasContentDescription("Add item"))
+            .onNode(hasContentDescription("Add"))
             .performClick()
         waitForIdle()
     }
@@ -219,7 +219,7 @@ abstract class BaseUiTest {
         navigateToCreateForm()
 
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .performTextInput(name)
 
         for (item in items) {
@@ -247,10 +247,10 @@ abstract class BaseUiTest {
      */
     protected fun assertOnMainScreen() {
         waitUntil(5000) {
-            composeTestRule.onAllNodesWithText("Create Checklist")
+            composeTestRule.onAllNodesWithText("Create checklist")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText("Create Checklist").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Create checklist").assertIsDisplayed()
     }
 
     /**

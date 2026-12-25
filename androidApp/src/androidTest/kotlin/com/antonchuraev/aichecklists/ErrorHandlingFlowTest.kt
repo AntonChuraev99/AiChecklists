@@ -32,7 +32,7 @@ class ErrorHandlingFlowTest : BaseUiTest() {
         // Should remain on create screen (not navigate away)
         // The placeholder should still be visible
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .assertExists()
     }
 
@@ -45,7 +45,7 @@ class ErrorHandlingFlowTest : BaseUiTest() {
 
         // Enter checklist name
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .performTextInput("Validation Test")
 
         // The "Add new item..." input field is inline

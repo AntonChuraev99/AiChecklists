@@ -94,7 +94,7 @@ step "Add a task with a reminder in 1 hour"
 tap 'text=/^Add task$/'
 expect_text "Or create a checklist from:"
 type_into 'class=android.widget.EditText' "$TASK"
-tap 'desc=/^Add item$/'
+tap 'desc=/^Add$/'
 expect_text "1 task"
 key back
 _layout | grep -q '"text":"Or create a checklist from:"' && key back
@@ -110,7 +110,7 @@ expect_gone '"content-desc":"Close sheet"'
 
 step "Toggle -> Home desk; the sole today task is a Today row, not Next reminder"
 show_home
-expect '"text":"1 thing left today"'
+expect '"text":"1 task left today"'
 expect_text "0 of 1 done"
 expect '"resource-id":"desk_today_row_[^"]+_check"'
 ROW_ID="$(_layout | grep -oE '"resource-id":"desk_today_row_[^"]+_check"' | sed -E 's/.*:"(.*)"$/\1/' | sort -u)"
@@ -222,7 +222,7 @@ leave_edit
 step "Restore: delete the task, view back to List"
 show_list
 tap_first "$ROW_BODY"
-tap 'text=/^Delete item$/'
+tap 'text=/^Delete task$/'
 expect_gone '"content-desc":"Close sheet"'
 expect_text "0 tasks"
 

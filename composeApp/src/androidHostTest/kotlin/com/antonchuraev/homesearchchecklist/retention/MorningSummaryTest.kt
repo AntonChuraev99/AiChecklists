@@ -174,25 +174,25 @@ class MorningSummaryTest {
         }
         assertEquals(
             listOf(
-                "1 thing stayed from yesterday. Move it to today?",
-                "2 things stayed from yesterday. Move them to today?",
-                "5 things stayed from yesterday. Move them to today?",
+                "1 task left from yesterday. Move it to today?",
+                "2 tasks left from yesterday. Move them to today?",
+                "5 tasks left from yesterday. Move them to today?",
             ),
             stayed(AppLanguage.English),
         )
         assertEquals(
             listOf(
-                "1 дело осталось со вчера. Перенести на сегодня?",
-                "2 дела остались со вчера. Перенести на сегодня?",
-                "5 дел остались со вчера. Перенести на сегодня?",
+                "1 задача осталась со вчера. Перенести на сегодня?",
+                "2 задачи остались со вчера. Перенести на сегодня?",
+                "5 задач осталось со вчера. Перенести на сегодня?",
             ),
             stayed(AppLanguage.Russian),
         )
         assertEquals(
             listOf(
-                "कल का 1 काम बाकी है। इसे आज पर ले जाएँ?",
-                "कल के 2 काम बाकी हैं। इन्हें आज पर ले जाएँ?",
-                "कल के 5 काम बाकी हैं। इन्हें आज पर ले जाएँ?",
+                "कल का 1 टास्क बाकी है। इसे आज पर ले जाएँ?",
+                "कल के 2 टास्क बाकी हैं। इन्हें आज पर ले जाएँ?",
+                "कल के 5 टास्क बाकी हैं। इन्हें आज पर ले जाएँ?",
             ),
             stayed(AppLanguage.Hindi),
         )
@@ -207,14 +207,14 @@ class MorningSummaryTest {
         assertEquals("Dentist в 10:00, потом Present", title(AppLanguage.Russian, 3))
         assertEquals("Dentist 10:00 पर, फिर Present", title(AppLanguage.Hindi, 3))
         assertEquals("Present at 17:00", title(AppLanguage.English, 1))
-        assertEquals("3 things today", morningSummaryText(context.inLanguage(AppLanguage.English), tasks, 0)!!.body)
+        assertEquals("3 tasks today", morningSummaryText(context.inLanguage(AppLanguage.English), tasks, 0)!!.body)
     }
 
     @Test
     fun text_onlyStayed_orNothing() {
         val english = context.inLanguage(AppLanguage.English)
         assertEquals(
-            MorningSummaryText("2 things stayed from yesterday", "Move them to today?", stayed = 2),
+            MorningSummaryText("2 tasks left from yesterday", "Move them to today?", stayed = 2),
             morningSummaryText(english, emptyList(), 2),
         )
         assertNull(morningSummaryText(english, emptyList(), 0))
@@ -283,7 +283,7 @@ class MorningSummaryTest {
         summary.onMoveAll(batch)
 
         assertEquals(moved, alarms)
-        assertEquals("Moved to today" to "2 things are in today's list", shown().title() to shown().text())
+        assertEquals("Moved to today" to "2 tasks are in today's list", shown().title() to shown().text())
         assertEquals(listOf("Undo", "Open today"), shown().actions.map { it.title.toString() })
         assertEquals(emptyList(), inSession.toList(), "no Activity here: an in-session event starts a phantom session")
         assertEquals(listOf(2, 0), background.filter { it.first == "push_action_tapped" }.map { it.second["item_count"] })
@@ -302,7 +302,7 @@ class MorningSummaryTest {
         assertEquals(emptyMap(), alarms)
         summary.onUndo(batch)
 
-        assertEquals("2 things stayed from yesterday", shown().title())
+        assertEquals("2 tasks left from yesterday", shown().title())
         assertEquals("Move all 2", shown().actions.first().title.toString())
         assertEquals(emptyList(), errors.toList())
     }
@@ -357,7 +357,7 @@ class MorningSummaryTest {
         putOneAheadAndTwoStayed()
         freeLimit(2)
         summary.onAlarm()
-        assertEquals("2 things stayed from yesterday", shown().text())
+        assertEquals("2 tasks left from yesterday", shown().text())
         assertEquals(listOf("Open today"), shown().actions.map { it.title.toString() })
     }
 

@@ -47,7 +47,7 @@ import org.junit.Test
  */
 class FolderFlowTest : BaseUiTest() {
 
-    private val folderDefaultName = "New Folder"
+    private val folderDefaultName = "New folder"
 
     // ===== Flow helpers =====
 
@@ -167,7 +167,7 @@ class FolderFlowTest : BaseUiTest() {
         openOverflowSheet()
 
         // Initially folders are off → no "New Folder" action in the sheet.
-        composeTestRule.onAllNodesWithText("New Folder").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("New folder").assertCountEquals(0)
 
         // Enable folders via the toggle row.
         composeTestRule.onNodeWithText("Folders").performClick()
@@ -175,10 +175,10 @@ class FolderFlowTest : BaseUiTest() {
 
         // Now the "New Folder" action is present in the still-open sheet.
         waitUntil(3000) {
-            composeTestRule.onAllNodesWithText("New Folder")
+            composeTestRule.onAllNodesWithText("New folder")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText("New Folder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New folder").assertIsDisplayed()
     }
 
     @Test

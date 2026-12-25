@@ -133,7 +133,7 @@ class HomeHintRowTest {
         rule.setContent { scene.OverPlate() }
         rule.waitForIdle()
         rule.onNodeWithTag(HOME_HINT_TAG).assertExists()
-        rule.onNodeWithText("Put Today on your home screen?").assertExists()
+        rule.onNodeWithText("Put Today on your phone screen?").assertExists()
         shoot("pin_offer")
     }
 

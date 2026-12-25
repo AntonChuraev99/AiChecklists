@@ -118,7 +118,7 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
             )
         }),
         Folder("Delete folder", { FolderActionsSheet("Quarterly planning", true, {}, {}, {}, {}) }),
-        Notifications("Not Now", { NotificationPermissionSheet({}, {}, {}) }),
+        Notifications("Not now", { NotificationPermissionSheet({}, {}, {}) }),
         MoveToDay("Sunday", { MoveToDayBottomSheet(currentWeekday = 2, todayWeekday = 3, onDaySelected = {}, onDismiss = {}) }),
         MoveToFolder("Folder 14", {
             MoveToFolderSheet(List(15) { MoveTargetUiModel("$it", "Folder $it", depth = it % 3, enabled = true, isCurrentParent = false) }, {}, {})
@@ -126,8 +126,8 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
         Fill("Photo, PDF, link or text → AI fills it", { FillOptionsSheet({}, {}, {}) }),
         CapturePicker("Project 14", { CaptureProjectPicker(List(15) { CaptureTarget(it + 1L, "Project $it") }, {}, {}) }),
         CarryOver("Hide until tomorrow", { CarryOverSheet(CarryOverUi(List(8) { CarryOverTask("$it", "Task $it", "Home") }, chosen = setOf("1")), {}, {}, {}, {}) }),
-        ReminderOnce("Remove Reminder", { ReminderSheet(ReminderSheetState(currentReminder = 1_800_000_000_000L, showFullScreenOption = true), callbacks) }),
-        ReminderLocked("Remove Repeat Schedule", {
+        ReminderOnce("Remove reminder", { ReminderSheet(ReminderSheetState(currentReminder = 1_800_000_000_000L, showFullScreenOption = true), callbacks) }),
+        ReminderLocked("Remove repeat", {
             ReminderSheet(ReminderSheetState(lockedAtLimit = 5, currentRepeatRule = ReminderRepeatRule(type = RepeatType.DAILY)), callbacks)
         }),
     }

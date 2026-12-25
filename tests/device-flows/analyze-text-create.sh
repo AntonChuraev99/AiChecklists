@@ -25,15 +25,15 @@ expect_text "Your text"
 step "Type the text"
 type_into 'class=android.widget.EditText' "$TEXT"
 expect '"text":"Plan for Saturday: buy flowers'
-expect '"text":"This action costs [0-9]+ credits"'
+expect '"text":"Costs [0-9]+ credits"'
 
 step "Tap Analyze"
-tap 'text=/^Analyze$/'
+tap 'text=/^Make a list$/'
 
 step "Loader disappears and the new checklist detail opens"
-expect_gone '"text":"Analyzing your content"' 90
+expect_gone '"text":"Reading what you added"' 90
 dismiss_sheets
 expect '"text":"[0-9]+ left · 0 of [0-9]+ done"' 15
-expect_desc "Set Reminder"
+expect_desc "Set reminder"
 
 echo "PASS $FLOW" >&2

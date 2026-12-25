@@ -73,7 +73,7 @@ class DeskExportSheetTest {
         }
         composeRule.waitForIdle()
 
-        val add = composeRule.onNode(hasText("Add to home screen") and hasClickAction())
+        val add = composeRule.onNode(hasText("Add to phone screen") and hasClickAction())
         add.performScrollTo().assertIsDisplayed()
         val sizes = SizeNames.filter { name -> composeRule.onAllNodes(hasText(name) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("sizes offered in the sheet", emptyList<String>(), sizes)

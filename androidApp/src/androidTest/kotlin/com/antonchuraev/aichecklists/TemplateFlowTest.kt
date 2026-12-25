@@ -23,8 +23,8 @@ class TemplateFlowTest : BaseUiTest() {
 
     private fun navigateToTemplates() {
         skipOnboardingAndGoToMain()
-        waitForButton("Create Checklist")
-        composeTestRule.onNodeWithText("Create Checklist").performClick()
+        waitForButton("Create checklist")
+        composeTestRule.onNodeWithText("Create checklist").performClick()
         waitForIdle()
         // Now on Templates screen with title "New Checklist"
         waitForButton("Create Manually")
@@ -58,7 +58,7 @@ class TemplateFlowTest : BaseUiTest() {
         // Then: Should navigate to CreateChecklist form
         // Verify by checking for the name input placeholder
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .assertExists()
     }
 
@@ -84,7 +84,7 @@ class TemplateFlowTest : BaseUiTest() {
 
         // Verify Templates screen title
         composeTestRule
-            .onNodeWithText("New Checklist")
+            .onNodeWithText("New checklist")
             .assertIsDisplayed()
 
         // Verify "Choose a template" heading
