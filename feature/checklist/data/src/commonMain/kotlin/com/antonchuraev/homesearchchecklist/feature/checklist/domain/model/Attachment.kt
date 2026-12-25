@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  * [path] is the LOCAL, platform-specific cache of the bytes:
  *   Android  — absolute path inside filesDir/attachments/<fillId>/<itemId>/
  *   iOS      — file:// URI
- *   wasmJs   — opfs://attachments/<fillId>/<itemId>/<attachmentId>.<ext>
+ *   web      — opfs://attachments/<fillId>/<itemId>/<attachmentId>.<ext>
  *
  * [storagePath] is the platform-INDEPENDENT cloud anchor (Firebase Storage object key,
  * e.g. users/<uid>/attachments/<fillId>/<itemId>/<attachmentId>.<ext>). It travels with the

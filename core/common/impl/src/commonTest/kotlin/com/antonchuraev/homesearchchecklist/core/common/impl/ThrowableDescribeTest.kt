@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 /**
  * Guards the web log sink's ability to describe a failure.
  *
- * The regression these lock down shipped to prod: the wasmJs logger printed `throwable.message`
+ * The regression these lock down shipped to prod: the logger of the former Compose/wasm web app printed `throwable.message`
  * alone, so a Kotlin/Wasm NPE (whose message is `null`) reached the console as
  * `calendar_range_fetch_failed | null` — no type, no stack, no cause.
  */

@@ -11,7 +11,7 @@ import kotlin.test.assertNull
  * Off-device checks of the Android desk-document mapping (`DeskSyncData.toMap()` ↔
  * `Map.toDeskSyncData()`), one test per key per direction plus a round-trip.
  *
- * Same trap as [AndroidFirestoreSyncDataSourceMappingTest]: the wasmJs side serializes
+ * Same trap as [AndroidFirestoreSyncDataSourceMappingTest]: the former Compose/wasm web app serialized
  * `DeskSyncData.serializer()`, Android maps by hand, and a key forgotten in one direction compiles
  * and silently drops the field on Android only.
  */

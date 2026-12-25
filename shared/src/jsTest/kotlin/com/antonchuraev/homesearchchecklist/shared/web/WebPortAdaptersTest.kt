@@ -172,7 +172,7 @@ class WebPortAdaptersTest {
         assertEquals("\"x\"", json["s"].toString())
     }
 
-    // ── localStorage DataStore: same keys as the wasm app ───────────────────────────────────
+    // ── localStorage DataStore: same keys as the former Compose/wasm web app ───────────────────────────────────
 
     @Test
     fun datastoreWritesTheWasmCompatibleLocalStorageEntry() = runTest {

@@ -29,11 +29,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     // Kotlin/JS (IR) — consumed only by :shared, the React web app's data library.
     js {
         browser()
@@ -49,7 +44,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
 
-            // Room 3.0 runtime — supports all KMP targets (Android, iOS, wasmJs, js)
+            // Room 3.0 runtime — supports all KMP targets (Android, iOS, js)
             implementation(libs.room3.runtime)
         }
         commonTest.dependencies {
@@ -78,43 +73,15 @@ kotlin {
         iosSimulatorArm64Main {
             dependsOn(iosMain)
         }
-        wasmJsMain.dependencies {
-            // WebWorkerSQLiteDriver for OPFS persistence on web
-            implementation(libs.sqlite3.web)
-            implementation(npm("sqlite-wasm-worker", rootProject.layout.projectDirectory.dir("sqlite-wasm-worker").asFile))
-        }
     }
 }
 
 dependencies {
-    // KSP for Room 3.0 — every target, including wasmJs and js
+    // KSP for Room 3.0 — every target, including js
     add("kspAndroid", libs.room3.compiler)
     add("kspIosArm64", libs.room3.compiler)
     add("kspIosSimulatorArm64", libs.room3.compiler)
-    add("kspWasmJs", libs.room3.compiler)
     add("kspJs", libs.room3.compiler)
-}
-
-// Sync sqlite-wasm-worker sources into webpack node_modules.
-// npm() copies on initial install but never re-syncs — edits to worker.js
-// are silently ignored without this task.
-val syncSqliteWasmWorker = tasks.register<Copy>("syncSqliteWasmWorker") {
-    group = "build"
-    from(rootProject.layout.projectDirectory.dir("sqlite-wasm-worker")) {
-        include("worker.js", "package.json")
-    }
-    into(rootProject.layout.buildDirectory.dir("wasm/node_modules/sqlite-wasm-worker"))
-}
-
-rootProject.allprojects.forEach { project ->
-    project.tasks.matching { task ->
-        task.name.startsWith("wasmJsBrowser") || task.name == "wasmJsBrowserDevelopmentRun"
-    }.configureEach {
-        dependsOn(syncSqliteWasmWorker)
-    }
-}
-syncSqliteWasmWorker.configure {
-    mustRunAfter(rootProject.tasks.matching { it.name == "kotlinNpmInstall" })
 }
 
 room3 {

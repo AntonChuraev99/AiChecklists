@@ -6,7 +6,7 @@ import com.revenuecat.purchases.kmp.PurchasesConfiguration
 
 /**
  * RevenueCat SDK initializer. Available on mobile platforms only (Android + iOS).
- * Not available on wasmJs — use no-op patterns there.
+ * Mobile-only (android + iOS).
  */
 object RevenueCatInitializer {
 

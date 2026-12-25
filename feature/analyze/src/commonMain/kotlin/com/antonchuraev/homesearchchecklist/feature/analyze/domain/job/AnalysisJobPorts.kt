@@ -26,8 +26,8 @@ interface AnalysisJobStore {
 
 /**
  * Bytes of file material (photo / PDF / audio) for a job. Android: app-private `filesDir/analysis_jobs/`
- * (survives process death). wasmJs: in-memory map (a reload loses it — see
- * [AnalysisJobScheduler.resumePending]). Owners: `@android-platform-expert`, `@wasmjs-expert`.
+ * (survives process death). iOS: in-memory map (see [AnalysisJobScheduler.resumePending]).
+ * Owner: `@android-platform-expert`.
  */
 interface AnalysisPayloadStore {
     suspend fun put(jobId: String, bytes: ByteArray): Boolean
@@ -44,7 +44,7 @@ interface AnalysisPayloadStore {
  * - Android: unique expedited `CoroutineWorker` per job id (`enqueueUniqueWork(jobId, KEEP, …)`,
  *   `setExpedited(RUN_AS_NON_EXPEDITED_WORK_REQUEST)`, `NetworkType.CONNECTED`, bounded backoff,
  *   mandatory `getForegroundInfo()`), `Result.retry()` on [ProcessResult.RetryLater].
- * - wasmJs / iOS: launches [AnalysisJobProcessor.process] in an app-scoped `CoroutineScope`
+ * - iOS: launches [AnalysisJobProcessor.process] in an app-scoped `CoroutineScope`
  *   (Koin single, `SupervisorJob`) — NOT `viewModelScope`; [ProcessResult.RetryLater] becomes a
  *   final network failure (no OS scheduler to wait for connectivity).
  */
@@ -87,7 +87,7 @@ sealed interface ProcessResult {
  * System notification for a job that finished while the app was not in the foreground.
  * Android (`@android-platform-expert`): own channel (API-O guard), POST_NOTIFICATIONS-aware, tap
  * opens MainActivity with the job id (its own extra — NOT `ACTION_OPEN_CHECKLIST`, which would count
- * as `reminder_notification_tapped`). wasmJs / iOS: no-op (web delivery is in-app on return).
+ * as `reminder_notification_tapped`). iOS: no-op.
  */
 interface AnalysisReadyNotifier {
     fun notifyFinished(job: AnalysisJob)

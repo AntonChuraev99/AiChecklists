@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
  *
  * ⚠️ Platform note (empirically established, 2026-07-20): the JVM `BundledSQLiteDriver` used by this
  * host test coerces a NULL TEXT cell to `""` (`getText` never returns null), so a NULL `name`/`items`
- * column does NOT throw here — it only crashes on the wasmJs `sqlite-web` driver, which cannot run
+ * column does NOT throw here — it only crashed on the former wasm web app's `sqlite-web` driver, which cannot run
  * in a host unit test. The NULL-column recovery path is therefore covered as a direct unit test of
  * the mapper (see `ChecklistRowRecoveryTest` in commonTest), not through the driver here.
  *

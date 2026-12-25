@@ -211,7 +211,6 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
                 f("writeEmptyHint", 360, 800, false, "en", 1.0f),
                 f("writeAiError", 360, 800, false, "en", 1.0f),
                 f("writeAiError", 412, 915, true, "ru", 1.0f),
-                f("writeSignInError", 360, 800, true, "en", 1.0f),
                 f("writeChipCreating", 360, 800, false, "en", 1.0f, SPINNER_MS),
                 f("writeRecording", 360, 800, false, "en", 1.0f),
                 f("writeRecording", 320, 640, false, "ru", 1.0f),
@@ -219,8 +218,6 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
                 f("writeTranscribing", 360, 800, false, "en", 1.0f),
                 f("writeVoiceTooShort", 360, 800, false, "en", 1.0f),
                 f("writeTypedLongAiError", 360, 800, false, "ru", 1.3f),
-                f("writeNoVoice", 360, 800, false, "en", 1.0f),
-                f("writeNoVoice", 1280, 800, false, "en", 1.0f),
                 // Step 2 — Attach (§2.2, §3.3, §3.4)
                 f("attachDefault", 360, 800, false, "en", 1.0f, photo = true, scale = KEY_PHOTO_SCALE),
                 f("attachDefault", 412, 915, true, "ru", 1.0f, photo = true, scale = KEY_PHOTO_SCALE),
@@ -244,8 +241,6 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
                 f("talkRecording", 360, 800, false, "en", 1.0f),
                 f("talkTranscribing", 360, 800, false, "en", 1.0f),
                 f("talkLeaving", 360, 800, false, "en", 1.0f),
-                f("talkNoVoice", 360, 800, false, "en", 1.0f),
-                f("talkNoVoice", 1280, 800, false, "en", 1.0f),
                 // Overlays
                 f("sampleReading", 360, 800, false, "en", 1.0f, OVERLAY_MS, photo = true, scale = KEY_PHOTO_SCALE),
                 f("sampleReading", 412, 915, true, "ru", 1.0f, OVERLAY_MS),

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  *
  * ## Reads retry, writes do not
  *
- * On wasmJs the database is a SQLite Web Worker over OPFS that is **not ready when the app
+ * On the web the database is a SQLite Web Worker over OPFS that is **not ready when the app
  * starts** — the first query throws. [ChatViewModel]'s history seed already lives with this
  * (5 × 400 ms, log-only, never a snackbar the user cannot act on), and a read here is reached
  * on the same cold path, so it retries the same way. Android resolves the DB instantly and

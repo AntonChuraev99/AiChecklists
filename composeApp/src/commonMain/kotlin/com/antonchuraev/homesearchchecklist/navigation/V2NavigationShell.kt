@@ -178,7 +178,7 @@ object V2ShellMetrics {
      *
      * It sits ABOVE the tabs now, so "read it first" is also the geometric order; the explicit index
      * (on a traversal group holding the pill) only makes that deterministic instead of heuristic.
-     * Android-only semantics — a no-op on wasmJs and iOS.
+     * Android-only semantics — a no-op on iOS.
      */
     const val AskPillTraversalIndex: Float = -1f
 
@@ -408,7 +408,7 @@ fun V2NavigationShell(
  *  - the shoulder backdrop sits BEFORE the clip: the plate has nothing behind it (the content box
  *    ends at its top edge), so a clip without the backdrop cuts a hole straight through the
  *    composition — Robolectric's `#FAFAFA` window backdrop, `windowBackground` on a device, nothing
- *    at all on wasmJs. `background(…).clip(…)` and never the reverse;
+ *    at all on a Skiko canvas. `background(…).clip(…)` and never the reverse;
  *  - the fill is painted inside the clip so the 28dp `SheetTop` corners belong to the plate as a
  *    whole, not to the bar half of it.
  *

@@ -46,7 +46,6 @@ class TelegramScreenScreenshotTest(
     enum class Fixture(
         val state: TelegramScreenState,
         val dialog: Boolean = false,
-        val web: Boolean = false,
         val saveFailedSnackbar: Boolean = false,
     ) {
         Loading(TelegramScreenState.Loading),
@@ -81,10 +80,6 @@ class TelegramScreenScreenshotTest(
         RemDisconnecting(linked(ReminderChannel.Telegram, disconnecting = true)),
         RemDialogNote(linked(ReminderChannel.Both), dialog = true),
         RemDialogNoNote(linked(ReminderChannel.Push), dialog = true),
-        WebOff(linked(ReminderChannel.Push), web = true),
-        WebOn(linked(ReminderChannel.Both), web = true),
-        WebSaving(linked(ReminderChannel.Push, saving = ReminderChannel.Both), web = true),
-        WebDialogNote(linked(ReminderChannel.Telegram), dialog = true, web = true),
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
@@ -117,7 +112,6 @@ class TelegramScreenScreenshotTest(
                         onAction = {},
                         showDisconnectDialog = fixture.dialog,
                         onDisconnectDialogChange = {},
-                        isWeb = fixture.web,
                     )
                 }
             }
@@ -186,7 +180,7 @@ class TelegramScreenScreenshotTest(
             for (f in listOf(Fixture.Linked, Fixture.Pending, Fixture.ErrorAccount)) {
                 add(row("${f.name}_hi_320_fs1.5_dark", "hi-$NARROW_TALL", 1.5f, true, f))
             }
-            // 6. Wide (web Expanded): column capped at 600dp.
+            // 6. Wide (Expanded): column capped at 600dp.
             add(row("NotLinked_1024_light", WEB, 1.0f, false, Fixture.NotLinked))
             add(row("Linked_1024_light", WEB, 1.0f, false, Fixture.Linked))
 
@@ -199,14 +193,6 @@ class TelegramScreenScreenshotTest(
             // (2) Android HI dark 320 × 2.0: idle both + dialog with note.
             add(row("RemBoth_hi_320_fs2.0_dark", "hi-$REM_TALL", 2.0f, true, Fixture.RemBoth))
             add(row("RemDialogNote_hi_320_fs2.0_dark", "hi-$NARROW", 2.0f, true, Fixture.RemDialogNote))
-            // (3) Web RU light 320 × 2.0: off · saving · on (+ the web dialog note).
-            for (f in listOf(Fixture.WebOff, Fixture.WebSaving, Fixture.WebOn)) {
-                add(row("${f.name}_ru_320_fs2.0_light", "ru-$REM_TALL", 2.0f, false, f))
-            }
-            add(row("WebDialogNote_ru_320_fs2.0_light", "ru-$NARROW", 2.0f, false, Fixture.WebDialogNote))
-            // (4) Web EN dark 1024 (column capped at 600): off · on.
-            add(row("WebOff_1024_dark", WEB, 1.0f, true, Fixture.WebOff))
-            add(row("WebOn_1024_dark", WEB, 1.0f, true, Fixture.WebOn))
             // (5) Android EN light 411 × 1.0 baseline: every value, saving (same + different), dialogs.
             for (f in listOf(
                 Fixture.RemPush, Fixture.RemTelegram, Fixture.RemBoth, Fixture.RemSaving,

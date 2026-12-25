@@ -9,7 +9,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ReminderChannelSaveR
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramFailureReason
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramReminderLink
-import com.antonchuraev.homesearchchecklist.core.common.api.webReminderTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,15 +38,12 @@ private const val TAG = "ReminderDelivery"
  * - **Outlives the sheet:** [scope] is an application scope (pitfall 2), so closing the sheet or
  *   clearing the host ViewModel never cancels a save. A failure that lands with no sheet open has
  *   no UI — it is logged and reported, the server value wins on the next status refresh.
- *
- * @param web the web build (two radio rows, `webReminderTarget` mapping).
  */
 class ReminderDeliveryChannelController(
     private val link: TelegramReminderLink,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
     private val scope: CoroutineScope,
-    private val web: Boolean,
 ) {
     private data class Local(
         val saving: ReminderChannel? = null,
@@ -68,16 +64,16 @@ class ReminderDeliveryChannelController(
 
     /** What every sheet's [ReminderSheetState.delivery] shows. */
     val delivery: StateFlow<ReminderDeliveryRowUi?> = combine(knowledge, local) { k, l ->
-        reminderDeliveryRowUi(k, l.saving, l.failed, l.confirmedOverride, web)
+        reminderDeliveryRowUi(k, l.saving, l.failed, l.confirmedOverride)
     }.stateIn(
         scope,
         SharingStarted.Eagerly,
-        reminderDeliveryRowUi(TelegramLinkKnowledge.Unknown, null, false, null, web),
+        reminderDeliveryRowUi(TelegramLinkKnowledge.Unknown, null, false, null),
     )
 
     private var saveJob: Job? = null
 
-    /** Android radio tap. Ignored when no Choice row is shown (there is no radio to tap then). */
+    /** Radio tap. Ignored when no Choice row is shown (there is no radio to tap then). */
     fun onChannelClick(target: ReminderChannel) {
         val confirmed = confirmedOrNull() ?: return
         val state = local.value
@@ -89,15 +85,6 @@ class ReminderDeliveryChannelController(
         local.value = state.copy(saving = target, failed = false)
         if (saveJob?.isActive == true) return
         saveJob = scope.launch { runSaveLoop(target) }
-    }
-
-    /** Web radio tap: `on` = "Send to Telegram"; mapped with the screen's [webReminderTarget]. */
-    fun onWebClick(on: Boolean) {
-        val confirmed = confirmedOrNull() ?: return
-        val shown = local.value.saving ?: confirmed
-        // null = the tapped row is already selected — radio semantics, no request.
-        val target = webReminderTarget(shown, on) ?: return
-        onChannelClick(target)
     }
 
     /** A reminder sheet opened: an old failure line does not follow the user into a new sheet. */

@@ -15,7 +15,7 @@ import androidx.compose.runtime.Composable
  * while in edit mode (drag-reorder conflict).
  *
  * - Android: implemented via `View.systemGestureExclusionRects` (API 29+).
- * - iOS / wasmJs: no-op (no equivalent OS gesture conflict).
+ * - iOS: no-op (no equivalent OS gesture conflict).
  */
 @Composable
 expect fun ApplyEdgeSwipeExclusion(enabled: Boolean)

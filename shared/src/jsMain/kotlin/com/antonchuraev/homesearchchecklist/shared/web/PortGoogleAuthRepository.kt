@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * [GoogleAuthRepository] of the React web app on the TypeScript [AuthPort] (Firebase JS Auth) — the
- * behaviour of the wasm app's `WasmGoogleAuthProvider`, with the typed failure the Android provider
+ * behaviour of the former Compose/wasm web app's `WasmGoogleAuthProvider`, with the typed failure the Android provider
  * already reports ([SignInException] + [SignInError]), so `SessionCoordinatorImpl` classifies a web
  * failure exactly like an Android one.
  *

@@ -23,7 +23,7 @@ interface GoogleAuthRepository {
     /**
      * Android-only: pass the current Activity so Credential Manager can
      * show its bottom sheet. Call from a Composable LaunchedEffect that
-     * observes LocalActivity. No-op on wasmJs and iOS.
+     * observes LocalActivity. No-op on iOS.
      */
     fun setActivityContext(context: Any) {}
 }

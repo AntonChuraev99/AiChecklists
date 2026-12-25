@@ -29,7 +29,7 @@ import org.w3c.dom.Storage
 
 /**
  * Kotlin/JS (React web app) `DataStore<Preferences>` on browser `localStorage` — the SAME storage
- * contract as the wasm app's `AppDatastore.wasmJs.kt`, so both apps on one origin read one set of
+ * contract as the former Compose/wasm web app's `AppDatastore.wasmJs.kt`, so the React app reads that app's set of
  * preferences (ADR 2026-11-18 §6; anonymous users keep their device id and user id):
  * - one entry per DataStore name, key `gisti_<name>` with every char outside `[a-zA-Z0-9_-]`
  *   replaced by `_` (`user/datastore` → `gisti_user_datastore`);
@@ -37,7 +37,7 @@ import org.w3c.dom.Storage
  *
  * Loaded synchronously at construction (no flicker), written back whole on every change.
  *
- * Unlike the wasm actual, failures are not swallowed: an unreadable blob or a blocked `localStorage`
+ * Unlike the former Compose/wasm web app, failures are not swallowed: an unreadable blob or a blocked `localStorage`
  * (private mode, storage quota) goes to `console.error` with the key — this module has no
  * `AppLogger` instance to inject into a top-level factory.
  */
@@ -84,7 +84,7 @@ private class LocalStoragePreferencesDataStore(
 actual fun createDataStore(name: String): DataStore<Preferences> =
     LocalStoragePreferencesDataStore(storageKey = localStorageKeyFor(name))
 
-/** `gisti_<name>` with every char outside `[a-zA-Z0-9_-]` replaced — identical to the wasm actual. */
+/** `gisti_<name>` with every char outside `[a-zA-Z0-9_-]` replaced — identical to the former Compose/wasm web app. */
 internal fun localStorageKeyFor(name: String): String =
     "gisti_" + name.replace(Regex("[^a-zA-Z0-9_-]"), "_")
 

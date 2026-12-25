@@ -346,7 +346,7 @@ private data class SuggestionCardSpec(
 
 /**
  * The four FULL-layout suggestions, in scan order. Icons are Material vectors (NOT emoji):
- * Skiko/wasm renders emoji as tofu without LocalEmojiFont, and these rows use plain [Icon]s.
+ * These rows use plain [Icon]s.
  */
 private fun suggestionCards(): List<SuggestionCardSpec> = listOf(
     SuggestionCardSpec(Icons.Outlined.Checklist, 0, Res.string.chat_features_example_create),

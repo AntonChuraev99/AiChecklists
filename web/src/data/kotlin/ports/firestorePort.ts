@@ -1,4 +1,4 @@
-// FirestorePort on Cloud Firestore — the wasm app's `__firestore*` bridges (init.js), lifted with the
+// FirestorePort on Cloud Firestore — the former Compose/wasm web app's `__firestore*` bridges (init.js), lifted with the
 // same document → JSON conversion. Failures reject the Promise (Kotlin logs and reports them);
 // listener errors go to `onError`.
 import type { FirebaseApp } from 'firebase/app';
@@ -29,7 +29,7 @@ function isTimestamp(value: unknown): value is { toMillis(): number } {
 /**
  * A document's fields as plain JSON: Firestore Timestamps → epoch ms, nested objects in arrays
  * converted the same way (`_firestoreDocToJson`). Top-level nested maps pass through unchanged, as
- * in the wasm bridge.
+ * in the former Compose/wasm web app's bridge.
  */
 export function firestoreDocToJson(data: DocumentData | undefined | null): Record<string, Json> | null {
   if (!data) return null;

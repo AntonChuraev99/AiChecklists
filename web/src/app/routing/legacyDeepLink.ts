@@ -1,6 +1,6 @@
-// Gallery deep link of the wasm app: `/?g=create&template=<slug>&utm_*` (task doc Phase 2,
+// Gallery deep link of the former Compose/wasm web app: `/?g=create&template=<slug>&utm_*` (task doc Phase 2,
 // DESIGN_SPEC §1). It now lands on `/templates/<slug>?use=1`, keeping the campaign params.
-// Same rules as the Kotlin side — parseGalleryDeepLink (wasmJs main.kt) + AnalyticsUtm.from:
+// Same rules as the Kotlin side — parseGalleryDeepLink (main.kt of the former Compose/wasm web app) + AnalyticsUtm.from:
 // `g` must be exactly "create", the slug is trimmed and non-blank, only the 5 standard utm_* keys
 // survive, each trimmed, non-blank and capped at 100 chars.
 

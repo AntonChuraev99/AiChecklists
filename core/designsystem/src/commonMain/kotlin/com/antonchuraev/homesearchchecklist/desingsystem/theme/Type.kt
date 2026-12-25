@@ -24,7 +24,7 @@ private val AppLineHeightStyle = LineHeightStyle(
  *
  * **No bundled font, by decision.** The UI ships in EN · RU · HI, i.e. Latin + Cyrillic +
  * **Devanagari**; no OFL text face with real character covers all three, Skiko's glyph fallback on
- * wasmJs is unreliable (the project has already shipped tofu once), and Compose Resources fetches a
+ * a Skiko canvas is unreliable (the project has already shipped tofu once), and Compose Resources fetches a
  * web font *after* the canvas mounts, reflowing the whole Skiko surface on every cold load. The
  * character therefore comes from the scale itself — weight, tracking and optical sizes — not from a
  * typeface.

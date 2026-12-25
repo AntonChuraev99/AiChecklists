@@ -2,7 +2,7 @@ package com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder
 
 /**
  * Press lifecycle of a recorder whose `start()` is asynchronous and may sit behind a permission
- * prompt — the browser's `getUserMedia`. Pure state, no platform calls: the wasmJs launcher asks
+ * prompt — the browser's `getUserMedia`. Pure state, no platform calls: the browser launcher asks
  * it what to do and performs the side effects itself.
  *
  * Same contract as the Android recorder (`AudioRecorder.android.kt`):

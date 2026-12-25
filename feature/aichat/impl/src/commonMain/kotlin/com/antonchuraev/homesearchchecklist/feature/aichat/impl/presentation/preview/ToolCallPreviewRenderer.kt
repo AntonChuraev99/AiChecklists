@@ -120,7 +120,7 @@ internal class ToolCallPreviewRendererImpl(
         const val BULLET = "•"
 
         /**
-         * En dash, NOT "→" (U+2192): Skiko on wasmJs has no CSS-style font fallback, and the arrow
+         * En dash, NOT "→" (U+2192): Skiko (former wasm web app) had no CSS-style font fallback, and the arrow
          * is covered by neither the emoji font nor any web system font — it renders as tofu (an
          * empty square) while Android's Roboto fallback hides the problem. Verified on :9090
          * 2026-07-15: the reminder preview showed "• купить масло ⯀ Пятница, 17 июля в 09:00".

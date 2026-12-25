@@ -58,7 +58,7 @@ internal fun webPlatformModule(ports: WebPorts): Module = module {
     // ObservableAnalyticsTracker: the CSAT trigger observes the event stream, as on every platform.
     single<AnalyticsTracker> { ObservableAnalyticsTracker(PortAnalyticsTracker(ports.analytics, get())) }
 
-    // Device id: the same `gisti_user_datastore` / `device_id` entry as the wasm app.
+    // Device id: the same `gisti_user_datastore` / `device_id` entry as the former Compose/wasm web app.
     single { DeviceIdProvider(UserAppDatastoreProvider.instance) }
 
     // Reminders are delivered server-side on the web (step 3.2b).

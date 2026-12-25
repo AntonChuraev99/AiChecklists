@@ -8,7 +8,7 @@ plugins {
 
 // Voice call implementation: platform audio (androidMain: SpeechRecognizer, TextToSpeech, AudioRecord barge-in,
 // audio focus, output route) and the pure helpers they share with the call engine (commonMain). The call is
-// Android only; wasmJs and iOS bind an honest "unavailable" VoiceCapabilities. Only the Android SDK
+// Android only; iOS binds an honest "unavailable" VoiceCapabilities. Only the Android SDK
 // (android.speech.*, android.media.*) is used: no extra audio library.
 kotlin {
     android {
@@ -23,11 +23,6 @@ kotlin {
             baseName = "VoiceImpl"
             isStatic = true
         }
-    }
-
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
     }
 
     sourceSets {

@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -221,7 +220,6 @@ private fun EmojiItem(
     ) {
         Text(
             text = emoji,
-            fontFamily = LocalEmojiFont.current,
             fontSize = 40.sp,
         )
         Spacer(Modifier.height(AppDimens.SpacingXs))

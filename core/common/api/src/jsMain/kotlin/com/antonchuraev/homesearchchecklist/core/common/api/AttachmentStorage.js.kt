@@ -1,8 +1,8 @@
 package com.antonchuraev.homesearchchecklist.core.common.api
 
 // Kotlin/JS (`js` IR) target — consumed by the React web app through the `:shared` library
-// (ADR 2026-11-18). The wasmJs OPFS implementation talks to `globalThis.__opfs*` bridges that
-// only the wasm app's init.js defines, so it cannot be reused here. Attachments on the React app
+// (ADR 2026-11-18). The OPFS implementation of the former Compose/wasm web app talked to `globalThis.__opfs*` bridges that
+// only that app's init.js defined, so it cannot be reused here. Attachments on the React app
 // are a later phase: PlatformCapabilities.attachmentsSupported = false on js — call sites gate on it.
 actual class AttachmentStorage : AttachmentStoragePort {
 

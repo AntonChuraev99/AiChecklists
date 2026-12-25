@@ -840,7 +840,7 @@ class GistiWebStore(
         }
     }
 
-    /** `app_state` of the analyze events, by the tab's visibility (the wasm app's foreground rule). */
+    /** `app_state` of the analyze events, by the tab's visibility (the former Compose/wasm web app's foreground rule). */
     private fun appState(): String =
         if (js("typeof document === 'undefined' || document.visibilityState === 'visible'") as Boolean) {
             AnalyzeEventParams.APP_STATE_FOREGROUND

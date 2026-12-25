@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import org.jetbrains.compose.resources.stringResource
 
@@ -143,7 +142,6 @@ fun ChecklistListCard(
                     if (isComplete) {
                         Text(
                             text = "🎉",
-                            fontFamily = LocalEmojiFont.current,
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                         )
                     }

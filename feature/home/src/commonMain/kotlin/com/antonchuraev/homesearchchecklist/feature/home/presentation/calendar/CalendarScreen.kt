@@ -474,7 +474,7 @@ fun CalendarScreen(
                 HorizontalPager(
                     state = pagerState,
                     // Tap-outside-to-dismiss for the capture dock. Without it BACK is the ONLY way out
-                    // — and on wasmJs `PlatformBackHandler` is an empty actual, so web users were left
+                    // — and on the former wasm web app `PlatformBackHandler` was an empty actual, so web users were left
                     // with a raised keyboard, no FABs and no exit but a tab switch.
                     //
                     // It rides the PAGER'S OWN modifier chain rather than a full-bleed overlay Box, and

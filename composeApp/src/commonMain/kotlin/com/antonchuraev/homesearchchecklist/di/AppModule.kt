@@ -62,7 +62,7 @@ val appModule = module {
         voiceCallFeatureModule,
         // Telegram link + reminder channel (data bindings and TelegramViewModel together; it also
         // binds the checklist UI's ReminderDeliveryChannelController). Before platformModule, which
-        // overrides its DeviceTimeZoneProvider on wasmJs.
+        // could override its DeviceTimeZoneProvider per platform.
         telegramModule,
         platformModule()
     )

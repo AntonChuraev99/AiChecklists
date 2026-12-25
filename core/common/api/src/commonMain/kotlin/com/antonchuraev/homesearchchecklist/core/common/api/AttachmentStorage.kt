@@ -13,7 +13,7 @@ package com.antonchuraev.homesearchchecklist.core.common.api
  * Path contract:
  *   Android  — <filesDir>/attachments/<fillId>/<itemId>/<attachmentId>.<ext>
  *   iOS      — <documentDir>/attachments/... (Phase 5)
- *   wasmJs   — unsupported v1; stubs return null / no-op
+ *   js       — React web app; see AttachmentStorage.js.kt
  *
  * sourcePath semantic (Android):
  *   Accepts either a content:// URI string (from system picker, resolved via ContentResolver)
@@ -63,7 +63,7 @@ expect class AttachmentStorage : AttachmentStoragePort {
      *   2. Call [probeImage](absolutePath, mimeType) → get (w, h)
      *   3. Build the [Attachment] domain object with all fields populated
      *
-     * iOS / wasmJs actuals return (null, null) unconditionally.
+     * iOS and js actuals return (null, null) unconditionally.
      */
     override suspend fun probeImage(path: String, mimeType: String?): Pair<Int?, Int?>
 
@@ -75,7 +75,7 @@ expect class AttachmentStorage : AttachmentStoragePort {
      * needs to import java.io.File directly.
      *
      * iOS returns 0 unconditionally (attachments unsupported in Phase 5).
-     * wasmJs returns 0 unconditionally (OPFS attachments deferred).
+     * js returns 0 unconditionally.
      */
     override suspend fun sizeOf(path: String): Long
 }

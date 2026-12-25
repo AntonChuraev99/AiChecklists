@@ -118,7 +118,6 @@ class WelcomeOnboardingViewModelTest {
     private fun createViewModel(
         variant: NavVariant = NavVariant.V2,
         isCallAvailable: Boolean = true,
-        isWeb: Boolean = false,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ): WelcomeOnboardingViewModel = WelcomeOnboardingViewModel(
         savedStateHandle = savedStateHandle,
@@ -133,11 +132,9 @@ class WelcomeOnboardingViewModelTest {
         // Real use case over the fake repository: the true ensure path, incl. null-on-failure.
         ensureInbox = EnsureInboxUseCase(fakeChecklistRepository, fakeAnalyticsTracker, NoOpLogger()),
         shellLaunchRequests = fakeShellLaunch,
-        userDataRepository = fakeUserDataRepository,
         voiceTranscriber = fakeTranscriber,
         isCallAvailable = isCallAvailable,
         isDebugBuild = false,
-        isWeb = isWeb,
         stringResolver = fakeStringResolver,
     )
 
@@ -541,19 +538,6 @@ class WelcomeOnboardingViewModelTest {
         assertEquals("network", failed[AnalyticsParams.FAILURE_REASON])
         val shown = events(AnalyticsEvents.Onboarding.AI_ERROR_SHOWN).single()
         assertEquals("unavailable", shown[AnalyticsParams.KIND])
-    }
-
-    @Test
-    fun typed_aiFailure_webSignedOutCreditGate_showsSignInBox() = runTest(testDispatcher) {
-        fakeAnalyzeRepository.analyzeError = AiAnalyzeError.Http(402, "Not enough credits")
-        val vm = createViewModel(isWeb = true)
-        vm.toBranch()
-        vm.onIntent(OnboardingIntent.OnInputChanged("Trip"))
-
-        vm.onIntent(OnboardingIntent.OnSendClick)
-        advanceUntilIdle()
-
-        assertEquals(OnboardingAiError.SignInRequired, vm.screenState.value.aiError)
     }
 
     @Test
@@ -1438,60 +1422,6 @@ class WelcomeOnboardingViewModelTest {
         advanceUntilIdle()
     }
 
-    // ── S5b. No mic on web without a Google link (0 credits until sign-in) ─────
-
-    @Test
-    fun voiceAvailability_android_true_evenUnlinked() = runTest(testDispatcher) {
-        val vm = createViewModel(isWeb = false)
-        advanceUntilIdle()
-        assertTrue(vm.screenState.value.isVoiceAvailable)
-    }
-
-    @Test
-    fun voiceAvailability_webLinked_true() = runTest(testDispatcher) {
-        fakeUserDataRepository.setGoogleLinked(true)
-        val vm = createViewModel(isWeb = true)
-        advanceUntilIdle()
-        assertTrue(vm.screenState.value.isVoiceAvailable)
-    }
-
-    @Test
-    fun voiceAvailability_webUnlinked_false_andVoiceIntentsAreIgnored() = runTest(testDispatcher) {
-        val vm = createViewModel(isWeb = true)
-        val effects = collectEffects(vm)
-        advanceUntilIdle()
-        assertFalse(vm.screenState.value.isVoiceAvailable)
-        vm.toBranch(OnboardingMode.Write)
-        vm.onIntent(OnboardingIntent.OnInputChanged("Trip"))
-
-        vm.onIntent(OnboardingIntent.OnVoiceRecordingStarted)
-        assertEquals(OnboardingPhase.Idle, vm.screenState.value.phase, "no mic, no recording state")
-        vm.onIntent(OnboardingIntent.OnVoiceRecordingStopped("/tmp/stray.m4a"))
-        advanceUntilIdle()
-
-        assertTrue(fakeTranscriber.calls.isEmpty(), "no credit spent on a wallet that is empty by design")
-        assertEquals(OnboardingPhase.Idle, vm.screenState.value.phase)
-        assertEquals("Trip", vm.screenState.value.inputText)
-        assertTrue(effects.isEmpty())
-        assertTrue(events(AnalyticsEvents.Onboarding.VOICE_RECORDED).isEmpty())
-        // Typing and Send still work: the composer is just without the mic.
-        vm.onIntent(OnboardingIntent.OnSendClick)
-        advanceUntilIdle()
-        assertEquals(1, fakeAnalyzeRepository.analyzeCallCount)
-    }
-
-    @Test
-    fun voiceAvailability_webLinkLandsLater_micAppears() = runTest(testDispatcher) {
-        val vm = createViewModel(isWeb = true)
-        advanceUntilIdle()
-        assertFalse(vm.screenState.value.isVoiceAvailable)
-
-        fakeUserDataRepository.setGoogleLinked(true)
-        advanceUntilIdle()
-
-        assertTrue(vm.screenState.value.isVoiceAvailable)
-    }
-
     // ── S6. Process death: step and text restored on every branch ──────────────
 
     @Test
@@ -1774,10 +1704,6 @@ class WelcomeOnboardingViewModelTest {
 
         override fun getUserDataFlow(): StateFlow<UserData> = dataFlow
         override suspend fun getUserData(): UserData = dataFlow.value
-
-        fun setGoogleLinked(linked: Boolean) {
-            dataFlow.value = dataFlow.value.copy(isGoogleLinked = linked)
-        }
 
         override suspend fun update(userData: UserData) {
             if (throwOnNextUpdate) {

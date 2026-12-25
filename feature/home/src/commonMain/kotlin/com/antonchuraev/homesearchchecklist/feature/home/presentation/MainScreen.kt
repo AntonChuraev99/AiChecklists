@@ -74,7 +74,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.done
 import aichecklists.core.designsystem.generated.resources.google_sign_in_failed
-import aichecklists.core.designsystem.generated.resources.google_sign_in_required
 import aichecklists.core.designsystem.generated.resources.google_sign_in_success
 import aichecklists.core.designsystem.generated.resources.sign_in_no_account
 import aichecklists.core.designsystem.generated.resources.sign_in_cancelled
@@ -233,7 +232,6 @@ fun MainScreen(
 
     val msgSignInSuccess = stringResource(Res.string.google_sign_in_success)
     val msgSignInFailed = stringResource(Res.string.google_sign_in_failed)
-    val msgSignInRequired = stringResource(Res.string.google_sign_in_required)
     val msgSignInNoAccount = stringResource(Res.string.sign_in_no_account)
     val msgSignInCancelled = stringResource(Res.string.sign_in_cancelled)
     val msgSignInUnavailable = stringResource(Res.string.sign_in_unavailable)
@@ -246,7 +244,6 @@ fun MainScreen(
                     val text = when (effect.messageKey) {
                         "google_sign_in_success" -> msgSignInSuccess
                         "google_sign_in_failed" -> msgSignInFailed
-                        "google_sign_in_required" -> msgSignInRequired
                         "sign_in_no_account" -> msgSignInNoAccount
                         "sign_in_cancelled" -> msgSignInCancelled
                         "sign_in_unavailable" -> msgSignInUnavailable

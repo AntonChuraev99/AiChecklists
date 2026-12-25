@@ -7,7 +7,7 @@ package com.antonchuraev.homesearchchecklist.core.common.api
  *
  * Android: fires Intent.ACTION_VIEW via FileProvider URI with FLAG_GRANT_READ_URI_PERMISSION.
  * iOS: deferred until Phase 5 (UIDocumentInteractionController or QuickLook).
- * wasmJs: deferred until v2 (OPFS attachments unsupported).
+ * iOS: see its actual.
  */
 expect class AttachmentOpener {
 

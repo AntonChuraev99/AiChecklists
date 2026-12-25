@@ -59,7 +59,7 @@ interface FirestoreSyncDataSource {
      * [userId] here is the Firebase Auth uid (= `google_uid`), which `firestore.rules` lets the
      * owner write.
      *
-     * Implemented on Android (`SetOptions.merge()`) and wasmJs (`__firestoreMergeDoc`, `setDoc` with
+     * Implemented on Android (`SetOptions.merge()`) and the former Compose/wasm web app (`__firestoreMergeDoc`, `setDoc` with
      * `{merge: true}`). Default = [UserDocMergeUnsupported] (iOS today): a platform without a
      * merge-capable write must report it, never fall back to a full `set`.
      */
@@ -69,7 +69,7 @@ interface FirestoreSyncDataSource {
     // ─── Home desk layout: ONE document `users/{userId}/desk/main` (FEATURE_SPEC §5.4) ───
     //
     // [userId] is the Firebase Auth uid, the same parent the checklists use. Defaults report
-    // [DeskSyncUnsupported] — the platform has no desk sync yet (iOS; Android and wasmJs until their
+    // [DeskSyncUnsupported] — the platform has no desk sync yet (iOS; Android and the webs until their
     // sync tracks override these). DeskSyncRepository treats it as "sync off", never as a failure to
     // retry, and never falls back to anything else.
 

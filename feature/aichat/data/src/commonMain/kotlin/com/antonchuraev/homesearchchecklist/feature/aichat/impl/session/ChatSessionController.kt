@@ -3631,7 +3631,7 @@ class ChatSessionController(
         /**
          * Separator between a value and its meta ("Shopping • 12", "Fri 17 – Sat 18").
          *
-         * U+2022 / U+2013 only. Skiko on wasmJs has no CSS-style font fallback: D1 shipped "→"
+         * U+2022 / U+2013 only. Skiko on the former wasm web app had no CSS-style font fallback: D1 shipped "→"
          * (U+2192) and it rendered as tofu on the web canvas while Android's Roboto fallback hid
          * it. Both glyphs below are proven on that canvas — do not swap in an unverified one.
          */
@@ -3644,7 +3644,7 @@ class ChatSessionController(
         const val MAX_CHOICE_OPTIONS = 6
         /** Max messages to display from persisted history on screen open. */
         const val HISTORY_DISPLAY_LIMIT = 20
-        /** Retries for the startup history seed when the DB driver isn't ready yet (wasmJs OPFS race). */
+        /** Retries for the startup history seed when the DB driver isn't ready yet (web OPFS race). */
         const val HISTORY_LOAD_MAX_RETRIES = 5L
         /** Backoff between history-seed retries; ~5×400ms covers OPFS Web Worker warm-up. */
         const val HISTORY_LOAD_RETRY_DELAY_MS = 400L

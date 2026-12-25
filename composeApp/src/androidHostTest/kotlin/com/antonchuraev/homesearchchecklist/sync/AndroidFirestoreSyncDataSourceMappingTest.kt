@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * Off-device round-trip over the Android data source's hand-written Firestore mapping
  * (`toMap()` → wire → `toChecklistSyncData()`).
  *
- * Why this exists: the wasmJs data source serializes `ChecklistSyncData.serializer()`, so a new
+ * Why this exists: the former Compose/wasm web app serialized and the React web app serializes `ChecklistSyncData.serializer()`, so a new
  * sync field reaches the cloud there for free. Android maps every field BY HAND in two places, and
  * forgetting one compiles perfectly while silently dropping the field — it never leaves the device,
  * and the next pull (LWW `remote.updatedAt > local.updatedAt` → full row overwrite) resets the

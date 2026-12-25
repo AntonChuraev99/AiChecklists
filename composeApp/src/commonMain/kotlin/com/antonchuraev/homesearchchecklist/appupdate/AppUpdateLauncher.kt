@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
  * - Android: checks Google Play for an update (IMMEDIATE preferred, FLEXIBLE fallback),
  *   resumes an interrupted update on every resume, and shows a "Restart" snackbar through
  *   [snackbarHostState] when a flexible update has finished downloading.
- * - iOS / Web (wasmJs): no-op — in-app updates are a Play Store feature.
+ * - iOS: no-op — in-app updates are a Play Store feature.
  *
  * Mirrors the [com.antonchuraev.homesearchchecklist.csat.InAppReviewLauncher] pattern:
  * a UI-less composable hosted once at the App root.

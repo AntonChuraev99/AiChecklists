@@ -12,7 +12,7 @@ import androidx.compose.ui.text.withStyle
  * KMP-safe URL detection & pretty-rendering helpers for checklist item text / notes.
  *
  * Pure `commonMain` — NO `android.util.Patterns` / `Linkify` / `java.net.URI` (Android-only,
- * won't compile for wasmJs/iOS). URL matching is a deliberately simple `https?://\S+` scheme:
+ * won't compile for iOS). URL matching is a deliberately simple `https?://\S+` scheme:
  * we only beautify links the user explicitly pasted with a scheme, never auto-link bare
  * `example.com` (avoids false positives on plain prose).
  *

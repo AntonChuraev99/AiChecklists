@@ -470,7 +470,7 @@ fun ChatRoute(
     // (key = viewModel), and Compose Resources resolve asynchronously — on the first frame every
     // stringResource is still "". A directly-captured map freezes those empty values for the
     // collector's lifetime and every reply renders as a blank bubble. Same stale-closure trap as
-    // the wasmJs FilePicker callbacks (project memory: filepicker-rememberupdatedstate-closure-trap).
+    // the FilePicker callbacks (project memory: filepicker-rememberupdatedstate-closure-trap).
     val currentMessages by rememberUpdatedState(messages)
     LaunchedEffect(viewModel) {
         viewModel.sideEffect.collect { effect ->

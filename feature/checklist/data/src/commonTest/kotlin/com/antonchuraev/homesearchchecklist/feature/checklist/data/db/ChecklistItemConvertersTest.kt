@@ -83,7 +83,7 @@ class ChecklistItemConvertersTest {
 
     @Test
     fun fillItemsFromString_nullInNonNullField_throwsDecodeException() {
-        // The shape a Kotlin/Wasm NPE-with-null-message would most plausibly come from.
+        // The shape a Kotlin/Wasm NPE-with-null-message (former web app) would most plausibly come from.
         val e = assertFailsWith<ChecklistJsonDecodeException> {
             converters.fillItemsFromString("""[{"text":null,"checked":false}]""")
         }
@@ -135,7 +135,7 @@ class ChecklistItemConvertersTest {
     @Test
     fun fromString_malformedJson_chainedCauseStillCarriesPayload() {
         // Characterisation, NOT an endorsement: kotlinx.serialization puts the raw JSON in its
-        // own message, and we deliberately keep the cause chained because a Kotlin/Wasm NPE is
+        // own message, and we deliberately keep the cause chained because a (former web app) Kotlin/Wasm NPE is
         // only diagnosable via its stack — redacting it would drop the stack, i.e. the point.
         // Locked down so the trade-off is visible in review rather than folklore.
         // If this test ever fails, kotlinx stopped embedding input: drop the KDoc warning

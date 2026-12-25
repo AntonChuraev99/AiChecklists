@@ -51,13 +51,6 @@ data class OnboardingUiState(
      * the Ask-pill call button: platform supports calls && RC `voice_call_enabled`.
      */
     val isCallAvailable: Boolean = false,
-    /**
-     * Whether the composers show the mic. False on web while the user is not linked to Google: there
-     * the wallet is 0 until sign-in, so every dictation would end in "not enough credits" (same source
-     * as [OnboardingAiError.SignInRequired]). True on Android / iOS. No mic → the voice intents are
-     * ignored with a warning.
-     */
-    val isVoiceAvailable: Boolean = true,
     val phase: OnboardingPhase = OnboardingPhase.Idle,
     /** AI-failure box under the composer (only on Write, only while [phase] is Idle). */
     val aiError: OnboardingAiError? = null,
@@ -179,9 +172,6 @@ enum class SampleStage {
 enum class OnboardingAiError(val wire: String) {
     /** Server / network / timeout / unknown — "Gisti can't reach the AI right now". */
     Unavailable("unavailable"),
-
-    /** Web, not signed in with Google, out of credits — "Sign in with Google to use AI here". */
-    SignInRequired("sign_in_required"),
 
     /**
      * The AI answered, but found nothing to turn into a list (server `nothing_found`, credits refunded)

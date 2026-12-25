@@ -34,7 +34,7 @@ fun interface ChecklistTransactionRunner {
  *
  * [androidx.room3.withWriteTransaction] acquires the write connection and runs [block] in an
  * IMMEDIATE transaction; suspend DAO calls made inside join it via the coroutine's
- * TransactionElement. Available on all KMP targets (Android, iOS, wasmJs/OPFS) in Room 3.
+ * TransactionElement. Available on all KMP targets (Android, iOS, js/OPFS) in Room 3.
  */
 internal class RoomChecklistTransactionRunner(
     private val database: ChecklistDatabase,

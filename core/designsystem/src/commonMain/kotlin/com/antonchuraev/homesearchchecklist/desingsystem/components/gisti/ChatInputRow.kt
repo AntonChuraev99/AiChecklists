@@ -173,11 +173,6 @@ fun ChatInputRow(
      * chat host is unchanged.
      */
     attachVisible: Boolean = true,
-    /**
-     * False drops the mic: the trailing control is a Send that is disabled while there is nothing to
-     * send (web without Google, where every dictation would fail on credits). Defaults to true.
-     */
-    micVisible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     // Pre-resolve strings in Composable scope (spec §10 rule 6)
@@ -444,7 +439,7 @@ fun ChatInputRow(
             isRecording = isRecording,
             isTranscribing = isTranscribing,
             onDragCancelChanged = onDragCancelChanged,
-            sendOnly = simpleSendOnly || !micVisible,
+            sendOnly = simpleSendOnly,
             style = MicSendStyle.Bare,
         )
         }  // end Row

@@ -585,7 +585,7 @@ class MainActivity : ComponentActivity() {
      * submitting on cold start in onCreate — before navigation is ready — is enough. Non-matching
      * VIEW intents (or a normal launcher launch) return null and do nothing.
      *
-     * utm_* is captured alongside the slug (mirrors wasmJs `main.kt`) so a gallery-sourced create
+     * utm_* is captured alongside the slug (mirrors the React web app's legacy deep-link parser) so a gallery-sourced create
      * is attributable to its landing page on BOTH platforms. This is the CLICK campaign of an
      * already-installed app — distinct from the Play Install Referrer, which attributes the
      * install itself and is delivered by Play only via the encoded `referrer` param.

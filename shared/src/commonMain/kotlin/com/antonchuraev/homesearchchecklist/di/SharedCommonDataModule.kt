@@ -56,7 +56,7 @@ val sharedCommonDataModule = module {
     )
     single<AppDatastore> { UserAppDatastoreProvider.instance }
     // Platform-agnostic hand-off for a gallery deep-link slug. Platform entry points
-    // (wasmJs main.kt / Android MainActivity) push the parsed slug; App.kt observes + handles it.
+    // (Android MainActivity) pushes the parsed slug; App.kt observes + handles it.
     single { PendingGalleryDeepLink() }
     // Gate for the one-time initial upload step of the sync pipeline.
     // Interface lives in :feature:checklist:data; impl is here so the feature module

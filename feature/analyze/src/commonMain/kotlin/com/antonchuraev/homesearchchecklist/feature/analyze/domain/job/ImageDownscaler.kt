@@ -7,7 +7,7 @@ package com.antonchuraev.homesearchchecklist.feature.analyze.domain.job
  * it is not JPEG or carries a non-normal orientation; otherwise the bytes pass through untouched.
  *
  * Android (`@android-platform-expert`): two-pass `BitmapFactory` with `inSampleSize`, then exact
- * scale + `androidx.exifinterface` rotation. wasmJs (`@wasmjs-expert`): `createImageBitmap` with
+ * scale + `androidx.exifinterface` rotation. A browser actual would use `createImageBitmap` with
  * `imageOrientation: "from-image"` + resize, `OffscreenCanvas`/canvas `toBlob("image/jpeg", q)`.
  *
  * Returns null when the bytes cannot be decoded as an image; the processor then sends the original

@@ -3,7 +3,7 @@
   Path data: Simple Icons "Telegram" (CC0), split into the circle and the plane subpath.
   Rendered in UI through the code-built `TelegramLogo` ImageVector (core/designsystem
   components/TelegramLogo.kt), NOT painterResource: the Compose Resources XML parser renders
-  multi-path drawables blank on wasmJs (see GooglePlayLogo.kt). Keep both in sync.
+  multi-path drawables blank on the former Compose/wasm web app. Keep both in sync.
   -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

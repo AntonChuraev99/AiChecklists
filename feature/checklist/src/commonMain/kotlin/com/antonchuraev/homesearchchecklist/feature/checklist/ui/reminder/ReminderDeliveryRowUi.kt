@@ -11,7 +11,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledg
 sealed interface ReminderDeliveryRowUi {
 
     /** Telegram not linked (signed in or guest): the row leads to the Telegram screen. */
-    data class Connect(val web: Boolean) : ReminderDeliveryRowUi
+    data object Connect : ReminderDeliveryRowUi
 
     /**
      * Linked and the server reports a channel.
@@ -19,18 +19,15 @@ sealed interface ReminderDeliveryRowUi {
      * @param confirmed the last value the server confirmed — the collapsed value line shows it, also
      *   while saving.
      * @param saving non-null while a save runs: the tapped option shows a spinner and NO option
-     *   shows a selected radio (addendum §4). Web: the "on" row is the one where
-     *   `saving.isWebOn()`.
+     *   shows a selected radio (addendum §4).
      * @param failed the last save failed and [confirmed] was restored: the collapsed value line shows
      *   `reminder_channel_save_failed_short`, the expanded card the error line. Cleared by the next
      *   tap and the next sheet open.
-     * @param web the web build: two rows (`isWebOn()`), never "phone" wording.
      */
     data class Choice(
         val confirmed: ReminderChannel,
         val saving: ReminderChannel?,
         val failed: Boolean,
-        val web: Boolean,
     ) : ReminderDeliveryRowUi
 }
 
@@ -44,16 +41,14 @@ fun reminderDeliveryRowUi(
     saving: ReminderChannel?,
     failed: Boolean,
     confirmedOverride: ReminderChannel?,
-    web: Boolean,
 ): ReminderDeliveryRowUi? = when (knowledge) {
     TelegramLinkKnowledge.Unknown -> null
-    TelegramLinkKnowledge.SignedOut, TelegramLinkKnowledge.NotLinked -> ReminderDeliveryRowUi.Connect(web)
+    TelegramLinkKnowledge.SignedOut, TelegramLinkKnowledge.NotLinked -> ReminderDeliveryRowUi.Connect
     is TelegramLinkKnowledge.Linked -> knowledge.reminderChannel?.let { cached ->
         ReminderDeliveryRowUi.Choice(
             confirmed = confirmedOverride ?: cached,
             saving = saving,
             failed = failed,
-            web = web,
         )
     }
 }
@@ -63,15 +58,13 @@ fun reminderDeliveryRowUi(
  * Every default is a no-op: an unwired host never shows the row anyway ([ReminderSheetState.delivery]
  * stays null).
  *
- * @param onChannelClick Android radio tap.
- * @param onWebClick web radio tap: `true` = "Send to Telegram".
+ * @param onChannelClick radio tap.
  * @param onConnectClick the Connect row (opens the Telegram screen).
  * @param onExpandedChange the Choice header was tapped; the new expanded value. Analytics only —
  *   expanded/collapsed itself is UI-local (`rememberSaveable`, collapsed on every open).
  */
 data class ReminderDeliveryCallbacks(
     val onChannelClick: (ReminderChannel) -> Unit = {},
-    val onWebClick: (on: Boolean) -> Unit = {},
     val onConnectClick: () -> Unit = {},
     val onExpandedChange: (expanded: Boolean) -> Unit = {},
 )

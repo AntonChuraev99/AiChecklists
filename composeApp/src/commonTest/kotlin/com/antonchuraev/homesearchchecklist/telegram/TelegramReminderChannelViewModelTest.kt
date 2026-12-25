@@ -6,8 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
-import com.antonchuraev.homesearchchecklist.core.common.api.isWebOn
-import com.antonchuraev.homesearchchecklist.core.common.api.webReminderTarget
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountError
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountResult
@@ -263,40 +261,5 @@ class TelegramReminderChannelViewModelTest {
         runCurrent()
         vm.onIntent(TelegramIntent.ScreenPaused)
         runCurrent()
-    }
-
-    // ── Web ─────────────────────────────────────────────────────────────────
-
-    @Test
-    fun web_onFromPush_savesBoth_offSavesPush_selectedRowIsNoOp() = runTest(dispatcher) {
-        val (vm, _) = openLinked(ReminderChannel.Push)
-        vm.onIntent(TelegramIntent.WebReminderChannelClicked(on = false)) // already selected
-        runCurrent()
-        assertTrue(repository.channelRequests.isEmpty())
-
-        vm.onIntent(TelegramIntent.WebReminderChannelClicked(on = true))
-        runCurrent()
-        assertEquals(listOf(ReminderChannel.Both), repository.channelRequests)
-
-        vm.onIntent(TelegramIntent.WebReminderChannelClicked(on = false))
-        runCurrent()
-        assertEquals(listOf(ReminderChannel.Both, ReminderChannel.Push), repository.channelRequests)
-    }
-
-    @Test
-    fun webTarget_mapping() {
-        assertEquals(ReminderChannel.Both, webReminderTarget(ReminderChannel.Push, on = true))
-        assertEquals(null, webReminderTarget(ReminderChannel.Telegram, on = true))
-        assertEquals(null, webReminderTarget(ReminderChannel.Both, on = true))
-        assertEquals(ReminderChannel.Push, webReminderTarget(ReminderChannel.Telegram, on = false))
-        assertEquals(ReminderChannel.Push, webReminderTarget(ReminderChannel.Both, on = false))
-        assertEquals(null, webReminderTarget(ReminderChannel.Push, on = false))
-    }
-
-    @Test
-    fun webDisplay_telegramShowsAsOn() {
-        assertTrue(ReminderChannel.Telegram.isWebOn())
-        assertTrue(ReminderChannel.Both.isWebOn())
-        assertFalse(ReminderChannel.Push.isWebOn())
     }
 }

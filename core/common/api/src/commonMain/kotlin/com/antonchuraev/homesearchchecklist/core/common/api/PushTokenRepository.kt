@@ -15,7 +15,7 @@ package com.antonchuraev.homesearchchecklist.core.common.api
  * log a warning and no-op; the token re-registers on the next start / token rotation.
  *
  * Android implementation: `PushTokenRepositoryAndroid` (composeApp/androidMain).
- * iOS/wasmJs: no binding yet (FCM client deferred on those targets) — callers on those
+ * iOS / web: no binding yet (FCM client deferred on those targets) — callers on those
  * platforms must guard via Koin `getOrNull()`.
  */
 interface PushTokenRepository {

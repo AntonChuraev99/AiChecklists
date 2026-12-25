@@ -232,7 +232,7 @@ internal fun AiChoiceChip(
 /**
  * Separator between a chip label and its meta.
  *
- * U+2022, NOT "·" (U+00B7) and NOT "→": Skiko on wasmJs has no CSS-style font fallback, and D1
+ * U+2022, NOT "·" (U+00B7) and NOT "→": Skiko (former wasm web app) had no CSS-style font fallback, and D1
  * shipped an arrow that rendered as tofu on the web canvas. The bullet is proven on that same
  * canvas (the object rows draw it today) — do not swap it for an unverified glyph.
  */

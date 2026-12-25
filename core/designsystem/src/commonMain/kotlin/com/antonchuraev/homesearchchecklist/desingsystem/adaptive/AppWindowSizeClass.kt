@@ -27,7 +27,6 @@ enum class AppWindowSizeClass {
  * - >=840dp width => Expanded
  *
  * Android: backed by LocalConfiguration.current.screenWidthDp.
- * wasmJs: backed by globalThis.innerWidth + DisposableEffect on "resize" event.
  * iOS: backed by Compose LocalWindowInfo.containerSize.
  */
 @Composable
