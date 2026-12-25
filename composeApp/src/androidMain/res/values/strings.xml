@@ -205,6 +205,9 @@
     <string name="morning_summary_undo_failed">Couldn\'t undo</string>
     <string name="morning_summary_failed_body">Nothing was changed. Try again.</string>
     <string name="morning_summary_undo_gone_body">The tasks were changed since then. Open today to see them.</string>
+    <string name="morning_summary_no_room">Not enough free reminders</string>
+    <string name="morning_summary_no_room_body">Nothing was moved. Open the app to move fewer tasks.</string>
+    <string name="morning_summary_choose_in_app">Open the app to choose what to move.</string>
 
     <!-- ACTION_PROCESS_TEXT selection-toolbar menu labels (must stay short) -->
     <string name="process_text_create_ai">Checklist from text</string>

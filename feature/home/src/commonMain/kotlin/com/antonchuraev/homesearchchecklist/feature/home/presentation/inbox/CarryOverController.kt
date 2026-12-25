@@ -48,6 +48,13 @@ data class CarryOverUi(
 /** What the controller needs from the domain; `CarryOverUseCase` in the app. */
 interface CarryOverSource {
     fun observe(now: Instant): Flow<List<TodayReminderInfo.ItemLevel>>
+
+    /** Whether the move fits under the free reminder limit (`CarryOverUseCase.fitsReminderLimit`). */
+    suspend fun fits(
+        tasks: List<TodayReminderInfo.ItemLevel>,
+        target: CarryOverTarget,
+        canAddReminder: suspend (activeCount: Int) -> Boolean,
+    ): Boolean
     suspend fun move(tasks: List<TodayReminderInfo.ItemLevel>, target: CarryOverTarget): CarryOverResult
     suspend fun undo(moves: List<CarryOverMove>): Int
 }
@@ -57,6 +64,9 @@ interface CarryOverSource {
  *
  * @param clock the host's minute clock: the list is read again when the local day changes.
  * @param onMoved some tasks were moved; the host offers undo.
+ * @param canAddReminder the free-tier gate for one more reminder on top of the given count.
+ * @param onReminderLimit the move does not fit under the free limit: nothing was written, the card and
+ *   the ticks stay.
  * @param onFailed at least one task was not moved, or not put back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -66,6 +76,8 @@ internal class CarryOverController(
     private val datastore: AppDatastore,
     private val clock: StateFlow<Long>,
     private val logger: AppLogger,
+    private val canAddReminder: suspend (activeCount: Int) -> Boolean,
+    private val onReminderLimit: () -> Unit,
     private val onMoved: (CarryOverTarget, List<CarryOverMove>) -> Unit,
     private val onFailed: () -> Unit,
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
@@ -119,12 +131,11 @@ internal class CarryOverController(
         chosen.update { set -> set?.let { if (itemId in it) it - itemId else it + itemId } }
     }
 
-    /** Moves the ticked tasks and closes the sheet, so the undo message is not behind it. */
+    /** Moves the ticked tasks and closes the sheet, so the undo message is not behind it. No room: the sheet stays. */
     fun moveChosen(target: CarryOverTarget) {
         val ids = chosen.value.orEmpty()
         val tasks = stayed.value.filter { it.itemId in ids }
         if (tasks.isEmpty()) return // the buttons are disabled then
-        chosen.value = null
         move(tasks, target)
     }
 
@@ -149,6 +160,12 @@ internal class CarryOverController(
         moving = true
         scope.launch {
             try {
+                // Not checked = not refused: the check logs its own failure and lets the user through.
+                if (guarded("limit check failed") { source.fits(tasks, target, canAddReminder) } == false) {
+                    onReminderLimit()
+                    return@launch
+                }
+                chosen.value = null
                 val result = guarded("move failed") { source.move(tasks, target) }
                 if (result != null && result.moved.isNotEmpty()) onMoved(target, result.moved)
                 if (result == null || result.failed > 0) onFailed()

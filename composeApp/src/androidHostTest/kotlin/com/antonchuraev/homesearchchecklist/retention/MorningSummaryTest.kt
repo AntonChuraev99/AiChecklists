@@ -26,8 +26,10 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.push.PushNotificationChannels
@@ -71,6 +73,7 @@ class MorningSummaryTest {
     private var minutes: Int? = 480
     private var language = AppLanguage.English
     private var rearmed = 0
+    private var limits: UserLimits? = null
     private var brokenWrite = false
     private val errors = CopyOnWriteArrayList<String>()
     private val inSession = CopyOnWriteArrayList<String>()
@@ -88,6 +91,8 @@ class MorningSummaryTest {
             "updateFill" -> if (brokenWrite) error("disk full") else fill = args[0] as ChecklistFill
             "getProjects" -> flowOf(lists)
             "getDefaultFillOneShot" -> null
+            "countActiveReminders" -> fill.items.count { it.isReminderActive(now.toEpochMilliseconds()) }
+            "countActiveRepeatSchedules" -> 0
             else -> error(name)
         }
     }
@@ -142,6 +147,7 @@ class MorningSummaryTest {
         },
         analytics = analytics,
         logger = logger,
+        limits = { limits },
         clock = { now },
     )
 
@@ -335,6 +341,58 @@ class MorningSummaryTest {
         assertTrue(intent.isImmutable)
         assertTrue(PushAnalytics.isPushIntent(intent.savedIntent))
         assertEquals(MainActivity::class.java.name, intent.savedIntent.component?.className)
+    }
+
+    // ─── The free reminder limit ───
+
+    private fun freeLimit(limit: Int) {
+        limits = UserLimits(5, 5, 0, isPremium = false, maxRecurringReminders = limit)
+    }
+
+    private fun putOneAheadAndTwoStayed() =
+        put(task("Dentist", "2026-12-25T10:00"), task("Old", "2026-12-24T09:00"), task("Older", "2026-12-23T09:00"))
+
+    @Test
+    fun alarm_withoutRoomForAll_doesNotOfferToMove() = runBlocking {
+        putOneAheadAndTwoStayed()
+        freeLimit(2)
+        summary.onAlarm()
+        assertEquals("2 things stayed from yesterday", shown().text())
+        assertEquals(listOf("Open today"), shown().actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun alarm_withRoomForAll_offersToMove() = runBlocking {
+        putOneAheadAndTwoStayed()
+        freeLimit(3)
+        summary.onAlarm()
+        assertEquals(listOf("Move all 2", "Open today"), shown().actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun moveAll_withoutRoom_movesNothingAndSaysSo_untilThereIsRoom() = runBlocking {
+        putOneAheadAndTwoStayed()
+        val before = fill.items
+        val batch = now.toEpochMilliseconds()
+        freeLimit(2)
+        summary.onMoveAll(batch)
+
+        assertEquals(before, fill.items)
+        assertEquals(emptyMap(), alarms)
+        assertEquals("Not enough free reminders", shown().title())
+        assertEquals(listOf("Open today"), shown().actions.map { it.title.toString() })
+        assertEquals("move_all_limit" to 2, background.last().second.let { it["action"] to it["item_count"] })
+
+        limits = UserLimits(5, 5, 0, isPremium = true)
+        summary.onMoveAll(batch)
+        assertEquals("Moved to today", shown().title())
+        assertEquals(2, alarms.size)
+    }
+
+    @Test
+    fun text_withoutRoom_doesNotAsk() {
+        val english = context.inLanguage(AppLanguage.English)
+        assertEquals("Open the app to choose what to move.", morningSummaryText(english, emptyList(), 2, canMove = false)!!.body)
     }
 
     // ─── The weekly digest ───

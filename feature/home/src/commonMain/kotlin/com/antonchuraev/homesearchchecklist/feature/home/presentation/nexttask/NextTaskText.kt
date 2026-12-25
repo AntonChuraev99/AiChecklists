@@ -36,5 +36,5 @@ internal fun timeWithRelativeText(dueAt: Long, nowMillis: Long): String {
 }
 
 /** The card wears its list's colour; the system Inbox has the brand blue. */
-internal fun nextTaskColor(checklistId: Long, isInbox: Boolean): Color =
-    if (isInbox) GistiColors.inboxSolid else GistiColors.projectSolid(checklistId)
+internal fun nextTaskColor(checklistId: Long, isInbox: Boolean, colorIndex: Int?): Color =
+    if (isInbox) GistiColors.inboxSolid else GistiColors.projectSolid(checklistId, colorIndex)

@@ -231,6 +231,9 @@
     <string name="morning_summary_undo_failed">Не удалось отменить</string>
     <string name="morning_summary_failed_body">Ничего не изменилось. Попробуйте ещё раз.</string>
     <string name="morning_summary_undo_gone_body">Дела с тех пор изменились. Откройте день, чтобы их увидеть.</string>
+    <string name="morning_summary_no_room">Не хватает бесплатных напоминаний</string>
+    <string name="morning_summary_no_room_body">Ничего не перенесено. В приложении можно перенести меньше дел.</string>
+    <string name="morning_summary_choose_in_app">Откройте приложение и выберите, что перенести.</string>
 
     <!-- Пункты меню выделения текста ACTION_PROCESS_TEXT (должны быть короткими) -->
     <string name="process_text_create_ai">Чек-лист из текста</string>

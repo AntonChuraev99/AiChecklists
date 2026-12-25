@@ -18,6 +18,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
@@ -602,6 +603,49 @@ class ToolCallDispatcherImplTest {
         dispatcher.undo(assertNotNull(assertIs<DispatchOutcome.Success>(outcome).undo))
         assertEquals(item, repo.fill(11L).items.single())
         assertEquals("arm 1/11/fill_1@$FAR_AHEAD", scheduler.log.last())
+    }
+
+    // ── A weekly list draws no row without a day ──────────────────────────────
+
+    /** "Покупки" (id 1) with [items] and an empty weekly "Неделя" (id 2). */
+    private fun weeklyRepo(vararg items: ChecklistFillItem) = FakeChecklistRepository(
+        seedChecklists = listOf(
+            Checklist(id = 1L, name = "Покупки", items = emptyList()),
+            Checklist(id = 2L, name = "Неделя", items = emptyList(), viewMode = ChecklistViewMode.Weekly),
+        ),
+        seedFills = listOf(
+            ChecklistFill(id = 11L, checklistId = 1L, name = "Покупки", items = items.toList(), isDefault = true),
+            ChecklistFill(id = 22L, checklistId = 2L, name = "Неделя", items = emptyList(), isDefault = true),
+        ),
+    )
+
+    private suspend fun daysIn(repo: FakeChecklistRepository): List<Int?> {
+        assertEquals(repo.checklist(2L).items.map { it.weekday }, repo.fill(22L).items.map { it.weekday })
+        return repo.fill(22L).items.map { it.weekday }
+    }
+
+    @Test
+    fun addToAWeeklyList_givesEveryRowADay() = runTest {
+        val repo = weeklyRepo()
+        val dispatcher = buildDispatcher(repo)
+        dispatcher.dispatch(ToolCall.AddItem(checklistHint = "Неделя", itemText = "Молоко"))
+        dispatcher.dispatch(ToolCall.AddItems(checklistHint = "Неделя", itemTexts = listOf("Хлеб", "Сыр")))
+        val days = daysIn(repo)
+        assertEquals(3, days.size)
+        assertTrue(days.all { it != null }, "days: $days")
+    }
+
+    @Test
+    fun moveToAWeeklyList_keepsTheRowsDay_orGivesItOne() = runTest {
+        val repo = weeklyRepo(fillItem("a", "Молоко").withWeekday(3), fillItem("b", "Хлеб"))
+        val dispatcher = buildDispatcher(repo)
+        for (text in listOf("Молоко", "Хлеб")) {
+            dispatcher.dispatch(ToolCall.MoveItem(itemText = text, toChecklistHint = "Неделя", fromChecklistHint = "Покупки"))
+        }
+        val days = daysIn(repo)
+        assertEquals(2, days.size)
+        assertEquals(3, days.first())
+        assertNotNull(days.last())
     }
 
     // ── Reminders: the alarm follows the date ─────────────────────────────────

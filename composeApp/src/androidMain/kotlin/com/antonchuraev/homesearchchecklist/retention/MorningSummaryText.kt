@@ -6,20 +6,22 @@ import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import java.util.Date
 
-/** What the morning summary says. */
-internal data class MorningSummaryText(val title: String, val body: String, val stayed: Int)
+/** What the morning summary says; [canMove] = "Move all" is offered. */
+internal data class MorningSummaryText(val title: String, val body: String, val stayed: Int, val canMove: Boolean = true)
 
 /**
  * The nearest task with its time, the one after it, and how many tasks stayed from the days before.
  *
  * @param ahead what is due today from now on, in any order; folders cannot be done and are left out.
  * @param stayed how many tasks "Move all" would move.
+ * @param canMove false when "Move all" does not fit under the free reminder limit: the text then does not ask.
  * @return null when there is nothing to say: then nothing is sent.
  */
 internal fun morningSummaryText(
     context: Context,
     ahead: List<TodayReminderInfo>,
     stayed: Int,
+    canMove: Boolean = true,
 ): MorningSummaryText? {
     val tasks = ahead.filterNot { it is TodayReminderInfo.ItemLevel && it.isFolder }.sortedBy { it.reminderAt }
     val res = context.resources
@@ -27,8 +29,13 @@ internal fun morningSummaryText(
         if (stayed == 0) return null
         return MorningSummaryText(
             title = res.getQuantityString(R.plurals.morning_summary_stayed, stayed, stayed),
-            body = res.getQuantityString(R.plurals.morning_summary_move_question, stayed),
+            body = if (canMove) {
+                res.getQuantityString(R.plurals.morning_summary_move_question, stayed)
+            } else {
+                context.getString(R.string.morning_summary_choose_in_app)
+            },
             stayed = stayed,
+            canMove = canMove,
         )
     }
     val format = DateFormat.getTimeFormat(context)
@@ -40,12 +47,13 @@ internal fun morningSummaryText(
         } else {
             context.getString(R.string.morning_summary_next_then, first, time, tasks[1].name(context))
         },
-        body = if (stayed > 0) {
-            res.getQuantityString(R.plurals.morning_summary_stayed_move, stayed, stayed)
-        } else {
-            res.getQuantityString(R.plurals.morning_summary_today_count, tasks.size, tasks.size)
+        body = when {
+            stayed == 0 -> res.getQuantityString(R.plurals.morning_summary_today_count, tasks.size, tasks.size)
+            canMove -> res.getQuantityString(R.plurals.morning_summary_stayed_move, stayed, stayed)
+            else -> res.getQuantityString(R.plurals.morning_summary_stayed, stayed, stayed)
         },
         stayed = stayed,
+        canMove = canMove,
     )
 }
 

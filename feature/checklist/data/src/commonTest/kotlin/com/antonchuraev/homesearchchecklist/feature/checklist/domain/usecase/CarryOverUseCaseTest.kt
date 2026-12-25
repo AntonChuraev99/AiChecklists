@@ -212,6 +212,39 @@ class CarryOverUseCaseTest {
         assertFailsWith<CancellationException> { useCase.move(listOf(task(1L, a)), CarryOverTarget.Tomorrow, "test", now, zone) }
     }
 
+    // ─── The free limit ──────────────────────────────────────────────
+
+    private suspend fun fits(limit: Int, active: Int?, vararg plan: Pair<String, CarryOverTarget?>): Boolean {
+        repository.active = active
+        val tasks = plan.withIndex().associate { (i, task) -> info("$i", task.first) to task.second }
+        return useCase.fitsReminderLimit(tasks, now) { it < limit }
+    }
+
+    @Test
+    fun limit_onlyAPassedDateTakesAPlace_andAllOfThemHaveToFit() = runTest {
+        val passed = "2026-12-20T09:00"
+        val ahead = "2026-12-21T18:00"
+        for (limit in listOf(3, 5)) {
+            assertEquals(true, fits(limit, limit - 1, passed to CarryOverTarget.Tomorrow), "$limit: the last place")
+            assertEquals(false, fits(limit, limit - 1, passed to CarryOverTarget.Today, passed to CarryOverTarget.Tomorrow), "$limit: one of two")
+            assertEquals(false, fits(limit, limit, passed to CarryOverTarget.Tomorrow, ahead to CarryOverTarget.Tomorrow), "$limit: full")
+            assertEquals(true, fits(limit, limit, passed to CarryOverTarget.Tomorrow, ahead to CarryOverTarget.Someday), "$limit: a date taken off")
+            assertEquals(true, fits(limit, limit, passed to CarryOverTarget.Tomorrow, ahead to null), "$limit: a task deleted")
+        }
+    }
+
+    @Test
+    fun limit_isNoConcernOfAMoveThatTakesNoPlace_evenOverIt() = runTest {
+        assertEquals(true, fits(3, 9, "2026-12-21T18:00" to CarryOverTarget.Tomorrow, "2026-12-20T09:00" to CarryOverTarget.Someday))
+    }
+
+    @Test
+    fun limit_countsRepeatsOfListsToo_andAnUnreadableCountLetsThrough() = runTest {
+        repository.activeRepeats = 1
+        assertEquals(false, fits(3, 2, "2026-12-20T09:00" to CarryOverTarget.Tomorrow))
+        assertEquals(true, fits(3, null, "2026-12-20T09:00" to CarryOverTarget.Tomorrow))
+    }
+
     // ─── Undo ────────────────────────────────────────────────────────
 
     @Test
@@ -289,6 +322,8 @@ class CarryOverUseCaseTest {
         var failingFill: Long? = null
         var failure: Exception = IllegalStateException("disk full")
         var writes = 0
+        var active: Int? = 0
+        var activeRepeats = 0
 
         override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
             flowOf(reminders.filter { it.reminderAt in fromMs..toMs })
@@ -312,14 +347,14 @@ class CarryOverUseCaseTest {
         override suspend fun setAutoDeleteCompleted(checklistId: Long, value: Boolean) {}
         override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) {}
         override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {}
-        override suspend fun countActiveReminders(): Int = 0
+        override suspend fun countActiveReminders(): Int = active ?: error("count unreadable")
         override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
         override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = null
         override suspend fun setRepeatSchedule(checklistId: Long, rule: ReminderRepeatRule, timeOfDayMinutes: Int, firstTriggerAt: Long) {}
         override suspend fun advanceRepeatSchedule(checklistId: Long, nextAt: Long?, newCount: Int) {}
         override suspend fun clearRepeatSchedule(checklistId: Long) {}
         override suspend fun resetDefaultFillChecks(checklistId: Long) {}
-        override suspend fun countActiveRepeatSchedules(): Int = 0
+        override suspend fun countActiveRepeatSchedules(): Int = activeRepeats
         override suspend fun getActiveRepeatSchedules(): List<ChecklistRepeatInfo> = emptyList()
         override suspend fun getPastDueRepeatSchedules(nowMillis: Long): List<ChecklistRepeatInfo> = emptyList()
         override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())

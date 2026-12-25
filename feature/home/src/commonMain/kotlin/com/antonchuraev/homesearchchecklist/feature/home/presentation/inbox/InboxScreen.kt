@@ -1271,7 +1271,7 @@ private fun InboxPageList(
                     NextTaskCardCompact(
                         title = next.item.text,
                         timeText = next.item.dueAtMillis()?.let { timeWithRelativeText(it, settledNow) }.orEmpty(),
-                        containerColor = nextTaskColor(page.checklistId, page.isInbox),
+                        containerColor = nextTaskColor(page.checklistId, page.isInbox, page.colorIndex),
                         onClick = { onIntent(InboxIntent.OnTaskDetailsClick(next.fillItemId)) },
                         onDone = {
                             onIntent(

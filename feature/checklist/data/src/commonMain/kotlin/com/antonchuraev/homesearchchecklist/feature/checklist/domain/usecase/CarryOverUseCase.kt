@@ -5,6 +5,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderChange
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import kotlinx.coroutines.CancellationException
@@ -108,6 +109,33 @@ class CarryOverUseCase(
                 .filter { !it.isDone && !it.isRecurring && it.repeatRule == null && !it.isFolder }
                 .sortedBy { it.reminderAt }
         }
+
+    /**
+     * Whether [plan] fits under the free reminder limit. All or nothing: ask before the first write.
+     *
+     * Only a task whose date has passed takes a new place: it does not count now and will count with
+     * its new date. A plan that takes no new place always fits, also over the limit. When the count
+     * cannot be read, the user is let through.
+     *
+     * @param plan the new place of each task; null = the task is deleted.
+     * @param canAddReminder the gate for one more reminder on top of the given count.
+     */
+    suspend fun fitsReminderLimit(
+        plan: Map<TodayReminderInfo.ItemLevel, CarryOverTarget?>,
+        now: Instant = Clock.System.now(),
+        canAddReminder: suspend (activeCount: Int) -> Boolean,
+    ): Boolean {
+        val needed = newReminderPlaces(plan, now)
+        if (needed <= 0) return true
+        return try {
+            canAddReminder(repository.countRemindersUnderFreeLimit() + needed - 1)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "reminder limit unknown, moving anyway: ${e.message}", e)
+            true
+        }
+    }
 
     /**
      * Moves [tasks] to [target]: one write per list, alarms included. A task that is no longer as it was
@@ -226,3 +254,14 @@ private fun soonToday(now: Instant, tomorrowStart: Instant): Long {
     val lastMinute = tomorrowStart - 1.minutes
     return if (soon > lastMinute.toEpochMilliseconds() && lastMinute > now) lastMinute.toEpochMilliseconds() else soon
 }
+
+/**
+ * How many more free places [plan] takes: passed dates that get a new one, less running reminders that
+ * lose theirs. All tasks here are open and one-shot, so "running" is a date still ahead.
+ */
+internal fun newReminderPlaces(plan: Map<TodayReminderInfo.ItemLevel, CarryOverTarget?>, now: Instant): Int =
+    plan.entries.sumOf { (task, target) ->
+        val counted = task.reminderAt > now.toEpochMilliseconds()
+        val willCount = target == CarryOverTarget.Today || target == CarryOverTarget.Tomorrow
+        (if (willCount) 1 else 0) - (if (counted) 1 else 0)
+    }

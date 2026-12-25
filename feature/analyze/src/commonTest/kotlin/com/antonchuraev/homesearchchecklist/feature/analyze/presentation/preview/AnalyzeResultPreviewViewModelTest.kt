@@ -27,6 +27,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
@@ -48,6 +49,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -339,6 +341,22 @@ class AnalyzeResultPreviewViewModelTest {
         assertEquals(listOf("Oat milk", "Eggs"), repo.fill.items.map { it.text })
         assertEquals(repo.template.items.last().id, repo.fill.items.last().templateItemId)
         assertEquals(null, repo.added, "no new list next to the project")
+    }
+
+    @Test
+    fun review_addToAWeeklyProject_givesTheItemsADay_inBothHalves() = runTest {
+        seedReview("Eggs")
+        val repo = ProjectsRepository(groceries.copy(viewMode = ChecklistViewMode.Weekly))
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        val added = repo.fill.items.last()
+        assertEquals("Eggs", added.text)
+        assertNotNull(added.weekday, "a weekly list draws no row without a day")
+        assertEquals(added.weekday, repo.template.items.last().weekday)
     }
 
     @Test

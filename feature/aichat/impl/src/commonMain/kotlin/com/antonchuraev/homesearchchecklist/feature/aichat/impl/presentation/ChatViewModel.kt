@@ -188,6 +188,7 @@ class ChatViewModel(
             // Programmatic prefill from a quick-action chip — set text, no send.
             is ChatScreenIntent.OnPrefillInput -> {
                 agentPrefill = intent.text.trim().takeIf { intent.forceAgent }
+                draftDateDismissed = false // another text, so another date
                 _ui.value = _ui.value.copy(inputText = intent.text)
             }
 
@@ -389,7 +390,10 @@ class ChatViewModel(
     /** Hands the composer content to the session and clears the composer if it was taken. */
     private fun sendFromComposer(text: String, attachments: List<ChatAttachment>, forceAgent: Boolean = false) {
         when (session.send(text, attachments, forceAgent)) {
-            SendResult.Sent -> _ui.value = _ui.value.copy(inputText = "", pendingAttachments = emptyList())
+            SendResult.Sent -> {
+                clearDraft()
+                _ui.value = _ui.value.copy(pendingAttachments = emptyList())
+            }
             SendResult.SentAttachmentsOnly -> _ui.value = _ui.value.copy(pendingAttachments = emptyList())
             SendResult.Refused, SendResult.Blank -> Unit
         }
@@ -458,11 +462,15 @@ class ChatViewModel(
         val task = chatTaskSuggestion(input, date)
         session.addTask(task.text, task.date?.at) {
             // Only what was added is cleared: the user may already be typing the next one.
-            if (_ui.value.inputText == input) {
-                draftDateDismissed = false
-                _ui.value = _ui.value.copy(inputText = "", taskSuggestion = null)
-            }
+            if (_ui.value.inputText == input) clearDraft()
         }
+    }
+
+    /** Empties the field and forgets all about its text: a date cleared in one draft must not hide the next one's. */
+    private fun clearDraft() {
+        suggestionJob?.cancel()
+        draftDateDismissed = false
+        _ui.value = _ui.value.copy(inputText = "", taskSuggestion = null)
     }
 
     // ─── Feedback flow ────────────────────────────────────────────────────────

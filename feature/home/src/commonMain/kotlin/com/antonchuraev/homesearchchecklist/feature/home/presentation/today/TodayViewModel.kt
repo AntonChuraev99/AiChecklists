@@ -22,6 +22,8 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -138,6 +140,12 @@ private const val PAYWALL_SOURCE_DOCK_REPEAT = "calendar_capture_repeat_limit"
 
 /** Paywall attribution for "Today" on an undated task when the free reminders are used up. */
 private const val PAYWALL_SOURCE_UNDATED = "my_day_reminder_limit"
+
+/** Paywall attribution for "Done for today" when the tasks to move need more free reminders. */
+private const val PAYWALL_SOURCE_EVENING = "my_day_evening_reminder_limit"
+
+/** Paywall attribution for "An hour later" on a task whose time has passed. */
+private const val PAYWALL_SOURCE_LATER = "my_day_later_reminder_limit"
 
 /** Paywall attribution for the locked repeat in the Calendar page's item sheet. */
 private const val PAYWALL_SOURCE_SHEET = "calendar_item_reminder"
@@ -329,6 +337,8 @@ class TodayViewModel(
         logger = logger,
         minutes = minutes,
         now = ::currentTimeMillis,
+        canAddReminder = { _userLimits.value.canAddReminder(it) },
+        onReminderLimit = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_EVENING) },
     )
 
     /** The end of the day: the card on "My day", "Move what's left" and "Good night". */
@@ -598,11 +608,13 @@ class TodayViewModel(
                 val priority = if (draft.important) 1 else 0
                 // Priority on BOTH halves of the pair — the template feeds the edit screen, the fill
                 // feeds every list (rule `checklist-domain`).
-                val templateItem = ChecklistItem(text = text, priority = priority)
+                val weekday = checklist.weekdayForNewTask()
+                val templateItem = ChecklistItem(text = text, weekday = weekday, priority = priority)
                 val fillItem = ChecklistFillItem(
                     text = text,
                     checked = false,
                     note = null,
+                    weekday = weekday,
                     priority = priority,
                     templateItemId = templateItem.id,
                 ).let { item ->
@@ -888,7 +900,13 @@ class TodayViewModel(
             logger.debug(TAG, "move later: item $itemId is no longer at ${task.dueAt}")
             return@onMyDayTask
         }
-        val movedTo = oneHourLater(task.dueAt, currentTimeMillis())
+        val now = currentTimeMillis()
+        // A reminder that still rings has its place; a passed one needs a new one.
+        if (!item.isReminderActive(now) && !_userLimits.value.canAddReminder(repository.countRemindersUnderFreeLimit())) {
+            appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_LATER)
+            return@onMyDayTask
+        }
+        val movedTo = oneHourLater(task.dueAt, now)
         reminderWriter.write(task.checklistId, fill, item, movedTo, source = SOURCE_MY_DAY_LATER)
         showMovedTo(movedTo)
     }

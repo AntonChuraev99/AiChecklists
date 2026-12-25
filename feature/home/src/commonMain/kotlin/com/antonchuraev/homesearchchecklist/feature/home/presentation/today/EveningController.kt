@@ -67,6 +67,10 @@ internal class EveningController(
     private val logger: AppLogger,
     private val minutes: Flow<Long>,
     private val now: () -> Long,
+    /** The free-tier gate for one more reminder on top of the given count. */
+    private val canAddReminder: suspend (activeCount: Int) -> Boolean,
+    /** The choices do not fit under the free limit: nothing was written, the screen stays. */
+    private val onReminderLimit: () -> Unit,
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
     private data class Night(
@@ -161,6 +165,11 @@ internal class EveningController(
         updateOpen { it.copy(saving = true, failed = false) }
         scope.launch {
             val byChoice = current.ui.tasks.groupBy({ it.choice }, { it.info })
+            if (!fitsReminderLimit(current.ui.tasks)) {
+                updateOpen { it.copy(saving = false) }
+                onReminderLimit()
+                return@launch
+            }
             var failed = 0
             for ((choice, target) in listOf(
                 EveningChoice.Tomorrow to CarryOverTarget.Tomorrow,
@@ -190,6 +199,17 @@ internal class EveningController(
             )
             open.value = null
         }
+    }
+
+    private suspend fun fitsReminderLimit(tasks: List<EveningTask>): Boolean {
+        val plan = tasks.associate { task ->
+            task.info to when (task.choice) {
+                EveningChoice.Tomorrow -> CarryOverTarget.Tomorrow
+                EveningChoice.Someday -> CarryOverTarget.Someday
+                EveningChoice.Drop -> null
+            }
+        }
+        return deps.carryOver?.fitsReminderLimit(plan, Instant.fromEpochMilliseconds(now()), canAddReminder) ?: true
     }
 
     private fun undo() {

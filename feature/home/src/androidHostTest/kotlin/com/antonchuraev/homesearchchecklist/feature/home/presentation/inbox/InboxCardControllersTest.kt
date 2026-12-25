@@ -50,6 +50,8 @@ class InboxCardControllersTest {
     private val source = FakeCarryOver(listOf(task("a"), task("b"), task("c")))
     private val moved = mutableListOf<Pair<CarryOverTarget, List<CarryOverMove>>>()
     private var failures = 0
+    private var limitHits = 0
+    private var freeLimit = Int.MAX_VALUE
 
     private fun TestScope.carryOver() = CarryOverController(
         scope = backgroundScope,
@@ -57,6 +59,8 @@ class InboxCardControllersTest {
         datastore = store,
         clock = clock,
         logger = NoOpAppLogger,
+        canAddReminder = { it < freeLimit },
+        onReminderLimit = { limitHits++ },
         onMoved = { target, moves -> moved += target to moves },
         onFailed = { failures++ },
         zone = { TimeZone.UTC },
@@ -106,6 +110,31 @@ class InboxCardControllersTest {
 
         assertEquals(listOf(CarryOverTarget.Tomorrow to listOf("a")), source.moves)
         assertNull(card.shown()?.chosen)
+    }
+
+    @Test
+    fun `over the free limit nothing moves, the ticks stay and fewer tasks can go`() = runTest(UnconfinedTestDispatcher()) {
+        for (limit in 1..2) {
+            source.moves.clear()
+            limitHits = 0
+            freeLimit = limit
+            val card = carryOver()
+            card.moveAllToToday()
+            card.openChooser()
+            val ticked = listOf("a", "b", "c").take(limit + 1)
+            ticked.forEach(card::toggle)
+            card.moveChosen(CarryOverTarget.Tomorrow)
+
+            assertEquals(emptyList(), source.moves.toList(), "limit $limit")
+            assertEquals(2, limitHits, "limit $limit")
+            assertEquals(ticked.toSet(), card.shown()?.chosen, "limit $limit")
+
+            card.toggle("a")
+            card.moveChosen(CarryOverTarget.Tomorrow)
+            assertEquals(listOf(CarryOverTarget.Tomorrow to ticked.drop(1)), source.moves.toList(), "limit $limit")
+            assertNull(card.shown()?.chosen)
+        }
+        assertEquals(0, failures)
     }
 
     @Test
@@ -250,6 +279,13 @@ class InboxCardControllersTest {
         var restored: Int? = null
 
         override fun observe(now: Instant): Flow<List<TodayReminderInfo.ItemLevel>> = tasks
+
+        /** Every task of the card is past due, so each one takes a place. */
+        override suspend fun fits(
+            tasks: List<TodayReminderInfo.ItemLevel>,
+            target: CarryOverTarget,
+            canAddReminder: suspend (activeCount: Int) -> Boolean,
+        ): Boolean = target == CarryOverTarget.Someday || canAddReminder(tasks.size - 1)
 
         override suspend fun move(tasks: List<TodayReminderInfo.ItemLevel>, target: CarryOverTarget): CarryOverResult {
             moves += target to tasks.map { it.itemId }

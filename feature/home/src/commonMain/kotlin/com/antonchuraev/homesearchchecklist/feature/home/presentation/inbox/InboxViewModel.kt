@@ -41,8 +41,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -72,6 +72,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.Car
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
@@ -117,10 +118,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
@@ -362,6 +361,8 @@ class InboxViewModel(
             datastore = datastore,
             clock = _now,
             logger = logger,
+            canAddReminder = { _userLimits.value.canAddReminder(it) },
+            onReminderLimit = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_CARRY_OVER) },
             onMoved = ::emitMoved,
             onFailed = { emitMessage(Res.string.carry_over_failed) },
         )
@@ -1203,7 +1204,7 @@ class InboxViewModel(
 
                 // Template item FIRST so the fill row can carry its stable id from birth — the link
                 // is what keeps move/delete/edit from having to guess by text later.
-                val weekday = weekdayFor(checklist)
+                val weekday = checklist.weekdayForNewTask()
                 val priority = if (draft.important) 1 else 0
                 // Priority rides BOTH halves of the pair: the template feeds the edit screen and the
                 // fill feeds every list, and a star on only one of them is the template↔fill desync
@@ -1388,7 +1389,7 @@ class InboxViewModel(
                 // A Weekly-view target groups its rows by ISO weekday, so a weekday-null row there is
                 // rendered by NO day section (see [weekdayFor]). Preserve the day the task already
                 // had — a Weekly→Weekly move keeps it — and only fall back to today when it has none.
-                val targetWeekday = moved.weekday ?: weekdayFor(target)
+                val targetWeekday = moved.weekday ?: target.weekdayForNewTask()
 
                 val newTemplateItem = ChecklistItem(
                     text = moved.text,
@@ -1645,28 +1646,6 @@ class InboxViewModel(
     }
 
     /**
-     * ISO weekday (1=Mon..7=Sun) to stamp on a row written into [checklist]: today for a Weekly-view
-     * checklist, null for a Standard one.
-     *
-     * `WeeklyChecklistDetailContent` renders one section per ISO day and filters
-     * `items.weekday == weekday`, so a weekday-NULL row inside a Weekly checklist is drawn by NO
-     * section: it exists in the template and the fill, shows up in this pager, and is invisible and
-     * unmanageable the moment the user opens that project. Defaulting to today matches the Weekly
-     * screen's own per-day add row rather than hiding Weekly projects from the pager and the move
-     * picker (which would silently drop whole projects out of the Inbox tab).
-     *
-     * Both sides of the pair must get the SAME value — the template feeds the edit screen, the fill
-     * feeds the detail screen, and a weekday on only one of them is the same invisibility bug one
-     * screen later.
-     */
-    private fun weekdayFor(checklist: Checklist): Int? =
-        if (checklist.viewMode == ChecklistViewMode.Weekly) {
-            Clock.System.todayIn(TimeZone.currentSystemDefault()).dayOfWeek.isoDayNumber
-        } else {
-            null
-        }
-
-    /**
      * Projects one checklist + its default fill into a pager page.
      *
      * FOLDER template nodes are mirrored into the fill like any other row (see
@@ -1720,6 +1699,9 @@ class InboxViewModel(
          */
         const val PAYWALL_SOURCE_DOCK_REPEAT = "inbox_capture_repeat_limit"
 
+        /** Paywall attribution for the "stayed from yesterday" card when its tasks need more free reminders. */
+        const val PAYWALL_SOURCE_CARRY_OVER = "carry_over_reminder_limit"
+
         /**
          * Stamped on every emit this screen shares with the control arm (`item_checked`,
          * `item_unchecked`, `item_auto_deleted`, `fill_completed`).
@@ -1760,6 +1742,11 @@ class InboxViewModel(
 /** The app's [CarryOverSource]; [source] is the reminder events' `source`. */
 internal fun CarryOverUseCase.asSource(source: String = "carry_over"): CarryOverSource = object : CarryOverSource {
     override fun observe(now: Instant) = observeStayedFromYesterday(now)
+    override suspend fun fits(
+        tasks: List<TodayReminderInfo.ItemLevel>,
+        target: CarryOverTarget,
+        canAddReminder: suspend (activeCount: Int) -> Boolean,
+    ) = fitsReminderLimit(tasks.associateWith { target }, canAddReminder = canAddReminder)
     override suspend fun move(tasks: List<TodayReminderInfo.ItemLevel>, target: CarryOverTarget) =
         move(tasks, target, source)
     override suspend fun undo(moves: List<CarryOverMove>) = undo(moves, source)

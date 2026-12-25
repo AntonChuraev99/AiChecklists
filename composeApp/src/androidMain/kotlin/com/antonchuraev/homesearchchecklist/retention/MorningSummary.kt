@@ -14,12 +14,15 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepositor
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.push.PushDismissReceiver
 import com.antonchuraev.homesearchchecklist.push.PushDisplayability
@@ -45,6 +48,8 @@ import kotlin.time.Instant
  *
  * The dates are written by [CarryOverUseCase], alarms included. Its events are sent out of session: no Activity
  * is open here, and a plain event would start a session nobody had.
+ *
+ * @param limits the user's limits as of now; null = unknown, nothing is refused.
  */
 internal class MorningSummary(
     context: Context,
@@ -56,6 +61,7 @@ internal class MorningSummary(
     private val languages: LanguageRepository,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
+    private val limits: suspend () -> UserLimits?,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
     private val appContext = context.applicationContext
@@ -96,7 +102,18 @@ internal class MorningSummary(
     /** @param batch when the tapped notification was built: the tasks it counted are looked up as of then. */
     suspend fun onMoveAll(batch: Long) = answering(R.string.morning_summary_failed, retry = moveAction(batch)) {
         val tasks = carryOver.observeStayedFromYesterday(Instant.fromEpochMilliseconds(batch)).first()
-        val result = carryOver.move(tasks, CarryOverTarget.Today, SOURCE, clock())
+        val now = clock()
+        if (!hasRoomFor(tasks, now)) {
+            reportAction(ACTION_MOVE_ALL_REFUSED, tasks.size)
+            val context = localized()
+            post(
+                title = context.getString(R.string.morning_summary_no_room),
+                body = context.getString(R.string.morning_summary_no_room_body),
+                actions = listOf(openAction()),
+            )
+            return@answering
+        }
+        val result = carryOver.move(tasks, CarryOverTarget.Today, SOURCE, now)
         val before = readUndo()?.takeIf { it.batch == batch }?.moves.orEmpty()
         val moves = before + result.moved.map { Move(it.checklistId, it.fillId, it.previous, it.movedTo) }
         if (result.moved.isNotEmpty()) prefs.saveMorningUndo(json.encodeToString(Undo.serializer(), Undo(batch, moves)))
@@ -163,11 +180,16 @@ internal class MorningSummary(
         val zone = TimeZone.currentSystemDefault()
         val tomorrow = now.toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
         val ahead = repository.observeRemindersInRange(now.toEpochMilliseconds(), tomorrow.toEpochMilliseconds() - 1).first()
-        return morningSummaryText(localized(), ahead, stayed = carryOver.observeStayedFromYesterday(now, zone).first().size)
+        val stayed = carryOver.observeStayedFromYesterday(now, zone).first()
+        return morningSummaryText(localized(), ahead, stayed = stayed.size, canMove = hasRoomFor(stayed, now))
     }
 
+    /** Whether "Move all" fits under the free reminder limit; the limits are read only when it takes a place. */
+    private suspend fun hasRoomFor(tasks: List<TodayReminderInfo.ItemLevel>, now: Instant): Boolean =
+        carryOver.fitsReminderLimit(tasks.associateWith { CarryOverTarget.Today }, now) { limits().canAddReminder(it) }
+
     private suspend fun show(text: MorningSummaryText, now: Instant, quiet: Boolean) {
-        val move = if (text.stayed > 0) moveAction(now.toEpochMilliseconds(), text.stayed) else null
+        val move = if (text.stayed > 0 && text.canMove) moveAction(now.toEpochMilliseconds(), text.stayed) else null
         post(text.title, text.body, listOfNotNull(move, openAction()), quiet)
     }
 
@@ -267,6 +289,9 @@ internal class MorningSummary(
 
         const val PUSH_TYPE = AnalyticsEvents.LocalPushType.MORNING_SUMMARY
         const val ACTION_MOVE_ALL = "move_all"
+
+        /** "Move all" tapped with too few free reminders left; nothing was moved. */
+        const val ACTION_MOVE_ALL_REFUSED = "move_all_limit"
         const val ACTION_UNDO = "undo"
 
         /** `AnalyticsParams.SOURCE` of the reminder events of moved tasks. */

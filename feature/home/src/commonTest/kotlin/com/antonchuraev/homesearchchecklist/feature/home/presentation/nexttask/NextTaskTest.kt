@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -28,6 +29,13 @@ class NextTaskTest {
     @Test
     fun nearestTaskOfToday_wins_whateverTheListOrder() {
         assertEquals("near", next(task("late", at(21, 0)), task("near", at(17, 0)), task("tomorrow", at(9, 0, day = 24))))
+    }
+
+    @Test
+    fun cardColour_isTheChosenOne_elseTheAutomatic_andTheInboxKeepsItsOwn() {
+        assertEquals(GistiColors.projectSolid(1L, 4), nextTaskColor(1L, isInbox = false, colorIndex = 4))
+        assertEquals(GistiColors.projectSolid(1L), nextTaskColor(1L, isInbox = false, colorIndex = null))
+        assertEquals(GistiColors.inboxSolid, nextTaskColor(1L, isInbox = true, colorIndex = 4))
     }
 
     @Test

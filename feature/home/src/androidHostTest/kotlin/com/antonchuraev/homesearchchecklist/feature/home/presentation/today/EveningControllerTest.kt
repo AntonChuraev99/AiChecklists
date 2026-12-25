@@ -12,6 +12,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
@@ -51,11 +52,15 @@ class EveningControllerTest {
     )
     private var checklist = Checklist(id = 1L, name = "Home", items = fill.value.items.map { ChecklistItem(text = it.text).withId("t_${it.text}") })
     private var writesFail = false
+    private var freeLimit = Int.MAX_VALUE
+    private var limitHits = 0
 
     private val repository = object : ChecklistRepository by unused<ChecklistRepository>() {
         override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = fill.map { fill ->
             fill.items.filter { !it.checked && it.reminderAt in fromMs..toMs }.map(::info)
         }
+        override suspend fun countActiveReminders(): Int = fill.value.items.count { it.isReminderActive(clock.value) }
+        override suspend fun countActiveRepeatSchedules(): Int = 0
         override suspend fun getFillById(id: Long): ChecklistFill = fill.value
         override suspend fun getChecklistById(id: Long): Checklist = checklist
         override suspend fun updateFill(fill: ChecklistFill) {
@@ -120,6 +125,8 @@ class EveningControllerTest {
             logger = Logger,
             minutes = clock,
             now = { clock.value },
+            canAddReminder = { it < freeLimit },
+            onReminderLimit = { limitHits++ },
             zone = { zone },
         )
         backgroundScope.launch { controller.state.collect {} }
@@ -220,6 +227,40 @@ class EveningControllerTest {
         writesFail = false
         controller.onIntent(EveningIntent.Finish)
         assertEquals(1, controller.state.value.night?.dropped)
+    }
+
+    // Ringing now: the cake and the dentist. Moved to tomorrow, "stayed" and the plumber take a place each.
+    @Test
+    fun `over the free limit nothing is written and the choices stay`() = test {
+        val before = fill.value.items
+        freeLimit = 3
+        val controller = controller()
+        controller.finishWith()
+
+        assertEquals(before, fill.value.items)
+        assertEquals(1, limitHits)
+        val wrapUp = assertNotNull(controller.state.value.wrapUp)
+        assertEquals(Triple(3, false, false), Triple(wrapUp.tasks.size, wrapUp.saving, wrapUp.failed))
+        assertNull(controller.state.value.night)
+
+        controller.onIntent(EveningIntent.Choose(plumber.id, EveningChoice.Someday))
+        controller.onIntent(EveningIntent.Finish)
+        assertEquals(3, controller.state.value.night?.moved)
+        assertEquals(1, limitHits)
+    }
+
+    @Test
+    fun `a higher limit or a dropped task makes room`() = test {
+        freeLimit = 4
+        val controller = controller()
+        controller.finishWith()
+        assertEquals(3, controller.state.value.night?.moved)
+        controller.onIntent(EveningIntent.Undo)
+
+        freeLimit = 3
+        controller().finishWith("cake" to EveningChoice.Drop)
+        assertEquals(0, limitHits)
+        assertTrue(fill.value.items.none { it.id == cake.id })
     }
 
     @Test

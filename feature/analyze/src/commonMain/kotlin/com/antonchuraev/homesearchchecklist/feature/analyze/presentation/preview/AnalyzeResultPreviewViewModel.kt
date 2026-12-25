@@ -24,6 +24,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -463,9 +464,10 @@ class AnalyzeResultPreviewViewModel(
                     return@launch
                 }
 
-                val templateItems = texts.map { ChecklistItem(text = it) }
+                val weekday = project.weekdayForNewTask()
+                val templateItems = texts.map { ChecklistItem(text = it, weekday = weekday) }
                 val fillItems = templateItems.map { item ->
-                    ChecklistFillItem(text = item.text, checked = false, note = null, templateItemId = item.id)
+                    ChecklistFillItem(text = item.text, checked = false, note = null, weekday = weekday, templateItemId = item.id)
                 }
                 checklistRepository.getDefaultFillByChecklistId(projectId).first()?.let { fill ->
                     checklistRepository.updateFill(fill.copy(items = fill.items + fillItems))

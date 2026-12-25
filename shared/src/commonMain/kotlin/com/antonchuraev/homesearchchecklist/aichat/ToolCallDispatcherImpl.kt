@@ -29,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
@@ -267,10 +268,12 @@ class ToolCallDispatcherImpl(
         // Every other add path links them; without the link the row renders as an UNLINKED legacy row
         // and folder-mode dumps it at the bottom regardless of its template position — that mismatch
         // is what makes later-added items look like they "land in the middle".
-        val newTemplateItem = ChecklistItem(text = toolCall.itemText, checked = false)
+        val weekday = checklist.weekdayForNewTask()
+        val newTemplateItem = ChecklistItem(text = toolCall.itemText, checked = false, weekday = weekday)
         val newFillItem = ChecklistFillItem(
             text = toolCall.itemText,
             checked = false,
+            weekday = weekday,
             templateItemId = newTemplateItem.id,
         )
         val updatedFill = fill.copy(items = fill.items + newFillItem)
@@ -770,9 +773,10 @@ class ToolCallDispatcherImpl(
 
         // Pair each template item with its fill row via templateItemId (see handleAddItem note) so the
         // rows are never unlinked legacy rows that folder-mode would dump at the bottom.
-        val newTemplateItems = toolCall.itemTexts.map { ChecklistItem(text = it, checked = false) }
+        val weekday = checklist.weekdayForNewTask()
+        val newTemplateItems = toolCall.itemTexts.map { ChecklistItem(text = it, checked = false, weekday = weekday) }
         val newFillItems = newTemplateItems.map {
-            ChecklistFillItem(text = it.text, checked = false, templateItemId = it.id)
+            ChecklistFillItem(text = it.text, checked = false, weekday = weekday, templateItemId = it.id)
         }
         val updatedFill = fill.copy(items = fill.items + newFillItems)
         checklistRepository.updateFill(updatedFill)
@@ -949,11 +953,13 @@ class ToolCallDispatcherImpl(
 
         // Template + fill in lockstep with a fresh templateItemId link — an unlinked fill row is
         // what makes later items "land in the middle" in folder mode (see handleAddItem).
-        val newTemplateItem = ChecklistItem(text = item.text, checked = item.checked)
+        val weekday = item.weekday ?: target.weekdayForNewTask()
+        val newTemplateItem = ChecklistItem(text = item.text, checked = item.checked, weekday = weekday)
         val newFillItem = ChecklistFillItem(
             text = item.text,
             checked = item.checked,
             note = item.note,
+            weekday = weekday,
             priority = item.priority,
             templateItemId = newTemplateItem.id,
             // A move is not a new tick: a checked item keeps the time it was completed.

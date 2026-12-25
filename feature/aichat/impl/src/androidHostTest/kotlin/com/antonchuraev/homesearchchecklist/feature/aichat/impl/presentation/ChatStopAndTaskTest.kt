@@ -165,6 +165,32 @@ class ChatStopAndTaskTest {
     }
 
     @Test
+    fun clearedDate_isForgottenWithTheDraftThatWasSent() = runTest(main) {
+        val rig = rig()
+        rig.type("Buy milk tomorrow")
+        rig.vm.sendIntent(ChatScreenIntent.OnDismissDraftDate)
+        rig.vm.sendIntent(ChatScreenIntent.OnSendClick)
+        rig.settle()
+        assertEquals("", rig.state.inputText)
+
+        rig.type("Call mom tomorrow at 9:00")
+        assertNotNull("the next draft has its own date", rig.state.visibleTaskSuggestion!!.date)
+        rig.vm.sendIntent(ChatScreenIntent.OnAddDraftAsTask)
+        rig.settle()
+        assertEquals(1, rig.dispatched.filterIsInstance<ToolCall.SetItemReminder>().size)
+    }
+
+    @Test
+    fun clearedDate_isForgottenWhenAChipReplacesTheDraft() = runTest(main) {
+        val rig = rig()
+        rig.type("Buy milk tomorrow")
+        rig.vm.sendIntent(ChatScreenIntent.OnDismissDraftDate)
+        rig.vm.sendIntent(ChatScreenIntent.OnPrefillInput("Call mom "))
+        rig.type("Call mom tomorrow")
+        assertNotNull(rig.state.visibleTaskSuggestion!!.date)
+    }
+
+    @Test
     fun twoTapsOnAdd_makeOneTask() = runTest(main) {
         val gate = CompletableDeferred<Unit>()
         val rig = rig(dispatchGate = gate)
