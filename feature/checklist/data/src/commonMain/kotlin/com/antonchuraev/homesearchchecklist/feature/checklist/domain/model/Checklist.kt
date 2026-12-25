@@ -31,7 +31,7 @@ internal fun generateEntityId(prefix: String = ""): String =
  *
  * Deliberately NOT the constructor default, which stays `false`. That default is also what every
  * decode path hands an OLD row or document that predates the field — Room column default, the
- * kotlinx sync payload, the Android Firestore map (`toChecklistSyncData`), wasmJs Firestore, the MCP
+ * kotlinx sync payload, the Android Firestore map (`toChecklistSyncData`), web Firestore, the MCP
  * server. Flipping it would silently re-style every existing list on its next read. Creation sites
  * pass this value explicitly instead; a per-list choice already stored is never touched.
  */

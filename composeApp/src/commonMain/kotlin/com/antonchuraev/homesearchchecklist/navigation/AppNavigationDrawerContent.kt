@@ -1,6 +1,5 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,9 +40,6 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
@@ -58,12 +54,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.components.TelegramLogo
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.calendar_nav_label
-import aichecklists.core.designsystem.generated.resources.drawer_promo_android_bottom
-import aichecklists.core.designsystem.generated.resources.drawer_promo_android_cd
-import aichecklists.core.designsystem.generated.resources.drawer_promo_android_top
 import aichecklists.core.designsystem.generated.resources.drawer_promo_web_bottom
 import aichecklists.core.designsystem.generated.resources.drawer_promo_web_cd
 import aichecklists.core.designsystem.generated.resources.drawer_promo_web_top
@@ -86,7 +78,6 @@ import aichecklists.core.designsystem.generated.resources.paywall_privacy
 import aichecklists.core.designsystem.generated.resources.paywall_terms
 import aichecklists.core.designsystem.generated.resources.settings_title
 import aichecklists.core.designsystem.generated.resources.update_feed_menu_item
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -212,21 +203,18 @@ fun AppNavigationDrawerContent(
     // ModalDrawerSheet already applies DrawerDefaults.windowInsets, so we
     // must NOT add statusBarsPadding/navigationBarsPadding here — it would
     // double-pad.
-    val platformName = remember { getPlatformName() }
-
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
     ) {
-        // Cross-promo store badge: points the user to the OTHER platform.
+        // Cross-promo badge: points the user to the web app.
         // Lives inside the scrollable Column (not a pinned footer) so it never
         // gets clipped on landscape / large font scales.
-        DrawerStorePromoBadge(
-            platformName = platformName,
-            onClick = { url ->
+        DrawerWebPromoBadge(
+            onClick = {
                 onCloseDrawer()
-                openLink(url)
+                openLink(WEB_APP_URL)
             },
         )
 
@@ -429,10 +417,7 @@ fun AppNavigationDrawerContent(
 }
 
 /**
- * Cross-promotion store badge in the drawer header. Surfaces the OTHER platform:
- * - on Web (wasmJs) → "GET IT ON Google Play" → [GOOGLE_PLAY_URL]
- * - on Android (and iOS / anything else, since iOS isn't shipped) → the web app at
- *   [WEB_APP_URL].
+ * Cross-promotion badge in the drawer header: the web app at [WEB_APP_URL].
  *
  * Styled as a distinct outlined badge (not a NavigationDrawerItem) per design ask,
  * mirroring the swapface StoreBadge: surfaceContainerHigh fill, outlineVariant
@@ -440,24 +425,12 @@ fun AppNavigationDrawerContent(
  * padding matches the section items so it aligns with the list below.
  */
 @Composable
-private fun DrawerStorePromoBadge(
-    platformName: String,
-    onClick: (url: String) -> Unit,
+private fun DrawerWebPromoBadge(
+    onClick: () -> Unit,
 ) {
-    val isWeb = platformName == "web"
-    val targetUrl = if (isWeb) GOOGLE_PLAY_URL else WEB_APP_URL
-    val topRes = if (isWeb) Res.string.drawer_promo_android_top else Res.string.drawer_promo_web_top
-    val bottomRes = if (isWeb) Res.string.drawer_promo_android_bottom else Res.string.drawer_promo_web_bottom
-    // stringResource resolves async on wasmJs. These promo strings are first requested
-    // only when the drawer opens, so the first composition can land before the value
-    // loads — and it didn't recompose until an unrelated invalidation (window resize),
-    // leaving the label blank. produceState + the suspend getString forces a recomposition
-    // the moment the value arrives, so the label appears on first open.
-    val topLine by produceState("", topRes) { value = getString(topRes) }
-    val bottomLine by produceState("", bottomRes) { value = getString(bottomRes) }
-    val cd = stringResource(
-        if (isWeb) Res.string.drawer_promo_android_cd else Res.string.drawer_promo_web_cd
-    )
+    val topLine = stringResource(Res.string.drawer_promo_web_top)
+    val bottomLine = stringResource(Res.string.drawer_promo_web_bottom)
+    val cd = stringResource(Res.string.drawer_promo_web_cd)
 
     val badgeShape = RoundedCornerShape(12.dp)
     Row(
@@ -472,28 +445,16 @@ private fun DrawerStorePromoBadge(
             .clip(badgeShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, badgeShape)
-            .clickable { onClick(targetUrl) }
+            .clickable(onClick = onClick)
             .semantics { contentDescription = cd }
             .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd),
     ) {
-        if (isWeb) {
-            // Official multi-color Google Play glyph as a code-built ImageVector
-            // (see GooglePlayLogo) — NOT the XML drawable, whose runtime parser
-            // renders blank on wasmJs/Skiko. contentDescription is null — the badge
-            // Row already owns the semantic label.
-            Image(
-                imageVector = GooglePlayLogo,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.Public,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        Icon(
+            imageVector = Icons.Outlined.Public,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
         Column {
             Text(
                 text = topLine,
@@ -510,15 +471,9 @@ private fun DrawerStorePromoBadge(
     }
 }
 
-// Cross-promo URLs. NOTE: GOOGLE_PLAY_URL duplicates feature:paywall's internal
-// GISTI_GOOGLE_PLAY_URL (same value) — that const is module-internal and not
-// reachable from composeApp. Candidate for future consolidation into a shared
-// core constant.
 // Root-swap 2026-07-01: the app lives on app.gisti-ai.com now; apex serves the
 // static SEO landing. This in-app "open web version" link must point at the app.
 private const val WEB_APP_URL = "https://app.gisti-ai.com/"
-private const val GOOGLE_PLAY_URL =
-    "https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists"
 
 @Composable
 private fun DrawerSectionLabel(text: String) {

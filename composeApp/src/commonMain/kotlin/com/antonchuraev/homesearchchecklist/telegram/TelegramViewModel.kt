@@ -5,7 +5,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
-import com.antonchuraev.homesearchchecklist.core.common.api.webReminderTarget
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.analyticsValue
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountError
@@ -108,7 +107,6 @@ class TelegramViewModel(
             TelegramIntent.DisconnectConfirmed -> onDisconnect()
             TelegramIntent.RetryClicked -> if (_screenState.value is TelegramScreenState.Error) loadStatus(showLoading = true)
             is TelegramIntent.ReminderChannelClicked -> onReminderChannelClicked(intent.target)
-            is TelegramIntent.WebReminderChannelClicked -> onWebReminderChannelClicked(intent.on)
         }
     }
 
@@ -436,14 +434,6 @@ class TelegramViewModel(
     }
 
     // ── Reminder channel (reminders-addendum.md §6) ─────────────────────────
-
-    private fun onWebReminderChannelClicked(on: Boolean) {
-        val state = _screenState.value as? TelegramScreenState.Linked ?: return
-        val current = state.displayedReminderChannel ?: return // section hidden — no row to tap
-        // null = the tapped row is already selected: standard radio behaviour, no request.
-        val target = webReminderTarget(current, on) ?: return
-        onReminderChannelClicked(target)
-    }
 
     /**
      * Latest tap wins: the tap shows at once ([TelegramScreenState.Linked.channelSaving]); while a

@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  * offending JSON input in its own message, so forwarding it would leak the very content this
  * avoids quoting (see `messageLeaksNoUserContent` in the tests).
  *
- * ⚠️ [cause] is still chained, because a Kotlin/Wasm NPE is only diagnosable via its stack —
+ * ⚠️ [cause] is still chained, because a Kotlin/Wasm NPE (former web app) is only diagnosable via its stack —
  * and a chained kotlinx.serialization cause carries that JSON in ITS message. Redacting that
  * would mean dropping the stack, i.e. the whole point. Pre-existing exposure, not added here:
  * today the bare throwable already reaches the logger the same way.
@@ -40,7 +40,7 @@ class ChecklistItemConverters {
     /**
      * Decodes a JSON list column, rewriting any failure into [ChecklistJsonDecodeException].
      *
-     * A bare `decodeFromString` surfaces as a context-free throwable — a Kotlin/Wasm NPE arrives
+     * A bare `decodeFromString` surfaces as a context-free throwable — a Kotlin/Wasm NPE (former web app) arrives
      * with `message == null`, which reads as "something, somewhere, is null" and localises nothing.
      * This is exactly what happened on the prod web origin: an infinite Home spinner whose only
      * evidence was `NullPointerException: null`.

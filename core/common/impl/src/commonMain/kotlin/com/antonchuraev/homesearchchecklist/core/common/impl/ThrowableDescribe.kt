@@ -8,11 +8,11 @@ private const val MAX_CAUSE_DEPTH = 8
  * Android: type, message, stack, and the whole causal chain.
  *
  * Exists because the web logger used to print `throwable.message` and nothing else. For a
- * Kotlin/Wasm NPE that message is literally `null`, so a prod crash logged as
+ * Kotlin/Wasm NPE (the former Compose/wasm web app) that message is literally `null`, so a prod crash logged as
  * `calendar_range_fetch_failed | null` — type, stack and cause all discarded at the sink.
  * A tag saying "something was null somewhere" is indistinguishable from no log at all.
  *
- * The type is printed even when the stack is unusable: prod wasm frames are bare
+ * The type is printed even when the stack is unusable: that app's prod wasm frames were bare
  * `wasm-function[27042]`, but knowing it was a `SerializationException` rather than an NPE
  * already splits the search space in half.
  */

@@ -40,7 +40,8 @@ release.keystore
 google-services.json
 GoogleService-Info.plist
 
-# Generated wasmJs init.js (contains Firebase web API key — built from init.js.template)
+# Generated init.js of the removed Compose/wasm web app (contains the Firebase web API key).
+# Kept ignored: an old checkout still has the file on disk after the wasmJs removal.
 composeApp/src/wasmJsMain/resources/init.js
 
 # Google Service Account keys (NEVER commit!)

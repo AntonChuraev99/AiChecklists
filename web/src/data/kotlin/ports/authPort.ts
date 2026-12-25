@@ -1,4 +1,4 @@
-// AuthPort on Firebase Auth — the wasm app's `__googleSignIn` / `__authReadyPromise` /
+// AuthPort on Firebase Auth — the former Compose/wasm web app's `__googleSignIn` / `__authReadyPromise` /
 // redirect-return consumer, behaviour unchanged: popup on desktop, redirect on mobile web (and when
 // the browser blocks the popup). Error codes go to Kotlin verbatim (PortGoogleAuthRepository maps them).
 import type { FirebaseApp } from 'firebase/app';

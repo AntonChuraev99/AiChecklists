@@ -48,7 +48,7 @@ class InboxDisplayPrefsRepositoryImplTest {
         // The throw crosses a coroutine boundary (combine runs its sources in a child scope), and on
         // JVM kotlinx stacktrace recovery COPIES a copyable exception there, handing the catch a
         // reconstruction with the original attached as `cause`. assertSame would then pass on
-        // wasmJs/native and fail on the host run for a code path that is perfectly correct. What
+        // js/native and fail on the host run for a code path that is perfectly correct. What
         // actually matters is unchanged: the real throwable — with its real stack — is reachable
         // from what the logger got, so Crashlytics records the cause and not a bare message.
         assertTrue(

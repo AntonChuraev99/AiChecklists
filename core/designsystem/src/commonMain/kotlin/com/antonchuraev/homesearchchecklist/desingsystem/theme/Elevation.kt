@@ -469,7 +469,6 @@ object AppSurface {
      *  - **Android, cold start / theme mismatch** — the `values-night` qualifier follows the SYSTEM
      *    night setting while the app's theme comes from DataStore, so a dark-theme app launched on a
      *    light-mode phone paints CREAM shoulders until `MainActivity`'s runtime setter lands.
-     *  - **wasmJs** — no `windowBackground` exists behind the Skiko canvas at all.
      *
      * A hole whose colour is decided outside the composition cannot be reasoned about, cannot be
      * screenshot-tested honestly, and cannot be made consistent across the two platforms this file

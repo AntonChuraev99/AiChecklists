@@ -37,8 +37,8 @@ fun AppTheme(
         ?: if (darkTheme) DarkColorScheme else LightColorScheme
 
     // TODO(ux-overhaul): resolve from the platform once `isReducedMotionEnabled()` exists — Android
-    //  reads Settings.Global.ANIMATOR_DURATION_SCALE, wasmJs reads the
-    //  `(prefers-reduced-motion: reduce)` media query. The expect/actual is owned by @kmp-expert and
+    //  reads Settings.Global.ANIMATOR_DURATION_SCALE, iOS reads
+    //  `UIAccessibility.isReduceMotionEnabled`. The expect/actual is owned by @kmp-expert and
     //  the platform specialists; `false` here preserves today's behaviour exactly. See
     //  [LocalReducedMotion] for the contract call sites must honour.
     val reducedMotion = false

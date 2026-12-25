@@ -26,9 +26,9 @@ const REDIRECT_HOSTS = new Set([
 const FIREBASE_AUTH_HOST = "aichecklists-40230.firebaseapp.com";
 
 // Digital Asset Links for Android App Links on app.gisti-ai.com. Served by the WORKER
-// (not a static asset) so it survives every wasm rebuild — the assets dir is build
+// (not a static asset) so it survives every web rebuild — the assets dir is build
 // output and gets wiped — and is never shadowed by the SPA not_found fallback (which
-// would return the empty-canvas index.html and fail Google's verifier). Lets the gallery
+// would return index.html and fail Google's verifier). Lets the gallery
 // deep-link (https://app.gisti-ai.com/?g=create&template=…) open the installed app.
 // Fingerprints:
 //  [0] Play App Signing key SHA-256 — matches Play Console → App integrity → "Digital Asset
@@ -51,7 +51,7 @@ const ASSETLINKS_JSON = JSON.stringify([
 ]);
 
 // robots.txt for app.gisti-ai.com. Served by the WORKER for the same reason as
-// assetlinks.json above: the assets dir is wasm build output (wiped every rebuild) and the
+// assetlinks.json above: the assets dir is web build output (wiped every rebuild) and the
 // SPA not_found fallback would otherwise answer /robots.txt with index.html.
 //
 // That fallback is exactly the bug this fixes (found 2026-07-28): the subdomain had NO
@@ -61,15 +61,15 @@ const ASSETLINKS_JSON = JSON.stringify([
 //
 // Consequence: Googlebot crawled gallery deep-links like
 // /?g=create&template=<slug>&utm_source=gallery and filed them as "duplicate, no
-// user-selected canonical" — correct, since the Compose/Skiko canvas returns the same
-// empty DOM at every URL. Meanwhile 14 real gallery pages listed in the landing sitemap
+// user-selected canonical" — correct, since the client-rendered app returned the same
+// empty shell at every URL (then a Compose/Skiko canvas, now the React SPA). Meanwhile 14 real gallery pages listed in the landing sitemap
 // had never been crawled at all. The crawl budget was going to an unbounded URL space
 // that can never rank, instead of to the pages that can.
 //
 // The bare root stays crawlable: brand queries ("gisti") legitimately resolve to it.
-const ROBOTS_TXT = `# app.gisti-ai.com — the Gisti web app (Compose/Skiko canvas).
-# Every URL here renders the same empty DOM, so crawling beyond the root cannot
-# produce a useful result. Indexable content lives on https://gisti-ai.com/.
+const ROBOTS_TXT = `# app.gisti-ai.com — the Gisti web app (client-rendered React SPA).
+# Every URL here serves the same app shell with private, signed-in content, so
+# crawling beyond the root cannot produce a useful result. Indexable content lives on https://gisti-ai.com/.
 User-agent: *
 Allow: /$
 Allow: /.well-known/
@@ -118,14 +118,14 @@ export default {
       return fetch(new Request(target.toString(), request));
     }
     const assetResponse = await env.ASSETS.fetch(request);
-    // Force revalidation on the SPA shell (index.html) and Compose Resources. Both live
-    // at STABLE URLs: index.html via the SPA fallback, and .cvr/drawables/fonts under
-    // /composeResources/. Cloudflare Assets gives them max-age (the .cvr had 86400), so
+    // Force revalidation on the SPA shell (index.html) and any leftover Compose Resources
+    // of the former Compose/wasm web app. Both live at STABLE URLs: index.html via the SPA
+    // fallback, and .cvr/drawables/fonts under /composeResources/. Cloudflare Assets gives them max-age (the .cvr had 86400), so
     // for up to that long after a deploy a returning browser serves a STALE shell/bundle
     // without asking the server → users miss the new build and newly-added strings or
     // drawables render empty (recurring; fresh in incognito, stale in a returning
     // profile). With the existing ETag, revalidation is a cheap 304 when unchanged and
-    // pulls fresh bytes the moment they change. Hashed wasm/js keep their immutable
+    // pulls fresh bytes the moment they change. Hashed js/wasm (sqlite) assets keep their immutable
     // caching — their URL changes on every build, so they can never go stale.
     const isComposeResource = url.pathname.includes("/composeResources/");
     const isHtml = (assetResponse.headers.get("content-type") || "").includes("text/html");

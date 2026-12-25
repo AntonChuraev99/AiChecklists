@@ -68,7 +68,7 @@ class AppNavigatorImpl : AppNavigator {
         // times, not just first composition. Dropping the last entry crashes NavDisplay
         // on next recomposition with "backstack cannot be empty". When on root,
         // browser/OS back should be no-op (Compose handles app-exit on Android, browser
-        // navigates above on wasmJs).
+        // navigates above on the web).
         if (backStack.size > 1) backStack.removeAt(backStack.size - 1)
     }
 

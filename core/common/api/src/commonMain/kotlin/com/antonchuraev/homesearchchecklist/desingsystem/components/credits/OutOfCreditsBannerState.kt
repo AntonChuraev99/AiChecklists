@@ -50,7 +50,7 @@ sealed interface OutOfCreditsBannerState {
     data class Premium(val lowBalance: Boolean = false) : OutOfCreditsBannerState
 
     /**
-     * Web (wasmJs) visitor not signed in with Google: 0 credits until the sign-in grants the starter
+     * Web visitor not signed in with Google: 0 credits until the sign-in grants the starter
      * pack. CTA "Sign in with Google" → the host's existing sign-in flow. Never on Android/iOS — a
      * non-linked Android user already got the starter pack at install, so signing in grants nothing.
      */

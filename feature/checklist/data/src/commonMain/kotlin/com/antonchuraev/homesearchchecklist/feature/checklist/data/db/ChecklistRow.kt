@@ -10,7 +10,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
  * nullable** values (`name`, `items`, `viewMode`, `repeatRule` as `String?`) so the Room cursor
  * mapping never (a) assigns a NULL cell into a non-null field, nor (b) invokes a TypeConverter that
  * can throw while the flow is being collected. Both are what killed the whole `checklists` flow on
- * the prod web origin (a `NullPointerException` with `message == null` on the wasmJs `sqlite-web`
+ * the prod web origin (a `NullPointerException` with `message == null` on the former Compose/wasm web app's `sqlite-web`
  * driver, and a `ChecklistJsonDecodeException` on any invalid `items` JSON), leaving every reader —
  * all four Home boot flows — stuck on an infinite spinner.
  *

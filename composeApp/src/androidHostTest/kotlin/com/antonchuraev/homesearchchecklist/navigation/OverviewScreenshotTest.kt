@@ -255,7 +255,6 @@ class OverviewScreenshotTest {
             theme = AppThemeMode.Light,
             dynamicColor = false,
             telegramConnected = true,
-            isWeb = false,
             versionName = "1.28.0",
         )
         val Guest = Free.copy(

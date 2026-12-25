@@ -1,4 +1,4 @@
-// AnalyticsPort: Firebase GA4 + Amplitude, dual-send — the wasm app's `__analytics*` bridges
+// AnalyticsPort: Firebase GA4 + Amplitude, dual-send — the former Compose/wasm web app's `__analytics*` bridges
 // (init.js) with the same events and the same no-throw rule: a failure in one sink never affects the
 // other, and nothing here ever throws into Kotlin.
 import * as amplitude from '@amplitude/analytics-browser';
@@ -15,7 +15,7 @@ import { AnalyticsPort } from 'gisti-shared';
 
 /**
  * `logEvent` without the typed GA4 overloads: the SDK types `screen_view` with `firebase_screen`,
- * while the wasm app (and every dashboard built on it) sends `screen_name`.
+ * while the former Compose/wasm web app (and every dashboard built on it) sends `screen_name`.
  */
 const logAnyEvent = logEvent as (analytics: Analytics, name: string, params?: Record<string, unknown>) => void;
 
@@ -46,7 +46,7 @@ export class FirebaseAmplitudeAnalyticsPort implements AnalyticsPort {
 
   constructor(app: FirebaseApp, amplitudeKey: string | undefined) {
     // getAnalytics() throws where GA4 cannot run (no cookies, some WebViews); events fired before
-    // it is ready are dropped — only the first splash events, as on the wasm app.
+    // it is ready are dropped — only the first splash events, as on the former Compose/wasm web app.
     isSupported()
       .then((ok) => {
         if (!ok) {
@@ -78,7 +78,7 @@ export class FirebaseAmplitudeAnalyticsPort implements AnalyticsPort {
   }
 
   screenView(name: string): void {
-    // `screen_name`, as the wasm app sent it (dashboards are built on that parameter).
+    // `screen_name`, as the former Compose/wasm web app sent it (dashboards are built on that parameter).
     this.toBoth(
       'screenView',
       (ga) => logAnyEvent(ga, 'screen_view', { screen_name: name }),

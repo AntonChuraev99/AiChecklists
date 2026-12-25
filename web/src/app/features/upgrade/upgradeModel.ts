@@ -88,7 +88,7 @@ export function contextLine(source: UpgradeSource, usage: UsageDto | undefined, 
   }
 }
 
-/** GISTI_GOOGLE_PLAY_URL (WebInstallAppScreen.kt). */
+/** Gisti on Google Play (same listing as the Android app). */
 export const PLAY_LISTING_URL = 'https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists';
 /** TelegramConfig.BOT_URL. */
 export const TELEGRAM_BOT_URL = 'https://t.me/gisti_app_bot';

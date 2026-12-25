@@ -171,8 +171,9 @@ export class KotlinGistiStore implements GistiStore {
   constructor(options: { now?: () => EpochMs } = {}) {
     this.now = options.now ?? Date.now;
     const app = createFirebaseApp();
-    // Literal form so Vite detects and bundles the worker (dev + build). The wasm app's own worker
-    // file: same WebWorkerSQLiteDriver protocol, same opfs-sahpool VFS, same OPFS database.
+    // Literal form so Vite detects and bundles the worker (dev + build). The worker file
+    // inherited from the former Compose/wasm web app: same WebWorkerSQLiteDriver protocol, same
+    // opfs-sahpool VFS, same OPFS database its users already have.
     this.worker = new Worker(new URL('../../../../sqlite-wasm-worker/worker.js', import.meta.url), { type: 'module' });
     // The SAH pool is exclusive per origin: release it as the page goes away so the next load (or
     // another tab) can open the database.

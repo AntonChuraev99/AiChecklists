@@ -125,7 +125,7 @@ internal fun McpContent(
     onCopyEndpoint: () -> Unit,
     onOpenGuide: () -> Unit,
 ) {
-    // Outer Column centers the capped content column on wide (tablet/desktop wasmJs) viewports.
+    // Outer Column centers the capped content column on wide (tablet) viewports.
     Column(
         modifier = Modifier
             .fillMaxSize()

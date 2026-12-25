@@ -70,7 +70,7 @@ import javax.imageio.ImageIO
  * on a screen whose page sits at L\* 5.9 — the single largest tonal step in the frame. `#FAFAFA` is not a
  * colour this design system owns anywhere — it is Robolectric's window backdrop. On a device the same
  * hole resolves to `android:windowBackground` (cream) and reads as the bright nick the owner reported
- * from a Pixel 9; on wasmJs there is no `windowBackground` behind the canvas at all.
+ * from a Pixel 9.
  *
  * ## Why the backdrop here is MAGENTA
  * The bug is "an unowned colour shows through", so the test must not be able to pass by accident when

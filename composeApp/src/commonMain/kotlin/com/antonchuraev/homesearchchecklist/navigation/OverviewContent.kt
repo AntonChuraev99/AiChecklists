@@ -298,8 +298,8 @@ private fun overviewGroups(state: OverviewState): List<List<OverviewRow>> = list
         OverviewRow(
             OverviewAction.OtherPlatform,
             OverviewIcons.Globe,
-            stringResource(if (state.isWeb) Res.string.drawer_promo_android_bottom else Res.string.drawer_promo_web_bottom),
-            spoken = stringResource(if (state.isWeb) Res.string.drawer_promo_android_cd else Res.string.drawer_promo_web_cd),
+            stringResource(Res.string.drawer_promo_web_bottom),
+            spoken = stringResource(Res.string.drawer_promo_web_cd),
         ),
     ),
     listOf(

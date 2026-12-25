@@ -14,7 +14,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
  * The platform-independent [storagePath] (Firebase Storage object key
  * `users/<uid>/attachments/<fillId>/<itemId>/<attachmentId>.<ext>`) is the reliable cross-device
  * anchor; the web actual derives its `opfs://attachments/<fillId>/<itemId>/<attachmentId>.<ext>`
- * local path from it (see `AttachmentCloudStorage.wasmJs.kt` path contract).
+ * local path from it (the path contract of the former Compose/wasm web app).
  *
  * MUST be used at every site that (a) feeds the path to Coil `.data(...)`, (b) probes/downloads the
  * local bytes, or (c) opens the file externally — otherwise the download target and the read model

@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.telegram_connect_cta
 import aichecklists.core.designsystem.generated.resources.telegram_promo_body
-import aichecklists.core.designsystem.generated.resources.telegram_promo_body_web
 import aichecklists.core.designsystem.generated.resources.telegram_promo_cta_short
 import aichecklists.core.designsystem.generated.resources.telegram_promo_dismiss_cd
 import aichecklists.core.designsystem.generated.resources.telegram_promo_title
@@ -28,11 +27,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotio
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.InlineNudgeCard
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NudgeActionStyle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.TILE_HIDE_FONT_SCALE
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import org.jetbrains.compose.resources.stringResource
-
-/** `getPlatformName()` value of the wasmJs build. */
-private const val PLATFORM_WEB = "web"
 
 /** The logo inside the card's 36dp leading slot — a full-colour disc reads heavier than a glyph tile. */
 private val PromoLogoSize = 32.dp
@@ -48,7 +43,6 @@ internal fun AnimatedTelegramPromoBanner(
     onOpenTelegram: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    isWeb: Boolean = remember { getPlatformName() == PLATFORM_WEB },
 ) {
     val visibleState = remember { MutableTransitionState(initialState = visible) }
     visibleState.targetState = visible
@@ -67,7 +61,7 @@ internal fun AnimatedTelegramPromoBanner(
             fadeOut(AppMotion.effectsDefaultTween()) + shrinkVertically(AppMotion.spatialDefaultTween())
         },
     ) {
-        TelegramPromoBanner(isWeb = isWeb, onOpenTelegram = onOpenTelegram, onDismiss = onDismiss)
+        TelegramPromoBanner(onOpenTelegram = onOpenTelegram, onDismiss = onDismiss)
     }
 }
 
@@ -80,7 +74,6 @@ internal fun AnimatedTelegramPromoBanner(
  */
 @Composable
 internal fun TelegramPromoBanner(
-    isWeb: Boolean,
     onOpenTelegram: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,7 +83,7 @@ internal fun TelegramPromoBanner(
         // Brand logo, untinted and without the tinted tile (spec: the real Telegram mark).
         logo = { TelegramLogo(size = PromoLogoSize) },
         title = stringResource(Res.string.telegram_promo_title),
-        body = stringResource(if (isWeb) Res.string.telegram_promo_body_web else Res.string.telegram_promo_body),
+        body = stringResource(Res.string.telegram_promo_body),
         actionLabel = stringResource(
             if (largeFont) Res.string.telegram_promo_cta_short else Res.string.telegram_connect_cta,
         ),

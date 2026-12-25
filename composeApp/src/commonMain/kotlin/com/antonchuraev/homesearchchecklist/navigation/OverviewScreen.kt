@@ -40,7 +40,6 @@ private const val TAG = "Overview"
 
 // The drawer's promo badge keeps the same two links as private constants.
 private const val WEB_APP_URL = "https://app.gisti-ai.com/"
-private const val GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists"
 
 private enum class OverviewSheet { MorningSummary, Widgets, Voice }
 
@@ -107,7 +106,7 @@ fun OverviewScreen(
             OverviewAction.Rate -> onRateApp()
             OverviewAction.Feedback -> onLeaveFeedback()
             OverviewAction.Support -> safeOpenUri(uriHandler, logger, "mailto:${PaywallConfig.SUPPORT_EMAIL}")
-            OverviewAction.OtherPlatform -> safeOpenUri(uriHandler, logger, if (state.isWeb) GOOGLE_PLAY_URL else WEB_APP_URL)
+            OverviewAction.OtherPlatform -> safeOpenUri(uriHandler, logger, WEB_APP_URL)
             OverviewAction.Privacy -> safeOpenUri(uriHandler, logger, PaywallConfig.PRIVACY_POLICY_URL)
             OverviewAction.Terms -> safeOpenUri(uriHandler, logger, PaywallConfig.TERMS_OF_USE_URL)
         }

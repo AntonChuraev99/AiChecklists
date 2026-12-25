@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  */
 class SeparateCompletedLegacyDecodeTest {
 
-    // Same configuration as the wasmJs Firestore data source (`WasmFirestoreSyncDataSource.jsonParser`).
+    // Same configuration as the Firestore data source of the former Compose/wasm web app (`WasmFirestoreSyncDataSource.jsonParser`).
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test

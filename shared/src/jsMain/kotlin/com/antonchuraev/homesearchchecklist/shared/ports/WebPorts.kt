@@ -23,19 +23,19 @@ import org.w3c.dom.Worker
 //   `Double` = TS `number`), no Kotlin collections;
 // - async work returns a `Promise` (never a `suspend` export, ADR §5); a rejected Promise is a
 //   failure and Kotlin logs it with its message;
-// - documents travel as JSON strings: the wasm app's `init.js` bridges already produce exactly these
+// - documents travel as JSON strings: the former Compose/wasm web app's `init.js` bridges already produce exactly these
 //   strings (`_firestoreDocToJson`), so the TypeScript side lifts that code unchanged.
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Firebase Auth with Google (web: `signInWithPopup` on desktop, `signInWithRedirect` on mobile —
- * same split as the wasm app's `__googleSignIn`).
+ * same split as the former Compose/wasm web app's `__googleSignIn`).
  */
 @JsExport
 interface AuthPort {
     /**
      * Resolves once Firebase has restored the persisted session — the first `onAuthStateChanged`
-     * after `getRedirectResult` has run (the wasm app's `__authReadyPromise`): the signed-in user, or
+     * after `getRedirectResult` has run (the former Compose/wasm web app's `__authReadyPromise`): the signed-in user, or
      * null when nobody is signed in. Must resolve, not reject, on "no user".
      */
     fun restoreSession(): Promise<WebAuthUser?>
@@ -80,10 +80,10 @@ class WebSignInResult(
 )
 
 /**
- * Cloud Firestore (`firebase/firestore`), path-addressed like the wasm app's `__firestore*` bridges.
+ * Cloud Firestore (`firebase/firestore`), path-addressed like the former Compose/wasm web app's `__firestore*` bridges.
  *
  * Document JSON: the document's fields as a JSON object, Firestore Timestamps converted to epoch ms
- * (the wasm app's `_firestoreDocToJson`). Collection JSON: a JSON array of those objects, each with
+ * (the former Compose/wasm web app's `_firestoreDocToJson`). Collection JSON: a JSON array of those objects, each with
  * one extra field `cloudId` = the document id.
  */
 @JsExport
@@ -148,7 +148,7 @@ interface RemoteConfigPort {
 
 /**
  * Firebase Analytics (GA4) — `logEvent`, `setUserId`, `setUserProperties`. Fire-and-forget: the
- * implementation must not throw (the wasm app's `__analytics*` bridges guard every call).
+ * implementation must not throw (the former Compose/wasm web app's `__analytics*` bridges guard every call).
  */
 @JsExport
 interface AnalyticsPort {
@@ -198,7 +198,7 @@ interface TemplatesPort {
  * takes the ports and builds this.
  *
  * [worker] is the sqlite-wasm Worker created in TypeScript (`new Worker(new URL(...))`, so Vite
- * bundles it) — the same worker file, OPFS SAH-pool VFS and database file as the wasm app.
+ * bundles it) — the same worker file, OPFS SAH-pool VFS and database file as the former Compose/wasm web app.
  */
 class WebPorts(
     val worker: Worker,

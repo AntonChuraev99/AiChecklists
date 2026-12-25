@@ -23,11 +23,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     // Kotlin/JS (IR) — consumed by :shared through :feature:aichat:data (ADR 2026-11-18, step 3.3a).
     js {
         browser()

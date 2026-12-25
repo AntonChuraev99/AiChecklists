@@ -44,7 +44,7 @@ class FirebaseAiServiceImpl(
         private const val MAX_ERROR_BODY_CHARS = 300
 
         // Substrings that mark a retryable/transport transient error across platforms (Android
-        // OkHttp + wasmJs JS fetch messages). Lowercased match. NOT a stable API — best-effort only.
+        // OkHttp + JS fetch messages). Lowercased match. NOT a stable API — best-effort only.
         private val TRANSIENT_NETWORK_MARKERS = listOf(
             "unable to resolve host",
             "failed to connect",

@@ -711,7 +711,7 @@ private fun ChecklistDetailContent(
     }
     // BACK while expanded: hide the keyboard, then collapse to peek ONLY if the input is blank (a
     // non-blank draft holds the dock open). Once collapsed the handler disables → next BACK exits.
-    // PlatformBackHandler is the project's KMP-safe wrapper (no-op shape on wasmJs).
+    // PlatformBackHandler is the project's KMP-safe wrapper (no-op shape on iOS).
     PlatformBackHandler(enabled = dockExpanded || state.itemCreateMode) {
         chatFocusManager.clearFocus()
         when {
@@ -903,7 +903,7 @@ private fun ChecklistDetailContent(
     }
 
     // Item-create picker (ANY type). The callback dispatches only intents built from `result`, but on
-    // wasmJs a picker callback captures Compose state at composition time — wrap `onIntent` in
+    // the web a picker callback captures Compose state at composition time — wrap `onIntent` in
     // rememberUpdatedState so a re-composed lambda is always seen (filepicker stale-closure trap).
     val latestOnIntent by rememberUpdatedState(onIntent)
     val itemCreatePicker = rememberFilePickerLauncher(type = FilePickerType.ANY) { result ->

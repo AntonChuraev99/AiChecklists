@@ -272,7 +272,7 @@ class AndroidFirestoreSyncDataSource(
 // ── Serialization ────────────────────────────────────────────────────────────
 //
 // Hand-written maps, because the Firestore Android SDK speaks Map<String, Any?> rather than
-// kotlinx-serialization (the wasmJs data source encodes ChecklistSyncData.serializer() and so
+// kotlinx-serialization (the web data source encodes ChecklistSyncData.serializer() and so
 // picks up new fields for free — this one CANNOT).
 //
 // ⚠️ CONTRACT: every field of ChecklistSyncData / FillSyncData must appear in BOTH directions —

@@ -1,6 +1,6 @@
 // Cloudflare Worker configuration for the static SEO landing at the apex.
 //
-// Separate worker from the wasmJs app (see root wrangler.jsonc). The landing is
+// Separate worker from the React web app (see root wrangler.jsonc). The landing is
 // crawlable HTML served at https://gisti-ai.com/; the app lives on
 // https://app.gisti-ai.com/. Root-swap migration plan:
 // docs/plans/2026-07-01-landing-root-swap-migration-plan.md.

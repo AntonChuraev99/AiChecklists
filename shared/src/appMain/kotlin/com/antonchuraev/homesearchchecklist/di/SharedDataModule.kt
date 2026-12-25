@@ -5,7 +5,7 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.impl.di.remoteConf
 import org.koin.dsl.module
 
 /**
- * THE data Koin graph of the Compose apps (Android, iOS, the wasm web app): [sharedCommonDataModule]
+ * THE data Koin graph of the Compose apps (Android, iOS): [sharedCommonDataModule]
  * plus the platform SDK providers of Remote Config and Google auth, which the React web app's `js`
  * graph implements on TypeScript ports instead (`sharedJsDataModule`).
  *

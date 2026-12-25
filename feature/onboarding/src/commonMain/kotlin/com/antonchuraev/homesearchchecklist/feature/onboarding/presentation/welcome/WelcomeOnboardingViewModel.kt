@@ -32,8 +32,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
-import com.antonchuraev.homesearchchecklist.feature.onboarding.isWebTarget
-import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -80,15 +78,11 @@ class WelcomeOnboardingViewModel(
     private val ensureInbox: EnsureInboxUseCase,
     // Chat dock and voice call live in App.kt, not behind a route (FEATURE_SPEC §5.1).
     private val shellLaunchRequests: ShellLaunchRequests,
-    // Google-linked flag for the web "sign in to use AI" box (§5.3).
-    private val userDataRepository: UserDataRepository,
     // Voice dictation on Write / Talk: the chat's transcription (§4 voice).
     private val voiceTranscriber: OnboardingVoiceTranscriber,
     // Same expression as the Ask-pill call button, computed in App.kt (§5.4).
     isCallAvailable: Boolean = false,
     private val isDebugBuild: Boolean = false,
-    // Source-set fact (OnboardingPlatform.kt), not a platform string compared to a mirrored constant.
-    private val isWeb: Boolean = isWebTarget,
     // Defaults to the production Compose Resources `getString`; overridden in tests where that
     // path is not resolvable on the JVM host (see [WelcomeStringResolver]).
     private val stringResolver: WelcomeStringResolver = WelcomeStringResolver { getString(it) },
@@ -103,7 +97,6 @@ class WelcomeOnboardingViewModel(
                 ?: OnboardingStep.Showcase,
             inputText = savedStateHandle.get<String>(KEY_INPUT).orEmpty(),
             isCallAvailable = isCallAvailable,
-            isVoiceAvailable = voiceAvailable(isWeb, userDataRepository.getUserDataFlow().value.isGoogleLinked),
         ),
     )
     override val screenState: StateFlow<OnboardingUiState> = _screenState.asStateFlow()
@@ -131,15 +124,6 @@ class WelcomeOnboardingViewModel(
         }
         // Every init, for diagnostics (tells process-death restores apart).
         track(AnalyticsEvents.Onboarding.VM_CREATED, mapOf("is_restored" to restored.toString()))
-        if (isWeb) {
-            // The linked flag may land after the first read (the user record loads asynchronously),
-            // so follow it: the mic appears once credits can exist.
-            viewModelScope.launch {
-                userDataRepository.getUserDataFlow().collect { user ->
-                    _screenState.update { it.copy(isVoiceAvailable = voiceAvailable(isWeb, user.isGoogleLinked)) }
-                }
-            }
-        }
     }
 
     override fun onIntent(intent: OnboardingIntent) {
@@ -223,11 +207,6 @@ class WelcomeOnboardingViewModel(
 
     private fun handleVoiceStarted() {
         val step = _screenState.value.step
-        if (!_screenState.value.isVoiceAvailable) {
-            // Not a UX path: the mic is not rendered here (web, not linked to Google — 0 credits).
-            logger.warning(TAG, "mic press ignored: voice unavailable (web, not linked to Google)")
-            return
-        }
         if (!step.hasComposer) {
             // Not a UX path: the mic exists only on the Write / Talk composers.
             logger.warning(TAG, "mic press on $step ignored: no composer there")
@@ -251,12 +230,6 @@ class WelcomeOnboardingViewModel(
         if (phase !is OnboardingPhase.Recording && phase != OnboardingPhase.Idle) {
             // A recorder callback that outlived its press into a loader / Leaving: nothing to fill.
             logger.warning(TAG, "voice result ignored while $phase")
-            return
-        }
-        if (!state.isVoiceAvailable) {
-            // No mic is rendered without voice; a stray result must not spend a credit that cannot exist.
-            logger.warning(TAG, "voice result ignored: voice unavailable (web, not linked to Google)")
-            if (phase is OnboardingPhase.Recording) _screenState.update { it.copy(phase = OnboardingPhase.Idle) }
             return
         }
         val screen = (phase as? OnboardingPhase.Recording)?.screen ?: state.step
@@ -484,21 +457,12 @@ class WelcomeOnboardingViewModel(
     private suspend fun failAi(context: String, e: Throwable, reason: AiFailureReason) {
         logger.error(TAG, context, e)
         slowGenerationJob?.cancel()
-        val kind = resolveAiError(reason, isWeb, isGoogleLinked())
+        val kind = resolveAiError(reason)
         _screenState.update { it.copy(phase = OnboardingPhase.Idle, aiError = kind) }
         track(
             AnalyticsEvents.Onboarding.AI_ERROR_SHOWN,
             mapOf(AnalyticsParams.KIND to kind.wire, AnalyticsParams.FAILURE_REASON to reason.wireValue),
         )
-    }
-
-    private suspend fun isGoogleLinked(): Boolean = try {
-        userDataRepository.getUserData().isGoogleLinked
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logger.warning(TAG, "Google-linked flag unreadable, assuming signed out: ${e.message}")
-        false
     }
 
     // ── §4.4 Chip / §4.9 Plain list ──────────────────────────────────────────

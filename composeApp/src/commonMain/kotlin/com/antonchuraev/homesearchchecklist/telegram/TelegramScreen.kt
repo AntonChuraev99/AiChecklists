@@ -39,16 +39,12 @@ import aichecklists.core.designsystem.generated.resources.telegram_pending_step_
 import aichecklists.core.designsystem.generated.resources.telegram_pending_title
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_benefit
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_disconnect_note
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_disconnect_note_web
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_both
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_push
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram_body
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_saving_cd
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_title
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_off
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_on
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_web_on_body
 import aichecklists.core.designsystem.generated.resources.telegram_retry
 import aichecklists.core.designsystem.generated.resources.telegram_signin_body
 import aichecklists.core.designsystem.generated.resources.telegram_signin_cta
@@ -126,7 +122,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonDes
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
-import com.antonchuraev.homesearchchecklist.core.common.api.isWebOn
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
@@ -140,7 +135,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.integrations.IntegrationNoteRow
 import com.antonchuraev.homesearchchecklist.integrations.IntegrationRowTileSize
 import com.antonchuraev.homesearchchecklist.integrations.ValuePropRow
@@ -167,9 +161,6 @@ private val ChannelControlBox = 24.dp
 /** M3 disabled content alpha for the reminder row text while disconnecting (no DS alpha token). */
 private const val DisabledContentAlpha = 0.38f
 
-/** `getPlatformName()` value of the wasmJs build. */
-private const val PLATFORM_WEB = "web"
-
 /**
  * Stateless Telegram account-link screen (`docs/designs/telegram-screen-2026-11-19/spec.md`).
  *
@@ -187,7 +178,6 @@ fun TelegramScreen(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onAction: (TelegramAction) -> Unit,
-    isWeb: Boolean = remember { getPlatformName() == PLATFORM_WEB },
 ) {
     var showDisconnectDialog by rememberSaveable { mutableStateOf(false) }
     TelegramScreenLayout(
@@ -197,15 +187,11 @@ fun TelegramScreen(
         onAction = onAction,
         showDisconnectDialog = showDisconnectDialog,
         onDisconnectDialogChange = { showDisconnectDialog = it },
-        isWeb = isWeb,
     )
 }
 
 /**
  * [TelegramScreen] with the dialog visibility hoisted — lets screenshot tests pin the dialog open.
- *
- * @param isWeb the web build: the Reminders section shows 2 rows ("Send to Telegram" / "Don't send")
- *   instead of the 3 phone rows, and the Disconnect note uses the web copy (addendum §2.1, §4.1).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,7 +202,6 @@ internal fun TelegramScreenLayout(
     onAction: (TelegramAction) -> Unit,
     showDisconnectDialog: Boolean,
     onDisconnectDialogChange: (Boolean) -> Unit,
-    isWeb: Boolean,
 ) {
     AppScaffold(
         title = stringResource(Res.string.telegram_title),
@@ -229,7 +214,7 @@ internal fun TelegramScreenLayout(
             }
         },
     ) {
-        // Outer Column centres the capped content column on wide (tablet / web) viewports.
+        // Outer Column centres the capped content column on wide (tablet) viewports.
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -245,7 +230,6 @@ internal fun TelegramScreenLayout(
                 Spacer(Modifier.height(AppDimens.SpacingXl))
                 StateSlot(
                     state = state,
-                    isWeb = isWeb,
                     onAction = onAction,
                     onDisconnectClick = { onDisconnectDialogChange(true) },
                 )
@@ -259,10 +243,10 @@ internal fun TelegramScreenLayout(
     if (showDisconnectDialog) {
         when (state) {
             is TelegramScreenState.Linked -> DisconnectDialog(
-                note = when {
-                    !state.showsDisconnectReminderNote -> null
-                    isWeb -> stringResource(Res.string.telegram_reminders_disconnect_note_web)
-                    else -> stringResource(Res.string.telegram_reminders_disconnect_note)
+                note = if (state.showsDisconnectReminderNote) {
+                    stringResource(Res.string.telegram_reminders_disconnect_note)
+                } else {
+                    null
                 },
                 onConfirm = {
                     onDisconnectDialogChange(false)
@@ -298,7 +282,6 @@ private fun TelegramHero() {
 @Composable
 private fun StateSlot(
     state: TelegramScreenState,
-    isWeb: Boolean,
     onAction: (TelegramAction) -> Unit,
     onDisconnectClick: () -> Unit,
 ) {
@@ -325,7 +308,7 @@ private fun StateSlot(
                 is TelegramScreenState.SignedOut -> SignedOutContent(target, onAction)
                 is TelegramScreenState.NotLinked -> NotLinkedContent(target, onAction)
                 is TelegramScreenState.Pending -> PendingCard(target, onAction)
-                is TelegramScreenState.Linked -> LinkedContent(target, isWeb, onAction, onDisconnectClick)
+                is TelegramScreenState.Linked -> LinkedContent(target, onAction, onDisconnectClick)
                 is TelegramScreenState.Error -> ErrorCard(target, onAction)
             }
         }
@@ -480,7 +463,6 @@ private fun StepRow(number: Int, text: String) {
 @Composable
 private fun LinkedContent(
     state: TelegramScreenState.Linked,
-    isWeb: Boolean,
     onAction: (TelegramAction) -> Unit,
     onDisconnectClick: () -> Unit,
 ) {
@@ -496,7 +478,7 @@ private fun LinkedContent(
     if (state.showsReminderSection) {
         // SpacingLg + the header's own 12dp top = a 28dp section break (addendum §1).
         Spacer(Modifier.height(AppDimens.SpacingLg))
-        ReminderChannelSection(state, isWeb, onAction)
+        ReminderChannelSection(state, onAction)
     }
     Spacer(Modifier.height(AppDimens.SpacingXl))
     Benefits(showReminders = state.showsReminderSection)
@@ -594,9 +576,8 @@ private fun ErrorCard(state: TelegramScreenState.Error, onAction: (TelegramActio
 }
 
 /**
- * Reminder channel picker (`reminders-addendum.md` §2): one grouped radio group. Android / iOS: 3
- * rows (push · telegram · both). Web: 2 rows ("Send to Telegram" selected for telegram/both,
- * "Don't send" for push) — the VM maps a web tap to the stored value.
+ * Reminder channel picker (`reminders-addendum.md` §2): one grouped radio group of 3 rows
+ * (push · telegram · both).
  *
  * While [TelegramScreenState.Linked.channelSaving] is set, the target row shows the spinner in its
  * control slot and no row is selected. The whole group is disabled while disconnecting.
@@ -604,7 +585,6 @@ private fun ErrorCard(state: TelegramScreenState.Error, onAction: (TelegramActio
 @Composable
 private fun ReminderChannelSection(
     state: TelegramScreenState.Linked,
-    isWeb: Boolean,
     onAction: (TelegramAction) -> Unit,
 ) {
     val confirmed = state.reminderChannel ?: return
@@ -617,40 +597,22 @@ private fun ReminderChannelSection(
         iconContent = MaterialTheme.colorScheme.onPrimaryContainer,
     )
     Column(Modifier.fillMaxWidth().selectableGroup()) {
-        if (isWeb) {
-            val webOptions = listOf(true, false)
-            webOptions.forEachIndexed { index, on ->
-                ChannelRow(
-                    title = stringResource(
-                        if (on) Res.string.telegram_reminders_web_on else Res.string.telegram_reminders_web_off,
-                    ),
-                    supporting = if (on) stringResource(Res.string.telegram_reminders_web_on_body) else null,
-                    selected = saving == null && confirmed.isWebOn() == on,
-                    saving = saving != null && saving.isWebOn() == on,
-                    enabled = enabled,
-                    position = groupPositionOf(index, webOptions.size),
-                    onClick = { onAction(TelegramAction.WebReminderClick(on)) },
-                    modifier = Modifier.testTag(if (on) "telegram_reminders_web_on" else "telegram_reminders_web_off"),
-                )
-            }
-        } else {
-            ReminderChannelOptions.forEachIndexed { index, option ->
-                ChannelRow(
-                    title = stringResource(option.titleRes()),
-                    supporting = option.supportingRes()?.let { stringResource(it) },
-                    selected = saving == null && confirmed == option,
-                    saving = saving == option,
-                    enabled = enabled,
-                    position = groupPositionOf(index, ReminderChannelOptions.size),
-                    onClick = { onAction(TelegramAction.ReminderChannelClick(option)) },
-                    modifier = Modifier.testTag("telegram_reminders_${option.name.lowercase()}"),
-                )
-            }
+        ReminderChannelOptions.forEachIndexed { index, option ->
+            ChannelRow(
+                title = stringResource(option.titleRes()),
+                supporting = option.supportingRes()?.let { stringResource(it) },
+                selected = saving == null && confirmed == option,
+                saving = saving == option,
+                enabled = enabled,
+                position = groupPositionOf(index, ReminderChannelOptions.size),
+                onClick = { onAction(TelegramAction.ReminderChannelClick(option)) },
+                modifier = Modifier.testTag("telegram_reminders_${option.name.lowercase()}"),
+            )
         }
     }
 }
 
-/** Android / iOS row order, as the owner gave it (addendum §2.1). */
+/** Row order, as the owner gave it (addendum §2.1). */
 private val ReminderChannelOptions = listOf(ReminderChannel.Push, ReminderChannel.Telegram, ReminderChannel.Both)
 
 private fun ReminderChannel.titleRes(): StringResource = when (this) {

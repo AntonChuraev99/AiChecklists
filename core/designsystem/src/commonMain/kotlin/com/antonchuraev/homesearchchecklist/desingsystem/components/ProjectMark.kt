@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiAwareText
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 
@@ -139,10 +138,8 @@ private fun fixedSp(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp
 
 @Composable
 private fun EmojiGlyph(emoji: String, size: Dp, modifier: Modifier = Modifier) {
-    val aware = rememberEmojiAwareText(emoji)
     Text(
-        text = aware.text,
-        fontFamily = aware.fontFamily,
+        text = emoji,
         fontSize = fixedSp(size),
         lineHeight = fixedSp(size * 1.2f),
         maxLines = 1,

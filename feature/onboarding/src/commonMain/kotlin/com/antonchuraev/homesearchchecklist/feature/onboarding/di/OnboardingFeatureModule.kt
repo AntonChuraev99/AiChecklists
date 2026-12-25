@@ -24,7 +24,6 @@ val onboardingFeatureModule = module {
             navExperimentResolver = get(),
             ensureInbox = get(),
             shellLaunchRequests = get(),
-            userDataRepository = get(),
             // The chat's transcription, with the chat's locale: one pipeline, one credit price.
             voiceTranscriber = run {
                 val chatRepository = get<AiChatRepository>()

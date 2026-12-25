@@ -213,11 +213,11 @@ private val DueSettingIconSize = 20.dp
  *    one: the fading edge below is drawn only on a side that can actually scroll, which makes the
  *    last visible pill bleed out rather than end — the standard "there is more this way" cue.
  *
- * ⚠️ **wasmJs.** Horizontal scroll under Skiko has a history with the mouse wheel and the trackpad
+ * ⚠️ **Skiko (former Compose/wasm web app).** Horizontal scroll under Skiko has a history with the mouse wheel and the trackpad
  * (JetBrains/compose-multiplatform#1064, #4975 — both closed, neither with a version this project
  * can point at). Touch drag is unaffected, and on a desktop-width window the row does not overflow
  * at all, so the wheel never has to carry it. Verify on `:9090` after any change here anyway; that
- * is the project rule for wasmJs and this is exactly the class of thing it exists for.
+ * was the project rule for the wasm web app and this is exactly the class of thing it exists for.
  *
  * ## The rail stands down while the planner is open
  * With [expanded] true the offers and [trailing] fold away and the lead chip is left alone. Both

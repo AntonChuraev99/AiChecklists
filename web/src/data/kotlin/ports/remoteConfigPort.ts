@@ -5,7 +5,7 @@ import type { FirebaseApp } from 'firebase/app';
 import { fetchAndActivate, getRemoteConfig, getValue, type RemoteConfig } from 'firebase/remote-config';
 import { RemoteConfigPort } from 'gisti-shared';
 
-/** 12 hours — matches Android and the wasm app. */
+/** 12 hours — matches Android and the former Compose/wasm web app. */
 const MINIMUM_FETCH_INTERVAL_MS = 43_200_000;
 
 export class FirebaseRemoteConfigPort implements RemoteConfigPort {

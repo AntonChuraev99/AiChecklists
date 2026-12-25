@@ -24,26 +24,26 @@ class ReminderDeliveryChannelControllerTest {
 
     @Test
     fun mapping_knowledgeToRow() {
-        assertNull(reminderDeliveryRowUi(TelegramLinkKnowledge.Unknown, null, false, null, web = false))
+        assertNull(reminderDeliveryRowUi(TelegramLinkKnowledge.Unknown, null, false, null))
         assertEquals(
-            ReminderDeliveryRowUi.Connect(web = false),
-            reminderDeliveryRowUi(TelegramLinkKnowledge.SignedOut, null, false, null, web = false),
+            ReminderDeliveryRowUi.Connect,
+            reminderDeliveryRowUi(TelegramLinkKnowledge.SignedOut, null, false, null),
         )
         assertEquals(
-            ReminderDeliveryRowUi.Connect(web = true),
-            reminderDeliveryRowUi(TelegramLinkKnowledge.NotLinked, null, false, null, web = true),
+            ReminderDeliveryRowUi.Connect,
+            reminderDeliveryRowUi(TelegramLinkKnowledge.NotLinked, null, false, null),
         )
-        assertNull(reminderDeliveryRowUi(TelegramLinkKnowledge.Linked(null), null, false, null, web = false))
+        assertNull(reminderDeliveryRowUi(TelegramLinkKnowledge.Linked(null), null, false, null))
         assertEquals(
-            ReminderDeliveryRowUi.Choice(ReminderChannel.Both, saving = ReminderChannel.Push, failed = false, web = true),
-            reminderDeliveryRowUi(TelegramLinkKnowledge.Linked(ReminderChannel.Both), ReminderChannel.Push, false, null, web = true),
+            ReminderDeliveryRowUi.Choice(ReminderChannel.Both, saving = ReminderChannel.Push, failed = false),
+            reminderDeliveryRowUi(TelegramLinkKnowledge.Linked(ReminderChannel.Both), ReminderChannel.Push, false, null),
         )
     }
 
     @Test
     fun mapping_confirmedOverrideBridgesTheCacheLag() {
         val row = reminderDeliveryRowUi(
-            TelegramLinkKnowledge.Linked(ReminderChannel.Push), null, false, ReminderChannel.Telegram, web = false,
+            TelegramLinkKnowledge.Linked(ReminderChannel.Push), null, false, ReminderChannel.Telegram,
         )
         assertEquals(ReminderChannel.Telegram, (row as ReminderDeliveryRowUi.Choice).confirmed)
     }
@@ -86,7 +86,7 @@ class ReminderDeliveryChannelControllerTest {
     }
 
     private fun TestScope.controller(link: FakeLink, analytics: AnalyticsTracker = RecordingAnalytics()) =
-        ReminderDeliveryChannelController(link, analytics, SilentLogger, backgroundScope, web = false)
+        ReminderDeliveryChannelController(link, analytics, SilentLogger, backgroundScope)
             .also { runCurrent() }
 
     private fun ReminderDeliveryChannelController.choice() = delivery.value as ReminderDeliveryRowUi.Choice
@@ -113,7 +113,7 @@ class ReminderDeliveryChannelControllerTest {
 
         link.answer(ReminderChannelSaveResult.Saved(ReminderChannel.Telegram))
         runCurrent()
-        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Telegram, null, false, false), c.delivery.value)
+        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Telegram, null, false), c.delivery.value)
         assertEquals(
             listOf("tg_reminder_channel_set" to mapOf<String, Any>("channel" to "telegram", "source" to "reminder_sheet")),
             analytics.events,
@@ -139,7 +139,7 @@ class ReminderDeliveryChannelControllerTest {
 
         link.answer(ReminderChannelSaveResult.Saved(ReminderChannel.Push))
         runCurrent()
-        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Push, null, false, false), c.delivery.value)
+        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Push, null, false), c.delivery.value)
     }
 
     @Test
@@ -163,7 +163,7 @@ class ReminderDeliveryChannelControllerTest {
         runCurrent()
         link.answer(ReminderChannelSaveResult.Failed(TelegramFailureReason.Network))
         runCurrent()
-        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Both, null, failed = true, web = false), c.delivery.value)
+        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Both, null, failed = true), c.delivery.value)
         assertEquals(
             "tg_reminder_channel_set_failed" to mapOf<String, Any>("channel" to "push", "source" to "reminder_sheet", "reason" to "network"),
             analytics.events.single(),
@@ -211,7 +211,7 @@ class ReminderDeliveryChannelControllerTest {
         link.answer(ReminderChannelSaveResult.Saved(ReminderChannel.Both))
         runCurrent()
         assertEquals(listOf(ReminderChannel.Telegram), link.calls)
-        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Both, null, false, false), c.delivery.value)
+        assertEquals(ReminderDeliveryRowUi.Choice(ReminderChannel.Both, null, false), c.delivery.value)
     }
 
     @Test
@@ -225,19 +225,6 @@ class ReminderDeliveryChannelControllerTest {
         c.onSheetShown()
         runCurrent()
         assertEquals(false, c.choice().failed)
-    }
-
-    @Test
-    fun web_onMapsPushToBoth_offMapsToPush_selectedRowSendsNothing() = runTest {
-        val link = FakeLink(TelegramLinkKnowledge.Linked(ReminderChannel.Push))
-        val c = ReminderDeliveryChannelController(link, RecordingAnalytics(), SilentLogger, backgroundScope, web = true)
-        runCurrent()
-        c.onWebClick(on = false) // "Don't send" already selected
-        runCurrent()
-        assertEquals(emptyList(), link.calls)
-        c.onWebClick(on = true)
-        runCurrent()
-        assertEquals(listOf(ReminderChannel.Both), link.calls) // never `telegram` from the web
     }
 
     @Test

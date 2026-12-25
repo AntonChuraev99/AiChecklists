@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /**
  * The Home desk layout as ONE Firestore document: `users/{firebaseUid}/desk/main` — the same
  * account-scoped parent (`users/{google_uid}`) the checklists live under. Contract for the platform
- * data sources (Android manual map, wasmJs Firebase JS); see
+ * data sources (Android manual map, React web app Firebase JS); see
  * `docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md` §5.4.
  *
  * One document, not one per tile: a single edit (move) rewrites the order of many tiles, and a

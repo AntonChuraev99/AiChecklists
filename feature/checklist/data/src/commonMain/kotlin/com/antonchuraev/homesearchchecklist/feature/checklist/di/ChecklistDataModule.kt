@@ -11,7 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.Ch
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 
 /**
- * Builds the Room 3.0 [ChecklistDatabase] — Android, iOS and wasmJs (OPFS).
+ * Builds the Room 3.0 [ChecklistDatabase] — Android, iOS and the React web app (OPFS).
  *
  * Called from exactly one Koin `single` (see ChecklistFeatureModule), which is what keeps one
  * database instance per process: production starts a single Koin application per process
@@ -41,7 +41,7 @@ internal fun createChecklistDatabase(
  * Supplies the SQLite driver for a platform whose `getDatabaseBuilder` sets none — the React web
  * app's `js` target, where TypeScript creates the sqlite-wasm Worker (so Vite can bundle it) and
  * hands it to Kotlin (ADR 2026-11-18 §4). Bound only in `:shared`'s `js` Koin module; Android, iOS
- * and the wasm app bind nothing and keep the driver their builder already set.
+ * bind nothing and keep the driver their builder already set.
  */
 fun interface ChecklistDatabaseDriverPort {
     fun createDriver(): SQLiteDriver
@@ -51,7 +51,7 @@ fun interface ChecklistDatabaseDriverPort {
  * Base name of the checklist database file — `getDatabaseBuilder` appends ".db".
  *
  * This is the on-device file name, so every opener MUST use this one constant: Android and iOS
- * (app storage), the wasm app and the React web app's :shared library (both the same OPFS origin
+ * (app storage), the former Compose/wasm web app and the React web app's :shared library (both the same OPFS origin
  * file). A second copy that drifts opens a different, empty database with no error.
  */
 const val CHECKLIST_DATABASE_NAME = "ChecklistDatabase"

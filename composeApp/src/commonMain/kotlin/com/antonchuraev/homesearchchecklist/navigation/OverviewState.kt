@@ -22,7 +22,6 @@ internal data class OverviewState(
     val theme: AppThemeMode?,
     val dynamicColor: Boolean,
     val telegramConnected: Boolean,
-    val isWeb: Boolean,
     val versionName: String,
 )
 

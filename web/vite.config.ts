@@ -31,8 +31,8 @@ function requireSharedLibrary(): Plugin {
   };
 }
 
-// The SQLite worker is the wasm app's own `sqlite-wasm-worker/worker.js` (same protocol, same
-// opfs-sahpool VFS), served from outside `web/`; its bare `@sqlite.org/sqlite-wasm` import is
+// The SQLite worker is `sqlite-wasm-worker/worker.js` at the repo root (inherited from the former
+// Compose/wasm web app: same protocol, same opfs-sahpool VFS), served from outside `web/`; its bare `@sqlite.org/sqlite-wasm` import is
 // resolved from `web/node_modules` through `dedupe`.
 export default defineConfig({
   plugins: [requireSharedLibrary(), react(), tailwindcss()],
@@ -49,7 +49,8 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
-  // OPFS is origin-scoped: only the wasm dev server's origin (localhost:9090, the sole localhost
+  // OPFS is origin-scoped: only the dev origin localhost:9090 (kept from the former Compose/wasm
+  // dev server; the sole localhost
   // origin in firebase-functions/cors.py) sees the same database; any other port opens an empty one.
   // Mock-only work may run elsewhere: `npm run dev -- --port 5181`.
   server: {

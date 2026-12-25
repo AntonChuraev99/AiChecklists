@@ -48,7 +48,6 @@ sealed interface MainScreenState : State {
         override val userLimits: UserLimits?,
         /** True while the hamburger-pulse onboarding hint should animate. */
         val showHamburgerHint: Boolean = false,
-        val isGoogleLinked: Boolean = false,
         val googleEmail: String? = null,
         val googleDisplayName: String? = null,
         /**

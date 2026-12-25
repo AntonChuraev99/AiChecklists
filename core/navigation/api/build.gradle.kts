@@ -21,11 +21,6 @@ kotlin {
         }
     }
 
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
-
     sourceSets {
         commonMain.dependencies {
             // `api`, not `implementation`: AnalyzeInputKind / AiEntrySource appear in the PUBLIC

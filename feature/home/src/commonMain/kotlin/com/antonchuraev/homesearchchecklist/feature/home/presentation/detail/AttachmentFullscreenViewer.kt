@@ -449,7 +449,7 @@ internal fun attachmentForPage(attachments: List<Attachment>, page: Int): Attach
 
 /**
  * Formats [bytes] as a human-readable size string.
- * Pure Kotlin — no platform APIs required (String.format is Java-only, not available on wasmJs/iOS).
+ * Pure Kotlin — no platform APIs required (String.format is Java-only, not available on iOS).
  */
 internal fun formatFileSize(bytes: Long): String = when {
     bytes < 1_024L -> "$bytes B"

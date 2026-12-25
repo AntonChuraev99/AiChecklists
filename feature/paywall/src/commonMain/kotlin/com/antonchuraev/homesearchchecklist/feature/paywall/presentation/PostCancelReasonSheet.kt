@@ -222,7 +222,7 @@ private val CancelReason.labelRes: StringResource
 
 /**
  * Leading icon per reason. Vector Material icons (not unicode emoji) so they render identically on
- * Android and wasmJs/Skiko — color-emoji glyphs are unreliable on the web canvas. Exhaustive `when`
+ * Android and Skiko canvases — color-emoji glyphs were unreliable on the former web canvas. Exhaustive `when`
  * forces an icon when a reason is added.
  */
 private val CancelReason.iconVector: ImageVector

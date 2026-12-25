@@ -62,16 +62,11 @@ class ReminderDeliveryRowScreenshotTest(
     ) {
         NullOnce(null),
         NullRepeat(null, tab = ReminderTab.REPEAT),
-        ConnectAndroid(ReminderDeliveryRowUi.Connect(web = false)),
-        ConnectWeb(ReminderDeliveryRowUi.Connect(web = true)),
+        ConnectAndroid(ReminderDeliveryRowUi.Connect),
         Push(choice(ReminderChannel.Push)),
         Telegram(choice(ReminderChannel.Telegram)),
         Both(choice(ReminderChannel.Both)),
-        WebOn(choice(ReminderChannel.Both, web = true)),
-        WebOff(choice(ReminderChannel.Push, web = true)),
         BothExpanded(choice(ReminderChannel.Both), expanded = true),
-        WebOnExpanded(choice(ReminderChannel.Telegram, web = true), expanded = true),
-        WebOffExpanded(choice(ReminderChannel.Push, web = true), expanded = true),
         SavingCollapsed(choice(ReminderChannel.Push, saving = ReminderChannel.Telegram)),
         SavingExpanded(choice(ReminderChannel.Push, saving = ReminderChannel.Telegram), expanded = true),
         FailedCollapsed(choice(ReminderChannel.Push, failed = true)),
@@ -140,8 +135,7 @@ class ReminderDeliveryRowScreenshotTest(
             confirmed: ReminderChannel,
             saving: ReminderChannel? = null,
             failed: Boolean = false,
-            web: Boolean = false,
-        ) = ReminderDeliveryRowUi.Choice(confirmed = confirmed, saving = saving, failed = failed, web = web)
+        ) = ReminderDeliveryRowUi.Choice(confirmed = confirmed, saving = saving, failed = failed)
 
         private val NoopCallbacks = ReminderSheetCallbacks(
             onTabSelected = {},
@@ -176,19 +170,17 @@ class ReminderDeliveryRowScreenshotTest(
             for (f in Fixture.entries) add(row("${f.name}_411_light", PIXEL, 1.0f, false, f))
             // 2. RU light 320 × 2.0 (B2, B3, B7, B8, C2, C4) + B4 at 1.0.
             for (f in listOf(
-                Fixture.Telegram, Fixture.ConnectAndroid, Fixture.SavingExpanded, Fixture.WebOffExpanded,
+                Fixture.Telegram, Fixture.ConnectAndroid, Fixture.SavingExpanded,
                 Fixture.RepeatSavingCollapsed, Fixture.RepeatFailedCollapsed, Fixture.BothExpanded,
                 Fixture.NullOnce,
             )) {
                 add(row("${f.name}_ru_320_fs2.0_light", "ru-$NARROW", 2.0f, false, f))
             }
-            add(row("WebOff_ru_320_fs1.0_light", "ru-$NARROW", 1.0f, false, Fixture.WebOff))
             // 3. HI dark 320 × 1.5 (B5, B6, C3).
-            for (f in listOf(Fixture.ConnectWeb, Fixture.RepeatTelegram, Fixture.FailedExpanded)) {
+            for (f in listOf(Fixture.RepeatTelegram, Fixture.FailedExpanded)) {
                 add(row("${f.name}_hi_320_fs1.5_dark", "hi-$NARROW", 1.5f, true, f))
             }
             // 4. EN dark 320 × 1.0 (C5) + 411 dark baseline.
-            add(row("WebOnExpanded_320_dark", NARROW, 1.0f, true, Fixture.WebOnExpanded))
             add(row("BothExpanded_411_dark", PIXEL, 1.0f, true, Fixture.BothExpanded))
             add(row("ItemFullScreenBoth_411_dark", PIXEL, 1.0f, true, Fixture.ItemFullScreenBoth))
         }

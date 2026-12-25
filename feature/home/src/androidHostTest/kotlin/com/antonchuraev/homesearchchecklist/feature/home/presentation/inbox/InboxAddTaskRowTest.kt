@@ -257,7 +257,7 @@ class InboxAddTaskRowTest {
      * be a cosmetic detail — the bottom bar was still there underneath, so the user simply saw the
      * bar again. Since the v2 shell started surrendering the whole bottom navigation while
      * `createDockOpen` is true, the same mismatch strands the user: no dock, no tabs, no AI button.
-     * On Android BACK still rescues them; on wasmJs `PlatformBackHandler` is a no-op, so there is no
+     * On Android BACK still rescues them; on iOS `PlatformBackHandler` is a no-op, so there is no
      * way out at all.
      *
      * The state IS reachable after a successful load — this screen's state comes from a Flow that can

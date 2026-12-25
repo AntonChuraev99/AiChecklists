@@ -72,7 +72,7 @@ object AppSkeletonLineDefaults {
  * ## Reduced motion: the gate is before the transition, not inside it
  * When [LocalReducedMotion] is on, [rememberInfiniteTransition] is **never called** and the bar is a
  * flat fill. Gating the *output* instead would be a bug that passes review: the transition would
- * still exist and still drive a frame callback forever, burning battery on wasm and on device to
+ * still exist and still drive a frame callback forever, burning battery on device to
  * animate a value nobody reads. This is the only `infiniteRepeatable` in the product, which is
  * exactly why it has to be right here.
  *

@@ -8,7 +8,6 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.parser.ChatLocale
  *
  * On Android: delegates to [Locale.getDefault().language].
  * On iOS: delegates to [NSLocale.currentLocale.languageCode].
- * On wasmJs: delegates to [navigator.language] (first 2 chars, lowercase).
  *
  * All three targets have real platform implementations — no fallback stubs.
  */

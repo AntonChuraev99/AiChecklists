@@ -1866,7 +1866,7 @@ object AnalyticsUtm {
 
     /**
      * Picks the whitelisted utm_* keys out of a deep-link query. Platform-agnostic: callers pass
-     * their own lookup (wasmJs parses `window.location.search`; Android uses
+     * their own lookup (the React web app parses `window.location.search`; Android uses
      * `Uri.getQueryParameter`), so the whitelist + sanitizing live in ONE place for both.
      *
      * @param lookup returns the raw value for a query key, or null when absent.

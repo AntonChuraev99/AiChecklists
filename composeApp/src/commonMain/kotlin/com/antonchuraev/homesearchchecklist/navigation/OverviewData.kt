@@ -24,7 +24,6 @@ import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -120,7 +119,6 @@ internal fun rememberOverviewState(
         theme = theme,
         dynamicColor = dynamicColor == true && supportsDynamicColor(),
         telegramConnected = telegram.isConnected(),
-        isWeb = remember { getPlatformName() } == "web",
         versionName = versionName,
     )
 }

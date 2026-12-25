@@ -28,23 +28,6 @@ enum class ReminderChannel(val wire: String) {
     }
 }
 
-/** Web: the "Send to Telegram" row is selected for `telegram` and `both`, the "Don't send" row for `push`. */
-fun ReminderChannel.isWebOn(): Boolean = this != ReminderChannel.Push
-
-/**
- * Web mapping (Telegram screen reminders addendum §2.1): what a tap on a web row writes, given the
- * [current] displayed value. Shared by the Telegram screen and the reminder sheet.
- * - on + `push` → `both` (never `telegram`: the channel is per user and `telegram` would silently
- *   mute the user's phone from a surface that does not mention phones);
- * - on + `telegram`/`both` → null (row already selected, no request);
- * - off + `telegram`/`both` → `push`; off + `push` → null (already selected).
- */
-fun webReminderTarget(current: ReminderChannel, on: Boolean): ReminderChannel? = when {
-    on && current == ReminderChannel.Push -> ReminderChannel.Both
-    !on && current != ReminderChannel.Push -> ReminderChannel.Push
-    else -> null
-}
-
 /** What this device knows about the Telegram-bot link of the current user. */
 sealed interface TelegramLinkKnowledge {
     /**

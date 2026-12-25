@@ -10,7 +10,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar
  *   &text=<title>&dates=<startUTC>/<endUTC>&details=<desc>&recur=RRULE:<body>
  * ```
  * Dates use the iCalendar UTC basic format `yyyyMMddTHHmmssZ` (see [formatUtcBasic]).
- * Used by the wasmJs [CalendarEventLauncher] which opens this URL with `window.open`.
+ * Was used by the web [CalendarEventLauncher] of the former Compose/wasm web app, which opened this URL with `window.open`.
  */
 fun buildGoogleCalendarTemplateUrl(event: CalendarEvent): String {
     val params = StringBuilder("action=TEMPLATE")

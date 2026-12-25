@@ -12,7 +12,7 @@ package com.antonchuraev.homesearchchecklist.core.common.api
  * Path contract:
  *  - [localPath]   — platform-local handle, SAME format as
  *                    [com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment.path]
- *                    (Android: absolute filesDir path; wasmJs: "opfs://…").
+ *                    (Android: absolute filesDir path; web: "opfs://…").
  *  - [storagePath] — bucket-relative object key, SAME value as
  *                    [com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment.storagePath]
  *                    (e.g. users/<uid>/attachments/<fillId>/<itemId>/<attachmentId>.<ext>),

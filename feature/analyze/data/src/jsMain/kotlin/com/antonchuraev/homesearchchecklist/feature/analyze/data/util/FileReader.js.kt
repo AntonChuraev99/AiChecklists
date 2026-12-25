@@ -4,7 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.WebStagedBytes
 
 /**
  * Kotlin/JS (React web app): reads a file the web facade staged in [WebStagedBytes]
- * (`web-blob://<n>`), the `js` twin of the wasm actual's `wasm-blob://` staging map. A browser has
+ * (`web-blob://<n>`), the `js` twin of the former Compose/wasm web app's `wasm-blob://` staging map. A browser has
  * no file paths, so any other path is not a file of this app and reads as null.
  *
  * The bytes stay staged after a read: the analyze flow may read a file twice (preview, then upload);

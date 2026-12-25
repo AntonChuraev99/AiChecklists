@@ -9,8 +9,8 @@ import kotlinx.coroutines.await
  * [RemoteConfigProvider] of the React web app on the TypeScript [RemoteConfigPort] (Firebase JS
  * Remote Config).
  *
- * Unlike the wasm app, a failed fetch is reported: [fetchAndActivate] returns false and
- * [lastFetchError] carries the cause (Android's contract) — the wasm bridge answered `true` either
+ * Unlike the former Compose/wasm web app, a failed fetch is reported: [fetchAndActivate] returns false and
+ * [lastFetchError] carries the cause (Android's contract) — the former Compose/wasm web app's bridge answered `true` either
  * way. Values: a key Remote Config does not know (port returns null) or cannot parse falls back to
  * the caller's default.
  */

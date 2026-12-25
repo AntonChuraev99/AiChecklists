@@ -9,10 +9,10 @@ Guidance for Claude Code in this repo. Keep this file **≤200 lines** (Anthropi
 | Target | Status | Where |
 |--------|--------|-------|
 | Android | Production | Google Play |
-| Web (wasmJs) | **Support paused since 2026-12-21** until the move to JS, still online | <https://gisti-ai.com/> (Cloudflare Workers Static Assets; legacy checklists.gisti.workers.dev 301-redirects) |
+| Web | Production (React SPA since 2026-12-25) | <https://app.gisti-ai.com/> (Cloudflare Workers Static Assets; legacy checklists.gisti.workers.dev 301-redirects) |
 | iOS | Code-only, not released | published after Android revenue covers the $99/yr Apple fee |
 
-**Web support is paused until the web app moves from wasmJs to JS (owner decision, 2026-12-21).** The move is the React rewrite in branch `worktree-web-react-redesign`; support returns when it ships. Until then do not build web features in the wasmJs app, fix web-only bugs, or run and check the web in a browser. Web parity is not a requirement for an Android change. The code and the live site stay as they are: do not delete the target or take the site down without the owner's word. While `wasmJs` is in the build, a new `expect` still needs a `wasmJs` actual (a no-op is enough). ⚠️ A push to `master` still deploys the web. Not covered by this decision: `landing/`, `mcp-server/`, Cloud Functions.
+**The web app is the React SPA in `web/` (React 19 + Vite + Tailwind), live since 2026-12-25.** It reuses the Kotlin data layer through the `js` target of `:shared` (`shared/src/jsMain` — the `GistiWebStore` facade, ports onto the Firebase JS SDK, `sharedJsDataModule`), built as the `gisti-shared` library. **The old Compose Multiplatform `wasmJs` web app is gone** (removed 2026-12-25): there is no `wasmJs` target, no `wasmJsMain`, no `composeApp` web build — do not reintroduce one, and a new `expect` needs no web actual unless its module has a `js` target. Web UI is React code, not Compose; web-only behaviour lives in `web/src` or `shared/src/jsMain`. ⚠️ A push to `master` deploys the web (Workers Builds, `.cloudflare/build.sh`).
 
 **MCP server** (`mcp-server/`): a remote Cloudflare Worker exposing each signed-in user's checklists (read + AI-generate + CRUD) to any MCP client over Google OAuth — live at `https://gisti-mcp.gisti.workers.dev/mcp`. Full reference: `mcp-server/README.md`.
 
@@ -42,24 +42,25 @@ All code comments, docs, commit messages in **English**. Marketing/store/onboard
 
 ## Build Commands
 
-**AGP 9 module split (since 2026-05-10):** `composeApp` is a **KMP library**; the Android **application** is `:androidApp`. Use `:androidApp` for any `assemble*`/`bundle*`/`install*`/`connectedAndroidTest`; KMP/iOS/wasmJs tasks stay on `:composeApp`. Details: `docs/solutions/build-system/agp-9-migration-2026-05-10.md`.
+**AGP 9 module split (since 2026-05-10):** `composeApp` is a **KMP library**; the Android **application** is `:androidApp`. Use `:androidApp` for any `assemble*`/`bundle*`/`install*`/`connectedAndroidTest`; KMP/iOS tasks stay on `:composeApp`. Details: `docs/solutions/build-system/agp-9-migration-2026-05-10.md`.
 
 ```bash
 ./gradlew build                                       # All targets
 ./gradlew androidApp:assembleDebug                    # Android debug APK
 ./gradlew androidApp:bundleRelease                    # Android release AAB
 ./gradlew androidApp:connectedAndroidTest             # Instrumented tests
-./gradlew composeApp:wasmJsBrowserDevelopmentRun --continuous  # Web dev server :9090
-./gradlew composeApp:wasmJsBrowserDistribution        # Web prod bundle
+./gradlew :shared:jsBrowserProductionLibraryDistribution  # Kotlin/JS library the web app imports
+npm --prefix web run dev                              # Web dev server :9090 (needs the library above)
+npm --prefix web run build                            # Web prod bundle → web/dist
 ```
 
 iOS: open `iosApp/iosApp.xcodeproj` in Xcode. Emulators: `Pixel_9`, `Medium_Phone_API_36.1`. Install on device/emulator via skills `/install-device`, `/install-emulator` (reinstall, keep data).
 
-**Deploy Web:** `./gradlew composeApp:wasmJsBrowserDistribution` then `npx wrangler@4 deploy`. CI: push to `master` → prod, other branches → preview. Needs `local.properties` `FIREBASE_WEB_API_KEY` + `FIREBASE_WEB_APP_ID`; CFs must deploy with CORS handlers. Config in `wrangler.jsonc`.
+**Deploy Web:** Workers Builds runs `.cloudflare/build.sh` (`:shared:jsBrowserProductionLibraryDistribution` → `npm --prefix web ci && npm --prefix web run build`), then `npx wrangler deploy` uploads `web/dist`. CI: push to `master` → prod, other branches → preview. Firebase web config comes from CF build variables (`FIREBASE_WEB_*` → `VITE_FIREBASE_*`); locally `npm --prefix web run env:local`. CFs must deploy with CORS handlers. Config in `wrangler.jsonc`.
 
 **Pre-deploy: ALWAYS verify project ↔ account link FIRST (mandatory, 2026-07-01).** Before ANY `wrangler deploy`/`versions upload`, run `npx wrangler@4 whoami` and confirm the login owns the target zone/worker. The `gisti-ai.com` zone + `checklists` worker live in the owner's **personal** CF account (workers.dev subdomain `gisti`; the account id is the one in `wrangler.jsonc`) — the local wrangler is often still logged into a **different, work** account used for an unrelated project, which has neither the zone nor the worker. Wrong login → the script uploads into the wrong account and the route fails (`Could not find zone` / `register a workers.dev subdomain`). Confirm the config's `account_id` matches the intended account before deploying; if `whoami` shows the work account, STOP and have the user re-auth (`wrangler login`) or supply a `CLOUDFLARE_API_TOKEN` scoped to the personal account. Precedent: a probe deploy landed a throwaway `gisti-app-stage` worker in both work accounts before erroring on the zone (deleted after). Exact addresses and account ids: `~/.claude/config/project-credentials.local.md` (never in this repo). Details: project memory `cloudflare-deploy-accounts-and-workers-dev-default`.
 
-**Web (wasmJs):** support is paused (see Project Overview), so there is no :9090 check before a push. If the owner asks for a web fix, `compile*` + `commonTest` do not cover it: Compose runtime, Coil and JS interop break while they stay green, so run the real path locally instead of debugging through CI. Traps: project memory `coil3-custom-scheme-fetcher-uri-not-string`, `filepicker-rememberupdatedstate-closure-trap`.
+**Web checks:** a change to `web/` or `shared/src/jsMain` runs `npm --prefix web run typecheck`, `npm --prefix web test` and `:shared:jsTest`; a UI change also gets screenshots (`npm --prefix web run test:visual`). Port 9090 is fixed on purpose: OPFS storage is per-origin, and `localhost:9090` is the dev origin allowed in `firebase-functions/cors.py`.
 
 ### `adb uninstall` — acceptable now that data is Google-synced
 
@@ -78,11 +79,12 @@ This **overrides** the global "do it yourself via tools" autonomy rule for the p
 composeApp/  commonMain (UI side of activation/csat/deeplink, appupdate, mcp, App.kt, appModule)
 shared/      sharedDataModule = the one data Koin graph (appMain: ToolCallDispatcherImpl, activation applier, CsatManager, deeplink handler, SessionCoordinator binding); jsMain = JS facade for the React web app
              androidMain (widget, retention/push, notifications, AlarmManager, calendar, attribution, ProcessText, review)
-             iosMain (built, not released) · wasmJsMain (Firebase JS, OPFS driver, pickers; init.js.template)
+             iosMain (built, not released)
+web/         React SPA (app.gisti-ai.com) — imports `:shared` jsMain as `gisti-shared`
 core/        common(api|impl|mvi) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)
 feature/     aichat(api|impl|data) · analyze(+data) · checklist(+data: Compose-free Room/repos/sync) · create(+data) · debug · home · onboarding · paywall(+data) · settings · sharing · splash · updatefeed(+data) · user
 ```
-Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudflare Worker) · `landing/` + `landing-src/` (SEO site) · `data/checklists/` (81 gallery JSONs) · `hosting/` · `e2e/` + `playwright/`.
+Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudflare Worker) · `landing/` + `landing-src/` (SEO site) · `data/checklists/` (81 gallery JSONs) · `hosting/` · `web/` (React web app, own `web/e2e` Playwright tests) · `sqlite-wasm-worker/` (SQLite worker the web app loads).
 
 - **API/impl split:** core modules expose interfaces in `api`, impls in `impl`. Reference modules as `projects.core.common.api`.
 - **MVI:** ViewModels extend `AppViewModel<State, Intent, SideEffect>` (module `core:common:mvi`, package still `core.common.api`). Files: `*ScreenContract.kt` (State/Intent sealed), `*ViewModel.kt` (`onIntent()`), `*Screen.kt` (observes `screenState`, calls `sendIntent()`).
@@ -94,7 +96,7 @@ Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudfla
 
 ### Error Logging — Mandatory for all new code
 
-Every error path **MUST** use `AppLogger.error(tag, message, throwable)` — never silent catch, never `println`. The `throwable` param triggers Crashlytics `recordException` (Android) / `console.error` (wasmJs).
+Every error path **MUST** use `AppLogger.error(tag, message, throwable)` — never silent catch, never `println`. The `throwable` param triggers Crashlytics `recordException` (Android) / `console.error` (js).
 - Catch blocks: `logger.error(TAG, "context: ${e.message}", e)`.
 - Silent fallback (default value on error): log `warning` with the reason. Silent-skip on a UX path is a bug — give feedback (snackbar/toast), don't `return` quietly.
 - Tag = class or feature area (`"Sync"`, `"UserApi"`, `"Analyze"`).
@@ -125,7 +127,7 @@ One-liner map; deep rules load when you edit the feature. Full catalog: `docs/pr
 ## Analytics & A/B — keep the source-of-truth docs current
 
 `docs/marketing/ab-tests-overview-2026-06-18.md` is the source of truth for A/B experiments and Remote Config params; its §7 metrics block is a **dated snapshot, not current state** — for that read `docs/PRODUCT.md` §9. **Update it whenever you** change an RC key (both `RemoteConfigKeys` and `RemoteConfigDefaults` live in `RemoteConfigKeys.kt` — there is no separate `RemoteConfigDefaults.kt` — or the Firebase RC template), start/stop a Firebase A/B experiment, or pull a fresh Amplitude snapshot — otherwise it silently drifts from prod.
-**Config has FOUR layers** — check all before concluding: Firebase RC client template · server template `firebase-server` (all percentage conditions) · Firestore `remote_config/current` (credits) · web `init.js` (drifts). Mandatory measurement filters: `products_load_failed = 0` (strips review emulators; without it the RC-fail share reads an order of magnitude high) and `rc_activated = True`; compare **raw** shares across runs, never cleaned ones. **No new revenue-objective experiments** at the current purchase volume ([ADR 07-15]). Keep the RC-limits table in `docs/unit-economics.md` in sync too. Both docs are gitignored (local-only) — they hold the numbers, this file does not. Prod truth = Firebase Console (RC + A/B Tests) + Amplitude (project id in `docs/PRODUCT.md`). <!-- docs-leak-scan: reviewed — no figure here, only where the figures live -->
+**Config has THREE layers** — check all before concluding: Firebase RC client template (Android and web; in-code defaults in `RemoteConfigKeys.kt`) · server template `firebase-server` (all percentage conditions) · Firestore `remote_config/current` (credits). Mandatory measurement filters: `products_load_failed = 0` (strips review emulators; without it the RC-fail share reads an order of magnitude high) and `rc_activated = True`; compare **raw** shares across runs, never cleaned ones. **No new revenue-objective experiments** at the current purchase volume ([ADR 07-15]). Keep the RC-limits table in `docs/unit-economics.md` in sync too. Both docs are gitignored (local-only) — they hold the numbers, this file does not. Prod truth = Firebase Console (RC + A/B Tests) + Amplitude (project id in `docs/PRODUCT.md`). <!-- docs-leak-scan: reviewed — no figure here, only where the figures live -->
 
 **Starting/stopping a Firebase A/B experiment ALSO requires syncing the daily Telegram analytics routine.** The Claude cloud routine "Gisti — Daily Analytics → Telegram" emails a morning report whose A/B block carries a **hardcoded experiment registry inside the routine prompt** — Firebase A/B results have no public API, so it cannot auto-refresh. When you start or stop an experiment, tell Claude **"обнови A/B в рутине"** and it will sync the registry (via the `RemoteTrigger` tool / `/schedule`) so the report stops showing a stale experiment set. Bot token/chat_id live ONLY in the routine prompt (never commit them). Details: project memory `telegram-daily-analytics-routine`.
 
@@ -139,7 +141,7 @@ Simple, clear, benefit-focused, action-oriented. Do: "Create Checklist", "Fill v
 
 Strategy + phased plan: **`docs/plans/2026-07-14-seo-organic-growth-strategy.md`** (Tier 1 programmatic-SEO checklist gallery · Tier 2 Pinterest · Tier 3 GEO). Read it before any organic-traffic / landing / gallery / indexing work.
 
-- **Indexable pages are static files under `landing/`, served by worker `gisti-landing` (`wrangler.landing.jsonc`, apex + www). NEVER an app route** — `app.gisti-ai.com` is wasmJs Compose (Skiko `<canvas>`) = empty DOM for crawlers = SEO-zero. Replicate the `landing/mcp/index.html` pattern for new pages.
+- **Indexable pages are static files under `landing/`, served by worker `gisti-landing` (`wrangler.landing.jsonc`, apex + www). NEVER an app route** — `app.gisti-ai.com` is a signed-in client-rendered SPA with no public content — nothing there to rank. Replicate the `landing/mcp/index.html` pattern for new pages.
 - **Public gallery = curated/opt-in content ONLY** — never expose Firestore user checklists (private data under `users/{google_uid}`).
 - Phase 0 foundation LIVE: `robots.txt` + `sitemap.xml` (en + hi, verified 2026-08-03) + IndexNow, all serving; GSC domain property verified. Pages **are** indexed — the gap is **ranking / domain authority**, not infra or indexing. Current GSC numbers (impressions, average position, backlink count) + owner actions live in the SEO plan's verification block, which stays gitignored.
 - Landing infra + deploy account trap (gmail acct, `wrangler whoami` first): `docs/plans/2026-07-01-landing-root-swap-migration-plan.md`; SEO-landing history: `docs/completed/seo-landing-page-2026-07-01.md`.
@@ -179,4 +181,4 @@ The shape of that class of defect matters more than any one number: a gate copy-
 | `checklist-domain` | `feature/checklist/**`, `*Checklist*.kt`, `*Fill*.kt`, `*Reminder*.kt` — template vs fill, reminders, KMP |
 | `updates-feed` | `feature/updatefeed/**` — post rules, CTA whitelist |
 
-For wasmJs interop, the reference project is the owner's other KMP repo, checked out as a sibling of this one (path in `~/.claude/config/project-credentials.local.md`).
+Web architecture and its open work: `docs/active/web-react-migration-2026-11-04.md`.

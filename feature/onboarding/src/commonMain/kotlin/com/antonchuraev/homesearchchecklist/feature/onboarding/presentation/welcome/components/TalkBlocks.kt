@@ -128,7 +128,6 @@ internal fun TalkComposerPlate(
     enabled: Boolean,
     isRecording: Boolean,
     isTranscribing: Boolean,
-    showMic: Boolean,
     onSend: () -> Unit,
     onCall: (() -> Unit)?,
     onVoicePressStart: () -> Unit,
@@ -176,7 +175,6 @@ internal fun TalkComposerPlate(
                     leading = ChatInputLeading.None,
                     onCallClick = onCall,
                     attachVisible = false,
-                    micVisible = showMic,
                     modifier = Modifier.testTag("onboarding_talk_composer"),
                 )
             }

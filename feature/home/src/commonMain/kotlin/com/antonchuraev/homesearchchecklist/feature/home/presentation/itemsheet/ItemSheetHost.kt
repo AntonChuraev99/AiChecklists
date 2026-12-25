@@ -60,7 +60,7 @@ internal fun ItemSheetHost(
     hostSurface: @Composable (InboxItemSheetSurface) -> Unit = {},
 ) {
     // ── Attachment pickers ───────────────────────────────────────────────────────────────────
-    // On wasmJs a picker callback captures Compose state at composition time, so both `onAction` and
+    // On the web a picker callback captures Compose state at composition time, so both `onAction` and
     // the pending id are read through rememberUpdatedState — the stale-closure trap hit before.
     val latestOnAction by rememberUpdatedState(onAction)
     val pendingAttachmentTaskId by rememberUpdatedState(ui.pendingAttachmentTaskId)

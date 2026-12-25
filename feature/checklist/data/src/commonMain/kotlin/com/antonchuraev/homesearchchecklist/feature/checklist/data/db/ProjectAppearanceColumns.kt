@@ -5,7 +5,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.data.db
  *
  * - a value: the user chose it;
  * - `null` / no key: nothing is known. Never chosen here, or the document was written by a client that
- *   does not have the fields (the wasm web build replaces the whole document). The merge keeps the
+ *   does not have the fields (the former Compose/wasm web app replaced the whole document). The merge keeps the
  *   local value then;
  * - "taken off" ([CLEARED_COLOR_INDEX] / [CLEARED_EMOJI]): the user removed the choice. A real value on
  *   the wire, so it reaches the other devices instead of looking like an absent field.

@@ -23,8 +23,8 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * [FirestoreSyncDataSource] of the React web app on the TypeScript [FirestorePort] (Firebase JS
- * Firestore). Same paths, same JSON mapping and same error semantics as the wasm app's
- * `WasmFirestoreSyncDataSource`; the listeners are real callbacks instead of the wasm app's 150 ms
+ * Firestore). Same paths, same JSON mapping and same error semantics as the former Compose/wasm web app's
+ * `WasmFirestoreSyncDataSource`; the listeners are real callbacks instead of the former Compose/wasm web app's 150 ms
  * polling of a global payload queue.
  */
 internal class PortFirestoreSyncDataSource(
@@ -51,7 +51,7 @@ internal class PortFirestoreSyncDataSource(
                 onNext = { json ->
                     trySend(
                         if (json == null) {
-                            // Same as the wasm app and Android: a vanished document is an error here.
+                            // Same as the former Compose/wasm web app and Android: a vanished document is an error here.
                             AppResult.Error(Exception("Document not found: $cloudId"))
                         } else {
                             decode("observeChecklist") { json.decodeTo(ChecklistSyncData.serializer()) }
@@ -173,7 +173,7 @@ internal class PortFirestoreSyncDataSource(
     }
 }
 
-/** Same lenient parser as the wasm app: unknown Firestore fields are ignored. */
+/** Same lenient parser as the former Compose/wasm web app: unknown Firestore fields are ignored. */
 private val json = Json { ignoreUnknownKeys = true }
 
 private fun checklistsPath(userId: String) = "users/$userId/checklists"

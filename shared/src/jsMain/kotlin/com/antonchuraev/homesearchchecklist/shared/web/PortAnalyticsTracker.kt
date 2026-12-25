@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * [AnalyticsTracker] of the React web app on the TypeScript [AnalyticsPort] (Firebase JS Analytics,
- * GA4) — the wasm app's `WasmAnalyticsTracker`. The `*OutOfSession` variants keep the interface
+ * GA4) — the former Compose/wasm web app's `WasmAnalyticsTracker`. The `*OutOfSession` variants keep the interface
  * defaults: a web page cannot be woken without a user present.
  *
  * A port that throws never breaks the caller's flow (analytics is fire-and-forget) but is logged.

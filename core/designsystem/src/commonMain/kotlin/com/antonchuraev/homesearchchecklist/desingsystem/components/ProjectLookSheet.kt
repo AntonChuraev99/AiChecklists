@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.emoji.lastEmoji
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiAwareText
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import org.jetbrains.compose.resources.stringResource
@@ -271,8 +270,7 @@ private fun OwnEmojiField(current: String?, onEmojiChange: (String?) -> Unit) {
                         .padding(horizontal = 16.dp),
                 ) {
                     if (current != null) {
-                        val aware = rememberEmojiAwareText(current)
-                        Text(aware.text, fontFamily = aware.fontFamily, style = MaterialTheme.typography.titleLarge)
+                        Text(current, style = MaterialTheme.typography.titleLarge)
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Keyboard,
@@ -316,7 +314,6 @@ private fun EmojiGrid(chosen: String?, onEmojiChange: (String?) -> Unit) {
             Row {
                 row.forEachIndexed { column, glyph ->
                     val selected = glyph == chosen
-                    val aware = rememberEmojiAwareText(glyph)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -339,7 +336,7 @@ private fun EmojiGrid(chosen: String?, onEmojiChange: (String?) -> Unit) {
                     ) {
                         // 28dp glyph whatever the font scale: the cell is fixed.
                         val size = with(LocalDensity.current) { 28.dp.toSp() }
-                        Text(aware.text, fontFamily = aware.fontFamily, fontSize = size, lineHeight = size * 1.2f, maxLines = 1)
+                        Text(glyph, fontSize = size, lineHeight = size * 1.2f, maxLines = 1)
                     }
                 }
                 repeat(EmojiColumns - row.size) { Spacer(Modifier.weight(1f)) }

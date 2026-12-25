@@ -74,7 +74,7 @@ Design decisions (owner, 2026-11-18):
 | 1. Design | DESIGN_SPEC + canvas prototype of the app, owner review | done (approved 2026-11-04) |
 | 2. Architecture | Shared data library: module boundary, JS export surface, target, persistence and Firebase on the web, hosting | done (approved 2026-11-18) — [ADR](../decisions/2026-11-18-web-react-shared-kotlin-js-library.md) |
 | 3. Implementation | Spike gate → module split → rule extraction → web scaffold → screens (plan below) | in progress — 3.0 spike, 3.1a and 3.1b done 2026-11-18; `master` merged and web scaffold (3.3, React side on the mock store) done 2026-12-11; 3.2a–d, 3.3a–b, 3.4 W1/W2 done 2026-12-11 |
-| 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | hosting switched in the branch 2026-12-11 (preview build); wasm removal in a follow-up PR |
+| 4. Cutover | Replace the wasmJs app on `app.gisti-ai.com` | done — React live on prod 2026-12-25 (PR #104); the `wasmJs` target and the Compose web code removed 2026-12-25 (branch `worktree-remove-wasmjs-target`) |
 
 ## Phase 2 — answers
 
@@ -505,3 +505,4 @@ Open inputs from 3.1b:
 - 2026-12-24 — react-ui-expert: refresh variant B with illustrations (owner's choice) on every
   screen; the main agent fixed the list ids in the mock chat and the hover of disabled buttons.
   Playwright 252 passed. Not checked: Safari, Firefox, a real phone.
+- 2026-12-25 — android-platform-expert: removed the `wasmJs` target, `wasmJsMain`/`wasmJsTest`, the composeApp web build, the wasm `e2e/` and `playwright/` suites (`a1f9bfb9`); the `js` target of `:shared` and `sqlite-wasm-worker/` stay. assembleDebug, jsTest, web typecheck/build/vitest green.

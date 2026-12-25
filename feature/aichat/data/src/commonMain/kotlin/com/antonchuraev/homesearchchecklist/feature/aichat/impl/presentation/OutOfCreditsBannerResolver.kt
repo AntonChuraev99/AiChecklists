@@ -14,7 +14,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutO
  *    covers what the balance alone misses: a cached balance lagging the server, and a Layer 3 turn
  *    (3 credits) refused while 1–2 remain. Releasing it is the caller's job.
  *
- * Variant: web guest (not Google-linked, wasmJs only) → [OutOfCreditsBannerState.Guest];
+ * Variant: web guest (not Google-linked, web only) → [OutOfCreditsBannerState.Guest];
  * Premium (`revenueCat || firestore`) → [OutOfCreditsBannerState.Premium]; otherwise
  * [OutOfCreditsBannerState.Free]. `lowBalance` = empty only by the latch while the balance is still
  * positive — "used up" would then be false.
@@ -48,5 +48,5 @@ fun resolveOutOfCreditsBanner(
 fun releaseRefusalLatchOnBalance(refusedAtBalance: Int?, balance: Int): Int? =
     refusedAtBalance?.takeIf { balance <= it }
 
-/** `getPlatformName()` value of the wasmJs build — the only platform with a Guest banner. */
+/** `getPlatformName()` value of the web (js) build — the only platform with a Guest banner. */
 const val PLATFORM_WEB = "web"

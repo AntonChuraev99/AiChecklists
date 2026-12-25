@@ -5,7 +5,6 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar
  *
  * Implementations:
  *  - Android: [android.content.Intent.ACTION_INSERT] into the system calendar provider.
- *  - Web (wasmJs): `window.open()` with a Google Calendar template URL.
  *  - iOS: stub returning false until EventKit is wired (iOS not released yet).
  *
  * IMPORTANT — Web popup safety: `window.open` only succeeds inside a **synchronous

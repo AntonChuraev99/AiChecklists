@@ -9,7 +9,7 @@
 # Pipeline:
 #   1. JDK 17 (Temurin) — downloaded, not preinstalled.
 #   2. ./gradlew :shared:jsBrowserProductionLibraryDistribution — the Kotlin/JS library the web
-#      app imports (shared/build/dist/js/productionLibrary). No wasm, no Android build.
+#      app imports (shared/build/dist/js/productionLibrary). No Android build.
 #   3. npm --prefix web ci && npm --prefix web run build — Vite build into web/dist
 #      (prebuild generates design tokens + i18n from core/designsystem).
 #   4. Verify web/dist/index.html + the 25 MiB per-file Static Assets limit.
@@ -32,8 +32,8 @@
 #   See: https://developers.cloudflare.com/workers/ci-cd/builds/build-caching/
 #   That means JDK + Gradle user home are re-downloaded on every CI run; `npm ci` reuses ~/.npm.
 #
-# JVM memory: Gradle launcher 6 GiB, Kotlin daemon 4 GiB (kept from the wasm build; the JS IR
-# link of the library is lighter than the wasm link).
+# JVM memory: Gradle launcher 6 GiB, Kotlin daemon 4 GiB (sized for the former Compose/wasm
+# build and kept; the JS IR link of the library needs less).
 
 set -euo pipefail
 

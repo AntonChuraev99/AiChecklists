@@ -11,7 +11,6 @@ import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneSt
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.scene.SinglePaneSceneStrategy
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
@@ -36,13 +35,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.persistAppLocale
-import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.settings.presentation.SettingsScreen
@@ -50,7 +46,6 @@ import com.antonchuraev.homesearchchecklist.feature.updatefeed.presentation.comp
 import com.antonchuraev.homesearchchecklist.navigation.AdaptiveNavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.DrawerDestination
 import com.antonchuraev.homesearchchecklist.navigation.EmptyDetailPlaceholder
-import com.antonchuraev.homesearchchecklist.navigation.shouldUseSinglePaneLayout
 // ── v2 navigation A/B arm ────────────────────────────────────────────────────────────────────
 // Everything the v2 arm needs is imported here and gated inside this file only. Keeping ALL the
 // arm branching in App.kt is deliberate: a reviewer can prove the control arm is untouched by
@@ -527,11 +522,6 @@ fun App() {
             }
         }
 
-        // Emoji font is loaded once at the App root and provided via LocalEmojiFont so any
-        // composable can render emoji on wasmJs (Skiko has no system emoji fallback there).
-        // Android/iOS get FontFamily.Default (their system fonts cover emoji).
-        val emojiFont = rememberEmojiFont()
-        CompositionLocalProvider(LocalEmojiFont provides emojiFont) {
         AppTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
             AppLocaleEnvironment {
             val snackbarHostState = remember { SnackbarHostState() }
@@ -557,7 +547,7 @@ fun App() {
             AnalysisReadySnackbarEffect(snackbarHostState = snackbarHostState, navigator = navigator)
 
             // ── Gallery deep-link (app.gisti-ai.com/?g=create&template={slug}) ─────────
-            // Platform entry points (wasmJs main.kt / Android MainActivity) parse the link and
+            // The platform entry point (Android MainActivity) parses the link and
             // push it into PendingGalleryDeepLink; we observe it here and hand each arrival to
             // handleGalleryDeepLink, which owns the funnel + create + consumption. The body lives
             // in deeplink/GalleryDeepLinkHandler.kt so its cancellation behaviour is unit-testable
@@ -605,7 +595,7 @@ fun App() {
                     },
                 )
             }
-            // Platform entry points (wasmJs main.kt / Android MainActivity) push the token into
+            // The platform entry point (Android MainActivity) pushes the token into
             // PendingTelegramLink; handleTelegramLinkClaim waits for Google sign-in, claims it and
             // answers with an app-level snackbar (spec §4.7) — the body lives in
             // telegram/TelegramLinkClaimHandler.kt so it is unit-testable.
@@ -1204,7 +1194,7 @@ fun App() {
             // (key = chatViewModel), and Compose Resources resolve asynchronously — on the first
             // frame every stringResource is still "". A directly-captured map freezes those empty
             // values for the lifetime of the collector, so every reply rendered as a blank bubble
-            // while the strings were long since loaded. Same stale-closure trap as the wasmJs
+            // while the strings were long since loaded. Same stale-closure trap as the former wasmJs
             // FilePicker callbacks (project memory: filepicker-rememberupdatedstate-closure-trap).
             val currentSheetMessages by rememberUpdatedState(sheetMessages)
             // Bumped on every ChatScreenSideEffect.OutOfCreditsRefused — the out-of-credits banner
@@ -1357,18 +1347,8 @@ fun App() {
             }
             Box(modifier = Modifier.fillMaxSize()) {
 
-            // Scene strategy is platform-dependent so the web layout differs from Android/iOS:
-            // - Android / iOS: list-detail two-pane on Medium/Expanded windows (unchanged).
-            // - Web (wasmJs): single-pane — the checklist list fills the whole content area
-            //   and a tapped checklist replaces it in place instead of opening a second
-            //   detail pane beside it. The listPane()/detailPane() entry metadata below is
-            //   simply ignored by SinglePaneSceneStrategy, so no entry changes are needed.
-            val platformName = remember { getPlatformName() }
-            val sceneStrategy = if (shouldUseSinglePaneLayout(platformName)) {
-                remember { SinglePaneSceneStrategy<NavKey>() }
-            } else {
-                rememberListDetailSceneStrategy<NavKey>()
-            }
+            // List-detail two-pane on Medium/Expanded windows.
+            val sceneStrategy = rememberListDetailSceneStrategy<NavKey>()
 
             // All back-stack values below are lazy `derivedStateOf` delegates (PERF note at
             // currentTopRoute): each is read only where it is consumed, never in this body.
@@ -2719,9 +2699,9 @@ fun App() {
                             drawerState = drawerState,
                             // v2 reaches Today from the Overview tab as a pushed screen: the bottom bar
                             // and FAB hide (Today is not a tab) and the shell passes drawerState = null,
-                            // so no hamburger renders either. On wasmJs PlatformBackHandler is a no-op
-                            // and Nav 3 has no browser-history integration, which left the user with no
-                            // way off the screen at all. The arm gate is REQUIRED, not defensive: in
+                            // so no hamburger renders either. iOS has no system BACK
+                            // (PlatformBackHandler is a no-op there), so without this arrow the user had
+                            // no way off the screen at all. The arm gate is REQUIRED, not defensive: in
                             // control, Medium/Expanded also pass drawerState = null (rail / permanent
                             // drawer), so an unconditional onBack would add a back arrow to the control
                             // arm's tablet top bar.
@@ -3358,7 +3338,6 @@ fun App() {
             AppUpdateLauncher(snackbarHostState = snackbarHostState)
             } // AppLocaleEnvironment
         } // AppTheme
-        } // CompositionLocalProvider(LocalEmojiFont)
     }
 }
 

@@ -12,8 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /*
- * Minimal port implementations for targets without a platform-specific one yet (iOS, and wasmJs until
- * `@wasmjs-expert` replaces the downscaler / monitor). Each one is honest about what it does NOT do.
+ * Minimal port implementations for targets without a platform-specific one yet (iOS). Each one is honest about what it does NOT do.
  */
 
 /**
