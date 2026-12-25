@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -91,8 +92,8 @@ object AppPageTabRowDefaults {
     val StartInset: Dp = 20.dp
     const val UnderlineMillis: Int = 280
 
-    /** How far the titles dissolve before the trailing slot, while there is more to scroll to. */
-    val EndFade: Dp = 24.dp
+    /** How far the titles dissolve at an edge that has more to scroll to, next to a trailing slot. */
+    val EdgeFade: Dp = 24.dp
 }
 
 /**
@@ -102,8 +103,8 @@ object AppPageTabRowDefaults {
  *    a [trailing] control: then the row is the page's title line and stays;
  *  - a LAZY row, so 12+ lists scroll instead of collapsing to zero width (a plain `Row` measures
  *    overflowing children against 0 and the selected tab can vanish);
- *  - packed from the start; when the run overflows, the selected tab is auto-centred on every
- *    [selectedIndex] change, so its neighbours on both sides stay one tap away;
+ *  - packed from the start; when a selected tab is not wholly in view, it is centred, so its neighbours
+ *    on both sides stay one tap away. A tab already in view moves nothing;
  *  - every tab is a `Role.Tab` with `selected`, inside a `selectableGroup()`;
  *  - tap → [onSelect] (the host animates its pager). Swipe stays the primary way to change page;
  *  - long press on a project's tab → [onLongSelect], its "Colour and emoji"; also a TalkBack action.
@@ -129,7 +130,7 @@ fun AppPageTabRow(
         return
     }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PageTabs(pages, selectedIndex, onSelect, onLongSelect, contentPadding, Modifier.weight(1f), endFade = true)
+        PageTabs(pages, selectedIndex, onSelect, onLongSelect, contentPadding, Modifier.weight(1f), fadeEdges = true)
         trailing()
     }
 }
@@ -142,10 +143,10 @@ private fun PageTabs(
     onLongSelect: ((Int) -> Unit)?,
     contentPadding: PaddingValues,
     modifier: Modifier,
-    endFade: Boolean = false,
+    fadeEdges: Boolean = false,
 ) {
-
     val listState = rememberLazyListState()
+    val fadePx = with(LocalDensity.current) { AppPageTabRowDefaults.EdgeFade.roundToPx() }
 
     LaunchedEffect(selectedIndex, pages.size) {
         // Coerced, not trusted: a pager index read against a list another device can shorten.
@@ -165,6 +166,10 @@ private fun PageTabs(
                 .first { info -> info.visibleItemsInfo.any { it.index == target } }
         }
         val item = layout.visibleItemsInfo.first { it.index == target }
+        val fade = if (fadeEdges) fadePx else 0
+        val start = layout.viewportStartOffset + if (listState.canScrollBackward) fade else 0
+        val end = layout.viewportEndOffset - if (listState.canScrollForward) fade else 0
+        if (item.offset >= start && item.offset + item.size <= end) return@LaunchedEffect
         // Tabs have different widths, so centre on the measured item rather than an average.
         // A lazy list clamps at both ends, so a run that fits is left untouched.
         val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
@@ -176,7 +181,7 @@ private fun PageTabs(
         state = listState,
         modifier = modifier
             .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
-            .then(if (endFade) Modifier.fadeEndWhile { listState.canScrollForward } else Modifier)
+            .then(if (fadeEdges) Modifier.fadeEdges({ listState.canScrollBackward }, { listState.canScrollForward }) else Modifier)
             .selectableGroup(),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.TabGap),
@@ -194,25 +199,32 @@ private fun PageTabs(
     }
 }
 
-/** Dissolves the end edge while [more] is true: a cut title must not look like the menu's neighbour. */
+/** Dissolves an edge while there is more behind it: a title must not look cut in the middle of a word. */
 @Composable
-private fun Modifier.fadeEndWhile(more: () -> Boolean): Modifier {
+private fun Modifier.fadeEdges(before: () -> Boolean, after: () -> Boolean): Modifier {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    return graphicsLayer { compositingStrategy = if (more()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-        .drawWithContent {
-            drawContent()
-            if (more()) {
-                val fade = AppPageTabRowDefaults.EndFade.toPx()
-                val edge = if (rtl) 0f else size.width
-                val inner = if (rtl) fade else size.width - fade
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = inner, endX = edge),
-                    topLeft = Offset(minOf(edge, inner), 0f),
-                    size = Size(fade, size.height),
-                    blendMode = BlendMode.DstIn,
-                )
-            }
+    return graphicsLayer {
+        compositingStrategy = if (before() || after()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        val fade = AppPageTabRowDefaults.EdgeFade.toPx()
+        fun dissolve(left: Boolean) {
+            val edge = if (left) 0f else size.width
+            val inner = if (left) fade else size.width - fade
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(if (left) Color.Transparent else Color.Black, if (left) Color.Black else Color.Transparent),
+                    startX = minOf(edge, inner),
+                    endX = maxOf(edge, inner),
+                ),
+                topLeft = Offset(minOf(edge, inner), 0f),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
         }
+        if (before()) dissolve(left = !rtl)
+        if (after()) dissolve(left = rtl)
+    }
 }
 
 @Composable

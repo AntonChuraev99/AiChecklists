@@ -8,7 +8,6 @@ import aichecklists.core.designsystem.generated.resources.checklist_name_placeho
 import aichecklists.core.designsystem.generated.resources.inbox_project_rename_title
 import aichecklists.core.designsystem.generated.resources.delete
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
-import aichecklists.core.designsystem.generated.resources.inbox_ai_entry_title
 import aichecklists.core.designsystem.generated.resources.inbox_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_empty_title
 import aichecklists.core.designsystem.generated.resources.inbox_error_retry
@@ -151,7 +150,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRow
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
@@ -166,6 +164,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxSourcesLink
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
@@ -1006,11 +1005,12 @@ private fun InboxContent(
             // instance on every emission (a page change included), so every page's InboxPageList would
             // recompose with it. Captured fields keep the same identity across a page change.
             val banner = content.notificationsBanner
-            val reminderAskAt = content.reminderAskAt
+            val timedTask = remember(content.pages) { content.hasTimedTask() }
+            val reminderAsk = content.reminderAsk
             val carryOverCount = content.carryOver?.tasks?.size ?: 0
             val telegram = content.telegramPromoVisible
-            val inboxPageStrip = inboxStrip(questionOnScreen, true, banner, reminderAskAt, carryOverCount, telegram)
-            val projectPageStrip = inboxStrip(questionOnScreen, false, banner, reminderAskAt, carryOverCount, telegram)
+            val inboxPageStrip = inboxStrip(questionOnScreen, true, banner, timedTask, reminderAsk, carryOverCount, telegram)
+            val projectPageStrip = inboxStrip(questionOnScreen, false, banner, timedTask, reminderAsk, carryOverCount, telegram)
             var detailsOpen by rememberSaveable { mutableStateOf(false) }
             val stripActions = InboxStripActions(
                 onAllowNotifications = { onIntent(InboxIntent.OnNotificationsBannerCta(bannerPermission.request())) },
@@ -1453,35 +1453,16 @@ private fun InboxPageList(
             // Once the list fills up the same row would be permanent furniture between the user and
             // their tasks, and the dock's copy is always one tap away regardless.
             //
-            // From ONE task up, never at zero: an empty Inbox already carries the same four doors in
-            // its `"empty_state"` card, and both at once would put eight tiles on one page.
+            // From ONE task up, never at zero: an empty Inbox carries the same link in its start block.
             if (showAiSourceRow && page.isInbox && page.tasks.size in 1..SparseInboxTaskLimit) {
                 item(key = "ai_source_row", contentType = "ai_source_row") {
-                    // The heading carries the promise; the tiles carry the doors. Without it four
-                    // bare doors read as "attach something to a task", which is a different (and
-                    // already-served) offer — the words are what make this the listing's own
-                    // "any content -> checklist".
-                    //
-                    // Tiles, the SAME `SourceTileRow` the empty card mounts (owner's pick, concept C):
-                    // going from 0 to 1 task must not swap the doors' look under the user's finger.
-                    // The capture dock keeps its pills — it is a different plane.
-                    Column(modifier = rowInset.padding(top = AppDimens.SpacingLg)) {
-                        Text(
-                            text = stringResource(Res.string.inbox_ai_entry_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = AppDimens.SpacingXs)
-                                .semantics { heading() },
-                        )
-                        SourceTileRow(
-                            onSelect = { kind ->
-                                // INBOX_SPARSE only: the empty case is the card's, with its own surface.
-                                onIntent(InboxIntent.OnAiSourceTapped(kind, AiEntrySource.INBOX_SPARSE))
-                            },
-                        )
-                    }
+                    InboxSourcesLink(
+                        // INBOX_SPARSE only: the empty page reports its own surface.
+                        onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.INBOX_SPARSE)) },
+                        // Its words stand on the line of the section headings.
+                        inset = AppDensity.GroupRowPaddingHorizontal,
+                        modifier = rowInset.padding(top = AppDimens.SpacingXxl).testTag("inbox_sparse_sources"),
+                    )
                 }
             }
         }

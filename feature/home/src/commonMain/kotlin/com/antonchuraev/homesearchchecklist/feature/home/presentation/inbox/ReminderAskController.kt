@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
+import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import kotlinx.coroutines.CancellationException
@@ -40,6 +41,10 @@ internal fun mayAskForReminder(
     declines < REMINDER_ASK_MAX_DECLINES &&
     (declines == 0 || now - lastDeclinedAt >= REMINDER_ASK_PAUSE_MILLIS)
 
+/** The question's task: its name and when it is due. */
+@Immutable
+data class ReminderAsk(val dueAt: Long, val title: String)
+
 /** The day part of the question. */
 internal sealed interface ReminderAskDay {
     data object Today : ReminderAskDay
@@ -68,20 +73,20 @@ internal class ReminderAskController(
     private val enabled: () -> Boolean,
     private val logger: AppLogger,
 ) {
-    private val pending = MutableStateFlow<Long?>(null)
+    private val pending = MutableStateFlow<ReminderAsk?>(null)
     private var settingsRequired = false
 
-    /** Due time of the task the question is about; null = no question. Goes away when the time passes. */
-    val dueAt: Flow<Long?> = combine(pending, clock) { due, now -> due?.takeIf { it > now } }.distinctUntilChanged()
+    /** The task the question is about; null = no question. Goes away when its time passes. */
+    val ask: Flow<ReminderAsk?> = combine(pending, clock) { ask, now -> ask?.takeIf { it.dueAt > now } }.distinctUntilChanged()
 
-    val isOpen: Boolean get() = pending.value.let { it != null && it > clock.value }
+    val isOpen: Boolean get() = pending.value.let { it != null && it.dueAt > clock.value }
 
     /** A task with a time was added. The first unanswered question stays. */
-    fun onTimedTaskAdded(dueAt: Long, now: Long) {
+    fun onTimedTaskAdded(title: String, dueAt: Long, now: Long) {
         if (isOpen) return
         scope.launch {
             guarded {
-                val ask = mayAskForReminder(
+                val allowed = mayAskForReminder(
                     supported = supported,
                     enabled = enabled(),
                     settingsRequired = settingsRequired,
@@ -90,7 +95,7 @@ internal class ReminderAskController(
                     declines = datastore.observeInt(PREF_DECLINES, 0).first(),
                     lastDeclinedAt = datastore.observeLong(PREF_DECLINED_AT, 0L).first(),
                 )
-                if (ask) pending.value = dueAt
+                if (allowed) pending.value = ReminderAsk(dueAt, title)
             }
         }
     }

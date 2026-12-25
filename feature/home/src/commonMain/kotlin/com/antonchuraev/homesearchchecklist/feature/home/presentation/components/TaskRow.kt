@@ -20,7 +20,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,7 +37,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -393,21 +391,23 @@ private fun TaskTitle(
 
 @Composable
 private fun TaskTitleText(item: ChecklistFillItem, strong: Boolean, maxLines: Int, onTextLayout: (TextLayoutResult) -> Unit, modifier: Modifier) {
-    Text(
+    WordCutText(
         text = item.text,
-        style = AppTextStyles.taskTitle,
-        fontWeight = if (strong) FontWeight.SemiBold else null,
+        // Done state is carried by the strike-through and the dimmer text, never by a tinted
+        // container: a list of alternately tinted cards is harder to scan than a uniform one, and
+        // the strike-through is the colour-independent (WCAG) signal.
+        style = AppTextStyles.taskTitle.let { base ->
+            base.copy(
+                fontWeight = if (strong) FontWeight.SemiBold else base.fontWeight,
+                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+            )
+        },
         color = if (item.checked) {
             MaterialTheme.colorScheme.onSurfaceVariant
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        // Done state is carried by the strike-through and the dimmer text, never by a tinted
-        // container: a list of alternately tinted cards is harder to scan than a uniform one, and
-        // the strike-through is the colour-independent (WCAG) signal.
-        textDecoration = if (item.checked) TextDecoration.LineThrough else null,
         maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
         onTextLayout = onTextLayout,
         // Width-bounded by the caller: fillMaxWidth on the plain path (mandatory inside a
         // HorizontalPager, rule ui-card-patterns), a non-filling weight beside the star.

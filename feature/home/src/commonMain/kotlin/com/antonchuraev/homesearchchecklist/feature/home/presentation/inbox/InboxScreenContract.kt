@@ -125,8 +125,11 @@ internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
     sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
         notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
-        notificationsBanner != null || telegramPromoVisible ||
-        capturePickerOpen || projectLook != null || carryOver != null || reminderAskAt != null
+        (notificationsBanner != null && hasTimedTask()) || telegramPromoVisible ||
+        capturePickerOpen || projectLook != null || carryOver != null || reminderAsk != null
+
+/** An open task on any page has a time, so a silent reminder would be a loss. */
+internal fun InboxScreenState.Content.hasTimedTask(): Boolean = pages.any { page -> page.tasks.any { !it.checked && !it.isUndated() } }
 
 sealed interface InboxScreenState : State {
 
@@ -300,8 +303,8 @@ sealed interface InboxScreenState : State {
         val projectLook: ProjectLookUi? = null,
         /** The "stayed from yesterday" card of the Inbox page; null = not shown. */
         val carryOver: CarryOverUi? = null,
-        /** Due time in "Remind you at …?"; null = no question. */
-        val reminderAskAt: Long? = null,
+        /** The task Gisti offers to remind about; null = no question. */
+        val reminderAsk: ReminderAsk? = null,
     ) : InboxScreenState {
 
         /** Where the capture dock puts the next task. */

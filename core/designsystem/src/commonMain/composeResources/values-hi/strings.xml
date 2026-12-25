@@ -1622,7 +1622,6 @@
     <string name="inbox_empty_title">आपका इनबॉक्स खाली है</string>
     <string name="inbox_empty_description">आप जो कुछ भी नोट करेंगे वह पहले यहीं आएगा। अभी टास्क जोड़ें और बाद में उसे किसी प्रोजेक्ट में लगा दें।</string>
     <string name="inbox_project_empty_description">इस प्रोजेक्ट में अभी कोई टास्क नहीं है।</string>
-    <string name="inbox_ai_entry_title">फ़ोटो या फ़ाइल से सूची बनाएं</string>
     <string name="inbox_empty_ai_hint">नोट की फ़ोटो लें, PDF या लिंक दें, या बस बोलें।</string>
     <string name="capture_dock_ai_entry_title">या इनसे चेकलिस्ट बनाएँ:</string>
     <string name="inbox_open_project_action">प्रोजेक्ट खोलें</string>
@@ -2479,7 +2478,7 @@
     <string name="next_task_time_in_minutes">%1$s, %2$d मिनट में</string>
     <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
     <string name="next_task_moved">%1$s पर ले जाया गया</string>
-    <string name="empty_first_row">क्या नहीं भूलना है?</string>
+    <string name="empty_first_row">क्या याद रखना है?</string>
     <string name="empty_first_item">पहला टास्क जोड़ें</string>
     <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
     <string name="empty_try_1">शाम को माँ को कॉल करना</string>
@@ -2628,7 +2627,7 @@
     <string name="remind_ask_body">सिर्फ़ एक सूचना, और कुछ नहीं।</string>
     <string name="remind_ask_yes">हाँ, याद दिलाएँ</string>
     <string name="remind_ask_not_now">अभी नहीं</string>
-    <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के टास्क फ़ोन की स्क्रीन पर रखें।</string>
+    <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के टास्क वाला विजेट जोड़ें।</string>
     <string name="remind_denied_add_widget">विजेट जोड़ें</string>
 
     <!-- refresh2: project -->
@@ -2759,6 +2758,9 @@
     </plurals>
     <string name="carry_over_strip_action">आज करें</string>
     <string name="remind_ask_strip_action">याद दिलाएँ</string>
+    <string name="remind_strip_tomorrow">कल %1$s</string>
+    <string name="remind_strip_date">%1$s, %2$s</string>
+    <string name="notif_strip_cannot_remind">याद नहीं दिला सकता</string>
     <string name="strip_details">विवरण</string>
     <string name="empty_start_body">लिख दीजिए, Gisti याद दिलाएगा।</string>
     <string name="empty_project_body">शुरू करने के लिए एक लाइन काफ़ी है।</string>

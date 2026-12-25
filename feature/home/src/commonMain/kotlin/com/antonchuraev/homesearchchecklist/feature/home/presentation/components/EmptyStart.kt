@@ -20,12 +20,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -50,7 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -155,14 +155,14 @@ private fun EmptyStart(
                                 if (onAdd != null) {
                                     Modifier
                                         .testTag("empty_first_row")
-                                        .outset(TextInset)
                                         .clip(AppShapeTokens.Group)
                                         .clickable(role = Role.Button, onClick = onAdd)
-                                        .padding(horizontal = TextInset)
                                 } else {
                                     Modifier
                                 },
-                            ),
+                            )
+                            // The words stand a step inside the pills, clear of the press area's round corners.
+                            .padding(horizontal = TextInset),
                     ) {
                         Text(
                             text = question,
@@ -181,12 +181,12 @@ private fun EmptyStart(
                             modifier = Modifier.padding(top = 6.dp, bottom = AppDimens.SpacingXs),
                         )
                     }
+                    Spacer(Modifier.height(WaysGap))
                     ways()
                 }
             },
         ),
-        // The page's own 16dp plus 8: the text stands a step inside the cards above it.
-        modifier = modifier.padding(horizontal = AppDimens.SpacingSm).padding(bottom = AppDimens.SpacingLg),
+        modifier = modifier.padding(bottom = AppDimens.SpacingLg),
     ) { (clouds, texts), constraints ->
         val words = texts.first().measure(constraints.copy(minHeight = 0))
         val cloud = clouds.first().measure(Constraints())
@@ -202,7 +202,7 @@ private fun EmptyStart(
         layout(constraints.maxWidth, height) {
             val start = (height - top - words.height) / 2
             if (shown) {
-                cloud.placeRelativeWithLayer(-CloudOutdent.roundToPx(), start + (over * scale).roundToInt()) {
+                cloud.placeRelativeWithLayer(0, start + (over * scale).roundToInt()) {
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = TransformOrigin(if (layoutDirection == LayoutDirection.Rtl) 1f else 0f, 0f)
@@ -211,18 +211,6 @@ private fun EmptyStart(
             words.placeRelative(0, start + top)
         }
     }
-}
-
-/** Lets the press area hang out by [by] at both sides: its round corners then miss the letters. */
-private fun Modifier.outset(by: Dp): Modifier = layout { measurable, constraints ->
-    val out = by.roundToPx()
-    val placeable = measurable.measure(
-        constraints.copy(
-            minWidth = if (constraints.minWidth == 0) 0 else constraints.minWidth + out * 2,
-            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + out * 2 else constraints.maxWidth,
-        ),
-    )
-    layout((placeable.width - out * 2).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-out, 0) }
 }
 
 /** One way to start: a mark, and what will be written or done. */
@@ -234,7 +222,6 @@ private fun StartPill(text: String, onClick: () -> Unit, tag: String, mark: @Com
         color = AppSurface.card(),
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .widthIn(max = PillMaxWidth)
             .fillMaxWidth()
             .padding(top = AppDimens.SpacingSm)
             .testTag(tag)
@@ -272,7 +259,6 @@ internal fun InboxEmptyStart(
     modifier: Modifier = Modifier,
     minHeight: () -> Int = { 0 },
 ) {
-    var sourcesOpen by rememberSaveable { mutableStateOf(false) }
     EmptyStart(
         question = stringResource(Res.string.empty_first_row),
         promise = stringResource(Res.string.empty_start_body),
@@ -284,23 +270,36 @@ internal fun InboxEmptyStart(
             val text = stringResource(example)
             StartPill(text, onClick = { onExample(text) }, tag = "inbox_empty_example_$index") { PillIcon(Icons.Outlined.Add) }
         }
-        Box(
-            contentAlignment = Alignment.CenterStart,
-            modifier = Modifier
-                .padding(top = AppDimens.SpacingSm)
-                .testTag("inbox_empty_sources")
-                .outset(TextInset)
-                .clip(AppShapeTokens.Group)
-                .clickable(role = Role.Button) { sourcesOpen = true }
-                .heightIn(min = AppDimens.MinTouchTarget)
-                .padding(horizontal = TextInset),
-        ) {
-            Text(
-                text = stringResource(Res.string.empty_have_link_row),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        InboxSourcesLink(
+            onSource = onSource,
+            inset = TextInset,
+            modifier = Modifier.padding(top = AppDimens.SpacingSm).testTag("inbox_empty_sources"),
+        )
+    }
+}
+
+/**
+ * One quiet line for a list that already exists somewhere; its four sources wait in a sheet. The empty Inbox
+ * and the one with a task or two show the same line.
+ *
+ * @param inset from the edge of the press area to the words.
+ */
+@Composable
+internal fun InboxSourcesLink(onSource: (AnalyzeInputKind) -> Unit, inset: Dp, modifier: Modifier = Modifier) {
+    var sourcesOpen by rememberSaveable { mutableStateOf(false) }
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier
+            .clip(AppShapeTokens.Group)
+            .clickable(role = Role.Button) { sourcesOpen = true }
+            .heightIn(min = AppDensity.GroupRowMinHeight)
+            .padding(horizontal = inset),
+    ) {
+        Text(
+            text = stringResource(Res.string.empty_have_link_row),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
     if (sourcesOpen) {
         AdaptiveSheetOrDialog(onDismiss = { sourcesOpen = false }) {
@@ -394,12 +393,11 @@ private val TextInset = 8.dp
 
 /** Fully round on one line; a two-line text keeps the corners of one line. */
 private val PillShape = RoundedCornerShape(26.dp)
-private val PillMaxWidth = 480.dp
 private val CloudWidth = 136.dp
 private val CloudGap = 8.dp
 
-/** The cloud's round side hangs out a little, so that it looks flush with the text below. */
-private val CloudOutdent = 8.dp
+/** With the pill's own top gap and the promise's bottom one: 24dp from the promise to the first pill. */
+private val WaysGap = 12.dp
 
 /** How far the picture reaches past its box above and below, of its height (see [GistiCloud]). */
 private const val CLOUD_OVERHANG = 0.15f

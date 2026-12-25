@@ -612,7 +612,7 @@ class InboxViewModel(
         val banner: NotificationsBannerUi?,
         val promo: TelegramPromoDecision?,
         val carryOver: CarryOverUi?,
-        val reminderAskAt: Long?,
+        val reminderAsk: ReminderAsk?,
     )
 
     override val screenState: StateFlow<InboxScreenState> = combine(
@@ -642,10 +642,10 @@ class InboxViewModel(
             notificationsBannerFlow,
             telegramPromoEval,
             carryOverCard?.ui ?: CarryOverController.None,
-            reminderAsk?.dueAt ?: flowOf(null),
-        ) { (menu, step), banner, promo, carried, askAt -> Notices(menu, step, banner, promo?.decision, carried, askAt) },
+            reminderAsk?.ask ?: flowOf(null),
+        ) { (menu, step), banner, promo, carried, ask -> Notices(menu, step, banner, promo?.decision, carried, ask) },
     ) { list, selected, (draft, due, capture), (itemSheet, userLimits), notices ->
-        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried, askAt) = notices
+        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried, ask) = notices
         val (pages, display, loadError, nowMillis) = list
         val displayOptions = display.options
         val displayOptionsOpen = display.sheetOpen
@@ -704,7 +704,7 @@ class InboxViewModel(
                 capturePickerOpen = capture.pickerOpen,
                 projectLook = listMenu.look,
                 carryOver = carried,
-                reminderAskAt = askAt,
+                reminderAsk = ask,
                 planNudgeDismissed = display.planNudgeDismissedAt > 0L &&
                     nowMillis - display.planNudgeDismissedAt < PLAN_NUDGE_SNOOZE_MILLIS,
             )
@@ -1308,7 +1308,7 @@ class InboxViewModel(
                 // with it — a planner left expanded would sit over a fresh draft claiming a date it
                 // does not have, and would keep the AI source row hidden while it did.
                 dueController.reset()
-                dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(it, currentTimeMillis()) }
+                dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(text, it, currentTimeMillis()) }
                 analytics.event(
                     AnalyticsEvents.Inbox.QUICK_ADDED,
                     buildMap {

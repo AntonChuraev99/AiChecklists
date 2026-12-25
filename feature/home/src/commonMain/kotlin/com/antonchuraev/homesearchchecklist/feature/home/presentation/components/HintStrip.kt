@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -31,8 +32,10 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
  * answers and the way to put it away. Never two strips at a time.
  *
  * The button stands beside the sentence while that keeps room for a readable column; otherwise, and from
- * [WrapFontScale] on, it goes below. Neither text is ever cut: the strip grows.
+ * [WrapFontScale] on, it goes below. Neither text is ever cut: the strip grows. The one exception is a task's
+ * name, see [tail].
  *
+ * @param tail what must stay after a [text] the user wrote: ", 20:00". Such a text is cut after a whole word.
  * @param onHide also a TalkBack action of the sentence, so that hiding takes no trip through the details.
  */
 @Composable
@@ -45,8 +48,10 @@ internal fun HintStrip(
     onHide: () -> Unit,
     hideLabel: String,
     modifier: Modifier = Modifier,
+    tail: String? = null,
     art: @Composable () -> Unit = { GistiCloud(width = ArtSize) },
 ) {
+    val wraps = LocalDensity.current.fontScale >= WrapFontScale
     Layout(
         contents = listOf(
             { Box(contentAlignment = Alignment.Center) { art() } },
@@ -62,7 +67,13 @@ internal fun HintStrip(
                         // The round corners of the press must not cut the letters.
                         .padding(horizontal = TextInset, vertical = AppDimens.SpacingXs),
                 ) {
-                    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    val style = MaterialTheme.typography.bodyLarge
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    if (tail == null) {
+                        Text(text, style = style, color = ink)
+                    } else {
+                        WordCutText(text, style, ink, maxLines = if (wraps) TaskLinesWrapped else TaskLines, tail = tail)
+                    }
                 }
             },
             { StripButton(action, onAction, Modifier.testTag("inbox_strip_action")) },
@@ -81,7 +92,7 @@ internal fun HintStrip(
         val beside = constraints.maxWidth - textStart - gap - button.maxIntrinsicWidth(constraints.maxHeight)
         // The longest word must fit too, or it would be broken in the middle.
         val words = texts.first().minIntrinsicWidth(constraints.maxHeight)
-        val inline = fontScale < WrapFontScale && beside >= maxOf((TextBasis * fontScale + TextInset * 2).roundToPx(), words)
+        val inline = !wraps && beside >= maxOf((TextBasis * fontScale + TextInset * 2).roundToPx(), words)
         val textWidth = if (inline) beside else (constraints.maxWidth - textStart).coerceAtLeast(0)
         val sentence = texts.first().measure(loose.copy(minWidth = textWidth, maxWidth = textWidth))
         val pill = button.measure(loose.copy(maxWidth = if (inline) loose.maxWidth else (textWidth - TextInset.roundToPx()).coerceAtLeast(0)))
@@ -131,3 +142,5 @@ private val TextInset = 8.dp
 /** Under a button on a row of its own, so that it does not sit on the strip's edge. */
 private val WrappedBottom = 6.dp
 private const val WrapFontScale = 1.5f
+private const val TaskLines = 2
+private const val TaskLinesWrapped = 3

@@ -12,6 +12,7 @@ import aichecklists.core.designsystem.generated.resources.notif_banner_dismiss
 import aichecklists.core.designsystem.generated.resources.notif_banner_title
 import aichecklists.core.designsystem.generated.resources.notif_banner_title_reminder
 import aichecklists.core.designsystem.generated.resources.notif_cta_settings
+import aichecklists.core.designsystem.generated.resources.notif_strip_cannot_remind
 import aichecklists.core.designsystem.generated.resources.remind_ask_body
 import aichecklists.core.designsystem.generated.resources.remind_ask_date
 import aichecklists.core.designsystem.generated.resources.remind_ask_not_now
@@ -21,6 +22,8 @@ import aichecklists.core.designsystem.generated.resources.remind_ask_tomorrow
 import aichecklists.core.designsystem.generated.resources.remind_ask_yes
 import aichecklists.core.designsystem.generated.resources.remind_denied_add_widget
 import aichecklists.core.designsystem.generated.resources.remind_denied_body
+import aichecklists.core.designsystem.generated.resources.remind_strip_date
+import aichecklists.core.designsystem.generated.resources.remind_strip_tomorrow
 import aichecklists.core.designsystem.generated.resources.settings_title
 import aichecklists.core.designsystem.generated.resources.strip_details
 import aichecklists.core.designsystem.generated.resources.telegram_connect_cta
@@ -78,8 +81,8 @@ internal sealed interface InboxStrip {
 
     data class LeftFromYesterday(val count: Int) : InboxStrip
 
-    /** "Remind you at 20:00?", about the task that has just got its time. */
-    data class OfferToRemind(val dueAt: Long) : InboxStrip
+    /** "Buy a gift, 20:00 [Remind me]", about the task that has just got its time. */
+    data class OfferToRemind(val ask: ReminderAsk) : InboxStrip
 
     data object Telegram : InboxStrip
 }
@@ -88,25 +91,28 @@ internal sealed interface InboxStrip {
  * The strip of one page: the first of notifications off, left from yesterday, offer to remind, Telegram;
  * null = none (SPEC lighter-screens-2026-12-25, "Morning").
  *
- * [reminderAskAt] exists only while notifications are off and can still be allowed in place, so it is the
+ * [reminderAsk] exists only while notifications are off and can still be allowed in place, so it is the
  * notifications strip in better words, about a real task: it takes that strip's turn, not a later one.
  *
  * @param questionOnScreen the capture's own question ("When should I remind you?") stands above the plate:
  *   the screen asks one thing at a time, so no strip.
+ * @param timedTask an open task has a time. Until one does there is nothing to remind about, so notifications
+ *   that are off are no news: an empty list or a list without dates stays quiet.
  * @param inboxPage yesterday's tasks and Telegram are the Inbox's business; a project page has neither.
  */
 internal fun inboxStrip(
     questionOnScreen: Boolean,
     inboxPage: Boolean,
     banner: NotificationsBannerUi?,
-    reminderAskAt: Long?,
+    timedTask: Boolean,
+    reminderAsk: ReminderAsk?,
     carryOverCount: Int,
     telegram: Boolean,
 ): InboxStrip? = when {
     questionOnScreen -> null
-    banner?.settingsRequired == true -> InboxStrip.NotificationsOff(banner)
-    reminderAskAt != null -> InboxStrip.OfferToRemind(reminderAskAt)
-    banner != null -> InboxStrip.NotificationsOff(banner)
+    timedTask && banner?.settingsRequired == true -> InboxStrip.NotificationsOff(banner)
+    reminderAsk != null -> InboxStrip.OfferToRemind(reminderAsk)
+    timedTask && banner != null -> InboxStrip.NotificationsOff(banner)
     inboxPage && carryOverCount > 0 -> InboxStrip.LeftFromYesterday(carryOverCount)
     inboxPage && telegram -> InboxStrip.Telegram
     else -> null
@@ -164,7 +170,8 @@ internal fun AnimatedInboxStrip(strip: InboxStrip?, nowMillis: Long, actions: In
 internal fun InboxStripView(strip: InboxStrip, nowMillis: Long, actions: InboxStripActions, modifier: Modifier = Modifier) {
     when (strip) {
         is InboxStrip.NotificationsOff -> HintStrip(
-            text = stringResource(strip.banner.title()),
+            // One line; the reason has its room in the sheet.
+            text = stringResource(Res.string.notif_strip_cannot_remind),
             // One word beside the sentence; the sheet has room for "Open settings".
             action = stringResource(if (strip.banner.settingsRequired) Res.string.settings_title else strip.banner.cta()),
             onAction = actions.onAllowNotifications,
@@ -185,7 +192,8 @@ internal fun InboxStripView(strip: InboxStrip, nowMillis: Long, actions: InboxSt
             modifier = modifier,
         )
         is InboxStrip.OfferToRemind -> HintStrip(
-            text = remindQuestion(strip.dueAt, nowMillis),
+            text = strip.ask.title,
+            tail = ", " + remindWhen(strip.ask.dueAt, nowMillis),
             action = stringResource(Res.string.remind_ask_strip_action),
             onAction = actions.onRemind,
             onDetails = actions.onDetails,
@@ -229,7 +237,8 @@ internal fun InboxStripSheetContent(strip: InboxStrip, nowMillis: Long, actions:
             hide = stringResource(Res.string.notif_banner_dismiss) to then(actions.onHideNotifications),
         )
         is InboxStrip.OfferToRemind -> StripDetails(
-            title = remindQuestion(strip.dueAt, nowMillis),
+            title = remindQuestion(strip.ask.dueAt, nowMillis),
+            about = strip.ask.title,
             body = stringResource(Res.string.remind_ask_body),
             primary = stringResource(Res.string.remind_ask_yes) to then(actions.onRemind),
             hide = stringResource(Res.string.remind_ask_not_now) to then(actions.onDoNotRemind),
@@ -253,6 +262,7 @@ private fun StripDetails(
     primary: Pair<String, () -> Unit>,
     hide: Pair<String, () -> Unit>,
     other: Pair<String, () -> Unit>? = null,
+    about: String? = null,
     art: @Composable () -> Unit = { GistiCloud(width = 72.dp) },
 ) {
     Column(
@@ -269,6 +279,15 @@ private fun StripDetails(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = AppDimens.SpacingMd).semantics { heading() },
         )
+        // The strip may have cut it.
+        about?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = AppDimens.SpacingXs),
+            )
+        }
         Text(
             text = body,
             style = MaterialTheme.typography.bodyLarge,
@@ -288,6 +307,17 @@ private fun remindQuestion(dueAt: Long, nowMillis: Long): String {
         ReminderAskDay.Today -> stringResource(Res.string.remind_ask_today, time)
         ReminderAskDay.Tomorrow -> stringResource(Res.string.remind_ask_tomorrow, time)
         is ReminderAskDay.On -> stringResource(Res.string.remind_ask_date, deskShortDate(day.date), time)
+    }
+}
+
+/** The same moment without the question: the strip's button already says "Remind me". */
+@Composable
+private fun remindWhen(dueAt: Long, nowMillis: Long): String {
+    val time = TodayViewModel.formatTime(dueAt)
+    return when (val day = reminderAskDay(dueAt, nowMillis)) {
+        ReminderAskDay.Today -> time
+        ReminderAskDay.Tomorrow -> stringResource(Res.string.remind_strip_tomorrow, time)
+        is ReminderAskDay.On -> stringResource(Res.string.remind_strip_date, deskShortDate(day.date), time)
     }
 }
 

@@ -1656,14 +1656,10 @@
     <string name="inbox_empty_title">Your inbox is empty</string>
     <string name="inbox_empty_description">Anything you capture lands here first. Add a task now and sort it into a project later.</string>
     <string name="inbox_project_empty_description">No tasks in this project yet.</string>
-    <!-- Heading over the SourceRow shown in an empty or nearly empty Inbox. Wording is deliberately
-         the Play listing's own promise (screenshot 2, "Any content -> checklist") so the first
-         screen states what the user installed the app for. -->
-    <string name="inbox_ai_entry_title">Make a list from a photo or file</string>
     <!-- Empty Inbox card: the line under the heading that names the four materials. -->
     <string name="inbox_empty_ai_hint">Snap a note, drop a PDF or a link, or just say it.</string>
     <!-- Heading over the SAME SourceRow when it sits inside the capture dock, under the task field.
-         Deliberately not inbox_ai_entry_title: there the row is the screen's own promise, here it is
+         Deliberately not empty_have_link_row: there the line is an offer of its own, here it is
          the alternative to the task the user is already typing, so the copy has to say "or". The
          trailing colon carries the list that follows in all three languages. -->
     <string name="capture_dock_ai_entry_title">Or create a checklist from:</string>
@@ -2354,8 +2350,8 @@
     <string name="desk_gallery_choose_list">Choose a list</string>
     <string name="desk_export_title">Add to phone screen</string>
     <string name="desk_export_sub">%1$s · on your phone screen</string>
-    <string name="desk_export_resize">Hold it on your home screen to resize</string>
-    <string name="desk_export_add">Add to home screen</string>
+    <string name="desk_export_resize">Hold it on your phone screen to resize</string>
+    <string name="desk_export_add">Add to phone screen</string>
     <string name="desk_export_free">Free · updates when your lists change</string>
     <string name="desk_export_manual_title">Add it from your phone screen</string>
     <string name="desk_export_manual_body">This phone's launcher can't add widgets from an app.</string>
@@ -2646,7 +2642,7 @@
     <string name="next_task_time_in_minutes">%1$s, in %2$d min</string>
     <string name="next_task_mark_done">Mark "%1$s" as done</string>
     <string name="next_task_moved">Moved to %1$s</string>
-    <string name="empty_first_row">What don't you want to forget?</string>
+    <string name="empty_first_row">What do you want to remember?</string>
     <string name="empty_first_item">Add the first task</string>
     <string name="empty_first_today">Add something for today</string>
     <string name="empty_try_1">Call mum tonight</string>
@@ -2795,7 +2791,7 @@
     <string name="remind_ask_body">One notification, nothing else.</string>
     <string name="remind_ask_yes">Yes, remind me</string>
     <string name="remind_ask_not_now">Not now</string>
-    <string name="remind_denied_body">I can't remind you about tasks. Allow it in settings, or keep today on your phone screen.</string>
+    <string name="remind_denied_body">I can't remind you about tasks. Allow it in settings, or add a widget with today's tasks.</string>
     <string name="remind_denied_add_widget">Add widget</string>
 
     <!-- refresh2: project -->
@@ -2926,6 +2922,10 @@
     </plurals>
     <string name="carry_over_strip_action">Move to today</string>
     <string name="remind_ask_strip_action">Remind me</string>
+    <!-- When, after the task's name in the strip: "Buy a gift, tomorrow 09:00" -->
+    <string name="remind_strip_tomorrow">tomorrow %1$s</string>
+    <string name="remind_strip_date">%1$s, %2$s</string>
+    <string name="notif_strip_cannot_remind">I can't remind you</string>
     <string name="strip_details">Details</string>
     <string name="empty_start_body">Write it down and I'll remind you.</string>
     <string name="empty_project_body">One line is enough to start.</string>

@@ -1611,7 +1611,6 @@
     <string name="inbox_empty_title">Во входящих пусто</string>
     <string name="inbox_empty_description">Всё, что вы записываете, сначала попадает сюда. Добавьте задачу сейчас, а разложить по проектам можно позже.</string>
     <string name="inbox_project_empty_description">В этом проекте пока нет задач.</string>
-    <string name="inbox_ai_entry_title">Составить список по фото или файлу</string>
     <string name="inbox_empty_ai_hint">Сфотографируйте заметку, дайте PDF или ссылку — или просто скажите.</string>
     <string name="capture_dock_ai_entry_title">Или создайте чек-лист из:</string>
     <string name="inbox_open_project_action">Открыть проект</string>
@@ -2552,7 +2551,7 @@
     <string name="next_task_time_in_minutes">%1$s, через %2$d мин</string>
     <string name="next_task_mark_done">Отметить выполненным: %1$s</string>
     <string name="next_task_moved">Перенесено на %1$s</string>
-    <string name="empty_first_row">О чём нельзя забыть?</string>
+    <string name="empty_first_row">О чём не хочется забыть?</string>
     <string name="empty_first_item">Добавьте первую задачу</string>
     <string name="empty_first_today">Добавьте что-нибудь на сегодня</string>
     <string name="empty_try_1">Позвонить маме вечером</string>
@@ -2721,7 +2720,7 @@
     <string name="remind_ask_body">Одно уведомление, и больше ничего.</string>
     <string name="remind_ask_yes">Да, напомнить</string>
     <string name="remind_ask_not_now">Не сейчас</string>
-    <string name="remind_denied_body">Я не могу напоминать о задачах. Разрешите это в настройках или держите сегодняшний день на экране телефона.</string>
+    <string name="remind_denied_body">Я не могу напоминать о задачах. Разрешите это в настройках или добавьте виджет с задачами на сегодня.</string>
     <string name="remind_denied_add_widget">Добавить виджет</string>
 
     <!-- refresh2: project -->
@@ -2868,6 +2867,9 @@
     </plurals>
     <string name="carry_over_strip_action">На сегодня</string>
     <string name="remind_ask_strip_action">Напомнить</string>
+    <string name="remind_strip_tomorrow">завтра %1$s</string>
+    <string name="remind_strip_date">%1$s, %2$s</string>
+    <string name="notif_strip_cannot_remind">Не могу напомнить</string>
     <string name="strip_details">Подробнее</string>
     <string name="empty_start_body">Запишите, а я напомню.</string>
     <string name="empty_project_body">Для начала хватит одной строки.</string>

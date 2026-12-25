@@ -178,30 +178,30 @@ private fun clockTime(at: Long): String {
 }
 
 /**
- * Where a grouped row's checkbox and time stand: in the middle of the row, but on the first line of a
- * title of [TallTitleLines] lines or more, where the middle is far from the words a reader starts with.
+ * Where a grouped row's checkbox and time stand: in the middle of the row, but on the first line of a title
+ * that wraps, where the middle is not the line a reader starts with.
  *
  * Written while the text is measured, read while the row is placed, so both are right in the same frame.
  */
 @Stable
 internal class RowTextAnchor {
-    private var tallFirstLineCentre: Float? = null
+    private var wrappedFirstLineCentre: Float? = null
 
-    /** From the middle of the row up to the first line; 0 for a short title. */
+    /** From the middle of the row up to the first line; 0 for a title of one line. */
     private var shift by mutableIntStateOf(0)
 
     /** The same, but from the middle of the title alone. */
     private var markShift by mutableIntStateOf(0)
 
     val onTitleLayout: (TextLayoutResult) -> Unit = {
-        tallFirstLineCentre = if (it.lineCount >= TallTitleLines) (it.getLineTop(0) + it.getLineBottom(0)) / 2f else null
-        markShift = tallFirstLineCentre?.let { centre -> (centre - it.size.height / 2f).roundToInt() } ?: 0
+        wrappedFirstLineCentre = if (it.lineCount > 1) (it.getLineTop(0) + it.getLineBottom(0)) / 2f else null
+        markShift = wrappedFirstLineCentre?.let { centre -> (centre - it.size.height / 2f).roundToInt() } ?: 0
     }
 
     /** On the column that starts with the title. */
     val text: Modifier = Modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        shift = tallFirstLineCentre?.let { (it - placeable.height / 2f).roundToInt() } ?: 0
+        shift = wrappedFirstLineCentre?.let { (it - placeable.height / 2f).roundToInt() } ?: 0
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
@@ -330,6 +330,5 @@ private fun DueTone.timeWeight(): FontWeight? = if (this == DueTone.Next) FontWe
 
 private const val NoteSeparator = " · "
 private const val StackedFontScale = 1.3f
-private const val TallTitleLines = 3
 private val NoteTopGap = 1.dp
 private val MarkSize = 16.dp

@@ -93,8 +93,11 @@ object AppDensity {
      */
     val GroupRowMinHeight: Dp = 52.dp
 
-    /** Vertical inset of a grouped row. */
-    val GroupRowPaddingVertical: Dp = 6.dp
+    /**
+     * Vertical inset of a grouped row: two of them, 20dp, stand between the texts of neighbours, so that a
+     * wrapped title or a second line never reads as part of the next task.
+     */
+    val GroupRowPaddingVertical: Dp = 10.dp
 
     /** Air inside a section card above its first and below its last row (`Modifier.groupEdgePadding`). */
     val GroupEdgePadding: Dp = 4.dp

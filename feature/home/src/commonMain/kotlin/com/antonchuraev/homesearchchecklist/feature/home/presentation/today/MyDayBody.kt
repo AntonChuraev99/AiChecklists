@@ -82,6 +82,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskWhen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
@@ -422,12 +423,11 @@ private fun TwoLines(title: String, supporting: String, colorIndex: Int?, emoji:
 }
 
 @Composable
-private fun TaskName(title: String, onTextLayout: (TextLayoutResult) -> Unit = {}) = Text(
+private fun TaskName(title: String, onTextLayout: (TextLayoutResult) -> Unit = {}) = WordCutText(
     text = title,
     style = AppTextStyles.taskTitle,
     color = MaterialTheme.colorScheme.onSurface,
     maxLines = GroupedTaskTitleMaxLines,
-    overflow = TextOverflow.Ellipsis,
     onTextLayout = onTextLayout,
 )
 
