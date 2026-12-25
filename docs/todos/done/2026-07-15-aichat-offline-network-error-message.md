@@ -2,15 +2,21 @@
 title: "AI Chat — honest offline/network error message after the Layer 1 disconnect"
 date: 2026-07-15
 type: todo
-status: deferred
+status: resolved
+resolved: 2026-12-25
 modules: [feature/aichat/impl, core/designsystem]
 keywords: [ai-chat, offline, network-error, chat_completion_error, layer1, feedback, strings]
 project: gisti-ai-checklists
-blocking_reason: none — owner deliberately deferred (scope call, 2026-07-15)
 resume_trigger: «честный офлайн-текст в чате» / «chat network error»
 ---
 
 # AI Chat — честное «нет сети» вместо «AI couldn't respond»
+
+> **Закрыто 2026-12-25** (обновление дизайна, волна 2). Причины разделены: нет сети →
+> `chat_error_offline` («No connection. Your question is saved here…»), ошибка сервера → свои тексты.
+> Под таким ответом две кнопки: «Try again» и «Save as a task» (вопрос уходит задачей в Inbox через
+> `ToolCallDispatcher`, без сети и кредитов). Код: `ChatViewModel.saveFailedMessageAsTask`,
+> тест `ChatStopAndTaskTest`. Ниже — исходная постановка, строки кода в ней устарели.
 
 **Отложено владельцем 2026-07-15**, осознанно, при отключении Layer 1
 (ADR `docs/decisions/2026-07-15-remove-ai-chat-layer1.md`). Не баг из ниоткуда — прямое
