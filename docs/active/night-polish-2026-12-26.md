@@ -151,6 +151,13 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, feature-expert: first run by a gallery link -> cause found by reading: the app opens the list without waiting for the splash,
   the splash then replaces the stack. Being written in a second worktree, the first one was removed as unchanged. Question for the owner: a
   link creates a sixth free list, the limit is not checked there.
+- 2026-12-26, feature-expert: first run by a gallery link -> done and committed, `561b9cd3`. The splash waits up to 5 s for the list, counts
+  onboarding as completed and opens the list over the shell; a link replayed from Recents is ignored. The red test came first. Not run on
+  a device: check a cold start by the link, Back, and a second start from Recents (there must be no second list).
+- 2026-12-26, main, reading the chat patch: a list nobody has goes to the agent before anything is shown or written, a new task without
+  a list goes to the Inbox and the reply names it, an exact name wins. Not merged yet: the author repeats two test runs after a fix.
+- 2026-12-26, feature-expert: slice 12 of the first minutes, the desk on the second day, given in a separate worktree. It goes before
+  the new onboarding, because without it the first task without a date disappears from view the next morning.
 
 ## Machine
 
