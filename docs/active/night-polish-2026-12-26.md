@@ -1,0 +1,95 @@
+# Night polish: a lighter, friendlier Gisti
+
+**Статус:** In Progress
+
+## Task
+
+Overnight autonomous run asked for by the owner on 2026-12-25: study the best apps, rework the current design, keep the core idea
+(checklists and everyday tasks with AI), iterate until the usage limit. Added the same evening: store strategy and screenshots,
+vertical videos for ads, test copies of Cloud Functions.
+
+Owner's answers:
+
+- Base: the refreshed design, merged into master the same evening (#108).
+- Simplify boldly, bottom plate variant A, no function is removed.
+- Android only. The web follows after the owner's review.
+- Check on the emulator, never on the owner's phone.
+- Onboarding is reworked too (said later the same evening). This lifts the 2026-11-17 decision about two steps with a showcase; "no
+  paywall in onboarding" stays. Goal: a newcomer writes down a task of their own in under a minute and knows the app will remind them.
+
+Limits: no push, no merge, no store publishing, no ad launch. Up to 5 USD in total for the whole task (owner, 2026-12-25), see Spending. Functions are deployed only as separate copies with test names; the live
+ones are not overwritten.
+
+## Order of work
+
+1. [Lighter screens](../designs/lighter-screens-2026-12-25/SPEC.md), all six steps.
+2. Research of reference apps and first-session retention, turned into a ranked list.
+3. Walk through the app on the emulator as a new user and as a regular one.
+4. Improvements from 2 and 3, one commit each.
+5. Store strategy, listing draft, screenshots on the new design, vertical videos.
+6. Assistant's feature list, test copies of the functions.
+7. Review, full test run, report with pictures.
+
+The design branch landed in master (#108, `901b4e0b`); this branch starts from that commit.
+
+
+## Quality loop (owner, 2026-12-25: several passes on every important part, very high quality, not one pass and on)
+
+Every screen, and later every store picture and video, goes through rounds:
+
+1. **Build.** The author compares each frame with the board and fixes until it matches.
+2. **Fresh critic.** Another agent that did not write the code sees only the frames, the board and the user's goal, not the author's
+   explanations. It plays two people: someone who opened the app for the first time, and someone who opens it every morning.
+3. **Fix.** Every confirmed finding is fixed at its cause, then new frames.
+4. **Repeat** from 2, as many times as it takes. There is no planned number of rounds and no screen is ever "closed" (owner,
+   2026-12-25: iterate as many times as you want, the goal is a perfect app). The next round goes to the weakest part of the app at that
+   moment, so a screen that passed earlier comes back once the others have overtaken it.
+5. **Live pass** on the emulator: motion, touch, keyboard, back, real text. What pictures cannot show is judged here, and the findings
+   go back to step 3.
+
+The critic scores 1 to 5: what to do is clear in three seconds; one main action; hierarchy; spacing and alignment; words; feel of a tap
+and motion; large font and long text; dark theme is not broken. 4 on every line is the floor for a commit, not the finish.
+
+If three rounds in a row repeat the same finding, the idea of the screen is wrong: go back to the design, not to the paddings.
+
+| Part | Round | Scores below the bar | State |
+|---|---|---|---|
+
+## Log iteracii
+
+- 2026-12-25: branch created, boards rendered, first wave started.
+- 2026-12-25, marketing-expert: store strategy, listing draft (two variants), screenshot plan, four video concepts -> done. The files
+  live in the untracked `docs/marketing/` of this worktree: copy them to the main checkout before the worktree is removed.
+- 2026-12-25, product-expert: research of reference apps and of the first session -> done. The figures live in the untracked
+  `docs/reports/night-research-2026-12-25.md` of this worktree. Conclusion: a newcomer puts nothing of their own into the app and has no
+  reason to come back, so after the lighter screens the work goes to the first five minutes and to tomorrow. Order: event marks, "when to
+  remind" right after a task without a date, morning summary on for new users, input opened after Skip, several pasted lines become several
+  tasks, Done and Later on a reminder, repeat chips, "what about tomorrow" when all is done, widget offer, shortcuts, share, tap feedback.
+- 2026-12-25, google-play-console-expert, read only: baseline of the store page, subscriptions, tracks, live listing -> done, figures in the
+  untracked store strategy. The live description is still the July text; the trial exists. For the owner to look at in the Console: the
+  exact rating and the review state of 1.28.0, the API and earlier notes disagree on both.
+- 2026-12-25, design-expert as a fresh critic of the screens outside the boards -> done,
+  [AUDIT-REST](../designs/lighter-screens-2026-12-25/AUDIT-REST.md). Weakest: repeat in the reminder sheet, chat settings, templates,
+  Telegram, subscription status. The live call, voice input and the task draft are the reference and stay as they are.
+- 2026-12-25, design-expert: onboarding and the first minutes -> done, three rounds of mocks,
+  [SPEC](../designs/first-minutes-2026-12-25/SPEC.md). One screen that is the real input, the time is asked after the task is saved, one
+  slot for questions. Taken as the spec says: the first task opens in the list while the widget desk stays the default later; the morning
+  summary is offered once, never switched on silently. Both are questions for the owner. My own remark: one word for a task everywhere,
+  the field says "New item" in one place and "Add task" in another.
+- 2026-12-25, android-platform-expert: actions on the reminder notification, in a separate copy, comes back as a patch -> started.
+- 2026-12-25, general-purpose: answers of the assistant on real phrases, on closed test copies of the functions -> started.
+
+## Machine
+
+- The memory is shared with other work of the owner. One build at a time in this branch; the emulator runs only when no build does.
+- Before a build or the emulator: a snapshot of memory. Only our own processes and daemons without a single client are stopped, never
+  those of other projects.
+
+## Spending
+
+Cap: 5 USD for the whole task. Subscriptions come first; an estimate goes into the table before the call, the real sum after it.
+Stop at 4 USD and leave the rest unspent, because cloud bills arrive late.
+
+| When | What for | Estimate, USD | Spent, USD |
+|---|---|---|---|
+| 12-25 23:28 | Quality check of the assistant: closed `night_*` copies, Gemini calls | up to 1.00 | pending |
