@@ -37,7 +37,45 @@
     { "q": "How do I shop healthy on a budget?", "a": "Lean on cheap, nutritious staples — eggs, beans, lentils, oats, frozen vegetables, and frozen berries all cost little and keep well. Buy whole ingredients rather than pre-made meals, choose store brands, and plan meals around what's on offer. Frozen produce is as nutritious as fresh and cuts waste." },
     { "q": "What foods should I avoid buying to eat healthier?", "a": "The easiest wins are cutting back on sugary drinks, sweetened cereals, packaged snacks, and processed meats. You don't have to ban them, but keeping them out of the cart makes the default choice at home a healthy one. Read labels for added sugar, and check that nut butters and sauces aren't loaded with extras." }
   ],
-  "related": ["weekly-grocery-list", "meal-plan-shopping-list", "pantry-staples-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Fill the cart in proportions",
+      "paragraphs": [
+        "A simple visual heuristic is to make about half your cart vegetables and fruit, a quarter protein and a quarter whole grains and other staples, with fats and flavourings on the side. Count meals too. Seven dinners for two people need about 14 protein portions, minus any leftovers you plan to eat.",
+        "Buy fresh produce in two waves. Delicate items such as berries, spinach and ripe avocados go first in the week. Hardy ones such as carrots, cabbage, onions and apples last longer. Frozen vegetables cover the final days, so the end of the week does not turn into takeaway."
+      ]
+    },
+    {
+      "heading": "Reading labels in under a minute",
+      "paragraphs": [
+        "Compare similar products per 100 grams, not per serving, because serving sizes differ between brands. Look at added sugar, salt, saturated fat and fibre. Ingredients are usually listed from most to least by weight, so a \"whole grain\" bread should name a whole grain first. Sugar can appear under several names, such as syrup, dextrose or concentrate.",
+        "Front-of-pack words like \"natural\", \"light\" or \"protein\" are not the same as a healthy product. Turn the pack over. For yoghurt, buy plain and add fruit yourself."
+      ]
+    },
+    {
+      "heading": "Spending where it counts",
+      "paragraphs": [
+        "Compare unit prices on the shelf tag. A bigger pack is cheaper only if you finish it. Beans, lentils, oats, eggs, cabbage, carrots and frozen produce tend to give a lot of nutrition for the money. Store brands are often close in ingredients to named ones.",
+        "Plan two or three meals that share items. A bag of spinach can go into eggs, a lentil soup and a wrap. That saves money and cuts waste more reliably than hunting discounts. Shop after eating, with a list, and allow one or two planned treats."
+      ]
+    },
+    {
+      "heading": "Waste and other warning signs",
+      "paragraphs": [
+        "A crisper drawer of soft vegetables every week means you buy more than you cook. Buy half as much fresh and more frozen. Snacks disappearing in two days suggests portioning nuts into small pots. If healthy food sits uneaten, wash and cut some of it as soon as you get home.",
+        "Also check that the basics match your needs. Allergies, pregnancy, diabetes, kidney disease or a restrictive diet change what belongs on this list. Fish choices can matter for pregnant people and young children because of mercury, so follow local guidance. A doctor or registered dietitian can adapt the list for you. Vegan shoppers should think about vitamin B12, iron and calcium sources and may need advice on supplements."
+      ]
+    },
+    {
+      "heading": "Turning the list into a week of meals",
+      "paragraphs": [
+        "Before shopping, sketch a few combinations. Breakfast can be oats with berries and yoghurt. Lunch can be a grain, beans or chicken, raw vegetables and hummus. Dinner can be fish with sweet potatoes and green beans, a lentil stew, or a tofu stir-fry with brown rice. Snacks are fruit, carrot sticks or a small handful of nuts.",
+        "As an example for one person, seven breakfasts at about 50 grams of dry oats each uses 350 grams a week, so one bag lasts several weeks. Eggs, five breakfasts of two plus one dinner of three, comes to 13. Working out a few items like this prevents both shortfalls and spoiled extras. Adjust portions to your appetite, activity and any advice from a health professional. Then note what remains next week and shrink that line."
+      ]
+    }
+  ],
+  "related": ["weekly-grocery-list", "meal-plan-shopping-list", "pantry-staples-checklist", "fitness/meal-prep-checklist", "cooking/kitchen-essentials-checklist"],
   "hi": {
     "title": "हेल्दी ग्रोसरी लिस्ट",
     "metaTitle": "हेल्दी ग्रोसरी लिस्ट (क्लीन-ईटिंग की बुनियादी चीज़ें) | Gisti",

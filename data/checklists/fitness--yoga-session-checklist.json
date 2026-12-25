@@ -31,7 +31,45 @@
     { "q": "How long should a yoga session be?", "a": "Anywhere from 15 to 60 minutes works, depending on your time and goal. A short 15 to 20 minute flow is plenty for a daily habit, while 45 to 60 minutes lets you warm up fully, hold poses longer, and enjoy a proper savasana. Consistency matters more than length — a short daily practice beats an occasional long one." },
     { "q": "Should I do yoga on an empty stomach?", "a": "It's best to practice on a fairly empty stomach — leave about two hours after a large meal, or one hour after a light snack. Twists, folds, and inversions feel uncomfortable on a full stomach. A small bite like a banana beforehand is fine if you'd otherwise feel low on energy." }
   ],
-  "related": ["home-workout-checklist", "self-care-checklist", "morning-routine-checklist", "gym-workout-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Planning minutes for each block",
+      "paragraphs": [
+        "For a 30 minute practice, try 3 minutes of breathing, 7 of warm-up, 8 standing and balancing, 6 on the floor and 6 in savasana and closing. For 15 minutes, keep a short breath, a few rounds of cat-cow and sun salutations, two standing poses per side, one twist and a brief rest. Cut the number of poses, not the warm-up.",
+        "Hold a static pose for about three to five slow breaths at first. Work both sides for the same count. If one side feels tighter, stay one breath longer instead of pushing deeper."
+      ]
+    },
+    {
+      "heading": "Order with a reason",
+      "paragraphs": [
+        "Go from gentle to demanding and then back down. Warm muscles accept a deeper range more comfortably, which is why long forward folds and hip openers come later. Balance work fits the middle, after you are warm and before you are tired. Follow a backbend with a neutral rest and then a mild forward fold.",
+        "Practise balance near a wall. Touch it with one finger rather than leaning. In tree pose, place the foot on the ankle, calf or inner thigh, not against the knee."
+      ]
+    },
+    {
+      "heading": "Adjusting poses to your body",
+      "paragraphs": [
+        "In a standing forward fold, bend your knees as much as you need. In triangle, rest the hand on a block or shin. In pigeon, a cushion under the hip reduces strain on the knee. If it still pulls at the knee, lie on your back and cross one ankle over the other thigh instead.",
+        "Check with your doctor or a qualified teacher first if you are pregnant or have glaucoma, uncontrolled blood pressure, a recent surgery, or back, neck or joint problems. Some inversions and deep bends may need changing."
+      ]
+    },
+    {
+      "heading": "Telling a stretch from a warning",
+      "paragraphs": [
+        "A stretch feels broad and eases as you breathe. A warning is sharp, electric, numb or sits inside a joint. Come out slowly. Holding your breath or clenching your jaw means you went too far, so back off by a third. Dizziness on standing calls for a slower rise and a moment seated.",
+        "Progress shows up quietly: steadier balance, easier breathing in the same pose, less stiffness in the morning. Note one pose you found hard and revisit it next week. If you keep skipping sessions, shorten them to ten minutes and leave the mat unrolled where you can see it."
+      ]
+    },
+    {
+      "heading": "A short sequence you can memorise",
+      "paragraphs": [
+        "Sit and take ten slow breaths. Move through five rounds of cat-cow. Do two or three gentle half sun salutations. Step into warrior two, then triangle, on one side and then the other. Stand in tree pose on each leg. Sit for a forward fold with soft knees, lie back for a bridge, twist gently to each side and rest.",
+        "That takes about 20 minutes at an unhurried pace. Repeat the same sequence for two or three weeks before changing it. Familiar shapes free your attention for breathing and alignment, and small changes become easy to notice. Video classes are useful for new poses, but pause and set up safely instead of rushing to match the screen. A few sessions with a qualified teacher can correct habits that are hard to see on your own. Tell the teacher about old injuries before class starts, not halfway through a pose, so they can offer another option in time."
+      ]
+    }
+  ],
+  "related": ["home-workout-checklist", "self-care-checklist", "morning-routine-checklist", "gym-workout-checklist", "running-prep-checklist", "health/doctor-visit-checklist"],
   "hi": {
     "title": "योग सेशन चेकलिस्ट",
     "metaTitle": "योग सेशन चेकलिस्ट (घर पर अभ्यास) | Gisti",

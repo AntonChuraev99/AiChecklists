@@ -32,7 +32,38 @@
     { "q": "Can I inspect a house myself before hiring an inspector?", "a": "Yes, and it's smart — a walk-through with this checklist helps you rule out obvious problems and decide whether a place is worth a paid inspection. But for anything structural, electrical, or hidden, hire a licensed inspector. This list makes you a sharper client, not a substitute for one." },
     { "q": "What are the biggest red flags in a house inspection?", "a": "The costly ones are foundation movement, a roof at the end of its life, outdated or unsafe electrical, major plumbing problems, and persistent water in the basement or crawl space. Pests like termites and hidden mould also rank high. Any of these should shape your offer or your decision to walk away." }
   ],
-  "related": ["home-buying-checklist", "apartment-viewing-checklist", "rental-agreement-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Walk it in an order that shows cause before damage",
+      "paragraphs": [
+        "Start outside, then go to the roof space, then work down to the basement. Water damage indoors usually begins higher up or outside, so you will know where to look. Note where the ground slopes, where downpipes end, and which wall faces the worst weather. Then check the rooms on the other side of those spots for stains, fresh patches of paint, or swollen skirting boards.",
+        "Allow two to three hours for an average house and bring a torch, a phone charger to test outlets, a small ball or marble for floors, and binoculars for the roof. Visit after heavy rain if you can. A dry basement in a dry month tells you little. Do not climb a roof or remove the cover of an electrical panel yourself. Open the panel door, read the labels, photograph what you see, and leave the rest to a qualified person."
+      ]
+    },
+    {
+      "heading": "Sorting findings by cost and urgency",
+      "paragraphs": [
+        "Put each finding into one of three groups: safety problems to fix before anyone moves in, expensive systems near the end of their life, and cosmetic items. Only the first two should change your decision. Peeling paint and old carpet are not reasons to walk away. Signs of movement, active leaks, scorched wiring, or gas smells are.",
+        "Then add up the second group. Suppose the water heater is 11 years old, the heating system has no service record, and the roof is visibly patched. None has failed today, but all three may need money in the first few years. Get quotes from tradespeople and compare the total with the savings you will still have after closing. If the figure would leave you with nothing in reserve, ask the seller for a price reduction or a repair, or keep looking. Local prices vary widely, so use real quotes and not online averages."
+      ]
+    },
+    {
+      "heading": "Signs that someone has been hiding a problem",
+      "paragraphs": [
+        "Watch for work that is new in only one place. A freshly painted patch on a single ceiling, a rug in an odd spot, furniture pushed tight against a basement wall, or strong air freshener all deserve a second look. Ask to move things. A refusal is information too.",
+        "Listen to how questions get answered. \"It has never been a problem\" is weaker than an invoice. Ask for receipts for the roof, boiler, damp treatment, and any extensions. If a room was added or a wall removed, ask for the permit or approval. Unapproved work can become your problem with the council, the insurer, or the lender, depending on local rules."
+      ]
+    },
+    {
+      "heading": "Getting the most out of the professional inspection",
+      "paragraphs": [
+        "Make your walk-through notes the inspector's briefing. Send the photos in advance and attend the visit. Ask what they could not access, because a locked loft or a blocked crawl space is not the same as a clean result. Check what the report excludes. Sewer lines, chimneys, pests, damp, asbestos, radon, and structural movement often need separate specialists, and which ones matter depends on the age and location of the house.",
+        "Book early. Your offer or contract may give only a short window for inspection and renegotiation, so confirm the deadline with your agent or lawyer before you schedule. Leave a few days after the report to collect quotes. A test that fails on the day, such as a garage door that does not reverse on contact with a block of wood or an outlet that does not trip on its test button, is worth recording with a date and a photo. At the final walk-through, repeat those exact tests and ask for invoices for every agreed repair."
+      ]
+    }
+  ],
+  "related": ["home-buying-checklist", "apartment-viewing-checklist", "rental-agreement-checklist", "moving/new-home-setup-checklist", "cleaning/home-maintenance-checklist"],
   "hi": {
     "title": "हाउस इंस्पेक्शन चेकलिस्ट",
     "metaTitle": "खरीदारों के लिए हाउस इंस्पेक्शन चेकलिस्ट | Gisti",

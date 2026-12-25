@@ -31,7 +31,38 @@
     { "q": "How much do I need to save to buy a home?", "a": "Beyond the down payment, plan for closing costs (often a few percent of the price), moving costs, and a cushion for repairs and early bills. A larger down payment usually means a smaller loan and a better rate, but keep some savings back rather than spending everything on the purchase. This is general guidance, not financial advice — talk to a mortgage professional about your situation." },
     { "q": "Do I really need a home inspection when buying?", "a": "In almost all cases, yes. An inspection can reveal problems — roof, foundation, wiring, plumbing — that cost far more than the inspection itself, and it gives you room to renegotiate or walk away. Skipping it to make an offer more attractive is a gamble that can go badly wrong. Even on a new build, an independent inspection is worth it." }
   ],
-  "related": ["house-inspection-checklist", "apartment-viewing-checklist", "rental-agreement-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Work out your number before a lender does",
+      "paragraphs": [
+        "A lender's maximum is a ceiling, not a recommendation. Start from your monthly take-home pay, subtract what you already spend and save, and see what is truly left for housing. Then count the whole cost: loan payment, property tax, insurance, fees, utilities, and upkeep. A common rule of thumb is to set aside about 1 percent of the home's value a year for maintenance, more for an old house.",
+        "Here is an example in plain units. The loan payment is 1,400 a month, tax and insurance are 350, a building fee is 100, and upkeep on a 300,000 home averages 250. The real cost is 2,100, not 1,400. Before you commit, pay yourself the difference between your current rent and that figure for three months. If it hurts, lower the price range. Also keep an emergency fund that survives the down payment and closing costs."
+      ]
+    },
+    {
+      "heading": "Timing the steps so nothing expires",
+      "paragraphs": [
+        "Check your credit report a few months early, because correcting an error takes time. Gather income proof, bank statements, and identification before you apply. Pre-approvals and rate offers have expiry dates, often a couple of months, so ask yours and do not start too far ahead of a serious search.",
+        "Between approval and closing, keep your finances boring. Avoid new loans, new credit cards, large unexplained transfers, and changes of job if you can. Lenders may check again just before completion. Once an offer is accepted, write every deadline in one place: inspection, financing, deposit, and closing. Missing one can cost you the right to withdraw or your deposit. The process differs a lot between countries, so ask your lawyer or agent which point makes the deal binding."
+      ]
+    },
+    {
+      "heading": "What to do when something comes back wrong",
+      "paragraphs": [
+        "If the valuation is lower than your offer, the lender will usually lend against the lower figure. You can renegotiate, cover the gap in cash, challenge the valuation with comparable sales, or withdraw if your contract allows it. If the inspection finds a large defect, get a written quote and ask for a price reduction, a repair before closing, or a credit. A reduction or credit keeps you in control of who does the work.",
+        "If the title search shows a lien, a boundary dispute, or a right of way, do not accept a verbal assurance. Your lawyer should confirm in writing that it will be cleared or explain what living with it means. Keep a clause that lets you exit if financing or inspection fails, and be careful about waiving it to win a bidding contest."
+      ]
+    },
+    {
+      "heading": "Mistakes that are expensive to undo",
+      "paragraphs": [
+        "The classic one is shopping by monthly payment while ignoring the term and the total interest. Compare offers from more than one lender on the same day, including fees. Another is judging a neighbourhood from a single Sunday afternoon. Visit at rush hour, at night, and on a weekday, and try the commute for real.",
+        "Be suspicious of any message that changes payment details, even one that looks like it comes from your lawyer. Payment fraud targets home buyers. Call the firm on a number you already have before sending money. Finally, do not spend your last savings on furniture in the first week. Live in the home for a month or two, see what breaks, and spend after that. Ask a qualified adviser about tax or legal questions specific to where you live."
+      ]
+    }
+  ],
+  "related": ["house-inspection-checklist", "apartment-viewing-checklist", "rental-agreement-checklist", "finance/monthly-budget-checklist", "moving/moving-house-checklist"],
   "hi": {
     "title": "होम बाइंग चेकलिस्ट",
     "metaTitle": "होम बाइंग चेकलिस्ट (कदम-दर-कदम) | Gisti",

@@ -31,7 +31,39 @@
     { "q": "Is it better to buy the newest model?", "a": "Not always. The latest release is often a modest upgrade over the previous generation at a noticeably higher price, and early versions sometimes have bugs. Unless a new feature genuinely matters to you, last year's model or a manufacturer-refurbished unit is frequently the better value. Compare them side by side before deciding." },
     { "q": "When is the best time to buy electronics?", "a": "Prices tend to drop around major shopping events and when a new model is about to launch, which pushes the current one down. If your purchase isn't urgent, checking the release cycle and upcoming sales can save real money. Just don't wait forever for a slightly better deal on something you need now." }
   ],
-  "related": ["seasonal-wardrobe-checklist", "gift-shopping-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Turn needs into pass or fail tests",
+      "paragraphs": [
+        "Write three to five requirements that a model must meet, then a few that would be nice. \"Lasts a full working day without a charger\", \"drives two external monitors\", or \"fits in my backpack\" are testable. \"Fast\" and \"good camera\" are not. Drop any model that fails a must, however good the price. This shortens a list of twenty to two or three.",
+        "Buy some headroom only where you cannot add it later. Memory and storage that are soldered in cannot be upgraded, so check before you assume. Check how long the maker promises software and security updates, because an old model on sale may have fewer years left.",
+        "Ask who else will use the device and for how long you expect to keep it. A laptop for two years of study has different musts from one you want to last six. Try the keyboard, weight, and screen brightness in a shop if you can, since those are hard to judge from a list of specifications. Then write your shortlist down with the price you saw and the date."
+      ]
+    },
+    {
+      "heading": "Compare total cost, not the shelf price",
+      "paragraphs": [
+        "Add up what you will pay over the time you plan to keep it. A printer is the clearest case. Say one costs 60 and its cartridges cost 40 for 200 pages. Another costs 180 and prints the same 200 pages for 8. If you print 1,000 pages a year, the first uses 200 in ink and the second 40. The dearer printer is ahead within the first year.",
+        "Do the same for phone plans, camera lenses, filters, subscriptions, and energy use. For refurbished or open-box items, compare who refurbished it, what was replaced, the battery health if it has one, and the length of warranty. A small saving with a much shorter warranty is usually a poor deal."
+      ]
+    },
+    {
+      "heading": "Judge a sale and a listing",
+      "paragraphs": [
+        "Check the price history where a tracking tool or your own notes allow it. A \"was\" price that nobody charged tells you nothing. Compare the exact model number, since retailers sometimes sell versions with less memory or a weaker screen under a nearly identical name. Be wary of a price far below every other shop, a new seller with no history, or a request to pay by bank transfer.",
+        "If a big launch is rumoured soon and your current device still works, waiting can bring a discount on the model you want. If it has already failed and you need it for work, buy now and ignore the rumours."
+      ]
+    },
+    {
+      "heading": "Test hard during the return window",
+      "paragraphs": [
+        "Note the last day you can return the item and use it heavily before then. Check the screen on plain white and black for dead pixels, every port and button, speakers, microphone, camera, wifi and Bluetooth, and a full charge and drain. Listen for unusual fan noise and watch for heat. Connect it to the things you already own.",
+        "Keep the box and all accessories until you decide. Check whether opened items lose return rights, whether a restocking fee applies, and who pays the return postage. Your legal rights may go beyond the store's policy, and they vary by country. Before returning or selling a device, sign out of your accounts and erase it, or you may hand over your data or leave it locked to you."
+      ]
+    }
+  ],
+  "related": ["seasonal-wardrobe-checklist", "gift-shopping-checklist", "finance/monthly-budget-checklist", "work/remote-work-setup-checklist", "travel/business-trip-checklist"],
   "hi": {
     "title": "इलेक्ट्रॉनिक्स खरीदने की चेकलिस्ट",
     "metaTitle": "इलेक्ट्रॉनिक्स खरीदने की चेकलिस्ट (क्या जाँचें) | Gisti",

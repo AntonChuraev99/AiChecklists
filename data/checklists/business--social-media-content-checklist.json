@@ -33,7 +33,45 @@
     { "q": "How often should a business post on social media?", "a": "Consistency beats volume. A sustainable cadence you can keep — say three to five quality posts a week per platform — outperforms a burst that fizzles out. It's better to post well on one or two platforms your audience actually uses than to spread thin across all of them." },
     { "q": "How do I keep my social media content consistent?", "a": "Work from a content calendar and batch-create posts in advance, then run each one through the same pre-post checklist so quality doesn't slip on busy days. Reusing a few proven post formats and adapting one idea across platforms keeps output steady without starting from scratch every time." }
   ],
-  "related": ["product-launch-checklist", "website-launch-checklist", "startup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Run it as two passes",
+      "paragraphs": [
+        "Trying to judge idea and typos at once misses both. First pass, before you design anything: what is the goal, who is this for and what should they do next. If you cannot answer in one sentence, fix the idea. Second pass, on the finished draft: format, captions, alt text, link, rights and spelling.",
+        "For a routine post the second pass should take about five minutes. Do it on a phone preview, since that is where most people see it. Text near the edges of a vertical video is often covered by buttons and usernames, so keep key words in the middle area."
+      ]
+    },
+    {
+      "heading": "A sustainable weekly rhythm",
+      "paragraphs": [
+        "Estimate your real capacity. If one post takes 60 minutes from idea to scheduled and you have 4 hours a week, you can make four posts, minus time for replies. Plan three and keep the fourth hour for comments and review. Batch by task: ideas on Monday, filming in one block, captions in another.",
+        "Keep a buffer of about one week of finished posts that do not depend on news. Choose a few recurring themes, such as how-to, behind the scenes, customer question and offer. A common rule of thumb is that most posts should be useful or interesting on their own and only a minority should ask for a sale. Check your own results before treating any ratio as law."
+      ]
+    },
+    {
+      "heading": "Measure the thing you chose",
+      "paragraphs": [
+        "Match the metric to the goal. For awareness, look at reach among non-followers. For engagement, look at saves, shares and real comments. For traffic, look at tracked clicks. For conversion, look at signups or sales tied to that link. Compare rates, not raw counts: 40 saves from 800 people is 5 percent, which beats 60 saves from 6,000, or 1 percent.",
+        "Wait a set period, such as seven days, before judging. Compare a post with your own last twenty, not with a large account. Change one thing at a time, such as the first line, so you learn something. Name tracking tags consistently, or the report will split one campaign into several."
+      ]
+    },
+    {
+      "heading": "Problems to catch before publishing",
+      "paragraphs": [
+        "Music and images are the usual trap. Being able to download a file does not give you the right to use it, and business accounts may have different music libraries from personal ones. Get permission before showing customers, children or private messages. Disclose paid partnerships and gifts according to your local advertising rules and the platform's policy.",
+        "Check the date and context too. A cheerful scheduled post can look careless on a day of bad news, so review the queue each morning and pause when needed. If reach drops for several weeks, look at recent changes before blaming the algorithm: a new format, more links, repeated captions or a shift in topic. If comments are full of the same misunderstanding, the next post should answer it plainly. Keep a short log with date, theme, hook and result. After a month, repeat what clearly worked and stop one thing that did not."
+      ]
+    },
+    {
+      "heading": "One idea, several native versions",
+      "paragraphs": [
+        "Start from a single answer to a real customer question. For a short video, show the result first and explain after. For a carousel, give one step per slide with a readable headline on the first. For a text platform, open with the claim and add the example. For stories, use a poll or question to invite a reply.",
+        "Do not post all of them the same hour. Spread them across a week or two and rewrite the opening line each time. Repost a strong idea after a couple of months with a new example. Many followers never saw it, and you save a day of work."
+      ]
+    }
+  ],
+  "related": ["product-launch-checklist", "website-launch-checklist", "startup-checklist", "work/weekly-work-review-checklist", "wedding/event-planning-checklist"],
   "hi": {
     "title": "सोशल मीडिया कंटेंट चेकलिस्ट",
     "metaTitle": "सोशल मीडिया कंटेंट चेकलिस्ट (पोस्ट करने से पहले) | Gisti",

@@ -30,7 +30,45 @@
     { "q": "How often should I restock my pantry?", "a": "Top up perishables like dairy, eggs, and produce weekly, and check pantry staples every few weeks so you notice what's running low before you're out. A quick shelf scan before you shop stops you from rebuying things you already have or letting older items expire." },
     { "q": "What kitchen tools do I actually need?", "a": "Start with the few that do the most work: a sharp chef's knife, a cutting board, a couple of good pans, a saucepan, mixing bowls, and a set of measuring tools. Replace anything worn — a dull knife or a scratched non-stick pan is worth swapping — and add specialty gear only when a recipe truly needs it." }
   ],
-  "related": ["dinner-party-menu-checklist", "baking-day-checklist", "groceries/pantry-staples-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Buy tools and food in stages",
+      "paragraphs": [
+        "For a new kitchen, do not buy everything at once. Week one needs a chef's knife, a board, one large pan, one saucepan with a lid, a baking tray, a spoon, a spatula, salt, pepper, oil and a few meals' worth of staples. Then add an item when a recipe you want to cook asks for it twice.",
+        "Spices are where money is wasted. Start with the five or six that appear in dishes you already cook. A large jar is no bargain if it loses its smell before you use half of it. Skip block knife sets. One good large knife and a small one cover most jobs."
+      ]
+    },
+    {
+      "heading": "Set restock points",
+      "paragraphs": [
+        "Give each staple a minimum and refill when you reach it. Examples: rice or pasta below two meals, tinned tomatoes below two cans, oil below a quarter bottle, eggs below four. Write these on a label inside the cupboard door. Anyone in the house can then add to the list without asking.",
+        "Size the stock to your eating. If two people cook pasta once a week at about 180 g per meal, a 1 kg bag lasts five to six weeks. Holding three bags gains nothing but clutter. Plan the week's fresh food around meals: eat leafy greens, fish and berries first, then peppers and carrots, and keep frozen or tinned food for the end of the week. Frozen vegetables are a good backup that does not spoil by Friday."
+      ]
+    },
+    {
+      "heading": "Dates, storage and safety",
+      "paragraphs": [
+        "Date labels do not all mean the same thing. In many places a use-by date is about safety and a best-before date is about quality, but terms differ, so learn the ones used where you live. Do not rely on smell to judge food past a safety date. Label decanted flour, rice and leftovers with contents and date, and copy any allergen information.",
+        "Keep raw meat and fish on the lowest fridge shelf so nothing drips onto ready food. Keep the fridge at 5°C or colder and check with a thermometer, since the dial is often a relative scale. Store oils and spices away from the stove's heat. Potatoes and onions keep better in a dark, airy spot and apart from each other."
+      ]
+    },
+    {
+      "heading": "Signs your kitchen setup is working against you",
+      "paragraphs": [
+        "Watch what you throw away for two weeks. If the same item keeps spoiling, buy less of it, choose a frozen version or move it to eye level. If you keep buying duplicates, you cannot see your stock, so use one shelf per category and keep a list on your phone.",
+        "Cooking that always feels slow can be a tool problem. A dull knife that crushes tomatoes needs sharpening. A pan that warps or sticks everywhere should go, and so should a non-stick pan whose coating is flaking. A board that rocks is a cut waiting to happen, so put a damp cloth under it. Once every few months, pull everything out of one cupboard, wipe it, check for pantry moths or weevils and put the oldest items at the front. Plan two meals that use them up this week."
+      ]
+    },
+    {
+      "heading": "Fit it to how you actually cook",
+      "paragraphs": [
+        "Count your home dinners in a normal week. With two or three, keep a small pantry of long-life basics and buy fresh food for specific meals. With six or seven, larger packs and a freezer drawer of bread, vegetables and cooked grains pay off.",
+        "Keep three emergency meals in stock that need no shopping, for example pasta with tinned tomatoes and beans, eggs with frozen vegetables and toast, or rice with lentils and spices. Replace the ingredients as soon as you use them. In a shared kitchen, label personal food and agree who buys oil, salt and cleaning supplies, or the basics run out and nobody notices."
+      ]
+    }
+  ],
+  "related": ["dinner-party-menu-checklist", "baking-day-checklist", "groceries/pantry-staples-checklist", "moving/first-apartment-essentials", "groceries/weekly-grocery-list", "groceries/meal-plan-shopping-list"],
   "hi": {
     "title": "किचन एसेंशियल्स चेकलिस्ट",
     "metaTitle": "किचन एसेंशियल्स चेकलिस्ट (किचन स्टॉक करें) | Gisti",

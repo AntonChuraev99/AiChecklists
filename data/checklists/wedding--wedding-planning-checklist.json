@@ -31,7 +31,39 @@
     { "q": "What should I book first when planning a wedding?", "a": "Book the venue first, because it locks in your date and shapes your guest count, budget, and catering options. Right after that, secure the photographer, caterer, and any must-have vendors, since they get reserved a year out. Everything else keys off those bookings." },
     { "q": "What is the hardest part of wedding planning?", "a": "For most couples it's the budget and the guest list, because they affect every other decision. Set both early, agree on your top priorities as a couple, and let the numbers guide your choices. Using a checklist to sequence tasks removes a lot of the last-minute stress." }
   ],
-  "related": ["wedding-day-timeline", "event-planning-checklist", "party-planning-checklist", "birthday-party-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Turn the budget into a per-guest number",
+      "paragraphs": [
+        "Guest count drives most of the bill, so price it early. Add up the costs that rise with each person: food, drink, chairs, tableware, invitations, favours, and cake. Keep the fixed costs, such as venue hire, photography, and music, in a separate column. Say fixed costs are 8,000 and each guest costs 90. At 80 guests the total is 15,200. At 130 it is 19,700. Fifty extra names are worth 4,500, which is easier to discuss than a vague worry about a big list.",
+        "Hold back 5 to 10 percent as a contingency and do not spend it on upgrades. It is for alterations, delivery fees, overtime, and the things nobody listed. Track deposits and due dates in one sheet, with who is paying for each line.",
+        "Before you fix the number, sort names into three lists: must invite, would like to invite, and courtesy invites. Price each list separately. If the total is too high, you then cut a whole group by one rule, which causes fewer arguments than removing people one at a time. Decide early whether partners and children are included, and apply that rule to both families."
+      ]
+    },
+    {
+      "heading": "Book in order of what cannot be replaced",
+      "paragraphs": [
+        "A venue exists once on your date, and so does a particular photographer or band. Those go first. Items with many suppliers, such as flowers, stationery, and favours, can wait. If you have less than a year, stay flexible on the day of the week or the season, because that opens options faster than raising the budget. With six months or less, shortlist venues, ask each for open dates in the same week, and order attire that is ready-made or in stock.",
+        "Read every contract before paying a deposit. Check the cancellation and postponement terms, what happens if the supplier is ill, how overtime is charged, and whether the quoted price includes service charges and tax. Ask for the name of the person who will actually attend."
+      ]
+    },
+    {
+      "heading": "Count backwards from the reply date",
+      "paragraphs": [
+        "Set the RSVP deadline, then work out everything that depends on it. The caterer wants a final number, the seating chart needs names, and place cards need printing. Leave at least a week between the deadline and the date your caterer needs the count. In that week, message the people who have not replied, one by one. A shared form or spreadsheet with columns for attendance, meal choice, and allergies saves you from reading through chats later.",
+        "Expect some declines and a few late changes. Ask the venue how close to the day you can still add or remove a person, and what each change costs."
+      ]
+    },
+    {
+      "heading": "Early signs the plan is drifting",
+      "paragraphs": [
+        "Watch for a budget that only exists as a total, a guest list that grows after the venue is booked, or a list of suppliers you have spoken to but not paid. Another sign is that one partner or one parent holds every detail in their head. Give each area a single owner.",
+        "Check legal steps early, because they differ by country and region. Find out which documents you need, the notice period, witness requirements, and how long a licence stays valid. If you are marrying abroad, ask whether the ceremony will be recognised at home or whether a civil registration is needed first. In the last two weeks stop making new decisions. A change that late costs more and usually means someone else has to redo their work."
+      ]
+    }
+  ],
+  "related": ["wedding-day-timeline", "event-planning-checklist", "party-planning-checklist", "birthday-party-checklist", "travel/international-flight-checklist", "finance/monthly-budget-checklist"],
   "hi": {
     "title": "शादी प्लानिंग चेकलिस्ट",
     "metaTitle": "शादी प्लानिंग चेकलिस्ट (12-महीने की टाइमलाइन) | Gisti",

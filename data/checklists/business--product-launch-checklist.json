@@ -35,7 +35,45 @@
     { "q": "How far in advance should I plan a product launch?", "a": "For most products, start four to eight weeks out. That leaves time for a beta, fixing what it surfaces, preparing assets, and warming your audience. Bigger launches with press or a physical product need longer; a small feature can go in a week or two." },
     { "q": "What metrics matter for a product launch?", "a": "Pick your metrics before you launch so you know what success looks like. Common ones are signups or installs, activation (people who actually use it), revenue or trial starts, and traffic-to-signup conversion. Tracking which channels drove the best conversions tells you where to invest next time." }
   ],
-  "related": ["website-launch-checklist", "social-media-content-checklist", "startup-checklist", "small-business-setup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Build the timeline backward with a freeze date",
+      "paragraphs": [
+        "Pick the launch day, then place the fixed points before it. For a small software product, a six-week plan might run like this: weeks 6 to 4 for beta, weeks 3 and 2 for fixes, assets and the landing page, week 1 for the dry run and scheduling. Set a feature freeze about two weeks out. After it, only fixes for blocking bugs go in.",
+        "Avoid launching right before a weekend or holiday unless your buyers shop then, because you want your whole team awake for the first day. If you submit to an app store or marketplace, review can take days and may be rejected, so submit early and hold the release for your date."
+      ]
+    },
+    {
+      "heading": "Set numbers that can fail",
+      "paragraphs": [
+        "Choose one primary metric and write a target plus a floor. Work backward from your audience. Say your email list has 2,000 people. If you expect 30 percent to open, that is 600. If 15 percent of openers click, that is 90 visitors. At a 20 percent signup rate you get 18 signups. These rates are illustrations, so use your own past figures.",
+        "The sum is humbling and useful. If you need 200 signups, one email will not do it, and you have time to add partners, communities or paid traffic. Also decide your activation event, such as a first project created. Signups that never reach it are not a launch success. Agree in advance what result would make you change pricing or positioning."
+      ]
+    },
+    {
+      "heading": "Dry run like a stranger",
+      "paragraphs": [
+        "Test from a new email address on a phone you do not use for development, over mobile data. Pay with a real card and then refund it, since test mode can hide live configuration errors. Check that the receipt, welcome email and password reset arrive and are not in spam. Click every link in the announcement.",
+        "Plan the failure cases. Name who can roll back a release, who can switch off a broken payment button and where status updates will be posted. Keep a short holding message ready. Define blocking problems before launch: cannot sign up, cannot pay, data loss or a security hole. Everything else goes on a list for later in the week."
+      ]
+    },
+    {
+      "heading": "Reading the first two weeks",
+      "paragraphs": [
+        "Traffic spikes fade fast, so compare cohorts rather than totals. Look at where people drop. Many visitors with few signups points to unclear messaging or a mismatched audience. Signups with no activation points to onboarding. Activation with no purchase points to price, offer or missing value. Each needs a different fix, so do not change all three at once.",
+        "Talk to five to ten people who signed up and left. Ask what they expected and what they did instead. Watch support messages for the same question repeating, which means your page fails to answer it. In the retrospective, compare the plan dates with what happened and record which channel produced activated users. That record is what makes your next launch estimate better than this one."
+      ]
+    },
+    {
+      "heading": "Scale the checklist to the size of the bet",
+      "paragraphs": [
+        "Not every release needs all twenty steps. For a small feature, keep the goal, the dry run, the announcement to existing users and the metric. Add press, creators and a paid budget only when the product can absorb the attention.",
+        "For a physical product, the long lead items are manufacturing, stock, packaging and shipping tests. Do not announce a date until you know when goods arrive, and order samples to check them yourself. If a regulated area such as health, finance or children's products is involved, get legal review early, since claims on the landing page may need changes. A delayed launch costs less than a public one that breaks on checkout."
+      ]
+    }
+  ],
+  "related": ["website-launch-checklist", "social-media-content-checklist", "startup-checklist", "small-business-setup-checklist", "work/project-kickoff-checklist", "work/meeting-prep-checklist"],
   "hi": {
     "title": "प्रोडक्ट लॉन्च चेकलिस्ट",
     "metaTitle": "प्रोडक्ट लॉन्च चेकलिस्ट (प्री-लॉन्च से पोस्ट-लॉन्च तक) | Gisti",

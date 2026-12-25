@@ -33,7 +33,45 @@
     { "q": "Do I need a business bank account for a small business?", "a": "It's strongly recommended, and for a registered company it's usually required. Even as a sole trader, a separate account keeps business and personal money apart, which makes bookkeeping and tax far simpler and looks more professional to customers and suppliers." },
     { "q": "How much does it cost to set up a small business?", "a": "It varies widely — a sole trader offering a service can start for very little beyond registration and insurance, while a business needing premises, stock, or equipment costs far more. Budget for registration fees, insurance, accounting software, a website, and any licenses, and keep a buffer for the first slow months." }
   ],
-  "related": ["startup-checklist", "website-launch-checklist", "social-media-content-checklist", "product-launch-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Sequence matters because steps depend on each other",
+      "paragraphs": [
+        "The name affects registration and the domain. Registration often comes before a tax number and a bank account. The bank account is needed for payment providers. Some permits require a registered address or inspection, and those can take weeks. Ask each authority how long processing takes and start the slowest one first.",
+        "Do not sign a long lease or buy expensive equipment until you know you can get the licence for that site. Check zoning, landlord consent and whether working from home is allowed under your tenancy or mortgage. Requirements differ by country and city, so use official government sources or a local business support office."
+      ]
+    },
+    {
+      "heading": "A break-even check before you spend",
+      "paragraphs": [
+        "List monthly fixed costs, then work out what one sale leaves after its direct costs. Say fixed costs are 1,200 a month. You charge 40 for a service and materials and payment fees cost 10, leaving 30. You need 40 sales a month just to break even, about 10 a week, before paying yourself.",
+        "Add your own wage. If you need 2,000 to live on, the total is 3,200, which is 107 sales a month. Can you find and serve that many? If each job takes two hours, that is 214 hours of delivery, more than a full-time month before admin. The answer is to raise the price, lower costs or change the offer. Find this out on paper. Keep cash for several months of fixed costs if you can, since early months are often slow."
+      ]
+    },
+    {
+      "heading": "Money habits from the first sale",
+      "paragraphs": [
+        "Number invoices in sequence and state the due date, payment methods and late terms. Consider a deposit for large or custom jobs. Check what your country requires on an invoice, especially if you charge sales tax or VAT, and whether there is a turnover threshold for registering.",
+        "Move a share of every payment into a separate tax account the day it arrives. Your accountant can suggest the share. Reconcile the books weekly while you still remember what each charge was. Photograph receipts immediately. Once a week, list unpaid invoices and chase any past due. A profitable business can still run out of cash if customers pay late and suppliers need payment first."
+      ]
+    },
+    {
+      "heading": "Mistakes that surface months later",
+      "paragraphs": [
+        "Common ones include mixing personal and business spending, assuming no permit is needed, treating a worker as a contractor when local law would call them an employee, and relying on a verbal agreement with a partner. With any co-owner, write down who owns what, who decides and what happens if one leaves.",
+        "Check what your insurance excludes. A home policy often does not cover business equipment or clients visiting. Keep control of your domain and accounts under your own email with two-factor sign-in, not a freelancer's. During the soft launch, sell to a few real customers and follow one order through to the bank statement and the bookkeeping entry. If any step needs you to remember something, turn it into a written checklist. Put filing and renewal dates in a calendar with reminders a month ahead, because late filings commonly carry penalties."
+      ]
+    },
+    {
+      "heading": "What changes with your business type",
+      "paragraphs": [
+        "A service business can often start with little more than registration, insurance, an invoice template and a way to be found. Spend the early effort on winning a few customers. A product business needs stock money, so work out how long cash is tied up between paying a supplier and being paid.",
+        "Food, childcare, health, construction and personal care usually carry extra inspections or qualifications. Ask the local authority before buying equipment. Online sellers should check consumer rights on returns and cancellations, plus privacy rules for the customer data they collect. If you hire, payroll, workplace insurance and employment contracts need to be ready before the first working day."
+      ]
+    }
+  ],
+  "related": ["startup-checklist", "website-launch-checklist", "social-media-content-checklist", "product-launch-checklist", "finance/tax-preparation-checklist", "finance/monthly-budget-checklist"],
   "hi": {
     "title": "स्मॉल बिज़नेस सेटअप चेकलिस्ट",
     "metaTitle": "स्मॉल बिज़नेस सेटअप चेकलिस्ट (क़दम-दर-क़दम) | Gisti",

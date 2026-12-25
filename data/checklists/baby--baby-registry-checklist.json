@@ -33,7 +33,45 @@
     { "q": "How many clothes should I add to a baby registry?", "a": "Register around 6-8 bodysuits and 6-8 sleepers each in 0-3 and 3-6 months. Babies grow out of newborn sizes quickly, so lean toward the slightly larger sizes and don't over-register tiny outfits." },
     { "q": "When should I make my baby registry?", "a": "Most parents set up a registry in the second trimester, around 20-24 weeks, so there's time before a baby shower and time for shipping. You can keep editing it right up to the birth as you decide what you actually want." }
   ],
-  "related": ["newborn-first-month-checklist", "hospital-bag-checklist", "diaper-bag-checklist", "baby-proofing-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Sort the list by when you need it",
+      "paragraphs": [
+        "Put items into three groups. Needed before the birth: car seat, safe sleep space, a few clothes, diapers, wipes, and basic feeding supplies. Useful within three months: carrier, play mat, extra bottles. Later: high chair, bigger clothes, toys for older babies. Guests often buy what they see first, so mark the first group as priority.",
+        "For items that depend on the baby, register one and wait. Bottle shapes, pacifiers and swaddle styles are personal, and a shelf of six identical bottles your child refuses is money lost. The same goes for a large stock of one diaper brand."
+      ]
+    },
+    {
+      "heading": "Quantities and price spread",
+      "paragraphs": [
+        "A workable starting point for clothing is what survives two or three days without laundry. With 6 bodysuits and several changes a day, you will wash every other day. If you wash weekly, register closer to 12. Think about the season the baby will be each size. A baby born in June wears 3-6 months clothes in autumn, so thick winter suits in the newborn size would go unused.",
+        "Offer gifts at several price levels. For example, with 30 guests, you might list around 15 items under 25, 15 between 25 and 75, and a handful above that with group gifting or a cash fund. Listing more items than you have guests gives people a real choice. Check return windows and whether the store offers a completion discount after the due date."
+      ]
+    },
+    {
+      "heading": "What to check before adding big items",
+      "paragraphs": [
+        "Test fit matters more than features. Confirm the car seat fits your vehicle, ideally by trying it in the car. Confirm the stroller folds into your boot and fits your door and lift. Measure the space for the crib.",
+        "Ask to receive the car seat early so you can install it before the birth. Be careful with second-hand seats: an unknown crash history, missing parts or an expired seat are reasons to say no. For cribs and mattresses, check current safety standards where you live and product recalls. The mattress should be firm and fit snugly with no gaps at the sides. Skip sleep positioners, padded bumpers and loose bedding, and ask your doctor or health visitor if you are unsure."
+      ]
+    },
+    {
+      "heading": "Common registry mistakes",
+      "paragraphs": [
+        "Most regrets are about excess. Too many newborn outfits, many of them with fiddly buttons for night changes. Single-use gadgets such as warmers for things that do not need warming. A large changing station in a small flat where a mat on a dresser would do. Shoes for a baby who cannot walk.",
+        "The opposite gap is support for the parents. Add practical things to the cash fund or a separate note: meals, a cleaning visit, lactation support, or help with the first weeks' laundry. Some guests prefer to give time, so say what would help. Revisit the list around 32 weeks. Remove duplicates, see what is still missing from the before-birth group and buy those yourself. Keep a spreadsheet or note of who gave what as parcels arrive, because thank-you messages are much harder to reconstruct after a few weeks without sleep."
+      ]
+    },
+    {
+      "heading": "Buy, borrow or wait",
+      "paragraphs": [
+        "Decide this per item. Buy new where safety history matters or the item touches the mouth: car seat, mattress, teats. Borrowing works well for clothes, a high chair in good condition or a play mat, after you check recalls and missing parts. Wait on anything that solves a problem you do not have yet.",
+        "Before adding a gadget, ask three questions. Where will it live when not in use? How many months will it be used? What would you do without it? If the last answer is easy, leave it off. A shorter list makes the important gifts more likely to arrive."
+      ]
+    }
+  ],
+  "related": ["newborn-first-month-checklist", "hospital-bag-checklist", "diaper-bag-checklist", "baby-proofing-checklist", "finance/monthly-budget-checklist", "shopping/gift-shopping-checklist"],
   "hi": {
     "title": "बेबी रजिस्ट्री चेकलिस्ट",
     "metaTitle": "बेबी रजिस्ट्री चेकलिस्ट (क्या जोड़ें) | Gisti",

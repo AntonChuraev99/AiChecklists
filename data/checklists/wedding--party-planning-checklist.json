@@ -31,7 +31,39 @@
     { "q": "How far in advance should I plan a party?", "a": "For a casual party, 2 to 3 weeks is plenty: send invites early enough to get RSVPs, then shop and prep in the final couple of days. For a bigger or themed party, start 4 to 6 weeks out to book a space and line up any rentals or catering." },
     { "q": "How do I host a party without stressing?", "a": "Do everything you can the day before — shopping, decor, and any dishes that keep. Choose make-ahead food over anything you have to plate to order, prep a playlist so you're not fiddling with music, and enlist a co-host to handle the door and refills so you can actually enjoy your own party." }
   ],
-  "related": ["birthday-party-checklist", "event-planning-checklist", "wedding-planning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Quantities that keep you from running out",
+      "paragraphs": [
+        "A common starting point for drinks is two per guest in the first hour and one per guest for each hour after. For 20 people over four hours that is about 100 drinks, mixed between soft and alcoholic according to your crowd. For ice, plan roughly half a kilo to a kilo per person, more in hot weather or if you are chilling bottles in it.",
+        "For food, decide whether it replaces a meal. At a meal time, plan a main and two or three sides. For snacks only, around six to eight bites per person for the first couple of hours works as a guide, with fewer after that. Cook for slightly fewer portions of each dish as the number of dishes grows, since people take less of each. Freezable extras are cheaper than a last-minute shop."
+      ]
+    },
+    {
+      "heading": "Spread the work across the week",
+      "paragraphs": [
+        "Two weeks out, confirm the headcount method and check you have enough chairs, glasses, and fridge space. Three or four days out, buy drinks and dry goods. The day before, make dips, desserts, marinades, and anything that improves overnight. On the day, leave only assembly, reheating, and fresh items. Write the oven schedule down with temperatures and times, because two dishes wanting different heat at the same moment is a classic way to fall behind.",
+        "Set the finish line one hour before guests arrive. By then the food is ready or in the oven, drinks are cold, the bathroom has spare paper and a towel, and you have changed clothes.",
+        "Do a quick dry run of the space a few days ahead. Stand at the door and picture where a guest puts a coat, gets a drink, and sets down an empty glass. If any of those three has no obvious spot, add a hook, a table, or a bin there. Check you have enough serving spoons and a way to open bottles. Borrowing from a friend is easier with three days' notice than three hours."
+      ]
+    },
+    {
+      "heading": "Keeping food and guests safe",
+      "paragraphs": [
+        "Perishable food should not sit out for more than about two hours, or one hour in very hot weather. Put out small platters and swap them for fresh ones from the fridge. Label dishes that contain common allergens such as nuts, dairy, eggs, shellfish, or gluten.",
+        "Keep drinking water visible and offer a good alcohol-free option that is not an afterthought. Arrange a ride, a taxi number, or a sofa for anyone who should not drive. Check your local rules or building policy about noise after a certain hour, and tell the neighbours in advance."
+      ]
+    },
+    {
+      "heading": "Signs the evening needs a nudge",
+      "paragraphs": [
+        "If everyone crowds into the kitchen, the food or drinks are in the wrong place. Move the drinks to the far side of the main room and people will follow. If conversation stalls in separate corners, introduce two guests with a concrete fact about each, or bring out a shared snack that people gather around. If the music forces people to raise their voices, turn it down.",
+        "The most common host mistake is planning too much. A new recipe, several activities, and a complicated cocktail all on one night leave you stuck with your back to the room. Choose one dish to show off and buy or make ahead the rest. If something burns or runs out, order something and carry on. Guests rarely notice the plan you dropped, but they do notice a stressed host."
+      ]
+    }
+  ],
+  "related": ["birthday-party-checklist", "event-planning-checklist", "wedding-planning-checklist", "groceries/party-grocery-list", "cooking/dinner-party-menu-checklist"],
   "hi": {
     "title": "पार्टी प्लानिंग चेकलिस्ट",
     "metaTitle": "पार्टी प्लानिंग चेकलिस्ट (मुफ़्त गाइड) | Gisti",

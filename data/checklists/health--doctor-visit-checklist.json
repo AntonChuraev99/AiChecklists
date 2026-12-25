@@ -30,7 +30,44 @@
     { "q": "What should I bring to a doctor visit?", "a": "Bring your insurance card and photo ID, a list of current medications and doses, any recent test results or reports, and your written questions. If you track anything at home — blood pressure, blood sugar, or weight — bring those readings too." },
     { "q": "What questions should I ask my doctor?", "a": "Good ones to write down: what the diagnosis means, what your options are, what each medication is for and its side effects, and when to follow up or seek urgent care. This checklist is an organizational aid to help you prepare, not medical advice — your doctor is the person to answer health questions about your situation." }
   ],
-  "related": ["medication-tracker-checklist", "dental-visit-checklist", "fitness/self-care-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Turning scattered symptoms into a timeline",
+      "paragraphs": [
+        "A doctor can do more with a dated sequence than with \"it has been bad for a while\". For each symptom, write one line: when it started, how often it happens, how long an episode lasts, and what you were doing when it began. Add a severity score from 0 to 10, where 10 is the worst you can imagine. The number matters less than the change, such as a 3 two weeks ago and a 6 now.",
+        "If a symptom comes and goes, keep a short log for one to two weeks before a routine appointment. Note time, food, sleep, activity and anything you took. A photo helps with things that may fade before the visit, such as a rash or swelling. Do not delay a visit just to finish the log. New, severe or fast-worsening symptoms, such as chest pain or trouble breathing, call for urgent or emergency care, not a tidy notebook."
+      ]
+    },
+    {
+      "heading": "Spending a short appointment well",
+      "paragraphs": [
+        "Appointments are often short, so plan for about three topics. Put the one that worries you most first and say all three at the start: \"I have three things, and the headache is the main one.\" This lets the doctor split the time. The classic mistake is saving the real worry for the moment your hand is on the door. There is rarely time left to examine it properly.",
+        "If your list is longer than three, ask when you book whether a longer slot is available. Otherwise, mark which items can wait for a follow-up. For each topic, write what you want from the visit: an explanation, a test, a renewal, a referral or simply reassurance. Those lead to different conversations."
+      ]
+    },
+    {
+      "heading": "Medications, records and the details that slip",
+      "paragraphs": [
+        "Write each medicine with its name, strength, how often you actually take it and why. Actual use matters more than the label. If you skip evening tablets or stopped something because it upset your stomach, say so. Otherwise the doctor may conclude the drug is not working and change the plan for the wrong reason. Include inhalers, creams, patches, eye drops and herbal products, which people tend to leave out.",
+        "Request outside records about one to two weeks ahead, since some offices need several working days. Check that reports are included, not only images. Ask about fasting when you book, including whether water is allowed and whether to take your usual medicines that morning. Never stop a prescription on your own to prepare for a test."
+      ]
+    },
+    {
+      "heading": "Before you stand up",
+      "paragraphs": [
+        "Repeat the plan back in your own words: \"So I start this, have the blood test next week, and return in a month.\" Misunderstandings surface quickly this way. Then ask four things. What do you think is causing this? What should improve, and by when? What would mean I need to come back sooner? Who contacts whom about results?",
+        "Do not assume that silence means a result was normal. Ask when to expect it, and set a reminder to call if nothing arrives. If you bring a companion, agree beforehand whether they take notes, ask questions or just listen. You can also ask them to step out for part of the visit. Confirm any change to your treatment with your doctor or pharmacist if your notes are unclear later."
+      ]
+    },
+    {
+      "heading": "When the visit does not settle it",
+      "paragraphs": [
+        "Sometimes you leave with a \"wait and see\". Ask how long to wait and what you should track meanwhile. Write that date in your calendar. If symptoms have not improved by then, book again and bring your log. Saying \"this is the same problem, and here is what changed\" saves time."
+      ]
+    }
+  ],
+  "related": ["medication-tracker-checklist", "dental-visit-checklist", "fitness/self-care-checklist", "baby/hospital-bag-checklist", "baby/newborn-first-month-checklist", "moving/change-of-address-checklist"],
   "hi": {
     "title": "डॉक्टर विज़िट चेकलिस्ट",
     "metaTitle": "डॉक्टर विज़िट चेकलिस्ट (क्या ले जाएँ और क्या पूछें) | Gisti",

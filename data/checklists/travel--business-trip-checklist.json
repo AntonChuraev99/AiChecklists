@@ -33,7 +33,45 @@
     { "q": "How do I pack business clothes without wrinkles?", "a": "Roll knits and fold structured items along their seams, use the hotel's hangers as soon as you arrive, and hang garments in the bathroom during a hot shower to steam out creases. Wrinkle-resistant fabrics and a garment folder help most." },
     { "q": "What tech should I not forget for a work trip?", "a": "The easily-forgotten items are the presentation adapter (HDMI or USB-C), a spare charging cable, a power bank, and a small multi-port charger. Clients and hotels rarely have the exact cable you need, so bring your own." }
   ],
-  "related": ["5-day-paris-packing-list", "weekend-trip-packing-list", "international-flight-checklist", "beach-vacation-packing-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Pack from the agenda, not the wardrobe",
+      "paragraphs": [
+        "Open the schedule and write down each event: flight, meetings, dinners, and any free evening. Match an outfit to each one. For a three day trip with two days of meetings, two work outfits, one spare shirt, and one casual set usually cover it. Choose one colour family so a single pair of shoes works with everything. Wear the bulkiest items on the plane.",
+        "Pack the night before with the agenda beside you. Confirm the dress code with a colleague or the host if you are unsure, since \"business casual\" means different things in different offices and countries."
+      ]
+    },
+    {
+      "heading": "Protect the presentation",
+      "paragraphs": [
+        "Assume the room has the wrong cable and no working internet. Save the deck on the laptop, on a USB stick, and in the cloud. Export a PDF copy too, because fonts and videos can break on another machine. Test your adapter with an external screen before you leave. Ask the host which connection the room uses.",
+        "Run through the talk once on the same device you will use. Check your plug adapter for the destination and whether your charger accepts the local voltage, which is printed on the label. Keep the laptop, charger, and power bank in your cabin bag. Spare lithium batteries are not allowed in checked luggage on most airlines."
+      ]
+    },
+    {
+      "heading": "Time the travel around the first meeting",
+      "paragraphs": [
+        "If a meeting is at 9 am in another city, arriving that morning leaves no margin for delays. Fly in the evening before when you can. If you must travel the same day, pick a flight with a later backup option and tell the host early about the risk. Across several time zones, arrive a day ahead for anything that matters.",
+        "Keep a dinner-time gap on the first evening. Check in, hang your clothes, charge everything, and look up the route to the venue. Save the address in the local language for a driver. Put the hotel and client phone numbers somewhere that works without data."
+      ]
+    },
+    {
+      "heading": "Small mistakes that cost the most",
+      "paragraphs": [
+        "New shoes on day one, a flat phone at the gate, a passport close to expiry, and a missing visa are the usual ones. Check passport validity and entry rules early, since visas can take weeks. A business visit may need a different visa from a holiday, so check official guidance for your destination.",
+        "Collect receipts the same day and photograph each one with a note of who you met and why. Waiting until you get home means losing some. Check your company policy on meals, taxis, and class of travel before you book, not after. When the trip ends, write down what you carried but never used and what you had to buy. Two or three trips like that give you a packing list that fits how you work, and you can reuse it without thinking."
+      ]
+    },
+    {
+      "heading": "A one day trip versus a week",
+      "paragraphs": [
+        "For a single night, take only a cabin bag. Wear the meeting outfit or pack one spare shirt, keep toiletries in a ready-made pouch, and skip anything the hotel provides. Confirm check-in time, and ask whether they can hold your bag if you arrive before the room is ready.",
+        "For five days or more, plan one wash or laundry service and pack for half the period plus a day. Check how long the hotel laundry takes before you rely on it. Bring one extra pair of shoes only if you need a different kind. Keep a list of the client names and the next day's times on the nightstand, set two alarms, and lay out clothes and cables before you sleep, especially after crossing time zones."
+      ]
+    }
+  ],
+  "related": ["5-day-paris-packing-list", "weekend-trip-packing-list", "international-flight-checklist", "beach-vacation-packing-list", "work/meeting-prep-checklist", "work/remote-work-setup-checklist"],
   "hi": {
     "title": "बिज़नेस ट्रिप चेकलिस्ट",
     "metaTitle": "बिज़नेस ट्रिप पैकिंग चेकलिस्ट (वर्क ट्रैवल) | Gisti",

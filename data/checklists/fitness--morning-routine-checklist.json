@@ -29,7 +29,45 @@
     { "q": "How long should a morning routine be?", "a": "Anywhere from 20 minutes to an hour works — consistency matters far more than length. A tight 20-minute routine you do every day beats a 90-minute one you abandon after a week. Start small and add habits only once the core ones stick." },
     { "q": "Why should I delay caffeine in the morning?", "a": "Waiting about 90 minutes after waking to have coffee lets your natural cortisol wake-up peak pass first, which many people find reduces the mid-morning slump and afternoon crash. It's optional — if your current coffee timing works for you, keep it. The bigger wins are early light and hydration." }
   ],
-  "related": ["self-care-checklist", "meal-prep-checklist", "gym-bag-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Work back from the time you leave",
+      "paragraphs": [
+        "Add up the steps you want and compare them with the time you have. For example: light and water 5 minutes, movement 10, wash and dress 25, breakfast 15, planning 5. That is 60 minutes. If you leave at 8:00, you wake at 7:00, with no slack. Add 10 minutes of buffer and wake at 6:50.",
+        "Then check the night before. A 6:50 alarm with a target of about eight hours in bed means lights out around 10:50. If that does not happen, shorten the routine before cutting sleep. A morning routine paid for with less sleep usually collapses within weeks."
+      ]
+    },
+    {
+      "heading": "Build a minimum version first",
+      "paragraphs": [
+        "Choose three steps that happen on any day, such as getting up, getting light and drinking water. That is your floor. Practise it for a week or two, then add one step at a time. Link each to the one before: after the water, open the curtains; after the shower, look at the calendar.",
+        "Remove friction the evening before. Fill a glass, lay out clothes, set breakfast items together and charge your phone outside the bedroom, using a simple alarm clock if needed. When travelling or ill, run only the floor and count it as a success."
+      ]
+    },
+    {
+      "heading": "What to adjust for your body and life",
+      "paragraphs": [
+        "Delayed caffeine is optional and the evidence for it is limited. If early coffee does not affect your sleep or mood, keep it. Breakfast timing also varies between people. If you take medicines, follow their timing instructions first, because some need an empty stomach or a gap from coffee or supplements. Ask a pharmacist if unsure.",
+        "Shift workers can treat \"morning\" as the first hour after their main sleep. In dark winters, bright indoor light is better than none. Parents may need a version that fits around someone else's wake-up, or one that starts after drop-off."
+      ]
+    },
+    {
+      "heading": "Signs the routine needs repair",
+      "paragraphs": [
+        "Watch for snoozing again, rushing the last steps or feeling guilty about missed ones. Check the order first. A step you dislike may work better after an easier one, or at night. If the routine takes longer than planned on most days, cut a step.",
+        "Review on a weekend with two questions. Which step made the day noticeably better? Which did you do only to tick it off? Keep the first and drop the second. Persistent trouble waking, heavy daytime sleepiness or loud snoring with pauses are worth raising with a doctor, since no routine fixes a sleep problem."
+      ]
+    },
+    {
+      "heading": "A sample timeline for a tight morning",
+      "paragraphs": [
+        "Here is a 30 minute version for someone leaving at 8:00. At 7:30, get up, open the curtains and drink water. At 7:33, stretch for five minutes. At 7:38, wash and dress. At 7:48, eat something simple prepared the night before. At 7:55, write three priorities and check the calendar. Then leave.",
+        "With only 15 minutes, keep water, light, washing and one glance at the calendar. Pack breakfast to eat later. Put a clock where you can see it, because a timer per step shows which one swells. It is often the shower or the phone. Move the phone across the room or into another one. After a bad night or a missed day, start again with the floor tomorrow. Do not try to make up lost steps."
+      ]
+    }
+  ],
+  "related": ["self-care-checklist", "meal-prep-checklist", "gym-bag-checklist", "yoga-session-checklist", "home-workout-checklist", "study/study-plan-checklist"],
   "hi": {
     "title": "मॉर्निंग रूटीन चेकलिस्ट",
     "metaTitle": "मॉर्निंग रूटीन चेकलिस्ट (कदम-दर-कदम) | Gisti",

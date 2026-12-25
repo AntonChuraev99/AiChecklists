@@ -30,7 +30,45 @@
     { "q": "How long should a daily cleaning routine take?", "a": "Around 15-20 minutes if you keep up with it. Splitting the tasks across the day — dishes after meals, a tidy before bed — means it never feels like one big block of cleaning, and it stops jobs snowballing into a weekend-long catch-up." },
     { "q": "What's the difference between daily and weekly cleaning?", "a": "Daily cleaning is maintenance — dishes, surfaces, and a quick tidy that stop mess accumulating. Weekly cleaning is the deeper pass: vacuuming and mopping every room, changing bed sheets, scrubbing the bathroom, and dusting. Keeping up daily makes the weekly clean much faster." }
   ],
-  "related": ["house-chores-checklist", "spring-cleaning-checklist", "deep-cleaning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Anchor each job to something you already do",
+      "paragraphs": [
+        "A routine that depends on remembering will fade within a week. Tie each task to an event that happens anyway. Beds happen when the last person gets up. Counters and dishes happen straight after eating. The bathroom sink gets wiped after you brush your teeth at night. Shoes and bags get put away as you walk through the door.",
+        "The order inside a room matters too. Clear items first, then wipe, then sweep. Crumbs pushed off the counter end up on the floor, so sweeping before wiping means sweeping twice. In the bathroom, squeegee the shower while the glass is still wet. It takes about a minute. Dried water spots take much longer and need a descaler."
+      ]
+    },
+    {
+      "heading": "Keeping it near fifteen minutes",
+      "paragraphs": [
+        "Fifteen items sounds long, but most take one or two minutes. A workable split is about three minutes in the morning for the beds and breakfast things, five after the evening meal for dishes, counters and floor, and seven before bed for the tidy, bathroom and tomorrow's setup.",
+        "The 10-minute tidy only works with a timer and a rule: carry a basket, collect everything that belongs elsewhere, and deliver it in one loop. Do not stop to sort a drawer on the way. Laundry needs its own rule of thumb. One person often needs only two or three loads a week, while a family with small children may need one every day. If clean clothes pile up unfolded, fold before you start the next wash."
+      ]
+    },
+    {
+      "heading": "What to drop on a bad day",
+      "paragraphs": [
+        "Some days you have no energy. Keep a short floor version: dishes, kitchen counters, and the bin if it smells or is full. Those three protect hygiene and keep pests away. Everything else can wait a day with little cost. Cushions, post and blankets can wait three.",
+        "Doing the short version matters because tomorrow then starts from a usable kitchen. Skipping two or three days in a row is what turns fifteen minutes into an hour. In a shared home, give each task to one named person for the week. A job that belongs to everyone tends to be done by the same one person, and that breeds arguments faster than mess does. Swap the list every Sunday so nobody owns the toilet forever."
+      ]
+    },
+    {
+      "heading": "When the routine is not holding",
+      "paragraphs": [
+        "If the kitchen is messy again an hour after you clean it, the problem is usually storage. Items with no fixed home drift back to the counter. Give each frequent offender a place within arm's reach of where it gets used: a tray for keys, a hook for bags, one box for post.",
+        "A sour smell from cloths or sponges means they are spreading bacteria rather than removing them. Let them dry between uses and change them often. A bathroom that grows mildew despite a daily wipe usually needs more airflow, so run the fan or open a window for a while after showers. If you cannot finish in thirty minutes on a normal day, you have weekly jobs hiding in the daily list. Move them out. Daily work is for things that get worse by tomorrow. Dusting shelves and mopping every floor do not."
+      ]
+    },
+    {
+      "heading": "Adapting it to your home",
+      "paragraphs": [
+        "Homes differ, so reorder the list by what gets dirty fastest for you. With pets, move the floor sweep up and add a quick lint-roll of the sofa. With a baby who crawls, floors matter more than cushions. If nobody cooks, the hob can drop to every few days.",
+        "Keep supplies where the job happens: a cloth and spray under the kitchen sink, a squeegee hanging in the shower, spare bin liners at the bottom of the bin. Walking to fetch things is why a two-minute job gets postponed. Review the list after two weeks and delete anything you never needed."
+      ]
+    }
+  ],
+  "related": ["house-chores-checklist", "spring-cleaning-checklist", "deep-cleaning-checklist", "home-maintenance-checklist", "fitness/morning-routine-checklist", "moving/first-apartment-essentials"],
   "hi": {
     "title": "डेली क्लीनिंग चेकलिस्ट",
     "metaTitle": "डेली क्लीनिंग चेकलिस्ट (15-मिनट की दिनचर्या) | Gisti",
