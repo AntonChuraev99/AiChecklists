@@ -129,6 +129,7 @@ internal fun ItemSheetHost(
             ),
             project = project,
             onProjectClick = onProjectClick,
+            pausedSeries = ui.pausedSeries,
         )
     }
 

@@ -20,6 +20,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
  *
  * @property canAddAttachment the attachment quota for [item], already resolved against the user's
  *   limits (Remote Config through `UserLimits`), so the host never re-derives a gate.
+ * @property pausedSeries the task as it was before its repeat was switched off in this sheet.
  * @property movePickerOpen the Inbox's own "Move to project" surface; the desk never sets it.
  */
 @Immutable
@@ -37,6 +38,7 @@ data class ItemSheetUi(
     val pendingAttachmentTaskId: String? = null,
     val movePickerOpen: Boolean = false,
     val canAddAttachment: Boolean = true,
+    val pausedSeries: ChecklistFillItem? = null,
 )
 
 /**

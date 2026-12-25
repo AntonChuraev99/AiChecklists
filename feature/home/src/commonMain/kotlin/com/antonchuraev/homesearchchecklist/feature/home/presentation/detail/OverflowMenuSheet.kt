@@ -20,7 +20,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Check
@@ -59,10 +58,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.LargeFontScale
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.SheetChevron
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.taskSheetText
@@ -125,6 +127,7 @@ internal fun OverflowMenuSheet(
                 .padding(bottom = AppDimens.SpacingXl),
         ) {
             if (listView) {
+                PlatformBackHandler(enabled = true) { listView = false }
                 ListViewTitle(onBack = { listView = false })
                 hostView?.invoke()
                 if (hostView != null) ProjectSheetSection(stringResource(Res.string.project_sheet_section_project))
@@ -151,11 +154,14 @@ internal fun OverflowMenuSheet(
                         modifier = Modifier.testTag("project_sheet_new_folder"),
                     )
                 }
+                // Last and apart: the only switch here that destroys something.
+                ProjectSheetSection(stringResource(Res.string.project_sheet_section_delete))
                 ProjectSheetSwitchRow(
                     label = stringResource(Res.string.auto_delete_completed),
                     checked = autoDeleteCompleted,
                     onToggle = onToggleAutoDeleteCompleted,
                     tag = "project_sheet_auto_delete",
+                    hint = stringResource(Res.string.auto_delete_completed_hint),
                 )
             } else {
                 Header(header, onLookClick, onRenameClick, onEditClick)
@@ -173,7 +179,7 @@ internal fun OverflowMenuSheet(
                     label = stringResource(Res.string.project_sheet_view),
                     onClick = { listView = true },
                     modifier = Modifier.testTag("project_sheet_view"),
-                    trailing = { Chevron() },
+                    trailing = { SheetChevron() },
                 )
                 val nothingDone = completedCount == 0
                 TaskSheetRow(
@@ -255,7 +261,8 @@ private fun Header(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(
+            // In large letters it takes the room of a row, and the pencil says the same.
+            if (LocalDensity.current.fontScale < LargeFontScale) Text(
                 text = stringResource(if (project.mark) Res.string.project_sheet_look_hint else Res.string.project_sheet_name_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -426,7 +433,7 @@ internal fun <T> ProjectSheetChoiceRow(
             value = choices.first { it.first == selected }.second,
             onClick = { open = true },
             modifier = Modifier.heightIn(min = 56.dp).testTag(tag),
-            trailing = { Chevron() },
+            trailing = { SheetChevron() },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { (choice, text) ->
@@ -447,14 +454,6 @@ internal fun <T> ProjectSheetChoiceRow(
         }
     }
 }
-
-@Composable
-private fun Chevron() = Icon(
-    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-    contentDescription = null,
-    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = Modifier.padding(start = AppDimens.SpacingXs).size(24.dp),
-)
 
 private val SheetPadding = 20.dp
 private const val DISABLED_ALPHA = 0.38f

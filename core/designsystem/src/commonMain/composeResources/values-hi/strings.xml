@@ -432,7 +432,7 @@
     <string name="delete_item">टास्क हटाएं</string>
     <string name="undo">पहले जैसा करें</string>
     <string name="more_options">और विकल्प</string>
-    <string name="separate_completed">पूरे हुए अलग करें</string>
+    <string name="separate_completed">पूरे हुए सबसे नीचे</string>
     <string name="auto_delete_completed">पूरा होते ही हटाएं</string>
     <string name="delete_completed_items">पूरे हुए हटाएं</string>
     <string name="completed_count">पूरे हुए (%1$d)</string>
@@ -1661,7 +1661,7 @@
     <string name="inbox_display_layout">लेआउट</string>
     <string name="inbox_display_layout_cards">कार्ड</string>
     <string name="inbox_display_layout_compact">कॉम्पैक्ट</string>
-    <string name="inbox_display_show_completed">पूर्ण टास्क</string>
+    <string name="inbox_display_show_completed">पूरे हुए दिखाएं</string>
     <string name="inbox_display_sort">क्रम</string>
     <string name="inbox_display_sort_manual">मैन्युअल</string>
     <string name="inbox_display_sort_name">नाम से</string>
@@ -2784,4 +2784,9 @@
     <string name="project_sheet_fill">फ़िल करें</string>
     <string name="project_sheet_section_project">सिर्फ़ यह प्रोजेक्ट</string>
     <string name="project_sheet_section_inbox">इनबॉक्स की सभी सूचियां</string>
+    <string name="auto_delete_completed_hint">पूरा हुआ टास्क तुरंत हट जाता है और वापस नहीं लाया जा सकता।</string>
+    <string name="project_sheet_section_delete">हटाना</string>
+    <string name="task_sheet_next_time">अगली बार: %1$s</string>
+    <string name="task_sheet_repeat_off">दोहराना बंद है</string>
+    <string name="capture_words_wait">आपके शब्द %1$s के नए टास्क में मिलेंगे</string>
 </resources>

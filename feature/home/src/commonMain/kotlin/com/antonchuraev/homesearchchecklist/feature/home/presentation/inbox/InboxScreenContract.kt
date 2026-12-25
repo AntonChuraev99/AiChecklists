@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Tas
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
 
@@ -373,6 +374,8 @@ sealed interface InboxIntent : Intent {
     data object OnCarryOverHide : InboxIntent
     data class OnCarryOverUndo(val moves: List<CarryOverMove>) : InboxIntent
 
+    data class OnUndoDeleteCompleted(val removed: RemovedTasks) : InboxIntent
+
     // ─── "Remind you at …?" ───────────────────────────────────────────────────
     data class OnReminderAskYes(
         val action: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction,
@@ -643,7 +646,12 @@ sealed interface InboxIntent : Intent {
  * it easy to leak a literal.
  */
 sealed interface InboxSideEffect : SideEffect {
-    data class ShowMessage(val text: String) : InboxSideEffect
+    /** @property undo sent when [actionLabel] is tapped. */
+    data class ShowMessage(
+        val text: String,
+        val actionLabel: String? = null,
+        val undo: InboxIntent? = null,
+    ) : InboxSideEffect
 
     /** Tasks were moved; tapping [actionLabel] sends [InboxIntent.OnCarryOverUndo] with [moves]. */
     data class ShowMoved(

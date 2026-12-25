@@ -17,6 +17,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.LocalHomePageShown
@@ -153,7 +154,14 @@ fun InboxRoute(
                 when (effect) {
                     // The text is already resolved from Compose Resources by the ViewModel — the screen
                     // never maps a key, so a message can never silently fall through to a raw literal.
-                    is InboxSideEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                    is InboxSideEffect.ShowMessage -> {
+                        val answer = snackbarHostState.showSnackbar(
+                            message = effect.text,
+                            actionLabel = effect.actionLabel,
+                            duration = if (effect.actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Long,
+                        )
+                        if (answer == SnackbarResult.ActionPerformed) effect.undo?.let(viewModel::sendIntent)
+                    }
                     // Handing a file to the platform viewer is an ACTION, so it is done once, here, on
                     // arrival — not held in state and re-fired on every recomposition.
                     is InboxSideEffect.ShowMoved -> {
@@ -205,17 +213,16 @@ fun InboxRoute(
     //  today the affordance is simply absent instead of being a button that swallows its own tap.
     val dockOpen = createDockOpen && LocalHomePageShown.current
     val content = state as? InboxScreenState.Content
-    // Composed with the dock: closing it cancels a recording.
-    val voice = if (dockOpen && content != null) {
-        rememberCaptureDictation(
-            surface = CaptureDictationSurface.INBOX,
-            draft = content.draft.text,
-            onText = { viewModel.sendIntent(InboxIntent.OnQuickAddTextChanged(it)) },
-            snackbars = snackbarHostState,
-        )
-    } else {
-        null
-    }
+    val capturePage = content?.capturePage
+    val voice = rememberCaptureDictation(
+        surface = CaptureDictationSurface.INBOX,
+        open = dockOpen && content != null,
+        listId = capturePage?.checklistId,
+        listName = checklistDisplayName(capturePage?.title.orEmpty(), capturePage?.isInbox == true),
+        draft = content?.draft?.text.orEmpty(),
+        onText = { viewModel.sendIntent(InboxIntent.OnQuickAddTextChanged(it)) },
+        snackbars = snackbarHostState,
+    )
     InboxScreen(
         state = state,
         contentBottomPadding = contentBottomPadding,

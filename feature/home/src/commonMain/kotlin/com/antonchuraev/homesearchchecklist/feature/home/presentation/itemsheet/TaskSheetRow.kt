@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
  *
  * @param onClick null = the row only tells.
  * @param mark drawn right before [value]: the project's colour or emoji.
+ * @param supporting a quieter second line under the label.
  * @param clickLabel what a tap does, for a screen reader, when the label alone does not say it.
  * @param trailing a control of its own at the end (switch, button); it keeps its own tap.
  */
@@ -44,6 +47,7 @@ internal fun TaskSheetRow(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     value: String? = null,
+    supporting: String? = null,
     clickLabel: String? = null,
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -70,6 +74,9 @@ internal fun TaskSheetRow(
             ),
         ) {
             Text(text = label, style = taskSheetText(), color = labelColor)
+            if (supporting != null) {
+                Text(text = supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (stacked) Text(text = value.orEmpty(), style = taskSheetText(), color = valueColor)
         }
         if (value != null && !stacked) {
@@ -87,7 +94,16 @@ internal fun TaskSheetRow(
     }
 }
 
-private const val LargeFontScale = 1.5f
+/** At the end of a row that opens something. */
+@Composable
+internal fun SheetChevron() = Icon(
+    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+    contentDescription = null,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.padding(start = AppDimens.SpacingXs).size(24.dp),
+)
+
+internal const val LargeFontScale = 1.5f
 
 /** 17 / 24: the sheet's reading size. */
 @Composable

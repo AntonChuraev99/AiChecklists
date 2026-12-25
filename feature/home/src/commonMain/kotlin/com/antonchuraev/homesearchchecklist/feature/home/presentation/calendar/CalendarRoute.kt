@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
@@ -161,17 +162,16 @@ fun CalendarRoute(
         }
     }
 
-    // Composed with the dock: closing it cancels a recording.
-    val voice = if (captureEnabled && captureDockOpen) {
-        rememberCaptureDictation(
-            surface = CaptureDictationSurface.CALENDAR,
-            draft = draft.text,
-            onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
-            snackbars = snackbarHostState,
-        )
-    } else {
-        null
-    }
+    val captureTarget = captureTargets.firstOrNull { it.checklistId == captureTargetId } ?: captureTargets.firstOrNull { it.isInbox }
+    val voice = rememberCaptureDictation(
+        surface = CaptureDictationSurface.CALENDAR,
+        open = captureEnabled && captureDockOpen,
+        listId = captureTarget?.checklistId,
+        listName = checklistDisplayName(captureTarget?.title.orEmpty(), captureTarget?.isInbox != false),
+        draft = draft.text,
+        onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
+        snackbars = snackbarHostState,
+    )
     CalendarScreen(
         todayState = todayState,
         calendarState = calendarState,

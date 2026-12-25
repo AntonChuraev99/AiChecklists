@@ -32,8 +32,8 @@ import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material3.AlertDialog
@@ -469,7 +469,7 @@ private fun RepeatPresetPreviewSheet(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
                 ) {
                     Icon(
-                        imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                        imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                         contentDescription = null,
                         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                         modifier = Modifier.size(24.dp)
@@ -502,7 +502,7 @@ private fun RepeatPresetPreviewSheet(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
             ) {
                 Icon(
-                    imageVector = if (customExpanded) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+                    imageVector = if (customExpanded) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                     contentDescription = null,
                     tint = if (customExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(24.dp)

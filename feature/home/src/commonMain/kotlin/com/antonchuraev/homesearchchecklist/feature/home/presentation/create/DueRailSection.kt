@@ -23,7 +23,7 @@ import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
-/** The planner under the "when" chips: the grid of offers, time, repeat and Done. Every capture dock mounts it. */
+/** The planner under the "when" chips: the grid of offers, time and repeat. Its calendar chip closes it. Every capture dock mounts it. */
 @Composable
 internal fun DraftDuePlanner(
     draft: TaskDraft,
@@ -62,7 +62,7 @@ internal fun DraftDuePlanner(
         onPickDateClick = { onIntent(DraftDueIntent.OnPickDateClick) },
         onTimeClick = { onIntent(DraftDueIntent.OnTimeClick) },
         onRepeatClick = { onIntent(DraftDueIntent.OnRepeatClick) },
-        onDoneClick = { onIntent(DraftDueIntent.OnPlannerCollapse) },
+        onDoneClick = null,
         horizontalPadding = horizontalPadding,
     )
 }

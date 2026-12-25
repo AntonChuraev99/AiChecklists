@@ -19,7 +19,7 @@ internal suspend fun ItemReminderWriter.moveDate(
 
 /**
  * The "Remind me" switch: the date stays, only its alarm goes. False when [item] has no one-shot date:
- * nothing would move a silent series to its next occurrence, so a series has no switch.
+ * nothing would move a silent series to its next occurrence, so the hosts take a series off instead.
  */
 internal suspend fun ItemReminderWriter.switchAlarm(
     checklistId: Long,
@@ -40,3 +40,21 @@ internal suspend fun ItemReminderWriter.switchAlarm(
     )
     return true
 }
+
+/** A repeat taken off by the switch, saved again as it was; the count of its occurrences starts over. */
+internal suspend fun ItemReminderWriter.putSeriesBack(
+    checklistId: Long,
+    fill: ChecklistFill,
+    item: ChecklistFillItem,
+    series: ChecklistFillItem,
+    source: String,
+) = write(
+    checklistId = checklistId,
+    fill = fill,
+    target = item.withAlarmEnabled(true),
+    reminderAt = null,
+    source = source,
+    repeatRule = series.repeatRule,
+    repeatTimeOfDayMinutes = series.repeatTimeOfDayMinutes,
+    fullScreen = series.reminderFullScreen,
+)

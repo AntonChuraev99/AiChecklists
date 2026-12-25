@@ -12,6 +12,7 @@ import aichecklists.core.designsystem.generated.resources.capture_project_a11y
 import aichecklists.core.designsystem.generated.resources.capture_sources_inline
 import aichecklists.core.designsystem.generated.resources.due_planner_pick_date
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
+import aichecklists.core.designsystem.generated.resources.due_preset_tonight
 import aichecklists.core.designsystem.generated.resources.due_rail_clear_a11y
 import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
 import aichecklists.core.designsystem.generated.resources.due_rail_collapsed_a11y
@@ -75,10 +76,10 @@ data class CaptureTarget(
 )
 
 /**
- * The "when" chips of the light dock: Today, Tomorrow and the calendar. The one that holds the task's date
- * becomes the answer, with its time and a cross; a tap on it, or on the calendar, asks for any other date.
+ * The "when" chips of the light dock: Today (this evening, after noon), Tomorrow and the calendar. A chosen
+ * date takes the place of both days, with its time and a cross; the calendar always stays, for any other one.
  *
- * @param expanded the planner is open under the strip: only the answer stays; null = the date opens elsewhere.
+ * @param expanded the planner is open under the strip, and the calendar closes it; null = the date opens elsewhere.
  * @param onClear null = the date comes from the typed words, the cross could not take it back.
  */
 @Composable
@@ -105,6 +106,7 @@ internal fun CaptureWhenChips(
         tag = tag,
         active = true,
         state = state,
+        icon = Icons.Outlined.CalendarMonth.takeIf { place == CaptureAnswerPlace.Calendar },
         onClear = onClear,
         clearLabel = clearLabel,
     )
@@ -112,12 +114,15 @@ internal fun CaptureWhenChips(
     val today = todayPreset(now, timeZone)
     when {
         place == CaptureAnswerPlace.Today -> Answer("capture_today")
-        expanded != true && today != null ->
-            CaptureChip(stringResource(Res.string.smart_add_chip_today), onClick = { onPreset(today) }, tag = "capture_today")
+        answer == null && today != null -> CaptureChip(
+            label = stringResource(if (saysTonight(today, now, timeZone)) Res.string.due_preset_tonight else Res.string.smart_add_chip_today),
+            onClick = { onPreset(today) },
+            tag = "capture_today",
+        )
     }
     when {
         place == CaptureAnswerPlace.Tomorrow -> Answer("capture_tomorrow")
-        expanded != true -> CaptureChip(
+        answer == null -> CaptureChip(
             label = stringResource(Res.string.due_preset_tomorrow),
             onClick = { onPreset(ItemCreateReminderPreset.TOMORROW_MORNING) },
             tag = "capture_tomorrow",
@@ -125,7 +130,7 @@ internal fun CaptureWhenChips(
     }
     when {
         place == CaptureAnswerPlace.Calendar -> Answer("capture_calendar")
-        expanded != true || place == CaptureAnswerPlace.None -> CaptureChip(
+        else -> CaptureChip(
             label = null,
             description = stringResource(Res.string.due_planner_pick_date),
             icon = Icons.Outlined.CalendarMonth,
@@ -165,6 +170,12 @@ internal fun todayPreset(now: Instant, timeZone: TimeZone): ItemCreateReminderPr
     }
 }
 
+/** In the afternoon "Today" is the evening, and says so; the time is the same preset. */
+internal fun saysTonight(preset: ItemCreateReminderPreset, now: Instant, timeZone: TimeZone): Boolean =
+    preset == ItemCreateReminderPreset.TONIGHT && now.toLocalDateTime(timeZone).hour >= NOON
+
+private const val NOON = 12
+
 /**
  * The line under the field for the tabs (Inbox, My day, Calendar) and the planner it opens. The project
  * screen has its own set of chips, see `DetailCaptureDock`.
@@ -193,9 +204,9 @@ fun CaptureChips(
             nowMillis = nowMillis,
             expanded = due.plannerExpanded,
         )
+        if (target != null) CaptureProjectChip(target, onTarget)
         CaptureStar(draft.important, onImportant)
         if (due.plannerExpanded) return@CaptureChipStrip
-        if (target != null) CaptureProjectChip(target, onTarget)
         if (onAskGisti != null) CaptureAskChip(aboutText = draft.text.isNotBlank(), onClick = onAskGisti)
         if (draft.text.isBlank()) CaptureSources(onSource)
     }

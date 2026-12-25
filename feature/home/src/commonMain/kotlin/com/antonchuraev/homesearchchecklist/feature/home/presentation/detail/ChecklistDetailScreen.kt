@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 
 import aichecklists.core.designsystem.generated.resources.*
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import androidx.compose.animation.AnimatedVisibility
@@ -442,9 +443,12 @@ fun ChecklistDetailScreen(
                         )
                     }
                 },
-                captureVoice = { snackbars ->
+                captureVoice = { snackbars, open ->
                     rememberCaptureDictation(
                         surface = CaptureDictationSurface.DETAIL,
+                        open = open,
+                        listId = currentState.checklist.id,
+                        listName = checklistTitle,
                         draft = currentState.pendingItemInput,
                         onText = { viewModel.sendIntent(ChecklistDetailIntent.OnItemInputChanged(it)) },
                         snackbars = snackbars,
@@ -478,6 +482,7 @@ fun ChecklistDetailContent(
     onCallClick: (() -> Unit)? = null,
     projectStart: ProjectStartActions? = null,
     onAskGisti: ((String) -> Unit)? = null,
+    captureVoice: CaptureVoice? = null,
 ) {
     ChecklistDetailContent(
         state = state,
@@ -491,6 +496,7 @@ fun ChecklistDetailContent(
         onCallClick = onCallClick,
         projectStart = projectStart,
         onAskGisti = onAskGisti,
+        captureVoice = captureVoice?.let { { _, _ -> it } },
     )
 }
 
@@ -645,7 +651,7 @@ private fun ChecklistDetailContent(
     projectStart: ProjectStartActions? = null,
     onAskGisti: ((String) -> Unit)? = null,
     /** Dictation of the open dock, reporting to this screen's snackbar; null = no microphone. */
-    captureVoice: (@Composable (SnackbarHostState) -> CaptureVoice)? = null,
+    captureVoice: (@Composable (SnackbarHostState, open: Boolean) -> CaptureVoice?)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     // The name every title slot below prints. The system Inbox opens here like any checklist, and
@@ -835,6 +841,22 @@ private fun ChecklistDetailContent(
         if (result == SnackbarResult.ActionPerformed) {
             onIntent(ChecklistDetailIntent.OnUndoDeleteItem)
         }
+    }
+
+    LaunchedEffect(state.pendingUndoCompleted) {
+        val removed = state.pendingUndoCompleted ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = getString(Res.string.chat_dispatch_completed_items_removed, removed.count.toString(), checklistTitle),
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        onIntent(
+            if (result == SnackbarResult.ActionPerformed) {
+                ChecklistDetailIntent.OnUndoDeleteCompleted
+            } else {
+                ChecklistDetailIntent.OnUndoCompletedDismissed
+            },
+        )
     }
 
     // ── Attachment: FilePicker launchers ────────────────────────────────────────
@@ -1173,6 +1195,8 @@ private fun ChecklistDetailContent(
         }
     }
 
+    val voice = captureVoice?.invoke(snackbarHostState, plateOpen)
+
     // Root Box wraps the AppScaffold so the top-bar scrim can be a sibling ABOVE the scaffold chrome.
     // Bottom sheets / dialogs stay OUTSIDE this Box (below) so they are never dimmed and float on top.
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1194,7 +1218,7 @@ private fun ChecklistDetailContent(
                             ask(state.pendingItemInput.trim())
                         }
                     },
-                    voice = captureVoice?.invoke(snackbarHostState),
+                    voice = voice,
                 )
             }
         }
@@ -2185,6 +2209,7 @@ private fun ChecklistDetailContent(
                 onRepeatClick = { onIntent(ChecklistDetailIntent.OnItemRepeatClick(detailsItem.id)) },
                 onAlarmChange = { enabled -> onIntent(ChecklistDetailIntent.OnItemAlarmChange(detailsItem.id, enabled)) },
             ),
+            pausedSeries = state.pausedSeries,
         )
     }
 

@@ -21,9 +21,11 @@ import aichecklists.core.designsystem.generated.resources.save
 import aichecklists.core.designsystem.generated.resources.task_sheet_add_note
 import aichecklists.core.designsystem.generated.resources.task_sheet_attachments
 import aichecklists.core.designsystem.generated.resources.task_sheet_mark_not_done
+import aichecklists.core.designsystem.generated.resources.task_sheet_next_time
 import aichecklists.core.designsystem.generated.resources.task_sheet_no
 import aichecklists.core.designsystem.generated.resources.task_sheet_project
 import aichecklists.core.designsystem.generated.resources.task_sheet_remind_at
+import aichecklists.core.designsystem.generated.resources.task_sheet_repeat_off
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +102,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentThumbnail
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentsThumbnailRow
@@ -180,6 +183,8 @@ internal fun ItemDetailsSheet(
     dueActions: ItemSheetDueActions? = null,
     project: ItemSheetProject? = null,
     onProjectClick: (() -> Unit)? = null,
+    /** The task as it was before its repeat was switched off here, so the same switch brings it back. */
+    pausedSeries: ChecklistFillItem? = null,
     /** A fixed clock for a drawing; null = the time the task was last changed on screen. */
     nowMillis: Long? = null,
 ) {
@@ -219,6 +224,7 @@ internal fun ItemDetailsSheet(
             dueActions = dueActions,
             project = project,
             onProjectClick = onProjectClick,
+            pausedSeries = pausedSeries?.takeIf { it.id == item.id && !item.hasActiveReminder && !item.checked },
             modifier = Modifier
                 .padding(horizontal = if (isDialog) 0.dp else SheetPadding)
                 .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXl),
@@ -253,6 +259,7 @@ internal fun ItemDetailsSheetContent(
     project: ItemSheetProject?,
     onProjectClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    pausedSeries: ChecklistFillItem? = null,
 ) {
     val links = remember(item.text, item.note) { (extractUrls(item.text) + extractUrls(item.note)).distinct() }
 
@@ -294,7 +301,8 @@ internal fun ItemDetailsSheetContent(
             }
         }
 
-        if (dueActions != null) {
+        // The switch stays where the finger is: no tiles until the sheet is opened again.
+        if (dueActions != null && pausedSeries == null) {
             val tiles = dueTiles(item, Instant.fromEpochMilliseconds(nowMillis), TimeZone.currentSystemDefault())
             if (tiles.isNotEmpty()) {
                 DueTileRow(
@@ -312,7 +320,12 @@ internal fun ItemDetailsSheetContent(
             }
         }
 
-        ReminderRow(item, nowMillis, dueActions, onReminderClick)
+        val series = item.takeIf { it.repeatRule != null && it.hasActiveReminder && !it.checked } ?: pausedSeries
+        if (series != null && dueActions?.onAlarmChange != null) {
+            SeriesRow(series, on = pausedSeries == null, nowMillis, dueActions.onAlarmChange, onReminderClick)
+        } else {
+            ReminderRow(item, nowMillis, dueActions, onReminderClick)
+        }
 
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
@@ -472,8 +485,38 @@ private fun PhotoBanner(photo: Attachment, onClick: () -> Unit, modifier: Modifi
 }
 
 /**
+ * The reminder of a repeating task. Its switch is "Remove repeat" and back, not a mute: nothing would move a
+ * silent series on to its next day.
+ */
+@Composable
+private fun SeriesRow(series: ChecklistFillItem, on: Boolean, nowMillis: Long, onSwitch: (Boolean) -> Unit, onClick: () -> Unit) {
+    val label = series.repeatTimeOfDayMinutes?.let { stringResource(Res.string.task_sheet_remind_at, timeOfDay(it)) }
+        ?: stringResource(Res.string.activation_sheet_cta)
+    val next = resolveDueLabel(reminderAt = series.repeatNextAt, repeatRule = null, nowMillis = nowMillis)?.label()
+    TaskSheetRow(
+        icon = null,
+        label = label,
+        supporting = if (on) {
+            next?.let { stringResource(Res.string.task_sheet_next_time, it) }
+        } else {
+            stringResource(Res.string.task_sheet_repeat_off)
+        },
+        clickLabel = stringResource(Res.string.detail_item_sheet_action_reminder),
+        onClick = onClick,
+        trailing = {
+            AppSwitch(
+                checked = on,
+                onCheckedChange = onSwitch,
+                modifier = Modifier.testTag("task_sheet_alarm").semantics { contentDescription = label },
+            )
+        },
+        modifier = Modifier.heightIn(min = 56.dp).testTag("task_sheet_reminder"),
+    )
+}
+
+/**
  * The reminder: a tap opens the reminder sheet (full screen, Telegram, calendar, remove), the switch
- * mutes the date without taking it off. A series has no switch: nothing would move a muted one on.
+ * mutes the date without taking it off. A repeating task has [SeriesRow].
  */
 @Composable
 private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheetDueActions?, onClick: () -> Unit) {
@@ -512,7 +555,7 @@ private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheet
                     modifier = Modifier.testTag("task_sheet_alarm").semantics { contentDescription = label },
                 )
             }
-        },
+        } ?: { SheetChevron() },
         modifier = Modifier.heightIn(min = 56.dp).testTag("task_sheet_reminder"),
     )
 }

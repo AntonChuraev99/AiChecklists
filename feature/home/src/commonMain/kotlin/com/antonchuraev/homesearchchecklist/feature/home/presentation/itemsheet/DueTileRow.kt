@@ -107,4 +107,3 @@ private fun DueTile.texts(): Pair<String, String?> {
     }
 }
 
-private const val LargeFontScale = 1.5f

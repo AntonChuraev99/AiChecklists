@@ -15,6 +15,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -187,6 +188,10 @@ sealed interface ChecklistDetailState : State {
         // Disabling a checklist that has NO folders skips this and flips foldersEnabled straight off.
         val showFlattenFoldersConfirm: Boolean = false,
         val pendingUndoItem: UndoableDeleteItem? = null,
+        /** Tasks just taken away by "Delete completed", while the message offers them back. */
+        val pendingUndoCompleted: RemovedTasks? = null,
+        /** The task as it was before its repeat was switched off in the open task sheet. */
+        val pausedSeries: ChecklistFillItem? = null,
         // Weekly mode: non-null while MoveToDayBottomSheet is open
         val moveToDayItemId: String? = null,
         // Reminder sheet tab state
@@ -435,6 +440,8 @@ sealed interface ChecklistDetailIntent : Intent {
     data object OnToggleSeparateCompleted : ChecklistDetailIntent
     data object OnToggleAutoDeleteCompleted : ChecklistDetailIntent
     data object OnDeleteCompletedItems : ChecklistDetailIntent
+    data object OnUndoDeleteCompleted : ChecklistDetailIntent
+    data object OnUndoCompletedDismissed : ChecklistDetailIntent
 
     /**
      * Toggle the per-checklist folders feature on/off.

@@ -718,6 +718,7 @@ private fun DuePresetPill(label: String, onClick: () -> Unit) {
  *   fitting the equal column measured for it.
  * @param timeValueLabel the resolved time shown on the Time row ("19:00").
  * @param repeatValueLabel the repeat summary shown on the Repeat row ("Off", "Daily").
+ * @param onDoneClick null = no Done: the chip that opened the panel closes it.
  */
 @Composable
 fun DuePlannerPanel(
@@ -730,7 +731,7 @@ fun DuePlannerPanel(
     onPickDateClick: () -> Unit,
     onTimeClick: () -> Unit,
     onRepeatClick: () -> Unit,
-    onDoneClick: () -> Unit,
+    onDoneClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = AppDimens.ScreenPaddingHorizontal,
     pickDateLabel: String = stringResource(Res.string.due_planner_pick_date),
@@ -848,7 +849,7 @@ fun DuePlannerPanel(
                 // The old `Row(Bottom) { FlowRow(weight(1f)) { two chips } Done }` went away with the
                 // chips, and with it the wrap-at-fontScale-1.5 hazard that construction existed to
                 // survive: nothing shares this row now.
-                Row(
+                if (onDoneClick != null) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = horizontalPadding, bottom = AppDimens.SpacingXs),

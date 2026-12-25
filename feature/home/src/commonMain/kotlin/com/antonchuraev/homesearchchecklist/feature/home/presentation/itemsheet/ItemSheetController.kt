@@ -108,6 +108,7 @@ internal data class ItemSheetState(
     val pendingAttachmentTaskId: String? = null,
     val triggerImagePicker: Boolean = false,
     val triggerFilePicker: Boolean = false,
+    val pausedSeries: ChecklistFillItem? = null,
 ) {
     /** The host-facing projection; [item] and [limits] come from the host's own data. */
     fun toUi(item: ChecklistFillItem?, limits: UserLimits?): ItemSheetUi = ItemSheetUi(
@@ -124,6 +125,7 @@ internal data class ItemSheetState(
         pendingAttachmentTaskId = pendingAttachmentTaskId,
         movePickerOpen = movePickerOpen,
         canAddAttachment = item == null || AttachmentLimitGate.allows(limits, item.attachments.size),
+        pausedSeries = pausedSeries,
     )
 }
 
@@ -634,11 +636,25 @@ internal class ItemSheetController(
     }
 
     /**
-     * The "Remind me" switch: the date stays, only its alarm goes. One-shot dates only, because nothing
-     * would move a silent series to its next occurrence.
+     * The "Remind me" switch. A one-shot date stays and only its alarm goes. A series is taken off as by
+     * "Remove repeat", because nothing would move a silent one to its next occurrence; the open sheet
+     * remembers it, and the switch puts it back.
      */
     fun setAlarmEnabled(enabled: Boolean) {
         withOpenItem("alarm switch") { target ->
+            val paused = _state.value.pausedSeries?.takeIf { it.id == target.item.id && !target.item.hasActiveReminder }
+            if (!enabled && target.item.repeatRule != null) {
+                dropReminder(target)
+                _state.update { if (it.taskId == target.item.id) it.copy(pausedSeries = target.item) else it }
+                return@withOpenItem
+            }
+            if (enabled && paused != null) {
+                if (lockedAtReminderLimit(target.item)) return@withOpenItem
+                reminderWriter.putSeriesBack(target.checklistId, target.fill, target.item, paused, config.analyticsSource)
+                _state.update { it.copy(pausedSeries = null) }
+                askPermissionIfMissing()
+                return@withOpenItem
+            }
             val written = reminderWriter.switchAlarm(
                 checklistId = target.checklistId,
                 fill = target.fill,
@@ -687,17 +703,21 @@ internal class ItemSheetController(
 
     private fun removeItemReminder() {
         withOpenItem("remove reminder") { target ->
-            // Cancels both kinds, regardless of which was active: a row can hold a one-shot and a repeat.
-            reminderCoordinator.removeItemReminder(target.checklistId, target.fill, target.item.id)
+            dropReminder(target)
             _state.update { it.copy(reminder = null, customPicker = null) }
-            analytics.event(
-                AnalyticsEvents.Reminder.ITEM_REMOVED,
-                mapOf(
-                    AnalyticsParams.CHECKLIST_ID to target.checklistId.toString(),
-                    AnalyticsParams.SOURCE to config.analyticsSource,
-                ),
-            )
         }
+    }
+
+    private suspend fun dropReminder(target: Target) {
+        // Cancels both kinds, regardless of which was active: a row can hold a one-shot and a repeat.
+        reminderCoordinator.removeItemReminder(target.checklistId, target.fill, target.item.id)
+        analytics.event(
+            AnalyticsEvents.Reminder.ITEM_REMOVED,
+            mapOf(
+                AnalyticsParams.CHECKLIST_ID to target.checklistId.toString(),
+                AnalyticsParams.SOURCE to config.analyticsSource,
+            ),
+        )
     }
 
     /**

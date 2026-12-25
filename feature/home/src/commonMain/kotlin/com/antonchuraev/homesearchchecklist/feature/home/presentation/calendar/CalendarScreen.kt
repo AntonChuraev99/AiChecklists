@@ -377,8 +377,10 @@ fun CalendarScreen(
     val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
     val bodyDockReserve: () -> Int = if (captureVisible) readDockPageReserve else NoDockReserve
 
-    // BACK closes the dock before anything else — the user is escaping the keyboard, not the screen.
-    PlatformBackHandler(enabled = captureVisible) { onCaptureDockDismiss() }
+    // BACK closes the innermost thing first: the planner, then the dock.
+    PlatformBackHandler(enabled = captureVisible) {
+        if (due.plannerExpanded) onDueIntent(DraftDueIntent.OnPlannerCollapse) else onCaptureDockDismiss()
+    }
 
     // The planner belongs to an OPEN dock, and the dock closes through several paths (BACK, a tap on
     // the pager, the shell). Collapsing it off the one value all of them resolve to is what stops the

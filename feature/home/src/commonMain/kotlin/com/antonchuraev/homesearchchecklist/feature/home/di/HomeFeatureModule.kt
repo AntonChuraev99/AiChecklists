@@ -44,12 +44,14 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskI
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.locale.ChatLocaleProvider
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AiChatRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.SpokenWords
 
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
     viewModelOf(::MainScreenViewModel)
     viewModelOf(::TodayViewModel)
     // The capture dock's microphone: the chat's transcription with the chat's locale.
+    single { SpokenWords() }
     viewModel {
         val chatRepository = get<AiChatRepository>()
         val locale = get<ChatLocaleProvider>()
@@ -57,6 +59,7 @@ val homeFeatureModule = module {
             transcriber = { path, mimeType -> chatRepository.transcribeAudio(path, mimeType, locale.current()) },
             analytics = get(),
             logger = get(),
+            spoken = get(),
         )
     }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every

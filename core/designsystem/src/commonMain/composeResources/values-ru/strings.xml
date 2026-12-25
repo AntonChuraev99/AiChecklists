@@ -419,7 +419,7 @@
     <string name="delete_item">Удалить задачу</string>
     <string name="undo">Отменить</string>
     <string name="more_options">Дополнительно</string>
-    <string name="separate_completed">Отделить выполненные</string>
+    <string name="separate_completed">Выполненные внизу</string>
     <string name="auto_delete_completed">Удалять сразу после выполнения</string>
     <string name="delete_completed_items">Удалить выполненные</string>
     <string name="completed_count">Выполнено (%1$d)</string>
@@ -1652,7 +1652,7 @@
     <string name="inbox_display_layout">Раскладка</string>
     <string name="inbox_display_layout_cards">Карточки</string>
     <string name="inbox_display_layout_compact">Компактно</string>
-    <string name="inbox_display_show_completed">Выполненные задачи</string>
+    <string name="inbox_display_show_completed">Показывать выполненные</string>
     <string name="inbox_display_sort">Сортировка</string>
     <string name="inbox_display_sort_manual">Вручную</string>
     <string name="inbox_display_sort_name">По названию</string>
@@ -2883,4 +2883,9 @@
     <string name="project_sheet_fill">Заполнить</string>
     <string name="project_sheet_section_project">Только этот проект</string>
     <string name="project_sheet_section_inbox">Все списки во «Входящих»</string>
+    <string name="auto_delete_completed_hint">Выполненная задача удаляется сразу, вернуть её нельзя.</string>
+    <string name="project_sheet_section_delete">Удаление</string>
+    <string name="task_sheet_next_time">Следующий раз: %1$s</string>
+    <string name="task_sheet_repeat_off">Повтор выключен</string>
+    <string name="capture_words_wait">Ваши слова ждут в новой задаче списка «%1$s»</string>
 </resources>

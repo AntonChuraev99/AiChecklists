@@ -448,7 +448,7 @@
     <string name="delete_item">Delete task</string>
     <string name="undo">Undo</string>
     <string name="more_options">More options</string>
-    <string name="separate_completed">Separate completed</string>
+    <string name="separate_completed">Completed at the bottom</string>
     <string name="auto_delete_completed">Delete once completed</string>
     <string name="delete_completed_items">Delete completed</string>
     <string name="completed_count">Completed (%1$d)</string>
@@ -1719,7 +1719,7 @@
     <string name="inbox_display_layout">Layout</string>
     <string name="inbox_display_layout_cards">Cards</string>
     <string name="inbox_display_layout_compact">Compact</string>
-    <string name="inbox_display_show_completed">Completed tasks</string>
+    <string name="inbox_display_show_completed">Show completed</string>
     <string name="inbox_display_sort">Sort</string>
     <string name="inbox_display_sort_manual">Manual</string>
     <string name="inbox_display_sort_name">Name</string>
@@ -2939,4 +2939,9 @@
     <string name="project_sheet_fill">Fill</string>
     <string name="project_sheet_section_project">This project only</string>
     <string name="project_sheet_section_inbox">All lists in Inbox</string>
+    <string name="auto_delete_completed_hint">A completed task is deleted at once and can't be restored.</string>
+    <string name="project_sheet_section_delete">Deleting</string>
+    <string name="task_sheet_next_time">Next time: %1$s</string>
+    <string name="task_sheet_repeat_off">Repeat is off</string>
+    <string name="capture_words_wait">Your words are waiting in a new task for %1$s</string>
 </resources>

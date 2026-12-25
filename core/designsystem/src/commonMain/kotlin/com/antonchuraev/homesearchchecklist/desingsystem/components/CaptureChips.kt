@@ -59,7 +59,7 @@ fun CaptureChipStrip(
             .horizontalScroll(scroll)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }
@@ -124,8 +124,8 @@ fun CaptureChip(
                     if (toggled != null) toggleableState = if (toggled) ToggleableState.On else ToggleableState.Off
                 }
                 .padding(
-                    start = if (label == null) 0.dp else 14.dp,
-                    end = if (label == null || onClear != null) 0.dp else 14.dp,
+                    start = if (label == null) 0.dp else ChipPadding,
+                    end = if (label == null || onClear != null) 0.dp else ChipPadding,
                 ),
         ) {
             mark?.invoke()
@@ -175,6 +175,7 @@ fun CaptureImportantChip(selected: Boolean, label: String, onClick: () -> Unit, 
 }
 
 private val ChipHeight = 40.dp
+private val ChipPadding = 12.dp
 
 /** A long project name ends here. */
 private val LabelMaxWidth = 200.dp

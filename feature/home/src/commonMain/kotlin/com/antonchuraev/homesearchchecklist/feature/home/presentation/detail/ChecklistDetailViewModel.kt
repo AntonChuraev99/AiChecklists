@@ -41,6 +41,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combin
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.putSeriesBack
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.switchAlarm
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.FoldersTap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
@@ -588,6 +589,8 @@ class ChecklistDetailViewModel(
             ChecklistDetailIntent.OnDismissDisableFolders ->
                 updateContentState { it.copy(showFlattenFoldersConfirm = false) }
             ChecklistDetailIntent.OnDeleteCompletedItems -> deleteCompletedItems()
+            ChecklistDetailIntent.OnUndoDeleteCompleted -> undoDeleteCompleted()
+            ChecklistDetailIntent.OnUndoCompletedDismissed -> updateContentState { it.copy(pendingUndoCompleted = null) }
 
             // Notification permission
             is ChecklistDetailIntent.OnNotificationPermissionResult -> handleNotificationPermissionResult(intent)
@@ -854,7 +857,7 @@ class ChecklistDetailViewModel(
             }
 
             // Item details sheet
-            is ChecklistDetailIntent.OnItemTapForDetails -> updateContentState { it.copy(itemDetailsSheetFor = intent.itemId) }
+            is ChecklistDetailIntent.OnItemTapForDetails -> updateContentState { it.copy(itemDetailsSheetFor = intent.itemId, pausedSeries = null) }
             ChecklistDetailIntent.OnDismissItemDetailsSheet -> updateContentState {
                 it.copy(
                     itemDetailsSheetFor = null,
@@ -1244,7 +1247,30 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            menuWriter.deleteCompleted(checklistId)
+            try {
+                val removed = menuWriter.deleteCompleted(checklistId) ?: return@launch
+                updateContentState { it.copy(pendingUndoCompleted = removed) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG_MENU, "delete completed failed: ${e.message}", e)
+                updateContentState { it.copy(snackbarMessage = SNACKBAR_ITEM_UPDATE_FAILED) }
+            }
+        }
+    }
+
+    private fun undoDeleteCompleted() {
+        val removed = (_screenState.value as? ChecklistDetailState.Content)?.pendingUndoCompleted ?: return
+        updateContentState { it.copy(pendingUndoCompleted = null) }
+        viewModelScope.launch {
+            try {
+                menuWriter.restoreCompleted(removed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG_MENU, "undo of delete completed failed: ${e.message}", e)
+                updateContentState { it.copy(snackbarMessage = SNACKBAR_ITEM_UPDATE_FAILED) }
+            }
         }
     }
 
@@ -3117,7 +3143,22 @@ class ChecklistDetailViewModel(
         if (item.alarmEnabled) askToRing()
     }
 
+    /** The same switch as [ItemSheetController.setAlarmEnabled]: a series is taken off and put back whole. */
     private fun setItemAlarm(itemId: String, enabled: Boolean) = withItem("alarm switch", itemId) { fill, item ->
+        val paused = (_screenState.value as? ChecklistDetailState.Content)?.pausedSeries
+            ?.takeIf { it.id == itemId && !item.hasActiveReminder }
+        if (!enabled && item.repeatRule != null) {
+            removeItemReminder(itemId)
+            updateContentState { it.copy(pausedSeries = item) }
+            return@withItem
+        }
+        if (enabled && paused != null) {
+            if (lockedAtItemReminderLimit(item)) return@withItem
+            reminderWriter.putSeriesBack(checklistId, fill, item, paused, AnalyticsScreens.CHECKLIST_DETAIL)
+            updateContentState { it.copy(pausedSeries = null) }
+            askToRing()
+            return@withItem
+        }
         val written = reminderWriter.switchAlarm(
             checklistId, fill, item, enabled, currentTimeMillis(), AnalyticsScreens.CHECKLIST_DETAIL,
         )
@@ -3610,6 +3651,7 @@ class ChecklistDetailViewModel(
         /** Log tag for the attachment add + display path (diagnostic observability). */
         private const val TAG = "Attachments"
         private const val TAG_REMINDER = "ItemReminder"
+        private const val TAG_MENU = "ProjectMenu"
 
         /** A write on one task failed; nothing changed. */
         const val SNACKBAR_ITEM_UPDATE_FAILED = "item_update_failed"

@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import aichecklists.core.designsystem.generated.resources.carry_over_failed
 import aichecklists.core.designsystem.generated.resources.carry_over_moved_someday
@@ -71,6 +72,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.Car
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -304,6 +306,7 @@ class InboxViewModel(
         limits = { _userLimits.value },
         fillLimitPaywallSource = PAYWALL_SOURCE_FILL_LIMIT,
         onMessage = ::emitFormatted,
+        onCompletedDeleted = ::emitCompletedDeleted,
     )
 
     /**
@@ -904,6 +907,7 @@ class InboxViewModel(
             InboxIntent.OnCarryOverChooserDismiss -> carryOverCard?.closeChooser()
             InboxIntent.OnCarryOverHide -> carryOverCard?.hideForToday()
             is InboxIntent.OnCarryOverUndo -> carryOverCard?.undo(intent.moves)
+            is InboxIntent.OnUndoDeleteCompleted -> projectMenu.undoDeleteCompleted(intent.removed)
 
             is InboxIntent.OnReminderAskYes -> if (intent.action == NotificationPermissionAction.SystemDialog) {
                 analytics.notificationPermissionRequested(NotificationPermissionSource.INBOX)
@@ -1672,6 +1676,15 @@ class InboxViewModel(
             val undo = getString(Res.string.undo)
             _sideEffect.subscriptionCount.first { it > 0 }
             _sideEffect.emit(InboxSideEffect.ShowMoved(text, undo, moves))
+        }
+    }
+
+    private fun emitCompletedDeleted(removed: RemovedTasks, projectName: String) {
+        viewModelScope.launch {
+            val text = getString(Res.string.chat_dispatch_completed_items_removed, removed.count.toString(), projectName)
+            val undo = getString(Res.string.undo)
+            _sideEffect.subscriptionCount.first { it > 0 }
+            _sideEffect.emit(InboxSideEffect.ShowMessage(text, undo, InboxIntent.OnUndoDeleteCompleted(removed)))
         }
     }
 

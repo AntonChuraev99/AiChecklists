@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_no_completed_items
 import aichecklists.core.designsystem.generated.resources.error_save_failed
 import aichecklists.core.designsystem.generated.resources.folder_default_name
@@ -89,6 +88,7 @@ internal class ProjectMenuController(
     private val limits: () -> UserLimits?,
     private val fillLimitPaywallSource: String,
     private val onMessage: (StringResource, List<Any>) -> Unit,
+    private val onCompletedDeleted: (RemovedTasks, projectName: String) -> Unit,
 ) {
     private val _step = MutableStateFlow<ProjectMenuStep?>(null)
     val step: StateFlow<ProjectMenuStep?> = _step.asStateFlow()
@@ -168,12 +168,14 @@ internal class ProjectMenuController(
 
     private fun deleteCompleted(id: Long) = change(id) { project ->
         val removed = writer.deleteCompleted(id)
-        if (removed > 0) {
-            onMessage(Res.string.chat_dispatch_completed_items_removed, listOf(removed.toString(), project.name))
+        if (removed != null) {
+            onCompletedDeleted(removed, project.name)
         } else {
             onMessage(Res.string.chat_dispatch_no_completed_items, listOf(project.name))
         }
     }
+
+    fun undoDeleteCompleted(removed: RemovedTasks) = change(removed.checklistId) { writer.restoreCompleted(removed) }
 
     private fun createFill() {
         val draft = _step.value as? ProjectMenuStep.NewFill ?: return logger.warning(TAG, "new fill: the dialog is closed")

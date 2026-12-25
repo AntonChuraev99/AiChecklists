@@ -72,12 +72,14 @@ internal class ProjectMenuWriter(
         )
     }
 
-    /** @return how many completed items were removed. */
-    suspend fun deleteCompleted(checklistId: Long): Int {
-        val (completed, open) = repository.getDefaultFillByChecklistId(checklistId).firstOrNull()?.items.orEmpty()
-            .partition { it.checked }
-        if (completed.isEmpty()) return 0
+    /** @return what was removed, for [restoreCompleted]; null when nothing was completed. */
+    suspend fun deleteCompleted(checklistId: Long): RemovedTasks? {
+        val rows = repository.getDefaultFillByChecklistId(checklistId).firstOrNull()?.items.orEmpty()
+        val (completed, open) = rows.partition { it.checked }
+        if (completed.isEmpty()) return null
+        val template = repository.getChecklistById(checklistId)?.items.orEmpty()
         repository.deleteCompletedItems(checklistId)
+        val left = repository.getChecklistById(checklistId)?.items.orEmpty().mapTo(HashSet()) { it.id }
         track(
             AnalyticsEvents.Item.COMPLETED_ITEMS_DELETED,
             mapOf(
@@ -86,7 +88,32 @@ internal class ProjectMenuWriter(
                 "remaining_count" to open.size.toString(),
             ),
         )
-        return completed.size
+        return RemovedTasks(
+            checklistId = checklistId,
+            rows = rows.withIndex().filter { it.value.checked },
+            templateRows = template.withIndex().filter { it.value.id !in left },
+        )
+    }
+
+    /**
+     * Puts the tasks back where they stood, in the template and the default fill, as the undo of one deleted
+     * task does. They come back completed, so there is no alarm to set.
+     */
+    suspend fun restoreCompleted(removed: RemovedTasks) {
+        val id = removed.checklistId
+        val fill = repository.getDefaultFillByChecklistId(id).firstOrNull() ?: error("no default fill of $id")
+        val checklist = repository.getChecklistById(id) ?: error("checklist $id not found")
+        repository.updateFill(fill.copy(items = fill.items.withPutBack(removed.rows) { it.id }))
+        repository.updateChecklistTemplate(checklist.copy(items = checklist.items.withPutBack(removed.templateRows) { it.id }))
+        track(AnalyticsEvents.Item.UNDO_DELETE, mapOf(AnalyticsParams.CHECKLIST_ID to id.toString()))
+    }
+
+    private inline fun <T> List<T>.withPutBack(rows: List<IndexedValue<T>>, id: (T) -> Any): List<T> {
+        val here = mapTo(HashSet()) { id(it) }
+        val all = toMutableList()
+        // Smallest place first, so each index means what it meant before the delete.
+        rows.forEach { (index, row) -> if (id(row) !in here) all.add(index.coerceAtMost(all.size), row) }
+        return all
     }
 
     /** A new empty fill of [checklist]; @return its id. */
@@ -118,6 +145,15 @@ internal class ProjectMenuWriter(
 
     private fun track(event: String, params: Map<String, Any>) =
         analytics.event(event, if (source == null) params else params + (AnalyticsParams.SOURCE to source))
+}
+
+/** Tasks removed together and the places they had. */
+data class RemovedTasks(
+    val checklistId: Long,
+    val rows: List<IndexedValue<ChecklistFillItem>>,
+    val templateRows: List<IndexedValue<ChecklistItem>>,
+) {
+    val count: Int get() = rows.size
 }
 
 /** What a tap on the "Folders" switch does. */
