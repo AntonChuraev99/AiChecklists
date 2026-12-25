@@ -1,7 +1,7 @@
 # Lighter screens — design spec
 
-Status: mock only, nothing is in the code. The owner has not picked the bottom plate yet (A or B).
-Task: [backlog entry](../../backlog/2026-12-25-lighter-screens.md).
+Status: the owner picked plate A and approved the mocks on 2026-12-25. Steps 1-3 are in the code of the branch, 4-6 are not.
+Progress and critic rounds: [night polish](../../active/night-polish-2026-12-26.md). Task: [backlog entry](../../backlog/2026-12-25-lighter-screens.md).
 
 Mock: page "Проще: посмотреть и выбрать" on <https://claude.ai/artifact/XosPfvfCTG5gbrXr41np38>, 17 boards "now → lighter".
 Starting point: git tag `design-working-2026-12-25` and the [design refresh](../design-refresh-2026-12-24/SPEC.md).
