@@ -178,6 +178,15 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   (projects, My day, calendar, project screen) follows in the same hands. Not taken: another word for "Fill", it waits for the owner with
   the rest of that vocabulary. New ideas for later: a date without a time, sub-tasks in the task card, the header of the Inbox that
   scrolls away with a large font.
+- 2026-12-26, compose-expert, fixes of the step 4 critic -> all fifteen points handled (`c7e2f5d8`, `a3ce0fc5`). Red test first for dictation:
+  words said for one list landed in the next one. One finding was wrong: the project screen already had its microphone, only the test
+  picture lacked it. Not seen on a device: the message about kept words, "Undo" after "Delete completed".
+- 2026-12-26, feature-expert, desk of the second day (slice 12) -> `0a9a0672`, `3a55209d`. Root cause: `deskDayBuckets` put a task without
+  a date in no day; the launcher widget shares the rule and is fixed by it. Checked after the merge: 958 home tests green;
+  `DeskWidgetNewDayTest` failed once next to other builds (it waits 15 seconds for the launcher) and is green on its own;
+  `DeskWidgetResizeTest` has NOT been run, it needs a quiet machine. Weak: with a large font at 320 dp three tasks show as one row under
+  an empty sky, next round.
+- 2026-12-26, design-expert -> mocks for the weak screens of the audit started (`docs/designs/weak-screens-2026-12-26/`).
 
 ## Machine
 
