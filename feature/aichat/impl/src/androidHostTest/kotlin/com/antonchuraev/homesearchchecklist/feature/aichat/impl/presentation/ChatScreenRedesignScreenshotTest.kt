@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_error_offline
 import aichecklists.core.designsystem.generated.resources.chat_message_copy
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,10 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Choi
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RowEmphasis
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RowKind
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.UndoHandle
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.ChatAttachmentSourceSheet
+import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.isQuestion
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.tilesShareRow
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.usesOptionRows
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -249,6 +254,59 @@ class ChatScreenRedesignScreenshotTest {
         locale = Locale("ru", "RU"),
     )
 
+    @Test fun whichList_320x640_ru_fontScale13() = shoot(
+        "ru-rRU-w320dp-h640dp", whichListStateRu, fontScale = 1.3f, locale = Locale("ru", "RU"),
+    )
+
+    /** Lists the user styled carry their mark; the tapped one runs, the others fade. */
+    @Test fun whichList_360x660_marksExecuting() = shoot(
+        "w360dp-h660dp",
+        whichListState.copy(
+            pendingChoice = whichListState.pendingChoice!!.let { pending ->
+                val options = pending.choice.options
+                pending.copy(
+                    choice = pending.choice.copy(
+                        options = listOf(options[0].copy(emoji = "\uD83D\uDED2", colorIndex = 1), options[1].copy(colorIndex = 2), options[2]),
+                    ),
+                    executingId = "c2",
+                )
+            },
+        ),
+    )
+
+    // ── A question on the page (board ChatAsk) ───────────────────────────────
+
+    @Test fun ask_360x660() = shoot("w360dp-h660dp", askState("Cabin bag", "Suitcase"))
+
+    @Test fun ask_360x660_dark() = shoot("w360dp-h660dp", askState("Cabin bag", "Suitcase"), dark = true)
+
+    @Test fun ask_320x640_ru_fontScale13() = shoot(
+        "ru-rRU-w320dp-h640dp", askState("Рюкзак", "Чемодан"), fontScale = 1.3f, locale = Locale("ru", "RU"),
+    )
+
+    @Test fun ask_360x660_longPair() =
+        shoot("w360dp-h660dp", askState("Only a cabin bag, we travel light", "A suitcase for everyone"))
+
+    private fun askState(vararg answers: String) = ChatScreenState(
+        messages = listOf(
+            ChatMessage(id = "u1", role = ChatRole.User, content = "Pack for Lisbon", timestamp = 0L),
+            ChatMessage(
+                id = "a1", role = ChatRole.Assistant, timestamp = 0L,
+                content = "Early January in Lisbon is mild and rainy. One question first: a cabin bag or a suitcase?",
+            ),
+        ),
+        pendingChoice = PendingChoice(
+            choice = ChatChoice(
+                prompt = "",
+                options = answers.mapIndexed { i, text ->
+                    ChoiceOption(id = "o$i", label = text, role = ChoiceRole.Default, action = ChoiceAction.SendMessage(text))
+                },
+                escape = ChoiceOption(id = "escape", label = "Cancel", role = ChoiceRole.Escape, action = ChoiceAction.Dismiss),
+            ),
+        ),
+        creditBalance = 77,
+    )
+
     @Test fun chat_360x660_createChecklist() = shoot("w360dp-h660dp", createChecklistState)
 
     @Test fun chat_360x800_pricingSheet() = shootScreen(
@@ -263,7 +321,12 @@ class ChatScreenRedesignScreenshotTest {
 
     // ── Start screen with real numbers (design refresh 2026-12-24 §3) ────────
 
-    private val startState = ChatScreenState(creditBalance = 80, start = ChatStartSummary(leftToday = 5, undated = 3))
+    private val nextTask = ChatStartNext(
+        "Pick up the parcel",
+        java.time.LocalDate.now().atTime(17, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    )
+
+    private val startState = ChatScreenState(creditBalance = 80, start = ChatStartSummary(leftToday = 5, undated = 3, next = nextTask))
 
     @Test fun chat_360x780_start_light() = shoot("w360dp-h780dp", startState)
 
@@ -285,6 +348,102 @@ class ChatScreenRedesignScreenshotTest {
 
     @Test fun chat_360x780_start_clear() =
         shoot("w360dp-h780dp", startState.copy(start = ChatStartSummary(leftToday = 0, undated = 0)))
+
+    // ── Composer, draft card, failed answer (WAVE2-NEW §4) ───────────────────
+
+    @Test fun composer_360x660_recording() = shoot("w360dp-h660dp", typed("").copy(isRecording = true), level = { 0.6f })
+
+    @Test fun composer_320x640_recording_ru_fontScale13_dark() = shoot(
+        "ru-rRU-w320dp-h640dp", typed("").copy(isRecording = true),
+        dark = true, fontScale = 1.3f, locale = Locale("ru", "RU"), level = { 0.6f },
+    )
+
+    @Test fun composer_360x660_attachmentAndText() = shoot(
+        "w360dp-h660dp",
+        typed("This is the list from the fridge. Leave out what I already have in Groceries and put the rest there").copy(
+            pendingAttachments = listOf(ChatAttachment("doc://recipe", "application/pdf", "Recipe.pdf", 20_480L)),
+        ),
+    )
+
+    @Test fun draftTask_360x660() = shoot("w360dp-h660dp", typed("Dentist tomorrow at 10:00", dated = true))
+
+    @Test fun draftTask_360x660_dark() = shoot("w360dp-h660dp", typed("Dentist tomorrow at 10:00", dated = true), dark = true)
+
+    @Test fun draftTask_320x640_ru_fontScale13() = shoot(
+        "ru-rRU-w320dp-h640dp", typed("Записаться к стоматологу на чистку tomorrow at 10:00", dated = true),
+        fontScale = 1.3f, locale = Locale("ru", "RU"),
+    )
+
+    @Test fun draftTask_412x900_hi() =
+        shoot("hi-rIN-w412dp-h900dp", typed("Dentist tomorrow at 10:00", dated = true), locale = Locale("hi", "IN"))
+
+    @Test fun draftTask_360x660_noCredits() = shoot(
+        "w360dp-h660dp",
+        typed("Plan my evening").copy(creditBalance = 0, outOfCredits = OutOfCreditsBannerState.Free(premiumDailyCredits = 300)),
+    )
+
+    @Test fun offline_360x660() = shoot("w360dp-h660dp", offlineState(Res.string.chat_error_offline, Locale.ENGLISH))
+
+    @Test fun offline_360x660_dark() = shoot("w360dp-h660dp", offlineState(Res.string.chat_error_offline, Locale.ENGLISH), dark = true)
+
+    @Test fun offline_320x640_ru_fontScale13() {
+        val ru = Locale("ru", "RU")
+        shoot("ru-rRU-w320dp-h640dp", offlineState(Res.string.chat_error_offline, ru), fontScale = 1.3f, locale = ru)
+    }
+
+    @Test fun plusSheet_360x780() = shootPlus("w360dp-h780dp")
+
+    @Test fun plusSheet_360x780_dark() = shootPlus("w360dp-h780dp", dark = true)
+
+    @Test fun plusSheet_320x640_ru_fontScale13() =
+        shootPlus("ru-rRU-w320dp-h640dp", fontScale = 1.3f, locale = Locale("ru", "RU"))
+
+    @Test fun plusSheet_412x900_hi() = shootPlus("hi-rIN-w412dp-h900dp", locale = Locale("hi", "IN"))
+
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    private fun shootPlus(qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH) {
+        setUp(qualifiers, locale, fontScale)
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            AppTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    ChatAttachmentSourceSheet(onSourceSelected = {}, onDismiss = {}, onLink = {}, onNewList = {})
+                }
+            }
+        }
+        composeTestRule.mainClock.advanceTimeBy(SHEET_SETTLE_MS)
+        captureScreenRoboImage()
+    }
+
+    private fun typed(text: String, dated: Boolean = false): ChatScreenState {
+        val phrase = "tomorrow at 10:00"
+        val at = java.time.LocalDate.now().plusDays(1).atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val start = text.indexOf(phrase)
+        return ChatScreenState(
+            messages = listOf(
+                ChatMessage(id = "a1", role = ChatRole.Assistant, content = "Three things are still open.", timestamp = 0L),
+            ),
+            creditBalance = 80,
+            inputText = text,
+            taskSuggestion = text.takeIf { it.isNotEmpty() }?.let {
+                chatTaskSuggestion(it, if (dated) ChatTaskDate(phrase, start, start + phrase.length, at) else null)
+            },
+        )
+    }
+
+    private fun offlineState(message: org.jetbrains.compose.resources.StringResource, locale: Locale): ChatScreenState {
+        Locale.setDefault(locale)
+        return ChatScreenState(
+            messages = listOf(
+                ChatMessage(id = "u1", role = ChatRole.User, content = "Plan my evening", timestamp = 0L),
+                ChatMessage(
+                    id = "a1", role = ChatRole.Assistant, content = runBlocking { getString(message) },
+                    timestamp = 0L, retryText = "Plan my evening",
+                ),
+            ),
+            creditBalance = 80,
+        )
+    }
 
     /** What is left of a 360×780 page above the keyboard: the line and the quick actions. */
     @Test fun chat_360x440_start_aboveKeyboard_draft() =
@@ -376,6 +535,24 @@ class ChatScreenRedesignScreenshotTest {
         assertEquals(false, usesOptionRows(ChoiceKind.PickList, emptyList()))
     }
 
+    @Test
+    fun question_isAListPickOrAnswers_neverAConfirmation() {
+        assertEquals(true, isQuestion(askState("A", "B").pendingChoice!!.choice))
+        assertEquals(true, isQuestion(whichListState.pendingChoice!!.choice))
+        listOf(pendingChoice, batchState.pendingChoice!!, createChecklistState.pendingChoice!!, postActionState.pendingChoice!!)
+            .forEach { assertEquals(it.choice.prompt, false, isQuestion(it.choice)) }
+    }
+
+    @Test
+    fun tiles_shareARowOnlyAsAShortPair() {
+        assertEquals(true, tilesShareRow(2, bothFit = true, fontScale = 1f, width = 280.dp))
+        assertEquals(true, tilesShareRow(2, bothFit = true, fontScale = 1.3f, width = 320.dp))
+        assertEquals(false, tilesShareRow(2, bothFit = true, fontScale = 1.3f, width = 280.dp))
+        assertEquals(false, tilesShareRow(2, bothFit = false, fontScale = 1f, width = 320.dp))
+        assertEquals(false, tilesShareRow(3, bothFit = true, fontScale = 1f, width = 320.dp))
+        assertEquals(false, tilesShareRow(1, bothFit = true, fontScale = 1f, width = 320.dp))
+    }
+
     // ── Harness ──────────────────────────────────────────────────────────────
 
     private fun msg(id: String, role: ChatRole) = ChatMessage(id = id, role = role, content = id, timestamp = 0L)
@@ -393,12 +570,13 @@ class ChatScreenRedesignScreenshotTest {
         dark: Boolean = false,
         fontScale: Float = 1f,
         locale: Locale = Locale.ENGLISH,
+        level: (() -> Float)? = null,
     ) {
         setUp(qualifiers, locale, fontScale)
         // Typing dots / transcribing spinner are infinite animations → pin the clock.
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
-            AppTheme(darkTheme = dark) { ChatScreen(state = state, onIntent = {}, onNavigateToPaywall = {}) }
+            AppTheme(darkTheme = dark) { ChatScreen(state = state, onIntent = {}, onNavigateToPaywall = {}, voiceLevel = level) }
         }
         composeTestRule.mainClock.advanceTimeBy(PIN_MS)
         composeTestRule.onRoot().captureRoboImage()
@@ -450,9 +628,9 @@ class ChatScreenRedesignScreenshotTest {
             AppTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                     ChatStart(
-                        summary = ChatStartSummary(leftToday = 5, undated = 3),
+                        summary = ChatStartSummary(leftToday = 5, undated = 3, next = nextTask),
                         onPrefill = { _, _ -> },
-                        actions = ChatStartActions(onPhoto = {}, onNewList = {}, onTriageInbox = {}),
+                        actions = ChatStartActions(onPhoto = {}, onNewList = {}, onTriageInbox = {}, onFile = {}, onVoice = {}),
                         canAskAi = canAskAi,
                     )
                 }

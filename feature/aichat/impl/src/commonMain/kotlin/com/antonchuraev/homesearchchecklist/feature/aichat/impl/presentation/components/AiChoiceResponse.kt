@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_choice_edit_label
@@ -123,6 +125,7 @@ import org.jetbrains.compose.resources.stringResource
  *                 many preview rows render before the overflow line.
  * @param onPage   The full-height chat (design refresh 2026-12-24 §3): a full-width white card on the
  *                 page instead of a bubble beside the avatar, with the confirm option spanning it.
+ *                 A question ([isQuestion]) has no card there: text and [ChoiceTiles].
  * @param onSelect    Called with a chip's option id when tapped.
  * @param onEditChange Called as the user types in the inline edit field.
  * @param onEditConfirm Called when the user confirms the inline edit (primary chip).
@@ -149,7 +152,15 @@ fun AiChoiceResponse(
             slideInVertically(animationSpec = tween(400)) { it / 12 },
         exit = fadeOut(animationSpec = tween(200)),
     ) {
-        if (choice.prompt.isNotBlank() && onPage) {
+        if (choice.prompt.isNotBlank() && onPage && pending.editText == null && isQuestion(choice)) {
+            QuestionOnPage(
+                pending = pending,
+                compact = compact,
+                onSelect = onSelect,
+                onMemoryToggle = onMemoryToggle,
+                modifier = modifier,
+            )
+        } else if (choice.prompt.isNotBlank() && onPage) {
             // Design refresh 2026-12-24 §3: one white card on the page, full width, no avatar — the
             // confirm button spans it. Same rows, memory switch, executing state and callbacks.
             Surface(
@@ -214,6 +225,65 @@ fun AiChoiceResponse(
                     onPlane = onPage,
                 )
             }
+        }
+    }
+}
+
+/** "Which list?" on the page: the question as a reply, what it is about, the tiles, a quiet Cancel. */
+@Composable
+private fun QuestionOnPage(
+    pending: PendingChoice,
+    compact: Boolean,
+    onSelect: (optionId: String) -> Unit,
+    onMemoryToggle: (Boolean) -> Unit,
+    modifier: Modifier,
+) {
+    val choice = pending.choice
+    // 8dp in: on the edge of the plain replies above.
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingSm)) {
+        Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            ChatMarkdownText(
+                markdown = choice.prompt,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (choice.objectRows.isNotEmpty()) {
+                ObjectRows(rows = choice.objectRows, compact = compact, modifier = Modifier.padding(top = AppDimens.SpacingXs))
+            }
+        }
+        if (pending.showMemoryToggle) {
+            MemoryRow(
+                checked = pending.rememberChoice,
+                enabled = pending.executingId == null,
+                onCheckedChange = onMemoryToggle,
+                inset = 0.dp,
+            )
+        }
+        Spacer(modifier = Modifier.height(if (pending.showMemoryToggle) AppDimens.SpacingXs else AppDimens.SpacingMd))
+        QuestionAnswers(pending = pending, onSelect = onSelect)
+    }
+}
+
+/** The tiles and the escape under them. */
+@Composable
+private fun QuestionAnswers(pending: PendingChoice, onSelect: (optionId: String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        ChoiceTiles(
+            options = pending.choice.options,
+            executingId = pending.executingId,
+            executingLabel = pending.executingLabel ?: stringResource(Res.string.chat_choice_executing_default),
+            onSelect = onSelect,
+        )
+        pending.choice.escape?.let { escape ->
+            AiChoiceChip(
+                label = escape.label,
+                role = escape.role,
+                onClick = { onSelect(escape.id) },
+                enabled = pending.executingId == null,
+                maxLines = 1,
+                // The ghost's own 12dp inset would push its words off the text edge.
+                modifier = Modifier.offset(x = (-12).dp),
+            )
         }
     }
 }
@@ -389,6 +459,12 @@ private fun ChoiceActionsArea(
                 )
             }
         }
+
+        onPlane && isQuestion(choice) -> QuestionAnswers(
+            pending = pending,
+            onSelect = onSelect,
+            modifier = Modifier.padding(top = AppDimens.SpacingXs),
+        )
 
         usesOptionRows(choice.kind, choice.options) -> Column(
             modifier = Modifier.padding(
@@ -648,6 +724,7 @@ private fun MemoryRow(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    inset: Dp = 14.dp,
 ) {
     Row(
         modifier = Modifier
@@ -659,7 +736,7 @@ private fun MemoryRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .padding(horizontal = 14.dp, vertical = AppDimens.SpacingXs),
+            .padding(horizontal = inset, vertical = AppDimens.SpacingXs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
     ) {

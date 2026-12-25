@@ -55,6 +55,19 @@ class ChatStartSummaryTest {
         assertEquals(ChatStartSummary(leftToday = 2, undated = 0), summary)
     }
 
+    /** "Next" is a moment still ahead today: not an overdue task, not tomorrow's. */
+    @Test
+    fun nextIsTheNearestTaskStillAheadToday() {
+        val rows = lists(
+            ChecklistFillItem(text = "overdue", checked = false).withReminderAt(1L),
+            ChecklistFillItem(text = "later", checked = false).withReminderAt(9_000L),
+            ChecklistFillItem(text = "soon", checked = false).withReminderAt(6_000L),
+            ChecklistFillItem(text = "tomorrow", checked = false).withReminderAt(endOfToday),
+        )
+        assertEquals(ChatStartNext("soon", 6_000L), chatStartSummary(rows, endOfToday, nowMillis = 5_000L).next)
+        assertEquals(null, chatStartSummary(rows, endOfToday, nowMillis = 9_500L).next)
+    }
+
     @Test
     fun checkedTasksCountNowhere() {
         val summary = chatStartSummary(

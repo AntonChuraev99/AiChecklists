@@ -22,6 +22,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatAgentAp
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatClassifierApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.ChatCompletionApiServiceImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.data.TranscribeAudioApiServiceImpl
+import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatTaskCapture
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatViewModel
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ChatDateFormatterImpl
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview.ToolCallPreviewRenderer
@@ -32,6 +33,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.repository.ChatH
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.AgentTranscriptDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChatHistoryDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import org.koin.core.module.dsl.viewModel
@@ -151,6 +153,8 @@ val aiChatFeatureModule = module {
             // paywallFeatureModule: RevenueCat half of `premium = revenueCat || firestore`.
             // getOrNull — a graph without the paywall module degrades to Firestore-only premium.
             storeEntitlementSource = getOrNull<StoreEntitlementSource>(),
+            // checklistFeatureModule: the Inbox and the date parser of the capture dock.
+            taskCapture = ChatTaskCapture(ensureInbox = get<EnsureInboxUseCase>()::invoke, dateParser = get()),
         )
     }
 }

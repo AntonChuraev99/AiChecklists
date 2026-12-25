@@ -60,6 +60,8 @@ sealed interface ToolCall {
         val itemText: String,
         val at: Long,
         val checklistId: Long? = null,
+        /** The exact row, when the caller knows it: a text match may hit another task. */
+        val fillItemId: String? = null,
     ) : ToolCall
 
     data class MoveAllReminders(

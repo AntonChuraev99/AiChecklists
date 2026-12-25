@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.minimumInteractiveComponentSize
 import aichecklists.core.designsystem.generated.resources.Res
@@ -52,9 +53,10 @@ fun ChatAttachmentChip(
     attachment: ChatAttachment,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    cornerRadius: Dp = 12.dp,
 ) {
     val removeLabel = stringResource(Res.string.chat_attachment_remove)
-    val chipShape = RoundedCornerShape(12.dp)
+    val chipShape = RoundedCornerShape(cornerRadius)
 
     Box(modifier = modifier.size(56.dp)) {
         Surface(

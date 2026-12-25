@@ -108,7 +108,19 @@ data class ChatScreenState(
     val outOfCredits: OutOfCreditsBannerState? = null,
     /** Numbers for the start screen, refreshed on every open; null → neutral headline. */
     val start: ChatStartSummary? = null,
+    /** What the draft would be as a task; read [visibleTaskSuggestion], not this. */
+    val taskSuggestion: ChatTaskSuggestion? = null,
 ) : State {
+    /**
+     * The draft card above the composer. Hidden whenever it is not about the text in the field right now:
+     * after a send or a prefill, with files attached, while recording or answering, under a question.
+     */
+    val visibleTaskSuggestion: ChatTaskSuggestion?
+        get() = taskSuggestion?.takeIf {
+            it.input == inputText && !isProcessing && !isRecording && !isTranscribing &&
+                pendingAttachments.isEmpty() && (pendingChoice == null || pendingChoice.isPostAction)
+        }
+
     /** True when the Send button should be active (text entered OR attachments pending). */
     val canSend: Boolean get() = inputText.isNotBlank() || pendingAttachments.isNotEmpty()
 }
@@ -194,6 +206,18 @@ data class AgentPlanItem(val text: String, val isDestructive: Boolean = false)
 // ---------------------------------------------------------------------------
 
 sealed interface ChatScreenIntent : Intent {
+    /** Stop waiting for the answer in flight. The user's message and what is already done stay. */
+    data object OnStopAnswer : ChatScreenIntent
+
+    /** "Add" on the draft card: the text goes to the Inbox, without the AI and without credits. */
+    data object OnAddDraftAsTask : ChatScreenIntent
+
+    /** The cross on the draft card's date: the words stay in the text, the task has no date. */
+    data object OnDismissDraftDate : ChatScreenIntent
+
+    /** "Save as a task" under a failed answer; the text is that message's `retryText`. */
+    data class OnSaveAsTask(val messageId: String) : ChatScreenIntent
+
     /** User typed in the input field. */
     data class OnInputChange(val text: String) : ChatScreenIntent
 

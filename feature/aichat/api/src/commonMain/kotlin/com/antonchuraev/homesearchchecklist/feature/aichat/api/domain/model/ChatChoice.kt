@@ -62,6 +62,8 @@ enum class ChoiceKind { CreateChecklist, AddItems, Reminder, Batch, PickList, Mo
  * @param seedId Id of the destination checklist this option stands for, or null when the option is
  *               not a destination or its list could not be resolved. A choice whose options carry
  *               one is drawn as list rows instead of chips.
+ * @param colorIndex The destination's colour, only if the user chose one.
+ * @param emoji  The destination's emoji, only if the user chose one.
  */
 data class ChoiceOption(
     val id: String,
@@ -70,6 +72,8 @@ data class ChoiceOption(
     val role: ChoiceRole = ChoiceRole.Default,
     val action: ChoiceAction,
     val seedId: Long? = null,
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
 )
 
 /**

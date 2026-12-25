@@ -45,7 +45,7 @@ internal fun ChatThinkingRow(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GistiCloud(width = 48.dp, mood = GistiCloudMood.Think, animated = true)
+        GistiCloud(width = 32.dp, mood = GistiCloudMood.Think, animated = true)
         Text(
             text = stringResource(Res.string.chat_typing_indicator_a11y),
             style = MaterialTheme.typography.bodyLarge,

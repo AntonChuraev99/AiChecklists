@@ -33,7 +33,7 @@ internal class VoiceToolCallRunner(private val dispatcher: ToolCallDispatcher) {
         val outcome = dispatcher.dispatch(toolCall)
         return Outcome.Dispatched(
             result = AgentToolResultSerializer.serialize(outcome),
-            action = VoiceActionMapper.toAction(outcome),
+            action = VoiceActionMapper.toAction(outcome, toolCall),
         )
     }
 }

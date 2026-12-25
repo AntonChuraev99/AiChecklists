@@ -48,6 +48,8 @@ import aichecklists.core.designsystem.generated.resources.chat_message_thumb_dow
 import aichecklists.core.designsystem.generated.resources.chat_message_thumb_up
 import aichecklists.core.designsystem.generated.resources.chat_open_checklist
 import aichecklists.core.designsystem.generated.resources.chat_retry
+import aichecklists.core.designsystem.generated.resources.chat_save_as_task
+import aichecklists.core.designsystem.generated.resources.inbox_error_retry
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -129,6 +131,7 @@ internal fun AssistantAvatarSlot(showAvatar: Boolean, modifier: Modifier = Modif
  * @param onToggleActions   Assistant only: tap on an older bubble toggles [actionsRevealed]. Null →
  *                          the bubble is not clickable.
  * @param onRetry Invoked by the "Retry" chip on a recoverable-error reply (re-sends `retryText`).
+ * @param onSaveAsTask Page only: "Save as a task" beside the retry, the way on that needs no network.
  * @param attachedActions Assistant only: the actions of a blank-prompt pending choice that belongs to
  *                  THIS reply (D1 Undo / Move, AI answer options), rendered inside the bubble under
  *                  the divider — build it with [AttachedChoiceActions]. Null → the reply's own chips only.
@@ -145,6 +148,7 @@ fun ChatMessageBubble(
     onOpenChecklist: (() -> Unit)? = null,
     onAskAiFallback: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onSaveAsTask: (() -> Unit)? = null,
     showAvatar: Boolean = false,
     isLatestAssistant: Boolean = true,
     actionsRevealed: Boolean = false,
@@ -163,6 +167,7 @@ fun ChatMessageBubble(
             onOpenChecklist = onOpenChecklist,
             onAskAiFallback = onAskAiFallback,
             onRetry = onRetry,
+            onSaveAsTask = onSaveAsTask,
             showActions = isLatestAssistant || actionsRevealed,
             onToggleActions = if (isLatestAssistant) null else onToggleActions,
             attachedActions = attachedActions,
@@ -348,6 +353,7 @@ private fun AssistantPageMessage(
     onOpenChecklist: (() -> Unit)?,
     onAskAiFallback: (() -> Unit)?,
     onRetry: (() -> Unit)?,
+    onSaveAsTask: (() -> Unit)?,
     showActions: Boolean,
     onToggleActions: (() -> Unit)?,
     attachedActions: (@Composable () -> Unit)?,
@@ -381,6 +387,7 @@ private fun AssistantPageMessage(
                 onOpenChecklist = onOpenChecklist,
                 onAskAiFallback = onAskAiFallback,
                 onRetry = retry,
+                onSaveAsTask = onSaveAsTask.takeIf { retry != null },
                 onPlane = true,
                 modifier = Modifier.padding(horizontal = AppDimens.SpacingSm),
             )
@@ -413,6 +420,7 @@ private fun ReplyChips(
     onAskAiFallback: (() -> Unit)?,
     onRetry: (() -> Unit)?,
     onPlane: Boolean,
+    onSaveAsTask: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     FlowRow(
@@ -442,10 +450,19 @@ private fun ReplyChips(
         }
         if (onRetry != null) {
             AiChoiceChip(
-                label = stringResource(Res.string.chat_retry),
-                role = ChoiceRole.Default,
+                label = stringResource(if (onSaveAsTask != null) Res.string.inbox_error_retry else Res.string.chat_retry),
+                role = if (onSaveAsTask != null) ChoiceRole.Primary else ChoiceRole.Default,
                 onClick = onRetry,
-                leadingIcon = Icons.Outlined.Refresh,
+                leadingIcon = Icons.Outlined.Refresh.takeIf { onSaveAsTask == null },
+                maxLines = 1,
+                onPlane = onPlane,
+            )
+        }
+        if (onSaveAsTask != null) {
+            AiChoiceChip(
+                label = stringResource(Res.string.chat_save_as_task),
+                role = ChoiceRole.Default,
+                onClick = onSaveAsTask,
                 maxLines = 1,
                 onPlane = onPlane,
             )
