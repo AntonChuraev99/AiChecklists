@@ -45,6 +45,8 @@ class AnalysisReadySignalImpl(
     private val defaultFillName: suspend () -> String,
     /** A failed job opened from the snackbar / notification is handed to the Analyze screen here. */
     private val handoff: AnalysisJobHandoff = AnalysisJobHandoff(),
+    /** Saves a list whose review the user waved away; false = it could not be saved. */
+    private val saveUnreviewed: suspend (AnalysisJobOutcome.ListReady) -> Boolean = { true },
 ) : AnalysisReadySignal {
 
     override val pending: StateFlow<List<ReadyAnalysis>> = combine(
@@ -62,6 +64,14 @@ class AnalysisReadySignalImpl(
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     override suspend fun onDismissed(jobId: String) {
+        val outcome = (scheduler.observe(jobId).first()?.status as? AnalysisJobStatus.Succeeded)?.outcome
+        if (outcome is AnalysisJobOutcome.ListReady) {
+            // The claim first: a notification tap may be opening the same list right now.
+            if (!scheduler.claimDelivery(jobId, DeliveryClaimant.IN_APP_HOST)) return
+            notifier.cancel(jobId)
+            // Not saved = not acknowledged: the next app start offers it again.
+            if (!saveUnreviewed(outcome)) return
+        }
         scheduler.acknowledge(jobId)
     }
 
@@ -81,6 +91,12 @@ class AnalysisReadySignalImpl(
                     track(via, OUTCOME_CHECKLIST)
                     scheduler.acknowledge(jobId)
                     ReadyDestination.ChecklistDetail(outcome.checklistId)
+                }
+                is AnalysisJobOutcome.ListReady -> {
+                    // Not acknowledged: the review screen does it once the list is saved or dropped.
+                    AnalyzeResultHolder.setReview(job, outcome)
+                    track(via, OUTCOME_REVIEW)
+                    ReadyDestination.ListReview
                 }
                 is AnalysisJobOutcome.FillReady -> {
                     val target = job.target as? AnalysisJobTarget.Fill
@@ -142,6 +158,7 @@ class AnalysisReadySignalImpl(
         const val TAG = "AnalysisJob"
         const val OUTCOME_CHECKLIST = "checklist"
         const val OUTCOME_FILL = "fill"
+        const val OUTCOME_REVIEW = "review"
         const val OUTCOME_FAILED = "failed"
     }
 }
@@ -167,6 +184,7 @@ internal fun AnalysisJob.toRetryDestination(): ReadyDestination.AnalyzeRetry {
 internal fun AnalysisJob.toReady(): ReadyAnalysis? = when (val status = status) {
     is AnalysisJobStatus.Succeeded -> when (val outcome = status.outcome) {
         is AnalysisJobOutcome.CreatedChecklist -> ReadyAnalysis.ChecklistCreated(id, outcome.checklistName)
+        is AnalysisJobOutcome.ListReady -> ReadyAnalysis.ListReady(id, outcome.suggestedName)
         is AnalysisJobOutcome.FillReady ->
             ReadyAnalysis.FillReady(id, (target as? AnalysisJobTarget.Fill)?.checklistName.orEmpty())
     }

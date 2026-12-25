@@ -12,6 +12,8 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJob
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisReadySignalImpl
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisJobStore
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisNotificationAskLatch
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadReviewPhoto
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.saveListAsIs
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobHandoff
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisNotificationAskLatch
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.remote.FirebaseAiService
@@ -106,6 +108,9 @@ val analyzeFeatureModule = module {
             scope = get<CoroutineScope>(),
             defaultFillName = { getString(Res.string.default_fill_name) },
             handoff = get(),
+            saveUnreviewed = { list ->
+                saveListAsIs(list, checklistRepository = get(), analyticsTracker = get(), logger = get())
+            },
         )
     }
 
@@ -153,7 +158,11 @@ val analyzeFeatureModule = module {
             appNavigator = get(),
             checklistRepository = get(),
             analyticsTracker = get(),
-            activationCoordinator = get()
+            activationCoordinator = get(),
+            jobScheduler = get(),
+            remoteConfigProvider = get(),
+            logger = get(),
+            loadPhoto = { jobId -> loadReviewPhoto(jobId, payloadStore = get(), downscaler = get(), logger = get()) },
         )
     }
 }

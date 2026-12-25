@@ -1,5 +1,9 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.domain.model
 
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJob
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobInput
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobOutcome
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.StoredFileKind
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 
@@ -36,6 +40,20 @@ object AnalyzeResultHolder {
         )
     }
 
+    /** A new list waiting for review, with the job it belongs to and what it was read from. */
+    fun setReview(job: AnalysisJob, outcome: AnalysisJobOutcome.ListReady) {
+        data = AnalyzeResultData(
+            items = outcome.suggestedItems.toMutableList(),
+            suggestedName = outcome.suggestedName,
+            summary = outcome.summary,
+            isFillMode = false,
+            targetChecklistId = null,
+            targetChecklistName = null,
+            hasFolders = outcome.hasFolders,
+            reviewSource = ReviewSource(job.id, job.input.reviewKind(), job.input.reviewLabel(), outcome.isNameFromAi),
+        )
+    }
+
     fun get(): AnalyzeResultData? = data
 
     fun clear() {
@@ -65,5 +83,35 @@ data class AnalyzeResultData(
      * keep flowing even though creation now goes through the Analyze path (not the chat
      * dispatcher). Always false for the normal Analyze / ACTION_PROCESS_TEXT flows.
      */
-    val fromActivation: Boolean = false
+    val fromActivation: Boolean = false,
+    /** Set when [items] are a new list the user has not saved yet; null = a fill result. */
+    val reviewSource: ReviewSource? = null,
 )
+
+/** What a reviewed list was read from. */
+enum class ReviewSourceKind { Photo, Pdf, Link, Voice, Text }
+
+/** [label] is the user's own file name or the site host; null when there is nothing worth showing. */
+data class ReviewSource(
+    val jobId: String,
+    val kind: ReviewSourceKind,
+    val label: String?,
+    /** The list name came from the source, so a project with the same name is a fair suggestion. */
+    val isNameFromAi: Boolean = true,
+)
+
+private fun AnalysisJobInput.reviewKind(): ReviewSourceKind = when (this) {
+    is AnalysisJobInput.Text -> ReviewSourceKind.Text
+    is AnalysisJobInput.Url -> ReviewSourceKind.Link
+    is AnalysisJobInput.StoredFile -> when (kind) {
+        StoredFileKind.PHOTO -> ReviewSourceKind.Photo
+        StoredFileKind.PDF -> ReviewSourceKind.Pdf
+        StoredFileKind.AUDIO -> ReviewSourceKind.Voice
+    }
+}
+
+private fun AnalysisJobInput.reviewLabel(): String? = when (this) {
+    is AnalysisJobInput.Url -> url.substringAfter("://").substringBefore('/').substringBefore('?').removePrefix("www.")
+    is AnalysisJobInput.StoredFile -> fileName.takeIf { kind == StoredFileKind.PDF }
+    is AnalysisJobInput.Text -> null
+}?.takeIf { it.isNotBlank() }

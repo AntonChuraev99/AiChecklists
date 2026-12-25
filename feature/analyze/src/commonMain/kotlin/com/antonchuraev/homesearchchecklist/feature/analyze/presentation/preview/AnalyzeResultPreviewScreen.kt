@@ -1,6 +1,5 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +45,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AddItemInputField
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
@@ -62,16 +63,25 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalUuidApi::class)
 @Composable
 fun AnalyzeResultPreviewScreen(
-    viewModel: AnalyzeResultPreviewViewModel = koinViewModel()
+    // The navigation host has no per-entry ViewModel store, so without a key of its own a second
+    // result would open the first one's ViewModel with the old items. The key survives rotation.
+    visitKey: String = rememberSaveable { Uuid.random().toString() },
+    viewModel: AnalyzeResultPreviewViewModel = koinViewModel(key = "analyze_result_$visitKey")
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.ANALYZE_RESULT) }
 
     val state by viewModel.screenState.collectAsState()
+    if (state.isReview) {
+        AnalyzeReviewScreen(state = state, onIntent = viewModel::sendIntent)
+        return
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     AppScaffold(
@@ -327,6 +337,8 @@ private fun AnalyzeResultPreviewContent(
             ) { index, item ->
                 ChecklistItemCard(
                     text = item,
+                    // What the AI ticked in the answers; the user sees it before it is saved.
+                    checked = state.fillDefaultItems.getOrNull(index)?.checked == true,
                     onRemove = { onRemoveItem(index) },
                     modifier = Modifier.animateItem()
                 )
@@ -372,7 +384,7 @@ private fun AnalyzeResultPreviewContent(
  * bug). Label + helper on the left, switch on the right.
  */
 @Composable
-private fun UseFoldersToggle(
+internal fun UseFoldersToggle(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -411,7 +423,7 @@ private fun UseFoldersToggle(
  * an "Add all" shortcut on the right.
  */
 @Composable
-private fun OverflowHeader(
+internal fun OverflowHeader(
     count: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -442,7 +454,7 @@ private fun OverflowHeader(
  * it into the included list. Distinguished from [ChecklistItemCard] by the trailing Add icon.
  */
 @Composable
-private fun OverflowItemCard(
+internal fun OverflowItemCard(
     text: String,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier
@@ -487,6 +499,7 @@ private fun OverflowItemCard(
 @Composable
 private fun ChecklistItemCard(
     text: String,
+    checked: Boolean,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -498,13 +511,7 @@ private fun ChecklistItemCard(
                 .padding(horizontal = AppDimens.SpacingMd, vertical = AppDimens.SpacingSm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Checkbox placeholder
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            )
+            AppRoundCheckbox(checked = checked)
 
             Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
 
@@ -546,7 +553,7 @@ private fun ChecklistItemCard(
  * the structure is finalized at creation; the user restructures on the detail screen.
  */
 @Composable
-private fun StructuredItemCard(
+internal fun StructuredItemCard(
     item: ChecklistItem,
     depth: Int,
     modifier: Modifier = Modifier
@@ -573,13 +580,7 @@ private fun StructuredItemCard(
                     modifier = Modifier.size(24.dp)
                 )
             } else {
-                // Checkbox placeholder (matches the flat preview card)
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
+                AppRoundCheckbox(checked = false)
             }
 
             Spacer(modifier = Modifier.width(AppDimens.SpacingMd))

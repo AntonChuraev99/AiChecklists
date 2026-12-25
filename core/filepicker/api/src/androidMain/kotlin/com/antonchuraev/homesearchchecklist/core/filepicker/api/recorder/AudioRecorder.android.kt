@@ -127,6 +127,7 @@ actual fun rememberAudioRecorderLauncher(
 
     return remember(context) {
         AudioRecorderLauncher(
+            level = { runCatching { (mediaRecorder?.maxAmplitude ?: 0) / 32767f }.getOrDefault(0f).coerceIn(0f, 1f) },
             onStart = {
                 when {
                     // Deliberate no-op, no callback: a second start() must not tear down the

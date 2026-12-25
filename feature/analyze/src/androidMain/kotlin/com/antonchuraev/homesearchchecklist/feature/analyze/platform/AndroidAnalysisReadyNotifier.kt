@@ -40,6 +40,7 @@ sealed interface AnalysisNotificationCopy {
         fun of(job: AnalysisJob): AnalysisNotificationCopy? = when (val status = job.status) {
             is AnalysisJobStatus.Succeeded -> when (val outcome = status.outcome) {
                 is AnalysisJobOutcome.CreatedChecklist -> ChecklistReady(outcome.checklistName.blankToNull())
+                is AnalysisJobOutcome.ListReady -> ChecklistReady(outcome.suggestedName.blankToNull())
                 is AnalysisJobOutcome.FillReady -> FillReady((job.target as? AnalysisJobTarget.Fill)?.checklistName.blankToNull())
             }
             is AnalysisJobStatus.Failed -> Failed(status.failure.serverMessage.blankToNull())

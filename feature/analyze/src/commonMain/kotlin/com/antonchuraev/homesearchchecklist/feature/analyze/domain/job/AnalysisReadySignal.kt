@@ -22,7 +22,8 @@ interface AnalysisReadySignal {
 
     /**
      * The snackbar for [jobId] was shown and timed out / was swiped away: acknowledge, no navigation.
-     * The checklist itself stays in the user's list; nothing is lost.
+     * The checklist itself stays in the user's list; nothing is lost. A list still waiting for review
+     * is saved as a new checklist first.
      */
     suspend fun onDismissed(jobId: String)
 
@@ -47,6 +48,9 @@ sealed interface ReadyAnalysis {
     /** New checklist was created: "Checklist "<name>" is ready · Open". */
     data class ChecklistCreated(override val jobId: String, val checklistName: String) : ReadyAnalysis
 
+    /** A new list waits to be looked through and saved: ""<name>" is ready · Review". */
+    data class ListReady(override val jobId: String, val listName: String) : ReadyAnalysis
+
     /** Fill answers are ready for review: "Answers for "<checklist>" are ready · Review". */
     data class FillReady(override val jobId: String, val checklistName: String) : ReadyAnalysis
 
@@ -64,6 +68,9 @@ sealed interface ReadyDestination {
 
     /** `AnalyzeResultHolder` is already set from the persisted result; `navigateToAnalyzeResultPreview()`. */
     data object FillPreview : ReadyDestination
+
+    /** Same screen and same holder as [FillPreview], opened on a new list that is not saved yet. */
+    data object ListReview : ReadyDestination
 
     /**
      * Failed job: open Analyze attached to it ([AnalysisJobHandoff] carries [jobId]) — the screen shows

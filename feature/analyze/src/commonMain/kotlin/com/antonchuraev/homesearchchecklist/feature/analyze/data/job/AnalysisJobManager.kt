@@ -10,6 +10,7 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJ
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobLauncher
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobLimitReached
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobLimits
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobOutcome
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobRequest
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobRequestInput
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobScheduler
@@ -57,6 +58,9 @@ class AnalysisJobManager(
 
     /** Serializes the "count running, then insert" step of [enqueue] so two taps cannot both pass the cap. */
     private val enqueueLock = Mutex()
+
+    /** [resumePending] also runs when the Activity is recreated; claims are released once per process. */
+    private var claimsReleased = false
 
     override val jobs: StateFlow<List<AnalysisJob>> = store.jobs
         .map { all -> all.sortedByDescending { it.createdAtMs } }
@@ -155,7 +159,15 @@ class AnalysisJobManager(
 
     override suspend fun resumePending() {
         // Read the store, not [jobs]: at app start the eager StateFlow may not have its first value yet.
-        val pending = currentSnapshot().filter { !it.status.isTerminal }
+        val snapshot = currentSnapshot()
+        if (!claimsReleased) {
+            claimsReleased = true
+            snapshot.filter { it.isUnsavedList() && it.deliveredBy != null }.forEach { job ->
+                // The review was open when the process died: offer the paid list again.
+                store.update(job.id) { if (it.isUnsavedList()) it.copy(deliveredBy = null) else null }
+            }
+        }
+        val pending = snapshot.filter { !it.status.isTerminal }
         pending.forEach { job ->
             val input = job.input
             if (input is AnalysisJobInput.StoredFile && payloadStore.read(job.id) == null) {
@@ -187,6 +199,9 @@ class AnalysisJobManager(
         }
         if (pending.isNotEmpty()) logger.info(TAG, "resumePending: ${pending.size} job(s)")
     }
+
+    private fun AnalysisJob.isUnsavedList(): Boolean =
+        !acknowledged && (status as? AnalysisJobStatus.Succeeded)?.outcome is AnalysisJobOutcome.ListReady
 
     private suspend fun currentSnapshot(): List<AnalysisJob> =
         store.jobs.firstOrNull() ?: emptyList()

@@ -11,7 +11,9 @@ class AudioRecorderLauncher(
     private val onCancel: () -> Unit,
     val isRecording: () -> Boolean,
     /** null where the platform has no app-settings screen to open (web: site settings live in the browser). */
-    private val openSettings: (() -> Unit)? = null
+    private val openSettings: (() -> Unit)? = null,
+    /** Loudness since the last call, 0..1; null where the platform recorder does not report it. */
+    val level: (() -> Float)? = null,
 ) {
     fun start() = onStart()
     fun stop() = onStop()

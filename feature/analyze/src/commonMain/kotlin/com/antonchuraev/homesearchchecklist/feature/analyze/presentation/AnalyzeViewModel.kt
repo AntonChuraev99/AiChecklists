@@ -481,7 +481,10 @@ class AnalyzeViewModel(
                 isFillMode = state.isFillMode,
             )
         } else {
-            AnalysisJobTarget.NewChecklist(fromActivationHero = autoAnalyze)
+            AnalysisJobTarget.NewChecklist(
+                fromActivationHero = autoAnalyze,
+                review = opensReview(state.selectedInputType, autoAnalyze),
+            )
         }
 
         enqueueInFlight = true
@@ -634,6 +637,17 @@ class AnalyzeViewModel(
                 AnalyzeResultHolder.clear()
                 appNavigator.navigateToChecklistDetail(outcome.checklistId, clearBackStack = true)
                 scheduler.acknowledge(job.id)
+            }
+            is AnalysisJobOutcome.ListReady -> {
+                _screenState.update { it.withPhase(AnalyzeJobPhase.Editing) }
+                AnalyzeResultHolder.setReview(job, outcome)
+                analyticsTracker.event(
+                    AnalyzeEventParams.EVENT_RESULT_OPENED,
+                    AnalyzeEventParams.resultOpened(DeliveryClaimant.SCREEN.wire, "review"),
+                )
+                // Not acknowledged: the review screen does it once the list is saved or dropped.
+                detachFromJob()
+                appNavigator.navigateToAnalyzeResultPreview()
             }
             is AnalysisJobOutcome.FillReady -> {
                 val state = _screenState.value
@@ -850,6 +864,15 @@ class AnalyzeViewModel(
  * A source of its own so the funnel can tell it from the chat's `chat_insufficient_credits`.
  */
 internal const val PAYWALL_SOURCE_INSUFFICIENT_CREDITS = "analyze_insufficient_credits"
+
+/**
+ * Which new lists are looked through before they are saved: the ones read from a source the user did
+ * not type (photo, PDF, link, voice). Typed text and the first-run hero keep opening the finished list.
+ */
+internal fun opensReview(type: InputDataType?, autoAnalyze: Boolean): Boolean = !autoAnalyze && when (type) {
+    InputDataType.PHOTO, InputDataType.PDF, InputDataType.WEB_LINK, InputDataType.VOICE -> true
+    InputDataType.TEXT_FILE, InputDataType.RAW_TEXT, null -> false
+}
 
 /** [AnalyzeScreenState.isAnalyzing] is derived from the phase — never latched on its own. */
 internal fun AnalyzeScreenState.withPhase(phase: AnalyzeJobPhase): AnalyzeScreenState = copy(
