@@ -4,6 +4,8 @@
 **Status:** deferred
 **Why deferred:** Hindi localization shipped as high-quality LLM translation (structural parity 50/50, verified in-browser). Machine translation is acceptable for Google indexing in 2026, but a native pass sharpens the highest-value SEO fields before heavy organic promotion.
 
+**Update 2026-12-25:** the hi template pages not listed in `landing-src/checklists/hi-indexable.json` are now served `noindex, follow` and left out of the sitemap and hreflang until this review is done — unreviewed machine translation at scale can weigh on site quality. After reviewing a page, add its `category/slug` to that file and regenerate.
+
 ## Scope
 Native Hindi speaker reviews, per page:
 - `metaTitle` / `metaDescription` (search-snippet copy — biggest CTR lever)
