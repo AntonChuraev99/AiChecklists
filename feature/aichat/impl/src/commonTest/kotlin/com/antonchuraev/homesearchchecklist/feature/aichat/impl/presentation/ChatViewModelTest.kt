@@ -5408,14 +5408,13 @@ class ChatViewModelTest {
         assertNull(dispatched.checklistHint, "and must not invent a hint either")
     }
 
-    // ══ 66c. CONTROL-arm guard: the agent path is unbiased by an OPEN checklist ════
+    // ══ 66c. The agent path over an OPEN checklist ═════════════════════════════════
     //
-    // The control arm's normal chat entry point is the dock on ChecklistDetailScreen. Before the
-    // screen-aware work the agent path dispatched mapped calls RAW. Both tests below pin that
-    // baseline: it must not move while the nav_v2_arm A/B is live.
+    // A call that names no list works with the open one. The exception is the bulk clear: it
+    // deletes, so it still asks which list.
 
     @Test
-    fun agentPath_openChecklist_leavesTheListlessAddUnbiased() = runTest {
+    fun agentPath_openChecklist_sendsTheListlessAddToTheOpenList() = runTest {
         val repo = addMilkAgentRepo()
         val dispatcher = FakeToolCallDispatcher()
         val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = inboxCheckistRepo())
@@ -5433,15 +5432,11 @@ class ChatViewModelTest {
         testScheduler.advanceUntilIdle()
 
         val dispatched = assertIs<ToolCall.AddItem>(dispatcher.lastDispatched)
-        assertNull(
-            dispatched.checklistId,
-            "the agent path never carried the open checklist's id — the list still reaches the " +
-                "model as a NAME in the prompt, exactly as in the frozen baseline arm",
-        )
+        assertEquals(42L, dispatched.checklistId, "an item with no list named belongs to the open checklist")
         assertEquals(
             "Groceries",
             repo.agentStepContextNames.first(),
-            "…and the name half of the context is what does keep working",
+            "the model still reads the open list by name",
         )
     }
 
