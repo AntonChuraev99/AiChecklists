@@ -53,6 +53,7 @@ import cors  # local module: CORS origin whitelist (unit-testable without fireba
 from generated_items import MAX_FOLDER_DEPTH, has_leaf_item, sanitize_generated_items  # nested AI-item sanitizer (unit-testable)
 from credits_logic import reservation_decision  # local module: reserve-credits branch (unit-testable)
 from chat_agent_logic import scan_current_turn  # local module: chat_agent turn boundary (unit-testable)
+import chat_intent_logic  # local module: user clock in chat prompts, app-executable intents (unit-testable)
 import voice_logic  # local module: voice-call minutes / session / rate-limit decisions (unit-testable)
 import push_promotions  # local module: promo-push audience filter / copy A/B / payload (unit-testable)
 import telegram_link  # local module: Telegram account link tokens / 1:1 link transaction (unit-testable)
@@ -310,6 +311,25 @@ try:
     from prompts_private import DESK_WIDGET_SYSTEM_PROMPT
 except ImportError:
     from prompts_private_example import DESK_WIDGET_SYSTEM_PROMPT
+# Also on their own, for the same reason.
+try:
+    from prompts_private import (
+        CHAT_CLOCK_NOTE,
+        CHAT_NO_DATES_NOTE,
+        CHAT_RU_NOTE,
+        CHAT_LATER_ROUND_NOTE,
+        CHAT_SAME_SCRIPT_NOTE,
+        CHAT_REPLY_SCRIPT_NOTE,
+    )
+except ImportError:
+    from prompts_private_example import (
+        CHAT_CLOCK_NOTE,
+        CHAT_NO_DATES_NOTE,
+        CHAT_RU_NOTE,
+        CHAT_LATER_ROUND_NOTE,
+        CHAT_SAME_SCRIPT_NOTE,
+        CHAT_REPLY_SCRIPT_NOTE,
+    )
 
 # Tri-state result for RevenueCat verification
 VERIFIED = "verified"
@@ -2951,7 +2971,8 @@ def classify_chat_intent(request: Request):
     if new_credits is None:
         return credit_error_response(reserve_action)
 
-    prompt = CLASSIFY_CHAT_INTENT_PROMPT.format(
+    now_local = chat_intent_logic.user_now(datetime.now(timezone.utc), tz_offset_minutes)
+    prompt = chat_intent_logic.local_time_block(CHAT_CLOCK_NOTE, now_local) + "\n\n" + CLASSIFY_CHAT_INTENT_PROMPT.format(
         locale=locale,
         tz_offset=tz_offset_minutes,
         now_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -2976,6 +2997,9 @@ def classify_chat_intent(request: Request):
         entities = result.get("entities") or {}
         if not isinstance(entities, dict):
             entities = {}
+        if entities.get("checklistHint"):
+            entities["checklistHint"] = chat_intent_logic.bare_list_name(entities["checklistHint"])
+        intent = chat_intent_logic.servable_intent(intent, entities, text, now_local)
 
         try:
             confidence = float(result.get("confidence", 0.0))
@@ -3313,10 +3337,11 @@ def _normalise_response_language(raw):
     return tag.split("-")[0].split("_")[0] or None
 
 
-def _language_directive(response_language):
+def _language_directive(response_language, last_user_text=None):
     """Final, authoritative language block appended to a chat prompt.
 
-    `response_language` is a normalised primary subtag, or None for Auto.
+    `response_language` is a normalised primary subtag, or None for Auto. `last_user_text` is
+    used in Auto only.
     """
     if response_language:
         name = _RESPONSE_LANGUAGE_NAMES.get(response_language)
@@ -3328,12 +3353,15 @@ def _language_directive(response_language):
             "user writes in. Only user-provided proper nouns and quoted text may stay "
             "in their original language."
         )
+    script = chat_intent_logic.script_of(last_user_text)
+    script_note = CHAT_REPLY_SCRIPT_NOTE.format(script=script) if script else ""
     return (
         "\n\n---\n"
         "LANGUAGE (highest priority — overrides any language note above): "
         "Write your ENTIRE response in the SAME language as the user's most recent "
-        "message. Detect the language from the message text itself, not from any locale "
+        "message" + CHAT_SAME_SCRIPT_NOTE + ". Detect the language from the message text itself, not from any locale "
         "code. If the message is too short to tell, keep the prior conversation's language."
+        + script_note
     )
 
 
@@ -3812,6 +3840,8 @@ def _build_chat_agent_system_instruction(
     context_block: str,
     response_language,
     voice: bool,
+    last_user_text: str | None = None,
+    dates_visible: bool = False,
 ) -> str:
     """The chat_agent system instruction — ONE builder for chat_agent turns and the Live block
     of voice_session start, so the two engines of a voice call speak from the same prompt."""
@@ -3825,7 +3855,13 @@ def _build_chat_agent_system_instruction(
         context_block=context_block,
         features=features_block,
     )
-    system_instruction += _language_directive(response_language)
+    now_local = chat_intent_logic.user_now(datetime.now(timezone.utc), tz_offset_minutes)
+    system_instruction += "\n\n" + chat_intent_logic.local_time_block(CHAT_CLOCK_NOTE, now_local)
+    if not dates_visible:
+        system_instruction += CHAT_NO_DATES_NOTE
+    if locale == "ru":
+        system_instruction += CHAT_RU_NOTE
+    system_instruction += _language_directive(response_language, last_user_text)
     if voice:
         system_instruction += _voice_directive()
     return system_instruction
@@ -3835,7 +3871,7 @@ SCREEN_SNAPSHOT_MAX_ITEMS = 20          # hard clamp; the client sends 15
 SCREEN_SNAPSHOT_MAX_TEXT = 120
 
 
-def _build_screen_context_block(screen: dict) -> str:
+def _build_screen_context_block(screen: dict, tz_offset_minutes: int = 0) -> str:
     """Turn the client's `context_screen` into the ONE prompt paragraph that describes the UI.
 
     Kept INSIDE the existing {context_block} placeholder so the proprietary template
@@ -3853,6 +3889,8 @@ def _build_screen_context_block(screen: dict) -> str:
     if not isinstance(raw_items, list):
         raw_items = []
 
+    # The client sends due times in UTC.
+    now_local = chat_intent_logic.user_now(datetime.now(timezone.utc), tz_offset_minutes)
     lines = []
     for it in raw_items[:SCREEN_SNAPSHOT_MAX_ITEMS]:
         if not isinstance(it, dict):
@@ -3866,7 +3904,7 @@ def _build_screen_context_block(screen: dict) -> str:
         if it.get("list"):
             marks.append('in "%s"' % str(it["list"])[:SCREEN_SNAPSHOT_MAX_TEXT])
         if it.get("due"):
-            marks.append("due %s" % str(it["due"])[:40])
+            marks.append("due %s" % chat_intent_logic.format_due(it["due"], now_local))
         if it.get("has_reminder"):
             marks.append("has reminder")
         if it.get("has_attachment"):
@@ -4100,7 +4138,7 @@ def _extract_final_text(response, parts) -> str:
     """Join text parts into the final assistant message."""
     text_parts = [p.text for p in (parts or []) if getattr(p, "text", None)]
     if text_parts:
-        return "\n".join(text_parts).strip()
+        return "".join(text_parts).strip()  # one text cut into parts, not paragraphs
     # No function calls were present, so response.text is safe to read.
     return (getattr(response, "text", None) or "").strip()
 
@@ -4371,7 +4409,10 @@ def chat_agent(request: Request):
             f'{context_name}") first — do NOT use find_items for these whole-list questions.'
         )
     elif screen:
-        context_block = _build_screen_context_block(screen)
+        context_block = _build_screen_context_block(screen, tz_offset_minutes)
+    elif not is_first_round:
+        # The client sends the screen with the first round only.
+        context_block = CHAT_LATER_ROUND_NOTE
     else:
         context_block = "The user is on the home screen — no specific checklist is open."
 
@@ -4383,6 +4424,11 @@ def chat_agent(request: Request):
         context_block=context_block,
         response_language=response_language,
         voice=bool(voice_session_id),
+        # Unknown on later rounds: they do not repeat the screen.
+        dates_visible=not is_first_round or bool(screen and screen.get("kind") == "agenda"),
+        last_user_text=next(
+            (e.get("text") for e in reversed(transcript) if (e.get("role") or "").strip().lower() == "user"), None
+        ),
     )
 
     # Capability gate: only clients that advertise `supports_options` can render type:"options",
@@ -4409,6 +4455,9 @@ def chat_agent(request: Request):
             # We do MANUAL function calling (the client executes tools); disable the
             # SDK's automatic loop so it never tries to invoke anything itself.
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+            # A single "high demand" 503 must not reach the user as an error. Same budget as
+            # Analyze: at most 50 s, inside the 60 s of the function and of the client.
+            http_options=ANALYZE_GEMINI_HTTP_OPTIONS,
         )
 
         def _run_gemini():

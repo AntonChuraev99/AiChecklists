@@ -20,3 +20,15 @@ CHAT_COMPLETION_PROMPT_TEMPLATE = """<redacted proprietary prompt — provide pr
 CHAT_AGENT_SYSTEM_TEMPLATE = """<redacted proprietary prompt — provide prompts_private.py>"""
 
 DESK_WIDGET_SYSTEM_PROMPT = """<redacted proprietary prompt — provide prompts_private.py>"""
+
+CHAT_CLOCK_NOTE = """<redacted: clock {today} {time} {utc_offset} {tomorrow} {week}>"""
+
+CHAT_NO_DATES_NOTE = """<redacted: no dates note>"""
+
+CHAT_RU_NOTE = """<redacted: ru note>"""
+
+CHAT_LATER_ROUND_NOTE = """<redacted: later round note>"""
+
+CHAT_SAME_SCRIPT_NOTE = """<redacted: same script note>"""
+
+CHAT_REPLY_SCRIPT_NOTE = """<redacted: reply script {script}>"""
