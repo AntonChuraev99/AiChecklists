@@ -41,11 +41,24 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetDeps
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.locale.ChatLocaleProvider
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AiChatRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationViewModel
 
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
     viewModelOf(::MainScreenViewModel)
     viewModelOf(::TodayViewModel)
+    // The capture dock's microphone: the chat's transcription with the chat's locale.
+    viewModel {
+        val chatRepository = get<AiChatRepository>()
+        val locale = get<ChatLocaleProvider>()
+        CaptureDictationViewModel(
+            transcriber = { path, mimeType -> chatRepository.transcribeAudio(path, mimeType, locale.current()) },
+            analytics = get(),
+            logger = get(),
+        )
+    }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every
     // dependency (repository, use case, reminder scheduler, display prefs, navigator, analytics,
     // logger) from the aggregated appModule. Registered unconditionally: the entry is always present

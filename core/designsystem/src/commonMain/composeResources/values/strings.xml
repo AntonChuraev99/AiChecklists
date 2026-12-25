@@ -2932,4 +2932,11 @@
     <string name="empty_have_link_row">The list is already in a photo or a file</string>
     <string name="home_hint_cloud">The cloud below opens the chat. Hold it to speak.</string>
     <string name="home_hint_cloud_action">Open chat</string>
+    <string name="task_sheet_other_date">Other date</string>
+    <string name="project_sheet_look_hint">Name, colour, emoji</string>
+    <string name="project_sheet_name_hint">Name and tasks</string>
+    <string name="project_sheet_view">List view</string>
+    <string name="project_sheet_fill">Fill</string>
+    <string name="project_sheet_section_project">This project only</string>
+    <string name="project_sheet_section_inbox">All lists in Inbox</string>
 </resources>

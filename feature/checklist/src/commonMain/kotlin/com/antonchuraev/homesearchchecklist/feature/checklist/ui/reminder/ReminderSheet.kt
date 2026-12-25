@@ -1,9 +1,9 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder
 
-import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.due_preset_tonight
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,11 +26,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WbSunny
@@ -46,12 +47,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,20 +65,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
-import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
-import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
-import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -85,6 +86,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 /**
  * Shared reminder bottom sheet used on both ChecklistDetail and Onboarding screens.
@@ -117,12 +119,14 @@ fun ReminderSheet(
  * @param initialDeliveryExpanded the "Where all reminders go" card's expanded state on the first
  *   frame. Production always starts collapsed (spec §3.4: collapsed on every sheet open); screenshot
  *   fixtures pass `true` to frame the radio group.
+ * @param nowMillis when the sheet opened: "Tonight" is offered only before the evening. Drawings pin it.
  */
 @Composable
 fun ReminderSheetContent(
     state: ReminderSheetState,
     callbacks: ReminderSheetCallbacks,
     initialDeliveryExpanded: Boolean = false,
+    nowMillis: Long = remember { currentTimeMillis() },
 ) {
     // UI-local, hoisted to the sheet body so switching tabs keeps it; the sheet's content leaves the
     // composition when it closes, so every open starts from [initialDeliveryExpanded] (collapsed).
@@ -179,6 +183,7 @@ fun ReminderSheetContent(
             when (state.activeTab) {
                 ReminderTab.ONCE -> OnceTabContent(
                     currentReminder = state.currentReminder,
+                    nowMillis = nowMillis,
                     onPresetSelected = callbacks.onPresetSelected,
                     onCustomDateRequested = callbacks.onCustomDateRequested,
                     onRemoveReminder = callbacks.onRemoveReminder,
@@ -279,6 +284,7 @@ private fun LockedReminderContent(
 @Composable
 private fun OnceTabContent(
     currentReminder: Long?,
+    nowMillis: Long,
     onPresetSelected: (Long) -> Unit,
     onCustomDateRequested: () -> Unit,
     onRemoveReminder: () -> Unit,
@@ -308,6 +314,15 @@ private fun OnceTabContent(
                 onPresetSelected(currentTimeMillis() + 3_600_000L)
             }
         )
+        // Gone once the evening has begun.
+        val tonight = remember(nowMillis) { dayAt(daysAhead = 0, hour = 18, minute = 0, nowMillis).takeIf { it > nowMillis } }
+        if (tonight != null) {
+            ReminderPresetRow(
+                icon = Icons.Outlined.NightsStay,
+                text = stringResource(Res.string.due_preset_tonight),
+                onClick = { onPresetSelected(tonight) },
+            )
+        }
         ReminderPresetRow(
             icon = Icons.Outlined.WbSunny,
             text = stringResource(Res.string.reminder_tomorrow_morning),
@@ -769,17 +784,14 @@ private fun RepeatTypeOption(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
+            .heightIn(min = AppDimens.MinTouchTarget)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = AppDimens.SpacingSm, horizontal = AppDimens.SpacingXs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
     ) {
-        Icon(
-            imageVector = if (selected) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
-            contentDescription = null,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-            modifier = Modifier.size(24.dp)
-        )
+        // An empty ring until it is chosen: a tick in an unchosen row reads as "all of them are on".
+        AppRoundCheckbox(checked = selected)
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
@@ -1067,11 +1079,13 @@ fun formatReminderDateTime(dateTime: LocalDateTime): String {
     return "$month $day, $hour:$minute"
 }
 
-internal fun tomorrowAt(hour: Int, minute: Int): Long {
+internal fun tomorrowAt(hour: Int, minute: Int): Long = dayAt(daysAhead = 1, hour, minute)
+
+internal fun dayAt(daysAhead: Int, hour: Int, minute: Int, nowMillis: Long = currentTimeMillis()): Long {
     val tz = TimeZone.currentSystemDefault()
-    val now = Instant.fromEpochMilliseconds(currentTimeMillis())
-    val tomorrowDate = now.plus(1, DateTimeUnit.DAY, tz).toLocalDateTime(tz).date
-    val targetDateTime = LocalDateTime(tomorrowDate, LocalTime(hour, minute))
+    val now = Instant.fromEpochMilliseconds(nowMillis)
+    val date = now.plus(daysAhead, DateTimeUnit.DAY, tz).toLocalDateTime(tz).date
+    val targetDateTime = LocalDateTime(date, LocalTime(hour, minute))
     return targetDateTime.toInstant(tz).toEpochMilliseconds()
 }
 

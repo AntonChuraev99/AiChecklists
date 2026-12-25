@@ -1,5 +1,26 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.calendar_empty_description
+import aichecklists.core.designsystem.generated.resources.calendar_empty_title
+import aichecklists.core.designsystem.generated.resources.calendar_error_retry
+import aichecklists.core.designsystem.generated.resources.calendar_error_title
+import aichecklists.core.designsystem.generated.resources.calendar_nav_label
+import aichecklists.core.designsystem.generated.resources.calendar_next_week
+import aichecklists.core.designsystem.generated.resources.calendar_pick_date
+import aichecklists.core.designsystem.generated.resources.calendar_prev_week
+import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
+import aichecklists.core.designsystem.generated.resources.calendar_title
+import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
+import aichecklists.core.designsystem.generated.resources.my_day_tab
+import aichecklists.core.designsystem.generated.resources.today_open_menu
+import aichecklists.core.designsystem.generated.resources.today_quick_add_placeholder
+import aichecklists.core.designsystem.generated.resources.today_section_today
+import aichecklists.core.designsystem.generated.resources.today_title
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -7,7 +28,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +56,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
@@ -46,10 +70,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +79,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,95 +95,66 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.calendar_nav_label
-import aichecklists.core.designsystem.generated.resources.capture_dock_ai_entry_title
-import aichecklists.core.designsystem.generated.resources.today_title
-import aichecklists.core.designsystem.generated.resources.calendar_empty_description
-import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
-import aichecklists.core.designsystem.generated.resources.calendar_empty_title
-import aichecklists.core.designsystem.generated.resources.calendar_error_retry
-import aichecklists.core.designsystem.generated.resources.calendar_error_title
-import aichecklists.core.designsystem.generated.resources.calendar_next_week
-import aichecklists.core.designsystem.generated.resources.calendar_prev_week
-import aichecklists.core.designsystem.generated.resources.calendar_title
-import aichecklists.core.designsystem.generated.resources.today_open_menu
-import aichecklists.core.designsystem.generated.resources.today_quick_add_placeholder
-import androidx.compose.material3.TopAppBarDefaults
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.chrome.PlateAddActionEffect
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
-import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ImportantStarToggle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
-import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLargeHeader
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
+import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
+import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
 import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
-import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSection
-import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSectionStyle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CollapsibleSourceRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueSheetHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DueRailSection
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AddTaskRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayBody
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.hostsAddTaskAction
-import kotlinx.coroutines.launch
-import aichecklists.core.designsystem.generated.resources.calendar_pick_date
-import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
-import aichecklists.core.designsystem.generated.resources.today_section_today
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.runtime.rememberUpdatedState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLargeHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSourcesRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskDateRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.weekdayAbbrRes
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayBody
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.hostsAddTaskAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.toMyDayTask
-import kotlinx.datetime.isoDayNumber
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
+import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
-import aichecklists.core.designsystem.generated.resources.my_day_tab
-import androidx.compose.foundation.layout.PaddingValues
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
+import kotlin.time.Instant
 
 /** The page under the capture dock (tab row + pager) — the region a dock must never resize. */
 internal const val CalendarContentTag = "calendar_content"
@@ -302,6 +295,8 @@ fun CalendarScreen(
     /** Hands the dock's text to the chat; null hides "Ask Gisti". */
     onAskGisti: (() -> Unit)? = null,
     evening: EveningState = EveningState(),
+    /** Dictation into the dock's empty field; null = no microphone. */
+    captureVoice: CaptureVoice? = null,
 ) {
     val v2 = myDay != null
     // The chosen day of the week view; null follows today, so midnight moves it by itself.
@@ -441,70 +436,19 @@ fun CalendarScreen(
                     // Same as the Inbox tab (owner decision O3): keyboard down while the planner
                     // is open, back on Done.
                     inputSuspended = due.plannerExpanded || projectPickerOpen,
-                    // The due rail, the same one the Inbox tab mounts. This tab draws the day's
-                    // reminders, so its draft still arrives with a preset already applied
-                    // ("Tonight", or "In 1 hour" once the evening has started) — the rail shows
-                    // it in the leading chip and drops it from the offers, so the answer appears
-                    // exactly once.
-                    //
-                    // Pick time and Repeat are no longer switched OFF: they live in the rail's
-                    // planner panel now, and THIS screen mounts the sheets behind them
-                    // ([DraftDueSheetHost], below the scaffold). The flags existed only because
-                    // no host outside the detail screen had them.
-                    // Inside the composer card (redesign B pass 2), exactly as the Inbox tab.
-                    attributes = {
-                        DueRailSection(
+                    voice = captureVoice,
+                    chips = {
+                        CaptureChips(
                             draft = draft,
                             due = due,
-                            onIntent = onDueIntent,
-                            horizontalPadding = AppDimens.SpacingSm,
+                            onDue = onDueIntent,
+                            onImportant = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
+                            target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
+                                ?: captureTargets.firstOrNull { it.isInbox },
+                            onTarget = { projectPickerOpen = true },
+                            onAskGisti = onAskGisti,
+                            onSource = onAiSourceTapped,
                         )
-                    },
-                    // The same toggle the Inbox dock mounts, in the same seat — the two capture
-                    // tabs are one surface and an Important that lives in two places would be
-                    // exactly the drift this shared dock exists to prevent.
-                    trailingToggle = {
-                        ImportantStarToggle(
-                            selected = draft.important,
-                            onClick = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
-                        )
-                    },
-                    // Same four doors as the Inbox tab, from the same shared component — the
-                    // two tabs must not drift into two different answers to "what can I hand
-                    // the AI". Only the reported source differs.
-                    //
-                    // With the heading, and the SAME heading the Inbox dock uses: four bare pills
-                    // under a task field read as "attach one of these to this task" rather than as
-                    // "or build me a checklist out of this" (owner report, 2026-08-17).
-                    belowInput = {
-                        // Folded away while the planner is open and folded BACK when it closes —
-                        // see [CollapsibleSourceRow]. The two docks must behave identically here:
-                        // a row that stays put on one tab and vanishes on the other is the drift
-                        // this shared component exists to prevent.
-                        if (v2) {
-                            CollapsibleSourceRow(collapsed = due.plannerExpanded || draft.text.isNotBlank()) {
-                                CaptureSourcesRow(onSelect = onAiSourceTapped)
-                            }
-                        } else CollapsibleSourceRow(collapsed = due.plannerExpanded) {
-                            SourceRowSection(
-                                title = stringResource(Res.string.capture_dock_ai_entry_title),
-                                style = SourceRowSectionStyle.Dock,
-                                onSelect = onAiSourceTapped,
-                            )
-                        }
-                    },
-                    actionRow = if (!v2) null else {
-                        {
-                            val target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
-                                ?: captureTargets.firstOrNull { it.isInbox }
-                            CaptureActionRow(
-                                canAdd = draft.text.isNotBlank(),
-                                onAdd = onQuickAddSubmit,
-                                onAskGisti = onAskGisti,
-                            ) {
-                                if (target != null) CaptureProjectChip(target, onClick = { projectPickerOpen = true })
-                            }
-                        }
                     },
                 )
             }

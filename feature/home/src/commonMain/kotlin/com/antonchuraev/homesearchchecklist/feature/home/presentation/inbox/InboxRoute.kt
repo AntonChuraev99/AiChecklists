@@ -10,20 +10,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.LocalHomePageShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.homePageStateOwner
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 
 /**
  * What the capture dock hands to the chat.
@@ -201,6 +203,19 @@ fun InboxRoute(
     //  DailyReviewScreen and its route exist. Left UNPASSED rather than wired to a no-op on purpose:
     //  InboxScreen does not compose the plan-your-day nudge at all while the callback is null, so
     //  today the affordance is simply absent instead of being a button that swallows its own tap.
+    val dockOpen = createDockOpen && LocalHomePageShown.current
+    val content = state as? InboxScreenState.Content
+    // Composed with the dock: closing it cancels a recording.
+    val voice = if (dockOpen && content != null) {
+        rememberCaptureDictation(
+            surface = CaptureDictationSurface.INBOX,
+            draft = content.draft.text,
+            onText = { viewModel.sendIntent(InboxIntent.OnQuickAddTextChanged(it)) },
+            snackbars = snackbarHostState,
+        )
+    } else {
+        null
+    }
     InboxScreen(
         state = state,
         contentBottomPadding = contentBottomPadding,
@@ -208,7 +223,7 @@ fun InboxRoute(
         snackbarHostState = snackbarHostState,
         swallowRootBack = swallowRootBack,
         // The dock takes focus and the keyboard; a hidden list must not raise it.
-        createDockOpen = createDockOpen && LocalHomePageShown.current,
+        createDockOpen = dockOpen,
         onCreateDockDismiss = onCreateDockDismiss,
         homeSignal = homeSignal,
         anchorChecklistId = anchorChecklistId,
@@ -216,5 +231,6 @@ fun InboxRoute(
         sharedHeader = sharedHeader,
         projectStart = projectStart,
         onAddWidget = onAddWidget,
+        captureVoice = voice,
     )
 }

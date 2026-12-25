@@ -89,6 +89,8 @@ sealed interface AppNavRoute : NavKey {
         // Each drill-down pushes a new ChecklistDetail entry with this set, so Nav3 back/Up
         // walks the folder hierarchy via the back stack (no custom breadcrumb needed).
         val currentFolderId: String? = null,
+        // Open the reminder sheet of the whole checklist on arrival.
+        val openReminder: Boolean = false,
     ) : AppNavRoute
 
     @Serializable

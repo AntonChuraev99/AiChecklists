@@ -1,7 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +39,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
  */
 @Composable
 internal fun TaskSheetRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     label: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -47,7 +48,6 @@ internal fun TaskSheetRow(
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
     valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    mark: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -59,34 +59,35 @@ internal fun TaskSheetRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
-        Text(
-            text = label,
-            style = taskSheetText(),
-            color = labelColor,
-            modifier = Modifier.weight(1f).padding(start = 14.dp, top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm),
-        )
-        if (value != null) {
-            Row(
+        if (icon != null) Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+        // Side by side, two large words would break each other in the middle.
+        val stacked = value != null && LocalDensity.current.fontScale >= LargeFontScale
+        Column(
+            modifier = Modifier.weight(1f).padding(
+                start = if (icon == null) 0.dp else 14.dp,
+                top = AppDimens.SpacingSm,
+                bottom = AppDimens.SpacingSm,
+            ),
+        ) {
+            Text(text = label, style = taskSheetText(), color = labelColor)
+            if (stacked) Text(text = value.orEmpty(), style = taskSheetText(), color = valueColor)
+        }
+        if (value != null && !stacked) {
+            Text(
+                text = value,
+                style = taskSheetText(),
+                color = valueColor,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = AppDimens.SpacingSm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm, Alignment.End),
-            ) {
-                mark?.invoke()
-                Text(
-                    text = value,
-                    style = taskSheetText(),
-                    color = valueColor,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
+            )
         }
         trailing?.invoke()
     }
 }
+
+private const val LargeFontScale = 1.5f
 
 /** 17 / 24: the sheet's reading size. */
 @Composable

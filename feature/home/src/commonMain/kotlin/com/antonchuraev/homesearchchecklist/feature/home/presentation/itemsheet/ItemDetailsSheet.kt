@@ -1,14 +1,14 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.activation_sheet_cta
+import aichecklists.core.designsystem.generated.resources.attachment_add_file_button
 import aichecklists.core.designsystem.generated.resources.attachment_add_image_button
-import aichecklists.core.designsystem.generated.resources.desk_action_add
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_edit_note
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_open_link
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_reminder
-import aichecklists.core.designsystem.generated.resources.task_sheet_attachments
-import aichecklists.core.designsystem.generated.resources.activation_sheet_cta
 import aichecklists.core.designsystem.generated.resources.folder_move
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.inbox_task_sheet_delete
 import aichecklists.core.designsystem.generated.resources.inbox_title
 import aichecklists.core.designsystem.generated.resources.item_create_chip_important
@@ -17,19 +17,19 @@ import aichecklists.core.designsystem.generated.resources.item_priority_mark
 import aichecklists.core.designsystem.generated.resources.item_priority_unmark
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
 import aichecklists.core.designsystem.generated.resources.onboarding_showcase_attach_title
-import aichecklists.core.designsystem.generated.resources.reminder_ends_never
 import aichecklists.core.designsystem.generated.resources.save
 import aichecklists.core.designsystem.generated.resources.task_sheet_add_note
+import aichecklists.core.designsystem.generated.resources.task_sheet_attachments
 import aichecklists.core.designsystem.generated.resources.task_sheet_mark_not_done
 import aichecklists.core.designsystem.generated.resources.task_sheet_no
 import aichecklists.core.designsystem.generated.resources.task_sheet_project
 import aichecklists.core.designsystem.generated.resources.task_sheet_remind_at
-import aichecklists.core.designsystem.generated.resources.task_sheet_yes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,8 +44,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,8 +85,10 @@ import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWin
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChipLook
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
@@ -107,7 +111,7 @@ import org.koin.compose.koinInject
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** The list a task lives in, for the sheet's Project row. The system Inbox is named by the sheet. */
+/** The list a task lives in, for the sheet's project chip. The system Inbox is named by the sheet. */
 @Immutable
 data class ItemSheetProject(
     val checklistId: Long,
@@ -115,12 +119,12 @@ data class ItemSheetProject(
     val isInbox: Boolean,
     val colorIndex: Int? = null,
     val emoji: String? = null,
-    /** What a tap on the row does, for a screen reader. */
+    /** What a tap on the chip does, for a screen reader. */
     val clickLabel: String? = null,
 )
 
 /**
- * The date half of the sheet: the due tiles, the Repeat row and the alarm switch.
+ * The date half of the sheet: the due tiles, the Repeat chip and the alarm switch.
  *
  * @property onAlarmChange null when the host cannot mute a date: the switch is then not drawn.
  */
@@ -134,8 +138,9 @@ internal class ItemSheetDueActions(
 )
 
 /**
- * The task sheet: name edited in place with the round check beside it, note, photos, the due tiles, then
- * one row per property (reminder, project, importance, repeat, files, links) and Delete.
+ * The task sheet: name edited in place with the round check beside it, note, photos, the due tiles, the
+ * reminder row, then a chip per property (project, repeat, importance, files, links) and Delete. A filled
+ * chip shows its value, an outlined one is an offer.
  *
  * One composable for every host (Inbox, My day, Calendar, Home desk, the list screen), on purpose: a
  * host's own copy of it once lost reminders, notes and attachments.
@@ -144,10 +149,11 @@ internal class ItemSheetDueActions(
  * control whose callback is null is not drawn, so there is no dead row.
  *
  * @param onCheckedChange ticks the task; null hides the check.
- * @param dueActions null hides the tiles and the Repeat row: the reminder row then carries both.
- * @param project null hides the Project row. [onProjectClick] null leaves it as plain text.
+ * @param dueActions null hides the tiles and the Repeat chip: the reminder row then carries both.
+ * @param project null hides the project chip. [onProjectClick] is what the chip does; with [onOpenProject] or a
+ *   folder to choose, the chip asks which.
+ * @param onOpenProject "Open project"; null = the host has no such way.
  * @param showMoveAction "Move to…" another folder of the same list.
- * @param hostActions extra rows above Delete; build them with [TaskSheetRow].
  */
 @Composable
 internal fun ItemDetailsSheet(
@@ -169,23 +175,25 @@ internal fun ItemDetailsSheet(
     canAddAttachment: Boolean = true,
     showMoveAction: Boolean = false,
     onMoveClick: () -> Unit = {},
-    hostActions: (@Composable () -> Unit)? = null,
+    onOpenProject: (() -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     dueActions: ItemSheetDueActions? = null,
     project: ItemSheetProject? = null,
     onProjectClick: (() -> Unit)? = null,
+    /** A fixed clock for a drawing; null = the time the task was last changed on screen. */
+    nowMillis: Long? = null,
 ) {
     val uriHandler = LocalUriHandler.current
     val logger = koinInject<AppLogger>()
     // The AlertDialog of a wide window already adds Material's own bottom padding.
     val isDialog = rememberAppWindowSizeClass() != AppWindowSizeClass.Compact
     // Read again whenever the task changes, so a tile never offers a time that passed meanwhile.
-    val nowMillis = remember(item) { currentTimeMillis() }
+    val openedAt = remember(item) { currentTimeMillis() }
 
     AdaptiveSheetOrDialog(onDismiss = onDismiss) {
         ItemDetailsSheetContent(
             item = item,
-            nowMillis = nowMillis,
+            nowMillis = nowMillis ?: openedAt,
             isEditingText = isEditingText,
             editingTextDraft = editingTextDraft,
             onStartTextEdit = onStartTextEdit,
@@ -206,7 +214,7 @@ internal fun ItemDetailsSheet(
             canAddAttachment = canAddAttachment,
             showMoveAction = showMoveAction,
             onMoveClick = onMoveClick,
-            hostActions = hostActions,
+            onOpenProject = onOpenProject,
             onCheckedChange = onCheckedChange,
             dueActions = dueActions,
             project = project,
@@ -239,7 +247,7 @@ internal fun ItemDetailsSheetContent(
     canAddAttachment: Boolean,
     showMoveAction: Boolean,
     onMoveClick: () -> Unit,
-    hostActions: (@Composable () -> Unit)?,
+    onOpenProject: (() -> Unit)?,
     onCheckedChange: ((Boolean) -> Unit)?,
     dueActions: ItemSheetDueActions?,
     project: ItemSheetProject?,
@@ -261,7 +269,7 @@ internal fun ItemDetailsSheetContent(
                         .weight(1f)
                         .heightIn(min = AppDimens.MinTouchTarget)
                         .clickable(onClick = onStartTextEdit)
-                        .padding(vertical = 7.dp),
+                        .padding(vertical = 9.dp),
                 )
                 if (onCheckedChange != null) DoneCheck(item, onCheckedChange)
             }
@@ -299,63 +307,56 @@ internal fun ItemDetailsSheetContent(
                             else -> dueActions.onSetDate(tile.atMillis)
                         }
                     },
-                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm),
                 )
             }
         }
 
         ReminderRow(item, nowMillis, dueActions, onReminderClick)
 
-        if (project != null) {
-            TaskSheetRow(
-                icon = GistiIcons.Text,
-                label = stringResource(Res.string.task_sheet_project),
-                value = if (project.isInbox) stringResource(Res.string.inbox_title) else project.name,
-                clickLabel = project.clickLabel,
-                onClick = onProjectClick,
-                mark = if (project.isInbox) null else {
-                    { ProjectMark(project.colorIndex, project.emoji, autoKey = project.checklistId, size = 18.dp) }
-                },
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+        ) {
+            ProjectChip(project, onProjectClick, onOpenProject, onMoveClick.takeIf { showMoveAction })
+
+            if (dueActions != null) {
+                val rule = item.repeatRule
+                TaskSheetChip(
+                    label = rule?.let { resolveRepeatSummaryLabel(it) } ?: stringResource(Res.string.item_create_chip_repeat),
+                    icon = TaskSheetIcons.Repeat,
+                    filled = rule != null,
+                    onClick = dueActions.onRepeatClick,
+                    tag = "task_sheet_repeat",
+                )
+            }
+
+            val important = item.priority > 0
+            CaptureChip(
+                label = stringResource(Res.string.item_create_chip_important),
+                icon = if (important) TaskSheetIcons.StarFilled else TaskSheetIcons.Star,
+                iconTint = if (important) GistiColors.star else null,
+                active = important,
+                toggled = important,
+                clickLabel = stringResource(if (important) Res.string.item_priority_unmark else Res.string.item_priority_mark),
+                onClick = onTogglePriority,
+                look = CaptureChipLook.Sheet,
+                tag = "task_sheet_important",
             )
+
+            if (PlatformCapabilities.attachmentsSupported) FilesChip(item.attachments.size, onAddImageClick, onAddFileClick)
+
+            links.forEach { url ->
+                TaskSheetChip(
+                    label = displayDomain(url),
+                    icon = GistiIcons.Link,
+                    filled = true,
+                    clickLabel = stringResource(Res.string.detail_item_sheet_action_open_link),
+                    onClick = { onOpenLink(url) },
+                    tag = "task_sheet_link",
+                )
+            }
         }
-
-        val important = item.priority > 0
-        TaskSheetRow(
-            icon = if (important) TaskSheetIcons.StarFilled else TaskSheetIcons.Star,
-            iconTint = if (important) GistiColors.priorityIndicator else MaterialTheme.colorScheme.onSurface,
-            label = stringResource(Res.string.item_create_chip_important),
-            value = stringResource(if (important) Res.string.task_sheet_yes else Res.string.task_sheet_no),
-            clickLabel = stringResource(if (important) Res.string.item_priority_unmark else Res.string.item_priority_mark),
-            onClick = onTogglePriority,
-        )
-
-        if (dueActions != null) {
-            TaskSheetRow(
-                icon = TaskSheetIcons.Repeat,
-                label = stringResource(Res.string.item_create_chip_repeat),
-                value = item.repeatRule?.let { resolveRepeatSummaryLabel(it) } ?: stringResource(Res.string.reminder_ends_never),
-                onClick = dueActions.onRepeatClick,
-            )
-        }
-
-        if (PlatformCapabilities.attachmentsSupported) {
-            FilesRow(item, canAddAttachment, onAddImageClick, onAddFileClick)
-        }
-
-        links.forEach { url ->
-            TaskSheetRow(
-                icon = GistiIcons.Link,
-                label = stringResource(Res.string.detail_item_sheet_action_open_link),
-                value = displayDomain(url),
-                onClick = { onOpenLink(url) },
-            )
-        }
-
-        if (showMoveAction) {
-            TaskSheetRow(icon = TaskSheetIcons.Folder, label = stringResource(Res.string.folder_move), onClick = onMoveClick)
-        }
-
-        hostActions?.invoke()
 
         TaskSheetRow(
             icon = TaskSheetIcons.Trash,
@@ -363,13 +364,14 @@ internal fun ItemDetailsSheetContent(
             iconTint = MaterialTheme.colorScheme.error,
             labelColor = MaterialTheme.colorScheme.error,
             onClick = onDelete,
+            modifier = Modifier.testTag("task_sheet_delete"),
         )
     }
 }
 
 @Composable
 private fun titleStyle(): TextStyle =
-    MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium)
+    MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
 
 /** The name as a field, with Save where the check was: ticking a half-typed name is not offered. */
 @Composable
@@ -396,7 +398,7 @@ private fun RowScope.TitleEditor(
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = Modifier
             .weight(1f)
-            .padding(vertical = 7.dp)
+            .padding(vertical = 9.dp)
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
                 if (focusState.isFocused) {
@@ -492,8 +494,7 @@ private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheet
         stringResource(Res.string.activation_sheet_cta)
     }
     TaskSheetRow(
-        icon = TaskSheetIcons.Bell,
-        iconTint = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        icon = null,
         label = label,
         value = when {
             time != null -> null
@@ -508,11 +509,11 @@ private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheet
                 AppSwitch(
                     checked = item.alarmEnabled,
                     onCheckedChange = change,
-                    modifier = Modifier.semantics { contentDescription = label },
+                    modifier = Modifier.testTag("task_sheet_alarm").semantics { contentDescription = label },
                 )
             }
         },
-        modifier = Modifier.heightIn(min = 56.dp),
+        modifier = Modifier.heightIn(min = 56.dp).testTag("task_sheet_reminder"),
     )
 }
 
@@ -520,36 +521,111 @@ private fun timeOfDay(minutes: Int): String =
     "${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}"
 
 @Composable
-private fun FilesRow(
-    item: ChecklistFillItem,
-    canAdd: Boolean,
-    onAddImageClick: () -> Unit,
-    onAddFileClick: () -> Unit,
+private fun TaskSheetChip(
+    label: String,
+    filled: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+    icon: ImageVector? = null,
+    mark: (@Composable () -> Unit)? = null,
+    clickLabel: String? = null,
+) = CaptureChip(
+    label = label,
+    icon = icon,
+    mark = mark,
+    active = filled,
+    onClick = onClick,
+    clickLabel = clickLabel,
+    look = CaptureChipLook.Sheet,
+    tag = tag,
+)
+
+/** Where the task lives. One thing to do with it: a tap does it. More than one: a tap asks which. */
+@Composable
+private fun ProjectChip(
+    project: ItemSheetProject?,
+    onProjectClick: (() -> Unit)?,
+    onOpenProject: (() -> Unit)?,
+    onMoveToFolder: (() -> Unit)?,
 ) {
-    val count = item.attachments.size
-    // The thumbnail row carries its own "add photo" tile.
-    val hasOwnTiles = count > 1 || item.attachments.any { !it.isImage }
-    TaskSheetRow(
-        icon = TaskSheetIcons.Clip,
-        label = stringResource(Res.string.onboarding_showcase_attach_title),
-        value = if (count == 0) {
-            stringResource(Res.string.desk_action_add)
-        } else {
-            pluralStringResource(Res.plurals.task_sheet_attachments, count, count)
+    val name = project?.let { if (it.isInbox) stringResource(Res.string.inbox_title) else it.name }
+    val choices = listOfNotNull(
+        onProjectClick?.takeIf { project != null }?.let {
+            SheetChoice(project?.clickLabel ?: stringResource(Res.string.task_sheet_project), GistiIcons.Text, "project", it)
         },
-        onClick = onAddFileClick,
-        trailing = if (hasOwnTiles) null else {
-            {
-                IconButton(onClick = onAddImageClick, enabled = canAdd) {
-                    Icon(
-                        imageVector = GistiIcons.Photo,
-                        contentDescription = stringResource(Res.string.attachment_add_image_button),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        },
+        onOpenProject?.let { SheetChoice(stringResource(Res.string.inbox_open_project_action), TaskSheetIcons.Open, "open", it) },
+        onMoveToFolder?.let { SheetChoice(stringResource(Res.string.folder_move), TaskSheetIcons.Folder, "folder", it) },
     )
+    if (name == null && choices.isEmpty()) return
+    ChoiceChip(
+        label = name ?: choices.first().label,
+        icon = when {
+            project == null -> TaskSheetIcons.Folder
+            project.isInbox -> GistiIcons.Text
+            else -> null
+        },
+        mark = project?.takeIf { !it.isInbox }?.let {
+            { ProjectMark(it.colorIndex, it.emoji, autoKey = it.checklistId, size = 18.dp) }
+        },
+        filled = project != null,
+        choices = choices,
+        tag = "task_sheet_project",
+    )
+}
+
+@Composable
+private fun FilesChip(count: Int, onAddImageClick: () -> Unit, onAddFileClick: () -> Unit) = ChoiceChip(
+    label = if (count == 0) {
+        stringResource(Res.string.onboarding_showcase_attach_title)
+    } else {
+        pluralStringResource(Res.plurals.task_sheet_attachments, count, count)
+    },
+    icon = TaskSheetIcons.Clip,
+    filled = count > 0,
+    choices = listOf(
+        SheetChoice(stringResource(Res.string.attachment_add_image_button), GistiIcons.Photo, "photo", onAddImageClick),
+        SheetChoice(stringResource(Res.string.attachment_add_file_button), GistiIcons.File, "file", onAddFileClick),
+    ),
+    tag = "task_sheet_files",
+)
+
+private class SheetChoice(val label: String, val icon: ImageVector, val tag: String, val onClick: () -> Unit)
+
+/** A chip with one action does it at once, with more it opens a menu of them. */
+@Composable
+private fun ChoiceChip(
+    label: String,
+    filled: Boolean,
+    choices: List<SheetChoice>,
+    tag: String,
+    icon: ImageVector? = null,
+    mark: (@Composable () -> Unit)? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TaskSheetChip(
+            label = label,
+            icon = icon,
+            mark = mark,
+            filled = filled,
+            clickLabel = choices.singleOrNull()?.label,
+            onClick = { choices.singleOrNull()?.onClick?.invoke() ?: run { open = choices.isNotEmpty() } },
+            tag = tag,
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(choice.label, style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = { Icon(choice.icon, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                    onClick = {
+                        open = false
+                        choice.onClick()
+                    },
+                    modifier = Modifier.heightIn(min = AppDimens.MinTouchTarget).testTag("${tag}_${choice.tag}"),
+                )
+            }
+        }
+    }
 }
 
 private val SheetPadding = 20.dp
@@ -557,8 +633,8 @@ private val PhotoHeight = 96.dp
 private val PhotoBleed = 4.dp
 private const val NoteMaxLines = 5
 
-/** The shared round check is 24dp; the sheet's is 34dp. */
-private const val DoneCheckScale = 34f / 24f
+/** The shared round check is 24dp; the sheet's is 32dp. */
+private const val DoneCheckScale = 32f / 24f
 
 /**
  * One action row of [ItemDetailsSheet]. `internal` so a host filling the `hostActions` slot renders

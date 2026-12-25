@@ -339,7 +339,7 @@ private fun Disc(fill: Color, glyphColor: Color, icon: ImageVector) {
 }
 
 @Composable
-private fun ToolDisc(
+internal fun ToolDisc(
     icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,
@@ -359,7 +359,12 @@ private fun ToolDisc(
 }
 
 @Composable
-private fun MainDisc(action: ComposerMainAction, enabled: Boolean, onClick: () -> Unit) {
+internal fun MainDisc(
+    action: ComposerMainAction,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tag: String = "chat_composer_${action.name.lowercase()}",
+) {
     val scheme = MaterialTheme.colorScheme
     val label = stringResource(
         when (action) {
@@ -372,7 +377,7 @@ private fun MainDisc(action: ComposerMainAction, enabled: Boolean, onClick: () -
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .testTag("chat_composer_${action.name.lowercase()}")
+            .testTag(tag)
             .size(TargetSize)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -396,7 +401,7 @@ private fun MainDisc(action: ComposerMainAction, enabled: Boolean, onClick: () -
  * recording starts, so this node slides under a still finger (see [GistiMicSendButton]).
  */
 @Composable
-private fun MicDisc(
+internal fun MicDisc(
     enabled: Boolean,
     isRecording: Boolean,
     isTranscribing: Boolean,
@@ -405,6 +410,7 @@ private fun MicDisc(
     onCancelled: () -> Unit,
     onDragCancelChanged: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
+    tag: String = "chat_composer_mic",
 ) {
     val label = stringResource(Res.string.chat_record_voice)
     val enabledLatest by rememberUpdatedState(enabled && !isRecording)
@@ -416,7 +422,7 @@ private fun MicDisc(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .testTag("chat_composer_mic")
+            .testTag(tag)
             .size(TargetSize)
             // Invisible under the meter while recording, but alive: the gesture ends on this node.
             .alpha(if (isRecording) 0f else 1f)
@@ -474,7 +480,7 @@ private fun MicDisc(
 
 /** Loudness bars and the time, in the row between the cross and the check. */
 @Composable
-private fun RecordingMeter(durationMs: Long, level: (() -> Float)?, modifier: Modifier = Modifier) {
+internal fun RecordingMeter(durationMs: Long, level: (() -> Float)?, modifier: Modifier = Modifier) {
     val seconds = durationMs / 1_000L
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.padding(start = 12.dp, end = 8.dp)) {
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {

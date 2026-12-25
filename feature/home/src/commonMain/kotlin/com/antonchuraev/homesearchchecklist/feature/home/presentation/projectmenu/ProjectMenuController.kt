@@ -32,7 +32,7 @@ data class ProjectMenuSettings(
     val foldersEnabled: Boolean = false,
     val weekly: Boolean = false,
     /** Counted before "hide completed" is applied to the page. */
-    val hasCompleted: Boolean = false,
+    val completedCount: Int = 0,
 )
 
 /** What is open over a project page. Each step carries the project ⋮ was tapped on, wherever the pager is now. */
@@ -56,6 +56,7 @@ sealed interface ProjectMenuAction {
     data object Dismiss : ProjectMenuAction
     data object Edit : ProjectMenuAction
     data object Share : ProjectMenuAction
+    data object Remind : ProjectMenuAction
 
     data object Fill : ProjectMenuAction
     data object FillManually : ProjectMenuAction
@@ -118,6 +119,8 @@ internal class ProjectMenuController(
             ProjectMenuAction.Dismiss -> close()
             ProjectMenuAction.Edit -> closeThen { navigator.navigateToEditChecklist(id) }
             ProjectMenuAction.Share -> closeThen { navigator.navigateToShareChecklist(id) }
+            // The reminder of a whole project, its limits and permissions live on the project's screen.
+            ProjectMenuAction.Remind -> closeThen { navigator.navigateToChecklistReminder(id) }
 
             ProjectMenuAction.Fill -> _step.value = ProjectMenuStep.FillOptions(id)
             ProjectMenuAction.FillManually -> withinFillLimit(id) { _step.value = ProjectMenuStep.NewFill(id) }

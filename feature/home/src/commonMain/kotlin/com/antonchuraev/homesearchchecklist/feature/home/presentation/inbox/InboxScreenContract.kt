@@ -128,8 +128,10 @@ internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
         (notificationsBanner != null && hasTimedTask()) || telegramPromoVisible ||
         capturePickerOpen || projectLook != null || carryOver != null || reminderAsk != null
 
-/** An open task on any page has a time, so a silent reminder would be a loss. */
-internal fun InboxScreenState.Content.hasTimedTask(): Boolean = pages.any { page -> page.tasks.any { !it.checked && !it.isUndated() } }
+/** An open task on any page has a time, so a silent reminder would be a loss: the one rule for the "off" banner. */
+internal fun List<InboxPage>.hasTimedTask(): Boolean = any { page -> page.tasks.any { !it.checked && !it.isUndated() } }
+
+internal fun InboxScreenState.Content.hasTimedTask(): Boolean = pages.hasTimedTask()
 
 sealed interface InboxScreenState : State {
 

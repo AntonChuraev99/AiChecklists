@@ -2777,4 +2777,11 @@
     <string name="source_a11y_email">ईमेल से</string>
     <string name="source_a11y_webhook">दूसरे ऐप से</string>
     <string name="source_a11y_messenger">मैसेंजर से</string>
+    <string name="task_sheet_other_date">दूसरी तारीख</string>
+    <string name="project_sheet_look_hint">नाम, रंग, इमोजी</string>
+    <string name="project_sheet_name_hint">नाम और टास्क</string>
+    <string name="project_sheet_view">सूची का रूप</string>
+    <string name="project_sheet_fill">फ़िल करें</string>
+    <string name="project_sheet_section_project">सिर्फ़ यह प्रोजेक्ट</string>
+    <string name="project_sheet_section_inbox">इनबॉक्स की सभी सूचियां</string>
 </resources>

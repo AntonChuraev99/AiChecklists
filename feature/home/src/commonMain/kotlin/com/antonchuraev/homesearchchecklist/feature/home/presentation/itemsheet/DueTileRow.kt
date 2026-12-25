@@ -2,13 +2,10 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
-import aichecklists.core.designsystem.generated.resources.due_preset_tonight
 import aichecklists.core.designsystem.generated.resources.smart_add_chip_today
-import aichecklists.core.designsystem.generated.resources.task_sheet_pick
-import aichecklists.core.designsystem.generated.resources.task_sheet_pick_date
+import aichecklists.core.designsystem.generated.resources.task_sheet_other_date
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -26,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,19 +41,17 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
-/** The due tiles in one row; two by two when the words would not fit in a quarter of it. */
+/** The due tiles in one row; with large text the last one goes under the others. */
 @Composable
 internal fun DueTileRow(tiles: List<DueTile>, onTileClick: (DueTile) -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val perRow = if (maxWidth < FourInARowFrom || LocalDensity.current.fontScale >= LargeFontScale) 2 else 4
-        Column(verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm)) {
-            tiles.chunked(perRow).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-                ) {
-                    row.forEach { tile -> Tile(tile, { onTileClick(tile) }, Modifier.weight(1f).fillMaxHeight()) }
-                }
+    val perRow = if (LocalDensity.current.fontScale >= LargeFontScale) 2 else 3
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm)) {
+        tiles.chunked(perRow).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+            ) {
+                row.forEach { tile -> Tile(tile, { onTileClick(tile) }, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
     }
@@ -66,24 +63,26 @@ private fun Tile(tile: DueTile, onClick: () -> Unit, modifier: Modifier) {
     val content = if (tile.selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Column(
         modifier = modifier
-            .heightIn(min = 72.dp)
+            .heightIn(min = 60.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (tile.selected) MaterialTheme.colorScheme.primary else AppSurface.recessed())
             .selectable(selected = tile.selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = AppDimens.SpacingSm),
+            .padding(horizontal = AppDimens.SpacingXs, vertical = AppDimens.SpacingSm)
+            .testTag("task_sheet_due_${tile.id.name.lowercase()}"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp,
+                fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp,
             ),
             color = content,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = if (detail == null) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        if (detail != null) Text(
             text = detail,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp),
             color = content,
@@ -94,14 +93,13 @@ private fun Tile(tile: DueTile, onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun DueTile.texts(): Pair<String, String> {
+private fun DueTile.texts(): Pair<String, String?> {
     val time = atMillis?.let(TodayViewModel::formatTime).orEmpty()
     return when (id) {
         DueTileId.TODAY -> stringResource(Res.string.smart_add_chip_today) to time
-        DueTileId.TONIGHT -> stringResource(Res.string.due_preset_tonight) to time
         DueTileId.TOMORROW -> stringResource(Res.string.due_preset_tomorrow) to time
         DueTileId.PICK -> if (atMillis == null) {
-            stringResource(Res.string.task_sheet_pick) to stringResource(Res.string.task_sheet_pick_date)
+            stringResource(Res.string.task_sheet_other_date) to null
         } else {
             val date = Instant.fromEpochMilliseconds(atMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
             DueLabelForm.Date(date.month.number, date.day).label() to time
@@ -109,5 +107,4 @@ private fun DueTile.texts(): Pair<String, String> {
     }
 }
 
-private val FourInARowFrom = 310.dp
-private const val LargeFontScale = 1.3f
+private const val LargeFontScale = 1.5f

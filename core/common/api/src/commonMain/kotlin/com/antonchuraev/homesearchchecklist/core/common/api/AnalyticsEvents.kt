@@ -249,6 +249,9 @@ object AnalyticsEvents {
         const val WEEKLY_ADDED = "weekly_item_added"
         const val WEEKLY_MOVED = "weekly_item_moved"
         const val WIDGET_TOGGLED = "widget_item_toggled"
+
+        /** The capture dock's microphone; `source` inbox / calendar / detail, `outcome` text / no_text / cancelled / not_recorded. */
+        const val CAPTURE_VOICE_RECORDED = "capture_voice_recorded"
     }
 
     object DetailUi {

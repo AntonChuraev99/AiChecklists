@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.create
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.add_item
 import aichecklists.core.designsystem.generated.resources.analyze_source_link_short
 import aichecklists.core.designsystem.generated.resources.analyze_source_photo
 import aichecklists.core.designsystem.generated.resources.analyze_source_text_file_short
@@ -11,12 +10,16 @@ import aichecklists.core.designsystem.generated.resources.capture_ask_gisti_a11y
 import aichecklists.core.designsystem.generated.resources.capture_picker_title
 import aichecklists.core.designsystem.generated.resources.capture_project_a11y
 import aichecklists.core.designsystem.generated.resources.capture_sources_inline
-import androidx.compose.foundation.BorderStroke
+import aichecklists.core.designsystem.generated.resources.due_planner_pick_date
+import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
+import aichecklists.core.designsystem.generated.resources.due_rail_clear_a11y
+import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
+import aichecklists.core.designsystem.generated.resources.due_rail_collapsed_a11y
+import aichecklists.core.designsystem.generated.resources.due_rail_expanded_a11y
+import aichecklists.core.designsystem.generated.resources.item_create_chip_important
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_today
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,43 +27,43 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChipStrip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureImportantChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 /** Where a captured task goes: what the dock's project chip and its picker need to draw a project. */
 data class CaptureTarget(
@@ -72,147 +75,189 @@ data class CaptureTarget(
 )
 
 /**
- * The dock's action row (WAVE2-NEW 2.2), for `QuickCaptureDock(actionRow = …)`: [start], "Ask Gisti",
- * and the add button. Shared by the Inbox, My day, Calendar and the project screen.
+ * The "when" chips of the light dock: Today, Tomorrow and the calendar. The one that holds the task's date
+ * becomes the answer, with its time and a cross; a tap on it, or on the calendar, asks for any other date.
  *
- * @param canAdd the field has text.
- * @param onAskGisti closes the dock and hands the text to the chat; null hides the button (files are staged).
- * @param start [CaptureProjectChip] on the tabs, the attach button on the project screen.
+ * @param expanded the planner is open under the strip: only the answer stays; null = the date opens elsewhere.
+ * @param onClear null = the date comes from the typed words, the cross could not take it back.
  */
 @Composable
-fun CaptureActionRow(
-    canAdd: Boolean,
-    onAdd: () -> Unit,
-    onAskGisti: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    start: @Composable () -> Unit,
+internal fun CaptureWhenChips(
+    draft: TaskDraft,
+    onPreset: (ItemCreateReminderPreset) -> Unit,
+    onOpen: () -> Unit,
+    onClear: (() -> Unit)?,
+    nowMillis: Long,
+    expanded: Boolean? = null,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val compactAsk = maxWidth < AskLabelFrom || LocalDensity.current.fontScale >= AskLabelMaxFontScale
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = AppDimens.MinTouchTarget),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-        ) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { start() }
-            if (onAskGisti != null) AskGistiPill(aboutText = canAdd, compact = compactAsk, onClick = onAskGisti)
-            AddDisc(enabled = canAdd, onClick = onAdd)
-        }
+    val now = Instant.fromEpochMilliseconds(nowMillis)
+    val dueAt = draft.resolveReminderAtNow(now, timeZone)
+    val answer = dueLeadLabel(draft, dueAt, nowMillis, timeZone)
+    val place = captureAnswerPlace(hasAnswer = answer != null, repeats = draft.repeat != null, dueAt, now, timeZone)
+    val state = expanded?.let { stringResource(if (it) Res.string.due_rail_expanded_a11y else Res.string.due_rail_collapsed_a11y) }
+    val clearLabel = stringResource(if (draft.repeat != null) Res.string.due_rail_clear_repeat_a11y else Res.string.due_rail_clear_a11y)
+
+    @Composable
+    fun Answer(tag: String) = CaptureChip(
+        label = answer,
+        onClick = onOpen,
+        tag = tag,
+        active = true,
+        state = state,
+        onClear = onClear,
+        clearLabel = clearLabel,
+    )
+
+    val today = todayPreset(now, timeZone)
+    when {
+        place == CaptureAnswerPlace.Today -> Answer("capture_today")
+        expanded != true && today != null ->
+            CaptureChip(stringResource(Res.string.smart_add_chip_today), onClick = { onPreset(today) }, tag = "capture_today")
+    }
+    when {
+        place == CaptureAnswerPlace.Tomorrow -> Answer("capture_tomorrow")
+        expanded != true -> CaptureChip(
+            label = stringResource(Res.string.due_preset_tomorrow),
+            onClick = { onPreset(ItemCreateReminderPreset.TOMORROW_MORNING) },
+            tag = "capture_tomorrow",
+        )
+    }
+    when {
+        place == CaptureAnswerPlace.Calendar -> Answer("capture_calendar")
+        expanded != true || place == CaptureAnswerPlace.None -> CaptureChip(
+            label = null,
+            description = stringResource(Res.string.due_planner_pick_date),
+            icon = Icons.Outlined.CalendarMonth,
+            state = state,
+            active = expanded == true,
+            onClick = onOpen,
+            tag = "capture_calendar",
+        )
     }
 }
 
+/** Which "when" chip shows the task's date; a repeat and any day past tomorrow stand on the calendar. */
+internal enum class CaptureAnswerPlace { None, Today, Tomorrow, Calendar }
+
+internal fun captureAnswerPlace(
+    hasAnswer: Boolean,
+    repeats: Boolean,
+    dueAt: Long?,
+    now: Instant,
+    timeZone: TimeZone,
+): CaptureAnswerPlace {
+    if (!hasAnswer) return CaptureAnswerPlace.None
+    if (repeats || dueAt == null) return CaptureAnswerPlace.Calendar
+    val today = now.toLocalDateTime(timeZone).date
+    return when (Instant.fromEpochMilliseconds(dueAt).toLocalDateTime(timeZone).date) {
+        today -> CaptureAnswerPlace.Today
+        today.plus(1, DateTimeUnit.DAY) -> CaptureAnswerPlace.Tomorrow
+        else -> CaptureAnswerPlace.Calendar
+    }
+}
+
+/** What "Today" means at [now]: this evening, an hour from now once the evening has begun, nothing near midnight. */
+internal fun todayPreset(now: Instant, timeZone: TimeZone): ItemCreateReminderPreset? {
+    val today = now.toLocalDateTime(timeZone).date
+    return listOf(ItemCreateReminderPreset.TONIGHT, ItemCreateReminderPreset.ONE_HOUR).firstOrNull { preset ->
+        Instant.fromEpochMilliseconds(computePresetReminderAt(preset, now, timeZone)).toLocalDateTime(timeZone).date == today
+    }
+}
+
+/**
+ * The line under the field for the tabs (Inbox, My day, Calendar) and the planner it opens. The project
+ * screen has its own set of chips, see `DetailCaptureDock`.
+ *
+ * @param onAskGisti closes the dock and hands the text to the chat; null hides the chip.
+ * @param onSource the four doors into Analyze: another way to fill the field, gone once there is text.
+ */
 @Composable
-private fun AskGistiPill(aboutText: Boolean, compact: Boolean, onClick: () -> Unit) {
+fun CaptureChips(
+    draft: TaskDraft,
+    due: DraftDueUiState,
+    onDue: (DraftDueIntent) -> Unit,
+    onImportant: () -> Unit,
+    target: CaptureTarget?,
+    onTarget: () -> Unit,
+    onAskGisti: (() -> Unit)?,
+    onSource: (AnalyzeInputKind) -> Unit,
+    nowMillis: Long = currentTimeMillis(),
+) {
+    CaptureChipStrip {
+        CaptureWhenChips(
+            draft = draft,
+            onPreset = { preset -> preset.toDuePresetId()?.let { onDue(DraftDueIntent.OnPresetClick(it)) } },
+            onOpen = { onDue(DraftDueIntent.OnLeadClick) },
+            onClear = { onDue(DraftDueIntent.OnClearDate) },
+            nowMillis = nowMillis,
+            expanded = due.plannerExpanded,
+        )
+        CaptureStar(draft.important, onImportant)
+        if (due.plannerExpanded) return@CaptureChipStrip
+        if (target != null) CaptureProjectChip(target, onTarget)
+        if (onAskGisti != null) CaptureAskChip(aboutText = draft.text.isNotBlank(), onClick = onAskGisti)
+        if (draft.text.isBlank()) CaptureSources(onSource)
+    }
+    DraftDuePlanner(
+        draft = draft,
+        due = due,
+        onIntent = onDue,
+        nowMillis = nowMillis,
+        horizontalPadding = AppDimens.SpacingMd,
+    )
+}
+
+@Composable
+internal fun CaptureStar(selected: Boolean, onClick: () -> Unit) = CaptureImportantChip(
+    selected = selected,
+    label = stringResource(Res.string.item_create_chip_important),
+    onClick = onClick,
+    icon = TaskSheetIcons.Star,
+    iconOn = TaskSheetIcons.StarFilled,
+)
+
+@Composable
+internal fun CaptureAskChip(aboutText: Boolean, onClick: () -> Unit) {
     val label = stringResource(Res.string.capture_ask_gisti)
-    val name = if (aboutText) stringResource(Res.string.capture_ask_gisti_a11y) else label
-    Surface(
+    CaptureChip(
+        label = label,
+        description = if (aboutText) stringResource(Res.string.capture_ask_gisti_a11y) else label,
+        mark = { GistiCloud(width = 24.dp) },
         onClick = onClick,
-        shape = CircleShape,
-        color = AppSurface.bottomChromeRaised(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .testTag(CaptureAskGistiTag)
-            .semantics {
-                role = Role.Button
-                contentDescription = name
-            },
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = AppDimens.MinTouchTarget)
-                .widthIn(min = AppDimens.MinTouchTarget)
-                .padding(start = 10.dp, end = if (compact) 10.dp else AppDimens.SpacingLg)
-                .clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-        ) {
-            GistiCloud(width = 28.dp)
-            if (!compact) Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun AddDisc(enabled: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.12f),
-        contentColor = if (enabled) scheme.onPrimary else scheme.onSurface.copy(alpha = 0.38f),
-        modifier = Modifier.size(AppDimens.MinTouchTarget),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = GistiIcons.Send,
-                contentDescription = stringResource(Res.string.add_item),
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
+        tag = CaptureAskGistiTag,
+    )
 }
 
 /** The project the next task goes to; a tap opens [CaptureProjectPicker]. */
 @Composable
-fun CaptureProjectChip(target: CaptureTarget, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CaptureProjectChip(target: CaptureTarget, onClick: () -> Unit) {
     val name = checklistDisplayName(target.title, target.isInbox)
-    val description = stringResource(Res.string.capture_project_a11y, name)
-    Surface(
+    CaptureChip(
+        label = name,
+        description = stringResource(Res.string.capture_project_a11y, name),
+        mark = { CaptureTargetMark(target, size = 20.dp) },
         onClick = onClick,
-        shape = CircleShape,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
-            .widthIn(min = 72.dp)
-            .testTag(CaptureProjectChipTag)
-            .semantics {
-                role = Role.Button
-                contentDescription = description
-            },
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = AppDimens.MinTouchTarget)
-                .padding(horizontal = AppDimens.SpacingSm)
-                .clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-        ) {
-            CaptureTargetMark(target)
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                imageVector = Icons.Outlined.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
+        tag = CaptureProjectChipTag,
+    )
 }
 
-/** 24dp mark of a target: the inbox glyph, or the project's own colour and emoji. */
+/** Mark of a target: the inbox glyph, or the project's own colour and emoji. */
 @Composable
-private fun CaptureTargetMark(target: CaptureTarget) {
+private fun CaptureTargetMark(target: CaptureTarget, size: Dp = 24.dp) {
     if (target.isInbox) {
         Icon(
             imageVector = Icons.Outlined.Inbox,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(size),
         )
     } else {
         ProjectMark(
             colorIndex = target.colorIndex,
             emoji = target.emoji,
             autoKey = target.checklistId,
-            size = 24.dp,
+            size = size,
             showAuto = true,
         )
     }
@@ -298,67 +343,25 @@ fun CaptureProjectPicker(
     }
 }
 
-/**
- * "Or a list from" and the four Analyze doors in one scrolling 48dp row, for the dock's `belowInput`.
- * The host folds it with [CollapsibleSourceRow] once there is text or the planner is open, and emits
- * `ai_entry_tapped` with its own surface.
- */
+/** "Or a list from" and the four Analyze doors, the end of the strip. */
 @Composable
-fun CaptureSourcesRow(onSelect: (AnalyzeInputKind) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .heightIn(min = AppDimens.MinTouchTarget),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(Res.string.capture_sources_inline),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.padding(start = AppDimens.SpacingSm, end = AppDimens.SpacingMd),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm)) {
-            SourcePill(GistiIcons.Photo, stringResource(Res.string.analyze_source_photo)) { onSelect(AnalyzeInputKind.PHOTO) }
-            SourcePill(GistiIcons.File, stringResource(Res.string.analyze_source_text_file_short)) { onSelect(AnalyzeInputKind.PDF) }
-            SourcePill(GistiIcons.Link, stringResource(Res.string.analyze_source_link_short)) { onSelect(AnalyzeInputKind.WEB_LINK) }
-            SourcePill(GistiIcons.Mic, stringResource(Res.string.analyze_source_voice)) { onSelect(AnalyzeInputKind.VOICE) }
-        }
-    }
+private fun CaptureSources(onSelect: (AnalyzeInputKind) -> Unit) {
+    Text(
+        text = stringResource(Res.string.capture_sources_inline),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.padding(horizontal = AppDimens.SpacingXs),
+    )
+    SourceChip(GistiIcons.Photo, stringResource(Res.string.analyze_source_photo), AnalyzeInputKind.PHOTO, onSelect)
+    SourceChip(GistiIcons.File, stringResource(Res.string.analyze_source_text_file_short), AnalyzeInputKind.PDF, onSelect)
+    SourceChip(GistiIcons.Link, stringResource(Res.string.analyze_source_link_short), AnalyzeInputKind.WEB_LINK, onSelect)
+    SourceChip(GistiIcons.Mic, stringResource(Res.string.analyze_source_voice), AnalyzeInputKind.VOICE, onSelect)
 }
 
 @Composable
-private fun SourcePill(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.heightIn(min = AppDimens.MinTouchTarget),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            onClick = onClick,
-            shape = CircleShape,
-            color = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.semantics { role = Role.Button },
-        ) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 40.dp)
-                    .padding(start = AppDimens.SpacingMd, end = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-            ) {
-                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
-        }
-    }
-}
+private fun SourceChip(icon: ImageVector, label: String, kind: AnalyzeInputKind, onSelect: (AnalyzeInputKind) -> Unit) =
+    CaptureChip(label = label, icon = icon, onClick = { onSelect(kind) }, tag = "capture_source_${kind.name.lowercase()}")
 
 internal const val CaptureProjectChipTag = "capture_project_chip"
 internal const val CaptureAskGistiTag = "capture_ask_gisti"
-
-/** Row width from which "Ask Gisti" keeps its words: a 340dp window minus the dock's side insets. */
-private val AskLabelFrom = 316.dp
-private const val AskLabelMaxFontScale = 1.3f

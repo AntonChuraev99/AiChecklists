@@ -38,6 +38,7 @@ kotlin {
             implementation(projects.core.auth.api)
             implementation(projects.core.filepicker.api)
 
+            implementation(projects.feature.aichat.api)
             implementation(projects.feature.checklist)
             implementation(projects.feature.paywall)
             implementation(projects.feature.user)

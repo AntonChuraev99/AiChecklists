@@ -10,7 +10,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-internal enum class DueTileId { TODAY, TONIGHT, TOMORROW, PICK }
+internal enum class DueTileId { TODAY, TOMORROW, PICK }
 
 /**
  * One due tile of the item sheet.
@@ -36,16 +36,14 @@ internal fun dueTiles(item: ChecklistFillItem, now: Instant, timeZone: TimeZone)
     fun dayOf(millis: Long) = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).date
 
     val due = item.reminderAt?.takeIf { it > nowMillis && !item.checked }
-    val tonight = computePresetReminderAt(ItemCreateReminderPreset.TONIGHT, now, timeZone).takeIf { dayOf(it) == today }
     val soon = roundUpToQuarter(computePresetReminderAt(ItemCreateReminderPreset.ONE_HOUR, now, timeZone))
-        .takeIf { dayOf(it) == today && (tonight == null || it < tonight) }
-    val dueToday = due?.takeIf { dayOf(it) == today && it != tonight }
+        .takeIf { dayOf(it) == today }
+    val dueToday = due?.takeIf { dayOf(it) == today }
     val dueTomorrow = due?.takeIf { dayOf(it) == tomorrow }
     val dueLater = due?.takeIf { dayOf(it) > tomorrow }
 
     return buildList {
         (dueToday ?: soon)?.let { add(DueTile(DueTileId.TODAY, it, selected = dueToday != null)) }
-        tonight?.let { add(DueTile(DueTileId.TONIGHT, it, selected = due == it)) }
         add(
             DueTile(
                 DueTileId.TOMORROW,

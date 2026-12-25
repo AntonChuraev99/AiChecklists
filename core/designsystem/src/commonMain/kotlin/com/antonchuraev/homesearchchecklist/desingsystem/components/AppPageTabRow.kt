@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -94,6 +98,35 @@ object AppPageTabRowDefaults {
 
     /** How far the titles dissolve at an edge that has more to scroll to, next to a trailing slot. */
     val EdgeFade: Dp = 24.dp
+
+    /** What must show of the next tab, [EdgeFade] included, for the row to say that it scrolls. */
+    internal val Peek: Dp = 32.dp
+
+    /** A tab cut by the edge hides at least this much: one that only just fits looks like the last one. */
+    internal val Cut: Dp = 8.dp
+    internal val TabGapMin: Dp = 12.dp
+    internal val TabGapMax: Dp = 64.dp
+}
+
+/**
+ * The gap that leaves a tab across the row's end, so tabs beyond it announce themselves: the one closest to
+ * [AppPageTabRowDefaults.TabGap]. Without it an edge falling between two tabs hides the rest without a hint.
+ *
+ * @param widths of the tabs from the first on, at least up to the first one past [viewport].
+ */
+internal fun tabGapWithPeek(widths: List<Dp>, viewport: Dp, startInset: Dp, endInset: Dp, more: Boolean = false): Dp {
+    fun says(gap: Dp): Boolean {
+        var start = startInset
+        widths.forEach { width ->
+            if (start <= viewport - AppPageTabRowDefaults.Peek && start + width >= viewport + AppPageTabRowDefaults.Cut) return true
+            start += width + gap
+        }
+        return !more && start - gap + endInset <= viewport
+    }
+    val base = AppPageTabRowDefaults.TabGap
+    return (0..(AppPageTabRowDefaults.TabGapMax - base).value.toInt()).firstNotNullOfOrNull { step ->
+        listOf(base - step.dp, base + step.dp).firstOrNull { it >= AppPageTabRowDefaults.TabGapMin && says(it) }
+    } ?: base
 }
 
 /**
@@ -145,6 +178,44 @@ private fun PageTabs(
     modifier: Modifier,
     fadeEdges: Boolean = false,
 ) {
+    val direction = LocalLayoutDirection.current
+    SubcomposeLayout(modifier) { constraints ->
+        // The tabs' own widths decide the gap, measured on copies nobody sees or hears.
+        val viewport = constraints.maxWidth.toDp()
+        val widths = mutableListOf<Dp>()
+        var end = 0.dp
+        pages.forEachIndexed { index, page ->
+            if (end > viewport) return@forEachIndexed
+            val probe = subcompose("probe$index") {
+                Box(Modifier.clearAndSetSemantics {}) { PageTabItem(page, selected = false, onClick = {}, onLongClick = null) }
+            }
+            widths += probe.first().measure(Constraints()).width.toDp()
+            end += widths.last() + AppPageTabRowDefaults.TabGapMin
+        }
+        val gap = tabGapWithPeek(
+            widths = widths,
+            viewport = viewport,
+            startInset = contentPadding.calculateStartPadding(direction),
+            endInset = contentPadding.calculateEndPadding(direction),
+            more = widths.size < pages.size,
+        )
+        val row = subcompose("row") {
+            PageTabList(pages, selectedIndex, onSelect, onLongSelect, contentPadding, fadeEdges, gap)
+        }.first().measure(constraints)
+        layout(row.width, row.height) { row.place(0, 0) }
+    }
+}
+
+@Composable
+private fun PageTabList(
+    pages: List<PageTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onLongSelect: ((Int) -> Unit)?,
+    contentPadding: PaddingValues,
+    fadeEdges: Boolean,
+    gap: Dp,
+) {
     val listState = rememberLazyListState()
     val fadePx = with(LocalDensity.current) { AppPageTabRowDefaults.EdgeFade.roundToPx() }
 
@@ -179,12 +250,12 @@ private fun PageTabs(
 
     LazyRow(
         state = listState,
-        modifier = modifier
+        modifier = Modifier
             .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
             .then(if (fadeEdges) Modifier.fadeEdges({ listState.canScrollBackward }, { listState.canScrollForward }) else Modifier)
             .selectableGroup(),
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.TabGap),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(pages) { index, page ->

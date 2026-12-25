@@ -2586,6 +2586,7 @@ fun App() {
                         ChecklistDetailScreen(
                             checklistId = route.checklistId,
                             focusItemId = route.focusItemId,
+                            openReminder = route.openReminder,
                             // Folder drill-down level (null = checklist root). Each folder open
                             // pushes a new ChecklistDetail entry carrying this; forwarded into the
                             // screen (and its keyed ViewModel) here.

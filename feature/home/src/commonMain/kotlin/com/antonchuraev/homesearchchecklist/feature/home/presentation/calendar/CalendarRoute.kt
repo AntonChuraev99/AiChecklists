@@ -1,8 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar
 
-import org.jetbrains.compose.resources.stringResource
-import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -10,30 +9,33 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodaySideEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
-import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningIntent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Route composable for the Calendar destination.
@@ -159,6 +161,17 @@ fun CalendarRoute(
         }
     }
 
+    // Composed with the dock: closing it cancels a recording.
+    val voice = if (captureEnabled && captureDockOpen) {
+        rememberCaptureDictation(
+            surface = CaptureDictationSurface.CALENDAR,
+            draft = draft.text,
+            onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
+            snackbars = snackbarHostState,
+        )
+    } else {
+        null
+    }
     CalendarScreen(
         todayState = todayState,
         calendarState = calendarState,
@@ -217,6 +230,7 @@ fun CalendarRoute(
             }
         },
         evening = evening,
+        captureVoice = voice,
     )
 
     if (itemSheet != null) {

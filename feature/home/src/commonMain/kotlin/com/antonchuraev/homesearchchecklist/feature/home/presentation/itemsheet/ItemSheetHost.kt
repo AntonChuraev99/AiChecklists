@@ -41,7 +41,7 @@ import org.koin.compose.koinInject
  * registered when the picker Activity returns.
  *
  * @param telegramSurface the reminder sheet's Telegram-delivery analytics surface.
- * @param hostActions host-only rows above the delete row (Inbox: Move / Open project; desk: Open list).
+ * @param onOpenProject "Open project" in the project chip, beside [onProjectClick].
  * @param onCheckedChange the host's own tick (with its undo and message); null hides the check.
  * @param onAlarmChange the "Remind me" switch → [ItemSheetController.setAlarmEnabled]; null hides it.
  * @param project the list the task lives in; [onProjectClick] opens the host's move picker or the list.
@@ -52,7 +52,7 @@ internal fun ItemSheetHost(
     ui: ItemSheetUi,
     onAction: (ItemSheetAction) -> Unit,
     telegramSurface: String,
-    hostActions: (@Composable () -> Unit)? = null,
+    onOpenProject: (() -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     onAlarmChange: ((Boolean) -> Unit)? = null,
     project: ItemSheetProject? = null,
@@ -118,7 +118,7 @@ internal fun ItemSheetHost(
             onAddImageClick = { onAction(ItemSheetAction.AddImageAttachment) },
             onAddFileClick = { onAction(ItemSheetAction.AddFileAttachment) },
             canAddAttachment = ui.canAddAttachment,
-            hostActions = hostActions,
+            onOpenProject = onOpenProject,
             onCheckedChange = onCheckedChange,
             dueActions = ItemSheetDueActions(
                 onSetDate = { onAction(ItemSheetAction.ReminderPresetSelected(it)) },

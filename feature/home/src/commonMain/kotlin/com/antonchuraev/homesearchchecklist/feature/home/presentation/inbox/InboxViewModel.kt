@@ -364,6 +364,7 @@ class InboxViewModel(
             onTurnedOn = { emitMessage(Res.string.notif_granted_snackbar) },
             // The Home tab builds this screen ahead of its first visit.
             countsBeforeStatusCheck = false,
+            worthSaying = { _pages.value.orEmpty().hasTimedTask() },
             onShown = { homeHints?.mark(HomeOffer.NotificationsBanner) },
         ).also { it.start(reminderVariant = { false }) }
     }
@@ -845,7 +846,9 @@ class InboxViewModel(
                 emitMessage(Res.string.main_error_description)
                 setLoadError(Res.string.main_error_description)
             }.collect { pages ->
+                val hadTimedTask = _pages.value.orEmpty().hasTimedTask()
                 _pages.value = pages
+                if (pages.orEmpty().hasTimedTask() != hadTimedTask) launch { notificationsBanner?.refresh() }
                 // Any successful emission clears the error, whoever fixed it. Without this a failed
                 // ensureInbox followed by the row arriving from a sync on another device would pin
                 // the tab on Error over a problem that no longer exists.
@@ -1710,7 +1713,7 @@ class InboxViewModel(
                 autoDeleteCompleted = autoDeleteCompleted,
                 foldersEnabled = foldersEnabled,
                 weekly = viewMode == ChecklistViewMode.Weekly,
-                hasCompleted = fill?.items.orEmpty().any { it.checked },
+                completedCount = fill?.items.orEmpty().count { it.checked },
             ),
         )
     }

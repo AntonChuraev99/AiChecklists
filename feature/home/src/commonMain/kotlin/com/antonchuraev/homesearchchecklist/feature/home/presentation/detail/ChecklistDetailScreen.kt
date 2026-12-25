@@ -1,304 +1,287 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import aichecklists.core.designsystem.generated.resources.*
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
+import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChecklistRtl
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Note
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChecklistRtl
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.zIndex
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
-import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetDueActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.isReminderMissed
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
-import kotlin.math.roundToInt
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Tab
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonDestructive
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.FillOptionsSheet
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiChecklistAction
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.animateTo
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockAnchor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockFullExpandState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiGlassChatDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.rememberDockFullExpandState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiAttachButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiChecklistPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatDockItemCreateOverride
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipRow
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiItemCreatePromptChips
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppItemMetaChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChipStrip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.TokenChipPreview
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatDockItemCreateOverride
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockAnchor
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockFullExpandState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.FillOptionsSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiChecklistAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiGlassChatDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipStyle
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiChecklistPromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiItemCreatePromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.rememberDockFullExpandState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.asWholeUrl
 import com.antonchuraev.homesearchchecklist.desingsystem.util.displayDomain
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.rememberLinkifiedText
-import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.displayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
-import com.antonchuraev.homesearchchecklist.desingsystem.components.TokenChipPreview
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.formatReminderDateTime
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
-import aichecklists.core.designsystem.generated.resources.*
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureStar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureWhenChips
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetDueActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.isReminderMissed
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
+import kotlinx.datetime.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
-import kotlin.time.Clock
-import kotlin.time.Instant
-import kotlinx.coroutines.launch
-import kotlinx.datetime.*
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import androidx.compose.ui.platform.testTag
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
-import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
-import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Gap between the blocks of the v2 (redesign B) Standard list: header card → groups → Ask row. */
 private val DetailGroupGap = 12.dp
@@ -310,6 +293,8 @@ internal const val DetailContentTag = "detail_content"
 fun ChecklistDetailScreen(
     checklistId: Long,
     focusItemId: String? = null,
+    /** Come with the reminder sheet of the project open: "Remind" in the project sheet of the Inbox tab. */
+    openReminder: Boolean = false,
     /**
      * Folder drill-down level: id of the FOLDER node whose children are shown. null = checklist root.
      * Forwarded from the [com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute.ChecklistDetail]
@@ -407,6 +392,13 @@ fun ChecklistDetailScreen(
             onDelete = { viewModel.sendIntent(ChecklistDetailIntent.OnDeleteCorruptedChecklist) },
         )
         is ChecklistDetailState.Content -> {
+            var reminderAsked by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(openReminder) {
+                if (openReminder && !reminderAsked) {
+                    reminderAsked = true
+                    viewModel.sendIntent(ChecklistDetailIntent.OnReminderClick)
+                }
+            }
             // Display name, not the stored one: the chat shows it as the list it is talking about.
             val checklistTitle = currentState.checklist.displayName()
             ChecklistDetailContent(
@@ -449,6 +441,14 @@ fun ChecklistDetailScreen(
                             ),
                         )
                     }
+                },
+                captureVoice = { snackbars ->
+                    rememberCaptureDictation(
+                        surface = CaptureDictationSurface.DETAIL,
+                        draft = currentState.pendingItemInput,
+                        onText = { viewModel.sendIntent(ChecklistDetailIntent.OnItemInputChanged(it)) },
+                        snackbars = snackbars,
+                    )
                 },
             )
         }
@@ -644,6 +644,8 @@ private fun ChecklistDetailContent(
     onCallClick: (() -> Unit)? = null,
     projectStart: ProjectStartActions? = null,
     onAskGisti: ((String) -> Unit)? = null,
+    /** Dictation of the open dock, reporting to this screen's snackbar; null = no microphone. */
+    captureVoice: (@Composable (SnackbarHostState) -> CaptureVoice)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     // The name every title slot below prints. The system Inbox opens here like any checklist, and
@@ -1192,6 +1194,7 @@ private fun ChecklistDetailContent(
                             ask(state.pendingItemInput.trim())
                         }
                     },
+                    voice = captureVoice?.invoke(snackbarHostState),
                 )
             }
         }
@@ -2521,9 +2524,16 @@ private fun ChecklistDetailContent(
     // Overflow menu bottom sheet
     if (state.showOverflowSheet) {
         OverflowMenuSheet(
+            header = ProjectSheetHeader(
+                checklistId = state.checklist.id,
+                name = state.checklist.displayName(),
+                colorIndex = state.checklist.colorIndex,
+                emoji = state.checklist.emoji,
+                mark = useInlineAddRow && state.currentFolderId == null && !state.checklist.isInbox,
+            ),
             separateCompleted = state.separateCompleted,
             autoDeleteCompleted = state.autoDeleteCompleted,
-            hasCompletedItems = state.defaultFill?.items?.any { it.checked } == true,
+            completedCount = state.defaultFill?.items.orEmpty().count { it.checked },
             foldersEnabled = state.foldersEnabled,
             insideFolder = state.currentFolderId != null,
             isWeeklyMode = state.checklist.viewMode == ChecklistViewMode.Weekly,
@@ -2546,18 +2556,15 @@ private fun ChecklistDetailContent(
                 onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
                 showFillSheet = true
             },
-            // v2 only: Share left the toolbar to keep the bar at three icons. Null in control, where
-            // the toolbar button is still there.
-            // v2 Standard has it in the header capsule.
-            onShareClick = if (useInlineAddRow && !v2Standard) {
-                {
-                    // Dismiss first, like Edit and Fill: OnShareClick navigates away, and a sheet
-                    // left open behind the navigation is still there on the way back.
-                    onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
-                    onIntent(ChecklistDetailIntent.OnShareClick)
-                }
-            } else {
-                null
+            // Dismiss first, like Edit and Fill: OnShareClick navigates away, and a sheet left open behind
+            // the navigation is still there on the way back.
+            onShareClick = {
+                onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
+                onIntent(ChecklistDetailIntent.OnShareClick)
+            },
+            onReminderClick = {
+                onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
+                onIntent(ChecklistDetailIntent.OnReminderClick)
             },
             onCreateFolder = {
                 onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
@@ -4291,6 +4298,7 @@ private fun DetailCaptureDock(
     title: String,
     onIntent: (ChecklistDetailIntent) -> Unit,
     onAskGisti: (() -> Unit)?,
+    voice: CaptureVoice?,
 ) {
     val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemWithParse) }
     // A typed val, not `if` inline in the argument: a lambda produced by an expression branch is
@@ -4321,31 +4329,64 @@ private fun DetailCaptureDock(
             text = state.pendingItemInput,
             parsedToken = state.parsedToken,
         ).smartAddHighlightRange(),
-        // Redesign B pass 2: staged files at the top of the composer card, the same chip set
-        // under the text row. Visual only — same intents, same state.
         attachments = attachmentsSlot,
-        attributes = {
-            ItemCreateChipsRow(
-                state = state,
-                onIntent = onIntent,
-                horizontalPadding = AppDimens.SpacingSm,
-                soft = true,
-            )
-        },
-        actionRow = {
-            CaptureActionRow(
-                canAdd = state.pendingItemInput.isNotBlank(),
-                onAdd = onAdd,
-                // Staged files belong to a task: the chat message could not carry them.
-                onAskGisti = onAskGisti.takeIf { state.itemCreatePendingAttachments.isEmpty() },
-            ) {
-                GistiAttachButton(
-                    onClick = { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) },
-                    contentDescription = stringResource(Res.string.attachment_add_file_button),
-                )
-            }
-        },
+        voice = voice,
+        chips = { DetailCaptureChips(state, onIntent, onAskGisti) },
     )
+}
+
+@Composable
+private fun DetailCaptureChips(
+    state: ChecklistDetailState.Content,
+    onIntent: (ChecklistDetailIntent) -> Unit,
+    onAskGisti: (() -> Unit)?,
+) = CaptureChipStrip {
+    val repeat = state.itemCreateRepeat
+    CaptureWhenChips(
+        draft = TaskDraft(
+            text = state.pendingItemInput,
+            parsedToken = state.parsedToken.takeIf { repeat == null },
+            reminderPreset = state.itemCreateReminderPreset,
+            reminderAt = state.itemCreateReminderAt,
+        ),
+        onPreset = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(it)) },
+        onOpen = { onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested) },
+        // A date read from the words goes away with the words.
+        onClear = if (state.itemCreateReminderAt == null) null else {
+            { onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) }
+        },
+        nowMillis = currentTimeMillis(),
+    )
+    CaptureStar(state.itemCreateImportant) { onIntent(ChecklistDetailIntent.OnItemCreateImportantToggled) }
+    CaptureChip(
+        label = repeat?.let { resolveRepeatSummaryLabel(it) } ?: stringResource(Res.string.item_create_chip_repeat),
+        icon = Icons.Outlined.Repeat,
+        active = repeat != null,
+        onClick = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested) },
+        onClear = if (repeat == null) null else {
+            { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) }
+        },
+        clearLabel = stringResource(Res.string.due_rail_clear_repeat_a11y),
+        tag = "capture_repeat",
+    )
+    if (state.itemCreateReminderPreset != ItemCreateReminderPreset.ONE_HOUR) {
+        CaptureChip(
+            label = stringResource(Res.string.item_create_chip_in_1_hour),
+            onClick = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(ItemCreateReminderPreset.ONE_HOUR)) },
+            tag = "capture_one_hour",
+        )
+    }
+    CaptureChip(
+        label = null,
+        description = stringResource(Res.string.attachment_add_file_button),
+        icon = TaskSheetIcons.Clip,
+        onClick = { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) },
+        tag = "capture_attach",
+    )
+    // Staged files belong to a task: the chat message could not carry them.
+    if (onAskGisti != null && state.itemCreatePendingAttachments.isEmpty()) {
+        CaptureAskChip(aboutText = state.pendingItemInput.isNotBlank(), onClick = onAskGisti)
+    }
 }
 
 /** `ai_entry_tapped` from an empty list's own screen, beside the Inbox tab's `project_empty`. */

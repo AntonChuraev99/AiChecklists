@@ -2876,4 +2876,11 @@
     <string name="empty_have_link_row">Список уже есть на фото или в файле</string>
     <string name="home_hint_cloud">Облако внизу открывает чат. Удерживайте его, чтобы говорить.</string>
     <string name="home_hint_cloud_action">Открыть чат</string>
+    <string name="task_sheet_other_date">Другая дата</string>
+    <string name="project_sheet_look_hint">Название, цвет, смайлик</string>
+    <string name="project_sheet_name_hint">Название и задачи</string>
+    <string name="project_sheet_view">Вид списка</string>
+    <string name="project_sheet_fill">Заполнить</string>
+    <string name="project_sheet_section_project">Только этот проект</string>
+    <string name="project_sheet_section_inbox">Все списки во «Входящих»</string>
 </resources>

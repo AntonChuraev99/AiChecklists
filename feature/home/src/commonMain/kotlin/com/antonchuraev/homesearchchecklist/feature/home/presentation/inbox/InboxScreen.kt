@@ -5,14 +5,13 @@ import aichecklists.core.designsystem.generated.resources.cancel
 import aichecklists.core.designsystem.generated.resources.checklist_delete_message
 import aichecklists.core.designsystem.generated.resources.checklist_delete_title
 import aichecklists.core.designsystem.generated.resources.checklist_name_placeholder
-import aichecklists.core.designsystem.generated.resources.inbox_project_rename_title
 import aichecklists.core.designsystem.generated.resources.delete
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_empty_description
 import aichecklists.core.designsystem.generated.resources.inbox_empty_title
 import aichecklists.core.designsystem.generated.resources.inbox_error_retry
-import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.inbox_project_empty_description
+import aichecklists.core.designsystem.generated.resources.inbox_project_rename_title
 import aichecklists.core.designsystem.generated.resources.inbox_quick_add_placeholder
 import aichecklists.core.designsystem.generated.resources.inbox_section_anytime
 import aichecklists.core.designsystem.generated.resources.inbox_section_overdue
@@ -87,88 +86,82 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
 import com.antonchuraev.homesearchchecklist.desingsystem.chrome.PlateAddActionEffect
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ListMenu
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetRow
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AiInviteStyle
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPlanNudge
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
+import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTabMark
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegmentShape
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
-import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ImportantStarToggle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
-import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserve
-import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTabMark
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectChip
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSourcesRow
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CollapsibleSourceRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueSheetHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DueRailSection
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxSourcesLink
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ListMenu
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxSourcesLink
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 
 /**
  * The v2 Inbox tab — quick capture first, triage later.
@@ -248,6 +241,8 @@ fun InboxScreen(
      * question passes it; nothing here draws one.
      */
     questionOnScreen: Boolean = false,
+    /** Dictation into the dock's empty field; null = no microphone. */
+    captureVoice: CaptureVoice? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     WhilePageShown { LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) } }
@@ -419,72 +414,20 @@ fun InboxScreen(
                     // and the planner do not fit a 360×800 window together) and comes back on
                     // Done. UI-local — the dock owns focus, the draft is untouched.
                     inputSuspended = content.due.plannerExpanded || content.capturePickerOpen,
-                    // The due rail, replacing the chip row this dock carried until now.
-                    //
-                    // Pick time and Repeat are no longer switched OFF: they moved into the rail's
-                    // planner panel, and the sheets behind them are mounted by THIS screen
-                    // ([DraftDueSheetHost], below the scaffold) rather than only by the detail
-                    // screen. The flags existed so a chip could not swallow its tap; the host now
-                    // exists, so the reason is gone.
-                    //
-                    // The Smart-Add token preview goes with the old row on purpose — the leading
-                    // chip is now the single answer to "when" and shows the parsed phrase itself.
-                    //
-                    // Inside the composer card since redesign B pass 2, under the text row: the
-                    // date is a property of the task being typed, so it shares the task's card.
-                    // 8dp edge inset — the card already sits 12dp in from the plate.
-                    attributes = {
-                        DueRailSection(
+                    voice = captureVoice,
+                    chips = {
+                        CaptureChips(
                             draft = content.draft,
                             due = content.due,
-                            onIntent = { onIntent(InboxIntent.OnDue(it)) },
-                            // The tab's own ticking clock, so the rail cannot disagree with the
-                            // list behind it about whether a time has passed — and so a
-                            // screenshot can pin it.
-                            nowMillis = content.nowMillis,
-                            horizontalPadding = AppDimens.SpacingSm,
-                        )
-                    },
-                    // Important, in the input row beside the "+" since 2026-09-03 — it used to be
-                    // pinned right of the due rail, where it read as a second primary action and
-                    // folded away with the offers whenever the planner was open. Same intent,
-                    // same draft flag; only the seat changed. See `ImportantStarToggle`.
-                    trailingToggle = {
-                        ImportantStarToggle(
-                            selected = content.draft.important,
-                            onClick = {
-                                onIntent(
-                                    InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)
-                                )
-                            },
-                        )
-                    },
-                    belowInput = {
-                        // The sources are an alternative to typing: gone with the first letter, and
-                        // while the planner needs the room (measured on 320dp at fontScale 1.3).
-                        CollapsibleSourceRow(
-                            collapsed = content.due.plannerExpanded || content.draft.text.isNotBlank(),
-                        ) {
-                            CaptureSourcesRow(
-                                onSelect = { kind ->
-                                    onIntent(InboxIntent.OnAiSourceTapped(kind, AiEntrySource.CAPTURE_DOCK_INBOX))
-                                },
-                            )
-                        }
-                    },
-                    actionRow = {
-                        CaptureActionRow(
-                            canAdd = content.draft.text.isNotBlank(),
-                            onAdd = { onIntent(InboxIntent.OnQuickAddSubmit) },
+                            onDue = { onIntent(InboxIntent.OnDue(it)) },
+                            onImportant = { onIntent(InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)) },
+                            target = content.capturePage?.toCaptureTarget(),
+                            onTarget = { onIntent(InboxIntent.OnCapturePickerOpen) },
                             onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
-                        ) {
-                            content.capturePage?.let { page ->
-                                CaptureProjectChip(
-                                    target = page.toCaptureTarget(),
-                                    onClick = { onIntent(InboxIntent.OnCapturePickerOpen) },
-                                )
-                            }
-                        }
+                            onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
+                            // The tab's own clock, so the chips cannot disagree with the list behind them.
+                            nowMillis = content.nowMillis,
+                        )
                     },
                 )
             }
@@ -647,7 +590,7 @@ fun InboxScreen(
 
         content.projectMenu?.let { step ->
             content.pages.firstOrNull { it.checklistId == step.checklistId }?.let { page ->
-                ProjectMenuHost(step = step, settings = page.menu, onIntent = onIntent)
+                ProjectMenuHost(step, page, content.displayOptions, onIntent)
             }
         }
 
@@ -755,16 +698,8 @@ private fun InboxItemSheetHost(
             )
         },
         onProjectClick = { onIntent(InboxIntent.OnMovePickerOpen) },
-        hostActions = {
-            // "Open project" — only on project pages: the system Inbox page has no detail screen.
-            if (page != null && !page.isInbox) {
-                TaskSheetRow(
-                    icon = TaskSheetIcons.Open,
-                    label = stringResource(Res.string.inbox_open_project_action),
-                    onClick = { onIntent(InboxIntent.OnOpenProject(page.checklistId)) },
-                )
-            }
-        },
+        // Only on project pages: the system Inbox page has no detail screen.
+        onOpenProject = page?.takeUnless { it.isInbox }?.let { { onIntent(InboxIntent.OnOpenProject(it.checklistId)) } },
         hostSurface = { surface ->
             if (surface == InboxItemSheetSurface.MOVE_PICKER) {
                 InboxMoveProjectPicker(moveTargets = content.moveTargets, onIntent = onIntent)

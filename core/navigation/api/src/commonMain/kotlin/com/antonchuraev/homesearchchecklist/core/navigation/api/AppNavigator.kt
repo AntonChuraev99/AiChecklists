@@ -131,6 +131,9 @@ interface AppNavigator {
     fun navigateToFolder(checklistId: Long, folderId: String) =
         navigateToChecklistDetail(checklistId)
 
+    /** The checklist's own screen with the reminder sheet of the whole list open. A default body, as above. */
+    fun navigateToChecklistReminder(checklistId: Long) = navigateToChecklistDetail(checklistId)
+
     /**
      * Navigate to fill detail. If clearBackStack is true, clears back stack to main screen.
      */
