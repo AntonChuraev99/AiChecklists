@@ -28,6 +28,13 @@ data class ChecklistSyncData(
      */
     val isInbox: Boolean = false,
     val fills: List<FillSyncData> = emptyList(),
+    /**
+     * The project's colour as stored, "taken off" included (`ProjectAppearanceColumns.kt`). Null = the
+     * document has no such field: a sender leaves the key out, a reader keeps its own value.
+     */
+    val colorIndex: Int? = null,
+    /** The project's emoji, same three states as [colorIndex]. */
+    val emoji: String? = null,
 )
 
 @Serializable

@@ -32,6 +32,27 @@ sealed interface TodayReminderInfo {
      */
     val isInbox: Boolean
 
+    /** Colour of the parent project ([Checklist.colorIndex]); null = not chosen. */
+    val colorIndex: Int?
+
+    /** Emoji of the parent project ([Checklist.emoji]); null = not chosen. */
+    val emoji: String?
+
+    /**
+     * Repeat rule of the task or list behind this entry ("Every day", "Mondays"), null when it does not
+     * repeat. Also set on a one-shot entry ([isRecurring] = false) of something that repeats as well.
+     */
+    val repeatRule: ReminderRepeatRule?
+
+    /** Time of day of [repeatRule], minutes from local midnight. */
+    val repeatTimeOfDayMinutes: Int?
+
+    /**
+     * Whether the task is done. Always false from `observeRemindersInRange`, which leaves done tasks
+     * out; see `observeRemindersInRangeWithDone`. A list-level reminder has no done state.
+     */
+    val isDone: Boolean
+
     data class ChecklistLevel(
         override val checklistId: Long,
         override val checklistName: String,
@@ -39,8 +60,15 @@ sealed interface TodayReminderInfo {
         override val isRecurring: Boolean,
         override val priority: Int = 0,
         override val isInbox: Boolean = false,
-    ) : TodayReminderInfo
+        override val colorIndex: Int? = null,
+        override val emoji: String? = null,
+        override val repeatRule: ReminderRepeatRule? = null,
+        override val repeatTimeOfDayMinutes: Int? = null,
+    ) : TodayReminderInfo {
+        override val isDone: Boolean get() = false
+    }
 
+    /** @param isFolder the row is a folder of its list: it can carry a reminder but is never ticked. */
     data class ItemLevel(
         override val checklistId: Long,
         override val checklistName: String,
@@ -51,5 +79,11 @@ sealed interface TodayReminderInfo {
         override val isRecurring: Boolean,
         override val priority: Int = 0,
         override val isInbox: Boolean = false,
+        override val colorIndex: Int? = null,
+        override val emoji: String? = null,
+        override val repeatRule: ReminderRepeatRule? = null,
+        override val repeatTimeOfDayMinutes: Int? = null,
+        override val isDone: Boolean = false,
+        val isFolder: Boolean = false,
     ) : TodayReminderInfo
 }

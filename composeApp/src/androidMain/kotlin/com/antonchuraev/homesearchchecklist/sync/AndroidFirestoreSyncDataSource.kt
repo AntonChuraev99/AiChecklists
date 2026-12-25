@@ -312,6 +312,10 @@ internal fun ChecklistSyncData.toMap(): Map<String, Any?> = mapOf(
     "isDeleted" to isDeleted,
     "isInbox" to isInbox,
     "fills" to fills.map { it.toMap() },
+) + listOfNotNull(
+    // Left out when unknown: the upload merges, so a null here would wipe a value another device wrote.
+    colorIndex?.let { "colorIndex" to it },
+    emoji?.let { "emoji" to it },
 )
 
 internal fun Map<String, Any?>.toFillSyncData(): FillSyncData = FillSyncData(
@@ -350,6 +354,9 @@ internal fun Map<String, Any?>.toChecklistSyncData(documentId: String): Checklis
         isDeleted = (this["isDeleted"] as? Boolean) ?: false,
         isInbox = (this["isInbox"] as? Boolean) ?: false,
         fills = fillsList,
+        // Number, not Long: a JS client may store it as a double.
+        colorIndex = (this["colorIndex"] as? Number)?.toInt(),
+        emoji = this["emoji"] as? String,
     )
 }
 

@@ -70,6 +70,8 @@ class AndroidFirestoreSyncDataSourceMappingTest {
                 isDeleted = true,
             ),
         ),
+        colorIndex = 4,
+        emoji = "🧳",
     )
 
     @Test
@@ -170,6 +172,31 @@ class AndroidFirestoreSyncDataSourceMappingTest {
         val restored = legacyDocument.toChecklistSyncData(documentId = "checklist-cloud-1")
 
         assertEquals(false, restored.separateCompleted)
+    }
+
+    @Test
+    fun checklistSyncData_toMap_writesColorAndEmoji_andLeavesThemOutWhenUnknown() {
+        val chosen = fullyPopulated().toMap()
+        assertEquals(4 to "🧳", chosen["colorIndex"] to chosen["emoji"])
+
+        // The upload merges: an explicit null would wipe the choice another device has pushed.
+        val unknown = fullyPopulated().copy(colorIndex = null, emoji = null).toMap()
+        assertEquals(emptySet(), unknown.keys intersect setOf("colorIndex", "emoji"))
+
+        val takenOff = fullyPopulated().copy(colorIndex = -1, emoji = "").toMap()
+        assertEquals(-1 to "", takenOff["colorIndex"] to takenOff["emoji"])
+    }
+
+    @Test
+    fun checklistSyncData_toChecklistSyncData_readsColorAndEmoji_andTellsAbsentFromTakenOff() {
+        val document = fullyPopulated().toMap().throughFirestoreWire()
+        fun read(map: Map<String, Any?>) =
+            map.toChecklistSyncData(documentId = "checklist-cloud-1").let { it.colorIndex to it.emoji }
+
+        assertEquals(4 to "🧳", read(document))
+        assertEquals(4 to "🧳", read(document + ("colorIndex" to 4.0)), "a JS writer stores a double")
+        assertEquals(null to null, read(document - "colorIndex" - "emoji"), "an older writer")
+        assertEquals(-1 to "", read(document + ("colorIndex" to -1L) + ("emoji" to "")), "taken off")
     }
 
     @Test

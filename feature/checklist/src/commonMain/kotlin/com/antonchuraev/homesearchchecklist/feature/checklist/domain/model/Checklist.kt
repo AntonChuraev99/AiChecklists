@@ -71,10 +71,17 @@ data class Checklist(
      * against the free-tier checklist limit — otherwise the v2 arm would silently lose one of the
      * 5 free slots, a monetisation delta *inside* the A/B experiment.
      *
-     * Kept LAST in the constructor on purpose: [Checklist] is `@Serializable` and appending a
-     * defaulted field keeps every already-persisted JSON payload decodable.
+     * New fields go AFTER it: [Checklist] is `@Serializable` and appending a defaulted field keeps
+     * every already-persisted JSON payload decodable.
      */
     val isInbox: Boolean = false,
+    /**
+     * The project's colour: an index in the project palette, or null when the user did not choose one.
+     * Changed only through `ChecklistRepository.updateChecklistAppearance`.
+     */
+    val colorIndex: Int? = null,
+    /** The project's emoji, one sign, or null when the user did not choose one. Written like [colorIndex]. */
+    val emoji: String? = null,
 )
 
 /**

@@ -52,6 +52,9 @@ data class ChecklistRow(
      * while the DB column is perfectly correct. Keep it wired in [toChecklistSafe].
      */
     val isInbox: Boolean,
+    // Raw stored values — see ProjectAppearanceColumns.kt. Keep them wired in toChecklistSafe() too.
+    val colorIndex: Int?,
+    val emoji: String?,
 )
 
 internal const val CHECKLIST_ROW_TAG = "ChecklistRepository"
@@ -122,5 +125,7 @@ internal fun ChecklistRow.toChecklistSafe(
         syncStatus = syncStatus,
         isDeleted = isDeleted,
         isInbox = isInbox,
+        colorIndex = colorIndexOrNull(colorIndex),
+        emoji = emojiOrNull(emoji),
     )
 }

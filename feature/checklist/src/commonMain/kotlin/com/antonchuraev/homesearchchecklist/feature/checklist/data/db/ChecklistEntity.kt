@@ -38,6 +38,10 @@ data class ChecklistEntity(
      * = false)` a drifting migration does not crash, it silently wipes every local checklist.
      */
     val isInbox: Boolean = false,
+    /** Raw stored value, see `ProjectAppearanceColumns.kt`. Read it through [toDomain]. */
+    val colorIndex: Int? = null,
+    /** Raw stored value, like [colorIndex]. */
+    val emoji: String? = null,
 )
 
 fun ChecklistEntity.toDomain() = Checklist(
@@ -61,6 +65,8 @@ fun ChecklistEntity.toDomain() = Checklist(
     syncStatus = syncStatus,
     isDeleted = isDeleted,
     isInbox = isInbox,
+    colorIndex = colorIndexOrNull(colorIndex),
+    emoji = emojiOrNull(emoji),
 )
 
 fun Checklist.toEntity() = ChecklistEntity(
@@ -84,4 +90,6 @@ fun Checklist.toEntity() = ChecklistEntity(
     syncStatus = syncStatus,
     isDeleted = isDeleted,
     isInbox = isInbox,
+    colorIndex = colorIndex,
+    emoji = emoji,
 )

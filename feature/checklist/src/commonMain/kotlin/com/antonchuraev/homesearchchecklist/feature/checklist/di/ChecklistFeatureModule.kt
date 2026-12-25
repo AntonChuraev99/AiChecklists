@@ -24,6 +24,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.Smar
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,9 @@ val checklistFeatureModule = module {
         )
     }
     single { RecoverRecurringRemindersUseCase(get(), get(), getOrNull()) }
+    // Stateless, like the use case below.
+    factory { ItemReminderWriter(repository = get(), reminderScheduler = get(), analytics = get()) }
+    factory { CarryOverUseCase(repository = get(), reminderWriter = get(), logger = get()) }
     // Stateless — a factory, not a single: the Inbox screen's ViewModel is the only caller and the
     // use case itself is idempotent, so there is nothing worth keeping alive between screens.
     factory { EnsureInboxUseCase(repository = get(), analytics = get(), logger = get()) }
