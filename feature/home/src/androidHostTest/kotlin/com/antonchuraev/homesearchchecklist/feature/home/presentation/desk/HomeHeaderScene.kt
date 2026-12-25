@@ -134,16 +134,19 @@ class HomeHeaderScene {
     private fun DeskPage() {
         val scroll = rememberScrollState()
         val state = rememberUpdatedState(desk)
+        // One lambda for the header and the page, as DeskScreen wires both to one ViewModel.
+        val onIntent: (DeskIntent) -> Unit = {
+            deskIntents += it
+            if (it is DeskIntent.EnterEdit) enterEdit()
+        }
         DisposableEffect(Unit) {
-            host.desk = HomeDeskHeader(state, deskLocal, scroll) {
-                deskIntents += it
-                if (it is DeskIntent.EnterEdit) enterEdit()
-            }
+            host.openList = { onChoose(HomeView.Inbox) }
+            host.desk = HomeDeskHeader(state, deskLocal, scroll, onIntent)
             onDispose { host.desk = null }
         }
         DeskContent(
             state = desk,
-            onIntent = {},
+            onIntent = onIntent,
             actions = DeskItemActions.Preview,
             nowMillis = NOW,
             local = deskLocal.value,

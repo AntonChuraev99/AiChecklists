@@ -145,7 +145,7 @@ class HomeBuiltAheadTest {
             completedItems = object : CompletedItemsRepository {
                 override fun observeItemsCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> = flowOf(emptyList())
             },
-            deskPrefs = calls.watch<DeskPrefsRepository>(null, "getFirstTickDone" to flowOf(false), "getBriefDay" to 0L, "setBriefDay" to Unit),
+            deskPrefs = calls.watch<DeskPrefsRepository>(null, "getFirstTickDone" to flowOf(false), "getBriefDay" to 0L, "setBriefDay" to Unit, "getAutoAddedTiles" to emptySet<String>()),
             homeView = HomeViewHolder(calls.watch<HomeViewPrefsRepository>(null), analytics, logger, deskSupported = true),
             reminderScheduler = calls.watch<ChecklistReminderScheduler>(NoOpScheduler()),
             analytics = analytics,

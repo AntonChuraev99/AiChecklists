@@ -75,8 +75,9 @@ class HomeHintRulesTest {
     fun newUser_order() {
         assertEquals(HomeHintId.Add, decideHomeHint(newUser()))
         assertEquals(HomeHintId.Phone, decideHomeHint(newUser().finished(HomeHintId.Add)))
-        assertEquals(HomeHintId.Switch, decideHomeHint(newUser().finished(HomeHintId.Add, HomeHintId.Phone)))
-        assertNull(decideHomeHint(newUser().finished(HomeHintId.Add, HomeHintId.Phone, HomeHintId.Switch)))
+        // The desk's "All tasks as a list" line says the rest: a new user has no hint about the views.
+        assertNull(decideHomeHint(newUser().finished(HomeHintId.Add, HomeHintId.Phone)))
+        assertFalse(HomeHintId.Switch in homeHintOrder(newUser().record, today))
     }
 
     @Test
@@ -99,6 +100,7 @@ class HomeHintRulesTest {
     @Test
     fun switch_onlyWhereItLeadsAway() {
         assertEquals(HomeHintId.Phone, decideHomeHint(base().finished(HomeHintId.Cloud).copy(view = HomeView.Desk)), "a long-time user already on the desk")
+        assertEquals(HomeHintId.Phone, decideHomeHint(base().finished(HomeHintId.Cloud, HomeHintId.Add).copy(view = HomeView.Desk)))
         assertNull(decideHomeHint(newUser().finished(HomeHintId.Add, HomeHintId.Phone).copy(view = HomeView.Inbox)))
     }
 
@@ -115,13 +117,17 @@ class HomeHintRulesTest {
     @Test fun add_skippedWithoutAFreeList() = assertEquals(HomeHintId.Phone, decideHomeHint(newUser().copy(freeList = false)))
 
     @Test
-    fun phone_skippedWhenItCannotBePinned() =
-        assertEquals(HomeHintId.Switch, decideHomeHint(newUser().finished(HomeHintId.Add).copy(canPinToday = false)))
+    fun phone_skippedWhenItCannotBePinned() {
+        assertNull(decideHomeHint(newUser().finished(HomeHintId.Add).copy(canPinToday = false)))
+        // With something after it in the order, that one takes its place.
+        val longTime = base().finished(HomeHintId.Cloud, HomeHintId.Switch).copy(view = HomeView.Desk, canPinToday = false)
+        assertEquals(HomeHintId.Add, decideHomeHint(longTime))
+    }
 
     @Test
     fun phone_skippedWhenTheWidgetOfferWentToAnother_butNotWhenItsOwn() {
         val phoneNext = newUser().finished(HomeHintId.Add).copy(widgetOfferTaken = true)
-        assertEquals(HomeHintId.Switch, decideHomeHint(phoneNext))
+        assertNull(decideHomeHint(phoneNext))
         val second = phoneNext.copy(record = phoneNext.record.afterShown(HomeHintId.Phone.key, today - 1))
         assertEquals(HomeHintId.Phone, decideHomeHint(second))
     }
@@ -139,7 +145,10 @@ class HomeHintRulesTest {
         val once = newUser().record.afterClosed(HomeHintId.Add.key)
         assertNull(decideHomeHint(newUser().copy(record = once.afterClosed(HomeHintId.Phone.key))))
         val tapped = once.afterTapped().afterClosed(HomeHintId.Phone.key)
-        assertEquals(HomeHintId.Switch, decideHomeHint(newUser().copy(record = tapped)))
+        // A new user's order ends at Phone, so what the tap keeps is shown on the long-time order.
+        assertNull(decideHomeHint(newUser().copy(record = tapped)))
+        val longTime = base().record.afterClosed(HomeHintId.Cloud.key).afterTapped().afterClosed(HomeHintId.Switch.key)
+        assertEquals(HomeHintId.Phone, decideHomeHint(base().copy(record = longTime, view = HomeView.Desk)))
     }
 
     @Test

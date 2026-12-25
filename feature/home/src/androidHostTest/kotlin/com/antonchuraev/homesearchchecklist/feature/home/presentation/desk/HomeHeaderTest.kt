@@ -96,14 +96,16 @@ class HomeHeaderTest {
                     assertTrue("$name: 48dp high", n.touchBoundsInRoot.height >= 48 * px - 1f)
                 }
                 assertEquals("$name: ⋮ is whole", 48f, more.touchBoundsInRoot.width / px, 0.5f)
-                // The desk's ⋮ stands beside the switch, the list's one under it, at the end of the tabs.
+                // Both ⋮ stand under the switch: the list's at the end of its tabs, the desk's at the end of its line.
+                assertTrue("$name: ⋮ under the switch", more.positionInRoot.y >= list.positionInRoot.y + list.size.height)
                 if (pane.desk) {
-                    assertTrue("$name: ⋮ before the switch", more.right <= list.left + 0.5f)
-                } else {
-                    assertTrue("$name: ⋮ under the switch", more.positionInRoot.y >= list.positionInRoot.y + list.size.height)
+                    val line = rule.onNodeWithTag("desk_open_list").assertIsDisplayed().fetchSemanticsNode()
+                    assertTrue("$name: the line starts inside", line.left >= frame.left)
+                    assertTrue("$name: the line stops before ⋮, ${line.right} of ${more.left}", line.right <= more.left + 0.5f)
+                    assertTrue("$name: the line is 48dp high", line.touchBoundsInRoot.height >= 48 * px - 1f)
                 }
                 assertTrue("$name: sides do not overlap", list.right <= desk.left + 0.5f)
-                assertDateWhole(name, before = if (pane.desk) more.left else list.left)
+                assertDateWhole(name, before = list.left)
                 if (!pane.desk) assertPageNamed(name)
                 Triple(list.positionInRoot.y, list.left, desk.right)
             }
@@ -144,8 +146,11 @@ class HomeHeaderTest {
         assertTrue("words at 412dp × 1.3", openWidthDp() > 100f)
         scene.widthDp = 360
         assertTrue("words at 360dp × 1.3", openWidthDp() > 100f)
+        // The desk's ⋮ left the header for the desk's line, so the date needs less and 320dp keeps the words.
         scene.widthDp = 320
-        assertEquals("glyphs only at 320dp × 1.3", 52f, openWidthDp(), 0.6f)
+        assertTrue("words at 320dp × 1.3", openWidthDp() > 100f)
+        scene.widthDp = 280
+        assertEquals("glyphs only at 280dp × 1.3", 52f, openWidthDp(), 0.6f)
     }
 
     // ── Roles ─────────────────────────────────────────────────────────────────
@@ -221,7 +226,8 @@ class HomeHeaderTest {
         show()
         runBlocking { scene.host.desk!!.scroll.scrollTo(500) }
         rule.waitForIdle()
-        assertEquals("the header left the frame", 0f, node("desk_more_options").boundsInRoot.height, 0f)
+        assertEquals("the header left the frame", 0f, node("desk_view_toggle_home").boundsInRoot.height, 0f)
+        assertEquals("and the desk's line with it", 0f, node("desk_more_options").boundsInRoot.height, 0f)
 
         scene.pane = HomeHeaderScene.LIST
         rule.waitForIdle()

@@ -146,8 +146,10 @@ class HomeHintViewModelTest {
     @Test
     fun widgetOfferTakenByAnother_phoneIsPassedOver() = test(done = setOf("add")) {
         gate.taken = true
-        appear()
-        assertEquals(HomeHintId.Switch, shown()?.id)
+        scene(HomeHintScene(active = true, view = HomeView.Desk, ready = true))
+        advanceTimeBy(HOME_HINT_QUIET_MILLIS + 1)
+        // Nothing follows Phone for a new user.
+        assertNull(shown())
     }
 
     @Test

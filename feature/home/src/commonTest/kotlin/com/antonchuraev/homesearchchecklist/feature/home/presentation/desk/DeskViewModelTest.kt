@@ -60,6 +60,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -834,6 +835,7 @@ class DeskViewModelTest {
         keepSubscribed: Boolean = true,
         completed: Flow<List<CompletedFillItem>> = flowOf(emptyList()),
         ai: DeskAiDeps? = null,
+        prefs: DeskPrefsRepository = FakeDeskPrefs(),
     ): Harness {
         val dao = FakeDeskDao()
         if (tiles.isNotEmpty()) dao.insertTiles(tiles)
@@ -851,7 +853,7 @@ class DeskViewModelTest {
             completedItems = object : CompletedItemsRepository {
                 override fun observeItemsCompletedSince(sinceMillis: Long): Flow<List<CompletedFillItem>> = completed
             },
-            deskPrefs = FakeDeskPrefs(),
+            deskPrefs = prefs,
             homeView = HomeViewHolder(FakeHomeViewPrefs(), analytics, logger, deskSupported = true),
             reminderScheduler = NoScheduler,
             analytics = analytics,
@@ -879,6 +881,70 @@ class DeskViewModelTest {
 
     private fun tile(id: Long, kind: String, size: String, position: Int) =
         DeskTileEntity(id = id, tileKey = "t$id", kind = kind, size = size, position = position, createdAt = 1)
+
+    // ── A new desk says nothing twice (SPEC first-minutes §9) ────────────────
+
+    private fun newDeskTiles() = listOf(
+        DeskTileEntity(id = 1, tileKey = "t1", kind = "Today", size = "Large", position = 0, briefSlot = 0, createdAt = 1),
+        tile(2, "QuickCapture", "Wide", 1),
+    )
+
+    private fun twoDays() = inboxWith(
+        ChecklistFillItem(text = "a", checked = false).withReminderAt(NOW + 3_600_000L),
+        ChecklistFillItem(text = "b", checked = false).withReminderAt(NOW + 3 * 86_400_000L),
+    )
+
+    /** The desk of a device with [prefs], opened once; [check] reads it while it is on screen. */
+    private suspend fun TestScope.openDesk(prefs: DeskPrefsRepository, seed: Pair<Checklist, ChecklistFill> = twoDays(), check: suspend (Harness) -> Unit) {
+        val h = harness(this, tiles = newDeskTiles(), seed = seed, prefs = prefs)
+        onScreen(h) { check(h) }
+    }
+
+    private val startKinds = listOf(DeskTileKind.Today, DeskTileKind.QuickCapture)
+
+    @Test
+    fun newDesk_getsTheReminderAndWeekTiles_whenTasksStandOnTwoDays_once() = runTest(dispatcher) {
+        val prefs = FakeDeskPrefs(autoAdded = emptySet())
+
+        openDesk(prefs) { h ->
+            h.vm.sendIntent(DeskIntent.Started(DeskVisitSource.entries.first()))
+            runCurrent()
+
+            assertEquals(startKinds + listOf(DeskTileKind.NextReminder, DeskTileKind.WeekAhead), h.layout().map { it.kind })
+            assertEquals(setOf("NextReminder", "WeekAhead"), prefs.autoAdded)
+        }
+    }
+
+    @Test
+    fun newDesk_aTileThePersonRemovedDoesNotComeBack() = runTest(dispatcher) {
+        openDesk(FakeDeskPrefs(autoAdded = setOf("NextReminder", "WeekAhead"))) { h ->
+            assertEquals(startKinds, h.layout().map { it.kind })
+        }
+    }
+
+    @Test
+    fun aDeskSeededBeforeThisRelease_isLeftAsItIs() = runTest(dispatcher) {
+        openDesk(FakeDeskPrefs(autoAdded = null)) { h -> assertEquals(startKinds, h.layout().map { it.kind }) }
+    }
+
+    private fun TestScope.aiEntryHeld(h: Harness): Boolean =
+        assertIs<DeskScreenState.Content>(h.collectStates(this).last()).aiEntryHeld
+
+    @Test
+    fun ownWidgetPlaces_waitOnANewDesk_withFewerThanFourTasks() = runTest(dispatcher) {
+        openDesk(FakeDeskPrefs(autoAdded = emptySet())) { h -> assertTrue(aiEntryHeld(h)) }
+    }
+
+    @Test
+    fun ownWidgetPlaces_standOnADeskSeededBefore() = runTest(dispatcher) {
+        openDesk(FakeDeskPrefs(autoAdded = null)) { h -> assertFalse(aiEntryHeld(h)) }
+    }
+
+    @Test
+    fun ownWidgetPlaces_comeWithTheFourthTask() = runTest(dispatcher) {
+        val four = inboxWith(*Array(4) { ChecklistFillItem(text = "t$it", checked = false) })
+        openDesk(FakeDeskPrefs(autoAdded = emptySet()), seed = four) { h -> assertFalse(aiEntryHeld(h)) }
+    }
 
     private fun exampleTile(id: Long) = DeskTileEntity(
         id = id, tileKey = "t$id", kind = "Checklist", size = "Square", position = 0,
@@ -926,8 +992,10 @@ class DeskViewModelTest {
         }
     }
 
-    private class FakeDeskPrefs : DeskPrefsRepository {
+    private class FakeDeskPrefs(var autoAdded: Set<String>? = null) : DeskPrefsRepository {
         private val tick = MutableStateFlow(false)
+        override suspend fun getAutoAddedTiles(): Set<String>? = autoAdded
+        override suspend fun setAutoAddedTiles(kinds: Set<String>) { autoAdded = kinds }
         override suspend fun getBriefDay(): Long = Long.MAX_VALUE
         override suspend fun setBriefDay(briefDay: Long) = Unit
         override val firstTickDone: Flow<Boolean> = tick

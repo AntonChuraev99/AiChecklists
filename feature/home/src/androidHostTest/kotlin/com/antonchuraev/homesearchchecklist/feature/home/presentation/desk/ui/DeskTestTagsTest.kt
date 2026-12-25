@@ -185,8 +185,8 @@ class DeskTestTagsTest {
     }
 
     @Test
-    fun largeTodayWithRoomKeepsTheAddRowAndNoHeaderAdd() {
-        // (b) One task in a Large: the same foot, and no second add anywhere.
+    fun largeTodayWithOneTaskKeepsExactlyOneAddInTheSky() {
+        // (b) One task in a Large: the round plus over the sheet, and no second add anywhere.
         val s = DeskFixtures.active()
         val one = DeskFixtures.todayActive.rows.take(1)
         render(
@@ -198,7 +198,9 @@ class DeskTestTagsTest {
                 ),
             ),
         )
-        assertOneReachableTodayAdd()
+        assertOne("desk_today_add")
+        composeRule.onNodeWithTag("desk_today_add").assertIsDisplayed().assertHasClickAction()
+        composeRule.onAllNodes(hasText("Add for today") or hasContentDescription("Add for today")).assertCountEquals(1)
     }
 
     /**

@@ -31,8 +31,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskT
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTodayRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekAgendaRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWeekDay
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.briefTodayFitsWide
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.withStoredPlacement
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -614,21 +612,13 @@ internal object DeskFixtures {
                 put(DeviceOneItemListId, DeskTileContent.Ready(DeskTileData.Checklist(77L, "Weekend", null, 0, 1, listOf(item("Book the tickets")), isExample = false, fillId = 87L)))
             }
         }
-        // As `buildDeskView` sizes it: the brief's Today with one row renders Wide, stored Large.
-        val placements = devicePlacements(added)
-        val storedToday = placements.first { it.id == TodayId }
-        val todayData = (tiles.getValue(TodayId) as DeskTileContent.Ready).data as DeskTileData.Today
-        val fitWide = briefTodayFitsWide(todayData)
         val packed = com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.FirstFitDeskPacker.pack(
-            com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackInput(
-                placements.map { if (fitWide && it.id == TodayId) it.copy(size = DeskTileSize.Wide) else it },
-                density,
-            ),
+            com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskPackInput(devicePlacements(added), density),
         )
         return DeskScreenState.Content(
             todayEpochDay = TodayEpochDay,
             headline = DeskHeadline.ItemsLeft(1),
-            pack = if (fitWide) packed.withStoredPlacement(storedToday) else packed,
+            pack = packed,
             tiles = tiles,
             isEmpty = false,
             briefEnabled = true,
