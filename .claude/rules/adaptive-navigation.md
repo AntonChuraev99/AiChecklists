@@ -10,7 +10,7 @@ paths:
 
 Full details: `docs/adaptive-architecture.md`. Migration guide + before/after: `docs/navigation3-migration.md`.
 
-The app renders on phone (Compact), tablet (Medium), desktop/foldable (Expanded) via a single `AdaptiveNavigationShell` that picks navigation chrome from `WindowSizeClass`. `ListDetailSceneStrategy` enables two-pane on Expanded for four screen pairs (web swaps to `SinglePaneSceneStrategy`).
+The app renders on phone (Compact), tablet (Medium), desktop/foldable (Expanded) via a single `AdaptiveNavigationShell` that picks navigation chrome from `WindowSizeClass`. `ListDetailSceneStrategy` enables two-pane on Expanded for four screen pairs.
 
 | Class | Width | Chrome | Layout |
 |---|---|---|---|

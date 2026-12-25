@@ -88,7 +88,6 @@ private fun previewSuccessState(
         currentChecklistCount = checklists.size,
         isPremium = isPremium,
     ),
-    isGoogleLinked = false,
     // Mirror the ViewModel's derived condition so the free-user preview keeps showing the banner:
     // not linked + more than one checklist (a brand-new single-list user wouldn't see it).
     showSyncBanner = checklists.size > 1,

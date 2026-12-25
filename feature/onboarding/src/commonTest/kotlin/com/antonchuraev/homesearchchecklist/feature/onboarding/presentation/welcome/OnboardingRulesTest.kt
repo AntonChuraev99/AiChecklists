@@ -115,12 +115,12 @@ class OnboardingRulesTest {
     // ── resolveAiError ─────────────────────────────────────────────────────────
 
     @Test
-    fun resolveAiError_androidCreditGate_isUnavailable() {
+    fun resolveAiError_creditGate_isUnavailable() {
         assertEquals(OnboardingAiError.Unavailable, resolveAiError(AiFailureReason.CREDIT_GATE))
     }
 
     @Test
-    fun resolveAiError_nothingFound_isNothingFound_onEveryPlatform() {
+    fun resolveAiError_nothingFound_isNothingFound() {
         // The AI was reached and found nothing: "can't reach the AI" would send the user away from a
         // working feature.
         assertEquals(OnboardingAiError.NothingFound, resolveAiError(AiFailureReason.NOTHING_FOUND))

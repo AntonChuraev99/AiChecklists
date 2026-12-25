@@ -58,7 +58,7 @@ val telegramModule = module {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
         )
     }
-    // Overridable per platform (a browser needs an Intl provider — see the KDoc).
+    // Overridable per platform (see the DeviceTimeZoneProvider KDoc).
     single<DeviceTimeZoneProvider> { KotlinxDeviceTimeZoneProvider }
     // App-scoped: zone write + channel cache refresh on every foreground (App.kt ON_START).
     single {

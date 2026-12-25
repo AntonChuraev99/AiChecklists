@@ -211,10 +211,10 @@ fun AppNavigationDrawerContent(
         // Cross-promo badge: points the user to the web app.
         // Lives inside the scrollable Column (not a pinned footer) so it never
         // gets clipped on landscape / large font scales.
-        DrawerStorePromoBadge(
-            onClick = { url ->
+        DrawerWebPromoBadge(
+            onClick = {
                 onCloseDrawer()
-                openLink(url)
+                openLink(WEB_APP_URL)
             },
         )
 
@@ -425,10 +425,9 @@ fun AppNavigationDrawerContent(
  * padding matches the section items so it aligns with the list below.
  */
 @Composable
-private fun DrawerStorePromoBadge(
-    onClick: (url: String) -> Unit,
+private fun DrawerWebPromoBadge(
+    onClick: () -> Unit,
 ) {
-    val targetUrl = WEB_APP_URL
     val topLine = stringResource(Res.string.drawer_promo_web_top)
     val bottomLine = stringResource(Res.string.drawer_promo_web_bottom)
     val cd = stringResource(Res.string.drawer_promo_web_cd)
@@ -446,7 +445,7 @@ private fun DrawerStorePromoBadge(
             .clip(badgeShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, badgeShape)
-            .clickable { onClick(targetUrl) }
+            .clickable(onClick = onClick)
             .semantics { contentDescription = cd }
             .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd),
     ) {

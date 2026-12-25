@@ -212,7 +212,6 @@ class MainScreenViewModel(
                 userLimits = flags.userLimits,
                 showLimitReachedDialog = flags.showLimitDialog,
                 showHamburgerHint = !flags.hamburgerHintShown,
-                isGoogleLinked = userData.isGoogleLinked,
                 googleEmail = userData.googleEmail,
                 googleDisplayName = userData.googleDisplayName,
                 showSyncBanner = showSyncBanner,

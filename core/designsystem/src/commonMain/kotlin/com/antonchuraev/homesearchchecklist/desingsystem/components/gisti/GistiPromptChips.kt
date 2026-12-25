@@ -32,8 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiAwareText
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
@@ -243,26 +241,18 @@ private fun PromptChipItem(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.padding(horizontal = 14.dp),
         ) {
-            // Pure-emoji Text → emoji font directly (Skiko canvases have no system emoji fallback;
-            // on Android/iOS LocalEmojiFont is FontFamily.Default, a no-op).
             Text(
                 text = emoji,
-                fontFamily = LocalEmojiFont.current,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontSize = 15.sp,
                     lineHeight = 18.sp,
                     lineHeightStyle = centeredLineHeight,
                 ),
             )
-            // Label may mix Latin with an emoji arrow ("Photo ➡️ list") — rememberEmojiAwareText
-            // keeps the emoji font on the Text and overrides Latin runs with FontFamily.Default so
-            // both resolve on a Skiko canvas. The old per-glyph baselineShift for the plain "→" (U+2192,
-            // not an emoji, absent from Twemoji) is gone: the arrow is now the emoji ➡️ which the
-            // emoji font renders at the correct optical height.
-            val labelEmojiAware = rememberEmojiAwareText(label)
+            // Label may mix Latin with an emoji arrow ("Photo ➡️ list"): the system font renders both.
+            // The arrow is the emoji ➡️, not the plain "→" (U+2192), so it sits at emoji optical height.
             Text(
-                text = labelEmojiAware.text,
-                fontFamily = labelEmojiAware.fontFamily,
+                text = label,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontSize = 13.5.sp,
                     lineHeight = 18.sp,

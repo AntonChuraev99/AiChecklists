@@ -185,7 +185,7 @@ object AppMotion {
  *   inside the animation: a transition that exists still drives frames even if its output is ignored.
  *
  * Sources are platform-specific — Android `Settings.Global.ANIMATOR_DURATION_SCALE == 0f`, iOS
- * `window.matchMedia("(prefers-reduced-motion: reduce)")`.
+ * `UIAccessibility.isReduceMotionEnabled`. Neither is read yet (see the TODO below).
  *
  * TODO(ux-overhaul): wire this to the platform. `expect fun isReducedMotionEnabled(): Boolean` is
  *  owned by @kmp-expert, its `actual`s by @android-platform-expert; [AppTheme]

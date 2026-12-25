@@ -55,10 +55,10 @@ internal fun telegramAuthPhaseFlow(
  * The device's IANA time-zone id for the server (`users/{google_uid}.timezone`, `set_reminder_channel`),
  * or null when this platform cannot name one — then the zone is simply not sent.
  *
- * Android/iOS use [KotlinxDeviceTimeZoneProvider] (kotlinx-datetime gives an IANA id there). The former Compose/wasm web app
- * binds `BrowserDeviceTimeZoneProvider` (`Intl.DateTimeFormat().resolvedOptions().timeZone`) in its
- * platform module: kotlinx-datetime in a browser has no zone database and reports the fixed-offset
- * `SYSTEM` zone, which [ianaZoneOrNull] rejects.
+ * Android/iOS use [KotlinxDeviceTimeZoneProvider] (kotlinx-datetime gives an IANA id there). A browser
+ * target would need its own provider (`Intl.DateTimeFormat().resolvedOptions().timeZone`):
+ * kotlinx-datetime there has no zone database and reports the fixed-offset `SYSTEM` zone, which
+ * [ianaZoneOrNull] rejects.
  */
 fun interface DeviceTimeZoneProvider {
     fun ianaZoneId(): String?

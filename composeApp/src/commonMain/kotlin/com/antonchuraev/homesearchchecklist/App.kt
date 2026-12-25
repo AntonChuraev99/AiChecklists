@@ -35,8 +35,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.LocalEmojiFont
-import com.antonchuraev.homesearchchecklist.desingsystem.emoji.rememberEmojiFont
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
@@ -514,11 +512,6 @@ fun App() {
             }
         }
 
-        // Emoji font is loaded once at the App root and provided via LocalEmojiFont so any
-        // composable reads the same emoji font (FontFamily.Default on Android/iOS).
-        // Android/iOS get FontFamily.Default (their system fonts cover emoji).
-        val emojiFont = rememberEmojiFont()
-        CompositionLocalProvider(LocalEmojiFont provides emojiFont) {
         AppTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
             AppLocaleEnvironment {
             val snackbarHostState = remember { SnackbarHostState() }
@@ -2554,9 +2547,9 @@ fun App() {
                             drawerState = drawerState,
                             // v2 reaches Today from the Overview tab as a pushed screen: the bottom bar
                             // and FAB hide (Today is not a tab) and the shell passes drawerState = null,
-                            // so no hamburger renders either. On iOS PlatformBackHandler is a no-op
-                            // and Nav 3 has no browser-history integration, which left the user with no
-                            // way off the screen at all. The arm gate is REQUIRED, not defensive: in
+                            // so no hamburger renders either. iOS has no system BACK
+                            // (PlatformBackHandler is a no-op there), so without this arrow the user had
+                            // no way off the screen at all. The arm gate is REQUIRED, not defensive: in
                             // control, Medium/Expanded also pass drawerState = null (rail / permanent
                             // drawer), so an unconditional onBack would add a back arrow to the control
                             // arm's tablet top bar.
@@ -3239,7 +3232,6 @@ fun App() {
             AppUpdateLauncher(snackbarHostState = snackbarHostState)
             } // AppLocaleEnvironment
         } // AppTheme
-        } // CompositionLocalProvider(LocalEmojiFont)
     }
 }
 
