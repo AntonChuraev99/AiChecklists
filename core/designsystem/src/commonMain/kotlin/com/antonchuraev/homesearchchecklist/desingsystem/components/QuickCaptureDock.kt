@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -452,6 +456,12 @@ fun QuickCaptureDock(
      * no planner (the detail screen) leaves it false and nothing changes there.
      */
     inputSuspended: Boolean = false,
+    /**
+     * The row under the card: where the task goes, "Ask Gisti", and the add button (WAVE2-NEW 2.2).
+     * When set, the field itself draws no "+" — the row owns the add button, and keyboard Done still
+     * adds. Null keeps the "+" inside the field.
+     */
+    actionRow: (@Composable () -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -512,7 +522,7 @@ fun QuickCaptureDock(
         // page — the chips a host passes into `aboveInput` are the same ones the chat dock renders.
         // See AppChatColors. The composer card re-provides the PAGE tone for its own content below.
         CompositionLocalProvider(LocalChatSurfaceTone provides ChatSurfaceTone.BottomChrome) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Hairline on the TOP edge only — the dock flows into the system-nav strip below it, and
                 // a full border would draw a stray divider across that seam (same rule as
                 // GistiGlassChatDock). A divider as the first child traces exactly that edge.
@@ -534,12 +544,12 @@ fun QuickCaptureDock(
                 // Legacy: a row ABOVE the card, on the chrome. None of the three hosts passes it since
                 // the composer card (they pass [attributes]); it stays for API compatibility.
                 if (aboveInput != null) {
-                    Box(modifier = Modifier.padding(top = AppDimens.SpacingMd)) { aboveInput() }
+                    Box(modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingMd)) { aboveInput() }
                 }
                 ComposerCard(
                     focused = cardFocused,
                     modifier = Modifier
-                        .adaptiveContentWidth()
+                        .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
                         .padding(
                             start = AppDimens.SpacingMd,
                             end = AppDimens.SpacingMd,
@@ -558,17 +568,35 @@ fun QuickCaptureDock(
                             ),
                         ) { attachments() }
                     }
-                    AddItemInputField(
-                        text = text,
-                        onTextChange = onTextChange,
-                        onAdd = onAdd,
-                        placeholder = placeholder,
-                        highlightRange = highlightRange,
-                        focusRequester = focusRequester,
-                        trailingToggle = trailingToggle,
-                        style = AddItemFieldStyle.Embedded,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (actionRow == null) {
+                        AddItemInputField(
+                            text = text,
+                            onTextChange = onTextChange,
+                            onAdd = onAdd,
+                            placeholder = placeholder,
+                            highlightRange = highlightRange,
+                            focusRequester = focusRequester,
+                            trailingToggle = trailingToggle,
+                            style = AddItemFieldStyle.Embedded,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        AppTextField(
+                            value = text,
+                            onValueChange = onTextChange,
+                            placeholder = placeholder,
+                            singleLine = false,
+                            maxLines = ComposerMaxLines,
+                            borderless = true,
+                            highlightRange = highlightRange,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onAdd() }),
+                            trailingIcon = trailingToggle?.let { toggle ->
+                                { Box(Modifier.padding(end = AppDimens.SpacingXs)) { toggle() } }
+                            },
+                            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                        )
+                    }
                     if (attributes != null) {
                         // Inset both ends: the divider separates the card's two ROWS, it does not cut
                         // the card in half — the same rule the Inbox's grouped rows follow.
@@ -585,10 +613,23 @@ fun QuickCaptureDock(
                         ) { attributes() }
                     }
                 }
+                if (actionRow != null) {
+                    Box(
+                        modifier = Modifier
+                            .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
+                            .fillMaxWidth()
+                            .padding(
+                                start = AppDimens.SpacingMd,
+                                end = AppDimens.SpacingMd,
+                                top = AppDimens.SpacingSm,
+                            ),
+                    ) { actionRow() }
+                }
                 if (belowInput != null) {
                     Box(
                         modifier = Modifier
-                            .adaptiveContentWidth()
+                            .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
+                            .fillMaxWidth()
                             .padding(
                                 start = AppDimens.SpacingMd,
                                 end = AppDimens.SpacingMd,
@@ -646,5 +687,11 @@ private fun ComposerCard(
 /** Width of the composer card's ring while its field has focus. */
 private val ComposerFocusRing = 2.dp
 
+/** The card ends up as wide as the shell's 640dp pill the dock stands in for; the rest is its side padding. */
+private const val DockMaxWidthDp = 664
+
 /** Plate padding under the source row (spec: 6dp; the pills' own 2dp touch margin adds the rest). */
 private val ComposerBottomGapWithSources = 6.dp
+
+/** Lines before the composer's field scrolls inside itself. */
+private const val ComposerMaxLines = 4

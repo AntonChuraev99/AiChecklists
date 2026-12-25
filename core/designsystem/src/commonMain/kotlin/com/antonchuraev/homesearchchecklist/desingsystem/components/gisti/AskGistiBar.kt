@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +89,8 @@ enum class AskGistiBarStyle {
  *   Ignored by [AskGistiBarStyle.Card].
  * @param callContentDescription Accessibility label for the call button; required when
  *   [onCallClick] is set.
+ * @param labelContentDescription ChromePill only: what a screen reader says for the label when the drawn
+ *   one is a shortened form. Null reads the label itself.
  */
 @Composable
 fun AskGistiBar(
@@ -105,6 +105,7 @@ fun AskGistiBar(
     cloudContentDescription: String = "",
     onCallClick: (() -> Unit)? = null,
     callContentDescription: String = "",
+    labelContentDescription: String? = null,
 ) {
     when (style) {
         AskGistiBarStyle.Card -> AskGistiCardBar(
@@ -126,6 +127,7 @@ fun AskGistiBar(
             cloudContentDescription = cloudContentDescription,
             onCallClick = onCallClick,
             callContentDescription = callContentDescription,
+            labelContentDescription = labelContentDescription,
         )
     }
 }
@@ -188,7 +190,7 @@ private fun AskGistiCardBar(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Mic,
+                        imageVector = GistiIcons.Mic,
                         contentDescription = micContentDescription,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(AppDimens.IconSizeMd),
@@ -211,6 +213,7 @@ private fun AskGistiChromePill(
     cloudContentDescription: String,
     onCallClick: (() -> Unit)?,
     callContentDescription: String,
+    labelContentDescription: String?,
 ) {
     val hasTrailingAction = onMicClick != null || onCallClick != null
     Surface(
@@ -266,7 +269,11 @@ private fun AskGistiChromePill(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 8.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                    .padding(start = 8.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+                    .then(
+                        if (labelContentDescription == null) Modifier
+                        else Modifier.semantics { contentDescription = labelContentDescription },
+                    ),
             )
 
             if (onMicClick != null) {
@@ -276,7 +283,7 @@ private fun AskGistiChromePill(
                     modifier = Modifier.testTag("ask_pill_mic"),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Mic,
+                        imageVector = GistiIcons.Mic,
                         contentDescription = null, // carried by the button node
                         // Neutral, like the reference: the filled call circle is the one accent.
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -338,7 +345,7 @@ fun GistiCallButton(
                 ),
         ) {
             Icon(
-                imageVector = Icons.Filled.Call,
+                imageVector = GistiIcons.Call,
                 contentDescription = null, // carried by the button node
                 tint = if (enabled) {
                     MaterialTheme.colorScheme.onPrimary

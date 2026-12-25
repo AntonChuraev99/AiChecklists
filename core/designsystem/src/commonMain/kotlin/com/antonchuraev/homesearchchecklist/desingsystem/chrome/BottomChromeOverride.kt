@@ -78,7 +78,7 @@ class BottomChromeOverrideState {
      * Height of what the shell currently draws in the bottom slot, outside the content area: the
      * plate, [BottomChrome.Extend]'s row included, or the [BottomChrome.Replace] content plus its
      * navigation-bar strip. `0.dp` while the
-     * plate is hidden, on a pushed route, and on Medium/Expanded windows (no plate there).
+     * plate is hidden and on a pushed route.
      *
      * The shell's content slot already ENDS at the top of that slot (the shell consumes this height
      * as a window inset), so a hosted screen does not need to reserve it again for scroll padding;

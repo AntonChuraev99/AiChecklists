@@ -25,9 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +45,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,14 +61,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_attach_file_action
-import aichecklists.core.designsystem.generated.resources.chat_attachment_source_image
 import aichecklists.core.designsystem.generated.resources.chat_credits_label
 import aichecklists.core.designsystem.generated.resources.chat_features_help_action
 import aichecklists.core.designsystem.generated.resources.chat_input_placeholder
 import aichecklists.core.designsystem.generated.resources.chat_input_placeholder_with_attachment
 import aichecklists.core.designsystem.generated.resources.chat_input_transcribing_placeholder
 import aichecklists.core.designsystem.generated.resources.chat_pricing_caption_action
-import aichecklists.core.designsystem.generated.resources.chat_send_action
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -493,177 +486,6 @@ private fun ChatComposerField(
 }
 
 /**
- * The two-line composer of the full-height chat (design refresh 2026-12-24 §3): the field on the first
- * line, the tools under it.
- *
- * ```
- * ┌──────────────────────────────┐  white card, r28, 12dp from the screen edges
- * │ Ask or add a task            │
- * │ (photo) (attach)   (mic) (●) │  ● = 48dp blue disc: call while empty, arrow when there is text
- * └──────────────────────────────┘
- * ```
- *
- * A VARIANT, not a replacement: the docks, the project screen and onboarding keep the one-line
- * [ChatInputRow]. Same field, same press-and-hold mic ([GistiMicSendButton]), same rules:
- * - the mic stays beside a draft too: a transcript is appended to the typed text;
- * - the disc is a call while empty; with text or files it sends; on a platform without calls it is a
- *   Send that is disabled while empty.
- *
- * Applies no window insets — the host owns them, exactly like [ChatInputRow].
- *
- * @param onPhotoClick Opens the image picker directly.
- * @param onAttachFileClick Opens the attachment source sheet.
- * @param onCallClick Starts a voice call; null → no call on this platform / flag off.
- * @param placeholder Idle hint, already localised.
- */
-@Composable
-fun ChatComposerCard(
-    text: String,
-    onTextChange: (String) -> Unit,
-    onSend: () -> Unit,
-    placeholder: String,
-    onPhotoClick: () -> Unit,
-    onAttachFileClick: () -> Unit,
-    onVoiceRecordingStarted: () -> Unit,
-    onVoiceRecordingStopped: () -> Unit,
-    onVoiceRecordingCancelled: () -> Unit,
-    modifier: Modifier = Modifier,
-    hasAttachments: Boolean = false,
-    isEnabled: Boolean = true,
-    canSend: Boolean = false,
-    isRecording: Boolean = false,
-    isTranscribing: Boolean = false,
-    onDragCancelChanged: ((Boolean) -> Unit)? = null,
-    focusRequester: FocusRequester? = null,
-    onCallClick: (() -> Unit)? = null,
-) {
-    var isFieldFocused by remember { mutableStateOf(false) }
-    val toolsEnabled = isEnabled && !isRecording && !isTranscribing
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = AppChatColors.raised(),
-        border = if (isFieldFocused) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            // The hairline of the cards above it; the raised fill and the hint already say "field".
-            BorderStroke(1.dp, AppChatColors.contentOutline())
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = AppDimens.SpacingMd, end = AppDimens.SpacingMd, top = AppDimens.SpacingSm, bottom = AppDimens.SpacingMd),
-    ) {
-        Column {
-            ChatComposerField(
-                text = text,
-                onTextChange = onTextChange,
-                onSend = onSend,
-                placeholder = when {
-                    isTranscribing -> stringResource(Res.string.chat_input_transcribing_placeholder)
-                    hasAttachments -> stringResource(Res.string.chat_input_placeholder_with_attachment)
-                    else -> placeholder
-                },
-                canSend = canSend,
-                isEnabled = isEnabled,
-                isRecording = isRecording,
-                isTranscribing = isTranscribing,
-                itemCreate = false,
-                focusRequester = focusRequester,
-                onFocusChanged = { isFieldFocused = it },
-                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp).testTag("chat_composer_field"),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = AppDimens.SpacingSm, end = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm),
-            ) {
-                ComposerToolButton(
-                    icon = Icons.Outlined.Image,
-                    contentDescription = stringResource(Res.string.chat_attachment_source_image),
-                    enabled = toolsEnabled,
-                    onClick = onPhotoClick,
-                    modifier = Modifier.testTag("chat_composer_photo"),
-                )
-                ComposerToolButton(
-                    icon = Icons.Outlined.AttachFile,
-                    contentDescription = stringResource(Res.string.chat_attach_file_action),
-                    enabled = toolsEnabled,
-                    onClick = onAttachFileClick,
-                    modifier = Modifier.testTag("chat_composer_attach"),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                GistiMicSendButton(
-                    // Always the mic: the disc beside it owns Send.
-                    canSend = false,
-                    onSend = onSend,
-                    onVoiceRecordingStarted = onVoiceRecordingStarted,
-                    onVoiceRecordingStopped = onVoiceRecordingStopped,
-                    onVoiceRecordingCancelled = onVoiceRecordingCancelled,
-                    enabled = isEnabled,
-                    isRecording = isRecording,
-                    isTranscribing = isTranscribing,
-                    onDragCancelChanged = onDragCancelChanged,
-                    modifier = Modifier.testTag("chat_composer_mic"),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                if (canSend || onCallClick == null) {
-                    ComposerSendDisc(
-                        enabled = canSend && toolsEnabled,
-                        onClick = onSend,
-                        modifier = Modifier.testTag("chat_composer_send"),
-                    )
-                } else {
-                    GistiCallButton(
-                        onClick = onCallClick,
-                        contentDescription = stringResource(Res.string.nav_ask_pill_call_description),
-                        enabled = toolsEnabled,
-                        modifier = Modifier.testTag("chat_composer_call"),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A 24dp outlined glyph in a 48dp target — the composer's photo / attach tools. */
-@Composable
-private fun ComposerToolButton(
-    icon: ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(48.dp)) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
-            modifier = Modifier.size(AppDimens.IconSizeMd),
-        )
-    }
-}
-
-/** The blue send disc: the same 48dp circle as [GistiCallButton], so the slot never jumps. */
-@Composable
-private fun ComposerSendDisc(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(if (enabled) scheme.primary else scheme.onSurface.copy(alpha = 0.12f))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-    ) {
-        Icon(
-            imageVector = Icons.Filled.ArrowUpward,
-            contentDescription = stringResource(Res.string.chat_send_action),
-            tint = if (enabled) scheme.onPrimary else scheme.onSurface.copy(alpha = 0.38f),
-            modifier = Modifier.size(AppDimens.IconSizeMd),
-        )
-    }
-}
-
-/**
  * The field hint: up to TWO lines, but only ever broken BETWEEN words.
  *
  * At 320dp × fontScale 1.5 the RU word «Сообщение» alone is wider than the slot left between the
@@ -673,7 +495,7 @@ private fun ComposerSendDisc(enabled: Boolean, onClick: () -> Unit, modifier: Mo
  * own constraints, so the decision follows the real width, font scale and locale.
  */
 @Composable
-private fun ChatInputPlaceholder(
+internal fun ChatInputPlaceholder(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
@@ -781,11 +603,7 @@ private fun CreditsLeadingChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            GistiCloud(
-                width = 20.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
-                faceColor = MaterialTheme.colorScheme.primaryContainer,
-            )
+            GistiCloud(width = 20.dp, alpha = contentAlpha)
             Text(
                 text = balance.toString(),
                 style = MaterialTheme.typography.labelLarge,

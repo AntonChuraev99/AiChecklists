@@ -25,10 +25,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -43,6 +47,11 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGis
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBarStyle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatInputLeading
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatInputRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiChatDock
+import com.antonchuraev.homesearchchecklist.desingsystem.illustrations.InboxConvertIllustration
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
@@ -262,4 +271,112 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
             AppCreditsChip(credits = 300, isPremium = true, onClick = {})
         }
     }
+
+    @Test
+    fun projectMarks() = shoot("projectMarks") {
+        val cart = "\uD83D\uDED2"
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProjectMark(colorIndex = null, emoji = null, autoKey = 0L) { Text("5") }
+            ProjectMark(colorIndex = 6, emoji = null, autoKey = 0L) { Text("12") }
+            ProjectMark(colorIndex = 2, emoji = cart, autoKey = 0L)
+            ProjectMark(colorIndex = null, emoji = cart, autoKey = 0L)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProjectMark(colorIndex = 7, emoji = null, autoKey = 0L, size = 48.dp)
+            ProjectMark(colorIndex = 3, emoji = cart, autoKey = 0L, size = 24.dp)
+            ProjectMark(colorIndex = null, emoji = null, autoKey = 4L, size = 24.dp)
+            ProjectMark(colorIndex = null, emoji = null, autoKey = 4L, size = 24.dp, showAuto = false)
+            ProjectMarkCaption(colorIndex = 6, emoji = null)
+            ProjectMarkCaption(colorIndex = 1, emoji = cart)
+        }
+        val pages = listOf(
+            PageTab(stringResource(Res.string.inbox_checklist_name), 12),
+            PageTab("Groceries", 5, PageTabMark(colorIndex = 0)),
+            PageTab("Lisbon trip", 3, PageTabMark(colorIndex = 4, emoji = "\u2708\uFE0F")),
+            PageTab("Work", 2, PageTabMark()),
+        )
+        AppPageTabRow(pages, selectedIndex = 1, onSelect = {}, contentPadding = PaddingValues(horizontal = 8.dp))
+    }
+
+    @Test
+    fun segmentedProgress() = shoot("segmentedProgress", padding = 20.dp) {
+        val track = MaterialTheme.colorScheme.surfaceContainerHighest
+        SegmentedProgress(done = 2, total = 7, color = GistiColors.projectContent(0L, null), trackColor = track, height = 12.dp, gap = 5.dp)
+        SegmentedProgress(done = 1, total = 4, color = GistiColors.projectContent(1L, 2), trackColor = track)
+        SegmentedProgress(done = 0, total = 2, color = GistiColors.projectContent(3L, null), trackColor = track)
+        SegmentedProgress(done = 5, total = 5, color = GistiColors.projectContent(4L, null), trackColor = track)
+        SegmentedProgress(done = 37, total = 100, color = GistiColors.projectContent(5L, null), trackColor = track)
+        SegmentedProgress(done = 0, total = 0, color = GistiColors.projectContent(5L, null), trackColor = track)
+    }
+
+    @Test
+    fun cloudInPlace() = shoot("cloudInPlace") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppCreditsChip(credits = 0, isPremium = false, onClick = {})
+            AppCreditsChip(credits = 80, isPremium = false, onClick = {})
+            AppCreditsChip(credits = 300, isPremium = true, onClick = {})
+        }
+        GistiChatDock(placeholder = stringResource(Res.string.nav_ask_pill_label), onClick = {}, onMicClick = {})
+        ChatInputRow(
+            text = "",
+            onTextChange = {},
+            onSend = {},
+            onAttachFileClick = {},
+            onVoiceRecordingStarted = {},
+            onVoiceRecordingStopped = {},
+            onVoiceRecordingCancelled = {},
+            leading = ChatInputLeading.Credits(balance = 80, onClick = {}),
+        )
+        InboxConvertIllustration()
+        Row(
+            modifier = Modifier.background(AppSurface.card()).padding(12.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GistiCloud(width = 104.dp, mood = GistiCloudMood.Happy)
+            GistiCloud(width = 48.dp, mood = GistiCloudMood.Think)
+            GistiCloud(width = 40.dp)
+            GistiCloud(width = 24.dp)
+        }
+    }
+
+    @Test
+    fun projectLook() = shoot("projectLook", padding = 0.dp) {
+        ProjectLookContent(
+            name = stringResource(Res.string.inbox_checklist_name),
+            autoKey = 1L,
+            colorIndex = 6,
+            emoji = ProjectLookEmoji[2],
+            onColorChange = {},
+            onEmojiChange = {},
+        )
+    }
+
+    @Test
+    fun largeHeader() = shoot("largeHeader", padding = 0.dp) {
+        AppLargeHeader(overline = "2026", title = stringResource(Res.string.my_day_tab)) {
+            AppCreditsChip(credits = 80, isPremium = false, onClick = {})
+        }
+        AppLargeHeader(
+            overline = "A long overline that has to give way to the actions",
+            title = "Apartment renovation and moving plan",
+            onTitleClick = {},
+            titleTrailing = { Icon(GistiIcons.Check, contentDescription = null, modifier = Modifier.size(24.dp)) },
+        ) {
+            AppCreditsChip(credits = 300, isPremium = true, onClick = {})
+        }
+        AppLargeHeader(overline = null, title = stringResource(Res.string.inbox_checklist_name))
+    }
+
+    @Test
+    fun icons() = shoot("icons") {
+        val all = with(GistiIcons) { listOf(Plus, Mic, Call, Send, Check, Close, Stop, Photo, File, Link, Text, Audio) }
+        all.chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                row.forEach { Icon(it, contentDescription = null, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurface) }
+            }
+        }
+    }
 }
+
+

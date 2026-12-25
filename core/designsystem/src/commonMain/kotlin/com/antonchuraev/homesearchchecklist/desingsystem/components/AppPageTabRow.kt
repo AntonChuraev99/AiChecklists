@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +31,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -39,16 +43,28 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.project_look_title
 import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One tab of [AppPageTabRow]: a page title and an optional [count] of what is left on that page.
  * Primitives only — the feature maps its pages onto it. A count of zero is not drawn: "0" next to a
  * list name reads as a value to act on, an absent number reads as "nothing left".
+ *
+ * @param mark the project's look; null = the page is not a project (the Inbox) and has none to change.
  */
 data class PageTab(
     val title: String,
     val count: Int? = null,
+    val mark: PageTabMark? = null,
+)
+
+/** What the user chose for the page's project. Both null draws nothing, see [ProjectMarkInline]. */
+data class PageTabMark(
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
 )
 
 /** Sizing for [AppPageTabRow]. */
@@ -60,6 +76,7 @@ object AppPageTabRowDefaults {
     val RowMinHeight: Dp = 48.dp
     val TabGap: Dp = 24.dp
     val CountGap: Dp = 6.dp
+    val MarkGap: Dp = 8.dp
     val UnderlineHeight: Dp = 3.dp
     val UnderlineBottomInset: Dp = 5.dp
     val StartInset: Dp = 20.dp
@@ -75,7 +92,8 @@ object AppPageTabRowDefaults {
  *  - packed from the start; when the run overflows, the selected tab is auto-centred on every
  *    [selectedIndex] change, so its neighbours on both sides stay one tap away;
  *  - every tab is a `Role.Tab` with `selected`, inside a `selectableGroup()`;
- *  - tap → [onSelect] (the host animates its pager). Swipe stays the primary way to change page.
+ *  - tap → [onSelect] (the host animates its pager). Swipe stays the primary way to change page;
+ *  - long press on a project's tab → [onLongSelect], its "Colour and emoji"; also a TalkBack action.
  *
  * The underline grows from its centre and the title cross-fades; both are read in the draw phase.
  * The size never changes with selection.
@@ -86,6 +104,7 @@ fun AppPageTabRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onLongSelect: ((Int) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = AppPageTabRowDefaults.StartInset),
 ) {
     if (pages.size <= 1) return
@@ -132,6 +151,7 @@ fun AppPageTabRow(
                 tab = page,
                 selected = index == selectedIndex,
                 onClick = { onSelect(index) },
+                onLongClick = onLongSelect?.takeIf { page.mark != null }?.let { { it(index) } },
                 modifier = Modifier.testTag("page_tab_$index"),
             )
         }
@@ -143,8 +163,10 @@ private fun PageTabItem(
     tab: PageTab,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val lookLabel = stringResource(Res.string.project_look_title)
     val reducedMotion = LocalReducedMotion.current
     val ink = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -187,13 +209,33 @@ private fun PageTabItem(
                 }
             }
             .clip(AppShapes.small)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                if (onLongClick != null) {
+                    customActions = listOf(CustomAccessibilityAction(lookLabel) { onLongClick(); true })
+                }
+            }
+            // The long press brings its own haptic.
+            .combinedClickable(
+                role = Role.Tab,
+                onLongClickLabel = lookLabel.takeIf { onLongClick != null },
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
             .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
             // Keeps the underline clear of the text once a large font outgrows the 48dp floor.
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.CountGap),
     ) {
+        // Draws no node when nothing was chosen, so an unmarked tab gets no extra gap.
+        tab.mark?.let {
+            ProjectMarkInline(
+                colorIndex = it.colorIndex,
+                emoji = it.emoji,
+                modifier = Modifier.padding(end = AppPageTabRowDefaults.MarkGap - AppPageTabRowDefaults.CountGap),
+            )
+        }
         BasicText(
             text = tab.title,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),

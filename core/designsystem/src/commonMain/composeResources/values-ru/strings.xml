@@ -499,8 +499,6 @@
          же шторку открывает и вкладка «Входящие», так что дыра стала видимой. -->
     <string name="detail_item_sheet_action_attachments">Вложения</string>
     <string name="detail_item_sheet_subtitle_no_attachments">Нажмите, чтобы добавить</string>
-    <string name="detail_item_sheet_subtitle_attachment_count_one">%1$d вложение</string>
-    <string name="detail_item_sheet_subtitle_attachment_count_other">%1$d вложений</string>
     <string name="attachment_add_image_button">Добавить фото</string>
     <string name="attachment_add_file_button">Добавить файл</string>
     <string name="attachment_remove_button">Удалить</string>
@@ -1432,7 +1430,7 @@
     <string name="chat_dispatch_move_blocked">Оставил &#171;%1$s&#187; на месте — при переносе пропало бы напоминание или вложение. Перенесите вручную, чтобы их сохранить.</string>
     <string name="chat_insufficient_credits">Недостаточно кредитов для AI-ответа. Пополните баланс или оформите Premium.</string>
     <string name="chat_completion_error">AI не смог ответить. Попробуйте ещё раз.</string>
-    <string name="chat_error_offline">Похоже, нет интернета. Проверьте соединение и попробуйте ещё раз.</string>
+    <string name="chat_error_offline">Нет связи. Вопрос сохранён здесь, а списки работают как обычно.</string>
     <string name="chat_error_service">ИИ-сервис сейчас не отвечает. Попробуйте чуть позже.</string>
     <string name="chat_error_timeout">Ответ не пришёл вовремя. Попробуйте ещё раз.</string>
     <string name="chat_error_message_too_long">Сообщение слишком длинное. Отправьте покороче или разбейте на несколько частей.</string>
@@ -1929,12 +1927,6 @@
     <string name="voice_call_action_close">Закрыть</string>
     <string name="voice_call_summary_title">Звонок завершён</string>
     <string name="voice_call_summary_dropped_title">Звонок прервался</string>
-    <plurals name="voice_call_summary_meta">
-        <item quantity="one">%1$s · %2$d действие</item>
-        <item quantity="few">%1$s · %2$d действия</item>
-        <item quantity="many">%1$s · %2$d действий</item>
-        <item quantity="other">%1$s · %2$d действия</item>
-    </plurals>
     <string name="voice_call_summary_nothing">В этом звонке ничего не создано</string>
     <string name="voice_call_summary_done">Готово</string>
     <string name="voice_call_summary_call_again">Позвонить ещё</string>
@@ -2610,4 +2602,256 @@
     <string name="next_task_now">Сейчас</string>
     <string name="my_day_finished">Вы всё сделали</string>
     <string name="my_day_marked_done">Отмечено выполненным</string>
+    <!-- refresh2: call -->
+    <string name="voice_call_timer_of">%1$s из %2$s</string>
+    <string name="voice_call_timer_of_free">%1$s из %2$s бесплатно</string>
+    <string name="voice_call_who_gisti">Gisti</string>
+    <string name="voice_call_who_you">Вы</string>
+    <string name="voice_call_control_mic_on">Микрофон</string>
+    <string name="voice_call_control_mic_off">Выключен</string>
+    <string name="voice_call_mark_new">Новое</string>
+    <string name="voice_call_mark_new_list">Новый список</string>
+    <string name="voice_call_mark_items">+%1$d</string>
+    <string name="voice_call_mark_updated">Обновлено</string>
+    <string name="voice_call_mark_reminder">%1$s %2$s</string>
+    <string name="voice_call_undo_running">Отменяю…</string>
+    <string name="voice_call_undo_done">Отменено</string>
+    <string name="voice_call_undo_gone">Уже удалено</string>
+    <string name="voice_call_undo_failed">Не отменилось</string>
+    <string name="voice_call_undo_retry">Повторить</string>
+    <plurals name="voice_call_summary_changes">
+        <item quantity="one">%1$d изменение, с ваших слов.</item>
+        <item quantity="few">%1$d изменения, всё с ваших слов.</item>
+        <item quantity="many">%1$d изменений, всё с ваших слов.</item>
+        <item quantity="other">%1$d изменения, всё с ваших слов.</item>
+    </plurals>
+    <!-- refresh2: project-look -->
+    <string name="project_look_title">Цвет и смайлик</string>
+    <string name="project_look_hint">Видно во вкладках, карточках и календаре</string>
+    <string name="project_look_colour">Цвет</string>
+    <string name="project_look_emoji">Смайлик</string>
+    <string name="project_look_remove">Убрать</string>
+    <string name="project_look_own">Свой, с клавиатуры</string>
+    <string name="project_look_emoji_only">Выберите смайлик на клавиатуре</string>
+    <string name="project_look_failed">Не удалось сохранить. Попробуйте ещё раз</string>
+    <string name="project_colour_0">Зелёный</string>
+    <string name="project_colour_1">Синий</string>
+    <string name="project_colour_2">Терракотовый</string>
+    <string name="project_colour_3">Фиолетовый</string>
+    <string name="project_colour_4">Розовый</string>
+    <string name="project_colour_5">Янтарный</string>
+    <string name="project_colour_6">Бирюзовый</string>
+    <string name="project_colour_7">Серый</string>
+    <!-- refresh2: analyze -->
+    <plurals name="analyze_review_title_photo">
+        <item quantity="one">%1$d дело в вашей записке</item>
+        <item quantity="few">%1$d дела в вашей записке</item>
+        <item quantity="many">%1$d дел в вашей записке</item>
+        <item quantity="other">%1$d дела в вашей записке</item>
+    </plurals>
+    <plurals name="analyze_review_title_file">
+        <item quantity="one">%1$d пункт в этом файле</item>
+        <item quantity="few">%1$d пункта в этом файле</item>
+        <item quantity="many">%1$d пунктов в этом файле</item>
+        <item quantity="other">%1$d пункта в этом файле</item>
+    </plurals>
+    <plurals name="analyze_review_title_link">
+        <item quantity="one">%1$d пункт на этой странице</item>
+        <item quantity="few">%1$d пункта на этой странице</item>
+        <item quantity="many">%1$d пунктов на этой странице</item>
+        <item quantity="other">%1$d пункта на этой странице</item>
+    </plurals>
+    <plurals name="analyze_review_title_voice">
+        <item quantity="one">%1$d пункт с ваших слов</item>
+        <item quantity="few">%1$d пункта с ваших слов</item>
+        <item quantity="many">%1$d пунктов с ваших слов</item>
+        <item quantity="other">%1$d пункта с ваших слов</item>
+    </plurals>
+    <string name="analyze_review_from">Источник: %1$s</string>
+    <string name="analyze_review_from_photo">С вашего фото</string>
+    <string name="analyze_review_from_voice">Из вашей записи</string>
+    <string name="analyze_review_photo_description">Фото, которое вы добавили</string>
+    <string name="analyze_review_note_new">Получится новый список. Снимите отметку с лишнего.</string>
+    <string name="analyze_review_note_project">Добавим в «%1$s». Снимите отметку с лишнего.</string>
+    <string name="analyze_review_note_one_there">«%1$s» уже есть в «%2$s». Снимите отметку с лишнего.</string>
+    <plurals name="analyze_review_note_some_there">
+        <item quantity="one">%1$d пункт уже есть в «%2$s». Снимите отметку с лишнего.</item>
+        <item quantity="few">%1$d пункта уже есть в «%2$s». Снимите отметку с лишнего.</item>
+        <item quantity="many">%1$d пунктов уже есть в «%2$s». Снимите отметку с лишнего.</item>
+        <item quantity="other">%1$d пункта уже есть в «%2$s». Снимите отметку с лишнего.</item>
+    </plurals>
+    <string name="analyze_review_already_in">Уже есть в «%1$s»</string>
+    <string name="analyze_review_change_project">Выбрать другой проект</string>
+    <string name="analyze_review_add_to">Добавить %1$d в «%2$s»</string>
+    <plurals name="analyze_review_make_list">
+        <item quantity="one">Создать список, %1$d пункт</item>
+        <item quantity="few">Создать список, %1$d пункта</item>
+        <item quantity="many">Создать список, %1$d пунктов</item>
+        <item quantity="other">Создать список, %1$d пункта</item>
+    </plurals>
+    <string name="analyze_review_make_new_instead">Лучше новый список</string>
+    <string name="analyze_review_add_to_project">Добавить в проект</string>
+    <string name="analyze_review_picker_title">Куда добавить?</string>
+    <string name="analyze_review_picker_new">Новый список</string>
+    <plurals name="analyze_review_room_left">
+        <item quantity="one">Поместится ещё %1$d пункт. Уберите лишнее.</item>
+        <item quantity="few">Поместятся ещё %1$d пункта. Уберите лишнее.</item>
+        <item quantity="many">Поместится ещё %1$d пунктов. Уберите лишнее.</item>
+        <item quantity="other">Поместится ещё %1$d пункта. Уберите лишнее.</item>
+    </plurals>
+    <string name="analyze_review_no_room">В этом списке нет места. Уберите лишнее или создайте новый список.</string>
+    <string name="analyze_review_leave_title">Сохранить список?</string>
+    <string name="analyze_review_leave_text">Он пока нигде не сохранён.</string>
+    <string name="analyze_review_leave_save">Сохранить как новый</string>
+    <string name="analyze_review_leave_discard">Выйти без сохранения</string>
+    <string name="analyze_voice_idle_title">Скажите всё, что нужно</string>
+    <string name="analyze_voice_done">Готово</string>
+
+    <!-- refresh2: capture -->
+    <string name="nav_add_short">Новое дело</string>
+    <string name="capture_ask_gisti">Спросить</string>
+    <string name="capture_ask_gisti_a11y">Спросить Gisti об этом</string>
+    <string name="capture_project_a11y">Проект: %1$s. Изменить</string>
+    <string name="capture_picker_title">Добавить в проект</string>
+    <string name="capture_sources_inline">Или список из</string>
+    <string name="carry_over_move">Перенести на сегодня</string>
+    <string name="carry_over_choose">Выбрать</string>
+    <string name="carry_over_sheet_title">Со вчера</string>
+    <string name="carry_over_hide">Скрыть до завтра</string>
+    <string name="carry_over_today">Сегодня</string>
+    <string name="carry_over_tomorrow">Завтра</string>
+    <string name="carry_over_someday">Когда-нибудь</string>
+    <string name="carry_over_moved_today">Перенесено на сегодня</string>
+    <string name="carry_over_moved_tomorrow">Перенесено на завтра</string>
+    <string name="carry_over_moved_someday">Перенесено в «Когда-нибудь»</string>
+    <string name="carry_over_failed">Не получилось перенести. Попробуйте ещё раз.</string>
+    <string name="remind_ask_today">Напомнить в %1$s?</string>
+    <string name="remind_ask_tomorrow">Напомнить завтра в %1$s?</string>
+    <string name="remind_ask_date">Напомнить %1$s в %2$s?</string>
+    <string name="remind_ask_body">Одно уведомление, и больше ничего.</string>
+    <string name="remind_ask_yes">Да, напомнить</string>
+    <string name="remind_ask_not_now">Не сейчас</string>
+    <string name="remind_denied_body">Я не могу напоминать о делах. Разрешите это в настройках или держите сегодняшний день на экране телефона.</string>
+    <string name="remind_denied_add_widget">Добавить виджет</string>
+    <plurals name="carry_over_title">
+        <item quantity="one">Со вчера осталось %1$d дело</item>
+        <item quantity="few">Со вчера осталось %1$d дела</item>
+        <item quantity="many">Со вчера осталось %1$d дел</item>
+        <item quantity="other">Со вчера осталось %1$d дела</item>
+    </plurals>
+
+    <!-- refresh2: project -->
+    <string name="projects_next">Дальше: %1$s</string>
+    <string name="detail_progress_short">Осталось %1$d, готово %2$d</string>
+    <string name="detail_progress_all_done">Готово: %1$d</string>
+    <string name="detail_completed_count">Выполнено · %1$d</string>
+
+    <!-- refresh2: calendar -->
+    <string name="calendar_month_1">Январь</string>
+    <string name="calendar_month_2">Февраль</string>
+    <string name="calendar_month_3">Март</string>
+    <string name="calendar_month_4">Апрель</string>
+    <string name="calendar_month_5">Май</string>
+    <string name="calendar_month_6">Июнь</string>
+    <string name="calendar_month_7">Июль</string>
+    <string name="calendar_month_8">Август</string>
+    <string name="calendar_month_9">Сентябрь</string>
+    <string name="calendar_month_10">Октябрь</string>
+    <string name="calendar_month_11">Ноябрь</string>
+    <string name="calendar_month_12">Декабрь</string>
+    <string name="calendar_pick_date">Выбрать дату</string>
+    <string name="calendar_day_empty">Ничего не запланировано</string>
+    <string name="calendar_add_for_day">Добавить на этот день</string>
+    <string name="calendar_added_to">Добавлено в «%1$s»</string>
+    <string name="evening_title">Перенести остаток</string>
+    <string name="evening_someday">Потом</string>
+    <string name="evening_drop">Удалить</string>
+    <string name="evening_done">На сегодня всё</string>
+    <string name="evening_close">Закрыть</string>
+    <string name="night_title">Спокойной ночи</string>
+    <string name="night_tomorrow">Завтра начинается в %1$s: %2$s.</string>
+    <string name="night_tomorrow_empty">На завтра пока ничего нет.</string>
+    <string name="night_moved">Перенесено: %1$d</string>
+    <string name="night_dropped">Удалено: %1$d</string>
+    <string name="night_undone">Всё вернулось на место</string>
+    <string name="night_undo_failed">Вернулось не всё. Проверьте списки.</string>
+    <string name="night_summary_title">Показать план утром в %1$s</string>
+    <string name="night_summary_hint">Одно уведомление, не больше</string>
+    <string name="night_summary_failed">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <plurals name="calendar_day_tasks">
+        <item quantity="one">%1$d дело</item>
+        <item quantity="few">%1$d дела</item>
+        <item quantity="many">%1$d дел</item>
+        <item quantity="other">%1$d дела</item>
+    </plurals>
+    <plurals name="evening_left">
+        <item quantity="one">Осталось %1$d дело</item>
+        <item quantity="few">Осталось %1$d дела</item>
+        <item quantity="many">Осталось %1$d дел</item>
+        <item quantity="other">Осталось %1$d дела</item>
+    </plurals>
+    <plurals name="night_done_today">
+        <item quantity="one">Сегодня сделано %1$d дело.</item>
+        <item quantity="few">Сегодня сделано %1$d дела.</item>
+        <item quantity="many">Сегодня сделано %1$d дел.</item>
+        <item quantity="other">Сегодня сделано %1$d дела.</item>
+    </plurals>
+    <!-- refresh2: chat -->
+    <string name="chat_start_next">Дальше: %1$s, %2$s</string>
+    <string name="chat_plus_description">Добавить фото, файл или ссылку</string>
+    <string name="chat_plus_title">Добавить к сообщению</string>
+    <string name="chat_plus_link">Вставить ссылку</string>
+    <string name="chat_plus_link_reason">Gisti соберёт список со страницы</string>
+    <string name="chat_plus_new_list_reason">Вручную, без кредитов</string>
+    <string name="chat_recording">Слушаю…</string>
+    <string name="chat_working">Gisti думает…</string>
+    <string name="chat_record_cancel">Отменить запись</string>
+    <string name="chat_record_finish">Закончить запись</string>
+    <string name="chat_stop">Остановить</string>
+    <string name="chat_save_as_task">Сохранить как задачу</string>
+    <string name="chat_tasks_always_free">Добавлять задачи можно всегда бесплатно.</string>
+    <string name="chat_task_no_date">Без даты</string>
+    <!-- refresh2: overview -->
+    <string name="overview_sync_ok">Сохранено в Google</string>
+    <string name="overview_sync_busy">Синхронизация…</string>
+    <string name="overview_sync_error">Не удалось синхронизировать</string>
+    <string name="overview_sync_guest">Вы не вошли в аккаунт</string>
+    <string name="overview_plan_free">Бесплатный тариф</string>
+    <string name="overview_plan_premium">Premium</string>
+    <string name="overview_plan_projects">проекты</string>
+    <string name="overview_plan_reminders">напоминания</string>
+    <string name="overview_plan_credits">кредиты</string>
+    <string name="overview_plan_see">Посмотреть Premium</string>
+    <string name="overview_plan_manage">Управлять подпиской</string>
+    <string name="overview_guest_title">Списки останутся, даже если вы смените телефон</string>
+    <string name="overview_guest_body">Сейчас они хранятся только здесь. Войдите, и они появятся на любом устройстве.</string>
+    <string name="overview_guest_sign_in">Войти через Google</string>
+    <string name="overview_row_widgets">Виджеты</string>
+    <string name="overview_row_voice">Голос Gisti</string>
+    <string name="overview_row_mcp">Gisti в других ИИ-приложениях</string>
+    <string name="overview_telegram_connected">Подключён</string>
+    <string name="morning_summary">Утренняя сводка</string>
+    <string name="morning_summary_on">Присылать</string>
+    <string name="morning_summary_hint">Одно уведомление с делами на день. Дел нет, уведомления нет.</string>
+    <string name="morning_summary_off">Выкл.</string>
+    <string name="morning_summary_other">Другое</string>
+    <string name="add_widget_title">Сегодня, не открывая приложение</string>
+    <string name="add_widget_button">Добавить на экран телефона</string>
+    <string name="add_widget_preview">Как выглядит виджет «Сегодня»</string>
+
+    <!-- refresh2: tasksheet -->
+    <string name="task_sheet_remind_at">Напомнить в %1$s</string>
+    <string name="task_sheet_project">Проект</string>
+    <string name="task_sheet_yes">Да</string>
+    <string name="task_sheet_no">Нет</string>
+    <string name="task_sheet_pick">Выбрать</string>
+    <string name="task_sheet_pick_date">дату</string>
+    <string name="task_sheet_add_note">Добавить заметку</string>
+    <string name="task_sheet_mark_not_done">Вернуть в невыполненные: %1$s</string>
+    <plurals name="task_sheet_attachments">
+        <item quantity="one">%1$d вложение</item>
+        <item quantity="few">%1$d вложения</item>
+        <item quantity="many">%1$d вложений</item>
+        <item quantity="other">%1$d вложения</item>
+    </plurals>
 </resources>

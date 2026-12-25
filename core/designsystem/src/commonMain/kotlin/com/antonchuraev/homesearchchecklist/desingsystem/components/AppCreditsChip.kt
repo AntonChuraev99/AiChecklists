@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -32,6 +33,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiC
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 
 /** Geometry of [AppCreditsChip] that a neighbour in the same header row has to match. */
+/** Radius of the CTA disc behind Gisti, as a share of his width. */
+private const val CtaDiscRadius = 0.6f
+
 object AppCreditsChipDefaults {
 
     /** Padding above and below the chip's single line. */
@@ -130,7 +134,7 @@ fun AppCreditsChip(
     val iconTint = if (showCta) {
         MaterialTheme.colorScheme.onPrimary
     } else {
-        MaterialTheme.colorScheme.primary           // the cloud uses primary on container bg
+        MaterialTheme.colorScheme.primary           // the "PRO" badge on container bg
     }
 
     // Visual label — terse: bare digit or "Get More" CTA. The chip's icon already
@@ -184,9 +188,17 @@ fun AppCreditsChip(
                 color = iconTint,
             )
         }
-        // Decorative — the label is the semantic content. 20dp wide = 15dp tall, inside the 16dp the
-        // chip's height is computed from.
-        GistiCloud(width = 20.dp, color = iconTint, faceColor = containerColor)
+        // Decorative — the label is the semantic content. 20dp wide = 15dp of layout, inside the 16dp
+        // the chip's height is computed from. Gisti is blue: on the blue CTA chip he needs a disc in
+        // the on-colour behind him (drawn, so the chip keeps its size).
+        GistiCloud(
+            width = 20.dp,
+            modifier = if (showCta) {
+                Modifier.drawBehind { drawCircle(iconTint, radius = size.width * CtaDiscRadius) }
+            } else {
+                Modifier
+            },
+        )
         Text(
             text = visualLabel,
             style = MaterialTheme.typography.labelMedium,
