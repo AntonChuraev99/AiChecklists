@@ -31,7 +31,39 @@
     { "q": "How much food should I plan for a birthday party?", "a": "Plan roughly 6 to 8 small bites or appetizer portions per person for a 2 to 3 hour party, plus cake. If it spans a mealtime, plan a full meal instead. Always over-cater slightly on drinks and add a non-alcoholic option for every guest." },
     { "q": "What do people forget when planning a birthday party?", "a": "The most-forgotten items are candles and a lighter, enough ice, trash bags, serving utensils, and a phone charger for photos. It also helps to assign someone to handle the cake moment so the host isn't juggling matches and a camera at once." }
   ],
-  "related": ["party-planning-checklist", "event-planning-checklist", "wedding-planning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Size the party to the person",
+      "paragraphs": [
+        "For young children, a popular rule of thumb is to invite about as many guests as the child's age, plus one or two, and to keep it to an hour and a half or two hours. Shorter is better than a meltdown at the end. Older children often prefer a few close friends and one activity. For adults, start with whether the birthday person wants attention at all. A dinner for eight and an open house for forty are different events with different budgets.",
+        "For cake, plan one slice per guest plus about 10 percent. Ask the baker how many servings their size gives, since slices vary a lot. If twelve children are coming, cake, one savoury item, fruit, and water are usually enough. Parents who stay will also want something to eat and drink, so ask on the invitation whether they are staying.",
+        "Work the budget from the headcount. Say a child's party has a total of 150 and ten guests. A home party might put 40 into food and cake, 30 into decorations and tableware, 40 into one activity, and 30 into favours, leaving 10 spare. A booked venue often takes most of that alone, so ask what the package includes, how many children it covers, and what each extra child costs before comparing it with hosting at home."
+      ]
+    },
+    {
+      "heading": "A running order that holds attention",
+      "paragraphs": [
+        "Give the party a shape. For a two hour children's party: 20 minutes of free play while people arrive, 40 minutes of games or the main activity, 20 minutes of food, 10 minutes for cake and singing, and the rest for calm play and goodbyes.",
+        "Prepare one spare game that needs no equipment, plus a quiet corner for a child who has had enough. Open presents after guests leave if you want to avoid comparisons, or set a fixed moment if the birthday child would rather share it. Note who gave what for thank-you messages."
+      ]
+    },
+    {
+      "heading": "Safety and allergies first",
+      "paragraphs": [
+        "Put an allergy question on the invitation and write the answers where you cook. Read labels on bought food, and ask the bakery about cross-contact and not only ingredients.",
+        "Never leave lit candles near streamers, hair, or small hands. Uninflated and burst latex balloons are a choking hazard for young children, so collect the pieces at once or use foil or paper decorations. Watch water games and bouncy equipment with one adult whose only job is that. Collect a contact number for every child left without a parent."
+      ]
+    },
+    {
+      "heading": "Mistakes that show up on the day",
+      "paragraphs": [
+        "The usual ones are small and predictable. Nobody checked whether the venue provides a knife, plates, or a fridge. The cake is still frozen. The candles are there but not the lighter. Invitations gave a start time and no end time, so parents arrive an hour late to collect. Put the end time on the invitation and tell people the pick-up is at that time.",
+        "If replies are slow ten days before, send one friendly message and plan food for the confirmed number plus two or three. If the weather matters and you are outdoors, decide the backup place in advance and write down who makes the call and by what time. Then delegate two jobs: photos and food refills. You will remember more of the party if your hands are free, and the birthday person will notice that you are there."
+      ]
+    }
+  ],
+  "related": ["party-planning-checklist", "event-planning-checklist", "wedding-planning-checklist", "shopping/gift-shopping-checklist", "cooking/baking-day-checklist"],
   "hi": {
     "title": "बर्थडे पार्टी चेकलिस्ट",
     "metaTitle": "बर्थडे पार्टी प्लानिंग चेकलिस्ट | Gisti",

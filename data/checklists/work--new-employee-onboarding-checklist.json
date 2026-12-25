@@ -33,7 +33,45 @@
     { "q": "How long should onboarding last?", "a": "Meaningful onboarding lasts at least 90 days, even though the paperwork and setup happen in the first week. The first month is about building context and momentum, and the following two months are about the new hire taking on real ownership. Regular check-ins throughout make it stick." },
     { "q": "What should you do before a new employee's first day?", "a": "Before day one, confirm the signed paperwork, set up their email, accounts, and hardware, prepare their workspace or ship equipment for a remote start, and assign a buddy plus a first-week schedule. Walking in to a working laptop and a clear plan makes a huge difference to the first impression." }
   ],
-  "related": ["project-kickoff-checklist", "remote-work-setup-checklist", "meeting-prep-checklist", "daily-standup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Work back from the start date",
+      "paragraphs": [
+        "Hardware and accounts have the longest lead time. Raise the request when the offer is signed, ideally two weeks or more before day one, and check it three working days ahead by logging in yourself or asking IT for a test. Order shipped equipment early enough to arrive with a few spare days.",
+        "Give each task one owner and a due date. HR, IT, the manager, and the buddy each have their own lines. A new hire should never have to work out who to chase. Send them a short note before day one with the start time, address or link, dress expectations, and the first person they will meet."
+      ]
+    },
+    {
+      "heading": "Protect the first week from overload",
+      "paragraphs": [
+        "Do not fill day one with documents. A sensible shape is a welcome, the setup, lunch with the team, one short overview, and a small task. Leave gaps for questions. Put the policy reading on later days.",
+        "Pick a first task that can be finished in a few days and touches the real workflow, such as fixing a small item, updating a page, or shadowing a call and writing notes. Book a 15 minute check-in at the end of each day in week one, then move to a weekly one-to-one."
+      ]
+    },
+    {
+      "heading": "Make the 30 day review concrete",
+      "paragraphs": [
+        "Write the goals on day one so there is something to compare against. A useful set has one thing to learn, one to deliver, and one relationship to build. At 30 days ask what is still confusing, what they were not told, and whether they know how their work is judged. Ask the buddy and two teammates for one observation each.",
+        "For remote starters, agree camera and chat expectations, schedule more informal calls, and make sure questions have an obvious channel. Rules on contracts, payroll, probation, and required training differ by country, so confirm them with HR or a local adviser."
+      ]
+    },
+    {
+      "heading": "Signs the onboarding is failing",
+      "paragraphs": [
+        "Watch for a new hire who waits for tasks, asks the same question twice because the answer is not written down, has no calendar invites in week two, or stays quiet in every meeting. These are usually gaps in the process and not in the person. Fix the document or the invite, then ask again.",
+        "Managers often slip by cancelling one-to-ones in a busy week. Move them and do not delete them. After each new starter, spend 20 minutes updating this checklist with what went wrong. Keep a short glossary of internal names and acronyms, since newcomers rarely ask about words that everyone else uses without thinking."
+      ]
+    },
+    {
+      "heading": "Give the buddy a real role",
+      "paragraphs": [
+        "A buddy is not the manager and should not judge performance. Choose someone patient who knows how things really work and has time. Ask them to set aside about two or three hours in the first week and half an hour weekly after that. Tell them what to cover: tools, unwritten habits, who to ask, and where lunch is.",
+        "Ask the new hire to keep a running list of questions and surprises. Go through it at the end of each week. Answers that others will need go into the shared documents. This turns every new starter into a test of your onboarding, and the next one benefits. Thank the buddy and count the time in their workload so it does not happen at the edges of the day."
+      ]
+    }
+  ],
+  "related": ["project-kickoff-checklist", "remote-work-setup-checklist", "meeting-prep-checklist", "daily-standup-checklist", "work/weekly-work-review-checklist", "work/first-day-at-work-checklist"],
   "hi": {
     "title": "नए कर्मचारी की ऑनबोर्डिंग चेकलिस्ट",
     "metaTitle": "नए कर्मचारी की ऑनबोर्डिंग चेकलिस्ट | Gisti",

@@ -35,7 +35,45 @@
     { "q": "What order should I spring clean in?", "a": "Declutter first, then clean top to bottom and room by room. Getting rid of what you don't need means you're not cleaning around clutter. Then dust high surfaces before low ones so debris falls onto floors you clean last, and save the vacuuming and mopping for the very end." },
     { "q": "How long does spring cleaning take?", "a": "A full spring clean of an average home is usually a weekend of work, or a week if you spread it over an evening or two per room. Doing one room from start to finish before moving on keeps it manageable and gives you a visible win to stay motivated." }
   ],
-  "related": ["deep-cleaning-checklist", "house-chores-checklist", "daily-cleaning-checklist", "move-out-cleaning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Decide the declutter rules before you open a cupboard",
+      "paragraphs": [
+        "Sorting stalls when every object starts a debate. Set the rules first. A common rule of thumb for clothes is that anything unworn through a full year of seasons goes, apart from formal wear and weather gear. For kitchen items, a duplicate that has not left the drawer since last spring can go. Sentimental things get one box with a lid. When the box is full, you choose.",
+        "Use four containers: keep, donate, sell, bin. Give the sell pile a deadline, such as three weeks. Anything unsold by then moves to donate, or it just becomes clutter in a different room. Take donations out of the house the same day or put them straight in the car."
+      ]
+    },
+    {
+      "heading": "A two-weekend plan",
+      "paragraphs": [
+        "Weekend one is for declutter and fabrics. Sort wardrobes and cupboards on Saturday morning, then run curtains, duvets and protectors while you continue. A large duvet can take many hours to dry, so wash bedding early on a day with good drying weather. Never put a mattress or bedding back into use while damp.",
+        "Weekend two is for surfaces and appliances: ceilings and high dust first, then walls, windows, oven, fridge, bathroom and floors. Wash windows on an overcast day if you can. Strong sun dries the solution before you wipe and leaves streaks. If you only get one weekend, cut windows and carpets to a later evening and keep the kitchen and bedrooms. Those affect daily life the most."
+      ]
+    },
+    {
+      "heading": "Spring-specific checks while you are there",
+      "paragraphs": [
+        "Opened windows and moved furniture show things you do not see in winter. Look behind wardrobes on outside walls for mould. Check window frames for soft wood or failed seals. Test the smoke alarms while you dust around them. Look for moth damage in wool and tiny holes in stored clothes before you put winter items away. Wash or dry-clean those items before storing them, since food and sweat marks attract pests.",
+        "If someone in the home has allergies, dust with a damp microfiber cloth so particles stick rather than fly. Vacuum with a good filter if you have one, and wash bedding on the hottest setting its label allows. Air rooms outside the hours when pollen is high for you."
+      ]
+    },
+    {
+      "heading": "Why spring cleans stall halfway",
+      "paragraphs": [
+        "The usual failure is pulling everything out of every cupboard at once. By evening the floor is full and nothing is finished. Empty one cupboard, clean it, refill it, then open the next. Set a stop time and leave the last 30 minutes for putting things back and taking rubbish out.",
+        "Another sign of trouble is buying storage boxes before decluttering. You end up organizing things you should have removed. Measure and buy afterwards. If a room is still untouched after two weekends, ask whether it needs a different job: a repair, a furniture decision or a second person. Name that step and put a date on it. A short list of three leftover tasks with dates is a good ending. A vague plan to finish sometime is how it becomes next year's spring clean."
+      ]
+    },
+    {
+      "heading": "Sharing the work without repeating it",
+      "paragraphs": [
+        "Split by zone and give each person the whole zone, from declutter to floor. That avoids two people half-finishing the same cupboard. Children can sort their own toys into the four containers, wipe low skirting and match socks. Keep chemicals, ladders and the oven for adults.",
+        "Agree one rule about shared items: nothing belonging to another person is thrown out without asking. Put a box by the door for things that need a decision from someone absent, and date it. At the end of each day, walk through together, take out rubbish and note supplies that ran out, such as cloths, liners or descaler, before the next session."
+      ]
+    }
+  ],
+  "related": ["deep-cleaning-checklist", "house-chores-checklist", "daily-cleaning-checklist", "move-out-cleaning-checklist", "home-maintenance-checklist", "shopping/seasonal-wardrobe-checklist"],
   "hi": {
     "title": "स्प्रिंग क्लीनिंग चेकलिस्ट",
     "metaTitle": "स्प्रिंग क्लीनिंग चेकलिस्ट (कमरा-दर-कमरा) | Gisti",

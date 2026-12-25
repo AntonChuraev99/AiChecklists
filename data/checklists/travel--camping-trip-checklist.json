@@ -32,7 +32,45 @@
     { "q": "How do I stay warm while camping?", "a": "Use a sleeping bag rated below the expected low and a sleeping pad to insulate you from the ground, which is where most heat is lost. Dress in dry layers, wear a hat to bed, and eat a warm meal before sleeping. Change into dry socks and base layers at night rather than sleeping in what you wore all day." },
     { "q": "What food is easiest to bring camping?", "a": "Foods that don't need refrigeration or much prep: oats, trail mix, pasta, rice, canned beans, tortillas, and hard cheese. Pre-chop and portion ingredients at home to cut cleanup at the site. Keep anything perishable in a cooler with ice, and store all food sealed and away from your tent." }
   ],
-  "related": ["road-trip-checklist", "vacation-preparation-checklist", "weekend-trip-packing-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Read the temperature ratings the right way",
+      "paragraphs": [
+        "Look up the forecast low for the site, including altitude, since it is often much colder than the nearest town. Sleeping bags often show a comfort figure and a lower limit figure. Plan around comfort, and leave a margin of about 5 degrees Celsius if you sleep cold. A pad's insulation value matters as much as the bag. A thin foam mat under a warm bag can still leave you shivering.",
+        "Change into dry layers before bed and put tomorrow's socks in the bag. Eat something before you sleep. A hat helps more than another blanket on your feet."
+      ]
+    },
+    {
+      "heading": "Water, food, and fuel by the day",
+      "paragraphs": [
+        "A common planning figure is 3 to 4 litres of water per person per day for drinking and cooking, more in heat or on long walks. Two people for two nights need at least 12 litres, and you should carry extra if the tap or stream is uncertain. Treat natural water even when it looks clear.",
+        "Write a meal list with one spare dinner that needs no cooking. Keep a cooler at fridge temperature, ideally 4 degrees Celsius or below, and freeze some water bottles to act as ice. Test the stove at home. Fuel use rises in wind and cold, so carry more than the box suggests."
+      ]
+    },
+    {
+      "heading": "Set up safely and in daylight",
+      "paragraphs": [
+        "Arrive with at least two hours of light left. Pick level, slightly raised ground, away from dry riverbeds, dead branches overhead, and the water's edge. Point the door away from the wind. Never run a stove, grill, or fuel heater inside a tent or closed awning. They release carbon monoxide, which you cannot smell.",
+        "Follow fire rules for the season, keep a fire small, and put it out with water until the ashes are cool to the touch. Store food and scented items as the site requires. Leave your route and return time with someone who will act if you do not check in."
+      ]
+    },
+    {
+      "heading": "Signs you should change the plan",
+      "paragraphs": [
+        "Watch for a forecast with strong wind or thunderstorms, a water level that is rising, or a member of the group who cannot warm up. Uncontrollable shivering, clumsiness, or confusion can mean dangerous cold. Get the person dry and sheltered and seek help. In a lightning storm, leave exposed high ground and do not shelter under a lone tree. A car with a metal roof is safer than a tent.",
+        "The most common failures are boring ones: a missing pole, damp matches, a torch with flat batteries, and only one lighter. A one night trial close to home finds most of them. On the way back, dry the tent completely before storing it, or mould will be waiting next time, and note what you should have brought."
+      ]
+    },
+    {
+      "heading": "Split the gear and the jobs",
+      "paragraphs": [
+        "Write one shared list and give each item a name, so you do not arrive with three lanterns and no stove. Share heavy items between the group and keep each person responsible for their own sleeping kit, medicine, and rain jacket. Tell the group about allergies and health conditions before you shop for food.",
+        "On arrival, do things in a fixed order: tent first, then sleeping pads and bags, then water and the kitchen, then the fire if it is allowed. Keep headlamps in your pocket before dusk. For first trips, choose a site with toilets and water close to the car. It lets you learn the gear with an easy way out, and you can go further from help once your list has proved itself."
+      ]
+    }
+  ],
+  "related": ["road-trip-checklist", "vacation-preparation-checklist", "weekend-trip-packing-list", "fitness/running-prep-checklist", "cooking/kitchen-essentials-checklist"],
   "hi": {
     "title": "कैंपिंग ट्रिप चेकलिस्ट",
     "metaTitle": "कैंपिंग ट्रिप चेकलिस्ट (टेंट, गियर और खाना) | Gisti",

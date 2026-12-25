@@ -33,7 +33,45 @@
     { "q": "When should I have my hospital bag ready?", "a": "Have it packed by around 36 weeks, since babies can arrive early. Keep it by the door or in the car, and fit the car seat before your due date so nothing's left to the last minute." },
     { "q": "What do first-time moms forget to pack?", "a": "Commonly forgotten items are a long phone charging cable and power bank, dark comfortable going-home clothes (you'll still look pregnant), lip balm and hair ties, snacks for a long labour, and a pillow from home. Bring your own maternity pads and newborn diapers too." }
   ],
-  "related": ["newborn-first-month-checklist", "baby-registry-checklist", "diaper-bag-checklist", "baby-proofing-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Check your hospital's list first",
+      "paragraphs": [
+        "Maternity units differ. Ask what they supply, what they do not allow and how long a typical stay is after your type of birth. Some provide pads, diapers and blankets. Some ask you to bring everything. Ask about parking, the night entrance and whether your partner can stay over. Write the answers on a note in the bag.",
+        "Pack at around 36 weeks, and earlier if you have been told your baby may arrive early or you live far from the unit. Put the last-minute items, such as glasses, charger and phone, on a list taped to the top of the bag, since you use them daily and cannot pack them ahead."
+      ]
+    },
+    {
+      "heading": "Split it into two bags",
+      "paragraphs": [
+        "A small labour bag holds what you want in the first hours: ID and notes, lip balm, hair ties, a gown or old T-shirt, socks, snacks, water bottle with a straw, charger. A second bag holds postnatal things and baby clothes and can stay in the car until you move to the ward. Nobody has to dig through nappies to find your lip balm between contractions.",
+        "Pack each baby outfit as a complete set in its own clear bag. Your partner can then hand over one bag without choosing. Include one set in newborn size and one in 0-3 months, because birth weight is hard to predict. Allow for a longer stay than planned, such as after a caesarean. High-waisted loose clothing avoids rubbing on a wound."
+      ]
+    },
+    {
+      "heading": "Rehearse the trip home",
+      "paragraphs": [
+        "Fit the car seat by about 36 weeks and practise with a doll or rolled towel. Learn to tighten the harness so you cannot pinch a fold of webbing at the shoulder. Thick snowsuits compress in a crash and leave the straps loose, so dress the baby in thin layers and put a blanket over the harness. Follow the seat maker's manual for newborn inserts and angle. Ask someone to check the installation if a fitting service is available near you.",
+        "Try the route to the hospital at a busy hour. Note a backup driver and who looks after pets or older children, with a house key already given to them."
+      ]
+    },
+    {
+      "heading": "What gets forgotten and what goes unused",
+      "paragraphs": [
+        "Frequently missed: a long charging cable, a towel, flip-flops for the shower, your own pillow, glasses or lens case, and something loose to wear home. Partners forget food, a layer for a cold ward and their own medication.",
+        "Often unused: stacks of baby outfits, make-up bags, books and elaborate comfort kits. If your bag cannot be carried in one hand, trim it. Keep your birth preferences to one page with the points that matter most, because staff read short notes. Review the bag a week or two after packing. Snacks expire, batteries drain and plans change. If you notice reduced baby movements, bleeding, waters breaking or anything that worries you, call your maternity unit straight away rather than finishing the packing. Follow the advice your care team gave you on when to come in."
+      ]
+    },
+    {
+      "heading": "Changes if your birth plan changes",
+      "paragraphs": [
+        "For a planned caesarean, you usually know the date and can pack for a longer stay. Add slippers you can step into without bending, high-waisted underwear and a long cable that reaches the bed. Ask when you may drive or lift afterwards, because that affects who takes you home.",
+        "If you may deliver early, pack sooner and include smaller clothes only if your team suggests it. For a home birth, still keep a small transfer bag with notes, a charger, clothes and baby items in case you move to hospital. Twins need two sets of everything for the babies and two car seats. In each case, ask your midwife or obstetrician what they would add."
+      ]
+    }
+  ],
+  "related": ["newborn-first-month-checklist", "baby-registry-checklist", "diaper-bag-checklist", "baby-proofing-checklist", "moving/new-home-setup-checklist", "health/doctor-visit-checklist"],
   "hi": {
     "title": "हॉस्पिटल बैग चेकलिस्ट",
     "metaTitle": "प्रसव और डिलीवरी के लिए हॉस्पिटल बैग चेकलिस्ट | Gisti",

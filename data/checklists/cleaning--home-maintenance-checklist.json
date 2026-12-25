@@ -33,7 +33,38 @@
     { "q": "How often should I clean my gutters?", "a": "At least twice a year — once in late spring and again in autumn after the leaves fall. If you have overhanging trees, you may need to clear them more often. Blocked gutters overflow and push water against the roofline and foundation, causing damp, leaks, and rot, so it's one of the highest-value maintenance jobs." },
     { "q": "Is home maintenance really worth the effort?", "a": "Yes — preventive maintenance is far cheaper than emergency repairs. A cleared gutter, a serviced boiler, or a clean dryer vent costs little in time but heads off water damage, breakdowns, and even fires. Staying on top of small tasks also protects your home's value and keeps it running efficiently, which lowers energy bills." }
   ],
-  "related": ["spring-cleaning-checklist", "deep-cleaning-checklist", "house-chores-checklist", "move-out-cleaning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Schedule by season and by consequence",
+      "paragraphs": [
+        "Do the jobs whose failure causes water, fire or gas damage first. Alarms, leak checks, gutters and the dryer duct belong there. Cosmetic paint touch-ups can slip a season without harm.",
+        "A simple calendar works like this. In spring, check the roof and exterior after winter, test the sump pump before heavy rain, and book cooling service. In summer, trim branches and repair paint and caulk while the weather is dry. In autumn, clear gutters after most leaves are down, book heating service early and renew weather stripping. In winter, watch for leaks, condensation and ice. Book technicians a few weeks ahead of the season, because the first cold week fills their calendars. Adjust all of this to your climate."
+      ]
+    },
+    {
+      "heading": "Intervals and a yearly budget",
+      "paragraphs": [
+        "Common rules of thumb: test alarms monthly, check filters every one to three months, test ground-fault or residual-current outlets monthly, and flush a tank water heater about once a year. Pets, renovation dust or heavy use shorten filter life. Hold the filter to a light. If little light gets through, change it now.",
+        "For money, a frequent guideline is to set aside 1 to 4 percent of the home's value each year for upkeep and repairs, with older homes toward the top. On a home worth 200,000 that is 2,000 to 8,000 a year, or roughly 170 to 670 a month. It is a coarse heuristic. A better figure comes from listing the age of the roof, boiler, water heater and appliances, then saving toward the ones closest to the end of their expected life. Write install dates on a label stuck to each unit."
+      ]
+    },
+    {
+      "heading": "Know when to stop and call someone",
+      "paragraphs": [
+        "Anything on a steep or high roof, inside the electrical panel, or on gas lines is a job for a qualified person. So is an old water heater whose drain or relief valve has never been opened, since it may not reseal. If you smell gas, leave the house and call the gas emergency line from outside.",
+        "For gutters, set the ladder on firm, level ground and keep your hips between the rails. After clearing, run a hose into the high end and watch the downpipe. A trickle means a blockage further down. Also check where the water lands. It should flow away from the wall, not pool beside the foundation. To test a garage door's auto-reverse, place a flat block of wood in its path and close it. The door should reverse on contact. If it does not, stop using the opener until it is fixed."
+      ]
+    },
+    {
+      "heading": "Small signs that predict expensive repairs",
+      "paragraphs": [
+        "Rust streaks or damp around the water heater base, a toilet that refills by itself, and a water bill that jumps without reason all suggest a leak. With every tap off, read the water meter, wait an hour and read it again. Movement means water is going somewhere.",
+        "Indoors, look for brown ceiling stains, peeling paint near windows, a musty smell in the basement and doors that suddenly stick. Outdoors, look for lifted tiles, soft wooden trim and cracks that grow. Photograph anything doubtful with a coin or ruler beside it and the date. Compare it in a month. A stable hairline crack is usually something to watch. A widening or stepped crack deserves a professional opinion. Keep the photos and receipts in one folder, which also helps with insurance claims and a future sale. Note who did each repair and what it cost, so the next quote has something to be compared with."
+      ]
+    }
+  ],
+  "related": ["spring-cleaning-checklist", "deep-cleaning-checklist", "house-chores-checklist", "move-out-cleaning-checklist", "daily-cleaning-checklist", "moving/new-home-setup-checklist"],
   "hi": {
     "title": "होम मेंटेनेंस चेकलिस्ट",
     "metaTitle": "होम मेंटेनेंस चेकलिस्ट (मौसमी) | Gisti",

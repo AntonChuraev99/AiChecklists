@@ -35,7 +35,38 @@
     { "q": "What's the difference between deep cleaning and regular cleaning?", "a": "Regular cleaning keeps surfaces tidy week to week — wiping counters, vacuuming, and cleaning the toilet. Deep cleaning goes after the built-up grime those routines skip: inside the oven, behind the fridge, limescale in the kettle, grout, mattresses, and the tops of doorframes." },
     { "q": "What order should I deep clean a room in?", "a": "Work top to bottom and dry to wet. Dust high surfaces first so falling debris lands on floors you haven't done yet, tackle greasy and wet jobs like the oven and bathroom in the middle, and finish by vacuuming and mopping the floor last so you don't tread dirt back over clean areas." }
   ],
-  "related": ["move-out-cleaning-checklist", "spring-cleaning-checklist", "house-chores-checklist", "daily-cleaning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Order the work around soaking time",
+      "paragraphs": [
+        "The slow parts of a deep clean are the ones where you do nothing: oven racks soaking, a showerhead sitting in vinegar, cleaner dwelling on grout, curtains drying. Start those first. A good opening move is to put the racks and the extractor filter in hot soapy water, coat the oven interior, start the curtains in the machine and tie the vinegar bag around the showerhead. That takes under half an hour and buys you hours of chemistry working on its own.",
+        "While those run, do the dry work from the top down: ceiling corners, light fittings, wardrobe tops, then skirting boards. Wet work comes next, and floors come last. If you clean the floor early, every dusty shelf you wipe afterwards undoes it."
+      ]
+    },
+    {
+      "heading": "Budgeting a weekend that fits",
+      "paragraphs": [
+        "A rough working estimate for a two-bedroom home is 12 to 16 hours of one person's effort. Treat that as a guess to test, not a promise. A kitchen often takes 4 hours, a bathroom 2, each bedroom about 2 with the mattress and under-bed work, and the living areas 2 to 3. Add an hour for bins, switches and handles.",
+        "So one person with two free days of 7 hours has 14 hours. That covers it with almost no slack. If you only have evenings of 2 hours, plan on seven or eight of them and give each one a single zone. Finish a zone completely before starting the next. Five half-cleaned rooms feel worse than two finished ones, and you lose time setting up supplies again. With two people, split by wet and dry, not by room, so you are not sharing one bucket or one sink."
+      ]
+    },
+    {
+      "heading": "Which product goes where",
+      "paragraphs": [
+        "Acids such as vinegar or citric acid remove limescale. Alkaline degreasers or a strong dish soap solution remove grease. Using the wrong one is why a surface still looks dirty after ten minutes of scrubbing. A white crust is mineral, so reach for acid. A sticky yellow film is fat, so reach for degreaser and hot water.",
+        "Keep acids off marble, limestone and other natural stone, which they etch. Never mix bleach with acids or ammonia, because the gases are dangerous. Rinse one product off fully before trying another on the same spot. Some coffee machine makers forbid vinegar, so read the manual first. On painted walls, test a hidden patch: matt paint can turn shiny or lose colour if you rub hard. Before pulling the fridge or freezer out, check there is slack in the cable and any water line, and lay cardboard down so the feet do not tear a soft floor."
+      ]
+    },
+    {
+      "heading": "Signs you are cleaning the symptom",
+      "paragraphs": [
+        "Black sealant that returns within a couple of weeks usually means mould has grown behind or into the silicone. More scrubbing will not fix it. Cut it out, let the joint dry fully and re-caulk. Mould that reappears on the same wall points to damp or poor ventilation, and a leak or a blocked fan needs attention before paint does.",
+        "Other clues are worth a note as you go. A dishwasher that still smells after a hot cycle often has food stuck in the filter or a kinked drain hose. A fridge that runs constantly may have dusty coils or a door seal that no longer closes. To test a seal, shut the door on a strip of paper. If it slides out with no resistance, the seal needs cleaning or replacing. Write these down and move them to your home repair list rather than losing a Saturday to them now."
+      ]
+    }
+  ],
+  "related": ["move-out-cleaning-checklist", "spring-cleaning-checklist", "house-chores-checklist", "daily-cleaning-checklist", "home-maintenance-checklist", "moving/moving-house-checklist"],
   "hi": {
     "title": "डीप क्लीनिंग चेकलिस्ट",
     "metaTitle": "डीप क्लीनिंग चेकलिस्ट (पूरा घर, कमरा-दर-कमरा) | Gisti",

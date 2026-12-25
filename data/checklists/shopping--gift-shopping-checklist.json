@@ -31,7 +31,40 @@
     { "q": "What can I get for someone who has everything?", "a": "Lean toward experiences and consumables rather than more objects — a class, an outing, a nice meal, a subscription, or something they'll use up and enjoy. A thoughtful, personalised item tied to a shared memory also lands well. When in doubt, a wish list or a gift card to somewhere they love beats a guess that gathers dust." },
     { "q": "When should I start holiday gift shopping?", "a": "Earlier than feels necessary. Starting weeks ahead means better choices, lower prices, and no scramble against shipping deadlines or sold-out items. Keeping a running note of gift ideas through the year makes the whole thing much easier when the season arrives." }
   ],
-  "related": ["seasonal-wardrobe-checklist", "electronics-buying-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Split the budget by closeness, not evenly",
+      "paragraphs": [
+        "Put people into three tiers: close family and partner, good friends and relatives, and everyone else. Then give each tier an amount. Say your total is 400. Four close people at 50 use 200. Six friends at 25 use 150. Five others at about 8 use 40, leaving 10 for wrapping, which is not enough. You now know to lower one tier or make something for the last group before you shop.",
+        "Include the hidden costs in the total: shipping, customs on parcels sent abroad, wrapping, and cards. These can easily add a tenth or more to the bill."
+      ]
+    },
+    {
+      "heading": "Find ideas from evidence",
+      "paragraphs": [
+        "The best clues are complaints and habits. Someone says their headphones tangle, their coffee goes cold, or they never have time to cook. Write it down when you hear it. Before buying, ask whether they already own it, whether they would pick this colour or style, and whether it needs space they do not have.",
+        "If you are stuck, choose something they use up and would not buy for themselves, such as a better version of an everyday item. Be careful with clothing, fragrance, pets, and anything about health or weight. Some things that seem thoughtful to you carry a message you did not mean.",
+        "A short note per person helps: two or three interests, sizes, what you gave last time, and one idea. Add to it during the year. When the season arrives you are choosing from a list instead of staring at a shop window. For children, ask a parent about rules on screens, noise, small parts, and space before you buy, and check the age guidance on the box."
+      ]
+    },
+    {
+      "heading": "Time orders so a mistake can be fixed",
+      "paragraphs": [
+        "Count backwards from the day you hand over the gift. Allow the delivery estimate, then a few spare days, then enough time to order a replacement. Sold-out items and damaged parcels happen most in the busy weeks. Open deliveries when they arrive, check the contents, and keep the packing slip.",
+        "Check when the return window starts. It often runs from the purchase or delivery date, not from the day the person opens it. Some sellers extend it over holidays and some do not, so read the policy. Personalised items are often non-returnable, so confirm spelling and sizes twice."
+      ]
+    },
+    {
+      "heading": "Common slips and how to avoid them",
+      "paragraphs": [
+        "Duplicates happen when two relatives shop from the same wish list without marking it. Use a list that lets people claim items, or tell one person. Surprises get spoiled by shared accounts, order emails on a family screen, and delivery boxes with the product printed on them. Use a separate list and ask for plain packaging where offered.",
+        "Gift cards are useful but check expiry dates, fees, and where they work. Buy them from a reputable seller and keep the receipt, since cards on open shop racks are sometimes tampered with. If someone will not be in your budget this year, say so early and suggest a shared meal or a walk. Most people are relieved. Finally, save this year's list with what you gave. Next year you will avoid repeating a present, and the sizes will already be there.",
+        "Keep the running list private and back it up. If two adults share the shopping, mark each line with who is buying, whether it has arrived, and where it is hidden. A gift that nobody can find on the day is as good as forgotten."
+      ]
+    }
+  ],
+  "related": ["seasonal-wardrobe-checklist", "electronics-buying-checklist", "wedding/holiday-season-checklist", "wedding/birthday-party-checklist", "finance/monthly-budget-checklist"],
   "hi": {
     "title": "गिफ़्ट शॉपिंग चेकलिस्ट",
     "metaTitle": "गिफ़्ट शॉपिंग चेकलिस्ट (व्यवस्थित रहें) | Gisti",

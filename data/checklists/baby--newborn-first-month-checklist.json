@@ -35,7 +35,45 @@
     { "q": "How many diapers does a newborn use a day?", "a": "Newborns typically go through 10-12 diapers a day in the first weeks, so plan for roughly 300 in the first month. Buy only a small pack of newborn size — many babies move into size 1 within a few weeks." },
     { "q": "What do I not need to buy for a newborn?", "a": "You can skip most gadgets early on — wipe warmers, lots of newborn-size clothes, shoes, and elaborate toys. Babies grow fast and need very little beyond safe sleep, feeding, diapering, and warmth in the first month." }
   ],
-  "related": ["hospital-bag-checklist", "baby-registry-checklist", "diaper-bag-checklist", "baby-proofing-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Set up stations, not a nursery",
+      "paragraphs": [
+        "In the first weeks most care happens wherever you are. Make two stations with diapers, wipes, cream, a mat, a spare outfit and muslins: one near where the baby sleeps and one in the main living area. Add water, a snack and a phone charger beside your feeding spot. Prepare night supplies before you go to bed, with a dim light so you do not fully wake yourself or the baby.",
+        "Buy the minimum before the birth and order more after. Babies differ in size, skin and feeding, and delivery is usually quick."
+      ]
+    },
+    {
+      "heading": "Track a few things for the first two weeks",
+      "paragraphs": [
+        "A simple log helps you answer your midwife or doctor: time of each feed, which side or how much, wet and dirty diapers, and any temperature you took. Paper or a shared phone note is enough. Both carers should write in the same place.",
+        "Newborns feed often, commonly 8 to 12 times in 24 hours when breastfed, and follow weight checks more than the clock. Ask your care team what counts as enough wet diapers on each day of age, and when weight should be back to birth weight. Fewer wet diapers than expected, a baby too sleepy to feed or repeated refusal to feed are reasons to call the same day. You can relax the log once weight gain is confirmed."
+      ]
+    },
+    {
+      "heading": "Safe sleep and temperature",
+      "paragraphs": [
+        "Current mainstream advice is to put babies on their back for every sleep, on a firm flat surface with no loose bedding, pillows or bumpers. Keep the room comfortably cool and check the chest or neck for heat, since hands and feet often feel cold. Avoid sleeping with the baby on a sofa or armchair. If you feel you might doze during a feed, ask your health visitor in advance how to make that safer, following local guidance.",
+        "Use a digital thermometer and ask your doctor which method and reading should make you call. A raised temperature in a baby this young needs prompt medical advice. Do not give any medicine unless a doctor or pharmacist has told you to, and record what was given and when."
+      ]
+    },
+    {
+      "heading": "Warning signs and your own recovery",
+      "paragraphs": [
+        "Get urgent help for breathing that is laboured or pauses, blue or grey lips, a floppy or unresponsive baby, or a fit. Call your care team promptly for yellow skin or eyes that are spreading, redness or discharge around the cord stump, or persistent forceful vomiting. Trust a strong feeling that something is wrong and ask.",
+        "Your recovery needs a plan too. Heavy bleeding that soaks pads quickly, fever, severe headache, chest pain or a swollen painful leg need urgent medical attention. Low mood that lasts beyond the first couple of weeks, constant anxiety or frightening thoughts are common enough that help exists, so tell your doctor. Arrange shifts so each adult gets one longer block of sleep. When visitors offer to help, give them a specific job such as cooking or laundry. Ask them to wash their hands first and to stay away if they are ill."
+      ]
+    },
+    {
+      "heading": "Admin and appointments in the first weeks",
+      "paragraphs": [
+        "Tasks arrive while you are tired, so list them now. Birth registration has a legal deadline in most places. You may also need to add the baby to health insurance or register with a doctor, sometimes within a short window. Check the dates where you live and assign each task to the adult who is not recovering.",
+        "Put newborn checks, weight visits, screening tests and your own postnatal check on a shared calendar. Before each, write down your top three questions. Keep the baby's health record in the same place every time, ideally in the diaper bag on appointment days."
+      ]
+    }
+  ],
+  "related": ["hospital-bag-checklist", "baby-registry-checklist", "diaper-bag-checklist", "baby-proofing-checklist", "health/doctor-visit-checklist", "health/medication-tracker-checklist"],
   "hi": {
     "title": "नवजात के पहले महीने की चेकलिस्ट",
     "metaTitle": "नवजात के पहले महीने की चेकलिस्ट (सचमुच क्या चाहिए) | Gisti",

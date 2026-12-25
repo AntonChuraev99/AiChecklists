@@ -32,7 +32,45 @@
     { "q": "How far should my longest training run be?", "a": "Most plans peak at a long run of around 20 miles (32 km), roughly three weeks before race day, then taper. You don't need to run the full 26.2 in training — race-day adrenaline, fueling, and the taper carry you through the final miles. Build up to that peak gradually week by week." },
     { "q": "What is tapering and why does it matter?", "a": "Tapering means reducing your training volume over the final 2 to 3 weeks so your body repairs, restocks energy, and arrives at the start line fresh instead of fatigued. It feels counterintuitive to run less right before the biggest effort, but the fitness is already banked — the taper is what lets you use it." }
   ],
-  "related": ["gym-bag-checklist", "meal-prep-checklist", "morning-routine-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Check your starting line before you pick a plan",
+      "paragraphs": [
+        "A 16 to 20 week plan assumes you already run. A common heuristic is to be comfortable with three runs a week and a long run of about 8 to 10 km for a few months first. If you cannot yet, build that base and choose a later race. Get medical clearance if you have heart, lung, joint or metabolic concerns, or symptoms during exercise.",
+        "Count backwards from race day. Mark the taper, then the peak long run, then the build. Plan an easier week every third or fourth week, cutting volume by around 20 percent. If illness costs you a few days, resume gently. If it costs two weeks or more, repeat earlier weeks rather than jumping ahead to catch up."
+      ]
+    },
+    {
+      "heading": "Paces and weekly shape",
+      "paragraphs": [
+        "Most miles should feel easy enough to speak in full sentences. A typical week for a first-timer holds one long run, one harder session and one or two short easy runs. Leave at least one full rest day. The 10 percent guideline is a limit to watch, not a target to hit.",
+        "As an example, a long run might go 14, 16, 18, then back to 14 km, then 20. The step back lets your legs absorb the work. Slowing the long run is usually the safer choice. If you want a time goal, base it on a recent shorter race, not on wishful thinking."
+      ]
+    },
+    {
+      "heading": "Rehearsing fuel and kit",
+      "paragraphs": [
+        "Use long runs over about 75 to 90 minutes to practise eating and drinking. Many guides suggest roughly 30 to 60 grams of carbohydrate an hour, built up gradually; check labels and see what your stomach accepts. Find out which drink the race serves and try it in training. Drink to thirst and conditions, and avoid forcing large volumes, since too much water can also be dangerous.",
+        "Buy race shoes early enough to run in them several times, including one longer run, without reaching the end of their life. Test socks, shorts and anti-chafe balm on a sweaty day. Check the event's rules on bags, bottles and headphones."
+      ]
+    },
+    {
+      "heading": "Warning signs and race-day pacing",
+      "paragraphs": [
+        "Pain that gets worse as you run, changes your stride or remains the next morning deserves rest and a professional opinion. So does tenderness in one small spot on a bone. Other signs of too much load are a raised resting heart rate, poor sleep, irritability and easy runs that feel hard. Cut back for several days.",
+        "On race day, hold the first 5 km slightly slower than goal pace. A 4 hour marathon averages about 5:41 per km, so starting at 5:45 to 5:50 is a sensible hedge. Take fuel on a schedule, not when you feel empty. Stop and seek help for chest pain, confusion, dizziness or collapse, especially in heat. A finish you can walk away from beats a time."
+      ]
+    },
+    {
+      "heading": "The taper and the last week",
+      "paragraphs": [
+        "A simple taper is to run about three quarters of peak volume three weeks out, about half two weeks out and much less in race week. Keep a little race-pace running so your legs stay used to it. Feeling restless, heavy or worried about small aches is common. Do not test your fitness with a hard run to settle your nerves.",
+        "In the final week, confirm your start time, transport, bib collection and toilet options. Check the forecast and adjust your goal for heat, since a warm day calls for a slower start. Add carbohydrate to familiar meals rather than eating one enormous dinner. Sleep well two nights before the race, so one restless final night matters less."
+      ]
+    }
+  ],
+  "related": ["gym-bag-checklist", "meal-prep-checklist", "morning-routine-checklist", "running-prep-checklist", "travel/international-flight-checklist"],
   "hi": {
     "title": "मैराथन ट्रेनिंग चेकलिस्ट",
     "metaTitle": "मैराथन ट्रेनिंग चेकलिस्ट और प्लान | Gisti",

@@ -33,7 +33,44 @@
     { "q": "Should I change the locks when I move in?", "a": "Yes — you have no way of knowing who still holds a copy of the old keys (previous tenants, agents, cleaners). Re-keying or replacing the locks is a cheap, one-time job that's well worth the peace of mind. Check your lease first if you're renting." },
     { "q": "How do I set up utilities in a new home?", "a": "Contact each provider (electricity, gas, water, internet) a couple of weeks before moving to transfer or open accounts for your move date, then take meter readings on day one and send them in so you're only billed for what you use." }
   ],
-  "related": ["moving-house-checklist", "first-apartment-essentials", "change-of-address-checklist", "packing-to-move-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "The first hour: water, power, gas",
+      "paragraphs": [
+        "Do the safety checks before furniture blocks access. Turn the main water valve off, run a cold tap to confirm it stops, then turn it back on. A valve that is stiff or does not fully close is worth reporting before you need it. At the fuse box, switch circuits off one at a time and label what each feeds. Two people with phones make this quick.",
+        "If you smell gas, do not test anything. Leave, avoid switches and flames, and call your gas emergency number from outside. Check the age printed on smoke and carbon monoxide alarms as well as the test button. A common rule of thumb is to replace smoke alarms after about ten years, so follow the date or instructions on the unit."
+      ]
+    },
+    {
+      "heading": "Order that saves you doing things twice",
+      "paragraphs": [
+        "Clean from top to bottom: cupboards and shelves, then surfaces, then floors. Do it before unpacking. Check inside the oven, the fridge seals, extractor filters and washing machine drawer. Run an empty hot wash before the first load. Change locks or cylinders on day one if you own the place. If you rent, ask the landlord in writing first.",
+        "Place large furniture from your plan, keeping radiators, sockets, vents and the fuse box reachable. Then make the bed, set up the bathroom and only then open kitchen boxes. Check internet coverage in the rooms where you will work before choosing where the desk goes."
+      ]
+    },
+    {
+      "heading": "Watching the house through its first month",
+      "paragraphs": [
+        "Some faults only show with use. Run every tap, shower and appliance in the first few days and look under sinks and behind the washing machine afterwards. A good leak test is to read the water meter, use no water for an hour or two, and read it again. Any movement suggests a leak or something still filling.",
+        "Look for damp after the first heavy rain: stains on ceilings, a musty smell in cupboards or peeling paint low on walls. Note droppings or small holes around pipes. Photograph each finding with the date. Tenants should report promptly in writing. New owners should check warranty and defect deadlines, which can be short."
+      ]
+    },
+    {
+      "heading": "Admin that is easy to postpone",
+      "paragraphs": [
+        "Take meter readings on arrival and send them the same day, with photos, so the previous occupant's usage stays off your bill. Write the emergency numbers, shut-off locations and alarm test date on one sheet and keep it near the door. Everyone in the household should know where it is.",
+        "Registering with a doctor can take time and may require proof of address, so do it before anyone is ill. If you take regular medicine, check you have enough to bridge the gap. Set a reminder a month after moving to revisit this list. Unfinished items tend to become permanent once the boxes are gone."
+      ]
+    },
+    {
+      "heading": "Keeping a house file",
+      "paragraphs": [
+        "Start one folder, paper or digital, on day one. Add meter readings, photos, warranties, appliance model numbers, paint colours and the dates you tested alarms and changed locks. Note who fixed what and when. That record helps with a claim or repair, and saves you hunting for a model number behind a fridge. Review it twice a year along with filters and batteries. Store copies of ownership or lease papers somewhere you can reach even if you are locked out."
+      ]
+    }
+  ],
+  "related": ["moving-house-checklist", "first-apartment-essentials", "change-of-address-checklist", "packing-to-move-checklist", "cleaning/home-maintenance-checklist", "cleaning/deep-cleaning-checklist"],
   "hi": {
     "title": "नए घर की सेटअप चेकलिस्ट",
     "metaTitle": "नए घर की सेटअप चेकलिस्ट (शुरुआती दिन) | Gisti",

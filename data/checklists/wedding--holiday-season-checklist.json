@@ -32,7 +32,39 @@
     { "q": "How do I stick to a holiday budget?", "a": "Set one overall number first, then split it across gifts, food, travel, and decorations, and give each person on your gift list a specific limit. Track what you spend as you go rather than tallying it in January. Homemade gifts, a Secret Santa instead of buying for everyone, and shopping the sales all stretch the budget without feeling stingy." },
     { "q": "What do people forget when planning for the holidays?", "a": "Common misses are shipping and posting deadlines, batteries for gifts and lights, enough wrapping supplies, and dietary needs for holiday meals. People also forget year-end admin like charitable donations or flexible-spending deadlines that fall on December 31. A written list of gifts, guests, and tasks is the simplest fix." }
   ],
-  "related": ["party-planning-checklist", "event-planning-checklist", "birthday-party-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Work backwards from the delivery cut-offs",
+      "paragraphs": [
+        "Put the fixed dates on one calendar first: the day you exchange presents, the day guests arrive, and each shop or carrier's last shipping date. International parcels need the most lead time and may be held by customs, so send them first. Then set your own order deadline a week before the published one. A late parcel in the busy season is normal, and the spare week gives you time to buy something else locally.",
+        "A simple calendar works well. Six to eight weeks out, agree the budget and who is visiting whom. Four weeks out, order gifts and book travel if you have not. Two weeks out, send cards and confirm the menu. The final week is for fresh food, wrapping, and rest."
+      ]
+    },
+    {
+      "heading": "Split the budget before you shop",
+      "paragraphs": [
+        "Give each category an amount. For example, with 800 to spend you might set 400 for gifts, 200 for food and drink, 120 for travel, and 80 for decorations and wrapping. Track spending as you go in a note on your phone. When one line runs over, take it from another on purpose and not from a credit card by default. Agree limits with family early, or suggest a draw where each adult buys one present.",
+        "Build a small buffer into the total, around a tenth, for the things that always appear: a host gift, an extra batch of food, batteries, or a last-minute train fare. If you do not use it, it goes toward January. Compare the finished spending with last year's if you have the figures, and note which category grew."
+      ]
+    },
+    {
+      "heading": "Plan the big meal like a project",
+      "paragraphs": [
+        "List every dish with its oven temperature, time, and serving dish. Most kitchens have one oven, so choose some dishes that cook on the hob or are served cold. Frozen poultry needs a long, slow thaw in the fridge. A common guide is about a day for every 2 kg or so, so check the label and count back. Use a food thermometer and follow food safety advice for your country. Ask guests about allergies before you order.",
+        "Accept help in specific terms. \"Bring a dessert for eight\" works better than \"bring anything\". Keep one easy spare meal in the freezer for an extra guest or a delayed flight."
+      ]
+    },
+    {
+      "heading": "Signs you are heading for a crunch",
+      "paragraphs": [
+        "If you are still adding people to the gift list in the last week, the list was never closed. If all the wrapping and baking sit on one evening, move some now. If travel is not booked and prices keep climbing, decide on a date or a different plan today. Watch for the same job being assumed by two people or nobody, such as picking up the grandparents or ordering the centrepiece.",
+        "Protect one quiet day. Say no to one gathering if the calendar has no gaps. After the season, write five lines while you remember: what you bought too much of, what ran out, which dish nobody ate, how much you actually spent, and what you would start earlier. Store that note with the decorations. It is the most useful thing you can give yourself next year.",
+        "Plan the end of the season too. Decide where returns and exchanges will go, note the last date for each shop, and keep gift receipts in one envelope. Pick a day to take decorations down and label the boxes by room, so next year starts with a quick unpack rather than a search."
+      ]
+    }
+  ],
+  "related": ["party-planning-checklist", "event-planning-checklist", "birthday-party-checklist", "groceries/party-grocery-list", "cleaning/deep-cleaning-checklist"],
   "hi": {
     "title": "छुट्टियों के मौसम की तैयारी चेकलिस्ट",
     "metaTitle": "छुट्टियों के मौसम की तैयारी चेकलिस्ट | Gisti",

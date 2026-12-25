@@ -32,7 +32,45 @@
     { "q": "How many outfits for a 2-night trip?", "a": "Two to three tops, one or two bottoms, and one \"nice\" outfit is plenty for two nights. Choose pieces in the same color family so they layer and mix, and you'll rarely need more." },
     { "q": "Can I pack for a weekend in a carry-on only?", "a": "Yes. A weekend easily fits a carry-on if you keep toiletries under 100ml, wear your bulkiest shoes and jacket on the journey, and stick to one color family so a few pieces cover every outfit." }
   ],
-  "related": ["5-day-paris-packing-list", "international-flight-checklist", "beach-vacation-packing-list", "business-trip-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Do the outfit math once",
+      "paragraphs": [
+        "For two nights, plan two full days plus the travel day. Pick two bottoms and three tops in one colour family, and you have six combinations before you add a layer. Wear the heaviest shoes and jacket on the way. Pack one set of underwear and socks per day plus one spare.",
+        "Lay everything on the bed, then remove one item you are unsure about. If you cannot name the moment you will wear it, it stays home. Roll soft items and fold anything that creases. Put shoes in a bag and fill them with socks."
+      ]
+    },
+    {
+      "heading": "Check the forecast and the plan together",
+      "paragraphs": [
+        "Look at the weather for the hours you will be outside, not just the daily high. A mild afternoon can turn cold at night by the coast or in hills. A thin layer you can add beats one heavy coat. Ask your host or hotel what they provide, such as towels, a hairdryer, or toiletries, and leave the rest.",
+        "If there is a set event such as a wedding, dinner, or hike, pack its outfit first and build around it. Special footwear for a hike is worth the space, since borrowing it rarely works."
+      ]
+    },
+    {
+      "heading": "Keep the bag cabin ready",
+      "paragraphs": [
+        "Airlines differ on size and weight limits, and budget fares may include only a small under-seat bag. Check your fare before you pack, and weigh the bag at home. Liquids in cabin baggage are commonly limited to containers of 100 ml or less in one clear bag. A container that is half full but larger still breaks the rule. Solid toothpaste, shampoo bars, and deodorant sticks save space.",
+        "Put the liquids bag, chargers, and documents at the top so security is quick. Carry medicines with you and bring a few days extra in case you are delayed."
+      ]
+    },
+    {
+      "heading": "Where short trips go wrong",
+      "paragraphs": [
+        "The classic misses are a phone charger left at the wall, glasses or contact supplies, pyjamas, and house keys. Keep a small pouch permanently stocked with travel size toiletries, a spare cable, and plasters, then refill it when you unpack. That removes half of the night before panic.",
+        "Overpacking has its own signs: a bag that only closes if you sit on it, three pairs of shoes for two nights, and \"just in case\" items for events that are not planned. Remember that you can usually buy a forgotten item. Make an exception for prescriptions and identification, which are hard to replace. On the way home, use a laundry bag for worn clothes so clean ones stay clean, and check chargers, drawers, the bathroom shelf, and the back of the door before you leave the room."
+      ]
+    },
+    {
+      "heading": "Adjust the list for where you are going",
+      "paragraphs": [
+        "For a city break, favour shoes that can take a full day of walking and a bag that closes securely. For the countryside, add a waterproof layer, a torch, and footwear that can get muddy. When visiting family or friends, ask about laundry and bedding, and consider a small gift that fits in your bag.",
+        "If you travel by car, you can add a little, but keep one soft bag so it is easy to carry. For trains, choose something you can lift onto a rack alone. Put a copy of your booking and the address where you can read it offline. If you return late, set out work clothes and keys before you leave, so Monday morning does not start with unpacking."
+      ]
+    }
+  ],
+  "related": ["5-day-paris-packing-list", "international-flight-checklist", "beach-vacation-packing-list", "business-trip-checklist", "travel/road-trip-checklist", "fitness/gym-bag-checklist"],
   "hi": {
     "title": "वीकेंड ट्रिप पैकिंग सूची",
     "metaTitle": "वीकेंड ट्रिप पैकिंग सूची (कैरी-ऑन में फ़िट) | Gisti",

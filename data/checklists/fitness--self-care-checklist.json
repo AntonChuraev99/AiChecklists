@@ -32,7 +32,45 @@
     { "q": "How do I build a self-care routine?", "a": "Don't try to do everything at once. Pick two or three items from a list like this that you can realistically do most days, anchor them to something you already do, and add more only once they stick. Treat the checklist as a menu you draw from, not a set of tasks you must complete." },
     { "q": "What is the difference between daily and weekly self-care?", "a": "Daily self-care is the small, repeatable stuff — water, movement, sleep, a screen break, a moment of gratitude. Weekly self-care is the bigger recharge you plan for: a longer workout, time with friends, a hobby, meal prep, or a proper rest day. You need both." }
   ],
-  "related": ["morning-routine-checklist", "meal-prep-checklist", "work/remote-work-setup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Choosing today's three, not all seventeen",
+      "paragraphs": [
+        "Run a ten-second check: how is your body, your mood and your time? Then pick by gap. Poor sleep points to an early bedtime and fewer screens. A restless body needs a walk. A lonely week needs a message to someone. Choosing by need keeps the list from becoming another chore.",
+        "A useful frame is one item for body, one for mind and one for connection or joy. On a hard day, lower the bar to the smallest version: a glass of water, two minutes at an open door, one text."
+      ]
+    },
+    {
+      "heading": "Fitting it into a real day",
+      "paragraphs": [
+        "Attach items to moments that already exist. Water with the first coffee. Daylight on the walk to the bus. Gratitude while you brush your teeth at night. For sleep, work backwards: if you need to be up at 7:00 and want eight hours, start winding down near 10:15 for lights out at 10:45.",
+        "Plan the bigger recharges once a week, in the calendar, such as a long walk, a hobby evening or an empty afternoon. Saying no is easier with a sentence ready: \"I can't take that on this week.\" You do not owe a long reason."
+      ]
+    },
+    {
+      "heading": "When self-care turns into pressure",
+      "paragraphs": [
+        "Signs of trouble: you feel guilty for missing items, you buy things instead of resting, or the routine takes more energy than it returns. Cut back to two items. A warm bath does not fix an unmanageable workload or an unsafe relationship. Sometimes the caring act is asking for help, delegating or having a hard conversation.",
+        "Track only if it helps. A short note on which days felt better, and what you did, shows your own pattern better than any general list."
+      ]
+    },
+    {
+      "heading": "Knowing when to get more support",
+      "paragraphs": [
+        "This list supports everyday wellbeing and is not treatment. Talk to a doctor or mental health professional if low mood, anxiety, sleep trouble or loss of interest last more than two weeks, or if they disrupt work, study or relationships. Keep taking prescribed medicines as directed, and ask before adding supplements.",
+        "If you have thoughts of harming yourself or feel unable to stay safe, contact local emergency services or a crisis line now, or tell someone near you. Do not wait for it to pass alone. You can also use a calm day to save those numbers and name one person you would call."
+      ]
+    },
+    {
+      "heading": "A sample day and a sample week",
+      "paragraphs": [
+        "A workday might look like this: water on waking, a ten minute walk at lunch, a short message to a friend on the way home and screens off half an hour before bed. That is four items in small slots. A free day can hold a longer walk, a cooked meal, a tidy drawer and something purely fun.",
+        "At the end of the week, notice which category you skipped. If it was connection every time, book it first next week. If it was rest, block an evening with nothing in it. Some people find a simple 1 to 5 mood score each night useful, with one word on why. After a few weeks you may see that short sleep comes before your worst days. That gives you one clear thing to protect. Drop any score or note that starts to feel like homework. The point is to feel better, not to keep records."
+      ]
+    }
+  ],
+  "related": ["morning-routine-checklist", "meal-prep-checklist", "work/remote-work-setup-checklist", "yoga-session-checklist", "cleaning/daily-cleaning-checklist", "health/doctor-visit-checklist"],
   "hi": {
     "title": "सेल्फ़-केयर चेकलिस्ट",
     "metaTitle": "सेल्फ़-केयर चेकलिस्ट (रोज़ाना और साप्ताहिक) | Gisti",

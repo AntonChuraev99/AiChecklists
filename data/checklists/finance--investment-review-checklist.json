@@ -30,7 +30,45 @@
     { "q": "What should I look at when reviewing a portfolio?", "a": "Look at performance over a meaningful period, how your asset mix compares to your target, the fees you're paying, and whether your contributions and goals are still on track. Note whether anything has drifted enough to rebalance, and confirm account and beneficiary details are current. The aim is to check that the portfolio still matches your plan — not to chase whatever went up recently." },
     { "q": "Is this investment checklist financial advice?", "a": "No — it's a framework for reviewing and recording your own decisions, not investment advice. It doesn't recommend specific investments, allocations, or moves for your situation. All investing carries risk, and for advice tailored to your finances a licensed financial adviser is the right person to consult." }
   ],
-  "related": ["monthly-budget-checklist", "tax-preparation-checklist", "financial-goals-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Set your rules before you look at prices",
+      "paragraphs": [
+        "Write your target mix and your rebalancing trigger while you are calm. A common heuristic is to act when an asset class is more than 5 percentage points away from its target, or to check once a year and rebalance then. Either is fine. Choosing on the day, after a large fall or rise, is how plans get abandoned.",
+        "Then do the review in a fixed order: statements, contributions, allocation, fees, life changes, decisions. Performance comes after contributions on purpose. A balance can grow only because you added money, and it can fall while your plan is working exactly as designed."
+      ]
+    },
+    {
+      "heading": "A drift example",
+      "paragraphs": [
+        "Say your target is 70 percent shares and 30 percent bonds. You now hold 39,000 in shares and 11,000 in bonds, 50,000 in total. Shares are 78 percent, which is 8 points over. The target is 35,000 in shares, so 4,000 would need to move to bonds.",
+        "You do not always need to sell. Sending new contributions to bonds for a while closes the gap without triggering a sale. At 800 a month, about five months would cover 4,000, ignoring price changes. Selling inside a taxable account may create a tax bill, so check the rules or ask a tax professional before you do. Tax-advantaged accounts often make rebalancing simpler, but their limits and conditions differ by country."
+      ]
+    },
+    {
+      "heading": "Compare fairly and count the costs",
+      "paragraphs": [
+        "Judge results over years, and against a benchmark that holds similar assets. A cautious mix will trail a pure share index in a strong year, and that is expected. Use the same start and end dates, and note whether figures include dividends and fees.",
+        "Fees are worth a calculator. On 50,000, an annual charge of 1 percent is 500 a year and 0.2 percent is 100. The 400 difference repeats every year and grows with the balance, and you also lose what that money would have earned. Look for fund charges, platform fees, trading costs and advice fees, which are often listed separately. Also check overlap. Several funds can hold the same large companies, so five funds may give less variety than the list suggests. A large position in your employer's shares ties salary and savings to one company."
+      ]
+    },
+    {
+      "heading": "Signs you are reacting instead of reviewing",
+      "paragraphs": [
+        "You check the balance daily. You want to add whatever did best last quarter. You cannot say in one sentence why you own a holding. You plan to wait for things to settle before investing money that has no short-term job. Each of these is a reason to pause before trading.",
+        "Use a decision note with four lines: what you are changing, why, what would show you were wrong, and when you will check. Read the previous note at the start of each review. If money you need within a few years sits in volatile assets, treat that as the first item to fix. Review your emergency fund too, so a surprise bill does not force a sale at a bad moment. This is a way to organize decisions, and a licensed adviser can help you make them."
+      ]
+    },
+    {
+      "heading": "Contributions and records",
+      "paragraphs": [
+        "Check that each planned contribution actually arrived and was invested. Money can sit as cash in an account for months when an automatic purchase was never set up. Where an employer matches contributions, confirm you are putting in enough to receive the full match your plan offers.",
+        "Keep one sheet with a row per review: date, total value, amount added since last time, share of each asset class and total fees if known. After a few years this shows how much growth came from you and how much from markets, which a single statement does not. Save statements somewhere you and a trusted person could find them."
+      ]
+    }
+  ],
+  "related": ["monthly-budget-checklist", "tax-preparation-checklist", "financial-goals-checklist", "work/weekly-work-review-checklist", "real_estate/home-buying-checklist"],
   "hi": {
     "title": "निवेश समीक्षा चेकलिस्ट",
     "metaTitle": "निवेश समीक्षा चेकलिस्ट (क्या जाँचें) | Gisti",

@@ -30,7 +30,45 @@
     { "q": "How often should I go to the dentist?", "a": "For most people a check-up and cleaning every six months keeps problems small and catchable early, though your dentist may suggest more or less often based on your teeth and gums. Booking the next visit before you leave is the easiest way to stay on schedule." },
     { "q": "What should I tell my dentist?", "a": "Mention any pain or sensitivity, bleeding gums, changes to your medications, and any health conditions — plus habits like grinding or clenching. This is an organizational checklist, not medical or dental advice; your dentist is the right person to diagnose and recommend treatment." }
   ],
-  "related": ["doctor-visit-checklist", "medication-tracker-checklist", "fitness/self-care-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Describing a tooth problem so it can be found",
+      "paragraphs": [
+        "\"It hurts on the left\" leaves a lot of teeth to check. Narrow it before you go. Note whether cold, heat, sweet food or biting sets it off, and how long the pain lasts after the trigger is gone. A few seconds and a few minutes can point a dentist in different directions. Write down whether it wakes you at night and whether you have taken anything for it that day.",
+        "For bleeding gums, note when it happens: only when flossing, when brushing or on its own. For jaw pain, note morning stiffness, clicking and headaches, which can be worth mentioning alongside grinding. If you chipped a tooth, keep any fragment and tell the office when you call. Swelling of the face, fever, or trouble swallowing or breathing should not wait for your booked slot. Seek urgent care."
+      ]
+    },
+    {
+      "heading": "Timing, paperwork and what to say in advance",
+      "paragraphs": [
+        "If your appointment is for a new patient, call a week or two ahead to ask which forms you can complete at home and whether your old office will send X-rays directly. Recent images may save you a repeat, although the new dentist may still need their own. Arriving 15 minutes early is enough for a short form, not for chasing records.",
+        "Tell the office before the day, not in the chair, if you have a heart condition, a joint replacement, a bleeding disorder, you are pregnant or you take blood thinners. Some of these can change what happens at the visit. Do not pause a medicine yourself. Ask the dentist and your prescribing doctor to decide together. If dental visits make you anxious, say so while booking. You can agree on a stop signal, such as raising your left hand, before anything starts."
+      ]
+    },
+    {
+      "heading": "Deciding about treatment without pressure",
+      "paragraphs": [
+        "When something is flagged, ask to see it on the X-ray or a mirror photo. Then ask what happens if you wait three to six months, what the other options are, and how long each tends to last. Get a written estimate that names each tooth and procedure. Check it against your plan, including any yearly limit, waiting period or pre-approval requirement. Coverage rules differ widely, so call your insurer if the answer matters to your budget.",
+        "A common mistake is agreeing to several treatments at once without knowing the order. Ask which one is urgent and which can be scheduled later. For a costly or surprising recommendation, asking for a second opinion is normal."
+      ]
+    },
+    {
+      "heading": "The habits people forget to mention",
+      "paragraphs": [
+        "Heavy brushing right before the visit does not hide months of skipped flossing, and it can leave gums sore. Keep your normal routine and be honest about it. Mention sugary drinks, smoking or vaping, night grinding and dry mouth. These shape the advice you get.",
+        "Book the next check-up before leaving, using the interval your dentist suggests. Six months is a common default, not a rule for everyone. After numbing, be careful with hot drinks and chewing until the feeling returns. Follow the written aftercare, and call if pain or swelling increases after it had been improving."
+      ]
+    },
+    {
+      "heading": "What to take home with you",
+      "paragraphs": [
+        "Before leaving, note what was checked, what was found and what happens next. Ask which tooth or area needs watching and what change should make you call. A phone note with the date is enough. At the next visit you can say whether it got better, stayed the same or got worse.",
+        "If work was done, ask when you can eat, what pain relief suits your other medicines and whom to contact after hours."
+      ]
+    }
+  ],
+  "related": ["doctor-visit-checklist", "medication-tracker-checklist", "fitness/self-care-checklist", "moving/change-of-address-checklist", "fitness/morning-routine-checklist"],
   "hi": {
     "title": "डेंटल विज़िट चेकलिस्ट",
     "metaTitle": "डेंटल विज़िट चेकलिस्ट (अपॉइंटमेंट से पहले) | Gisti",

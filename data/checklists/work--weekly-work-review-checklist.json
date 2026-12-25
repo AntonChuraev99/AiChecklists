@@ -31,7 +31,45 @@
     { "q": "What should a weekly work review include?", "a": "Review what you completed and what's still open, check progress on your projects, clear your inbox and follow-ups, and look at next week's calendar and deadlines. Then set your top few priorities, reflect on what went well and what to improve, and note anything to raise with your team. Keep the list of next-week priorities short so it's realistic." },
     { "q": "When is the best time to do a weekly review?", "a": "Friday afternoon works well because the week is fresh and you can leave with a clear plan, but Monday morning is a fine alternative if you'd rather start the week by setting it up. Pick a consistent slot and protect it — the habit matters more than the exact day. The key is doing it every week, not perfecting the timing." }
   ],
-  "related": ["daily-standup-checklist", "meeting-prep-checklist", "first-day-at-work-checklist", "project-kickoff-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Give the review a clock",
+      "paragraphs": [
+        "An hour is a good ceiling, and 30 minutes works once the habit is set. A possible split: 10 minutes collecting loose ends, 15 minutes on the inbox and messages, 10 on the calendar, 15 on projects and priorities, and 10 on reflection and tidying. Set a timer for each part. The inbox will eat the whole hour if you let it.",
+        "Block the slot as a recurring meeting. Late Friday works for many people because the week is fresh, but your energy matters more than the day. If Friday is always chaotic, use the last hour of Thursday."
+      ]
+    },
+    {
+      "heading": "Choose priorities against real hours",
+      "paragraphs": [
+        "Before naming three priorities, count your free hours next week. Take your working hours and subtract meetings, fixed duties, and a share for surprises, often around a quarter. From 40 hours, with 15 in meetings and 10 set aside, you have 15 hours of focused work. Three priorities that need 30 hours will not fit, so shrink them or move one.",
+        "Write each priority as a finished result, such as \"send the draft to the client\", and not as \"work on the report\". Put the first one into a calendar block on a morning."
+      ]
+    },
+    {
+      "heading": "Read the gap between plan and result",
+      "paragraphs": [
+        "When a task slips, note the cause in a few words: underestimated, interrupted, waiting on someone, unclear, or avoided. After a month, look at which word repeats. Each needs a different answer. Underestimates call for bigger figures. Waiting calls for earlier follow-ups. Avoided tasks often need a smaller first step or a question to your manager.",
+        "A task carried over three weeks in a row should be done, delegated, scheduled, or deleted. Tell anyone who is expecting it."
+      ]
+    },
+    {
+      "heading": "Signs the review is turning into a ritual",
+      "paragraphs": [
+        "You copy the same list forward, you never delete anything, or you finish with more open items than you started with and no decision on them. Strip it back to three questions: what finished, what is stuck, and what matters most next week.",
+        "If you miss a week, do not try to catch up in detail. Clear the inbox, check the calendar for the next seven days, pick one priority, and carry on. Once a quarter, read your notes and wins together. They show which goals got attention, which were quietly ignored, and what to raise at your next review with your manager. Keep the notes in one place with the date in the title so that search actually works. A two line entry that you write every week beats a detailed one you gave up on."
+      ]
+    },
+    {
+      "heading": "Turn the review into one message",
+      "paragraphs": [
+        "End by writing a short note to yourself or your manager with three parts: what was finished, what is at risk, and what comes first next week. Keep it under ten lines. If you send it upward, include only the items where you need a decision or help, and say by when.",
+        "This note is also your starting point on Monday. Read it before opening your inbox, then begin the first priority block. If new requests arrive, compare them with the list and say what would move to make room. Saying that out loud is how a plan survives a busy week, and it helps others see the trade-off before they add more."
+      ]
+    }
+  ],
+  "related": ["daily-standup-checklist", "meeting-prep-checklist", "first-day-at-work-checklist", "project-kickoff-checklist", "finance/financial-goals-checklist", "study/study-plan-checklist"],
   "hi": {
     "title": "साप्ताहिक कार्य समीक्षा चेकलिस्ट",
     "metaTitle": "साप्ताहिक कार्य समीक्षा चेकलिस्ट (सोचें और प्लान करें) | Gisti",

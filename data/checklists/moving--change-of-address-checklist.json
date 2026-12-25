@@ -27,7 +27,44 @@
     { "q": "How far in advance should I change my address?", "a": "File mail redirection and update banks, utilities, and insurance about two weeks before you move, setting the change to take effect on your move date. Update your driver's license and vehicle registration soon after moving — many places have a legal deadline of 10-30 days." },
     { "q": "What happens if I forget to change my address somewhere?", "a": "Missed mail can mean late fees, a lapsed insurance policy, or a bill going to your old home. Mail redirection is your safety net — it forwards anything you forgot for several months, giving you time to catch the accounts you missed." }
   ],
-  "related": ["moving-house-checklist", "new-home-setup-checklist", "packing-to-move-checklist", "first-apartment-essentials"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Finding every organisation that knows your old address",
+      "paragraphs": [
+        "Memory is a poor source for this list. Go through twelve months of bank and card statements and write down every company that charged you. Then search your email for \"statement\", \"renewal\", \"policy\" and \"order shipped\". Check your post pile and your password manager. Yearly payments are the ones that slip: domain names, memberships, professional registrations, warranties and the insurance you renew once.",
+        "Sort the list into three groups. The first is money and legal: banks, lenders, insurers, tax, licences and employer. The second is health and family: doctors, pharmacy and schools. The third is everything that only sends parcels or offers. Work through them in that order. If you run out of time, a late magazine is harmless and a missed renewal notice is not."
+      ]
+    },
+    {
+      "heading": "A timeline around moving day",
+      "paragraphs": [
+        "About two to three weeks before, request mail redirection and check how long it takes to start. Some services need identity checks and several working days. In the same week, contact insurers. Tell them the new address and the move date, because home cover may not transfer automatically and your car premium can change with your postcode. Ask whether your belongings are covered in transit.",
+        "On moving day, switch delivery addresses in the shopping and food apps you use most. Within the first week, finish banks and payroll. Then handle the licence and vehicle registration. Many places set a legal deadline, so check your local authority's rule rather than assuming you have months. Update the electoral register well before any election you plan to vote in."
+      ]
+    },
+    {
+      "heading": "Mistakes that keep mail going to the old home",
+      "paragraphs": [
+        "Redirection is temporary and incomplete. It may not cover couriers, and it may treat people with different surnames separately, so check the form for everyone in the household, including children. Each forwarded letter is a to-do item: update that sender the day it arrives. When the redirect ends, the list of forwards should be empty.",
+        "Another common miss is updating a billing address but not the delivery address, or the other way round. Many accounts store both. Old saved addresses also survive in digital wallets and browser autofill, so delete them instead of adding a new one alongside. If a card payment is declined after the move, an outdated billing postcode is a likely cause."
+      ]
+    },
+    {
+      "heading": "Proof, privacy and follow-up",
+      "paragraphs": [
+        "Some organisations ask for proof of address, and a new home produces little of it at first. Keep the tenancy agreement or purchase papers, the first utility bill and any official letter together. Get the bank and tax updates done early, since their letters often help with the rest.",
+        "Keep a simple table with organisation, date contacted, method and confirmation number. Check it a month later against your next statements. Never update an account through a link in an unexpected message about \"undelivered mail\". Type the company's address yourself. If you can, ask the new occupants or your old landlord to hold anything that still arrives."
+      ]
+    },
+    {
+      "heading": "Households with extra cases",
+      "paragraphs": [
+        "If you are moving abroad, check how your tax residency, driving licence, bank accounts and health cover are affected, and ask a tax professional or the relevant authority. If only some people are leaving the old address, do not redirect the whole household. Pets may need their microchip and licence details updated. For a small business, include registrations, suppliers and invoices."
+      ]
+    }
+  ],
+  "related": ["moving-house-checklist", "new-home-setup-checklist", "packing-to-move-checklist", "first-apartment-essentials", "finance/tax-preparation-checklist"],
   "hi": {
     "title": "पता-बदलाव की चेकलिस्ट",
     "metaTitle": "पता-बदलाव की चेकलिस्ट (किन्हें सूचित करें) | Gisti",

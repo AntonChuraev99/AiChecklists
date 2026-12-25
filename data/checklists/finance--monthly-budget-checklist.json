@@ -31,7 +31,38 @@
     { "q": "What categories should a budget have?", "a": "Start with the big ones almost everyone has: housing, utilities, groceries, transport, debt payments, insurance, and savings. Add a few that fit your life — subscriptions, dining out, childcare, health — and one catch-all for the rest. The goal is enough detail to see where money goes without so many categories that tracking becomes a chore." },
     { "q": "Is this budget checklist financial advice?", "a": "No — this is an organizing tool to help you review and track your own money, not financial advice. It doesn't recommend how much to spend, save, or invest for your situation. For decisions about debt, investments, or taxes, a qualified financial professional who knows your full picture is the right person to ask." }
   ],
-  "related": ["tax-preparation-checklist", "investment-review-checklist", "financial-goals-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Close the month before you judge it",
+      "paragraphs": [
+        "Pick a fixed review date a few days after the month ends, so card transactions have time to post. If you are paid late in the month, run your budget from payday to payday instead. A budget month that splits one salary across two periods will look like a crisis every third week.",
+        "Count each expense once. Paying off a credit card is not spending if you already logged the purchases on it. Moving money to savings is not spending either. Cash withdrawals are the usual blind spot, so either note what the cash bought or give it its own line and keep that line small. Mark refunds against the original category, or one returned jacket will make your income look bigger than it is."
+      ]
+    },
+    {
+      "heading": "A worked example with sinking funds",
+      "paragraphs": [
+        "Irregular bills are what make a careful budget fail. Suppose your car insurance is 600 a year, holidays and gifts run about 900, and a yearly subscription is 120. That is 1,620, or 135 a month. Move 135 into a separate pot every payday and those bills stop being emergencies.",
+        "Now check the whole month. Say income is 3,000. Fixed costs such as rent, utilities, insurance and minimum debt payments take 1,700. Groceries and transport take 600. The sinking fund takes 135. That leaves 565 for savings and everything flexible. If you want to save 300, your flexible spending limit is 265, about 60 a week. A weekly number is easier to act on than a monthly one. A common rule of thumb splits take-home pay into half for needs, a third for wants and a fifth for saving, but high rent can make that impossible. Use your own figures and watch the direction."
+      ]
+    },
+    {
+      "heading": "Reading overspending correctly",
+      "paragraphs": [
+        "Sort every category that went over into three kinds. A one-off is a repair or a wedding you will not repeat soon. A timing issue is an annual charge that landed this month. A pattern is the same category over for two or three months running. Only the pattern needs a change in behaviour or a bigger budget line.",
+        "If groceries have been over three months in a row, the limit is probably wrong. Raise it and take the money from somewhere you actually underspend. A budget you break every month teaches you to ignore it. Check subscriptions against the statement, not against memory. Look for annual renewals that appear only once, free trials that converted, and two services doing the same job. Cancel, then confirm next month that the charge stopped."
+      ]
+    },
+    {
+      "heading": "Warning signs worth acting on",
+      "paragraphs": [
+        "Watch for savings that move out on payday and move back before month end. That means the transfer is too large, so lower it until it stays put. Another sign is a card balance that grows even though each month looks balanced, which usually means some spending never reaches your list.",
+        "Also look at how many days before payday your account gets close to zero. If that gap widens, your spending is running ahead of income even when the categories seem fine. Unfamiliar charges deserve a same-day check, because banks and card issuers often set time limits for disputes. Check your own provider's rule. If debt payments are crowding out food or rent, talk to a free debt advice service in your country or a qualified adviser before it gets harder. Finish by writing one change for next month in a single sentence, such as packing lunch three days a week, and read it first at your next review."
+      ]
+    }
+  ],
+  "related": ["tax-preparation-checklist", "investment-review-checklist", "financial-goals-checklist", "cleaning/home-maintenance-checklist", "groceries/meal-plan-shopping-list"],
   "hi": {
     "title": "मासिक बजट चेकलिस्ट",
     "metaTitle": "मासिक बजट चेकलिस्ट (अपना ख़र्च देखें) | Gisti",

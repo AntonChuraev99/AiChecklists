@@ -32,7 +32,45 @@
     { "q": "What are the essentials for a long road trip?", "a": "Beyond a road-ready car: an emergency kit (jumper cables, inflator, flashlight, warning triangle), a first aid kit, water and snacks, chargers, offline maps and music, cash for tolls, and a phone mount. Comfort items like pillows and a blanket make the miles easier." },
     { "q": "How do I stay alert on a long drive?", "a": "Take a break every two hours or so, swap drivers if you can, and stop the moment you feel drowsy rather than pushing through. Keep the car cool, stay hydrated, and avoid heavy meals before long stretches. Caffeine helps for a while, but real rest is the only fix for genuine tiredness." }
   ],
-  "related": ["camping-trip-checklist", "vacation-preparation-checklist", "weekend-trip-packing-list", "beach-vacation-packing-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Check the car a week out, not the morning of",
+      "paragraphs": [
+        "Do the checks early enough to fix what you find. Measure tyre pressure when the tyres are cold, using the figure on the door frame or in the manual, and raise it for a heavy load if the manual says so. Check tread with a gauge. The legal minimum differs by country, often around 1.6 mm, and many drivers replace tyres before that, especially in wet or wintry weather.",
+        "Look under the car for fresh drips, test every light with someone outside, and make sure the spare, jack, and locking wheel nut key are present. A warning light that has been on for weeks will not improve on a long drive."
+      ]
+    },
+    {
+      "heading": "Plan driving time honestly",
+      "paragraphs": [
+        "A map estimate assumes no stops. Add a break of 15 minutes about every two hours, plus meals and fuel. A route shown as six hours often becomes seven and a half with those added. Plan a fill or charge when you reach about a quarter left, sooner in remote areas. With an electric car, check charger types, how many there are, and a backup for each stop.",
+        "Take turns where you can, and agree who navigates. Yawning, drifting from your lane, or not remembering the last few kilometres mean stop now. A short sleep works better than a louder radio. Avoid starting long drives in the hours when you are normally asleep."
+      ]
+    },
+    {
+      "heading": "Pack so the emergency things are reachable",
+      "paragraphs": [
+        "The warning triangle, jump leads, torch, and first aid kit should not be under three suitcases. Put them last in the boot or in a side pocket. Keep heavy items low and against the back seats, and do not block the rear window. Loose objects in the cabin can fly forward in a hard stop.",
+        "In hot weather do not leave children, pets, or medicines in a parked car, even briefly. In cold weather carry blankets, warm layers, and a way to clear ice. Check whether your destination requires winter tyres, chains, a reflective vest, or emission stickers."
+      ]
+    },
+    {
+      "heading": "Mistakes that turn a delay into a problem",
+      "paragraphs": [
+        "People download maps for the city but not the empty stretch between. They discover roadside cover has lapsed, or does not apply abroad or to a hire car. They share one charger among four phones. Fix these at home. Photograph the insurance card and the car from all sides before you leave, and more so with a rental, so existing scratches are on record.",
+        "Agree on a check-in message at each long stop with the person who has your route. If the car breaks down on a fast road, get passengers out on the side away from traffic if it is safe, stand behind a barrier, and call for help before trying a repair. Follow the local rules about where the warning triangle goes. No schedule is worth working beside moving lorries."
+      ]
+    },
+    {
+      "heading": "Comfort and passengers on long days",
+      "paragraphs": [
+        "Set the seat so your knees are slightly bent and you can reach the wheel without stretching. Keep the cabin cool enough to stay alert, and drink water steadily. Heavy meals make many drivers sleepy, so eat lighter and more often.",
+        "Give passengers jobs: navigation, snacks, music, and watching the fuel. With children, agree the stop times in advance and keep a small bag of activities and a sick bag within reach. With pets, use a restraint or carrier, bring water and a lead, and check the rules of places you plan to stay. Put tolls, parking, and fuel into one shared note as you go, so splitting costs at the end is quick and nobody has to remember who paid."
+      ]
+    }
+  ],
+  "related": ["camping-trip-checklist", "vacation-preparation-checklist", "weekend-trip-packing-list", "beach-vacation-packing-list", "travel/business-trip-checklist", "health/medication-tracker-checklist"],
   "hi": {
     "title": "रोड ट्रिप चेकलिस्ट",
     "metaTitle": "रोड ट्रिप चेकलिस्ट (कार, रूट और ज़रूरी सामान) | Gisti",

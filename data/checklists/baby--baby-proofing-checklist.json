@@ -33,7 +33,45 @@
     { "q": "What are the most important things to baby-proof?", "a": "The highest-risk hazards are unanchored furniture and TVs (tip-overs), accessible medicines and chemicals, blind and curtain cords, stairs, and small objects or button batteries. Tackle those first, then work room by room." },
     { "q": "How do I baby-proof on a budget?", "a": "Many fixes are cheap or free: move chemicals and medicines up high, tie up blind cords, keep small objects off the floor, and anchor furniture with inexpensive straps. Outlet covers, cabinet latches, and a stair gate cover most of the rest for very little." }
   ],
-  "related": ["newborn-first-month-checklist", "hospital-bag-checklist", "baby-registry-checklist", "moving/new-home-setup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Work in the order of your baby's next skills",
+      "paragraphs": [
+        "Hazards open up as your child gains abilities, so plan one step ahead. Before rolling, never leave the baby on a changing table, bed or sofa. Before crawling, clear the floor, cover outlets and lock away chemicals. Before pulling up, anchor furniture and the TV. Before walking and climbing, fit gates, secure windows and move chairs away from counters. Ages vary widely, so watch the child rather than the calendar.",
+        "If you only have one evening, do the three jobs where a mistake is most serious: anchor tall furniture, lock medicines and cleaning products away, and remove button batteries and small magnets from reachable places. Gadgets like corner guards can follow."
+      ]
+    },
+    {
+      "heading": "Measurements and tests that remove guesswork",
+      "paragraphs": [
+        "A common test for choking risk is a toilet paper tube. If an object fits through it, keep it out of reach. For water temperature, run the hot tap into a cup after adjusting the heater and check it with a thermometer. Still test bath water with your wrist or elbow before every bath, and never leave the baby alone in it, even for a moment.",
+        "At the top of stairs, use a gate that screws into the wall or frame, because a pressure-fitted gate can give way under a leaning child. Anchor furniture into a stud or solid masonry with the right fixing. A screw into bare plasterboard may pull out. After fitting, tug hard on each strap. For windows, fit restrictors or locks and keep furniture from below them. Do not rely on insect screens to stop a fall."
+      ]
+    },
+    {
+      "heading": "The gaps parents tend to miss",
+      "paragraphs": [
+        "Handbags and coat pockets hold medicines, coins and batteries, so hang visitors' bags high. Remote controls, key fobs, greeting cards and small lights may contain button batteries. Check that each battery cover is screwed shut. Grandparents' homes often have pill organisers on low tables and no locks at all, so do a quick walk-through before a stay.",
+        "Also check dishwasher and laundry pods, alcohol hand gel, nicotine products, pet food bowls, plastic bags and dangling tablecloths. A swallowed button battery is an emergency. Go to emergency care at once and do not wait for symptoms. Save your local emergency and poison advice numbers in every carer's phone, and write your home address beside them on the fridge."
+      ]
+    },
+    {
+      "heading": "Keep checking after day one",
+      "paragraphs": [
+        "Baby-proofing wears out. Adhesive latches peel, gates loosen and straps come off when furniture moves. Once a month, pull on each latch and gate, and get down to floor level again with a torch. Look under the sofa and fridge edge for dropped pills, beads and coins.",
+        "Signs you need to step up: your child opens a latch, climbs on an open drawer, drags a chair across the room or reaches something you placed up high last month. When that happens, move the item into a locked space rather than one shelf higher. Lower the crib mattress as soon as the baby can push up or sit, and move to a bed once climbing out looks possible, following the crib maker's height guidance. No product replaces watching your child. If you are unsure whether something is safe, ask your health visitor or paediatrician and follow local child safety guidance."
+      ]
+    },
+    {
+      "heading": "Rooms that change the answer",
+      "paragraphs": [
+        "Renting often limits drilling, so ask the landlord about anchor straps in writing. Do not skip anchoring because of a small wall hole. If a piece cannot be anchored, move it out of the child's space or get rid of it.",
+        "Open-plan homes are hard to gate. Make one safe zone instead: a room or penned area where everything low has been checked, and use it when you cook or answer the door. In the kitchen, use back burners first and keep hot drinks away from table edges. A cup of coffee can scald long after it was poured. With older siblings, give small toys a lidded box and a table the baby cannot reach."
+      ]
+    }
+  ],
+  "related": ["newborn-first-month-checklist", "hospital-bag-checklist", "baby-registry-checklist", "moving/new-home-setup-checklist", "cleaning/home-maintenance-checklist", "real_estate/house-inspection-checklist"],
   "hi": {
     "title": "बेबी-प्रूफ़िंग चेकलिस्ट",
     "metaTitle": "बेबी-प्रूफ़िंग चेकलिस्ट (कमरा-दर-कमरा) | Gisti",

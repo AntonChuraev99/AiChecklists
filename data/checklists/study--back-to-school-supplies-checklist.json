@@ -34,7 +34,45 @@
     { "q": "How do I organize school supplies by subject?", "a": "Assign one color to each subject and stick to it — a blue folder, blue notebook, and blue divider tab for the same class, for example. Keep loose handouts in dividers inside one binder rather than several notebooks, and use a planner or calendar so every deadline lives in one place." },
     { "q": "When should I buy school supplies?", "a": "Buy the basics a couple of weeks before term starts, when sales are on, but wait on subject-specific items like a particular calculator or lab kit until teachers hand out their supply lists. That way you avoid buying the wrong model or duplicating something the class provides." }
   ],
-  "related": ["college-packing-checklist", "study-plan-checklist", "exam-prep-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Take stock before you buy",
+      "paragraphs": [
+        "Empty last year's bag and drawers first. Test every pen, sharpen pencils and count usable notebooks. Put what works in one pile and cross it off the list. Then compare the gaps with the school's supply list. A teacher's list wins over any general one, including this one, especially for calculators, notebook formats and art or science kit.",
+        "Ask before buying anything restricted. Exams may ban certain calculator models or memory features, and some schools limit laptops, earbuds or correction fluid. A calculator bought a week early can be the wrong one."
+      ]
+    },
+    {
+      "heading": "A budget with priorities",
+      "paragraphs": [
+        "Sort items into three groups: needed on day one, needed within a month and nice to have. Day one covers a bag, writing tools, some paper and anything on the official list. Buy the rest once classes show what they use. As an example, with 100 in your currency, keep about 60 for day-one items, 20 for subject-specific requests and 20 for restocking mid-term.",
+        "Spend on what wears out from daily use, such as the bag and a reliable calculator. Basic store-brand paper and glue are usually fine. Buying multipacks helps with pens and glue sticks, which vanish."
+      ]
+    },
+    {
+      "heading": "Pack and label so it survives the term",
+      "paragraphs": [
+        "Write the name on the bag, bottle, calculator, chargers and lunch box. Give each subject one colour across its folder and notebook. Pack by timetable the evening before so the bag holds only tomorrow's books.",
+        "Check the weight. A common rule of thumb for children is a loaded backpack under about 10 to 15 percent of body weight. Use both straps, put heavy items close to the back, and leave unneeded books at home or in a locker. Complaints of shoulder or back pain that persist deserve a word with a doctor."
+      ]
+    },
+    {
+      "heading": "Mistakes that cost money or marks",
+      "paragraphs": [
+        "The common ones are buying everything before the lists arrive, choosing a bag that does not fit a laptop or folder, and forgetting the charger. Test devices before term: log in to the school platform, install required software, update and check the battery holds a lesson block. Set up cloud backup on day one, not after a lost file.",
+        "For younger children, practise opening the lunch box, bottle and pencil case. Skip anything that breaks school rules on allergens, such as nut snacks in some schools. Recheck the kit at the first half-term. Replace dried markers, top up paper and clear out crumpled sheets. File handouts weekly so the backpack does not become the filing system. Keep a small spare set of pens and paper at home, so a forgotten item does not stall homework."
+      ]
+    },
+    {
+      "heading": "Adjusting by age and school type",
+      "paragraphs": [
+        "Young pupils need few, sturdy items that they can open and recognise. Older pupils benefit from one folder per subject and a planner they choose themselves. College students often need less stationery and more reliable tech: a laptop that runs required software, a charger for long days and a backup habit. Home learners need the same basics plus a fixed shelf for them.",
+        "Let the student check the list and pack the bag, with you reviewing. They learn what each item is for and notice earlier when something is missing. Set a short weekly check, such as Sunday evening, to sharpen pencils and refill paper."
+      ]
+    }
+  ],
+  "related": ["college-packing-checklist", "study-plan-checklist", "exam-prep-checklist", "groceries/meal-plan-shopping-list", "moving/first-apartment-essentials"],
   "hi": {
     "title": "बैक टू स्कूल सप्लाई चेकलिस्ट",
     "metaTitle": "बैक टू स्कूल सप्लाई चेकलिस्ट (मुफ़्त) | Gisti",

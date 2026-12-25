@@ -27,7 +27,44 @@
     { "q": "What should I do first when moving house?", "a": "First, lock in your moving date and budget and decide between hiring movers or a DIY van — everything else keys off that date. Then declutter before you pack, so you're not paying to move things you'll throw out." },
     { "q": "What should be in my moving essentials box?", "a": "Pack a box you keep with you containing phone chargers, toiletries, medications, a change of clothes, snacks and water, basic tools, toilet paper, and important documents. It saves you digging through boxes on your first night." }
   ],
-  "related": ["packing-to-move-checklist", "change-of-address-checklist", "new-home-setup-checklist", "first-apartment-essentials"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Working backwards from the date",
+      "paragraphs": [
+        "The eight-week plan assumes your date is fixed and your new home is ready. If the date can still shift, as it often can in a purchase, book movers only after asking how they handle changes and what you would lose. If you are renting, check your lease for the notice period first. A common notice period is one month or more, which can matter long before week four. Overlapping a few days of rent can cost less than a same-day handover that goes wrong.",
+        "With only three or four weeks, keep the order and compress it. Book transport and internet in the first two days, because their availability is outside your control. Declutter and pack in the same pass. Month ends, weekends and summer tend to be busiest, so a midweek date may get you a better choice."
+      ]
+    },
+    {
+      "heading": "Comparing quotes and sizing the van",
+      "paragraphs": [
+        "Give all three companies the same information: an item list, floors, lift access, parking distance and awkward pieces such as a piano. A video or in-person survey usually beats a phone guess. Ask whether the price is fixed or hourly, what counts as overtime, whether packing and dismantling are included, and what the liability cover actually pays for a broken item.",
+        "For a DIY move, count boxes before you pick a van. As a rough heuristic, a one-bedroom home often needs 20 to 40 boxes and a three-bedroom home 60 or more. Then add furniture. A second trip costs fuel and hours, so size up if you are between two vans. Check that your licence covers the vehicle."
+      ]
+    },
+    {
+      "heading": "Mistakes that surface on the day",
+      "paragraphs": [
+        "The most expensive ones are about access. Measure the sofa, wardrobe and bed base against doorways and stair turns at both ends. Confirm the lift booking in writing. Find out where the van can stop, and apply for any parking permit early, since processing times vary by local authority.",
+        "Another trap is leaving the kitchen, bathroom and desk until the last night. These take far longer than they look. If your \"one week out\" task still has whole rooms in it, ask a friend for a day or pay for packing help now. Keep passports, keys, contracts and medicines out of the van. Never pack fuel, gas bottles or other flammables unless your mover confirms how to carry them."
+      ]
+    },
+    {
+      "heading": "Closing one home and opening the other",
+      "paragraphs": [
+        "On moving day, photograph every meter with the reading legible, and take wide shots of each empty room, inside the oven included. Time-stamped photos help if a deposit or a bill is disputed later. Hand over keys against a written note of how many you returned.",
+        "At the new place, carry in the beds and the essentials box first and make the beds before opening anything else. Check for transport damage while the crew is still there, and note it on their paperwork. Many movers set short deadlines for claims, so read yours before the day, not after."
+      ]
+    },
+    {
+      "heading": "Budget lines people forget",
+      "paragraphs": [
+        "Besides the van or movers, list packing supplies, cleaning, a deposit that may not return at once, connection fees, meals on the day, parking permits and time off work. Add a buffer, often around 10 percent. Write each cost beside its week in the plan, so large payments do not all land together."
+      ]
+    }
+  ],
+  "related": ["packing-to-move-checklist", "change-of-address-checklist", "new-home-setup-checklist", "first-apartment-essentials", "cleaning/move-out-cleaning-checklist", "real_estate/rental-agreement-checklist"],
   "hi": {
     "title": "घर बदलने की चेकलिस्ट",
     "metaTitle": "घर बदलने की चेकलिस्ट (8-हफ़्ते की समयसीमा) | Gisti",

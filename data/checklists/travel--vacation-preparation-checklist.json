@@ -32,7 +32,45 @@
     { "q": "What documents do I need before an international trip?", "a": "A passport valid for at least six months beyond your return, any required visa or travel authorization, and printed or saved copies of your flights, lodging, and travel insurance. Keep digital backups in the cloud in case the originals are lost. Check your specific destination's entry rules, as they vary by country." },
     { "q": "Do I really need travel insurance?", "a": "For any trip with prepaid costs or international travel, yes — it covers medical emergencies, trip cancellation, and lost baggage, and medical care abroad can be very expensive out of pocket. For a cheap domestic trip you could skip it, but weigh what you'd lose if the trip fell through. This is general guidance, not financial advice." }
   ],
-  "related": ["international-flight-checklist", "road-trip-checklist", "weekend-trip-packing-list", "beach-vacation-packing-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Count down by lead time",
+      "paragraphs": [
+        "Start with whatever takes longest. About two to three months before, check passport validity, visa needs, and vaccinations, because appointments and processing can take weeks. Six to eight weeks out, book flights and rooms and buy insurance so cancellation cover starts early. Two weeks out, arrange pet and house care and order repeat prescriptions. In the last three days, print or save documents, charge devices, and check the forecast.",
+        "The six month passport rule is common but not universal. Look up the entry requirements on an official government or embassy page for each country, including any you only pass through."
+      ]
+    },
+    {
+      "heading": "Build a money and phone plan",
+      "paragraphs": [
+        "Carry two ways to pay, stored in different places, so a lost wallet is not the end of the trip. Keep a little local cash for transport and small shops. If a card machine asks whether to charge in your home currency, choosing the local currency usually gives a better rate. Check your card's limits and emergency phone number.",
+        "For data, compare your roaming price with a local or eSIM plan using a realistic estimate of daily use. Maps and messages need little. Video uses much more. Set up any new plan before you leave, and keep your main number reachable for bank codes."
+      ]
+    },
+    {
+      "heading": "Prepare the home you are leaving",
+      "paragraphs": [
+        "Make a short door list: windows locked, stove off, bins out, fridge checked, water off if you are away long in freezing weather, and plants watered. Ask a neighbour to collect post. A timer on a lamp helps a little. Avoid posting your travel dates publicly while you are away.",
+        "Give one person your itinerary, insurance number, and passport copy, and tell them where your pet's vet is. Carry medication in original packaging with a copy of the prescription, and check that each medicine is legal at your destination. Some common ones are restricted in certain countries. Ask your doctor or the embassy if unsure."
+      ]
+    },
+    {
+      "heading": "Read the small print that bites",
+      "paragraphs": [
+        "Insurance often excludes existing conditions, adventure sports, or unattended bags. Read those lines before you need them and declare anything that must be declared. Save the emergency assistance number in your phone and on paper.",
+        "Typical last minute failures are a name on the ticket that does not match the passport, a flight time read as 12 pm when it was 12 am, a different departure terminal, and an expired card. Read each booking once, slowly, a week ahead, and again the night before. Check in online when it opens. If a connection is tight on separate tickets, know that the second airline may not wait or rebook you, so leave a generous gap. On your return, note any charges you do not recognise."
+      ]
+    },
+    {
+      "heading": "A final hour before you leave",
+      "paragraphs": [
+        "Walk through this in the same order every trip. Check passports or IDs by opening them, not by feeling the pocket. Confirm the flight status and terminal. Make sure chargers, medication, and glasses are in the bag you keep with you. Look at the fridge and remove anything that will spoil. Empty the bins.",
+        "Then lock windows, switch off the stove and unneeded appliances, set the heating to a safe level, and hand over keys. Leave yourself a margin for traffic and security lines. A printed copy of the airport transfer details helps if your phone battery dies. After the trip, note what you forgot or did not use, and add it to the list for next time while you still remember it."
+      ]
+    }
+  ],
+  "related": ["international-flight-checklist", "road-trip-checklist", "weekend-trip-packing-list", "beach-vacation-packing-list", "travel/business-trip-checklist", "health/doctor-visit-checklist"],
   "hi": {
     "title": "छुट्टी की तैयारी चेकलिस्ट",
     "metaTitle": "छुट्टी की तैयारी चेकलिस्ट (जाने से पहले) | Gisti",

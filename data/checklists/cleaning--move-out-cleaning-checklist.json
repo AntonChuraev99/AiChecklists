@@ -33,7 +33,45 @@
     { "q": "What do landlords check when you move out?", "a": "They compare the property against the move-in inventory and check-in photos. The usual deposit-docking culprits are a greasy oven, limescale and mould in the bathroom, dirty windows and sills, marked walls, and carpets that weren't vacuumed or cleaned. Dated photos of each finished room are your best protection." },
     { "q": "How long does move-out cleaning take?", "a": "A one-bedroom flat is roughly 4-6 hours of solid work; a family house can take a full day, or two people sharing it. The oven and bathroom eat the most time, so start them early and let the cleaners soak while you work on other rooms." }
   ],
-  "related": ["deep-cleaning-checklist", "spring-cleaning-checklist", "daily-cleaning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Read the inventory before you buy supplies",
+      "paragraphs": [
+        "Find your move-in inventory and photos first. They set the standard you are measured against. Note anything already marked as stained, chipped or dirty, because you are not normally expected to leave a place better than you got it. Rules on wear and tear and deposits differ by country, so check your tenancy agreement and local tenant guidance.",
+        "Then walk through with your phone and list only the gaps. A carpet burn or a missing handle needs a repair or a conversation, not more scrubbing. Some agreements ask for receipts for carpet or oven cleaning. Find that clause now, while there is still time to book someone, rather than on handover day."
+      ]
+    },
+    {
+      "heading": "Timing the last two days",
+      "paragraphs": [
+        "Book removals so the rooms are empty at least one full day before you return the keys. A one-bedroom flat often needs 5 to 8 hours including the oven. A house with three bedrooms can need 12 to 20 person-hours. If you have 6 hours and one pair of hands, that is not enough for the house, so bring help.",
+        "Start the oven product, toilet descaler and sealant mould remover as soon as you arrive. They work while you do cupboards. Defrost the freezer the day before, with towels under the door, or it will still be dripping at handover. Keep the electricity and water on until you finish. A vacuum with no power is a common and avoidable problem. Keep one box of supplies out of the removal van, with cloths, sponges, bin bags, a kettle and toilet paper."
+      ]
+    },
+    {
+      "heading": "Spots that get missed",
+      "paragraphs": [
+        "Check places at eye level for someone tall and at knee level for someone crouching. The tops of doors and wall cupboards, the underside of the extractor hood, the rubber seal of the washing machine, the dishwasher filter, the gap beside the cooker and the inside of the bin cupboard are frequent misses.",
+        "Look at windows and mirrors from two angles, since streaks hide in direct view. Run your hand inside drawers for crumbs. Empty the lint filter in the dryer. Replace dead bulbs if the inventory shows working ones. Clear the garden, balcony, loft and shed too, because abandoned items are often charged as removal."
+      ]
+    },
+    {
+      "heading": "Proof that settles arguments",
+      "paragraphs": [
+        "Photograph after cleaning, in daylight, with each room shot from two corners. Then take close-ups of the oven interior, fridge, toilet, shower seal, carpets and any damage that was already there. Record a short video walking through the whole property. Capture meter readings and the keys you hand back.",
+        "Attend the check-out inspection if you can. Ask the inspector to point out anything they mark, and fix small things on the spot. If a deduction arrives later, ask for it in writing with photos and a quote, then compare it with your own dated pictures. Many places have a formal deposit dispute process with a time limit, so find yours early. A sign that you need a professional is an oven with baked-on carbon after two soaks, or a carpet that still smells of pets after cleaning. Spending on one service can cost less than losing part of the deposit."
+      ]
+    },
+    {
+      "heading": "If you are short on time",
+      "paragraphs": [
+        "Spend effort where inspectors look first and where dirt is hardest to argue about: oven and hob, bathroom limescale and mould, fridge, floors, and the inside of kitchen cupboards. These take the longest and show the most.",
+        "Walls and skirting come next, then windows. Do not repaint without permission, since a mismatched patch can look worse than a scuff and may be charged. If you cannot finish, tell the landlord or agent before handover and agree what happens. A booked cleaner you arrange yourself is usually easier to control than a charge made later without your input."
+      ]
+    }
+  ],
+  "related": ["deep-cleaning-checklist", "spring-cleaning-checklist", "daily-cleaning-checklist", "moving/moving-house-checklist", "moving/packing-to-move-checklist", "moving/change-of-address-checklist"],
   "hi": {
     "title": "मूव-आउट क्लीनिंग चेकलिस्ट",
     "metaTitle": "मूव-आउट क्लीनिंग चेकलिस्ट (अपनी डिपॉज़िट वापस पाएँ) | Gisti",

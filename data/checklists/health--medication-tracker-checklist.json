@@ -30,7 +30,44 @@
     { "q": "What's the best way to remember to take medication?", "a": "Tie each dose to something you already do, like a meal or brushing your teeth, and back it up with a phone alarm or a labeled pill organizer. For refills, set a reminder a few days before you run out so you're never caught short." },
     { "q": "What should a medication list include?", "a": "Each medication's name (brand and generic), the dose, the schedule, what it's for, and any allergies or past reactions. This is an organizational tool, not medical advice — your doctor and pharmacist are the ones to confirm doses, timing, and interactions." }
   ],
-  "related": ["doctor-visit-checklist", "dental-visit-checklist", "fitness/self-care-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Building the list from the packaging, not from memory",
+      "paragraphs": [
+        "Gather every box, bottle, tube and inhaler in one place and copy from the labels. Memory tends to drop the things used now and then: a painkiller for headaches, an antacid, a sleep aid, a vitamin. Give each line the name, strength, instructions, reason, prescriber and start date. Put the generic name next to the brand, because two different brands can contain the same ingredient.",
+        "Then compare that ingredient column. If one appears twice, do not decide on your own which to drop. Ask your pharmacist, ideally with the packages in hand. Ask again after a hospital stay or a new specialist, since old and new prescriptions can easily overlap at that point. Keep a short \"stopped\" list too, with the date and reason, so a medicine does not quietly return."
+      ]
+    },
+    {
+      "heading": "Designing a routine that survives a bad day",
+      "paragraphs": [
+        "Attach each dose to a fixed event such as breakfast or brushing your teeth, and add an alarm as backup. Record the dose when you take it, not later. A simple tick on a chart answers the question \"did I already take it?\" An empty compartment in a weekly organizer does the same. Some medicines should stay in their original packaging, so ask before moving them.",
+        "Decide in advance what to do about a missed dose, one medicine at a time. The right answer differs between drugs, and doubling up can be harmful. Ask your pharmacist and write the answer beside each name. If you are unsure whether you took something, check the leaflet or call the pharmacy before taking more. For an accidental extra dose, contact your pharmacy, doctor or local poison service promptly."
+      ]
+    },
+    {
+      "heading": "Refill math that prevents gaps",
+      "paragraphs": [
+        "Count the units and divide by the daily use. For example, 60 tablets at two a day lasts 30 days. If you collect them on the 1st, set a reorder reminder around the 21st. That leaves about ten days for a renewal request, stock delays or a weekend. A common rule of thumb is a week to ten days of margin, longer before holidays or travel.",
+        "Check how many refills remain each time you collect. A prescription with none left needs a prescriber, which takes longer than a simple repeat. For trips, pack enough for the whole stay plus a few extra days, keep it in your hand luggage, and check the rules of your destination for anything restricted."
+      ]
+    },
+    {
+      "heading": "Signs the system has drifted",
+      "paragraphs": [
+        "Watch for tablets left over at the end of the month, or running out early. Both suggest the list and reality no longer match. Other warnings are a dose changed by phone but never written down, two organizers in use, or a caregiver working from an older copy. Date every version and throw away the old printouts.",
+        "Write new symptoms with the date they began and any medicine that started or changed around then. That timing helps a doctor or pharmacist judge a possible link. Do not stop a prescribed medicine without advice, unless you have a severe reaction, in which case get emergency help. Review the whole list with a professional at least yearly and ask which items you still need."
+      ]
+    },
+    {
+      "heading": "Handing the list to someone else",
+      "paragraphs": [
+        "Another person should be able to read it in a minute. Put your name, allergies, emergency contact and the update date at the top. Group medicines by time of day, and mark those taken only when needed with the reason and the limit written on the label. If you help a parent or child, agree who gives each dose and where it is recorded."
+      ]
+    }
+  ],
+  "related": ["doctor-visit-checklist", "dental-visit-checklist", "fitness/self-care-checklist", "fitness/morning-routine-checklist", "travel/international-flight-checklist", "moving/change-of-address-checklist"],
   "hi": {
     "title": "दवा ट्रैकर चेकलिस्ट",
     "metaTitle": "दवा ट्रैकर चेकलिस्ट (खुराक और रीफ़िल) | Gisti",
