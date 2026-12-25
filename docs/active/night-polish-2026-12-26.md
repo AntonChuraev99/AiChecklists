@@ -57,6 +57,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 | Task row, groups | critic 1 | edge cases 3: day away from its time, narrow title at font 1.3 | fixes given to the author |
 | Empty Inbox | critic 1 | calm 3, quality 3: another grid than a real task | fixes given to the author |
 | Bottom plate | critic 1 | none on a phone; tablet rail 2 for fidelity | rail fixes given to the author |
+| Inbox header, hint strip | main 1 | the strip grows to two rows when its button is long | fixes given to the author, fresh critic next |
 | First minutes, mocks | critic 1, author 4 | second day still looks different from the list: coloured tiles against rows | goes to code; the rest of it is the first question to the owner |
 
 ## Log iteracii
@@ -96,6 +97,23 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   question has "Another time", a refusal is not argued with, typed text survives Skip and sign-in, limits are counted after the tick.
   Found on the way: a task without a date is not shown on the desk at all, so slice 12 (the desk) ships together with onboarding.
   One word everywhere: task / задача / टास्क.
+- 2026-12-26, general-purpose: one vocabulary for the interface in EN, RU and HI -> done as a script with replacements, checked against
+  the live files. Applied once the header work is out of `strings.xml`, as two commits: strings, then the tests that quote them. Held for
+  the owner: "fill" becoming "copy" and the verbs on subscription buttons, because the paywall uses the same words and is out of scope.
+  Also for the owner: a checklist and a project are the same thing to a person. Hindi needs a native reader.
+- 2026-12-26, general-purpose: answers of the assistant -> done on closed copies, live functions untouched. Dates now come from the user's
+  clock, requests the app can't carry out in one step go to the agent, no more "nothing for today" when it can't see dates. The test
+  copies and every throwaway user are deleted. Texts of the new instructions move to the private prompts file before the commit.
+  For the owner before a deploy: a reply costs more credits on average, because more of them reach the agent; my advice is not to charge
+  for the classifier when it hands over. Deploy `chat_agent`, `classify_chat_intent` and `voice_session` together, and copy
+  `prompts_private.py` of this worktree to the main checkout first, or the old prompts go out.
+- 2026-12-26, main: the prompt texts of the assistant moved out of the public code, committed. Six test modules called the live functions;
+  they are skipped now unless `GISTI_LIVE_TESTS=1` is set. Found the hard way: one of them was started by mistake during the check. It
+  reused an old test account, created no user, and no request reached the model.
+- 2026-12-26, main, look at the Inbox header frames: calmer, the hint is one thin strip. Back to the author: a shorter button on the strip
+  about notifications, one size for the four labels at 320 dp with a large font.
+- 2026-12-26, started in separate copies: a repeating task that comes back after a tick; the client side of the assistant (a list that is
+  not found goes to the agent, a new task without a list goes to the Inbox, an exact list name wins).
 
 ## Machine
 
@@ -110,4 +128,4 @@ Stop at 4 USD and leave the rest unspent, because cloud bills arrive late.
 
 | When | What for | Estimate, USD | Spent, USD |
 |---|---|---|---|
-| 12-25 23:28 | Quality check of the assistant: closed `night_*` copies, Gemini calls | up to 1.00 | pending |
+| 12-25 23:28 | Quality check of the assistant: closed `night_*` copies, Gemini calls | up to 1.00 | at most 0.74 by tokens; builds not checked, expected inside the free tier |
