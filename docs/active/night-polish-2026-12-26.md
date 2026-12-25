@@ -58,6 +58,9 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 | Empty Inbox | critic 1 | calm 3, quality 3: another grid than a real task | fixes given to the author |
 | Bottom plate | critic 1 | none on a phone; tablet rail 2 for fidelity | rail fixes given to the author |
 | Inbox header, hint strip | critic 2 | one main action 3, spacing 3, words 3, large font 3 | nine fixes done, fresh critic after step 4 |
+| New task | critic 1 | large font 3 | fixes given |
+| Task card | critic 1 | hierarchy 3, words 3, large font 3 | fixes given; the weakest part now |
+| Project sheet | critic 1 | words 3, large font 3 | fixes given |
 | First minutes, mocks | critic 1, author 4 | second day still looks different from the list: coloured tiles against rows | goes to code; the rest of it is the first question to the owner |
 
 ## Log iteracii
@@ -169,6 +172,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   grey tick instead of an empty circle in `DebugScreen`. On the emulator: dictation, "Remind" from the Inbox sheet, the keyboard around
   the calendar, `FolderFlowTest`.
 - 2026-12-26: a fresh critic of step 4 and the new onboarding (slices 5 and 6, a separate worktree) -> started.
+- 2026-12-26, design-expert, fresh critic of step 4 -> the task card is below the bar: the reminder of a repeating task reads as plain
+  text, with no way to turn it off or see the next date. Also: the project is gone while the calendar is open, two blue buttons there, no
+  microphone on a project's own screen, a chosen date pushes the rest out at 320 dp. Fifteen fixes given to compose-expert, step 5
+  (projects, My day, calendar, project screen) follows in the same hands. Not taken: another word for "Fill", it waits for the owner with
+  the rest of that vocabulary. New ideas for later: a date without a time, sub-tasks in the task card, the header of the Inbox that
+  scrolls away with a large font.
 
 ## Machine
 
