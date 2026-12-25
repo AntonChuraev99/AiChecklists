@@ -16,6 +16,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRep
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.supportsDynamicColor
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
@@ -65,7 +66,7 @@ internal class OverviewSources(koin: Koin) {
     val limits: Flow<UserLimits> = koin.getOrNull<GetUserLimitsUseCase>()?.invoke().logged("limits")
 
     /** The number the reminder limit is checked against. Any change of a task touches its list, so it is read again. */
-    val activeReminders: Flow<Int> = lists?.checklists?.map { lists.countActiveReminders() }.logged("reminders")
+    val activeReminders: Flow<Int> = lists?.checklists?.map { lists.countRemindersUnderFreeLimit() }.logged("reminders")
     val sync: Flow<SyncState> = koin.getOrNull<SyncRepository>()?.syncState.logged("sync state")
     val telegram: Flow<TelegramLinkKnowledge> = koin.getOrNull<TelegramReminderLink>()?.telegramLink.logged("telegram link")
     val language: Flow<AppLanguage> = koin.getOrNull<LanguageRepository>()?.language.logged("language")

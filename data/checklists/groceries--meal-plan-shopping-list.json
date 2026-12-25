@@ -36,7 +36,45 @@
     { "q": "How many meals should I plan for a week?", "a": "Plan the meals you'll actually cook rather than all 21. Many people plan dinners plus a repeatable breakfast and lunch, and leave a night or two flexible for leftovers or eating out. Planning meals that reuse the same ingredients cuts both cost and waste." },
     { "q": "How do I meal plan to save money and reduce waste?", "a": "Build meals around shared ingredients so nothing is bought for a single recipe and left to spoil. Plan a leftovers night, cook proteins that reheat well, and keep frozen vegetables and a spare protein as a backup. Shopping strictly from the list — and not while hungry — keeps impulse buys out of the cart." }
   ],
-  "related": ["weekly-grocery-list", "pantry-staples-checklist", "healthy-grocery-list", "party-grocery-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Plan around your calendar, then your recipes",
+      "paragraphs": [
+        "Look at the week before choosing dishes. Mark late nights, evenings out and days with time to cook. Put 15 minute meals or leftovers on the busy days and the slower recipe on a free one. If five nights are at home, plan four dinners and leave one for leftovers or whatever needs using.",
+        "Schedule perishables early. Fresh fish and leafy greens go in the first two or three days. Mince and chicken should be cooked within a day or two of buying, or frozen straight away. Sturdy vegetables and pantry meals belong at the end."
+      ]
+    },
+    {
+      "heading": "Adding up quantities without guesswork",
+      "paragraphs": [
+        "Write each recipe's ingredients with amounts, then merge. Say a curry needs 1 onion, a pasta sauce 1 and a tray bake 2: you need 4. Check the cupboard, find 1, and buy 3. Do the same for rice, eggs, cheese and milk. For breakfasts, multiply: 2 people times 5 days of yoghurt at about 150 grams each is 1.5 kilos.",
+        "Keep units consistent so you can add them. Note which meal each unusual item is for. If you drop that meal later, you can drop the item too."
+      ]
+    },
+    {
+      "heading": "Making leftovers deliberate",
+      "paragraphs": [
+        "Cook once for two different meals. Extra roast vegetables become wraps. Spare rice, chilled quickly, becomes fried rice the next day. A bunch of coriander can cover two dishes. Choosing the second use while you plan stops half-packs going limp in the drawer.",
+        "For a tight budget, choose one or two proteins and change the flavours. Chicken thighs work with paprika one night and soy and ginger the next. Check the freezer before buying backups, and date what you put in."
+      ]
+    },
+    {
+      "heading": "Where plans break",
+      "paragraphs": [
+        "The usual failure is an over-ambitious week: six new recipes and no easy night. Limit new dishes to one or two. Another is shopping from memory and missing the oil or stock cube. Tick staples against your cupboard before you leave.",
+        "At the end of the week, note what was wasted and what ran out. If bread goes stale, freeze half on day one. If milk runs out on Friday, buy more or plan a top-up. After three weeks you will have a handful of dependable menus with ready lists. Rotate them and save the effort of starting from zero. In-store swaps are fine when something is unavailable or overpriced; change the meal, not only the item."
+      ]
+    },
+    {
+      "heading": "A worked three-dinner example",
+      "paragraphs": [
+        "Say two people want chickpea curry, chicken with roast vegetables and pasta with tomato sauce, each cooked once for two nights. The curry needs chickpeas, tomatoes, onion, garlic, paste and rice. The roast needs chicken, potatoes, carrots, peppers and oil. The pasta needs tomatoes, onion, garlic, pasta and cheese.",
+        "Merge the lines: tomatoes, onion and garlic each appear in two dishes. Add the amounts and buy each total once. Three recipes cooked for two nights each cover six of the seven dinners, or twelve plates for two people. That leaves one flexible night and the lunches to plan. Write the plan next to the list, so anyone shopping knows why each item is there. Sort it by the route through your store: fresh, chilled, dry goods, then frozen last so it stays cold on the way home. Keep the finished list for the next time you cook these dishes."
+      ]
+    }
+  ],
+  "related": ["weekly-grocery-list", "pantry-staples-checklist", "healthy-grocery-list", "party-grocery-list", "fitness/meal-prep-checklist", "cooking/dinner-party-menu-checklist"],
   "hi": {
     "title": "मील प्लान शॉपिंग लिस्ट",
     "metaTitle": "मील प्लान शॉपिंग लिस्ट (7-दिन का टेम्पलेट) | Gisti",

@@ -22,7 +22,7 @@ const REDIRECT_HOSTS = new Set([
 // cookies, silently breaking signInWithPopup/signInWithRedirect. Serving the helper
 // same-origin via this proxy removes the blocker — the officially supported fix
 // (firebase.google.com/docs/auth/web/redirect-best-practices, "reverse proxy").
-// Pairs with firebaseConfig.authDomain === "app.gisti-ai.com" (build.gradle.kts).
+// Pairs with authDomain === the page host on *.gisti-ai.com (web/src/data/kotlin/firebaseApp.ts).
 const FIREBASE_AUTH_HOST = "aichecklists-40230.firebaseapp.com";
 
 // Digital Asset Links for Android App Links on app.gisti-ai.com. Served by the WORKER

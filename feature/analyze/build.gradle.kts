@@ -36,7 +36,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            // Analyze data + domain + data Koin module, re-exported so consumers build unchanged.
+            api(projects.feature.analyze.data)
+
             implementation(projects.core.common.api)
+            implementation(projects.core.common.mvi)
             implementation(projects.core.designsystem)
             implementation(projects.core.navigation.api)
             implementation(projects.core.filepicker.api)
@@ -61,11 +65,7 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
-
-            // Ktor HTTP Client
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.content.negotiation)
-            implementation(libs.ktor.serialization.json)
+            // The Ktor client and its engines live in :feature:analyze:data.
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -88,7 +88,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
-            implementation(libs.ktor.client.okhttp)
             // Background analysis: AnalysisWorker + WorkManagerAnalysisJobLauncher. WorkManager is
             // built lazily through the Application's Configuration.Provider (the androidx.startup
             // WorkManagerInitializer is removed in the androidApp manifest) — never call the no-arg
@@ -98,22 +97,6 @@ kotlin {
             implementation(libs.androidx.exifinterface)
             // ProcessLifecycleAppForegroundMonitor.
             implementation(libs.androidx.lifecycle.process)
-        }
-
-        val iosMain by creating {
-            dependsOn(commonMain.get())
-            dependencies {
-                implementation(libs.ktor.client.darwin)
-            }
-        }
-        iosArm64Main {
-            dependsOn(iosMain)
-        }
-        iosSimulatorArm64Main {
-            dependsOn(iosMain)
-        }
-        wasmJsMain.dependencies {
-            implementation(libs.ktor.client.js)
         }
     }
 }

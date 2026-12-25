@@ -23,6 +23,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissi
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
@@ -63,6 +64,7 @@ fun ActivationReminderHost(
     val coordinator: ActivationCoordinator = koinInject()
     val repository: ChecklistRepository = koinInject()
     val scheduler: ChecklistReminderScheduler = koinInject()
+    val reminders: ReminderCoordinator = koinInject()
     val analytics: AnalyticsTracker = koinInject()
     val logger: AppLogger = koinInject()
     val bannerSession: NotificationsBannerSession = koinInject()
@@ -108,7 +110,7 @@ fun ActivationReminderHost(
         val option = options[selectedIndex]
         close {
             val scheduled = runCatching {
-                applyActivationReminder(target, option.triggerAtMs, repository, scheduler, analytics)
+                applyActivationReminder(target, option.triggerAtMs, repository, reminders, analytics)
             }.onFailure { e ->
                 logger.error(TAG, "schedule activation reminder failed: ${e.message}", e)
             }.isSuccess

@@ -516,6 +516,8 @@
     <!-- Item Details Sheet — Attachments section -->
     <string name="detail_item_sheet_action_attachments">अटैचमेंट</string>
     <string name="detail_item_sheet_subtitle_no_attachments">जोड़ने के लिए टैप करें</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_one">%1$d अटैचमेंट</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_other">%1$d अटैचमेंट</string>
     <string name="attachment_add_image_button">इमेज जोड़ें</string>
     <string name="attachment_add_file_button">फ़ाइल जोड़ें</string>
     <string name="attachment_remove_button">हटाएं</string>
@@ -1534,6 +1536,19 @@
     <string name="sync_banner_dismiss">सिंक बैनर हटाएं</string>
     <string name="web_credits_banner_title">100 फ़्री AI क्रेडिट पाएं</string>
     <string name="web_credits_banner_description">AI फ़ीचर अनलॉक करने के लिए Google से साइन इन करें</string>
+
+    <!-- Web app (React, web/) — strings only the browser app uses -->
+    <string name="web_skip_to_content">सीधे कंटेंट पर जाएं</string>
+    <string name="web_nav_main_label">मुख्य</string>
+    <string name="web_dialog_close">बंद करें</string>
+    <string name="web_not_found_title">यह पेज मौजूद नहीं है</string>
+    <string name="web_not_found_body">हो सकता है लिंक गलत हो या पेज कहीं और चला गया हो।</string>
+    <string name="web_not_found_action">इनबॉक्स पर जाएं</string>
+    <string name="web_placeholder_body">यह स्क्रीन वेब के लिए दोबारा बनाई जा रही है।</string>
+    <string name="web_task_details_title">टास्क का विवरण</string>
+    <string name="web_project_title">प्रोजेक्ट</string>
+    <string name="web_template_title">टेम्पलेट</string>
+    <string name="web_template_use_pending">यह टेम्पलेट आपकी सूचियों में जोड़ दिया जाएगा।</string>
     <string name="drawer_sign_in">साइन इन करें</string>
     <string name="drawer_account">अकाउंट</string>
     <string name="drawer_sign_out">साइन आउट करें</string>

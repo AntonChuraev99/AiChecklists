@@ -15,7 +15,9 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -33,11 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -58,7 +58,8 @@ class CreateChecklistViewModel(
     private val appNavigator: AppNavigator,
     private val analyticsTracker: AnalyticsTracker,
     private val getUserLimitsUseCase: GetUserLimitsUseCase,
-    private val reminderScheduler: ChecklistReminderScheduler,
+    // Only feeds the default [reminderCoordinator] below — never called directly.
+    reminderScheduler: ChecklistReminderScheduler,
     private val logger: AppLogger,
     // Feeds the one-time reminder opt-in sheet after a new user's first checklist. Defaulted so
     // tests / previews that build the VM by hand need no coordinator; Koin passes the singleton.
@@ -87,6 +88,12 @@ class CreateChecklistViewModel(
      */
     private val createWeeklyChecklistUseCase: CreateWeeklyChecklistUseCase =
         CreateWeeklyChecklistUseCase(checklistRepository, getUserLimitsUseCase),
+    /**
+     * Shared write-then-arm sequence (feature:checklist:data) for the staged reminder. Defaulted
+     * from its two collaborators so hand-built test VMs keep asserting on their fake scheduler.
+     */
+    private val reminderCoordinator: ReminderCoordinator =
+        ReminderCoordinator(checklistRepository, reminderScheduler),
 ) : AppViewModel<CreateChecklistState, CreateChecklistIntent, Nothing>() {
 
     private val _screenState = MutableStateFlow(CreateChecklistState(
@@ -353,16 +360,7 @@ class CreateChecklistViewModel(
      */
     private fun onReminderClick() {
         viewModelScope.launch {
-            val locked = try {
-                !latestLimits.canAddReminder(checklistRepository.countActiveReminders())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Never block on a read failure: a broken count must not silently take away a
-                // feature the user is entitled to.
-                logger.error(LOG_TAG, "active reminder count failed: ${e.message}", e)
-                false
-            }
+            val locked = !canAddReminder(alreadyStaged = 0)
             _screenState.update {
                 it.copy(
                     reminderSheetOpen = true,
@@ -378,41 +376,53 @@ class CreateChecklistViewModel(
     }
 
     /**
-     * Switching to REPEAT seeds the editable config — and gates it against the RC-driven recurring
-     * quota first, the same way the checklist-detail flow does.
+     * Whether the free limit has a place for one more reminder beside the [alreadyStaged] ones: what
+     * this form holds is not in the database yet, so the count does not include it.
+     */
+    private suspend fun canAddReminder(alreadyStaged: Int): Boolean = try {
+        latestLimits.canAddReminder(checklistRepository.countRemindersUnderFreeLimit() + alreadyStaged)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Never block on a read failure: a broken count must not silently take away a
+        // feature the user is entitled to.
+        logger.error(LOG_TAG, "active reminder count failed: ${e.message}", e)
+        true
+    }
+
+    private fun openPaywallAtReminderLimit() {
+        // Sourced, unlike the checklist-detail emit sites of the same event: an unqualified
+        // `recurring_limit_hit` cannot say WHERE the quota bit, so the create screen's share
+        // of it was invisible.
+        analyticsTracker.event(AnalyticsEvents.Reminder.RECURRING_LIMIT_HIT, mapOf(
+            AnalyticsParams.SOURCE to AnalyticsEvents.Reminder.LIMIT_SOURCE_CREATE_PROJECT,
+            AnalyticsParams.FORM_VARIANT to formVariant,
+        ))
+        _screenState.update { it.copy(reminderSheetOpen = false, showCustomPicker = false, customPickerDateMillis = null) }
+        appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_RECURRING_LIMIT)
+    }
+
+    /**
+     * Switching to REPEAT seeds the editable config — and gates a new repeat against the free reminder
+     * limit first, the same way the checklist-detail flow does. The gate comes before the pending config
+     * is looked at: that outlives the sheet, and a date may have been staged meanwhile.
      */
     private fun onReminderTabSelected(tab: ReminderTab) {
         if (tab != ReminderTab.REPEAT) {
             _screenState.update { it.copy(activeReminderTab = tab) }
             return
         }
-        if (_screenState.value.pendingRepeatConfig != null) {
-            _screenState.update { it.copy(activeReminderTab = ReminderTab.REPEAT) }
-            return
-        }
         viewModelScope.launch {
-            val activeCount = try {
-                checklistRepository.countActiveRepeatSchedules()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.error(LOG_TAG, "active repeat count failed: ${e.message}", e)
-                0
-            }
-            if (!latestLimits.canAddReminder(activeCount)) {
-                // Sourced, unlike the checklist-detail emit sites of the same event: an unqualified
-                // `recurring_limit_hit` cannot say WHERE the quota bit, so the create screen's share
-                // of it was invisible.
-                analyticsTracker.event(AnalyticsEvents.Reminder.RECURRING_LIMIT_HIT, mapOf(
-                    AnalyticsParams.SOURCE to AnalyticsEvents.Reminder.LIMIT_SOURCE_CREATE_PROJECT,
-                    AnalyticsParams.FORM_VARIANT to formVariant,
-                ))
-                _screenState.update { it.copy(reminderSheetOpen = false) }
-                appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_RECURRING_LIMIT)
+            val state = _screenState.value
+            if (state.repeatRule == null && !canAddReminder(alreadyStaged = if (state.reminderAt != null) 1 else 0)) {
+                openPaywallAtReminderLimit()
                 return@launch
             }
             _screenState.update {
-                it.copy(activeReminderTab = ReminderTab.REPEAT, pendingRepeatConfig = PendingRepeatConfig())
+                it.copy(
+                    activeReminderTab = ReminderTab.REPEAT,
+                    pendingRepeatConfig = it.pendingRepeatConfig ?: PendingRepeatConfig(),
+                )
             }
         }
     }
@@ -424,8 +434,26 @@ class CreateChecklistViewModel(
             logger.warning(LOG_TAG, "reminder preset in the past ignored: $triggerAtMillis")
             return
         }
-        _screenState.update {
-            it.copy(reminderAt = triggerAtMillis, reminderSheetOpen = false, showCustomPicker = false)
+        stageReminderAt(triggerAtMillis)
+    }
+
+    /** A new date beside a staged repeat takes a place of its own; moving a staged date is free. */
+    private fun stageReminderAt(triggerAtMillis: Long) {
+        viewModelScope.launch {
+            val state = _screenState.value
+            if (state.reminderAt == null && state.repeatRule != null && !canAddReminder(alreadyStaged = 1)) {
+                openPaywallAtReminderLimit()
+                return@launch
+            }
+            _screenState.update {
+                it.copy(
+                    reminderAt = triggerAtMillis,
+                    reminderSheetOpen = false,
+                    showCustomPicker = false,
+                    customPickerDateMillis = null,
+                    isCustomTimeInPast = false,
+                )
+            }
         }
     }
 
@@ -481,14 +509,7 @@ class CreateChecklistViewModel(
             logger.warning(LOG_TAG, "custom reminder time in the past ignored: $triggerAt")
             return
         }
-        _screenState.update {
-            it.copy(
-                reminderAt = triggerAt,
-                showCustomPicker = false,
-                customPickerDateMillis = null,
-                isCustomTimeInPast = false,
-            )
-        }
+        stageReminderAt(triggerAt)
     }
 
     private fun stageRepeatSchedule() {
@@ -524,14 +545,12 @@ class CreateChecklistViewModel(
         if (once == null && repeat == null) return
         try {
             if (once != null) {
-                checklistRepository.setReminder(checklistId, once)
-                reminderScheduler.scheduleReminder(checklistId, once)
+                reminderCoordinator.setChecklistReminder(checklistId, once)
             }
             if (repeat != null) {
                 val minutes = state.repeatTimeOfDayMinutes ?: DEFAULT_REPEAT_MINUTES
-                val firstTriggerAt = firstRepeatTriggerAt(minutes)
-                checklistRepository.setRepeatSchedule(checklistId, repeat, minutes, firstTriggerAt)
-                reminderScheduler.scheduleRepeat(checklistId, firstTriggerAt)
+                // Today at [minutes] if still ahead, otherwise tomorrow — written, then armed.
+                reminderCoordinator.setChecklistRepeat(checklistId, repeat, minutes)
                 analyticsTracker.event(AnalyticsEvents.Reminder.REPEAT_SCHEDULE_SET, mapOf(
                     "type" to repeat.type.name,
                     "interval" to repeat.interval.toString(),
@@ -544,17 +563,6 @@ class CreateChecklistViewModel(
         } catch (e: Exception) {
             logger.error(LOG_TAG, "staged reminder not applied to checklist $checklistId: ${e.message}", e)
         }
-    }
-
-    /** Today at [timeOfDayMinutes] if that is still ahead, otherwise the same time tomorrow. */
-    private fun firstRepeatTriggerAt(timeOfDayMinutes: Int): Long {
-        val tz = TimeZone.currentSystemDefault()
-        val nowMillis = currentTimeMillis()
-        val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(tz).date
-        val time = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)
-        val todayTrigger = LocalDateTime(today, time).toInstant(tz).toEpochMilliseconds()
-        if (todayTrigger > nowMillis) return todayTrigger
-        return LocalDateTime(today.plus(1, DateTimeUnit.DAY), time).toInstant(tz).toEpochMilliseconds()
     }
 
     private fun startEdit(itemId: String) {

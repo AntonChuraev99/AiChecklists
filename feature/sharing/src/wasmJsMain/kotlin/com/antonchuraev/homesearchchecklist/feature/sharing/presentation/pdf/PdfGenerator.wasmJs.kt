@@ -157,8 +157,10 @@ private fun buildPdfHtml(content: PdfContent, fileName: String): String = buildS
     appendLine("<div class=\"title\">${escapeHtml(content.title)}</div>")
 
     // Subtitle (optional fill name)
-    if (content.subtitle != null) {
-        appendLine("<div class=\"subtitle\">${escapeHtml(content.subtitle)}</div>")
+    // Local copy: no smart cast on a property declared in another module (:feature:checklist:data).
+    val subtitle = content.subtitle
+    if (subtitle != null) {
+        appendLine("<div class=\"subtitle\">${escapeHtml(subtitle)}</div>")
     }
 
     // Progress
@@ -174,8 +176,9 @@ private fun buildPdfHtml(content: PdfContent, fileName: String): String = buildS
         appendLine("<span class=\"item-checkbox$checkedClass\">$checkboxSymbol</span>")
         appendLine("<div class=\"item-content\">")
         appendLine("<div class=\"item-text$checkedClass\">${escapeHtml(item.text)}</div>")
-        if (item.note != null) {
-            appendLine("<div class=\"item-note\">${escapeHtml(item.note)}</div>")
+        val note = item.note
+        if (note != null) {
+            appendLine("<div class=\"item-note\">${escapeHtml(note)}</div>")
         }
         appendLine("</div>")
         appendLine("</div>")

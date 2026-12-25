@@ -63,6 +63,7 @@ val homeFeatureModule = module {
             telegramLink = get(),
             hintsRepository = get(),
             telegramPromoPrefs = get(),
+            reminderCoordinator = get(),
             homeHints = get(),
             carryOver = get<CarryOverUseCase>().asSource(),
         )
@@ -147,6 +148,7 @@ val homeFeatureModule = module {
             checklistId, currentFolderId, get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             notificationsBannerSession = get(),
             activationCoordinator = get(),
+            reminderCoordinator = get(),
         )
     }
     // One per process: session flags of the notifications-off banner. App.kt drives its

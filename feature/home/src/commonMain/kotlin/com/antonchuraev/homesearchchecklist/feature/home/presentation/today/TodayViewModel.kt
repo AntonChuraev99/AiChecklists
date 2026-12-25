@@ -23,7 +23,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
@@ -179,8 +181,9 @@ class TodayViewModel(
     private val ensureInbox: EnsureInboxUseCase,
     private val appNavigator: AppNavigator,
     // Captures made here now carry a reminder by default (see [_draft]); persisting reminderAt
-    // without arming the alarm would render a bell that never rings.
-    private val reminderScheduler: ChecklistReminderScheduler,
+    // without arming the alarm would render a bell that never rings. Only feeds the collaborators
+    // below — the ViewModel itself never talks to the platform scheduler.
+    reminderScheduler: ChecklistReminderScheduler,
     private val analytics: AnalyticsTracker,
     private val logger: AppLogger,
     /**
@@ -211,6 +214,9 @@ class TodayViewModel(
     // The shared item sheet over the Calendar page.
     attachmentStorage: AttachmentStoragePort? = null,
     calendarEventLauncher: CalendarEventLauncher? = null,
+    // Shared write/arm sequence (feature:checklist:data). Defaulted from the two collaborators it is
+    // built from so hand-built test VMs keep asserting on their fake scheduler.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
 
     /** Stable snapshot of "now" at VM creation (epoch millis). */
@@ -248,7 +254,7 @@ class TodayViewModel(
         tag = TAG,
         draft = _draft,
         limits = { _userLimits.value },
-        countActiveReminders = { repository.countActiveReminders() },
+        countActiveReminders = { repository.countRemindersUnderFreeLimit() },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_DOCK_REPEAT) },
         // This screen has no snackbar of its own — every message it produces rides the capture side
         // effect, which is also what the dock's own confirmations use.
@@ -305,7 +311,7 @@ class TodayViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), MyDayState.Loading)
 
     private val checkWriter = ItemCheckWriter(repository, reminderScheduler, analytics, logger)
-    private val reminderWriter = ItemReminderWriter(repository, reminderScheduler, analytics)
+    private val reminderWriter = ItemReminderWriter(reminderCoordinator, analytics)
 
     private val minutes: Flow<Long> = flow {
         while (true) {
@@ -613,12 +619,13 @@ class TodayViewModel(
                 repository.updateChecklistTemplate(checklist.copy(items = checklist.items + templateItem))
                 // Both kinds, because the dock's planner can now stage either. Persisting without
                 // arming the alarm is a bell that never rings.
-                dueOutcome.reminderAt?.let { at ->
-                    reminderScheduler.scheduleItemReminder(inboxId, fill.id, fillItem.id, at)
-                }
-                dueOutcome.repeatFirstTriggerAt?.let { at ->
-                    reminderScheduler.scheduleItemRepeat(inboxId, fill.id, fillItem.id, at)
-                }
+                reminderCoordinator.armItem(
+                    checklistId = inboxId,
+                    fillId = fill.id,
+                    itemId = fillItem.id,
+                    reminderAt = dueOutcome.reminderAt,
+                    repeatAt = dueOutcome.repeatFirstTriggerAt,
+                )
                 // Same rule as the Inbox quick-add: no time staged -> the task may open the sheet.
                 if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
                     activationCoordinator.onUserTaskCreated(ReminderTarget.Item(inboxId, fill.id, fillItem.id, text))
@@ -888,7 +895,7 @@ class TodayViewModel(
 
     /** Gives an undated task the reminder a capture made on this screen would get. */
     private fun dateForToday(task: UndatedTask) = onMyDayTask("date for today", task.itemId) { itemId ->
-        if (!_userLimits.value.canAddReminder(repository.countActiveReminders())) {
+        if (!_userLimits.value.canAddReminder(repository.countRemindersUnderFreeLimit())) {
             appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_UNDATED)
             return@onMyDayTask
         }

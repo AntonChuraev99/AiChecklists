@@ -31,7 +31,45 @@
     { "q": "How do I finish an online course I keep putting off?", "a": "Break it into the smallest next step — one lecture, one reading — and block a specific time for it rather than waiting to feel like it. Put every deadline where you'll see it, and track how many modules remain so the finish feels reachable. Telling someone your target date, or studying alongside a peer, makes it much harder to quietly drift away." },
     { "q": "How many hours a week does an online course take?", "a": "It varies widely — a short skills course might need two to three hours a week, while a university-level course can ask for eight to twelve. The syllabus usually states an estimate, but lectures, readings, and assignments all add up, so plan a realistic weekly block and adjust after the first couple of weeks." }
   ],
-  "related": ["research-paper-checklist", "study-plan-checklist", "exam-prep-checklist", "back-to-school-supplies-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Map the whole course in the first sitting",
+      "paragraphs": [
+        "Open the syllabus and list every graded item with its date and weight. Note the rules that cost marks: late penalties, attempt limits, proctoring, time zone of deadlines and any minimum score on a single exam. Check whether access ends on a date, because self-paced courses often expire.",
+        "Then set your own due date two or three days before each official one. That margin absorbs a broken upload or a confusing question. Put both dates in the calendar with a reminder a week ahead for larger work."
+      ]
+    },
+    {
+      "heading": "Estimate the weekly hours",
+      "paragraphs": [
+        "Count what is in the first module and time yourself. Suppose it has 90 minutes of video. With pausing and notes, allow about double, so 3 hours. Add 2 hours of reading and 2 hours of practice, which makes 7 hours. That fits as three weekday blocks of 90 minutes and one weekend block of about 2.5 hours.",
+        "If you have only 4 hours, decide early: take a lighter course, extend the timeline if the platform allows, or find out which parts are optional. A plan that assumes spare evenings you do not have fails by week three."
+      ]
+    },
+    {
+      "heading": "Make videos active",
+      "paragraphs": [
+        "Before playing a lecture, read the module titles and write two questions. Pause every ten minutes or so and say the main point aloud without looking. Type code or solve the example yourself before the instructor does. Faster playback is fine for familiar parts, but slow down for new ones.",
+        "At the end, close everything and write five lines from memory. Check them against your notes. Return to the gaps a few days later. In forums, post the specific thing you tried, the result and what you expected. That gets better answers than \"I don't get it\"."
+      ]
+    },
+    {
+      "heading": "Spotting drift early",
+      "paragraphs": [
+        "Warning signs: two missed blocks in a row, watching without doing the exercises, quiz scores sliding, or avoiding the course page. Act within a week. Do the next graded item first, then the newest lecture, then backfill only what you need. Do not try to replay everything in one weekend.",
+        "If work or illness has put you far behind, message the instructor or support before the deadline and ask about extensions, pauses or a later cohort. Check refund and withdrawal dates on day one, since those windows can be short. Once a week, compare modules finished with weeks elapsed. If you have used half the time and done a third of the work, change the plan now."
+      ]
+    },
+    {
+      "heading": "Finishing and keeping what you learned",
+      "paragraphs": [
+        "Before the end date, download the notes, slides and your own submitted work where the course terms allow it. Check the certificate requirements, such as a minimum grade or a final project, early enough to meet them. Save the certificate in two places.",
+        "Then write a one-page summary of the ideas you expect to use, and schedule a short review two weeks later and again after two months. Build something small with the skill soon after finishing. A spreadsheet, a short script or a one-page plan is enough. Knowledge that is never used fades quickly, and a finished example gives you something concrete to show an employer or a study partner. Note the date you finished and one question you still want to answer. It gives your next course a clear starting point."
+      ]
+    }
+  ],
+  "related": ["research-paper-checklist", "study-plan-checklist", "exam-prep-checklist", "back-to-school-supplies-checklist", "work/remote-work-setup-checklist"],
   "hi": {
     "title": "ऑनलाइन कोर्स चेकलिस्ट",
     "metaTitle": "ऑनलाइन कोर्स चेकलिस्ट (समय पर पूरा करें) | Gisti",

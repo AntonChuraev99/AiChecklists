@@ -35,7 +35,38 @@
     { "q": "Do I need a first look?", "a": "It's optional. A first look lets you take most couple and wedding-party photos before the ceremony, so you can join cocktail hour instead of missing it for pictures. If you'd rather keep the tradition of seeing each other at the aisle, add about 45 minutes of photo time after the ceremony instead." },
     { "q": "When should the ceremony start?", "a": "A late-afternoon start, around 3 to 4pm, is the most common and gives you daylight for photos plus a natural roll into cocktail hour and dinner. Check your sunset time so golden-hour portraits land during a gap in the schedule." }
   ],
-  "related": ["wedding-planning-checklist", "event-planning-checklist", "party-planning-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Build the schedule backwards from the ceremony",
+      "paragraphs": [
+        "Start with the one time you cannot move, then subtract. Count the people in hair and makeup and give each a slot. A common planning figure is 45 minutes per person for each service, more for the person getting married. Six people with one hair stylist need four and a half hours before you add any slack. Two stylists and two makeup artists cut that roughly in half. Ask your artists for their own timing after the trial, and use their number over any template.",
+        "Add travel as its own line. Take the normal drive time, add the loading and unloading, then add at least half as much again. If the getting-ready room, ceremony, and reception are in three places, every transfer needs an owner who knows the address and has the keys or the car. Put a 15 to 30 minute empty block before the first look and another before the ceremony. Those blocks absorb a late florist or a broken strap without pushing anything else."
+      ]
+    },
+    {
+      "heading": "Plan the photos around light and patience",
+      "paragraphs": [
+        "Outdoor portraits look softest in the last hour or so before sunset. Look up the sunset time for your date and venue, not a general figure. A 4 pm ceremony in winter can leave very little daylight afterwards, so couple portraits and large groups have to happen before it. In summer you may want a ten minute slip away from dinner for evening light.",
+        "Family photos run long because people wander off. Write the groups down in advance, largest first, so grandparents and small children can sit down early. Allow about three minutes for each grouping. Twelve groups is more than half an hour, which will not fit comfortably inside a short cocktail hour. Name one relative from each side to gather people, since the photographer does not know who your uncle is."
+      ]
+    },
+    {
+      "heading": "If you skip the first look, or change the shape of the day",
+      "paragraphs": [
+        "Without a first look, the couple portraits move to after the ceremony. Either lengthen the cocktail hour to 75 or 90 minutes, or take family groups before the ceremony with each partner separately. If the ceremony and reception share one room, ask the venue how long the room flip takes and give guests somewhere else to stand during it.",
+        "For a morning or lunchtime wedding, keep the order and compress the gaps. Hair and makeup may need to start at dawn, so check that your artists charge and travel accordingly. A long religious or cultural ceremony, or several events across days, needs its own run sheet with the officiant's timings in it."
+      ]
+    },
+    {
+      "heading": "Where wedding days usually slip",
+      "paragraphs": [
+        "The first delay is almost always in hair and makeup, and it carries through to everything after. Check progress at the halfway point. If half the party is not done when half the time is gone, shorten the remaining styles or move portraits of the finished people earlier. Do not take the minutes from the meal break.",
+        "Other warning signs are easy to spot. Nobody has confirmed when the caterer wants speeches. The music provider does not know which songs are cues. The send-off is booked for after the venue's noise or closing time. Settle these a week ahead. Give the final schedule to vendors with a single contact number that is not yours, and let that person decide what gets cut if the evening runs late. Cut in this order: extra group photos, then open gaps, then the length of speeches. Leave the ceremony, the meal, and your own time to sit down untouched."
+      ]
+    }
+  ],
+  "related": ["wedding-planning-checklist", "event-planning-checklist", "party-planning-checklist", "birthday-party-checklist", "travel/vacation-preparation-checklist"],
   "hi": {
     "title": "शादी के दिन की टाइमलाइन",
     "metaTitle": "शादी के दिन की टाइमलाइन (घंटे-दर-घंटे) | Gisti",

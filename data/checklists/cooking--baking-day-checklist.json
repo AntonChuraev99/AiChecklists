@@ -30,7 +30,45 @@
     { "q": "Why should I weigh ingredients when baking?", "a": "A cup of flour can vary a lot depending on how it's scooped, and that difference is enough to make a cake dry or dense. Weighing with a kitchen scale is more accurate and repeatable, which is why most serious baking recipes list grams — it's the single easiest way to get consistent results." },
     { "q": "How should I store baked goods?", "a": "Let everything cool completely first, then store most cakes, cookies, and breads airtight at room temperature. Anything with cream, custard, or cream cheese frosting belongs in the fridge, and many bakes freeze well if you wrap them tightly." }
   ],
-  "related": ["dinner-party-menu-checklist", "kitchen-essentials-checklist", "groceries/pantry-staples-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Plan the oven, not just the recipes",
+      "paragraphs": [
+        "With one oven, sequence by temperature and waiting time. Start anything that needs chilling or proofing first, such as cookie dough or bread. While it rests, mix a cake that goes in immediately. Bake from similar temperatures together, or move from lower to higher so you are not waiting for the oven to cool.",
+        "Write a short schedule. For example: 9:00 take out butter and eggs, 9:15 make cookie dough and chill, 9:45 mix cake, 10:15 cake in, 10:50 cake out and oven up for cookies, 12:30 frost the cooled cake. Allow cooling time honestly. A layer cake often needs an hour or two before it can be filled, and a warm one will melt buttercream."
+      ]
+    },
+    {
+      "heading": "Weighing and scaling",
+      "paragraphs": [
+        "Put the bowl on the scale, zero it, add an ingredient and zero again. When scaling a recipe, multiply every ingredient by the same factor, but treat time and pan size separately. A 20 cm round pan holds roughly 314 square centimetres and a 23 cm pan about 415, so the larger one needs about 1.3 times the batter for the same depth.",
+        "A deeper layer takes longer and a shallower one bakes faster, so check early. Baking soda is several times stronger than baking powder and needs an acid in the recipe, so do not swap them one for one. If butter is still too hard, cut it into small pieces. It softens in minutes. Butter should dent under a finger but not look greasy."
+      ]
+    },
+    {
+      "heading": "Diagnosing a bake",
+      "paragraphs": [
+        "A cake that domes and cracks often means the oven is too hot. A sunken middle can mean underbaking, too much raising agent or a door opened too early. Dense and tough crumb points to too much flour or overmixing after the flour went in. Cookies that spread into one sheet suggest warm dough, very soft butter or too little flour. Pale, wet bottoms suggest a pan too full or an oven rack too low or too high for that tin.",
+        "Change one variable next time and write it on the recipe. Note your real baking time and oven setting. After a few bakes, your notes are more accurate for your kitchen than the printed times."
+      ]
+    },
+    {
+      "heading": "Storage, safety and a calm finish",
+      "paragraphs": [
+        "Do not taste raw dough containing flour or eggs, since both can carry bacteria. Wash hands and surfaces after cracking eggs. Cream, custard and cream cheese fillings should go in the fridge, and a common rule is not to leave them out for more than about two hours, less on a hot day.",
+        "Store crisp and soft cookies in separate tins, or the crisp ones turn soft. Bread stales faster in the fridge, so keep what you will eat at room temperature and freeze the rest sliced. Label freezer items with name and date. If guests will eat the bakes, keep a note of ingredients with common allergens such as nuts, eggs, milk and wheat, and do not reuse a spoon across mixes if someone is allergic. Finish by washing tins and drying them fully, then restock whatever ran low while you still remember."
+      ]
+    },
+    {
+      "heading": "Choosing what to bake in one day",
+      "paragraphs": [
+        "Pick a mix that does not compete. A good set is one make-ahead dough, one bake that tastes better the next day, such as many loaf cakes, and one simple tray bake. Avoid two recipes that both need the mixer bowl chilled or both need constant attention.",
+        "Check how long each result keeps against when it will be eaten. Make filled or frosted items closest to serving. Freeze unfrosted layers or shaped cookie dough if the day gets long. Count your pans and racks too, because a second batch cannot go on a tray that is still hot: the dough starts to spread before it reaches the oven."
+      ]
+    }
+  ],
+  "related": ["dinner-party-menu-checklist", "kitchen-essentials-checklist", "groceries/pantry-staples-checklist", "wedding/holiday-season-checklist", "wedding/birthday-party-checklist"],
   "hi": {
     "title": "बेकिंग डे चेकलिस्ट",
     "metaTitle": "बेकिंग डे चेकलिस्ट (तैयारी, बेक, भंडारण) | Gisti",

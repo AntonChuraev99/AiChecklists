@@ -43,6 +43,10 @@ export interface PremiumStatus {
   telegramPremiumUntilMs: number | null;
   subscriptionState: SubscriptionState | null;
   priceStars: number;
+  /** The Google account a purchase goes to. Absent: older server, or the email is unknown. */
+  googleEmail?: string;
+  /** This Telegram already pays for ANOTHER Google account until this date. */
+  otherAccountUntilMs?: number;
 }
 
 /** Tolerant parse of the `premium_status` response (missing/invalid price → `defaultPrice`). */
@@ -50,6 +54,8 @@ export function parsePremiumStatus(r: Record<string, unknown>, defaultPrice: num
   const source = r["source"] === "telegram" || r["source"] === "store" ? r["source"] : null;
   const until = r["telegram_premium_until_ms"];
   const price = r["price_stars"];
+  const email = r["google_email"];
+  const otherUntil = r["other_account_until_ms"];
   return {
     linked: r["linked"] === true,
     isPremium: r["is_premium"] === true,
@@ -57,6 +63,8 @@ export function parsePremiumStatus(r: Record<string, unknown>, defaultPrice: num
     telegramPremiumUntilMs: typeof until === "number" && Number.isFinite(until) ? until : null,
     subscriptionState: isSubscriptionState(r["subscription_state"]) ? r["subscription_state"] : null,
     priceStars: typeof price === "number" && Number.isInteger(price) && price > 0 ? price : defaultPrice,
+    ...(typeof email === "string" && email ? { googleEmail: email } : {}),
+    ...(typeof otherUntil === "number" && Number.isFinite(otherUntil) ? { otherAccountUntilMs: otherUntil } : {}),
   };
 }
 

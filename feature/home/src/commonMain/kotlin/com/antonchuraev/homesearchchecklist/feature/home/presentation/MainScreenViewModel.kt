@@ -1,24 +1,21 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation
 
-import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
-import com.antonchuraev.homesearchchecklist.core.auth.api.SignInException
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.common.api.formatExpirationDate
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetSubscriptionStatusUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInFailureReason
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
@@ -26,8 +23,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +50,9 @@ class MainScreenViewModel(
     private val getUserLimitsUseCase: GetUserLimitsUseCase,
     private val analyticsTracker: AnalyticsTracker,
     private val hintsRepository: HintsRepository,
-    private val googleAuthRepository: GoogleAuthRepository,
-    private val syncRepository: SyncRepository,
+    // Session lifecycle (restore, sync trigger, Google sign-in → link, sign-out) — shared with the web
+    // through :shared (ADR 2026-11-18 step 3.2c). This screen keeps only the user-facing mapping.
+    private val sessionCoordinator: SessionCoordinator,
     // Injected, never constructed here: it is a `fun interface` precisely so a test can substitute a
     // one-line recorder, and `PremiumEntryPointImpl(appNavigator)` at the call site made the v1 arm
     // the ONE route through this gate that could not be substituted. Koin already binds it
@@ -86,13 +82,10 @@ class MainScreenViewModel(
         // fail. Each runs via [launchLogged] so a failure is a logged event, never an uncaught
         // exception that silently kills the coroutine and takes its job with it.
         launchLogged("main_user_properties_sync_failed") { syncUserProperties() }
-        launchLogged("main_restore_session_failed") { googleAuthRepository.restoreSession() }
-        // Push pending sync changes whenever the checklist list changes.
-        // SyncRepository.pushPendingChanges() is a no-op when not signed in
-        // (SyncState.Disabled), so this is safe to run unconditionally.
-        launchLogged("main_pending_sync_observe_failed") {
-            repository.checklists.collect { pushPendingChanges() }
-        }
+        launchLogged("main_restore_session_failed") { sessionCoordinator.restoreSession() }
+        // Push pending sync changes whenever the checklist list changes, for as long as this screen
+        // lives. A no-op while signed out, so it is safe to run unconditionally.
+        launchLogged("main_pending_sync_observe_failed") { sessionCoordinator.pushPendingChangesOnLocalEdits() }
     }
 
     /**
@@ -113,22 +106,6 @@ class MainScreenViewModel(
             } catch (e: Throwable) {
                 logger.error(TAG, event, e)
             }
-        }
-    }
-
-    /**
-     * Best-effort background push. [SyncRepository.pushPendingChanges] reports failure as an
-     * [AppResult.Error] return value rather than throwing, so the result must be read or the failure
-     * is silently dropped — this call site discarded it entirely before.
-     *
-     * A failed push is intentionally NOT fatal and NOT surfaced to the user: the changes stay marked
-     * dirty in the DB and the next checklist emission retries them. It only has to be visible in the
-     * logs, otherwise sync degrades to a no-op with nothing to grep for.
-     */
-    private suspend fun pushPendingChanges() {
-        val result = syncRepository.pushPendingChanges()
-        if (result is AppResult.Error) {
-            logger.error(TAG, "main_pending_sync_push_failed", result.exception)
         }
     }
 
@@ -404,123 +381,33 @@ class MainScreenViewModel(
         )
     }
 
+    /**
+     * Sign-in itself (Google → token → server link, with the login funnel events) is
+     * [SessionCoordinator.signInWithGoogle]; this screen only turns the outcome into a snackbar.
+     * Cancellation (screen gone mid sign-in) emits nothing — the coordinator closes the funnel.
+     */
     private fun handleSignInClick() {
         viewModelScope.launch {
-            // Click — the funnel entry. Pairs with login_success / login_failed so the drop-off
-            // and the exact failure (error_code + error_message) are visible in analytics instead
-            // of only as a "couldn't sign in" snackbar with no cause.
-            analyticsTracker.event(AnalyticsEvents.Auth.LOGIN_STARTED)
-            var terminalEmitted = false
-            try {
-                val result = googleAuthRepository.signInWithGoogle()
-                result.onSuccess { googleUser ->
-                    val idToken = googleAuthRepository.getIdToken()
-                    if (idToken == null) {
-                        // Google credential obtained but Firebase token missing — a distinct failure
-                        // from a cancelled/blocked sign-in; surface it rather than returning silently.
-                        analyticsTracker.event(
-                            AnalyticsEvents.Auth.LOGIN_FAILED,
-                            mapOf(AnalyticsParams.ERROR_CODE to "null_id_token"),
-                        )
-                        terminalEmitted = true
-                        _sideEffect.emit(MainScreenSideEffect.ShowSnackbar("sign_in_unavailable"))
-                        return@onSuccess
-                    }
-                    val platform = getPlatformName()
-                    // Google sign-in already succeeded above; the account-linking write is a distinct
-                    // failure surface. Without this guard a failure here emits neither login_success
-                    // nor login_failed — the linking step would fail silently in analytics and show
-                    // the user nothing.
-                    //
-                    // linkGoogleAccount RETURNS Result.failure (e.g. "User not registered" when the
-                    // device registration never landed) far more often than it throws, so a plain
-                    // try/catch never saw it: the failed Result was dropped and the user got the
-                    // "Signed in successfully" snackbar on an account that was linked to nothing.
-                    // runCatching folds the throwing path into the same Result so BOTH are handled.
-                    val linkResult = runCatching {
-                        userDataRepository.linkGoogleAccount(idToken, platform)
-                    }.getOrElse { Result.failure(it) }
-                    val linkError = linkResult.exceptionOrNull()
-                    if (linkError != null) {
-                        logger.error(TAG, "handleSignInClick: linkGoogleAccount failed: ${linkError.message}", linkError)
-                        analyticsTracker.event(
-                            AnalyticsEvents.Auth.LOGIN_FAILED,
-                            buildMap {
-                                put(AnalyticsParams.ERROR_CODE, "link_failed")
-                                linkError.message?.let { put(AnalyticsParams.ERROR_MESSAGE, it) }
-                            },
-                        )
-                        terminalEmitted = true
-                        _sideEffect.emit(MainScreenSideEffect.ShowSnackbar("sign_in_unavailable"))
-                        return@onSuccess
-                    }
-                    analyticsTracker.event(AnalyticsEvents.Auth.LOGIN_SUCCESS)
-                    terminalEmitted = true
-                    _sideEffect.emit(MainScreenSideEffect.ShowSnackbar("google_sign_in_success"))
-                }.onFailure { e ->
-                    // error_code = the STABLE SignInError.code forwarded by the Android provider
-                    // (USER_CANCELED / NO_CREDENTIAL / NETWORK / GENERIC) — R8-safe, unlike the old
-                    // e::class.simpleName. Falls back to simpleName for non-typed throwables.
-                    analyticsTracker.event(
-                        AnalyticsEvents.Auth.LOGIN_FAILED,
-                        buildMap {
-                            put(
-                                AnalyticsParams.ERROR_CODE,
-                                (e as? SignInException)?.error?.code ?: e::class.simpleName ?: "unknown",
-                            )
-                            e.message?.let { put(AnalyticsParams.ERROR_MESSAGE, it) }
-                        },
-                    )
-                    terminalEmitted = true
-                    _sideEffect.emit(MainScreenSideEffect.ShowSnackbar(signInErrorSnackbarKey(e)))
-                }
-            } finally {
-                if (!terminalEmitted) {
-                    // The coroutine was cancelled before any terminal login_success/login_failed
-                    // (user navigated away / screen disposed mid sign-in). Emit a terminal event
-                    // under NonCancellable so every login_started pairs with a terminal — closes the
-                    // "login_started with no terminal" analytics gap (~42% of starts).
-                    withContext(NonCancellable) {
-                        analyticsTracker.event(
-                            AnalyticsEvents.Auth.LOGIN_FAILED,
-                            mapOf(AnalyticsParams.ERROR_CODE to "USER_CANCELED"),
-                        )
-                    }
-                }
+            val key = when (val outcome = sessionCoordinator.signInWithGoogle(trackFunnel = true)) {
+                is SignInOutcome.Success -> "google_sign_in_success"
+                is SignInOutcome.Failure -> signInErrorSnackbarKey(outcome.reason)
             }
+            _sideEffect.emit(MainScreenSideEffect.ShowSnackbar(key))
         }
     }
 
-    /**
-     * Maps a Google sign-in failure to a user-facing snackbar key with a concrete explanation.
-     * Matches on the STABLE Credential Manager type id that the Android auth provider forwards as
-     * the message prefix (e.g. "android.credentials.GetCredentialException.TYPE_NO_CREDENTIAL: ..."
-     * — see AndroidGoogleAuthProvider.signIn), which is not R8-obfuscated. Unknown causes fall back
-     * to the generic key so the user always gets some explanation instead of a bare "try again".
-     */
-    private fun signInErrorSnackbarKey(error: Throwable): String {
-        val msg = error.message.orEmpty()
-        return when {
-            msg.contains("TYPE_NO_CREDENTIAL", ignoreCase = true) ||
-                msg.contains("No credentials", ignoreCase = true) -> "sign_in_no_account"
-            msg.contains("TYPE_USER_CANCELED", ignoreCase = true) ||
-                msg.contains("cancel", ignoreCase = true) -> "sign_in_cancelled"
-            msg.contains("SignInWithIdp", ignoreCase = true) ||
-                msg.contains("blocked", ignoreCase = true) ||
-                msg.contains("internal error", ignoreCase = true) -> "sign_in_unavailable"
-            msg.contains("network", ignoreCase = true) ||
-                msg.contains("TYPE_INTERRUPTED", ignoreCase = true) ||
-                msg.contains("timeout", ignoreCase = true) -> "sign_in_network"
-            else -> "google_sign_in_failed"
-        }
+    /** User-facing snackbar key for each sign-in failure reason (unchanged keys). */
+    private fun signInErrorSnackbarKey(reason: SignInFailureReason): String = when (reason) {
+        SignInFailureReason.NO_ACCOUNT -> "sign_in_no_account"
+        SignInFailureReason.CANCELLED -> "sign_in_cancelled"
+        SignInFailureReason.UNAVAILABLE -> "sign_in_unavailable"
+        SignInFailureReason.NETWORK -> "sign_in_network"
+        SignInFailureReason.GENERIC -> "google_sign_in_failed"
     }
 
     private fun handleSignOutClick() {
-        viewModelScope.launch {
-            syncRepository.stopListening()
-            googleAuthRepository.signOut()
-            userDataRepository.clearGoogleAccountData()
-        }
+        // Failures are logged by the coordinator; the drawer reflects the result through UserData.
+        viewModelScope.launch { sessionCoordinator.signOut() }
     }
 
     private companion object {

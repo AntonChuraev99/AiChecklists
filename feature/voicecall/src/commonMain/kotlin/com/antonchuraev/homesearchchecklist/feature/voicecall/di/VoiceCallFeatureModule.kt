@@ -1,12 +1,8 @@
 package com.antonchuraev.homesearchchecklist.feature.voicecall.di
 
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEngine
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionGateway
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceTurnGateway
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentRequestContextProvider
-import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
-import com.antonchuraev.homesearchchecklist.feature.voicecall.data.VoiceSessionGatewayImpl
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.TimeZone
@@ -21,21 +17,12 @@ import kotlin.time.Instant
  *
  * Resolved elsewhere: `VoiceCallEngine.Factory` and `VoiceCapabilities` (`:core:voice:impl`
  * `voiceModule`, Android only — on web and iOS the entry is hidden and nothing resolves the factory),
- * `VoiceTurnGateway` (`:feature:aichat:impl`, a `factory`: one conversation per call),
+ * `VoiceTurnGateway` and `VoiceSessionGateway` (`:feature:aichat:data` `aiChatDataModule`, both a
+ * `factory`: one conversation and one session transport per call),
  * [VoiceCallLanguage] (composeApp: the app language), [VoiceCallSpeedStore] (composeApp, optional:
  * without it every call starts at the normal speed).
  */
 val voiceCallFeatureModule = module {
-    // One per call too: the transport is stateless, but it is cheap and keeps calls apart.
-    factory<VoiceSessionGateway> {
-        val userDataRepository = get<UserDataRepository>()
-        VoiceSessionGatewayImpl(
-            userId = { userDataRepository.getUserData().userId },
-            logger = get<AppLogger>(),
-            // Bound by :feature:aichat:impl; getOrNull keeps a graph without it on the cascade context-free.
-            contextProvider = getOrNull<AgentRequestContextProvider>(),
-        )
-    }
     viewModel {
         val language = get<VoiceCallLanguage>()
         VoiceCallViewModel(

@@ -30,7 +30,45 @@
     { "q": "Should I stretch before or after running?", "a": "Do dynamic stretches — moving warm-ups like leg swings and lunges — before you run, and save static stretches (holding a stretch) for afterwards, when your muscles are warm. Cold static stretching before a run doesn't prevent injury and can briefly reduce power. A brisk walk or easy jog is the best warm-up." },
     { "q": "How should I dress for running in cold weather?", "a": "Dress for about 10°C / 15°F warmer than the actual temperature, because you heat up quickly once you're moving. Use moisture-wicking layers you can unzip or remove rather than one heavy jacket, and cover your hands and ears, which lose heat fastest. Avoid cotton — it holds sweat and turns cold and heavy." }
   ],
-  "related": ["marathon-training-checklist", "gym-workout-checklist", "home-workout-checklist", "gym-bag-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Read the conditions, then choose the run",
+      "paragraphs": [
+        "Check temperature, humidity, wind, air quality and daylight. Heat with high humidity is the one that catches people, because sweat stops cooling well. Move the run to morning or evening, shorten it and slow down. In cold wind, head into the wind first so you return with it behind you. Ice or a storm with lightning is a reason to stay indoors.",
+        "In the dark, wear reflective details and a light, face oncoming traffic where local rules and the road allow, and keep the volume low. Choose a route with people and exits."
+      ]
+    },
+    {
+      "heading": "A warm-up you can do in eight minutes",
+      "paragraphs": [
+        "Walk briskly for three minutes. Do ten leg swings each way per leg, ten walking lunges, twenty seconds of marching and twenty of high knees, then a few gentle skips. Jog slowly for another few minutes before your target pace. On faster sessions, add three or four short strides of about 15 seconds. In cold weather, warm up longer.",
+        "For eating, a small carb snack 30 to 90 minutes before helps some runners, while others prefer nothing for an easy half hour. Try things on easy days and keep notes."
+      ]
+    },
+    {
+      "heading": "Carrying water and backup",
+      "paragraphs": [
+        "For an easy run under an hour in mild weather, drinking before and after is often enough. Beyond that, or in heat, carry a bottle or plan a loop past a tap. Take your phone and some way to identify yourself, and share an expected return time. A message saying \"back by 7:45\" helps more than \"going for a run\".",
+        "Plan a cut-off point halfway. If something feels wrong there, take the short route home or walk."
+      ]
+    },
+    {
+      "heading": "Signals worth acting on",
+      "paragraphs": [
+        "Early in a run, a heavy feeling often lifts after ten minutes. Pain that sharpens, changes your stride or sits in one spot does not. Stop and walk. Chest pain, fainting, confusion, or dizziness with hot or dry skin in heat needs urgent medical help.",
+        "Replace shoes by feel and wear, not only distance: worn tread, a creased or flattened midsole or new aches after a normal week are clues. Writing the start date on each pair and logging distance makes this easy. In your log, add sleep and effort from 1 to 10. If an easy route feels two points harder for several runs, take a few lighter days. See a professional if pain keeps returning."
+      ]
+    },
+    {
+      "heading": "Fitting the plan to the distance",
+      "paragraphs": [
+        "For an easy 5K, a short check is enough: weather, shoes, a route and a gentle start. For a run over an hour, add water, fuel if you have practised with it, anti-chafe balm and a charged phone. For speed work, find a flat, well-lit stretch with few crossings and give the warm-up more time.",
+        "As a worked example, say you plan 8 km at about 6 minutes per km. That is 48 minutes of running, plus about 10 of warm-up and 8 of cool-down and stretching, so set aside roughly 65 to 70 minutes including getting dressed. Planning the full block stops you cutting the warm-up. If you only have 40 minutes, run less distance and keep the start and finish gentle. A shorter run done well beats a rushed one. Lay out clothes and shoes beforehand so dressing does not eat into the warm-up."
+      ]
+    }
+  ],
+  "related": ["marathon-training-checklist", "gym-workout-checklist", "home-workout-checklist", "gym-bag-checklist", "yoga-session-checklist", "travel/road-trip-checklist"],
   "hi": {
     "title": "रनिंग प्रेप चेकलिस्ट",
     "metaTitle": "रनिंग प्रेप चेकलिस्ट (दौड़ने से पहले) | Gisti",

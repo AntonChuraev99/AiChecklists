@@ -32,7 +32,45 @@
     { "q": "What questions should I ask in an interview?", "a": "Ask about the role's day-to-day, what success looks like in the first few months, the team you'd join, and why the position is open. Good questions show you're serious and help you judge whether the job fits you. Avoid asking only about salary and time off in a first interview — save some of that for later stages." },
     { "q": "Should I send a thank-you email after an interview?", "a": "Yes. Send a short, specific note within 24 hours thanking the interviewer and referencing something you discussed. It reinforces your interest and keeps you memorable, and surprisingly few candidates do it. Keep it to a few sentences — a genuine, concise message beats a long one." }
   ],
-  "related": ["first-day-at-work-checklist", "new-employee-onboarding-checklist", "remote-work-setup-checklist", "meeting-prep-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Map your stories to the job description",
+      "paragraphs": [
+        "Copy the main requirements into a column and put one real example next to each. Aim for five or six stories that can each answer several questions: a success, a failure, a conflict, a time you led, and a time you learned something fast. Keep each to about one and a half to two minutes. Spend most of that on your own actions, not on the background.",
+        "Say \"I\" where you did the work and \"we\" where the team did. Add a result you can defend. If you do not have a number, describe what changed. Never invent one, since follow-up questions will test it."
+      ]
+    },
+    {
+      "heading": "A simple plan for the week before",
+      "paragraphs": [
+        "If you have five days, spend the first on company research, the second on the job requirements, the third on writing stories, the fourth saying answers aloud and recording yourself, and the last on logistics and rest. With only one evening, do the introduction, three stories, two questions, and the route.",
+        "An introduction can follow present, past, and future: what you do now, what brought you here, and why this role. Keep it near a minute. Practise it until it sounds natural but do not memorise word for word."
+      ]
+    },
+    {
+      "heading": "Handle the awkward questions",
+      "paragraphs": [
+        "For salary, research the range for the role and location from several sources, and decide your lowest acceptable figure before the call. You can ask what range they have budgeted. For a gap or a short stay, give one honest sentence and move to what you did or learned.",
+        "If you do not know an answer, say so and explain how you would find out. You may ask for a moment to think, or ask what they mean. Some questions about age, family plans, religion, or health are restricted in many places. Check the rules where you apply and decide in advance how you would redirect politely."
+      ]
+    },
+    {
+      "heading": "Warning signs and recovery",
+      "paragraphs": [
+        "Signs you are losing the room: answers running past three minutes, interviewers interrupting, or no examples in your replies. Stop, give the short version, and ask if they want more detail. Watch the employer too. Vague answers about the role, a pushy deadline, or requests for money or bank details before an offer are reasons to step back.",
+        "Good closing questions include what success looks like after six months, what made the last person succeed or struggle, and when you will hear back. Send your thank you the same day or the next. If the date passes, follow up once, politely. After a rejection, ask for feedback, note the questions you struggled with, and rewrite those answers while they are fresh. Each interview then makes the next one easier."
+      ]
+    },
+    {
+      "heading": "The last hour and the first five minutes",
+      "paragraphs": [
+        "Read the job description once more and your three best stories, then stop. Cramming adds nerves. Arrive near the building early, wait outside or in the lobby, and go in about five to ten minutes before the time. Greet everyone politely, including reception, since impressions can be shared.",
+        "For video, restart the device, close other apps, silence notifications, and put the camera at eye level with light in front of you. Keep a short note of names and questions beside the screen, not a script. If the connection fails, rejoin and keep a phone number ready. Start with a calm breath and a short answer, and let the interviewer guide the depth."
+      ]
+    }
+  ],
+  "related": ["first-day-at-work-checklist", "new-employee-onboarding-checklist", "remote-work-setup-checklist", "meeting-prep-checklist", "work/weekly-work-review-checklist", "study/study-plan-checklist"],
   "hi": {
     "title": "जॉब इंटरव्यू चेकलिस्ट",
     "metaTitle": "जॉब इंटरव्यू चेकलिस्ट (तैयारी, दिन और फ़ॉलो-अप) | Gisti",

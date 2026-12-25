@@ -6,7 +6,6 @@ import aichecklists.core.designsystem.generated.resources.default_fill_name
 import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeEntryArgs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
-import com.antonchuraev.homesearchchecklist.feature.analyze.data.analyzer.FirebaseAiAnalyzerAdapter
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJobManager
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJobProcessorImpl
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisReadySignalImpl
@@ -16,19 +15,12 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadReviewP
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.saveListAsIs
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobHandoff
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisNotificationAskLatch
-import com.antonchuraev.homesearchchecklist.feature.analyze.data.remote.FirebaseAiService
-import com.antonchuraev.homesearchchecklist.feature.analyze.data.remote.FirebaseAiServiceImpl
-import com.antonchuraev.homesearchchecklist.feature.analyze.data.repository.AiActionCostProviderImpl
-import com.antonchuraev.homesearchchecklist.feature.analyze.data.repository.AnalyzeRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.util.FileReader
-import com.antonchuraev.homesearchchecklist.feature.analyze.domain.analyzer.AiAnalyzer
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobProcessor
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobScheduler
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobStore
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisScreenAttachments
-import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
-import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeViewModel
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.AnalyzeResultPreviewViewModel
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -37,34 +29,26 @@ import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
+/**
+ * UI bindings of the analyze feature. The data bindings live in [analyzeDataModule]
+ * (`:feature:analyze:data`); it is included here so this module stays self-contained, and Koin
+ * loads a module included from several places once.
+ *
+ * The background analysis (job store, processor, scheduler, ready signal and their platform ports)
+ * stays in this module for now: its notifications and default names resolve `Res` strings, and the
+ * Android side is WorkManager + notifications. Moving it into `:feature:analyze:data` needs those
+ * strings passed in as ports first.
+ */
 val analyzeFeatureModule = module {
+    includes(analyzeDataModule)
     // Platform ports of the background analysis (launcher, payload store, downscaler, notifier,
     // foreground monitor) — WorkManager on Android, app-scope coroutine on web / iOS.
     includes(analyzePlatformModule)
 
-    // Firebase AI Service - all AI operations go through Firebase Functions
-    single<FirebaseAiService> { FirebaseAiServiceImpl(logger = get()) }
-
-    // Repository - uses Firebase AI Service for all AI operations
-    single<AnalyzeRepository> {
-        AnalyzeRepositoryImpl(
-            firebaseAiService = get(),
-            checklistRepository = get(),
-            userDataRepository = get()
-        )
-    }
-
-    // AiAnalyzer interface — adapter that exposes AnalyzeRepository under the
-    // domain abstraction. Consumed by ToolCallDispatcherImpl for AI Chat
-    // attachment flows (CreateChecklistFromAttachment).
-    single<AiAnalyzer> { FirebaseAiAnalyzerAdapter(analyzeRepository = get()) }
-
     // ── Background analysis (FEATURE_SPEC analyze-reliability-background-2026-11-20) ──────────
     // All app-scoped singles: the analysis outlives the screen. The Android worker resolves
     // AnalysisJobProcessor + AnalysisJobStore from here; MainActivity resolves AnalysisReadySignal.
-    single<AiActionCostProvider> {
-        AiActionCostProviderImpl(creditsConfigProvider = get(), appScope = get<CoroutineScope>())
-    }
+    // AiActionCostProvider (the cost the screen shows) is a data binding — analyzeDataModule.
     single<AnalysisJobStore> { DataStoreAnalysisJobStore(datastore = get<AppDatastore>(), logger = get()) }
     single { AnalysisScreenAttachments() }
     single { AnalysisJobHandoff() }

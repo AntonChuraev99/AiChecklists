@@ -35,7 +35,45 @@
     { "q": "Why are 301 redirects important when launching a new site?", "a": "If you're replacing an existing site, every old URL that changes needs a 301 redirect to its new location. Without them, search engines and bookmarked links hit dead 404s, and you lose the ranking authority those pages had built — often the single biggest cause of a traffic drop after a redesign." },
     { "q": "What should I do right after a website goes live?", "a": "Immediately test the live homepage, key conversion paths, and forms, since staging and production can behave differently. Submit the sitemap and request indexing, then watch analytics, error logs, and uptime closely for the first few days to catch anything that only breaks in production." }
   ],
-  "related": ["product-launch-checklist", "social-media-content-checklist", "small-business-setup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Prepare the switch days ahead",
+      "paragraphs": [
+        "Lower the DNS time-to-live a day or two before launch so a change or rollback spreads faster. Write down the current DNS records, including mail records, before you touch them. A careless DNS move can stop email even when the website looks fine.",
+        "For a redesign, export the list of existing URLs from your sitemap, analytics and search console before the old site disappears. Map each to the closest new page. Sending everything to the homepage is a poor substitute, because visitors lose what they came for and search engines may treat it as a missing page. Freeze content edits on the old site for the final day or you will lose changes."
+      ]
+    },
+    {
+      "heading": "Staging settings that leak into production",
+      "paragraphs": [
+        "The classic launch failure is a staging block that goes live. Check that no page carries a noindex tag, that robots.txt does not disallow the whole site and that password protection is off. Search the page source for the staging domain in canonical links, images, form endpoints and analytics settings.",
+        "Forms need an end-to-end test. Submit each one with a real address, confirm the message arrives, check spam and reply to it. Test payments with a small real transaction and refund it. Visit a made-up URL and confirm the server returns a true 404 status, not a normal page that only says not found. Try www, non-www, http and https. All should end at one address in as few redirects as possible."
+      ]
+    },
+    {
+      "heading": "Thresholds worth testing against",
+      "paragraphs": [
+        "Test on a mid-range phone over a slower connection, not only your fast laptop. Google publishes targets for its Core Web Vitals: largest content paint within 2.5 seconds, interaction delay under 200 milliseconds and layout shift under 0.1. Large images are a frequent cause of slow pages, so resize them to the size they are shown.",
+        "Run a keyboard-only pass: tab through menus and forms and confirm you can always see where you are. Zoom text to 200 percent and check nothing overlaps. Restore your backup to a separate location once. A backup you have never restored is only a hope."
+      ]
+    },
+    {
+      "heading": "The first week",
+      "paragraphs": [
+        "Pick a launch time early in a working week with the people who can fix things available. Right after the switch, click through the top ten old URLs and confirm each redirect. Submit the sitemap, then watch server errors and the search console coverage report every day for a week.",
+        "Warning signs include a sudden fall in form submissions, a spike in 404s, certificate warnings on some devices and analytics showing zero or doubled visits. Zero usually means the tag is missing. Doubled often means it was added twice. Some movement in search traffic after a redesign is normal. A steep drop that does not recover calls for checking redirects, indexing blocks and removed content. Keep a rollback plan for the first 48 hours, with the old hosting still paid and untouched, and name who decides to use it."
+      ]
+    },
+    {
+      "heading": "Who signs off what",
+      "paragraphs": [
+        "Give each block one named owner: content, forms and payments, redirects, analytics, security and DNS. A shared task where everyone assumes someone else checked is how broken forms reach the public. Record the result next to each item, not only a tick: the URL tested, the device and the time.",
+        "Sort findings into three groups. Launch blockers include anything that stops visitors from buying or contacting you, leaks data or hides the site from search. Fix soon covers visual glitches on less common screens. Later covers polish. Agree on these groups before testing, so a late typo does not delay the launch while a broken redirect slips through."
+      ]
+    }
+  ],
+  "related": ["product-launch-checklist", "social-media-content-checklist", "small-business-setup-checklist", "work/project-kickoff-checklist", "work/weekly-work-review-checklist"],
   "hi": {
     "title": "वेबसाइट लॉन्च चेकलिस्ट",
     "metaTitle": "वेबसाइट लॉन्च चेकलिस्ट (प्री-लॉन्च QA से Go-Live तक) | Gisti",

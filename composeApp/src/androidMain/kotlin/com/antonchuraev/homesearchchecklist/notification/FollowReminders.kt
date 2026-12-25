@@ -17,7 +17,7 @@ private const val TAG = "Reminders"
 /** No row has this id: the query costs nothing, and Room still runs it again after every write to its table. */
 private const val NO_ID = -1L
 
-/** One alarm the tables ask for: of a list, or of a task or a folder of its default fill. */
+/** One alarm the tables ask for: of a list, or of a task or a folder of one of its fills. */
 private data class ReminderAlarm(val checklistId: Long, val fillId: Long?, val itemId: String?, val repeat: Boolean)
 
 /**
@@ -58,8 +58,8 @@ private suspend fun dueDates(checklists: ChecklistDao, fills: ChecklistFillDao):
         if (list.repeatRule != null) list.repeatNextAt?.let { put(ReminderAlarm(list.id, null, null, repeat = true), it) }
     }
     val listIds = lists.mapTo(HashSet()) { it.id }
-    for (fill in fills.getAllDefaultFills()) {
-        if (fill.isDeleted || fill.checklistId !in listIds) continue
+    for (fill in fills.getAllLiveFills()) {
+        if (fill.checklistId !in listIds) continue
         for (item in fill.items) {
             if (item.checked || !item.alarmEnabled) continue
             item.reminderAt?.let { put(ReminderAlarm(fill.checklistId, fill.id, item.id, repeat = false), it) }

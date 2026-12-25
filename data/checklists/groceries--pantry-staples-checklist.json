@@ -37,7 +37,45 @@
     { "q": "How do I stock a pantry from scratch?", "a": "Build it in layers rather than all at once. Start with the grains, canned goods, and oils you use weekly, then add spices and baking basics as recipes call for them. Buy a little extra of anything shelf-stable when it's on offer, and label or date items so the oldest get used first." },
     { "q": "How long do pantry staples last?", "a": "Dry goods like rice, pasta, and canned foods keep for many months to years if sealed and stored cool and dry. Flour, nuts, and oils have shorter lives — a few months to a year — because their fats can go rancid, so buy those in amounts you'll get through. Check dates, keep the pantry cool and dark, and rotate stock so nothing is forgotten at the back." }
   ],
-  "related": ["weekly-grocery-list", "meal-plan-shopping-list", "healthy-grocery-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Stock for meals you cook, not for the list",
+      "paragraphs": [
+        "Write down eight or ten dinners you actually make and circle the long-life ingredients they share. Buy those first. A tin or jar that fits none of them is likely to sit for years. Spices follow the same rule: start with five or six and add one when a recipe calls for it twice.",
+        "A starter test is whether you can make three complete meals without shopping, such as tomato pasta, a bean and rice dish and porridge. Once that works, extend with baking and sauce ingredients."
+      ]
+    },
+    {
+      "heading": "Set a minimum for each item",
+      "paragraphs": [
+        "Give staples a reorder point. For example, keep two tins of tomatoes spare: when the second spare is opened, write it on the list. If you use about four tins a week and shop weekly, a floor of six covers a missed trip. For oil or rice, reorder when the open pack is around a quarter full.",
+        "Keep a running list on the cupboard door or your phone and add items the moment you notice. Check levels once a month, before a bigger shop. Bulk buying only saves money if you have room and use it in time."
+      ]
+    },
+    {
+      "heading": "Storing and rotating",
+      "paragraphs": [
+        "Put new stock behind old, so the oldest gets used first. Move opened flour, grains and nuts into sealed containers and label them with the date. Keep oil away from the stove and sunlight. Whole-grain flours and nuts keep longer in the fridge or freezer.",
+        "\"Best before\" usually describes quality, while \"use by\" concerns safety; rules vary, so check local guidance. Discard any tin that is bulging, leaking, badly dented on a seam or spraying when opened. Refrigerate leftovers in a covered container, not in the open tin, and follow each jar's label after opening."
+      ]
+    },
+    {
+      "heading": "Signs the pantry is working against you",
+      "paragraphs": [
+        "You buy a third jar of cumin because you could not see the first two. Group by use: baking, breakfast, tins, sauces, spices. Keep labels facing out. Another sign is finding weevils or webbing in flour or grains. Discard the affected packs, check neighbours, vacuum crevices and use sealed tubs.",
+        "Stale spices lose their smell and colour; crush a pinch and sniff. Rancid oil or nuts smell like old paint or crayons. Every few months, pull one shelf out, wipe it and build a week's menu around whatever has waited longest. Allergies in the household are worth a separate shelf and clear labels, and read ingredient lists each time you buy, since recipes change."
+      ]
+    },
+    {
+      "heading": "Meals that prove your shelves work",
+      "paragraphs": [
+        "Test the pantry against a few fallback dinners. Pasta with tinned tomatoes, garlic and tuna. Rice with beans, onion, cumin and a splash of hot sauce. A coconut curry from tinned chickpeas and paste. Oats with peanut butter and dried fruit for breakfast. Each uses long-life items plus perhaps one fresh ingredient.",
+        "Build the shelves in stages to spread the cost. In the first shop, buy oil, salt, pepper, rice, pasta and tins. In the next few, add one vinegar, one sauce and two spices at a time. Baking goods can wait until you actually bake. In a small kitchen, choose items with several jobs: stock cubes, tinned tomatoes and one all-purpose flour. Every meal from stock should also send its ingredients back to your list, so the fallback is still there next time."
+      ]
+    }
+  ],
+  "related": ["weekly-grocery-list", "meal-plan-shopping-list", "healthy-grocery-list", "fitness/meal-prep-checklist", "cooking/kitchen-essentials-checklist", "moving/first-apartment-essentials"],
   "hi": {
     "title": "पैंट्री स्टेपल्स चेकलिस्ट",
     "metaTitle": "पैंट्री स्टेपल्स चेकलिस्ट (किचन का स्टॉक भरें) | Gisti",

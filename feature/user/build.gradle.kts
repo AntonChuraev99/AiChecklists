@@ -27,6 +27,11 @@ kotlin {
         browser()
     }
 
+    // Kotlin/JS (IR) — consumed by :shared, the React web app's data library (ADR 2026-11-18, step 3.3a).
+    js {
+        browser()
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(projects.core.common.api)
@@ -67,6 +72,9 @@ kotlin {
             dependsOn(iosMain)
         }
         wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
+        }
+        jsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
     }

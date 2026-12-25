@@ -31,7 +31,39 @@
     { "q": "How many clothes do I actually need?", "a": "Fewer than most closets hold. A working wardrobe is built on versatile basics in colours that mix, plus a few pieces you love — enough to make outfits for your real life without decision fatigue. Focus on the things you reach for weekly rather than a big number of items you rarely wear." },
     { "q": "Should I follow trends when refreshing my wardrobe?", "a": "Trends are fine in small, cheap doses, but building a wardrobe on them gets expensive and dates fast. Spend your budget on quality basics and pieces that suit you, and let one or two trend items be the seasoning, not the meal. Clothes you'll wear for years are almost always the better buy." }
   ],
-  "related": ["electronics-buying-checklist", "gift-shopping-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Clear out with a test you can apply fast",
+      "paragraphs": [
+        "Set a time limit, such as two hours, and do one category at a time. For each item ask three things. Does it fit today? Is it in good condition? Would you buy it again? Two clear yeses can stay. If you hesitate, put it in a box with a date on it. Anything you have not fetched after a few months can go.",
+        "For pieces you are unsure about, turn the hangers backwards and flip each one only after wearing it. At the end of the season you will have evidence in place of guesses. Check repairs honestly. A missing button takes ten minutes. A zip you have meant to replace for a year is probably a let-go."
+      ]
+    },
+    {
+      "heading": "Buy by gap, using cost per wear",
+      "paragraphs": [
+        "Write your gaps as outfits you cannot make, for example \"nothing warm that works for the office\". Then list the one piece that would unlock the most combinations. Cost per wear helps you decide how much to spend. A 120 coat worn 100 times costs 1.20 a wear. A 40 party top worn twice costs 20 a wear. The cheap item was the expensive one.",
+        "A useful check before paying: name three things you already own that go with it. If you cannot, it is a new problem and not a solution. Decide on a limit for the season and keep a running total, including alterations and cleaning.",
+        "Count what you already have before you replace a basic. If you find nine T-shirts and wear three, the answer is not a tenth. Work out how many days you go between washes and keep enough for that stretch plus a couple spare. This gives a number for socks, shirts, and work clothes, and stops you buying by habit."
+      ]
+    },
+    {
+      "heading": "Time the shop to your weather and your week",
+      "paragraphs": [
+        "Look at what you will really do over the next three months: commuting, events, travel, and time at home. Shop for that and not for an imagined life. Buying at the start of a season gets you the widest choice of sizes. End of season sales give lower prices, best for basics you know you will use next year. Do not guess a size for a growing child or a body that is changing.",
+        "Try things on with the shoes and layers you would wear with them. Sit, lift your arms, and bend. Check the fabric in daylight, pull a seam gently, and read the care label and fibre content."
+      ]
+    },
+    {
+      "heading": "Signs you are shopping and not editing",
+      "paragraphs": [
+        "You bought the same black jumper for the third time. Items still have tags after a month. You bought because of a countdown timer or a free shipping threshold. Returns pile up by the door past their dates. When that happens, stop and wait 48 hours before the next order.",
+        "When storing off-season clothes, wash or clean them first and dry them completely. Use breathable bags or boxes in a cool, dry place, fold heavy knits so they do not stretch on hangers, and check for moths now and then. Label each box by season and size. Put a note in your calendar for the swap back, so next time you begin from a list of what you have and what you need."
+      ]
+    }
+  ],
+  "related": ["electronics-buying-checklist", "gift-shopping-checklist", "travel/weekend-trip-packing-list", "cleaning/spring-cleaning-checklist", "finance/monthly-budget-checklist"],
   "hi": {
     "title": "मौसमी वॉर्डरोब चेकलिस्ट",
     "metaTitle": "मौसमी वॉर्डरोब रीफ़्रेश चेकलिस्ट | Gisti",

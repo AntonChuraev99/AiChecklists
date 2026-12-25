@@ -40,7 +40,9 @@ class ItemSheetDueTest {
             when (name) {
                 "getChecklistById" -> Checklist(id = 1L, name = "Home", items = emptyList())
                 "getFillById" -> fill
-                "countActiveReminders" -> activeReminders
+                // One of the places is a list's own repeat: only the sum reaches the limit.
+                "countActiveReminders" -> activeReminders - 1
+                "countActiveRepeatSchedules" -> 1
                 "updateFill" -> { fill = args[0] as ChecklistFill; Unit }
                 else -> error("ChecklistRepository.$name")
             }

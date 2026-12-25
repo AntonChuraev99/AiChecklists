@@ -499,6 +499,8 @@
          же шторку открывает и вкладка «Входящие», так что дыра стала видимой. -->
     <string name="detail_item_sheet_action_attachments">Вложения</string>
     <string name="detail_item_sheet_subtitle_no_attachments">Нажмите, чтобы добавить</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_one">%1$d вложение</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_other">%1$d вложений</string>
     <string name="attachment_add_image_button">Добавить фото</string>
     <string name="attachment_add_file_button">Добавить файл</string>
     <string name="attachment_remove_button">Удалить</string>
@@ -1527,6 +1529,19 @@
     <string name="sync_banner_dismiss">Скрыть баннер синхронизации</string>
     <string name="web_credits_banner_title">Получите 100 бесплатных AI-кредитов</string>
     <string name="web_credits_banner_description">Войдите через Google, чтобы использовать AI</string>
+
+    <!-- Web app (React, web/) — strings only the browser app uses -->
+    <string name="web_skip_to_content">Перейти к содержимому</string>
+    <string name="web_nav_main_label">Основная</string>
+    <string name="web_dialog_close">Закрыть</string>
+    <string name="web_not_found_title">Такой страницы нет</string>
+    <string name="web_not_found_body">Возможно, ссылка неверна или страница переехала.</string>
+    <string name="web_not_found_action">Перейти во Входящие</string>
+    <string name="web_placeholder_body">Этот экран переделывается для веба.</string>
+    <string name="web_task_details_title">Задача</string>
+    <string name="web_project_title">Проект</string>
+    <string name="web_template_title">Шаблон</string>
+    <string name="web_template_use_pending">Этот шаблон будет добавлен в ваши списки.</string>
     <string name="drawer_sign_in">Войти</string>
     <string name="drawer_account">Аккаунт</string>
     <string name="drawer_sign_out">Выйти</string>

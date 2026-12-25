@@ -242,8 +242,9 @@ private fun ReviewTitle(state: AnalyzeResultPreviewScreenState, source: ReviewSo
         total,
         total,
     )
+    val label = source.label
     val sourceLine = when {
-        source.label != null -> stringResource(Res.string.analyze_review_from, source.label)
+        label != null -> stringResource(Res.string.analyze_review_from, label)
         // The photo itself is on the screen; words only when it could not be shown.
         source.kind == ReviewSourceKind.Photo && state.photo == null -> stringResource(Res.string.analyze_review_from_photo)
         source.kind == ReviewSourceKind.Voice -> stringResource(Res.string.analyze_review_from_voice)

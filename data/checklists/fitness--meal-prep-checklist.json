@@ -31,7 +31,45 @@
     { "q": "How do I start meal prepping?", "a": "Start small: prep just lunches, or just one or two dinners, before trying to cook a whole week at once. Pick recipes that reheat well, do one grocery shop, and batch-cook a protein, a grain, and a tray of veg you can mix and match. Build up as the habit sticks." },
     { "q": "What foods are best for meal prep?", "a": "Choose foods that reheat without going soggy or mushy: stews, chili, curries, grain bowls, roasted vegetables, cooked grains, and proteins like chicken, beans, and hard-boiled eggs. Store crunchy items, dressings, and fresh greens separately and add them just before eating." }
   ],
-  "related": ["morning-routine-checklist", "self-care-checklist", "gym-bag-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Do the portion math before you shop",
+      "paragraphs": [
+        "Count meals first. Five lunches and four dinners for one person is nine portions. With three recipes, that is three each. Then scale ingredients from the recipe's stated servings. A common starting point per portion is a palm-sized protein, a fist of grain and two fists of vegetables, adjusted to your hunger and any dietary advice you follow.",
+        "Check your containers and freezer space before cooking. Nine portions need nine containers or a plan for reusing them midweek. A shallow container cools and reheats more evenly than a deep tub."
+      ]
+    },
+    {
+      "heading": "Sequence the session so nothing waits",
+      "paragraphs": [
+        "Start what takes longest and needs least attention. Turn on the oven, put grains and beans on, then season the roast tray. While those cook, chop raw vegetables and make the sauce. Use the stovetop for one protein and the oven for another. A first session often runs two to three hours and gets faster with practice.",
+        "Cut raw meat last or on a separate board, and wash hands, knife and surfaces before touching anything eaten raw. Cook poultry and minced meat through; a food thermometer removes guesswork. Follow your national food safety guidance for target temperatures."
+      ]
+    },
+    {
+      "heading": "Cooling, storing and reheating safely",
+      "paragraphs": [
+        "A widely used rule is to get cooked food into the fridge within about two hours. Spread it in shallow containers so steam escapes, cover once it stops steaming, and do not leave it on the counter all evening. Keep the fridge at about 4 degrees Celsius or below. Cooked rice deserves extra care: chill it quickly and eat it soon, often within a day.",
+        "Freeze portions for later in the week on prep day itself, not on day four when they are already old. Thaw in the fridge overnight. Reheat until steaming hot all the way through, stirring halfway, and reheat each portion only once."
+      ]
+    },
+    {
+      "heading": "Why prep fails by Wednesday",
+      "paragraphs": [
+        "The usual cause is boredom. Vary the finish, not the base: the same chicken and rice can take a yoghurt sauce, a chili paste or lemon and herbs. Another cause is soggy texture. Keep dressing, leaves, cucumber and crunchy toppings in separate pots.",
+        "Watch for food you throw away or takeaway you still buy. Note which portions were left and why. Then cook fewer servings or swap the recipe. If a whole week feels heavy, prep only components, such as one grain, one protein and washed vegetables, and assemble at mealtime. When food smells off or looks slimy, discard it. Some spoilage cannot be detected by smell, so trust the date label too."
+      ]
+    },
+    {
+      "heading": "A sample week from one session",
+      "paragraphs": [
+        "Cook a grain, a pot of lentil or chicken stew, a tray of vegetables and a jar of yoghurt sauce. Monday and Tuesday are grain bowls with roast vegetables and protein. Wednesday is stew. Freeze the rest of the stew on prep day and thaw two portions for Thursday and Friday. Breakfast can be oats soaked in jars, and snacks can be cut fruit and nuts in small pots.",
+        "Label each box with the dish and date, and put the earliest at the front. Keep one easy backup, such as eggs or frozen vegetables, for a day when plans change. After the week, keep the two dishes you looked forward to and replace one you avoided. That small edit each week builds a rotation you can cook almost without thinking."
+      ]
+    }
+  ],
+  "related": ["morning-routine-checklist", "self-care-checklist", "gym-bag-checklist", "groceries/meal-plan-shopping-list", "groceries/pantry-staples-checklist", "cooking/kitchen-essentials-checklist"],
   "hi": {
     "title": "मील प्रेप चेकलिस्ट",
     "metaTitle": "हफ़्ते भर की मील प्रेप चेकलिस्ट | Gisti",

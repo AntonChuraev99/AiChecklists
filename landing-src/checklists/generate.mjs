@@ -7,7 +7,9 @@
 // Emits   landing/checklists/index.html                          (gallery index)
 //         landing/checklists/{category}/index.html               (hub per category)
 //         landing/checklists/{category}/{slug}/index.html        (detail — money page)
-//         landing/sitemap.xml                                    (regenerated, all URLs)
+//         landing/sitemap.xml                                    (regenerated, indexable URLs)
+//         landing/index.html                                     (only the gallery block between
+//                                                                 the gallery:start/end markers)
 //
 // Node 18+ (uses only node:fs / node:path / node:url — no deps, no fetch needed).
 // Run from the repo root:  node landing-src/checklists/generate.mjs
@@ -18,8 +20,10 @@
 // ---------------------------------------------------------------------------
 
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { renderInlineLinks } from "./inline-links.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO = join(__dirname, "..", "..");                 // repo root
@@ -35,6 +39,37 @@ const SITEMAP = join(REPO, "landing", "sitemap.xml");
 //                   (the deep-link "Use this checklist" create-from-template source).
 const APP_TEMPLATES = join(REPO, "feature", "create", "src", "commonMain", "composeResources", "files", "templates.json");
 const SEED_OUT = join(__dirname, "gallery-templates.seed.json");
+
+const HOME_PAGE = join(REPO, "landing", "index.html");
+const MCP_PAGE = join(REPO, "landing", "mcp", "index.html");
+
+// Hindi detail pages that stay in the index, chosen by the owner (2026-12-25). The rest are machine-translated and
+// not proofread, so they are served with noindex and left out of sitemap/hreflang.
+// Put them back after a native-speaker review:
+// docs/todos/2026-07-14-hindi-native-review.md
+const HI_INDEXABLE = new Set(JSON.parse(readFileSync(join(__dirname, "hi-indexable.json"), "utf8")));
+
+// Templates linked directly from the home page and the gallery index ("category/slug").
+const HOME_POPULAR = [
+  "groceries/party-grocery-list",
+  "study/exam-prep-checklist",
+  "travel/5-day-paris-packing-list",
+  "fitness/gym-workout-checklist",
+  "groceries/weekly-grocery-list",
+  "moving/moving-house-checklist",
+  "finance/monthly-budget-checklist",
+  "study/study-plan-checklist",
+  "cleaning/deep-cleaning-checklist",
+  "wedding/wedding-planning-checklist",
+  "work/job-interview-checklist",
+  "baby/hospital-bag-checklist",
+];
+const INDEX_POPULAR = [
+  ...HOME_POPULAR,
+  "health/doctor-visit-checklist",
+  "business/startup-checklist",
+  "real_estate/apartment-viewing-checklist",
+];
 
 const BASE = "https://gisti-ai.com";
 const BUILD_VERSION = "20260714";      // CSS cache-bust ?v= (bump on asset change — NOT a content date)
@@ -263,8 +298,9 @@ const CATEGORIES = {
 //   hi → /hi/checklists/...         (Hindi, Devanagari)
 // A hi page is emitted ONLY when its source declares a `hi` block (checklist.hi /
 // category.hi). Pages with no translation stay en-only and carry NO hreflang — an
-// untranslated page needs no annotations. When a hi twin exists, BOTH pages get
-// reciprocal hreflang (en + hi) plus exactly one x-default → the English URL.
+// untranslated page needs no annotations. When an INDEXABLE hi twin exists, BOTH
+// pages get reciprocal hreflang (en + hi) plus exactly one x-default → the English
+// URL; a noindex hi detail page (not in hi-indexable.json) gets none, nor does its en twin.
 // Nav/footer chrome links stay English on purpose: they point at English-only
 // sections (gisti-ai.com/#features, app.gisti-ai.com) with no hi target.
 const LOCALES = ["en", "hi"];
@@ -293,6 +329,7 @@ const UI = {
   en: {
     crumbHome: "Home",
     crumbChecklists: "Checklists",
+    popularHeading: "Popular checklists",
     itemsWord: "items",
     checklistsWord: "checklists",
     curated: "Curated by the Gisti team · Updated",
@@ -323,6 +360,7 @@ const UI = {
   hi: {
     crumbHome: "होम",
     crumbChecklists: "चेकलिस्ट",
+    popularHeading: "लोकप्रिय चेकलिस्ट",
     itemsWord: "आइटम",
     checklistsWord: "चेकलिस्ट",
     curated: "Gisti टीम द्वारा तैयार · अपडेटेड",
@@ -369,6 +407,13 @@ function locData(cl, loc) {
   };
 }
 const clHasLoc = (cl, loc) => loc === "en" || !!cl.hi;
+const clKey = (cl) => `${cl.category}/${cl.slug}`;
+const isIndexable = (cl, loc) => loc === "en" || (!!cl.hi && HI_INDEXABLE.has(clKey(cl)));
+// en↔hi pair for one checklist; hi is declared only when that page is indexable.
+const detailAlt = (cl) => ({
+  en: detailUrl(cl.category, cl.slug, "en"),
+  hi: isIndexable(cl, "hi") ? detailUrl(cl.category, cl.slug, "hi") : null,
+});
 
 // Overlay a category's `hi` block (name/h1/tileDesc/metaTitle/metaDescription/hubIntro).
 function catLoc(cat, loc) {
@@ -530,7 +575,7 @@ function buildCard(card) {
 }
 
 // ── Assemble a full page from a body-<main> + head vars ──────────────────────
-function renderPage({ metaTitle, metaDescription, canonical, jsonLdBlocks, main, locale = "en", alt = null }) {
+function renderPage({ metaTitle, metaDescription, canonical, jsonLdBlocks, main, locale = "en", alt = null, robots = "index, follow" }) {
   // GEO: emit ONE @graph (nodes cross-referenced by @id) instead of disconnected
   // <script> blocks — cleaner entity graph for AI crawlers. Strip each node's own
   // @context (the graph carries it once at the top).
@@ -544,6 +589,7 @@ function renderPage({ metaTitle, metaDescription, canonical, jsonLdBlocks, main,
     description: escAttr(metaDescription),
     canonical: escAttr(canonical),
     hreflang: hreflangTags(alt),   // reciprocal en/hi + x-default, or "" when no twin
+    robots,
     fontsExtra: fontsExtra(locale), // Devanagari webfont on hi only
     v: BUILD_VERSION,
     jsonld: jsonLdScript(graph),
@@ -559,28 +605,107 @@ function writePage(relDir, html, loc = "en") {
   writeFileSync(join(dir, "index.html"), html, "utf8");
 }
 
-// Optional long-form guide (plain-text strings, escaped here). Returns "" when
+// Optional long-form guide (plain-text strings, escaped here; en may carry
+// [text](/checklists/...) links, see inline-links.mjs). Returns "" when
 // absent so a page without a guide stays byte-identical; otherwise the HTML
 // carries its own leading blank line because {{guide}} sits on the {{listClose}} line.
-function buildGuide(guide) {
+function buildGuide(guide, { onLink } = {}) {
+  const text = onLink ? (s) => renderInlineLinks(s, onLink) : escHtml;
   if (!Array.isArray(guide) || guide.length === 0) return "";
   const sections = guide
     .map((g) => {
       const parts = [`        <h2 class="t-headline-s mt-10 mb-4">${escHtml(g.heading)}</h2>`];
       for (const p of g.paragraphs) {
-        parts.push(`        <p class="t-body-l text-on-surface-variant mb-4">${escHtml(p)}</p>`);
+        parts.push(`        <p class="t-body-l text-on-surface-variant mb-4">${text(p)}</p>`);
       }
       if (Array.isArray(g.bullets) && g.bullets.length) {
         // Inline list-style: Tailwind preflight resets ul markers and the committed
         // landing/tailwind.css has no list-disc/pl-6 (rebuilding it forces a BUILD_VERSION bump).
         parts.push(`        <ul class="t-body-l text-on-surface-variant mb-4 space-y-2" style="list-style:disc;padding-left:1.5rem">`);
-        for (const b of g.bullets) parts.push(`          <li>${escHtml(b)}</li>`);
+        for (const b of g.bullets) parts.push(`          <li>${text(b)}</li>`);
         parts.push(`        </ul>`);
       }
       return parts.join("\n");
     })
     .join("\n");
   return `\n\n      <section class="mt-10" aria-label="Guide">\n${sections}\n      </section>`;
+}
+
+// Visible link to the same page in the other language, next to the breadcrumb.
+function withLangSwitch(crumbsHtml, href, loc) {
+  if (!href) return crumbsHtml;
+  const label = loc === "hi" ? "हिन्दी" : "English";
+  return `<div class="flex items-start justify-between gap-3">
+    ${crumbsHtml}
+    <a href="${escAttr(href)}" lang="${loc}" hreflang="${loc}" class="src-chip shrink-0 hover:text-primary" style="margin-top:22px;min-height:40px;line-height:1.5">
+      <span aria-hidden="true" class="material-symbols-outlined">translate</span>${label}</a>
+  </div>`;
+}
+
+// Direct links to popular templates, drawn as unchecked checklist rows. A locale
+// lists only the pages it keeps indexable. A renamed slug fails the build.
+function popularLinks(keys, byKey, loc) {
+  return keys
+    .map((key) => {
+      const cl = byKey[key];
+      if (!cl) throw new Error(`popular checklist not found: ${key}`);
+      return cl;
+    })
+    .filter((cl) => isIndexable(cl, loc))
+    .map((cl) => `        <li><a href="${escAttr(detailUrl(cl.category, cl.slug, loc).slice(BASE.length))}" class="flex items-start gap-3 hover:text-primary" style="padding-block:8px">
+          <span aria-hidden="true" class="material-symbols-outlined text-outline shrink-0" style="font-size:22px">check_box_outline_blank</span>
+          <span class="t-body-l">${escHtml(locData(cl, loc).title)}</span></a></li>`)
+    .join("\n");
+}
+
+// Gallery block on the home page: every category hub plus the popular templates.
+// Rewritten in place between the markers, so it cannot drift from the data.
+function writeHomeGallery(catKeys, byKey) {
+  const START = "<!-- gallery:start";
+  const END = "<!-- gallery:end -->";
+  const html = readFileSync(HOME_PAGE, "utf8");
+  const from = html.indexOf(START);
+  const to = html.indexOf(END);
+  if (from < 0 || to < from) throw new Error("landing/index.html: gallery markers not found");
+  const eol = html.includes("\r\n") ? "\r\n" : "\n";
+  const chips = catKeys
+    .map((k) => {
+      const c = CATEGORIES[k];
+      return `        <li><a href="/checklists/${k}/" class="src-chip lift" style="min-height:40px">
+          <span aria-hidden="true" class="material-symbols-outlined" style="color:${c.color}">${c.icon}</span>${escHtml(c.name)}</a></li>`;
+    })
+    .join("\n");
+  const block = `<!-- gallery:start (generated by landing-src/checklists/generate.mjs) -->
+    <section id="templates" class="wrap py-20 lg:py-28">
+      <div class="max-w-[46ch] mb-8">
+        <h2 class="t-headline-l mb-3">Free checklist templates</h2>
+        <p class="t-body-l text-on-surface-variant">Ready-made lists you can read right away, then open in Gisti and make your own.</p>
+      </div>
+
+      <ul class="flex flex-wrap gap-3 mb-12" aria-label="Checklist categories">
+${chips}
+      </ul>
+
+      <h3 class="t-title-l mb-3">${UI.en.popularHeading}</h3>
+      <ul class="grid sm:grid-cols-2 lg:grid-cols-3 mb-8" style="column-gap:24px">
+${popularLinks(HOME_POPULAR, byKey, "en")}
+      </ul>
+      <a href="/checklists/" class="btn btn-secondary btn-pill h-10 px-4 t-label-l">Browse all checklists</a>
+    </section>
+    `;
+  writeFileSync(HOME_PAGE, html.slice(0, from) + block.replace(/\n/g, eol) + html.slice(to), "utf8");
+}
+
+// lastmod of a hand-written page: date of its last commit, or today while it has
+// uncommitted changes. Falls back to the dataset date when git is unavailable.
+function fileLastmod(file) {
+  try {
+    const git = (...args) => execFileSync("git", args, { cwd: REPO, encoding: "utf8" }).trim();
+    if (git("status", "--porcelain", "--", file)) return new Date().toLocaleDateString("sv-SE");
+    return git("log", "-1", "--format=%cs", "--", file) || DATASET_PUBLISHED;
+  } catch {
+    return DATASET_PUBLISHED;
+  }
 }
 
 // ── Detail page ──────────────────────────────────────────────────────────────
@@ -602,7 +727,12 @@ function renderDetail(cl, byKey, loc = "en") {
   const list = buildItems(d.items, !!cl.ordered, d.title, `${url}#checklist`);
   const faq = buildFaq(d.faq);
   // Guide is per-locale on purpose: a hi page never falls back to the English guide.
-  const guideHtml = buildGuide(loc === "en" ? cl.guide : cl.hi?.guide);
+  const checkLink = (href) => {
+    const target = href.slice("/checklists/".length).replace(/\/$/, "");
+    const known = !target || byKey[target] || Object.values(byKey).some((c) => c.category === target);
+    if (!known) console.warn(`  ! guide link target not found: "${href}" (from ${clKey(cl)})`);
+  };
+  const guideHtml = loc === "en" ? buildGuide(cl.guide, { onLink: checkLink }) : buildGuide(cl.hi?.guide);
 
   // Related cards — resolve slugs (same-cat "slug" or cross-cat "cat/slug").
   // A related target links to its OWN locale twin when it has one, else falls back
@@ -633,8 +763,11 @@ function renderDetail(cl, byKey, loc = "en") {
     uiCtaTitle: ui.ctaTitle, uiCtaUse: ui.ctaUse, uiCtaOpenWeb: ui.ctaOpenWeb, uiCtaTrust: ui.ctaTrust,
   });
 
+  // The switcher goes en→hi only when the hi page is indexable, hi→en always.
+  const otherLoc = loc === "en" ? "hi" : "en";
+  const switchHref = otherLoc === "en" || isIndexable(cl, "hi") ? detailUrl(cl.category, cl.slug, otherLoc) : null;
   const main = fill(T.detail, {
-    breadcrumb: crumbs.html,
+    breadcrumb: withLangSwitch(crumbs.html, switchHref, otherLoc),
     h1: escHtml(d.title),
     intro: d.intro, // authored raw HTML (may contain <a> to hub)
     reviewedIso: modified,
@@ -683,11 +816,9 @@ function renderDetail(cl, byKey, loc = "en") {
     WEBSITE_NODE,
     ORG_NODE,
   ];
-  // hreflang alternates: en always exists; hi only when this checklist is translated.
-  const alt = {
-    en: detailUrl(cl.category, cl.slug, "en"),
-    hi: clHasLoc(cl, "hi") ? detailUrl(cl.category, cl.slug, "hi") : null,
-  };
+  // hreflang alternates, both directions; a noindex hi page declares none.
+  const indexable = isIndexable(cl, loc);
+  const alt = indexable ? detailAlt(cl) : null;
   const html = renderPage({
     metaTitle: d.metaTitle,
     metaDescription: d.metaDescription,
@@ -696,6 +827,7 @@ function renderDetail(cl, byKey, loc = "en") {
     main,
     locale: loc,
     alt,
+    robots: indexable ? "index, follow" : "noindex, follow",
   });
   writePage(join(cl.category, cl.slug), html, loc);
   return { url, lastmod: modified };
@@ -731,8 +863,9 @@ function renderHub(catKey, children, loc = "en") {
     })
     .join("\n");
 
+  const otherLoc = loc === "en" ? "hi" : "en";
   const main = fill(T.hub, {
-    breadcrumb: crumbs.html,
+    breadcrumb: withLangSwitch(crumbs.html, catHasLoc(catBase, otherLoc) ? hubUrl(catKey, otherLoc) : null, otherLoc),
     h1: escHtml(cat.h1),
     intro: cat.hubIntro,
     categoryName: escAttr(cat.name),
@@ -782,7 +915,7 @@ function renderHub(catKey, children, loc = "en") {
 }
 
 // ── Gallery index ────────────────────────────────────────────────────────────
-function renderIndex(catKeys, countByCat, modified, loc = "en", hiIndexExists = false) {
+function renderIndex(catKeys, countByCat, modified, byKey, loc = "en", hiIndexExists = false) {
   const ui = UI[loc];
   const url = indexUrl(loc);
   const crumbs = buildBreadcrumb([{ name: ui.crumbHome, url: homeUrl }, { name: ui.crumbChecklists }], `${url}#breadcrumb`);
@@ -798,8 +931,13 @@ function renderIndex(catKeys, countByCat, modified, loc = "en", hiIndexExists = 
     })
     .join("\n");
 
+  const otherLoc = loc === "en" ? "hi" : "en";
+  const switchHref = otherLoc === "en" || hiIndexExists ? indexUrl(otherLoc) : null;
+  const popular = popularLinks(INDEX_POPULAR, byKey, loc);
   const main = fill(T.index, {
-    breadcrumb: crumbs.html,
+    breadcrumb: withLangSwitch(crumbs.html, switchHref, otherLoc),
+    popularHeading: ui.popularHeading,
+    popular,
     h1: escHtml(ui.indexH1),
     intro: ui.indexIntro,
     tiles,
@@ -965,7 +1103,9 @@ function main() {
 
   // Index by "category/slug" for related-lookup.
   const byKey = {};
-  for (const cl of checklists) byKey[`${cl.category}/${cl.slug}`] = cl;
+  for (const cl of checklists) byKey[clKey(cl)] = cl;
+  const stale = [...HI_INDEXABLE].filter((key) => !byKey[key]?.hi);
+  if (stale.length) throw new Error(`hi-indexable.json: no hi page for ${stale.join(", ")}`);
 
   // Group by category, preserving an optional numeric `order` (fallback: file order).
   const cats = {};
@@ -980,11 +1120,13 @@ function main() {
   const hiDetails = []; // hi detail results (drives hi index freshness)
   const countByCat = {};
   const sitemapPages = [];
-  let hiDetailCount = 0, hiHubCount = 0;
+  let hiDetailCount = 0, hiHubCount = 0, hiNoindexCount = 0;
 
-  // Static top pages (no locale twins today).
-  sitemapPages.push({ url: `${BASE}/`, lastmod: DATASET_PUBLISHED, changefreq: "weekly", priority: "1.0" });
-  sitemapPages.push({ url: `${BASE}/mcp/`, lastmod: DATASET_PUBLISHED, changefreq: "monthly", priority: "0.8" });
+  // Static top pages (no locale twins today). The home gallery block is written
+  // first so that its change is reflected in the home page's lastmod.
+  writeHomeGallery(catKeys, byKey);
+  sitemapPages.push({ url: `${BASE}/`, lastmod: fileLastmod(HOME_PAGE), changefreq: "weekly", priority: "1.0" });
+  sitemapPages.push({ url: `${BASE}/mcp/`, lastmod: fileLastmod(MCP_PAGE), changefreq: "monthly", priority: "0.8" });
 
   for (const k of catKeys) {
     const children = cats[k];
@@ -992,15 +1134,16 @@ function main() {
     for (const cl of children) {
       const enRes = renderDetail(cl, byKey, "en");
       details.push(enRes);
-      const alt = {
-        en: detailUrl(cl.category, cl.slug, "en"),
-        hi: clHasLoc(cl, "hi") ? detailUrl(cl.category, cl.slug, "hi") : null,
-      };
+      const alt = detailAlt(cl);
       sitemapPages.push({ url: alt.en, lastmod: enRes.lastmod, changefreq: "monthly", priority: "0.6", alt });
       if (clHasLoc(cl, "hi")) {
         const hiRes = renderDetail(cl, byKey, "hi");
         hiDetails.push(hiRes);
-        sitemapPages.push({ url: alt.hi, lastmod: hiRes.lastmod, changefreq: "monthly", priority: "0.6", alt });
+        if (isIndexable(cl, "hi")) {
+          sitemapPages.push({ url: alt.hi, lastmod: hiRes.lastmod, changefreq: "monthly", priority: "0.6", alt });
+        } else {
+          hiNoindexCount++;
+        }
         hiDetailCount++;
       }
     }
@@ -1021,12 +1164,12 @@ function main() {
   const hiIndexExists = hiCatKeys.length > 0;
   const hiSiteModified = hiDetails.map((d) => d.lastmod).sort().pop() || DATASET_PUBLISHED;
 
-  const enIndex = renderIndex(catKeys, countByCat, siteModified, "en", hiIndexExists);
+  const enIndex = renderIndex(catKeys, countByCat, siteModified, byKey, "en", hiIndexExists);
   const indexAlt = { en: indexUrl("en"), hi: hiIndexExists ? indexUrl("hi") : null };
   sitemapPages.push({ url: indexAlt.en, lastmod: enIndex.lastmod, changefreq: "weekly", priority: "0.9", alt: indexAlt });
   if (hiIndexExists) {
     // hi index lists ONLY categories that have a hi twin (no thin/empty hi hubs).
-    const hiIndex = renderIndex(hiCatKeys, countByCat, hiSiteModified, "hi", hiIndexExists);
+    const hiIndex = renderIndex(hiCatKeys, countByCat, hiSiteModified, byKey, "hi", hiIndexExists);
     sitemapPages.push({ url: indexAlt.hi, lastmod: hiIndex.lastmod, changefreq: "weekly", priority: "0.9", alt: indexAlt });
   }
 
@@ -1040,6 +1183,7 @@ function main() {
   console.log(`  ${details.length} en detail pages${hiDetailCount ? ` + ${hiDetailCount} hi` : ""}`);
   console.log(`  ${catKeys.length} en hub pages${hiHubCount ? ` + ${hiHubCount} hi` : ""} (${catKeys.join(", ")})`);
   console.log(`  1 en gallery index${hiIndexExists ? " + 1 hi" : ""}`);
+  console.log(`  ${hiNoindexCount} hi detail pages are noindex (not in hi-indexable.json)`);
   console.log(`  sitemap.xml with ${urlCount} URLs`);
   console.log(`  bundled app templates.json: ${appCount} templates`);
   console.log(`  gallery-templates.seed.json: ${seedCount} docs`);

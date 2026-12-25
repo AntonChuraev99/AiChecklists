@@ -14,7 +14,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Undo
  * resolution by hint, fill update, template sync) belongs in the app module where all
  * repositories are available.
  *
- * Koin binding: single<ToolCallDispatcher> in composeApp's appModule.
+ * Koin binding: single<ToolCallDispatcher> in `:shared`'s aiChatDispatcherModule.
  */
 interface ToolCallDispatcher {
     suspend fun dispatch(toolCall: ToolCall): DispatchOutcome

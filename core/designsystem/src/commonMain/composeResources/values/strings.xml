@@ -532,6 +532,8 @@
     <!-- Item Details Sheet — Attachments section -->
     <string name="detail_item_sheet_action_attachments">Attachments</string>
     <string name="detail_item_sheet_subtitle_no_attachments">Tap to add</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_one">%1$d attachment</string>
+    <string name="detail_item_sheet_subtitle_attachment_count_other">%1$d attachments</string>
     <string name="attachment_add_image_button">Add image</string>
     <string name="attachment_add_file_button">Add file</string>
     <string name="attachment_remove_button">Remove</string>
@@ -2091,6 +2093,20 @@
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
     </plurals>
+
+    <!-- Web app (React, web/) — strings only the browser app uses -->
+    <string name="web_skip_to_content">Skip to content</string>
+    <string name="web_nav_main_label">Main</string>
+    <string name="web_dialog_close">Close</string>
+    <string name="web_not_found_title">This page doesn't exist</string>
+    <string name="web_not_found_body">The link may be broken, or the page has moved.</string>
+    <string name="web_not_found_action">Go to Inbox</string>
+    <string name="web_placeholder_body">This screen is being rebuilt for the web.</string>
+    <string name="web_task_details_title">Task details</string>
+    <string name="web_project_title">Project</string>
+    <string name="web_template_title">Template</string>
+    <string name="web_template_use_pending">This template will be added to your lists.</string>
+
     <!-- Telegram bot account linking (docs/designs/telegram-screen-2026-11-19/spec.md) -->
     <string name="drawer_item_telegram">Telegram</string>
     <string name="telegram_title">Telegram</string>

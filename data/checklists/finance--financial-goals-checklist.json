@@ -30,7 +30,45 @@
     { "q": "Should I save or pay off debt first?", "a": "A common approach is to build a small emergency cushion first, then focus on high-interest debt, since that interest usually costs more than savings earn. Once expensive debt is under control, people typically split between saving, investing, and any remaining lower-interest debt. What's right depends on your situation, so this checklist helps you lay out the pieces rather than dictate the order." },
     { "q": "Is this financial goals checklist financial advice?", "a": "No — it's a tool for organizing and tracking your own plan, not financial advice. It doesn't tell you how much to save, which debts to clear, or how to invest for your circumstances. For decisions with real stakes, a qualified financial professional who knows your full picture is the right person to ask." }
   ],
-  "related": ["monthly-budget-checklist", "tax-preparation-checklist", "investment-review-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Turn each goal into a monthly number",
+      "paragraphs": [
+        "A goal becomes real when you divide the gap by the months left. Suppose you want 6,000 for a house deposit fund in 18 months and already have 1,500. The gap is 4,500, so you need 250 a month. If your budget only frees 180, you have three honest options: move the date to 25 months, lower the target, or find another 70 a month.",
+        "Do this for every goal and add the results. The total is often more than you can save. That is the useful moment, because it forces a ranking now instead of six missed targets later. For goals many years away, rough figures are fine. Prices rise over time, so revisit the target amount each year rather than trusting an old one."
+      ]
+    },
+    {
+      "heading": "Deciding what gets funded first",
+      "paragraphs": [
+        "A common order is a starter cushion of about one month of essential costs, then any employer retirement match if your job offers one, then expensive debt, then a fuller emergency fund, then everything else. It is a heuristic. Your job security, dependants and local tax rules can change it.",
+        "Size the emergency fund from essential costs, not income. If rent, food, utilities, transport and minimum payments come to 1,800, three months is 5,400 and six is 10,800. Lean toward six if your income varies, you are the only earner or your field hires slowly. For debt, paying the highest rate first usually costs the least. Paying the smallest balance first gives quicker wins. Choose the one you will stick with, and keep paying every minimum either way."
+      ]
+    },
+    {
+      "heading": "Keeping money from drifting between goals",
+      "paragraphs": [
+        "Give each near-term goal its own account or labelled pot. A single savings balance hides the fact that the holiday is eating the deposit. Automate one transfer per goal on payday.",
+        "Money needed within a few years is usually kept somewhere stable and accessible, since a market fall just before you need it cannot be waited out. Longer goals can take more risk if you accept it. Ask a qualified adviser for choices that fit your situation. When you get a raise or a bonus, decide the split before it arrives, for example half to the top goal and half to you. Also write down what would make you change the plan, such as a new child, a move or a job loss, so you revise it deliberately."
+      ]
+    },
+    {
+      "heading": "Signs your plan needs a rewrite",
+      "paragraphs": [
+        "If you have missed the same monthly amount three times, the number is wrong. Recalculate it from what you really saved. If net worth is flat while savings rise, check whether debt is growing somewhere else. If you keep raiding one pot, that expense belongs in your budget as a sinking fund.",
+        "Track net worth on the same day each quarter with the same method. Use a cautious value for a home or car, or leave them out, so a generous guess does not hide a weak trend. At each review, ask which goal you would drop if income fell by a fifth. If you cannot answer quickly, the ranking is not finished. Check beneficiaries after any marriage, divorce or birth, since in many places a named beneficiary can override what a will says. Confirm how this works where you live."
+      ]
+    },
+    {
+      "heading": "A quarterly review that takes half an hour",
+      "paragraphs": [
+        "Bring last quarter's numbers and answer four questions. Did each automatic transfer happen? How far is each goal against where the schedule says it should be? Did essential costs change, so the emergency target moves? Has any goal stopped mattering?",
+        "Then act on one answer. Raise or lower a transfer, move a date or close a goal and send its money to the next one. Note the decision and the reason in two lines. If you share money with a partner, do the review together and agree the ranking out loud. Two people funding different priorities from one account will both feel they are falling behind."
+      ]
+    }
+  ],
+  "related": ["monthly-budget-checklist", "tax-preparation-checklist", "investment-review-checklist", "study/study-plan-checklist", "real_estate/home-buying-checklist"],
   "hi": {
     "title": "वित्तीय लक्ष्य चेकलिस्ट",
     "metaTitle": "वित्तीय लक्ष्य चेकलिस्ट (योजना और ट्रैक) | Gisti",

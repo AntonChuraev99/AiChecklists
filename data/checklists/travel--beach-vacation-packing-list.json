@@ -35,7 +35,45 @@
     { "q": "How much sunscreen do I need for a week at the beach?", "a": "For a week of daily sun, plan on one to two full-size bottles per person — a proper application uses about a shot-glass amount every two hours. Choose SPF 30 or higher, and reef-safe if your destination requires it." },
     { "q": "What is reef-safe sunscreen and do I need it?", "a": "Reef-safe sunscreens leave out oxybenzone and octinoxate, chemicals that damage coral. Destinations like Hawaii, parts of Mexico, and Palau legally require them, so pack a mineral (zinc or titanium) sunscreen to be safe." }
   ],
-  "related": ["5-day-paris-packing-list", "weekend-trip-packing-list", "international-flight-checklist", "business-trip-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Count what you need by the number of swim days",
+      "paragraphs": [
+        "Work out how many days you will actually be in the water. Two or three swimsuits cover a week if you rinse each one in fresh water and hang it up straight away. In humid places fabric may take more than a day to dry, so a third one earns its space.",
+        "Sunscreen is the item most people under-pack. A full body application for an adult is about a shot glass, or roughly 30 ml. Reapplying every couple of hours and after swimming, a beach day can use 90 ml or more per person. Two people for seven days could get through well over a litre in bright weather, and resort prices are often high. Check the bottle directions, and pack enough for the first days at least."
+      ]
+    },
+    {
+      "heading": "Pack by what happens if the bag is late",
+      "paragraphs": [
+        "Put one swimsuit, a change of clothes, daily medication, glasses or contacts, and chargers in your cabin bag. Liquids in hand luggage are limited at many airports, commonly to containers of 100 ml in one clear bag, so big sunscreen bottles go in checked luggage. Power banks belong in the cabin and not in the hold. Check your airline's current rules before you fly.",
+        "Wrap bottles in a sealed bag with a little air squeezed out, since pressure changes can push lotion through a loose cap. If you travel with carry-on only, buy sunscreen and insect spray after you land."
+      ]
+    },
+    {
+      "heading": "Adjust for the destination and who is going",
+      "paragraphs": [
+        "Before packing, look up the weather, the sea temperature, and whether there are jellyfish, rocks, or strong currents. Rocky shores call for water shoes. A windy coast needs a heavier towel or a way to weigh it down. Some places restrict certain sunscreen ingredients, so read the local rules and not only the label that says reef safe.",
+        "With young children, add shade, spare hats, long sleeves for swimming, and more wet bags. Ask a doctor or pharmacist about sun protection for babies and about motion sickness remedies for children or for yourself if you take other medicines. Modest dress may be expected away from the beach, so carry a cover up that reaches further than you think you need."
+      ]
+    },
+    {
+      "heading": "Heat and sun warning signs",
+      "paragraphs": [
+        "The common mistake is burning on the first day. Start with shorter sessions and use shade in the middle of the day, when the sun is strongest. Cloud does not block all the rays. Reapply to ears, tops of feet, the back of the neck, and the hairline, which are the spots people miss.",
+        "Headache, dizziness, cramps, or unusual tiredness mean it is time to get out of the heat, drink, and cool down. Confusion, fainting, or very hot skin need emergency help at once. Keep valuables in a dry bag, but do not rely on it under water unless it is rated for that. Before swimming, ask lifeguards where the safe area is and what the flags mean, because the colours are not the same everywhere."
+      ]
+    },
+    {
+      "heading": "A daily routine that protects the gear and you",
+      "paragraphs": [
+        "Set up a short morning and evening habit. In the morning, apply sunscreen indoors before you dress, fill water bottles, and check that the phone pouch is sealed. Test a new pouch first in a sink with a dry tissue inside. In the evening, rinse salt and sand off swimwear, masks, and straps, then hang them where air moves and not in a closed bathroom.",
+        "Keep sunscreen and electronics in the shade, since heat can damage both. Shake sand from the towel away from other people and use a mesh bag for wet or sandy items. On the last day, pack damp things in their own sealed bag and unpack them as soon as you get home, before they start to smell."
+      ]
+    }
+  ],
+  "related": ["5-day-paris-packing-list", "weekend-trip-packing-list", "international-flight-checklist", "business-trip-checklist", "travel/vacation-preparation-checklist", "health/medication-tracker-checklist"],
   "hi": {
     "title": "बीच वेकेशन पैकिंग सूची",
     "metaTitle": "बीच वेकेशन पैकिंग सूची (धूप, समुद्र और ज़रूरी चीज़ें) | Gisti",

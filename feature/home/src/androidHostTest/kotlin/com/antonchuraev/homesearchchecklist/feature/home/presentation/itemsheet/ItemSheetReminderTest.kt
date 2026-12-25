@@ -24,6 +24,7 @@ class ItemSheetReminderTest {
     private val messages = mutableListOf<Any>()
     private var limits: UserLimits? = null
     private var activeReminders = 0
+    private var repeatingLists = 0
 
     private val sheet = ItemSheetController(
         scope = CoroutineScope(Dispatchers.Unconfined),
@@ -32,6 +33,7 @@ class ItemSheetReminderTest {
                 "getChecklistById" -> Checklist(id = 1L, name = "Home", items = emptyList())
                 "getFillById" -> fill
                 "countActiveReminders" -> activeReminders
+                "countActiveRepeatSchedules" -> repeatingLists
                 "updateFill" -> { fill = args[0] as ChecklistFill; Unit }
                 else -> error("ChecklistRepository.$name")
             }
@@ -63,13 +65,7 @@ class ItemSheetReminderTest {
     @Test
     fun aNewReminderIsLockedOnlyAtTheServedLimit() {
         for (limit in listOf(5, 7)) {
-            limits = UserLimits(
-                maxChecklists = 5,
-                maxFillsPerChecklist = 5,
-                currentChecklistCount = 1,
-                isPremium = false,
-                maxRecurringReminders = limit,
-            )
+            limits = freeLimits(limit)
             for (active in 0..limit) {
                 activeReminders = active
                 sheet.open(task.id)
@@ -79,6 +75,46 @@ class ItemSheetReminderTest {
             }
         }
     }
+
+    @Test
+    fun theRepeatOfAListTakesAPlaceToo() {
+        activeReminders = 3
+        repeatingLists = 2
+        for (limit in listOf(5, 6)) {
+            limits = freeLimits(limit)
+            sheet.open(task.id)
+            sheet.onAction(ItemSheetAction.ReminderClick)
+            assertEquals(limit == 5, sheet.state.value.reminder?.locked, "limit $limit")
+        }
+    }
+
+    /** Over the limit already: what is set can still be moved and removed, in a fill that is not the default one as well. */
+    @Test
+    fun aReminderInAnAdditionalFillCanBeChangedOverTheLimit() {
+        val at = System.currentTimeMillis() + 3_600_000L
+        fill = fill.copy(name = "June", isDefault = false, items = listOf(task.withReminderAt(at)))
+        limits = freeLimits(5)
+        activeReminders = 7
+        sheet.open(task.id)
+        sheet.onAction(ItemSheetAction.ReminderClick)
+        assertEquals(false, sheet.state.value.reminder?.locked)
+
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(at + 1_000L))
+        assertEquals(at + 1_000L, fill.items.single().reminderAt)
+
+        sheet.onAction(ItemSheetAction.ReminderClick)
+        sheet.onAction(ItemSheetAction.ReminderRemove)
+        assertEquals(null, fill.items.single().reminderAt)
+        assertEquals(emptyList(), messages)
+    }
+
+    private fun freeLimits(maxReminders: Int) = UserLimits(
+        maxChecklists = 5,
+        maxFillsPerChecklist = 5,
+        currentChecklistCount = 1,
+        isPremium = false,
+        maxRecurringReminders = maxReminders,
+    )
 
     private inline fun <reified T : Any> fake(crossinline answer: (String, Array<Any?>) -> Any?): T =
         Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args -> answer(method.name, args ?: emptyArray()) } as T

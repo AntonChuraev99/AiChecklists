@@ -87,7 +87,7 @@
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
-      { "@type": "Question", "name": "Is Gisti MCP free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Connecting Gisti to Claude is free and included with your Gisti account. The AI tools (create and fill) use your daily AI credits — 10/day on Free, 300/day on Premium — just like in the app; everything else is free." } },
+      { "@type": "Question", "name": "Is Gisti MCP free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Connecting Gisti to Claude is free and included with your Gisti account. The AI tools (create and fill) use your Gisti AI credits, just like in the app — Free includes 100 credits once (20 per AI action), Premium refills them daily up to 300; everything else is free." } },
       { "@type": "Question", "name": "Which Claude apps does it work with?", "acceptedAnswer": { "@type": "Answer", "text": "Any Claude client that supports custom connectors or remote MCP: Claude Desktop, claude.ai in the browser, and Claude Code. You connect once per app with the same server URL. (On Claude's Free plan you can add one custom connector.)" } },
       { "@type": "Question", "name": "Is my data safe? What can Claude access?", "acceptedAnswer": { "@type": "Answer", "text": "You connect with Google, and Claude can only reach your own checklists — never anyone else's. Nothing is shared until you connect, and you decide what to ask. Remove the connector anytime to cut off access." } },
       { "@type": "Question", "name": "Does it work while the Gisti app is closed?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Gisti MCP is a remote server, so Claude talks to your account directly — your phone or browser doesn't need to be open. Your changes appear on every device the next time you open Gisti." } },
@@ -198,6 +198,7 @@
           <a href="#tools" class="text-on-surface-variant hover:text-primary">Tools</a>
           <a href="#prompts" class="text-on-surface-variant hover:text-primary">Prompts</a>
           <a href="#faq" class="text-on-surface-variant hover:text-primary">FAQ</a>
+          <a href="/checklists/" class="text-on-surface-variant hover:text-primary">Checklists</a>
           <a href="https://gisti-ai.com/" class="btn btn-text h-10 px-4" aria-label="Back to the Gisti home page">Back to Gisti</a>
         </nav>
 
@@ -429,7 +430,7 @@
       <div class="wrap py-20 lg:py-28">
         <div class="max-w-[52ch] mb-12 reveal">
           <h2 class="t-headline-l mb-3">What Claude can do in your account</h2>
-          <p class="t-body-l text-on-surface-variant">Sixteen tools, grouped by what they touch. AI tools use your daily Gisti AI credits — everything else is free.</p>
+          <p class="t-body-l text-on-surface-variant">Sixteen tools, grouped by what they touch. AI tools use your Gisti AI credits — everything else is free.</p>
         </div>
 
         <div class="bg-surface-card rounded-xl border border-outline-variant overflow-x-auto reveal">
@@ -481,7 +482,7 @@
             </table>
         </div>
 
-        <p class="t-body-m text-on-surface-variant mt-4 reveal">AI credits: 10/day on Free, 300/day on Premium — the same pool the app uses.</p>
+        <p class="t-body-m text-on-surface-variant mt-4 reveal">AI credits: 100 once on Free (20 per AI action), 300/day on Premium — the same pool the app uses.</p>
       </div>
     </section>
 
@@ -556,7 +557,7 @@
               <span aria-hidden="true" class="material-symbols-outlined ai-text">bolt</span>
             </span>
             <h3 class="t-title-l mb-2">AI tools use your credits</h3>
-            <p class="t-body-m text-on-surface-variant">Create and fill draw from your daily Gisti AI credits, exactly like they do in the app.</p>
+            <p class="t-body-m text-on-surface-variant">Create and fill draw from your Gisti AI credits, exactly like they do in the app.</p>
           </article>
         </div>
       </div>
@@ -568,7 +569,7 @@
 
       <details class="faq reveal" open>
         <summary>Is Gisti MCP free? <span aria-hidden="true" class="material-symbols-outlined chev">expand_more</span></summary>
-        <p class="ans">Yes. Connecting Gisti to Claude is free and included with your Gisti account. The AI tools (create and fill) use your daily AI credits — 10/day on Free, 300/day on Premium — just like in the app; everything else is free.</p>
+        <p class="ans">Yes. Connecting Gisti to Claude is free and included with your Gisti account. The AI tools (create and fill) use your Gisti AI credits, just like in the app — Free includes 100 credits once (20 per AI action), Premium refills them daily up to 300; everything else is free.</p>
       </details>
       <details class="faq reveal">
         <summary>Which Claude apps does it work with? <span aria-hidden="true" class="material-symbols-outlined chev">expand_more</span></summary>
@@ -628,6 +629,7 @@
           <li><a href="#faq" class="hover:text-primary">FAQ</a></li>
           <li><a href="https://app.gisti-ai.com" class="hover:text-primary">Open the web app</a></li>
           <li><a href="https://gisti-ai.com/" class="hover:text-primary">Gisti home</a></li>
+          <li><a href="/checklists/" class="hover:text-primary">Checklist templates</a></li>
           <li><a href="https://play.google.com/store/apps/details?id=com.antonchuraev.aichecklists" class="hover:text-primary">Get it on Google Play</a></li>
         </ul>
       </nav>

@@ -28,6 +28,11 @@ kotlin {
         browser()
     }
 
+    // Kotlin/JS (IR) — consumed by :shared through :feature:aichat:data (ADR 2026-11-18, step 3.3a).
+    js {
+        browser()
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)

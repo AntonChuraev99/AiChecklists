@@ -33,7 +33,45 @@
     { "q": "How do I stop my gym bag from smelling?", "a": "Keep sweaty clothes in a separate dry bag or plastic bag, and empty and air out the whole bag after every session instead of leaving damp kit inside. Tossing in a small pouch of baking soda or a dryer sheet absorbs odor, and washing the bag itself every so often helps." },
     { "q": "Should I pack my gym bag the night before?", "a": "Yes — a packed bag by the door removes the biggest excuse to skip a workout. Restock it right after each session: swap in clean clothes, refill snacks, and put your headphones back so it's always ready. Keeping duplicates of small items like a padlock and deodorant in the bag means less to remember." }
   ],
-  "related": ["marathon-training-checklist", "morning-routine-checklist", "meal-prep-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Split the bag into what stays and what rotates",
+      "paragraphs": [
+        "Sort the list into two groups. Residents live in the bag: padlock, resistance band, hair ties, straps, flip-flops, travel toiletries and a spare pair of socks. Rotators leave after every visit: clothes, towels, the bottle and anything damp. You then only think about the second group, which takes about two minutes.",
+        "Keep a small pouch for residents so you can lift it out to check levels. Refill travel bottles once a week on a set day, such as Sunday. If you train at lunch or after work, hang the bag by the door or put it in the car the night before. A charger works better as a second cable that never leaves the bag."
+      ]
+    },
+    {
+      "heading": "Matching the kit to the session",
+      "paragraphs": [
+        "Not every visit needs the full list. For a lifting day, check shoes with a firm, flat sole, straps if you use them and a logbook or app. Soft running shoes can feel unstable under a heavy squat. For a swim or sauna add the right swimwear, a second towel and a sealed bag. For a quick class without a shower, clothes, bottle, towel and deodorant cover it.",
+        "Test the padlock against the locker before you rely on it. Some lockers have thick loops or built-in code locks, so a small luggage lock may not fit. Check your gym's rules on towels and footwear too. A few require a towel on every machine."
+      ]
+    },
+    {
+      "heading": "The order that stops you forgetting things",
+      "paragraphs": [
+        "Pack from the floor up, the way you will dress: socks and shoes, shorts, top, underwear, then the shower items. Say the list in that order and a gap becomes obvious. Keep your card and keys in one zip pocket that holds nothing else.",
+        "Think about what you need to leave the gym, not only to train. The usual forgotten items are fresh underwear, a towel and a bag for wet kit. If you go straight to work, pack the outfit in a separate sleeve and add any comb or product you rely on. A snack such as a banana or a shake is easy to carry, but keep perishable food out of a hot car."
+      ]
+    },
+    {
+      "heading": "Warning signs your system is failing",
+      "paragraphs": [
+        "A bad smell that returns after washing the clothes usually means damp items sat in the bag too long. Unpack the same day, wipe the inside, and leave it open to dry. Separate shoes in their own compartment or sack and let them air between sessions.",
+        "Other signs: you buy the same item twice, you skip sessions because something is in the wash, or you borrow a lock at reception. Fix the cause. Own two sets of training clothes, more if you go four times a week. A spare set in the car or office can rescue a day. Once a month, empty everything and remove old wrappers, leaking bottles and things you have not used."
+      ]
+    },
+    {
+      "heading": "A weekly reset that takes ten minutes",
+      "paragraphs": [
+        "Pick one fixed moment, such as the evening after your last session of the week. Empty the bag onto the floor. Wash towels and straps as their care labels allow, wipe the bottle parts and the bag lining, and let everything dry fully before it goes back. Bottle lids and straws hide grime, so take them apart.",
+        "Then check supplies for the coming week. Is there enough shampoo for every planned shower? Are the headphones charged and the band free of nicks or thin spots? A damaged band can snap, so replace it. Look at your calendar and pack the first session's clothes straight away. Put the bag back in its usual place, so tomorrow's decision is already made."
+      ]
+    }
+  ],
+  "related": ["marathon-training-checklist", "morning-routine-checklist", "meal-prep-checklist", "gym-workout-checklist", "running-prep-checklist", "travel/business-trip-checklist"],
   "hi": {
     "title": "जिम बैग चेकलिस्ट",
     "metaTitle": "जिम बैग चेकलिस्ट (क्या पैक करें) | Gisti",

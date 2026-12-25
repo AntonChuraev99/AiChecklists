@@ -31,7 +31,45 @@
     { "q": "What should a project kickoff cover?", "a": "A strong kickoff covers the goal and success criteria, the scope (including what's out of scope), the stakeholders and decision-maker, roles and responsibilities, the timeline and milestones, the main risks and dependencies, and how the team will communicate. It should end with agreed first tasks and owners." },
     { "q": "Who should be in a project kickoff meeting?", "a": "Invite the core team who'll do the work, the project sponsor or decision-maker, and any key stakeholders whose input shapes the outcome. Keep it to people who genuinely need to align — anyone who only needs the outcome can be sent the notes afterward instead of attending." }
   ],
-  "related": ["new-employee-onboarding-checklist", "meeting-prep-checklist", "daily-standup-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Test the capacity before the date",
+      "paragraphs": [
+        "A timeline is only as good as the hours behind it. List the people and the share of each week they can give. A developer at 50 percent gives about 20 hours a week, and less after meetings and support. Say the work is estimated at 320 hours and two people can each give 15 real hours a week. That is 30 hours a week and close to eleven weeks, before holidays. If the deadline is eight weeks away, reduce scope or add people now, in writing.",
+        "Estimate in ranges and add a buffer for unknowns. Ask the people doing the work, not only the sponsor."
+      ]
+    },
+    {
+      "heading": "Get the decision-maker to decide something",
+      "paragraphs": [
+        "A named decision-maker is real only if they answer. Before the meeting, take them the three open questions that most affect scope, budget, and date. Ask them to rank which of those three can move if something goes wrong. That single answer settles many later arguments.",
+        "Agree how fast decisions are needed, for example within two working days, and who steps in when they are away. Record each decision with the date, the reason, and the person who made it."
+      ]
+    },
+    {
+      "heading": "Run the meeting so people disagree early",
+      "paragraphs": [
+        "Send a one page brief a few days ahead with the goal, what is out of scope, the milestones, and the known risks. Spend the meeting on the points people dispute and not on reading slides. Try a pre-mortem: ask everyone to imagine the project failed in six months and to write down why. Collect the answers silently first, so the loudest voice does not set the list.",
+        "Turn the top few risks into actions with an owner and a trigger, such as \"if the supplier has not confirmed by the 10th, we switch\". End by asking one person to state the goal and next steps aloud."
+      ]
+    },
+    {
+      "heading": "Warning signs in the first two weeks",
+      "paragraphs": [
+        "Nobody can say what done means. The board is empty or only the lead updates it. Questions about scope are answered differently by different people. A dependency on another team has no contact name. Meetings are cancelled and no written update replaces them. Act on any of these before they become the normal way of working.",
+        "For small projects, keep the same questions and shrink the documents: half a page of scope, a short task list, and one named owner. For external clients, add how changes are requested and priced, and what each side must deliver and by when. Contract terms should be checked by someone qualified. Revisit the scope after the first milestone, while changes are still cheap."
+      ]
+    },
+    {
+      "heading": "Sequence the first five days after kickoff",
+      "paragraphs": [
+        "Send the notes and decisions the same day, while memory is fresh. By day two, every task in the first milestone should have an owner and a date. By day three, contact each outside dependency and get a name and a promised date. By the end of the week, hold a short check to confirm the board matches reality.",
+        "Use a simple status format so reports stay comparable: progress since last time, next steps, risks, and decisions needed. Mark status as on track, at risk, or off track, and agree what each means. For instance, at risk could mean the milestone may slip by a few days unless something changes. Clear definitions stop a project from staying green until it suddenly is not."
+      ]
+    }
+  ],
+  "related": ["new-employee-onboarding-checklist", "meeting-prep-checklist", "daily-standup-checklist", "work/weekly-work-review-checklist", "business/product-launch-checklist"],
   "hi": {
     "title": "प्रोजेक्ट किकऑफ़ चेकलिस्ट",
     "metaTitle": "प्रोजेक्ट किकऑफ़ चेकलिस्ट (कदम-दर-कदम) | Gisti",

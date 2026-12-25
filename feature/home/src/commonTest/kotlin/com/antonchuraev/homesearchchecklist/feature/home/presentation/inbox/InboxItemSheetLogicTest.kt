@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test

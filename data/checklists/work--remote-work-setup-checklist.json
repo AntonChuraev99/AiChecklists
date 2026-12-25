@@ -33,7 +33,45 @@
     { "q": "How do I set up an ergonomic home office?", "a": "Position your monitor so the top of the screen is at eye level and about an arm's length away, keep your elbows at roughly 90 degrees on the desk, and use a chair that supports your lower back with your feet flat on the floor. An external keyboard and mouse let you set the screen height independently of your hands." },
     { "q": "How do I stay productive working remotely?", "a": "Keep a dedicated workspace, set consistent working hours, and use a start and shutdown routine so work has a clear beginning and end. Communicate your status so teammates know when you're available, take real breaks away from the screen, and protect focus time by batching meetings and muting notifications when you need to concentrate." }
   ],
-  "related": ["meeting-prep-checklist", "daily-standup-checklist", "new-employee-onboarding-checklist", "fitness/morning-routine-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Set the desk by body measurements",
+      "paragraphs": [
+        "Sit back with your feet flat. Elbows should be near 90 degrees with wrists straight on the keyboard. Put the screen about an arm's length away with its top at or slightly below eye height. A laptop alone puts the screen too low, so raise it on a stand or books and add a separate keyboard. If your feet do not reach, use a footrest. If you wear progressive lenses, you may need the screen lower.",
+        "A common habit for eyes is to look about 6 metres away for 20 seconds every 20 minutes. Stand or walk at least once an hour. Persistent pain, numbness, or tingling is a reason to see a doctor or physiotherapist and not only to buy a new chair."
+      ]
+    },
+    {
+      "heading": "Check the connection where you sit",
+      "paragraphs": [
+        "Run a speed test at your desk, at the time of day you normally work. Compare upload speed with what your video app recommends, since weak upload is what makes your picture freeze. A cable usually beats wifi. If you cannot run one, move the router or add an access point closer to the desk.",
+        "Practise the backup once. Turn on your phone hotspot, join a test call, and check your data allowance. A router and laptop on a small battery backup help if power cuts are common."
+      ]
+    },
+    {
+      "heading": "Separate work data and home life",
+      "paragraphs": [
+        "Follow your employer's security rules first. Use a password manager and two factor sign in, keep the system updated, lock the screen when you step away, and do not share the work computer with family. Change the default router password and use strong wifi encryption. Be careful with printouts and calls about clients in shared rooms.",
+        "Ask who pays for equipment and internet, and whether you need permission to work from another country. Tax and employment rules can change with location, so confirm with your employer or a tax professional."
+      ]
+    },
+    {
+      "heading": "Signs the setup is not working",
+      "paragraphs": [
+        "You end the day with neck or wrist ache. Colleagues ask you to repeat yourself. You answer messages from bed. The workday has no clear end. Fix one at a time: move the light in front of you and not behind, use a headset instead of the laptop microphone, or write your hours in your status.",
+        "A shutdown routine can be five minutes: note tomorrow's first task, close the apps, turn off notifications, and put the laptop away. If you share the space, agree on a signal for \"on a call\" and tell others your busiest hours in the morning. Before buying more gear, spend one week writing down what actually interrupted you, and spend money on the top two causes."
+      ]
+    },
+    {
+      "heading": "Make calls work before they matter",
+      "paragraphs": [
+        "Do a test call with a friend or colleague and ask how you look and sound. Place the camera at eye height and sit facing a window or lamp. A soft surface such as a rug or curtain reduces echo. Close the door, silence your phone, and keep a charged headset within reach.",
+        "Have a written plan for failures: who to message if your internet drops, how to dial in by phone, and where your files are if the laptop will not start. Save the IT contact on your phone and not only in work email. Restart the computer and router now and then, install updates outside meeting hours, and keep a spare charger for the machine you depend on."
+      ]
+    }
+  ],
+  "related": ["meeting-prep-checklist", "daily-standup-checklist", "new-employee-onboarding-checklist", "fitness/morning-routine-checklist", "moving/new-home-setup-checklist", "health/doctor-visit-checklist"],
   "hi": {
     "title": "रिमोट वर्क सेटअप चेकलिस्ट",
     "metaTitle": "रिमोट वर्क सेटअप चेकलिस्ट (होम ऑफ़िस) | Gisti",

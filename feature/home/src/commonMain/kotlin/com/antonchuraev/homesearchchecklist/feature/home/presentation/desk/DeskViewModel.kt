@@ -18,6 +18,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.Starte
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
@@ -102,6 +103,7 @@ class DeskViewModel(
 ) : AppViewModel<DeskScreenState, DeskIntent, DeskSideEffect>() {
 
     private val checkWriter = ItemCheckWriter(checklistRepository, reminderScheduler, analytics, logger, clock)
+    private val reminderCoordinator = ReminderCoordinator(checklistRepository, reminderScheduler)
 
     /** Desk-local UI the ViewModel owns (edit mode, snackbar, ghost, list picker). */
     private data class Ui(
@@ -205,6 +207,7 @@ class DeskViewModel(
             if (target != null && item != null && item.id == itemId) ItemSheetRow(target.checklistId, target.fillId, item) else null
         },
         onMessage = { emit(DeskSideEffect.ShowSheetMessage(it)) },
+        reminderCoordinator = reminderCoordinator,
         onOpenAttachment = { path, mimeType -> emit(DeskSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_ITEM_REMINDER)) },
     )
@@ -1151,8 +1154,7 @@ class DeskViewModel(
      * pair rule), and its alarm is cancelled first so nothing rings for a task that no longer exists.
      */
     private suspend fun deleteLandedItem(item: DeskLandingItem) {
-        reminderScheduler.cancelItemReminder(item.checklistId, item.fillId, item.itemId)
-        reminderScheduler.cancelItemRepeat(item.checklistId, item.fillId, item.itemId)
+        reminderCoordinator.disarmItem(item.checklistId, item.fillId, item.itemId)
         val fill = checklistRepository.getFillById(item.fillId) ?: error("fill ${item.fillId} is gone")
         val target = fill.items.firstOrNull { it.id == item.itemId }
         checklistRepository.updateFill(fill.copy(items = fill.items.filterNot { it.id == item.itemId }))

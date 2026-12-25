@@ -30,7 +30,45 @@
     { "q": "How far in advance should I prep for a dinner party?", "a": "Shop for non-perishables and drinks a few days ahead and buy fresh ingredients the day before. Desserts, sauces, marinades, and most prep can be done the day before too — leaving only the cooking and plating for the night itself." },
     { "q": "How many dishes should I serve at a dinner party?", "a": "For most gatherings, one or two appetizers, a main with two sides, and a single dessert is plenty. It's better to cook a few dishes well than to stretch yourself thin — keep the menu manageable for your kitchen and the time you have." }
   ],
-  "related": ["baking-day-checklist", "kitchen-essentials-checklist", "groceries/party-grocery-list"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Design the menu around your hands and burners",
+      "paragraphs": [
+        "Count what happens in the last 30 minutes. If more than one dish needs attention then, change the menu. A safe shape for a solo host is a cold starter, a braise or roast that waits well, one side held warm, a salad dressed at the last second and a dessert already made.",
+        "Check capacity on paper. Write each dish with its oven temperature, shelf space and burner. Two dishes needing very different temperatures at the same hour is a clash. Cook anything new once before the party, or keep new to a low-risk side. Dishes such as risotto or souffles keep you at the stove while guests talk without you."
+      ]
+    },
+    {
+      "heading": "Quantities and a backward timeline",
+      "paragraphs": [
+        "Rough planning figures per adult, when several dishes are served: 150 to 200 g of raw boneless meat or fish, or a generous plant protein, 100 to 150 g of vegetables per side and about 75 g of dry pasta or rice if it is a main element. For drinks, a common estimate is two in the first hour and one per hour after, with water always on the table. Adjust for your guests.",
+        "Then count back from serving at 8:00. A roast that needs 90 minutes and 20 minutes of rest goes in at 6:10. Preheat at 5:45. Potatoes go in when the meat comes out if they need a hotter oven. Make sure dessert comes out of the fridge in time if it is better less cold. Put the times on paper where you can see them."
+      ]
+    },
+    {
+      "heading": "Allergies and food safety",
+      "paragraphs": [
+        "Ask about allergies and ask how strict they are. A dislike and a serious allergy need different care. Read labels on stock, sauces and pastes, which often hide wheat, nuts, sesame or fish. Use clean boards and utensils for the safe dish and serve it first. If you cannot keep it separate, choose a menu everyone can eat.",
+        "Check meat and poultry with a thermometer against the guidance from your local food safety authority. Cool make-ahead dishes quickly and refrigerate them, especially rice. Reheat until steaming hot all the way through. Do not leave perishable food on the table for hours."
+      ]
+    },
+    {
+      "heading": "Signs the plan is too big",
+      "paragraphs": [
+        "You are too ambitious if shopping needs three stores, the fridge cannot hold the prepared components or you cannot name what you will be doing at 7:30. Cut one dish. Guests rarely miss a second starter, and they notice a host who never sits down.",
+        "Do a fridge and crockery check the day before. Count plates, glasses and chairs, chill the drinks and empty the dishwasher before people arrive. If the main runs late, put out bread, olives or nuts and say so without a long apology. If something burns or splits, serve the backup and move on. Afterwards, note what ran out, what was left over and which timings slipped. That page makes the next dinner much easier to plan."
+      ]
+    },
+    {
+      "heading": "Shaping the menu to the guests and season",
+      "paragraphs": [
+        "Ask what kind of evening you want. A long seated meal suits small groups and courses. Eight or more people in a small space are easier to feed with one big dish, salads and bread that guests serve themselves. With children coming, include one plain option and serve earlier.",
+        "Let the season decide the heavy work. In summer, favour cold starters and food cooked outdoors or ahead, so the oven does not heat the room. In winter, a braise made the day before often improves overnight and only needs reheating. Check the price and availability of your main ingredient before you promise it."
+      ]
+    }
+  ],
+  "related": ["baking-day-checklist", "kitchen-essentials-checklist", "groceries/party-grocery-list", "wedding/party-planning-checklist", "cleaning/daily-cleaning-checklist"],
   "hi": {
     "title": "डिनर पार्टी मेन्यू चेकलिस्ट",
     "metaTitle": "डिनर पार्टी मेन्यू चेकलिस्ट (योजना और तैयारी) | Gisti",

@@ -35,7 +35,44 @@
     { "q": "What's the most commonly forgotten first-apartment item?", "a": "A plunger, a first-aid kit, extension leads, and a shower curtain top the forgotten list — plus checking that the smoke and carbon-monoxide detectors actually work. Buy the plunger before you need it." },
     { "q": "How much does it cost to furnish a first apartment?", "a": "Bare essentials can run a few hundred dollars if you shop second-hand and prioritize a bed, kitchen basics, and cleaning supplies first. Spread bigger purchases like a sofa or desk over the first few months rather than buying everything at once." }
   ],
-  "related": ["new-home-setup-checklist", "moving-house-checklist", "packing-to-move-checklist", "change-of-address-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Check what the flat already has",
+      "paragraphs": [
+        "Before you buy anything, walk through the flat or ask for the inventory. Note appliances, curtain rails, light fittings, shelving and the type of hob. An induction hob needs compatible pans, and a magnet that sticks firmly to the base is a quick test. Measure the doorway, stairwell and bedroom before ordering a bed or sofa. A frame that cannot turn on the landing is an expensive surprise.",
+        "Ask friends and family what they have spare. Pans, crockery and tools are easy to reuse. For a second-hand mattress or upholstered furniture, check seams and crevices for signs of bed bugs, or buy those new. Test used appliances before paying."
+      ]
+    },
+    {
+      "heading": "Buying in three rounds with a budget",
+      "paragraphs": [
+        "Split the list by urgency. Round one is for the first night: somewhere to sleep, a towel, toilet paper, soap, a light, chargers and working alarms. Round two is for the first week: cooking kit, cleaning supplies, bins and food basics. Round three waits a month: lamps, rugs, spare chairs and decor. By then you know which corner is dark and what you actually reach for.",
+        "Set a total before you shop and give each round a share. For example, with a budget of 600 in your currency, you might hold 300 for the bed and bedding, 180 for kitchen and cleaning, and keep 120 unspent for the things you discover later. Prices vary a lot between places, so treat the split as a shape and not a quote. Remember the deposit, first rent and connection fees come out of other money."
+      ]
+    },
+    {
+      "heading": "Safety and paperwork on day one",
+      "paragraphs": [
+        "Press the test button on each smoke and carbon monoxide alarm and ask your landlord who maintains them. Find the fuse box, water shut-off and gas shut-off. Check that windows and the front door lock properly. Do not overload a single extension lead with a kettle, heater or other high-power appliance. Plug those straight into the wall.",
+        "Walk every room with your phone before unpacking. Photograph marks, stains, chips and the meter readings, and record a slow video of the floors and walls. Send the list of existing damage to the landlord in writing so there is a dated record. Read what your insurance excludes and whether it covers theft, water damage and accidental damage to the landlord's property."
+      ]
+    },
+    {
+      "heading": "Regrets to avoid",
+      "paragraphs": [
+        "The usual mistake is buying sets. A large knife block and a twelve-piece pan set take up a small kitchen, while you use one good knife and two pans. Buy duplicates only when you notice you are washing the same item twice in one meal.",
+        "The other mistake is forgetting the dull things. A missing bin, bath mat or drying rack causes daily annoyance. After a week, keep a note on your phone each time you reach for something you do not own. Buy from that list after two or three mentions. If the flat shows damp, window condensation or weak water pressure, report it early and keep the message."
+      ]
+    },
+    {
+      "heading": "Making a small space work",
+      "paragraphs": [
+        "Choose items that do two jobs. A deep pan with a lid fries and boils. A mixing bowl can serve salad. A folding drying rack stores behind a door. Before drilling or sticking anything to walls, read the lease. Keep receipts and manuals in one folder for returns and warranty claims."
+      ]
+    }
+  ],
+  "related": ["new-home-setup-checklist", "moving-house-checklist", "packing-to-move-checklist", "change-of-address-checklist", "cleaning/house-chores-checklist", "groceries/pantry-staples-checklist"],
   "hi": {
     "title": "पहले अपार्टमेंट की ज़रूरी चीज़ों की चेकलिस्ट",
     "metaTitle": "पहले अपार्टमेंट की ज़रूरी चीज़ों की चेकलिस्ट (क्या खरीदें) | Gisti",

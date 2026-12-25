@@ -206,6 +206,8 @@ SECURITY_DELIVERY_SUMMARY.txt
 
 # Temp images in root (move to proper location)
 *.png
+# Icons the React web app serves (favicon, apple-touch-icon)
+!web/public/*.png
 !composeApp/**/*.png
 !iosApp/**/*.png
 !core/**/*.png

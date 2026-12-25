@@ -31,7 +31,38 @@
     { "q": "Can I negotiate a rental agreement?", "a": "Often, yes — especially the deposit, move-in date, minor repairs, or adding a pet clause. Landlords are usually more flexible in a slow market or with a reliable tenant. Ask politely and get any agreed change written into the lease itself, not just promised over text or in person." },
     { "q": "How do I protect my security deposit?", "a": "Document the place thoroughly with timestamped photos and video before you move in, and note existing damage in writing to the landlord. Keep it clean, report problems promptly, and read the deposit terms so you know what counts as a deduction. On move-out, do a final walk-through and get any deductions itemised. This is general guidance, not legal advice — local tenant laws vary." }
   ],
-  "related": ["apartment-viewing-checklist", "home-buying-checklist", "house-inspection-checklist"],
+  "updated": "2026-12-25",
+  "guide": [
+    {
+      "heading": "Read the lease in two passes",
+      "paragraphs": [
+        "On the first pass, mark every clause that costs money: rent, deposit, fees, late charges, cleaning, repairs, early exit, and renewal. On the second, mark every clause that needs you to act by a date, such as giving notice or reporting defects. Put those dates in your calendar on the day you sign, with a reminder a few weeks earlier.",
+        "Ask for the draft a few days before signing and do not sign at the viewing under pressure. Also confirm who you are paying. Check that the person letting the property is the owner or an authorised agent, see the home in person or by live video, and never send a deposit to secure a place you cannot verify. A price well below similar homes combined with urgency is a common sign of a scam."
+      ]
+    },
+    {
+      "heading": "Calculate what leaving early would cost",
+      "paragraphs": [
+        "Plans change, so price the exit before you move in. Say rent is 1,000, the notice period is two months, and the break fee is one month. Leaving early could cost 3,000 before you count any deposit deductions. If the lease has no break clause, you may be liable for rent until the end date or until a new tenant is found. Rules differ widely, and some places limit what a landlord can charge, so check local tenant law or a tenant advice service.",
+        "If your job or studies are uncertain, ask for a break clause, a shorter term, or permission to assign the lease. For automatic renewal, find the last day you can say you are leaving. Missing it by a single day may commit you to another full term in some agreements."
+      ]
+    },
+    {
+      "heading": "Make the move-in record hard to argue with",
+      "paragraphs": [
+        "Do the photo and video walk-through before your boxes arrive. Go room by room in the same direction each time. Film walls, floors, ceilings, inside the oven and fridge, window frames, and the meter readings. Test every tap, light, burner, and lock. Email the list of existing damage to the landlord that same day and keep the sent message, so there is a dated copy on both sides.",
+        "Report new faults in writing as soon as you find them, even small ones. A slow leak you never mentioned can be treated as your neglect later. At move-out, repeat the same route and the same camera angles. Ask whether there will be a joint inspection, and attend it. Find out whether your deposit must be held in a protected account or scheme where you live, and get proof of it."
+      ]
+    },
+    {
+      "heading": "Clauses worth questioning",
+      "paragraphs": [
+        "Watch for wording that lets the landlord enter at any time, keep the whole deposit for any breach, raise rent without notice, or make you pay for all repairs including the building's structure and heating. Such terms may be unenforceable in your area, but it is easier to remove them now than to argue later. Ask for the change in writing, cross out and initial it on every copy, or add a signed addendum.",
+        "Also look for what is missing. If the landlord promised to repaint, replace a mattress, or fix a window, add the task and a date. If the utilities are included, ask for the cap and how overuse is measured. If you will share the home, check whether you are each liable for the whole rent. With joint liability, a flatmate who stops paying becomes your bill."
+      ]
+    }
+  ],
+  "related": ["apartment-viewing-checklist", "home-buying-checklist", "house-inspection-checklist", "moving/change-of-address-checklist", "moving/first-apartment-essentials"],
   "hi": {
     "title": "रेंटल एग्रीमेंट चेकलिस्ट",
     "metaTitle": "रेंटल एग्रीमेंट चेकलिस्ट (साइन करने से पहले) | Gisti",

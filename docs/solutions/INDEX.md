@@ -2,11 +2,13 @@
 
 _Last updated: 2026-12-11_
 
-Быстрый поиск по 101 накопленным решениям. Для полного контента — открой файл по ссылке.
+Быстрый поиск по 102 накопленным решениям. Для полного контента — открой файл по ссылке.
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
 | 2026-12-24 | decision | redesign, GistiCloud, AppPageTabRow, next-task, my-day, empty-state, ask-pill, chat-page | [Design refresh: cloud, text tabs, next task, one-page chat](../decisions/2026-12-24-design-refresh-cloud-one-page-chat.md) |
+| 2026-12-25 | auth | google sign-in, signInWithRedirect, mobile web, linkGoogleAccount, restoreSession, isGoogleLinked | [Mobile web Google sign-in: the account link must survive the redirect](web-infrastructure/web-mobile-google-redirect-account-link-2026-12-25.md) |
+| 2026-12-24 | pattern | reminder limit, countRemindersUnderFreeLimit, canAddReminder, additional fill, FollowReminders | [Reminder limit: one count for every gate](reminder-limit-one-count-2026-12-24.md) |
 | 2026-12-11 | pattern | migration, upgrade, compileSdk, minorApiLevel, binaryenArguments, Robolectric, RevenueCat 4 | [Kotlin 2.5 / CMP 1.13 / AGP 9.5 dependency upgrade — traps](kotlin-25-cmp-113-deps-upgrade-2026-12-11.md) |
 | 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
 | 2026-12-11 | feature | audio, gemini-live, voice-call, firebase-ai-logic, app-check, api-key-restrictions | [Gemini Live voice call: what must exist outside the code](gemini-live-voice-call-ai-logic-prerequisites-2026-12-11.md) |
@@ -17,6 +19,7 @@ _Last updated: 2026-12-11_
 | 2026-11-21 | architecture | network, retry, notification, analyze, WorkManager, resolveDelivery, request_id, gemini-503 | [Analyze: анализ как задание уровня приложения, доставка одной стороной, повторы Gemini на сервере](analyze-background-job-and-reliability-2026-11-21.md) |
 | 2026-11-20 | bug-fix | itemsJson, encodeFillItem, alarmEnabled, reminderFullScreen, unknown keys, mcp, telegram bot | [Серверный писатель данных приложения обязан сохранять ключи, которых не знает](mcp-fill-encoder-drops-unknown-keys-2026-11-20.md) |
 | 2026-11-19 | decision | telegram, stars, XTR, premium, verify_premium, anti-steering, refund | [Премиум за Telegram Stars — второй канал оплаты, общий на все платформы](../decisions/2026-11-19-telegram-stars-second-billing-channel.md) |
+| 2026-11-18 | pattern | storage, kotlin-js, JsExport, vite, room3, opfs-sahpool, d.mts, web | [Kotlin/JS library from KMP consumed by Vite, reading the wasm app's OPFS database](kotlin-js-library-vite-shared-opfs-2026-11-18.md) |
 | 2026-11-17 | decision | generate_checklist, item-count, prompts_private, onboarding, analyze, prompt | [Размер AI-чек-листа: из идеи 8–12 пунктов, из источника — все](../decisions/2026-11-17-ai-checklist-size-from-idea.md) |
 | 2026-11-16 | pattern | theme, edge-to-edge, navigationBars, AppScaffold, bottomBarInsetColor, titleRevealedOnScroll, derivedStateOf | [AppScaffold: полоса навбара под bottomBar не красится; название в toolbar при скролле](appscaffold-bottombar-inset-strip-and-title-reveal-2026-11-16.md) |
 | 2026-11-16 | pattern | layout-debug, LayoutDebugBridge, LocalInspectionTables, SubcomposeLayout, ui-tooling, debug-source-set, ServerSocket | [Агент layout-debug в debug-сборке Android: мост в androidMain, сервер в src/debug, только loopback](layout-debug-agent-android-2026-11-16.md) |

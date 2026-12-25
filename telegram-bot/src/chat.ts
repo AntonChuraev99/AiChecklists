@@ -138,6 +138,7 @@ import {
   type PaymentOutcome,
 } from "./payments";
 import { backoffMs, errText, isRetryable, MAX_ATTEMPTS, UpdateQueue, type KvStore } from "./queue";
+import { linkThenPremium, parseStartArg } from "./start";
 import {
   answerCallback,
   base64FromBytes,
@@ -176,8 +177,6 @@ const CHAT_KEY = "chat";
 /** Drafts older than this are forgotten (their buttons then answer "expired"). */
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_STORED_DRAFTS = 10;
-/** Shape of the one-time link token (contract: 32 random bytes, base64url, 43 chars). */
-const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
 type Drafts = Record<string, Draft>;
 type Answer = (text?: string) => Promise<void>;
@@ -508,7 +507,7 @@ export class TelegramChat extends DurableObject<Env> {
     const s = t(lang);
     switch (resolveCommand(command)) {
       case "start":
-        return this.cmdStart(arg, who, lang, attempt);
+        return this.cmdStart(arg, who, lang, attempt, updateId);
       case "lists":
         return this.showLists(who, lang, 0, undefined);
       case "chat":
@@ -627,25 +626,59 @@ export class TelegramChat extends DurableObject<Env> {
     await this.track(sub.user.id, null, { type: "tg_subscription_updated", state: sub.state });
   }
 
-  private async cmdStart(arg: string, who: TelegramIdentity, lang: Lang, attempt: number): Promise<void> {
+  /** `/start` and its deep links (start.ts lists them). */
+  private async cmdStart(
+    arg: string,
+    who: TelegramIdentity,
+    lang: Lang,
+    attempt: number,
+    updateId: number,
+  ): Promise<void> {
     const s = t(lang);
-    if (!arg) {
-      if (await getLink(this.env, who.telegramUserId)) {
-        await sendMessage(this.env, who.chatId, `${s.welcome}\n\n${s.help}`);
+    const start = parseStartArg(arg);
+    switch (start.kind) {
+      case "welcome":
+        if (await getLink(this.env, who.telegramUserId)) {
+          await sendMessage(this.env, who.chatId, `${s.welcome}\n\n${s.help}`);
+          return;
+        }
+        await sendMessage(this.env, who.chatId, s.welcome);
+        await this.sendLoginPrompt(who, lang, false);
         return;
-      }
-      await sendMessage(this.env, who.chatId, s.welcome);
-      await this.sendLoginPrompt(who, lang, false);
-      return;
+      case "invalid":
+        await sendMessage(this.env, who.chatId, s.tokenExpired);
+        return;
+      case "premium":
+        return this.cmdPremium(who, lang);
+      case "link":
+        return this.linkByToken(start.token, who, lang, attempt);
+      case "premium_link":
+        return linkThenPremium(
+          {
+            store: this.store,
+            consume: (token) => callInternal(this.env, "consume_app_token", { token, ...identityBody(who) }),
+            getLink: () => getLink(this.env, who.telegramUserId),
+            send: async (text) => {
+              await sendMessage(this.env, who.chatId, text);
+            },
+            showPremium: () => this.cmdPremium(who, lang),
+            offerChannel: (googleUid) => this.offerReminderChannel(googleUid, who, lang),
+            trackLinked: (creditUserId) => this.track(who.telegramUserId, creditUserId, { type: "tg_link_completed" }),
+          },
+          s,
+          start.token,
+          updateId,
+          attempt,
+        );
     }
-    if (!TOKEN_RE.test(arg)) {
-      await sendMessage(this.env, who.chatId, s.tokenExpired);
-      return;
-    }
+  }
+
+  private async linkByToken(token: string, who: TelegramIdentity, lang: Lang, attempt: number): Promise<void> {
+    const s = t(lang);
     let creditUserId: string | null = null;
     let googleUid: string | null = null;
     try {
-      const r = await callInternal(this.env, "consume_app_token", { token: arg, ...identityBody(who) });
+      const r = await callInternal(this.env, "consume_app_token", { token, ...identityBody(who) });
       creditUserId = typeof r["credit_user_id"] === "string" ? (r["credit_user_id"] as string) : null;
       googleUid = typeof r["google_uid"] === "string" ? (r["google_uid"] as string) : null;
     } catch (e) {
