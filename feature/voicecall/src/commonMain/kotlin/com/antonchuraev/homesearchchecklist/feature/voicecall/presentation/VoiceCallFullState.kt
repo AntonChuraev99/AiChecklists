@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.voicecall.presentation
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_choice_undo
 import aichecklists.core.designsystem.generated.resources.voice_call_action_close
 import aichecklists.core.designsystem.generated.resources.voice_call_action_open_chat
 import aichecklists.core.designsystem.generated.resources.voice_call_action_retry
@@ -28,17 +29,20 @@ import aichecklists.core.designsystem.generated.resources.voice_call_perm_open_s
 import aichecklists.core.designsystem.generated.resources.voice_call_perm_title
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_call_again
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_call_back
+import aichecklists.core.designsystem.generated.resources.voice_call_summary_changes
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_done
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_dropped_title
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_free_left
-import aichecklists.core.designsystem.generated.resources.voice_call_summary_meta
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_nothing
 import aichecklists.core.designsystem.generated.resources.voice_call_summary_title
+import aichecklists.core.designsystem.generated.resources.voice_call_undo_retry
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,12 +56,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.PhoneDisabled
 import androidx.compose.material.icons.outlined.VoiceOverOff
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,15 +69,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonTonal
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AppGradientButton
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.CallCardTheme
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceActionRow
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceCallDefaults
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -185,20 +201,20 @@ internal fun PermissionContent(state: VoiceCallUiState.Permission, onAction: (Vo
             AppButton(
                 text = stringResource(Res.string.voice_call_perm_open_settings),
                 onClick = { onAction(VoiceCallAction.OpenAppSettingsClicked) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.testTag("voicecall_open_settings").fillMaxWidth(),
             )
         } else {
             AppButton(
                 text = stringResource(Res.string.voice_call_perm_allow),
                 onClick = { onAction(VoiceCallAction.AllowMicClicked) },
                 loading = state.requesting,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.testTag("voicecall_allow_mic").fillMaxWidth(),
             )
         }
         AppButtonText(
             text = stringResource(Res.string.voice_call_not_now),
             onClick = { onAction(VoiceCallAction.NotNowClicked) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.testTag("voicecall_not_now").fillMaxWidth(),
         )
     }
 }
@@ -264,19 +280,19 @@ internal fun FailureContent(kind: VoiceCallFailureUi, onAction: (VoiceCallAction
         AppButton(
             text = stringResource(spec.primary.first),
             onClick = { onAction(spec.primary.second) },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.testTag("voicecall_failure_primary").fillMaxWidth(),
         )
         if (spec.secondaryOutlined) {
             AppButtonSecondary(
                 text = stringResource(spec.secondary.first),
                 onClick = { onAction(spec.secondary.second) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.testTag("voicecall_failure_secondary").fillMaxWidth(),
             )
         } else {
             AppButtonText(
                 text = stringResource(spec.secondary.first),
                 onClick = { onAction(spec.secondary.second) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.testTag("voicecall_failure_secondary").fillMaxWidth(),
             )
         }
     }
@@ -293,25 +309,25 @@ internal fun SummaryContent(state: VoiceCallUiState.Summary, compactCards: Boole
                     text = stringResource(Res.string.voice_call_summary_call_back),
                     onClick = { onAction(VoiceCallAction.CallAgainClicked) },
                     icon = Icons.Filled.Call,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_call_again").fillMaxWidth(),
                 )
                 AppButtonSecondary(
                     text = stringResource(Res.string.voice_call_summary_done),
                     onClick = { onAction(VoiceCallAction.CloseClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_close").fillMaxWidth(),
                 )
             } else {
                 AppButton(
                     text = stringResource(Res.string.voice_call_summary_done),
                     onClick = { onAction(VoiceCallAction.CloseClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_close").fillMaxWidth(),
                 )
                 if (state.callAgainAvailable) {
                     AppButtonSecondary(
                         text = stringResource(Res.string.voice_call_summary_call_again),
                         onClick = { onAction(VoiceCallAction.CallAgainClicked) },
                         icon = Icons.Filled.Call,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.testTag("voicecall_call_again").fillMaxWidth(),
                     )
                 }
             }
@@ -326,24 +342,20 @@ internal fun SummaryContent(state: VoiceCallUiState.Summary, compactCards: Boole
             }
         },
     ) {
-        FullTitle(
-            text = stringResource(
+        ResultCard(
+            title = stringResource(
                 if (dropped) Res.string.voice_call_summary_dropped_title else Res.string.voice_call_summary_title,
             ),
-            large = true,
-            align = TextAlign.Start,
+            durationSec = state.durationSec,
+            mood = when {
+                dropped -> GistiCloudMood.Think
+                state.actions.isEmpty() -> GistiCloudMood.Idle
+                else -> GistiCloudMood.Happy
+            },
+            actions = state.actions,
+            compactCards = compactCards,
+            onAction = onAction,
         )
-        FullBody(
-            text = pluralStringResource(
-                Res.plurals.voice_call_summary_meta,
-                state.actions.size,
-                formatCallClock(state.durationSec),
-                state.actions.size,
-            ),
-            align = TextAlign.Start,
-        )
-        Spacer(Modifier.height(AppDimens.SpacingSm))
-        ActionList(state.actions, compactCards, onAction)
     }
 }
 
@@ -357,28 +369,33 @@ internal fun LimitContent(state: VoiceCallUiState.LimitReached, compactCards: Bo
                 AppGradientButton(
                     text = stringResource(Res.string.voice_call_limit_try_premium),
                     onClick = { onAction(VoiceCallAction.TryPremiumClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_try_premium").fillMaxWidth(),
                 )
                 AppButtonText(
                     text = stringResource(Res.string.voice_call_action_close),
                     onClick = { onAction(VoiceCallAction.CloseClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_close").fillMaxWidth(),
                 )
             } else {
                 AppButton(
                     text = stringResource(Res.string.voice_call_summary_done),
                     onClick = { onAction(VoiceCallAction.CloseClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_close").fillMaxWidth(),
                 )
                 AppButtonText(
                     text = stringResource(Res.string.voice_call_action_open_chat),
                     onClick = { onAction(VoiceCallAction.OpenChatClicked) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("voicecall_open_chat").fillMaxWidth(),
                 )
             }
         },
     ) {
-        IconDisc(Icons.Outlined.HourglassBottom)
+        GistiCloud(
+            width = VoiceCallDefaults.LimitMascot,
+            mood = GistiCloudMood.Sleep,
+            // The picture overhangs its box by about 8 % on top, and the scroll container clips.
+            modifier = Modifier.padding(top = AppDimens.SpacingMd, bottom = AppDimens.SpacingLg),
+        )
         FullTitle(
             text = stringResource(if (free) Res.string.voice_call_limit_free_title else Res.string.voice_call_limit_daily_title),
             large = true,
@@ -392,16 +409,132 @@ internal fun LimitContent(state: VoiceCallUiState.LimitReached, compactCards: Bo
         body?.let { FullBody(it, TextAlign.Start) }
         if (state.actions.isNotEmpty()) {
             Spacer(Modifier.height(AppDimens.SpacingSm))
-            ActionList(state.actions, compactCards, onAction)
+            CallCardTheme { CreamCard { ActionList(state.actions, compactCards, onAction) } }
+        }
+    }
+}
+
+/** Board Answer: «Call ended, 0:42», what changed (with its undo), and the way on in the chat. */
+@Composable
+private fun ResultCard(
+    title: String,
+    durationSec: Int,
+    mood: GistiCloudMood,
+    actions: List<VoiceActionUi>,
+    compactCards: Boolean,
+    onAction: (VoiceCallAction) -> Unit,
+) = CallCardTheme {
+    CreamCard {
+        val spoken = spokenDuration(durationSec)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.SpacingSm),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GistiCloud(width = VoiceCallDefaults.SummaryMascot, mood = mood)
+            Text(
+                text = "$title, ${formatCallClock(durationSec)}",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).semantics {
+                    heading()
+                    contentDescription = "$title, $spoken"
+                },
+            )
+        }
+        ActionList(actions, compactCards, onAction)
+        AppButtonTonal(
+            text = stringResource(Res.string.voice_call_action_open_chat),
+            onClick = { onAction(VoiceCallAction.OpenChatClicked) },
+            modifier = Modifier.testTag("voicecall_open_chat").padding(top = AppDimens.SpacingMd),
+        )
+    }
+}
+
+@Composable
+private fun CreamCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppSurface.card(), AppShapeTokens.Group)
+            .padding(AppDimens.SpacingLg),
+        content = content,
+    )
+}
+
+/** What the call changed, one row each, and where it came from. */
+@Composable
+private fun ActionList(actions: List<VoiceActionUi>, compactCards: Boolean, onAction: (VoiceCallAction) -> Unit) {
+    if (actions.isEmpty()) {
+        FullBody(stringResource(Res.string.voice_call_summary_nothing), TextAlign.Start)
+        return
+    }
+    actions.forEach { action -> ResultRow(action, compactCards, onAction) }
+    // What was taken back is not a change any more.
+    val changes = actions.count { it.undo != VoiceUndoUi.Done }
+    if (changes == 0) return
+    Spacer(Modifier.height(AppDimens.SpacingXs))
+    FullBody(
+        text = pluralStringResource(Res.plurals.voice_call_summary_changes, changes, changes),
+        align = TextAlign.Start,
+    )
+}
+
+/**
+ * One result with its "Undo". The button sits beside the row, or under it when the card is too narrow
+ * for both (small window, large font).
+ */
+@Composable
+private fun ResultRow(action: VoiceActionUi, compact: Boolean, onAction: (VoiceCallAction) -> Unit) {
+    val row: @Composable (Modifier) -> Unit = { modifier ->
+        VoiceActionRow(
+            title = action.title,
+            mark = actionMark(action),
+            a11yLabel = actionA11yLabel(action, actionKindLabel(action)),
+            compact = compact,
+            onClick = action.checklistId?.let { { onAction(VoiceCallAction.ActionCardClicked(action.id)) } },
+            // TalkBack reads the outcome of the undo without the focus moving.
+            modifier = modifier.semantics { if (action.undo != null) liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    val undo = action.undo
+    if (undo == null || undo == VoiceUndoUi.Done || undo == VoiceUndoUi.Gone) {
+        row(Modifier)
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= UndoInlineMinWidth * LocalDensity.current.fontScale) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                row(Modifier.weight(1f))
+                UndoControl(action, onAction, Modifier.padding(start = AppDimens.SpacingXs))
+            }
+        } else {
+            Column {
+                row(Modifier)
+                UndoControl(action, onAction, Modifier.align(Alignment.End))
+            }
         }
     }
 }
 
 @Composable
-private fun ActionList(actions: List<VoiceActionUi>, compactCards: Boolean, onAction: (VoiceCallAction) -> Unit) {
-    if (actions.isEmpty()) {
-        FullBody(stringResource(Res.string.voice_call_summary_nothing), TextAlign.Start)
-    } else {
-        actions.forEach { ActionCard(action = it, compact = compactCards, onAction = onAction) }
+private fun UndoControl(action: VoiceActionUi, onAction: (VoiceCallAction) -> Unit, modifier: Modifier) {
+    if (action.undo == VoiceUndoUi.InProgress) {
+        Box(modifier.size(AppDimens.MinTouchTarget).testTag("voicecall_undo_progress"), Alignment.Center) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+        return
     }
+    val label = stringResource(
+        if (action.undo == VoiceUndoUi.Failed) Res.string.voice_call_undo_retry else Res.string.chat_choice_undo,
+    )
+    val spoken = "$label: ${action.title}"
+    AppButtonText(
+        text = label,
+        onClick = { onAction(VoiceCallAction.UndoClicked(action.id)) },
+        modifier = modifier.testTag("voicecall_undo").semantics { contentDescription = spoken },
+    )
 }
+
+/** Card width, at font scale 1, from which the title, the mark and "Undo" share one line. */
+private val UndoInlineMinWidth = 260.dp

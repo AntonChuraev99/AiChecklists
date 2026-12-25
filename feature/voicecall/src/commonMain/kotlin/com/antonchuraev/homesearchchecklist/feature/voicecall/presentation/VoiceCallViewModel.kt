@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.voicecall.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.voice.api.BargeInMethod
@@ -20,6 +21,12 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEngine
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCallEntry
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCapabilities
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceQuota
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceUndo
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.UndoHandle
+import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallSpeedStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -29,8 +36,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
 
 /**
  * The voice call overlay: owns the permission step, one [VoiceCallEngine] per call, the mapping of the
@@ -49,6 +60,7 @@ import kotlinx.coroutines.launch
  *   transport); resolved from Koin in the DI module.
  * @param languageTag the app language (`en`, `ru`, `hi`), read when a call starts.
  * @param formatLocalTime epoch ms → local wall-clock time, for the premium reset line.
+ * @param toolDispatcher the chat's dispatcher: the undo of a call action is the chat's undo.
  */
 class VoiceCallViewModel(
     private val newEngineFactory: () -> VoiceCallEngine.Factory,
@@ -57,6 +69,9 @@ class VoiceCallViewModel(
     private val logger: AppLogger,
     private val languageTag: () -> String,
     private val formatLocalTime: (Long) -> String,
+    private val toolDispatcher: ToolCallDispatcher,
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val speed: VoiceCallSpeedStore? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<VoiceCallUiState>(VoiceCallUiState.Closed)
@@ -72,6 +87,22 @@ class VoiceCallViewModel(
     private var call: RunningCall? = null
     private var surface: String = DEFAULT_SURFACE
     private var captionsOn = true
+
+    /** One undo writes at a time: two read-modify-writes of the same list would lose one of them. */
+    private val undoMutex = Mutex()
+
+    /** The kept speech speed; `null` until it is read. */
+    private var slower: Boolean? = null
+
+    init {
+        speed?.let { store ->
+            viewModelScope.launch {
+                store.slower
+                    .catch { logger.error(TAG, "reading the speed failed: ${it.message}", it) }
+                    .collect(::onStoredSpeed)
+            }
+        }
+    }
 
     fun onAction(action: VoiceCallAction) {
         when (action) {
@@ -91,14 +122,7 @@ class VoiceCallViewModel(
                 captionsOn = !captionsOn
                 call?.let { render(it) }
             }
-            is VoiceCallAction.RateSelected -> dispatch(
-                CallCommand.SetRate(
-                    when (action.rate) {
-                        VoiceSpeechRateUi.Normal -> SpeechRate.Normal
-                        VoiceSpeechRateUi.Slower -> SpeechRate.Slower
-                    },
-                ),
-            )
+            is VoiceCallAction.RateSelected -> selectRate(action.rate == VoiceSpeechRateUi.Slower)
             VoiceCallAction.CancelTurnClicked -> dispatch(CallCommand.CancelThinking)
             VoiceCallAction.ResumeClicked -> dispatch(CallCommand.Resume)
             VoiceCallAction.EndClicked -> hangUp()
@@ -106,6 +130,7 @@ class VoiceCallViewModel(
 
             VoiceCallAction.BannerPremiumClicked -> leaveCallFor(VoiceCallEffect.OpenPaywall(VoiceCallPaywallSource.WARNING))
             is VoiceCallAction.ActionCardClicked -> openAction(action.actionId)
+            is VoiceCallAction.UndoClicked -> undo(action.actionId)
 
             VoiceCallAction.RetryClicked, VoiceCallAction.CallAgainClicked -> start(surface, restart = true)
             VoiceCallAction.OpenChatClicked -> leaveCallFor(VoiceCallEffect.OpenChatSheet)
@@ -114,6 +139,34 @@ class VoiceCallViewModel(
             VoiceCallAction.CloseClicked -> close()
         }
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // Speech speed
+    // ---------------------------------------------------------------------------------------------
+
+    private fun selectRate(chosenSlower: Boolean) {
+        slower = chosenSlower
+        dispatch(CallCommand.SetRate(rateOf(chosenSlower)))
+        val store = speed ?: return
+        viewModelScope.launch {
+            try {
+                store.save(chosenSlower)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "saving the speed failed: ${e.message}", e)
+            }
+        }
+    }
+
+    /** A call may start before the first read: it gets the kept speed as soon as that arrives. */
+    private fun onStoredSpeed(value: Boolean) {
+        val first = slower == null
+        slower = value
+        if (first && value) dispatch(CallCommand.SetRate(SpeechRate.Slower))
+    }
+
+    private fun rateOf(slower: Boolean): SpeechRate = if (slower) SpeechRate.Slower else SpeechRate.Normal
 
     // ---------------------------------------------------------------------------------------------
     // Start and permission
@@ -184,7 +237,7 @@ class VoiceCallViewModel(
             bargeInSpeakerEnabled = true,
             // chat_agent does not stream sentences (the session says so too).
             streamEnabled = false,
-            rate = SpeechRate.Normal,
+            rate = rateOf(slower == true),
             // The server ends the call at its per-call maximum and when the minutes run out.
             softLimitSec = null,
             backgroundEndSec = BACKGROUND_END_SEC,
@@ -259,6 +312,58 @@ class VoiceCallViewModel(
         leaveCallFor(VoiceCallEffect.OpenChecklist(checklistId, callDurationSec = if (inCall) state.elapsedSec else null))
     }
 
+    private fun undo(actionId: String) {
+        val running = call ?: return
+        val index = actionId.removePrefix(ACTION_ID_PREFIX).toIntOrNull()
+        val handle = index?.let { running.engine.state.value.actions.getOrNull(it) }?.undo
+        if (index == null || handle == null) {
+            logger.warning(TAG, "action $actionId has nothing to undo")
+            return
+        }
+        val status = running.undo[index]
+        // No button in these states: a second tap that raced the first one.
+        if (status != null && status != VoiceUndoUi.Failed) return
+        running.undo[index] = VoiceUndoUi.InProgress
+        render(running)
+        // viewModelScope, not the call's scope: a new call must not cancel a write half-way.
+        viewModelScope.launch {
+            running.undo[index] = undoMutex.withLock { runUndo(handle) }
+            render(running)
+        }
+    }
+
+    private suspend fun runUndo(handle: VoiceUndo): VoiceUndoUi {
+        val chatHandle = handle.toChatHandle()
+        val outcome = try {
+            toolDispatcher.undo(chatHandle)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "undo failed: ${e.message}", e)
+            return VoiceUndoUi.Failed
+        }
+        return when {
+            outcome is DispatchOutcome.Success -> {
+                analytics.event(
+                    AnalyticsEvents.VoiceCall.ACTION_UNDONE,
+                    mapOf(AnalyticsParams.ACTION_TYPE to (chatHandle::class.simpleName ?: "unknown")),
+                )
+                VoiceUndoUi.Done
+            }
+            outcome is DispatchOutcome.NotFound && outcome.messageKey == UNDO_ITEM_GONE -> VoiceUndoUi.Gone
+            else -> {
+                logger.warning(TAG, "undo not applied: $outcome")
+                VoiceUndoUi.Failed
+            }
+        }
+    }
+
+    private fun VoiceUndo.toChatHandle(): UndoHandle = when (this) {
+        is VoiceUndo.AddedItem ->
+            UndoHandle.AddedItem(checklistId, checklistName, fillId, fillItemId, templateItemId, itemText)
+        is VoiceUndo.CompletedItem -> UndoHandle.CompletedItem(checklistId, fillId, fillItemId, itemText)
+    }
+
     private fun endRunningCall() {
         val running = call ?: return
         if (running.engine.state.value.stop == null) running.engine.dispatch(CallCommand.HangUp)
@@ -287,6 +392,8 @@ class VoiceCallViewModel(
                 captionsOn = captionsOn,
                 manualEndOfTurn = running.manualEndOfTurn,
                 quotaAtElapsedSec = running.quotaAtElapsedSec,
+                undo = running.undo.toMap(),
+                nowEpochMs = nowMillis(),
             ),
             formatLocalTime = formatLocalTime,
         )
@@ -368,6 +475,9 @@ class VoiceCallViewModel(
         var quotaAtElapsedSec = 0
         var failureReported = false
 
+        /** Undo states by action index; the engine only appends actions, so the index is stable. */
+        val undo = mutableMapOf<Int, VoiceUndoUi>()
+
         /** The overlay was closed: later engine updates (the settled session end) are not drawn. */
         var closed = false
     }
@@ -378,6 +488,7 @@ class VoiceCallViewModel(
         private const val DEFAULT_LANGUAGE = "en"
         private val DEFAULT_LOCALE = SpeechLocale("en-US")
         private const val ACTION_ID_PREFIX = "a"
+        private const val UNDO_ITEM_GONE = "chat_undo_item_gone"
 
         /** Back from the background later than this ends the call (the overlay shows the summary). */
         const val BACKGROUND_END_SEC = 120

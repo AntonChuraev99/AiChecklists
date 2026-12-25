@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AgentR
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.feature.voicecall.data.VoiceSessionGatewayImpl
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.VoiceCallViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.core.module.dsl.viewModel
@@ -21,7 +22,8 @@ import kotlin.time.Instant
  * Resolved elsewhere: `VoiceCallEngine.Factory` and `VoiceCapabilities` (`:core:voice:impl`
  * `voiceModule`, Android only — on web and iOS the entry is hidden and nothing resolves the factory),
  * `VoiceTurnGateway` (`:feature:aichat:impl`, a `factory`: one conversation per call),
- * [VoiceCallLanguage] (composeApp: the app language).
+ * [VoiceCallLanguage] (composeApp: the app language), [VoiceCallSpeedStore] (composeApp, optional:
+ * without it every call starts at the normal speed).
  */
 val voiceCallFeatureModule = module {
     // One per call too: the transport is stateless, but it is cheap and keeps calls apart.
@@ -49,6 +51,8 @@ val voiceCallFeatureModule = module {
             logger = get(),
             languageTag = { language.tag() },
             formatLocalTime = ::formatLocalClock,
+            toolDispatcher = get(),
+            speed = getOrNull<VoiceCallSpeedStore>(),
         )
     }
 }
@@ -57,6 +61,9 @@ val voiceCallFeatureModule = module {
 fun interface VoiceCallLanguage {
     fun tag(): String
 }
+
+/** Where the speech speed is kept between calls; bound by the app. */
+class VoiceCallSpeedStore(val slower: Flow<Boolean>, val save: suspend (Boolean) -> Unit)
 
 /** `HH:mm` of [epochMs] in the device time zone (ASCII digits, as the timer). */
 internal fun formatLocalClock(epochMs: Long): String {

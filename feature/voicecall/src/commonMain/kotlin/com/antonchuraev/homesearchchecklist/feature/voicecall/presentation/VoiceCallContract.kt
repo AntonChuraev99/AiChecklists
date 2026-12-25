@@ -135,18 +135,28 @@ enum class VoicePlanUi { Free, Premium }
  *   start/heartbeat, minus the local tick since it), capped by the per-call maximum; `null` until
  *   the session started.
  * @property live the "on air" dot and the tick: Listening / Thinking / Speaking only.
+ * @property free the minutes are the free plan's ("0:42 of 5:00 free").
  */
 @Immutable
 data class CallTimerUi(
     val elapsedSec: Int = 0,
     val remainingSec: Int? = null,
     val live: Boolean = false,
+    val free: Boolean = false,
 ) {
+    /**
+     * The whole length this call can have: what passed plus what is left, to the nearest 5 s. The server
+     * corrects the rest by a second or two on every heartbeat, and the total must not twitch with it.
+     */
+    val totalSec: Int?
+        get() = remainingSec?.let { (elapsedSec + it + TOTAL_STEP_SEC / 2) / TOTAL_STEP_SEC * TOTAL_STEP_SEC }
+
     /** Warn look (≤ 60 s left). */
     val warning: Boolean get() = remainingSec != null && remainingSec <= WARNING_THRESHOLD_SEC
 
     companion object {
         const val WARNING_THRESHOLD_SEC = 60
+        private const val TOTAL_STEP_SEC = 5
     }
 }
 
@@ -165,7 +175,8 @@ sealed interface VoiceCallBannerUi {
  * @property userText the user's utterance: partial while [userFinal] is false (the bubble shows its
  *   tail), the final text while the agent thinks; `null` = no bubble.
  * @property reply the agent's reply for the captions; drawn only when captions are on.
- * @property lastAction the newest action card (older ones only in the summary).
+ * @property lastAction the newest action card.
+ * @property previousAction the one before it, drawn only when the stage has room; the rest wait for the summary.
  */
 @Immutable
 data class VoiceTranscriptUi(
@@ -173,6 +184,7 @@ data class VoiceTranscriptUi(
     val userFinal: Boolean = false,
     val reply: VoiceReplyUi? = null,
     val lastAction: VoiceActionUi? = null,
+    val previousAction: VoiceActionUi? = null,
 )
 
 /** @property spokenChars how much of [text] TTS has already spoken (spoken part in `onSurface`). */
@@ -189,6 +201,8 @@ data class VoiceReplyUi(val text: String, val spokenChars: Int) {
  * @property title the object's name as the user sees it ("Trip to Kazan").
  * @property itemsCount [VoiceActionKind.ItemsAdded] only: how many items were added.
  * @property checklistId the checklist to open on tap; `null` = the card is not clickable.
+ * @property reminder when the reminder this action set will ring; `null` = no time to show.
+ * @property undo the state of the undo of this action; `null` = it cannot be undone.
  */
 @Immutable
 data class VoiceActionUi(
@@ -197,7 +211,36 @@ data class VoiceActionUi(
     val title: String,
     val itemsCount: Int? = null,
     val checklistId: String? = null,
+    val reminder: VoiceReminderUi? = null,
+    val undo: VoiceUndoUi? = null,
 )
+
+/**
+ * A reminder time in the device zone, as parts: the screen localizes and joins them.
+ *
+ * @property withinWeek the weekday alone names the day (today and the six days after it).
+ */
+@Immutable
+data class VoiceReminderUi(
+    val isoDayOfWeek: Int,
+    val month: Int,
+    val dayOfMonth: Int,
+    val hour: Int,
+    val minute: Int,
+    val withinWeek: Boolean,
+)
+
+enum class VoiceUndoUi {
+    Available,
+    InProgress,
+    Done,
+
+    /** The row was already removed by hand: nothing to take back, no button. */
+    Gone,
+
+    /** The write failed; the button offers another try. */
+    Failed,
+}
 
 enum class VoiceActionKind { ChecklistCreated, TaskAdded, ItemsAdded, Updated }
 
@@ -278,6 +321,9 @@ sealed interface VoiceCallAction {
 
     /** Tap on an action card (in call or in the summary): ends the call and opens the object (D1). */
     data class ActionCardClicked(val actionId: String) : VoiceCallAction
+
+    /** "Undo" (or "Try again") of one action on a final screen. */
+    data class UndoClicked(val actionId: String) : VoiceCallAction
 
     // --- full-screen states ---
     data object RetryClicked : VoiceCallAction

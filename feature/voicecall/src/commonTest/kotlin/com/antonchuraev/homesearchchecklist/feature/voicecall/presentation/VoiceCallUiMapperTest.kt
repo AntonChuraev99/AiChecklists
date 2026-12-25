@@ -15,6 +15,7 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceAgentAction
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoicePlan
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceQuota
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceSessionEndReason
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -182,6 +183,20 @@ class VoiceCallUiMapperTest {
             VoiceActionUi(id = "a1", kind = VoiceActionKind.ItemsAdded, title = "Trip", itemsCount = 3, checklistId = "7"),
             ui.transcript.lastAction,
         )
+    }
+
+    @Test
+    fun previousActionCard_isTheOneBeforeTheNewest_absentForASingleAction() {
+        val two = inCall(CallEngineState(phase = CallPhase.Speaking, actions = listOf(trip, three)))
+        assertEquals(VoiceCallUiMapper.actionUi(0, trip), two.transcript.previousAction)
+        assertNull(inCall(CallEngineState(phase = CallPhase.Speaking, actions = listOf(trip))).transcript.previousAction)
+    }
+
+    @Test
+    fun timer_isFree_onlyOnTheFreePlan() {
+        assertEquals(true, inCall(CallEngineState(quota = quota(left = 300, call = 200))).timer.free)
+        assertEquals(false, inCall(CallEngineState(quota = quota(left = 300).copy(plan = VoicePlan.Premium))).timer.free)
+        assertEquals(false, inCall(CallEngineState(quota = null)).timer.free)
     }
 
     @Test
@@ -382,5 +397,19 @@ class VoiceCallUiMapperTest {
         assertEquals(DurationParts(minutes = 2, seconds = null), durationParts(120))
         assertEquals(DurationParts(minutes = null, seconds = 7), durationParts(7))
         assertEquals(DurationParts(minutes = null, seconds = 0), durationParts(0))
+    }
+
+    @Test
+    fun reminderTime_isShownInTheDeviceZone_weekdayOnlyWithinTheComingWeek() {
+        // 2027-01-01 (Friday) 20:00 UTC.
+        val friday = 1_798_833_600_000L
+        val dayMs = 86_400_000L
+        val action = VoiceAgentAction("Plants", "updated", reminderAtEpochMs = friday)
+        fun reminder(now: Long) =
+            VoiceCallUiMapper.actionUi(0, action, VoiceCallFacts(nowEpochMs = now, timeZone = TimeZone.UTC)).reminder
+
+        assertEquals(VoiceReminderUi(5, 1, 1, 20, 0, withinWeek = true), reminder(friday - 6 * dayMs))
+        assertEquals(VoiceReminderUi(5, 1, 1, 20, 0, withinWeek = false), reminder(friday - 7 * dayMs))
+        assertNull(VoiceCallUiMapper.actionUi(0, VoiceAgentAction("Plants", "updated")).reminder)
     }
 }

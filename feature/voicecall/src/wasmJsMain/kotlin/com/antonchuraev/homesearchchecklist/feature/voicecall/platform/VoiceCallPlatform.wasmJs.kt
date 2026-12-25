@@ -14,3 +14,6 @@ actual fun rememberVoiceCallPlatform(
     val currentOnResult by rememberUpdatedState(onMicPermissionResult)
     return remember { UnsupportedVoiceCallPlatform { currentOnResult(it) } }
 }
+
+@Composable
+actual fun LightSystemBarIcons() = Unit

@@ -34,10 +34,13 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceCallDefaults
+import com.antonchuraev.homesearchchecklist.feature.voicecall.presentation.components.VoiceCallTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The voice call overlay — stateless, one layout per [VoiceCallUiState] (DESIGN_SPEC §1–§9).
+ *
+ * Always deep blue ([VoiceCallTheme]), whatever the app theme is.
  *
  * Drawn edge-to-edge on `AppSurface.ground()` over the whole window (system bars included); the
  * content sits inside `safeDrawingPadding()`. Portrait content is capped at 480dp and centred; a
@@ -59,6 +62,17 @@ fun VoiceCallScreen(
     modifier: Modifier = Modifier,
 ) {
     if (uiState is VoiceCallUiState.Closed) return
+    VoiceCallTheme { CallOverlay(uiState, onAction, micLevel, voiceLevel, modifier) }
+}
+
+@Composable
+private fun CallOverlay(
+    uiState: VoiceCallUiState,
+    onAction: (VoiceCallAction) -> Unit,
+    micLevel: () -> Float,
+    voiceLevel: () -> Float,
+    modifier: Modifier,
+) {
     PlatformBackHandler(enabled = true) { onAction(VoiceCallAction.BackPressed) }
     val paneTitle = stringResource(Res.string.voice_call_pane_title)
     val reduced = LocalReducedMotion.current
@@ -90,6 +104,7 @@ fun VoiceCallScreen(
             val landscape = maxWidth > maxHeight && maxHeight < LANDSCAPE_MAX_HEIGHT
             val density = LocalDensity.current
             val compactCards = density.fontScale >= COMPACT_FONT_SCALE && maxWidth < COMPACT_MAX_WIDTH
+            val largeCaptions = !landscape && maxWidth >= COMPACT_MAX_WIDTH && maxHeight >= LARGE_CAPTIONS_MIN_HEIGHT
             val risePx = with(density) { RISE.roundToPx() }
             AnimatedContent(
                 targetState = uiState,
@@ -121,6 +136,7 @@ fun VoiceCallScreen(
                         voiceLevel = voiceLevel,
                         landscape = landscape,
                         compactCards = compactCards,
+                        largeCaptions = largeCaptions,
                         modifier = if (landscape) Modifier.fillMaxSize() else capped,
                     )
                     is VoiceCallUiState.Permission -> Box(capped) { PermissionContent(state, onAction) }
@@ -138,6 +154,7 @@ private const val ENTRY_SCALE = 0.92f
 private const val COMPACT_FONT_SCALE = 1.5f
 private val COMPACT_MAX_WIDTH = 360.dp
 private val LANDSCAPE_MAX_HEIGHT = 480.dp
+private val LARGE_CAPTIONS_MIN_HEIGHT = 700.dp
 
 /** Rise of the incoming state on a call → summary / error change. */
 private val RISE = 16.dp

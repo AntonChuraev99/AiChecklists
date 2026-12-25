@@ -14,19 +14,30 @@ import com.antonchuraev.homesearchchecklist.core.voice.api.CallStop
 import com.antonchuraev.homesearchchecklist.core.voice.api.ClientTurnId
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechAvailability
 import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechLocale
+import com.antonchuraev.homesearchchecklist.core.voice.api.SpeechRate
 import com.antonchuraev.homesearchchecklist.core.voice.api.UnavailableReason
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceAgentAction
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceCapabilities
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoicePlan
 import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceQuota
+import com.antonchuraev.homesearchchecklist.core.voice.api.VoiceUndo
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.dispatcher.ToolCallDispatcher
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ToolCall
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.UndoHandle
+import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallSpeedStore
 import com.antonchuraev.homesearchchecklist.feature.voicecall.fakes.FakeVoiceCallEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -63,6 +74,22 @@ class VoiceCallViewModelTest {
         override fun error(tag: String, message: String, throwable: Throwable?) = Unit
     }
 
+    /** Records undo calls; [gate] holds one open, [outcome] is what the chat's dispatcher answers. */
+    private class FakeDispatcher : ToolCallDispatcher {
+        val undone = mutableListOf<UndoHandle>()
+        var outcome: DispatchOutcome = DispatchOutcome.Success("chat_result_undone_add", listOf("Milk"))
+        var gate: CompletableDeferred<Unit>? = null
+        override suspend fun dispatch(toolCall: ToolCall): DispatchOutcome = error("the call screen never dispatches")
+        override suspend fun undo(handle: UndoHandle): DispatchOutcome {
+            undone += handle
+            gate?.await()
+            return outcome
+        }
+        override suspend fun moveAddedItem(handle: UndoHandle.AddedItem, targetChecklistName: String): DispatchOutcome =
+            error("the call screen never moves")
+    }
+
+    private val dispatcher = FakeDispatcher()
     private val factory = FakeVoiceCallEngine.Factory()
     private val capabilities = FakeCapabilities()
     private val analytics = FakeAnalytics()
@@ -78,16 +105,20 @@ class VoiceCallViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         effectScope = CoroutineScope(Dispatchers.Main)
-        vm = VoiceCallViewModel(
-            newEngineFactory = { factory },
-            capabilities = capabilities,
-            analytics = analytics,
-            logger = NoLog,
-            languageTag = { "ru" },
-            formatLocalTime = { "03:00" },
-        )
+        vm = createViewModel(speed = null)
         vm.effects.onEach { effects += it }.launchIn(effectScope)
     }
+
+    private fun createViewModel(speed: VoiceCallSpeedStore?) = VoiceCallViewModel(
+        newEngineFactory = { factory },
+        capabilities = capabilities,
+        analytics = analytics,
+        logger = NoLog,
+        languageTag = { "ru" },
+        formatLocalTime = { "03:00" },
+        toolDispatcher = dispatcher,
+        speed = speed,
+    )
 
     @AfterTest
     fun tearDown() {
@@ -322,5 +353,103 @@ class VoiceCallViewModelTest {
             ),
         )
         assertEquals(VoiceReplyUi("Hello.", 3), assertIs<VoiceCallUiState.InCall>(vm.uiState.value).transcript.reply)
+    }
+
+    // --- undo of a call action ---
+
+    private val milk = VoiceAgentAction(
+        title = "Milk",
+        kind = "item_added",
+        targetId = "7",
+        undo = VoiceUndo.AddedItem(7, "Groceries", 70, "row", "tpl", "Milk"),
+    )
+
+    private fun endedCallWith(vararg actions: VoiceAgentAction) {
+        startCall()
+        engine.set(CallEngineState(actions = actions.toList(), elapsedSec = 30, stop = CallStop.Ended(CallEndReason.HangUp)))
+    }
+
+    private fun firstUndo() = assertIs<VoiceCallUiState.Summary>(vm.uiState.value).actions.first().undo
+
+    private fun undoFirst() = vm.onAction(VoiceCallAction.UndoClicked("a0"))
+
+    @Test
+    fun undo_runsTheChatsUndo_oneAtATime_andShowsDone() {
+        dispatcher.gate = CompletableDeferred()
+        endedCallWith(milk)
+        assertEquals(VoiceUndoUi.Available, firstUndo())
+
+        undoFirst()
+        undoFirst()
+        assertEquals(VoiceUndoUi.InProgress, firstUndo())
+        assertEquals(listOf<UndoHandle>(UndoHandle.AddedItem(7, "Groceries", 70, "row", "tpl", "Milk")), dispatcher.undone)
+
+        dispatcher.gate?.complete(Unit)
+        assertEquals(VoiceUndoUi.Done, firstUndo())
+        assertEquals(
+            listOf<Map<String, Any>>(mapOf("action_type" to "AddedItem")),
+            analytics.events.filter { it.first == AnalyticsEvents.VoiceCall.ACTION_UNDONE }.map { it.second },
+        )
+    }
+
+    @Test
+    fun undo_failed_offersAnotherTry_andLogsNoUndoneEvent() {
+        dispatcher.outcome = DispatchOutcome.NotFound("chat_dispatch_operation_failed", listOf("disk"))
+        endedCallWith(milk)
+
+        undoFirst()
+        assertEquals(VoiceUndoUi.Failed, firstUndo())
+        assertTrue(analytics.events.none { it.first == AnalyticsEvents.VoiceCall.ACTION_UNDONE })
+
+        dispatcher.outcome = DispatchOutcome.Success("chat_result_undone_add", listOf("Milk"))
+        undoFirst()
+        assertEquals(VoiceUndoUi.Done, firstUndo())
+    }
+
+    @Test
+    fun undo_ofARowRemovedByHand_saysSo() {
+        dispatcher.outcome = DispatchOutcome.NotFound("chat_undo_item_gone")
+        endedCallWith(milk)
+
+        undoFirst()
+
+        assertEquals(VoiceUndoUi.Gone, firstUndo())
+    }
+
+    @Test
+    fun actionWithoutAHandle_hasNoUndo_andTheIntentDoesNothing() {
+        endedCallWith(trip)
+
+        undoFirst()
+
+        assertEquals(null, firstUndo())
+        assertTrue(dispatcher.undone.isEmpty())
+    }
+
+    // --- speech speed kept between calls ---
+
+    @Test
+    fun keptSlowerSpeed_appliesToANewCall_andAChoiceInTheCallIsKept() {
+        val kept = MutableStateFlow(true)
+        vm = createViewModel(VoiceCallSpeedStore(kept) { kept.value = it })
+
+        startCall()
+        assertEquals(SpeechRate.Slower, engine.config.rate)
+
+        vm.onAction(VoiceCallAction.RateSelected(VoiceSpeechRateUi.Normal))
+        assertEquals(CallCommand.SetRate(SpeechRate.Normal), engine.commands.last())
+        assertEquals(false, kept.value)
+    }
+
+    @Test
+    fun speedReadAfterTheCallStarted_reachesThatCall() {
+        val kept = MutableSharedFlow<Boolean>()
+        vm = createViewModel(VoiceCallSpeedStore(kept) {})
+        startCall()
+        assertEquals(SpeechRate.Normal, engine.config.rate)
+
+        CoroutineScope(Dispatchers.Main).launch { kept.emit(true) }
+
+        assertEquals(CallCommand.SetRate(SpeechRate.Slower), engine.commands.last())
     }
 }
