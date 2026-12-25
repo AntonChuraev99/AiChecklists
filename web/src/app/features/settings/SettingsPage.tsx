@@ -21,7 +21,7 @@ import { errorMessage } from '../../ui/notices';
 import { Button, Switch } from '../../ui/primitives';
 import { useToast } from '../../ui/Toast';
 import { TELEGRAM_BOT_URL } from '../upgrade/upgradeModel';
-import { signInErrorText } from '../signin/signInCopy';
+import { signInFailureText } from '../signin/signInCopy';
 
 const THEMES: { pref: ThemePref; mode: ThemeMode; label: (t: Messages) => string }[] = [
   { pref: 'system', mode: 'System', label: (t) => t.settings_theme_system() },
@@ -151,7 +151,7 @@ export function SettingsPage() {
                   setSignInError(null);
                   const result = await store.signInWithGoogle();
                   setBusy(false);
-                  if (!result.ok) setSignInError(result.reason === 'error' ? t.sign_in_unavailable() : signInErrorText(t, result.reason));
+                  if (!result.ok) setSignInError(signInFailureText(t, result.reason));
                 }}
               />
             </Row>

@@ -264,6 +264,10 @@ export class KotlinGistiStore implements GistiStore {
     return this.call(this.kotlin.signInWithGoogle());
   }
 
+  takeRedirectSignInResult(): Promise<Result<undefined, SignInFailure> | null> {
+    return this.call(this.kotlin.takeRedirectSignInResult());
+  }
+
   signOut(): Promise<Result> {
     return this.call(this.kotlin.signOut());
   }

@@ -53,6 +53,8 @@ export async function createStore(): Promise<GistiStore> {
     latencyMs: Number(params.get('mock_latency') ?? import.meta.env.VITE_MOCK_LATENCY_MS ?? 0) || 0,
     // `?mock_signin=<reason>` / `?mock_chat=<reason>`: failure states for screenshots and e2e.
     signInFailure: pickOne(MOCK_SIGNIN_FAILURES, params.get('mock_signin')),
+    // `?mock_redirect=<reason|ok>`: what a redirect sign-in returned with (`takeRedirectSignInResult`).
+    redirectSignIn: pickOne([...MOCK_SIGNIN_FAILURES, 'ok'] as const, params.get('mock_redirect')),
     chatFailure: pickOne(MOCK_CHAT_FAILURES, params.get('mock_chat')),
     // `?mock_chat_state=<state>`: a chat session state (batch plan, which-list, edit, executing).
     chatState: pickOne(MOCK_CHAT_STATES, params.get('mock_chat_state')),

@@ -15,7 +15,7 @@ import { GoogleSignInButton, TelegramLogo } from '../../ui/brand';
 import { cx } from '../../ui/cx';
 import { CheckIcon, ChevronDownIcon, ExternalIcon } from '../../ui/icons';
 import { Button, Spinner } from '../../ui/primitives';
-import { signInErrorText } from '../signin/signInCopy';
+import { signInFailureText } from '../signin/signInCopy';
 import {
   PLAY_SUBSCRIPTIONS_URL,
   TELEGRAM_PREMIUM_URL,
@@ -300,7 +300,7 @@ function SignedOut({ online }: { online: boolean }) {
           const result = await store.signInWithGoogle();
           setBusy(false);
           if (result.ok) return;
-          setError(result.reason === 'error' ? t.sign_in_unavailable() : signInErrorText(t, result.reason));
+          setError(signInFailureText(t, result.reason));
         }}
       />
       {!online && <p className="text-body-small text-on-surface-variant">{t.web_upgrade_offline()}</p>}

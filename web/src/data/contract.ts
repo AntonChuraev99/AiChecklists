@@ -571,6 +571,12 @@ export interface GistiStore {
   subscribeUsage(onValue: (usage: UsageDto) => void, onError: OnError): Unsubscribe;
   /** Google sign-in, then link the anonymous data. backed by: AuthProvider + UserDataRepository.linkGoogleAccount */
   signInWithGoogle(): Promise<Result<undefined, SignInFailure>>;
+  /**
+   * How a sign-in that left the page (mobile web redirect) ended, for the page it returned to.
+   * Resolves after the session restore; the result is handed out ONCE. `null`: nothing to tell (no
+   * redirect behind this load, already linked, or taken before).
+   */
+  takeRedirectSignInResult(): Promise<Result<undefined, SignInFailure> | null>;
   /** backed by: AuthProvider.signOut + session reset */
   signOut(): Promise<Result>;
   /**

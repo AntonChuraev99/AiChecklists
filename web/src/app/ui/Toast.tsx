@@ -89,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               item.tone === 'error' ? 'bg-error-container text-on-error-container' : 'bg-inverse-surface text-inverse-on-surface',
             )}
           >
-            <p className="min-w-0 flex-1 py-1.5 text-body-medium">{item.message}</p>
+            <p className="min-w-0 flex-1 py-1.5 text-body-medium wrap-anywhere">{item.message}</p>
             {item.action && (
               <button
                 type="button"

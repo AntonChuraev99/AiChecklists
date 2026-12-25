@@ -16,3 +16,8 @@ export function signInErrorText(t: Messages, reason: SignInFailure['reason']): s
       return t.web_signin_link_failed();
   }
 }
+
+/** The same, for any failed sign-in result: a store error (`error`) reads as "unavailable". */
+export function signInFailureText(t: Messages, reason: SignInFailure['reason'] | 'error'): string | null {
+  return reason === 'error' ? t.sign_in_unavailable() : signInErrorText(t, reason);
+}
