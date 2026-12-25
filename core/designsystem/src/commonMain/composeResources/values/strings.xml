@@ -146,7 +146,6 @@
     <string name="onboarding_try_type_empty_hint">Type a goal first — or pick an idea below</string>
     <string name="onboarding_try_talk_title">Talk it through with Gisti</string>
     <string name="onboarding_try_ai_error">Gisti can't reach the AI right now. Try the sample or save your text as a list.</string>
-    <string name="onboarding_try_ai_signin">Sign in with Google to use AI here. Meanwhile, try the sample or save your text as a list.</string>
     <string name="onboarding_try_ai_error_sample">Try the sample</string>
     <string name="onboarding_try_ai_error_save">Save as a plain list</string>
     <string name="onboarding_try_generating_slow">Still working on it…</string>
@@ -161,7 +160,6 @@
     <string name="onboarding_showcase_example">Show me an example</string>
     <string name="onboarding_write_title">What do you want to get done?</string>
     <string name="onboarding_write_subtitle">Type a goal or hold the mic. Gisti breaks it into steps.</string>
-    <string name="onboarding_write_subtitle_no_voice">Type a goal. Gisti breaks it into steps.</string>
     <string name="onboarding_write_ideas_title">Or start from an idea</string>
     <string name="onboarding_mic_denied">Microphone access is off. You can type your goal instead.</string>
     <string name="onboarding_attach_title">Turn a photo or file into a list</string>

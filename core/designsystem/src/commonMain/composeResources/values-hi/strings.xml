@@ -146,7 +146,6 @@
     <string name="onboarding_try_type_empty_hint">पहले लक्ष्य लिखें — या नीचे कोई आइडिया चुनें</string>
     <string name="onboarding_try_talk_title">Gisti से बात करें</string>
     <string name="onboarding_try_ai_error">Gisti अभी AI से नहीं जुड़ पा रहा। नमूना आज़माएँ या अपना टेक्स्ट सूची के रूप में सेव करें।</string>
-    <string name="onboarding_try_ai_signin">यहाँ AI के लिए Google से साइन इन करें। तब तक नमूना आज़माएँ या टेक्स्ट को सूची के रूप में सेव करें।</string>
     <string name="onboarding_try_ai_error_sample">नमूना आज़माएँ</string>
     <string name="onboarding_try_ai_error_save">सादी सूची सेव करें</string>
     <string name="onboarding_try_generating_slow">अभी काम चल रहा है…</string>
@@ -161,7 +160,6 @@
     <string name="onboarding_showcase_example">उदाहरण देखें</string>
     <string name="onboarding_write_title">आपको क्या करना है?</string>
     <string name="onboarding_write_subtitle">लक्ष्य लिखें या माइक दबाकर रखें — Gisti उसे क़दमों में बाँट देगा।</string>
-    <string name="onboarding_write_subtitle_no_voice">लक्ष्य लिखें — Gisti उसे क़दमों में बाँट देगा।</string>
     <string name="onboarding_write_ideas_title">या किसी आइडिया से शुरू करें</string>
     <string name="onboarding_mic_denied">माइक्रोफ़ोन की अनुमति बंद है। आप लक्ष्य लिखकर बता सकते हैं।</string>
     <string name="onboarding_attach_title">फ़ोटो या फ़ाइल को सूची में बदलें</string>

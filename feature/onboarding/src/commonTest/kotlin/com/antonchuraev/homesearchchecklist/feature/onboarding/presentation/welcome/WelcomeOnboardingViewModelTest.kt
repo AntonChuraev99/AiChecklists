@@ -1422,15 +1422,6 @@ class WelcomeOnboardingViewModelTest {
         advanceUntilIdle()
     }
 
-    // ── S5b. The mic is offered ─────────────────────────────────────────────────
-
-    @Test
-    fun voiceAvailability_android_true_evenUnlinked() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        advanceUntilIdle()
-        assertTrue(vm.screenState.value.isVoiceAvailable)
-    }
-
     // ── S6. Process death: step and text restored on every branch ──────────────
 
     @Test

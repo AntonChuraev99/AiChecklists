@@ -22,14 +22,10 @@ internal object OnboardingPreviewFixtures {
     val writeTypedLong = writeDefault.copy(inputText = TYPED_LONG)
     val writeEmptyHint = writeDefault.copy(showEmptyInputHint = true)
     val writeAiError = writeDefault.copy(inputText = TYPED, aiError = OnboardingAiError.Unavailable)
-    val writeSignInError = writeDefault.copy(inputText = TYPED, aiError = OnboardingAiError.SignInRequired)
     val writeChipCreating = writeDefault.copy(phase = OnboardingPhase.Creating(OnboardingSeed.Chip))
     val writeRecording = writeDefault.copy(phase = OnboardingPhase.Recording(OnboardingStep.Write))
     val writeTranscribing = writeTyped.copy(phase = OnboardingPhase.Transcribing(OnboardingStep.Write))
     val writeVoiceTooShort = writeDefault.copy(showVoiceTooShortHint = true)
-
-    /** Web, not linked to Google: no mic on the composer. */
-    val writeNoVoice = writeDefault.copy(isVoiceAvailable = false, isCallAvailable = false)
 
     // ── Attach ──
     val attachDefault = OnboardingUiState(step = OnboardingStep.Attach, isCallAvailable = true)
@@ -41,9 +37,6 @@ internal object OnboardingPreviewFixtures {
     val talkRecording = talkDefault.copy(phase = OnboardingPhase.Recording(OnboardingStep.Talk))
     val talkTranscribing = talkDefault.copy(phase = OnboardingPhase.Transcribing(OnboardingStep.Talk))
     val talkLeaving = talkTyped.copy(phase = OnboardingPhase.Leaving(OnboardingSeed.Chat))
-
-    /** Web, not linked to Google: no mic, no call (web has no call). */
-    val talkNoVoice = talkDefault.copy(isVoiceAvailable = false, isCallAvailable = false)
 
     // ── Overlays ──
     val sampleReading = attachDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
@@ -63,12 +56,10 @@ internal object OnboardingPreviewFixtures {
         "writeTypedLong" to writeTypedLong,
         "writeEmptyHint" to writeEmptyHint,
         "writeAiError" to writeAiError,
-        "writeSignInError" to writeSignInError,
         "writeChipCreating" to writeChipCreating,
         "writeRecording" to writeRecording,
         "writeTranscribing" to writeTranscribing,
         "writeVoiceTooShort" to writeVoiceTooShort,
-        "writeNoVoice" to writeNoVoice,
         "attachDefault" to attachDefault,
         "talkDefault" to talkDefault,
         "talkCallOff" to talkCallOff,
@@ -76,7 +67,6 @@ internal object OnboardingPreviewFixtures {
         "talkRecording" to talkRecording,
         "talkTranscribing" to talkTranscribing,
         "talkLeaving" to talkLeaving,
-        "talkNoVoice" to talkNoVoice,
         "sampleReading" to sampleReading,
         "sampleReady" to sampleReady,
         "sampleFromShowcase" to sampleFromShowcase,

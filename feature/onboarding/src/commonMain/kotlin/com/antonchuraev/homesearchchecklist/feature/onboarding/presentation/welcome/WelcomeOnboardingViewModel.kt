@@ -207,11 +207,6 @@ class WelcomeOnboardingViewModel(
 
     private fun handleVoiceStarted() {
         val step = _screenState.value.step
-        if (!_screenState.value.isVoiceAvailable) {
-            // Not a UX path: the mic is not rendered here (web, not linked to Google — 0 credits).
-            logger.warning(TAG, "mic press ignored: voice unavailable (web, not linked to Google)")
-            return
-        }
         if (!step.hasComposer) {
             // Not a UX path: the mic exists only on the Write / Talk composers.
             logger.warning(TAG, "mic press on $step ignored: no composer there")
@@ -235,12 +230,6 @@ class WelcomeOnboardingViewModel(
         if (phase !is OnboardingPhase.Recording && phase != OnboardingPhase.Idle) {
             // A recorder callback that outlived its press into a loader / Leaving: nothing to fill.
             logger.warning(TAG, "voice result ignored while $phase")
-            return
-        }
-        if (!state.isVoiceAvailable) {
-            // No mic is rendered without voice; a stray result must not spend a credit that cannot exist.
-            logger.warning(TAG, "voice result ignored: voice unavailable (web, not linked to Google)")
-            if (phase is OnboardingPhase.Recording) _screenState.update { it.copy(phase = OnboardingPhase.Idle) }
             return
         }
         val screen = (phase as? OnboardingPhase.Recording)?.screen ?: state.step

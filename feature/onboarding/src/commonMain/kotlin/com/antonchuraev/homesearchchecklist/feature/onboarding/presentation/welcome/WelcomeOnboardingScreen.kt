@@ -24,7 +24,6 @@ import aichecklists.core.designsystem.generated.resources.onboarding_try_type_em
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_create_error
 import aichecklists.core.designsystem.generated.resources.onboarding_write_ideas_title
 import aichecklists.core.designsystem.generated.resources.onboarding_write_subtitle
-import aichecklists.core.designsystem.generated.resources.onboarding_write_subtitle_no_voice
 import aichecklists.core.designsystem.generated.resources.onboarding_write_title
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -524,10 +523,7 @@ private fun WriteStep(
         BranchTitle(stringResource(Res.string.onboarding_write_title), window)
         Spacer(Modifier.height(AppDimens.SpacingXs))
         Text(
-            // No mic (web without Google): the subtitle must not promise one.
-            text = stringResource(
-                if (state.isVoiceAvailable) Res.string.onboarding_write_subtitle else Res.string.onboarding_write_subtitle_no_voice,
-            ),
+            text = stringResource(Res.string.onboarding_write_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = pad),
@@ -539,7 +535,6 @@ private fun WriteStep(
             enabled = enabled,
             isRecording = state.phase == OnboardingPhase.Recording(OnboardingStep.Write),
             isTranscribing = state.phase == OnboardingPhase.Transcribing(OnboardingStep.Write),
-            showMic = state.isVoiceAvailable,
             focusRequester = fieldFocus,
             onSend = {
                 if (state.inputText.isBlank()) fieldFocus.requestFocus()
@@ -701,8 +696,7 @@ private fun TalkStep(
             .distinctUntilChanged()
             .collect { open -> if (open) scroll.animateScrollTo(scroll.maxValue) }
     }
-    // Both hint strings promise the mic: without it (web, no Google) the composer speaks for itself.
-    val showHint = density.fontScale <= LADDER_FONT_SCALE && state.isVoiceAvailable
+    val showHint = density.fontScale <= LADDER_FONT_SCALE
     Column(Modifier.fillMaxSize()) {
         BranchColumn(window, modifier = Modifier.weight(1f), scrollState = scroll, maxWidth = MediumContentWidth) {
             BranchTitle(stringResource(Res.string.onboarding_try_talk_title), window)
@@ -748,7 +742,6 @@ private fun TalkStep(
             enabled = enabled,
             isRecording = state.phase == OnboardingPhase.Recording(OnboardingStep.Talk),
             isTranscribing = state.phase == OnboardingPhase.Transcribing(OnboardingStep.Talk),
-            showMic = state.isVoiceAvailable,
             onSend = { onIntent(OnboardingIntent.OnChatClick) },
             onCall = if (state.isCallAvailable) {
                 { onIntent(OnboardingIntent.OnCallClick) }

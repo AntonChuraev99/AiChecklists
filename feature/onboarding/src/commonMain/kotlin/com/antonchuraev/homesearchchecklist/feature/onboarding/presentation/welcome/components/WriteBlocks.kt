@@ -8,7 +8,6 @@ import aichecklists.core.designsystem.generated.resources.onboarding_try_ai_erro
 import aichecklists.core.designsystem.generated.resources.onboarding_try_ai_error_sample
 import aichecklists.core.designsystem.generated.resources.onboarding_try_ai_error_save
 import aichecklists.core.designsystem.generated.resources.onboarding_try_ai_nothing_found
-import aichecklists.core.designsystem.generated.resources.onboarding_try_ai_signin
 import aichecklists.core.designsystem.generated.resources.onboarding_try_type_placeholder
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -97,9 +96,6 @@ import org.jetbrains.compose.resources.stringResource
  *
  * On focus the WHOLE card is brought into view, not just the caret line, so the toolbar never sits
  * under the keyboard (pass-1 finding at 320×640 × 1.5).
- *
- * @param showMic false (web without Google): no mic — the toolbar holds a Send that is disabled while
- *   the field is blank.
  */
 @Composable
 internal fun GoalComposer(
@@ -108,7 +104,6 @@ internal fun GoalComposer(
     enabled: Boolean,
     isRecording: Boolean,
     isTranscribing: Boolean,
-    showMic: Boolean,
     focusRequester: FocusRequester,
     onSend: () -> Unit,
     onVoicePressStart: () -> Unit,
@@ -245,7 +240,6 @@ internal fun GoalComposer(
                     isRecording = isRecording,
                     isTranscribing = isTranscribing,
                     onDragCancelChanged = { dragCancel = it },
-                    sendOnly = !showMic,
                     style = MicSendStyle.Disc,
                     modifier = Modifier.testTag("onboarding_write_mic_send"),
                 )
@@ -358,7 +352,6 @@ internal fun AiErrorBox(
                 text = stringResource(
                     when (error) {
                         OnboardingAiError.Unavailable -> Res.string.onboarding_try_ai_error
-                        OnboardingAiError.SignInRequired -> Res.string.onboarding_try_ai_signin
                         OnboardingAiError.NothingFound -> Res.string.onboarding_try_ai_nothing_found
                     },
                 ),

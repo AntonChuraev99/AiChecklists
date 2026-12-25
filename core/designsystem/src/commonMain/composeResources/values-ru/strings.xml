@@ -134,7 +134,6 @@
     <string name="onboarding_try_type_empty_hint">Сначала напишите цель — или выберите идею ниже</string>
     <string name="onboarding_try_talk_title">Обсудите с Gisti</string>
     <string name="onboarding_try_ai_error">Gisti сейчас не может подключиться к ИИ. Попробуйте пример или сохраните текст списком.</string>
-    <string name="onboarding_try_ai_signin">Чтобы пользоваться ИИ здесь, войдите через Google. А пока попробуйте пример или сохраните текст списком.</string>
     <string name="onboarding_try_ai_error_sample">Попробовать пример</string>
     <string name="onboarding_try_ai_error_save">Сохранить как список</string>
     <string name="onboarding_try_generating_slow">Ещё работаю…</string>
@@ -149,7 +148,6 @@
     <string name="onboarding_showcase_example">Показать на примере</string>
     <string name="onboarding_write_title">Что нужно сделать?</string>
     <string name="onboarding_write_subtitle">Напишите цель или зажмите микрофон — Gisti разложит её по шагам.</string>
-    <string name="onboarding_write_subtitle_no_voice">Напишите цель — Gisti разложит её по шагам.</string>
     <string name="onboarding_write_ideas_title">Или начните с идеи</string>
     <string name="onboarding_mic_denied">Доступ к микрофону выключен. Можно написать цель текстом.</string>
     <string name="onboarding_attach_title">Превратите фото или файл в список</string>
