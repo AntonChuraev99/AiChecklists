@@ -43,8 +43,7 @@ const SEED_OUT = join(__dirname, "gallery-templates.seed.json");
 const HOME_PAGE = join(REPO, "landing", "index.html");
 const MCP_PAGE = join(REPO, "landing", "mcp", "index.html");
 
-// Hindi detail pages that stay in the index: the ones that had Search Console
-// impressions in the 90 days up to 2026-12-23. The rest are machine-translated and
+// Hindi detail pages that stay in the index, chosen by the owner (2026-12-25). The rest are machine-translated and
 // not proofread, so they are served with noindex and left out of sitemap/hreflang.
 // Put them back after a native-speaker review:
 // docs/todos/2026-07-14-hindi-native-review.md
@@ -299,8 +298,9 @@ const CATEGORIES = {
 //   hi → /hi/checklists/...         (Hindi, Devanagari)
 // A hi page is emitted ONLY when its source declares a `hi` block (checklist.hi /
 // category.hi). Pages with no translation stay en-only and carry NO hreflang — an
-// untranslated page needs no annotations. When a hi twin exists, BOTH pages get
-// reciprocal hreflang (en + hi) plus exactly one x-default → the English URL.
+// untranslated page needs no annotations. When an INDEXABLE hi twin exists, BOTH
+// pages get reciprocal hreflang (en + hi) plus exactly one x-default → the English
+// URL; a noindex hi detail page (not in hi-indexable.json) gets none, nor does its en twin.
 // Nav/footer chrome links stay English on purpose: they point at English-only
 // sections (gisti-ai.com/#features, app.gisti-ai.com) with no hi target.
 const LOCALES = ["en", "hi"];
@@ -686,7 +686,7 @@ function writeHomeGallery(catKeys, byKey) {
 ${chips}
       </ul>
 
-      <h3 class="t-title-l mb-3">Popular checklists</h3>
+      <h3 class="t-title-l mb-3">${UI.en.popularHeading}</h3>
       <ul class="grid sm:grid-cols-2 lg:grid-cols-3 mb-8" style="column-gap:24px">
 ${popularLinks(HOME_POPULAR, byKey, "en")}
       </ul>
