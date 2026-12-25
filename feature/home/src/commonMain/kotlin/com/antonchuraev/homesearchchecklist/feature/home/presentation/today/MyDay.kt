@@ -52,6 +52,9 @@ data class MyDayTask(
     val dueAt: Long,
     val isRecurring: Boolean,
     val priority: Int = 0,
+    /** The project's chosen colour and emoji; null = not chosen. */
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
 )
 
 /** An open task without a date, offered on an empty day. */
@@ -62,6 +65,8 @@ data class UndatedTask(
     val title: String,
     val checklistName: String,
     val isInbox: Boolean,
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
 )
 
 /** The day as the page draws it. */
@@ -93,6 +98,8 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         dueAt = reminderAt,
         isRecurring = isRecurring,
         priority = priority,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
     is TodayReminderInfo.ItemLevel -> MyDayTask(
         id = "il_${fillId}_${itemId}_$reminderAt",
@@ -105,6 +112,8 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         dueAt = reminderAt,
         isRecurring = isRecurring,
         priority = priority,
+        colorIndex = colorIndex,
+        emoji = emoji,
     )
 }
 
@@ -128,6 +137,8 @@ internal fun undatedTasks(
                     title = item.text,
                     checklistName = checklist.name,
                     isInbox = checklist.isInbox,
+                    colorIndex = checklist.colorIndex,
+                    emoji = checklist.emoji,
                 )
             }
     }

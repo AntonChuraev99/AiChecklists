@@ -71,11 +71,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.EmptyStartHeading
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.rememberSettledNow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nextTaskColor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.relativeDueText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
 import org.jetbrains.compose.resources.pluralStringResource
@@ -112,6 +113,7 @@ internal fun MyDayBody(
     contentBottomPadding: Dp,
     dockReservePx: () -> Int,
     modifier: Modifier = Modifier,
+    evening: EveningState = EveningState(),
 ) {
     val listState = rememberLazyListState()
     // The same clock rule as the Inbox: the card never swaps under a finger that is scrolling.
@@ -127,7 +129,8 @@ internal fun MyDayBody(
             .adaptiveContentWidth(),
         contentPadding = rememberDockReservePadding(
             top = AppDimens.SpacingSm,
-            bottom = AppDimens.SpacingXl + contentBottomPadding,
+            // With the shell's 8dp band: 16dp above the plate.
+            bottom = AppDimens.SpacingSm + contentBottomPadding,
             reservePx = dockReservePx,
         ),
     ) {
@@ -138,6 +141,15 @@ internal fun MyDayBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = RowInset.fillMaxWidth().padding(bottom = AppDimens.SpacingSm),
             )
+        }
+        if (evening.leftCount > 0) {
+            item(key = "evening") {
+                EveningCard(
+                    left = evening.leftCount,
+                    onClick = { onIntent(TodayIntent.OnEvening(EveningIntent.OpenWrapUp)) },
+                    modifier = RowInset.padding(bottom = AppDimens.SpacingMd),
+                )
+            }
         }
         when {
             content.today.isNotEmpty() -> {
@@ -213,7 +225,7 @@ private fun LazyItemScope.NextCard(
 ) {
     val itemId = next.itemId ?: return
     val title = next.title.orEmpty()
-    val color = nextTaskColor(next.checklistId, next.isInbox)
+    val color = if (next.isInbox) GistiColors.inboxSolid else GistiColors.projectSolid(next.checklistId, next.colorIndex)
     val open = { onIntent(TodayIntent.OnReminderClick(next.checklistId, itemId)) }
     val done = { onIntent(TodayIntent.OnTaskDone(next, fromNextCard = true)) }
     val placed = Modifier.animateItem(placementSpec = AppMotion.spatialDefaultAs())
@@ -234,7 +246,10 @@ private fun LazyItemScope.NextCard(
     } else {
         NextTaskCardFull(
             title = title,
-            projectName = checklistDisplayName(next.checklistName, next.isInbox),
+            projectName = listOfNotNull(
+                next.emoji?.takeIf { it.isNotBlank() },
+                checklistDisplayName(next.checklistName, next.isInbox),
+            ).joinToString(" "),
             relativeText = relativeDueText(next.dueAt, now),
             timeText = TodayViewModel.formatTime(next.dueAt),
             containerColor = color,
@@ -324,7 +339,7 @@ private fun MyDayRow(
                 }
                 .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm, end = AppDimens.SpacingLg),
         ) {
-            TwoLines(title, listName.takeIf { task.title != null }, Modifier.weight(1f))
+            TwoLines(title, listName.takeIf { task.title != null }, task.colorIndex, task.emoji, Modifier.weight(1f))
             // A row that already starts with the bell does not end with a second one.
             if (task.isRecurring || checkable || task.itemId == null) {
                 Icon(
@@ -362,7 +377,13 @@ private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (Toda
                 .heightIn(min = RowMinHeight)
                 .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingXs),
         ) {
-            TwoLines(task.title, checklistDisplayName(task.checklistName, task.isInbox), Modifier.weight(1f))
+            TwoLines(
+                title = task.title,
+                supporting = checklistDisplayName(task.checklistName, task.isInbox),
+                colorIndex = task.colorIndex,
+                emoji = task.emoji,
+                modifier = Modifier.weight(1f),
+            )
             Surface(
                 onClick = { onIntent(TodayIntent.OnUndatedToday(task)) },
                 shape = AppShapeTokens.Pill,
@@ -382,7 +403,7 @@ private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (Toda
 }
 
 @Composable
-private fun TwoLines(title: String, supporting: String?, modifier: Modifier = Modifier) {
+private fun TwoLines(title: String, supporting: String?, colorIndex: Int?, emoji: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
             text = title,
@@ -392,13 +413,16 @@ private fun TwoLines(title: String, supporting: String?, modifier: Modifier = Mo
             overflow = TextOverflow.Ellipsis,
         )
         if (supporting != null) {
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ProjectMarkCaption(colorIndex, emoji)
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

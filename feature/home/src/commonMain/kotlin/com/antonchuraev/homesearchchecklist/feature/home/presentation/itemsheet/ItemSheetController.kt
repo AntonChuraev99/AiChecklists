@@ -30,6 +30,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isRem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
@@ -199,7 +200,9 @@ internal class ItemSheetController(
             ItemSheetAction.Delete -> delete()
 
             ItemSheetAction.ReminderClick -> openReminderSheet()
-            is ItemSheetAction.ReminderTabSelected -> selectReminderTab(action.tab)
+            // The sheet's own Repeat row sends a tab with no reminder sheet up: it opens on that tab.
+            is ItemSheetAction.ReminderTabSelected ->
+                if (_state.value.reminder == null) openReminderSheet(action.tab) else selectReminderTab(action.tab)
             is ItemSheetAction.ReminderPresetSelected -> {
                 // A preset resolved before the sheet opened can be in the past by the time it is
                 // tapped, and AlarmManager fires a past trigger immediately.
@@ -207,7 +210,7 @@ internal class ItemSheetController(
                     logger.warning(tag, "reminder preset ${action.triggerAtMillis} is in the past — ignored")
                     onMessage(Res.string.inbox_reminder_time_in_past)
                 } else {
-                    saveItemReminder(action.triggerAtMillis, repeatRule = null, repeatTimeOfDayMinutes = null)
+                    saveDate(action.triggerAtMillis)
                 }
             }
             ItemSheetAction.ReminderRemove, ItemSheetAction.RepeatRemove -> removeItemReminder()
@@ -246,7 +249,8 @@ internal class ItemSheetController(
             }
             ItemSheetAction.RepeatSave -> saveRepeatSchedule()
 
-            ItemSheetAction.CustomDateRequested -> openCustomPicker()
+            ItemSheetAction.CustomDateRequested ->
+                if (_state.value.reminder == null) openPickerFromItemSheet() else openCustomPicker()
             is ItemSheetAction.CustomDateSelected -> selectCustomDate(action.dateMillis)
             is ItemSheetAction.CustomTimeChanged -> updateCustomTimeInPast(action.hour, action.minute)
             is ItemSheetAction.CustomTimeSelected -> commitCustomDateTime(action.hour, action.minute)
@@ -515,9 +519,9 @@ internal class ItemSheetController(
 
     /**
      * Opens the shared reminder sheet, running the same two gates the detail screen runs: the free
-     * reminder limit and the notification permission.
+     * reminder limit and the notification permission. [initialTab] null follows what the task has.
      */
-    private fun openReminderSheet() {
+    private fun openReminderSheet(initialTab: ReminderTab? = null) {
         val row = openRow()
         if (row == null) {
             logger.warning(tag, "reminder skipped: no row behind the open sheet")
@@ -525,33 +529,17 @@ internal class ItemSheetController(
         }
         scope.launch {
             val item = row.item
-            val limits = userLimits()
-            val lockedAtLimit = runCatching {
-                limits?.maxRecurringReminders?.takeUnless {
-                    item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
-                        limits.canAddReminder(repository.countActiveReminders())
-                }
-            }.getOrElse { e ->
-                if (e is CancellationException) throw e
-                // Open UNLOCKED rather than lock a paying behaviour behind a read error.
-                logger.error(tag, "reminder gate: countActiveReminders failed: ${e.message}", e)
-                null
-            }
+            if (lockedAtReminderLimit(item)) return@launch
 
-            if (lockedAtLimit != null) {
-                _state.update {
-                    it.copy(reminder = InboxItemReminderUi(lockedAtLimit = lockedAtLimit, fullScreen = item.reminderFullScreen))
-                }
-                return@launch
-            }
-
-            val tab = if (item.repeatRule != null && item.reminderAt == null) ReminderTab.REPEAT else ReminderTab.ONCE
+            val tab = initialTab
+                ?: if (item.repeatRule != null && item.reminderAt == null) ReminderTab.REPEAT else ReminderTab.ONCE
             _state.update {
                 it.copy(
                     reminder = InboxItemReminderUi(
                         tab = tab,
                         fullScreen = item.reminderFullScreen,
-                        pendingRepeatConfig = repeatConfigOf(item),
+                        pendingRepeatConfig = repeatConfigOf(item)
+                            ?: PendingRepeatConfig().takeIf { tab == ReminderTab.REPEAT && initialTab != null },
                         repeatRuleSummary = repeatConfigOf(item)?.let(::buildRepeatSummary),
                     ),
                     // Android 13+: an alarm scheduled without the permission is posted and dropped.
@@ -559,6 +547,29 @@ internal class ItemSheetController(
                 )
             }
         }
+    }
+
+    /**
+     * The free reminder limit, one gate for every way to set a date from the item sheet. True when
+     * [item] may not get one: the reminder sheet is then up in its locked state, with the way to Premium.
+     */
+    private suspend fun lockedAtReminderLimit(item: ChecklistFillItem): Boolean {
+        val limits = userLimits()
+        val limit = runCatching {
+            limits?.maxRecurringReminders?.takeUnless {
+                item.isReminderActive(Clock.System.now().toEpochMilliseconds()) ||
+                    limits.canAddReminder(repository.countActiveReminders())
+            }
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            // Open UNLOCKED rather than lock a paying behaviour behind a read error.
+            logger.error(tag, "reminder gate: countActiveReminders failed: ${e.message}", e)
+            null
+        } ?: return false
+        _state.update {
+            it.copy(reminder = InboxItemReminderUi(lockedAtLimit = limit, fullScreen = item.reminderFullScreen))
+        }
+        return true
     }
 
     private fun selectReminderTab(tab: ReminderTab) {
@@ -609,6 +620,55 @@ internal class ItemSheetController(
         )
     }
 
+    /** The shared write of a date and its alarm. */
+    private val reminderWriter = ItemReminderWriter(repository, reminderScheduler, analytics)
+
+    /**
+     * A one-shot date. From the reminder sheet its gates have already run; a due tile of the item sheet
+     * has no such sheet behind it, so the limit is checked here and the permission is asked after the
+     * write: the date stays even when the answer is no.
+     */
+    private fun saveDate(at: Long) {
+        if (_state.value.reminder != null) {
+            saveItemReminder(at, repeatRule = null, repeatTimeOfDayMinutes = null)
+            return
+        }
+        withOpenItem("set date") { target ->
+            if (lockedAtReminderLimit(target.item)) return@withOpenItem
+            reminderWriter.moveDate(target.checklistId, target.fill, target.item, at, config.analyticsSource)
+            if (target.item.alarmEnabled) askPermissionIfMissing()
+        }
+    }
+
+    /**
+     * The "Remind me" switch: the date stays, only its alarm goes. One-shot dates only, because nothing
+     * would move a silent series to its next occurrence.
+     */
+    fun setAlarmEnabled(enabled: Boolean) {
+        withOpenItem("alarm switch") { target ->
+            val written = reminderWriter.switchAlarm(
+                checklistId = target.checklistId,
+                fill = target.fill,
+                item = target.item,
+                enabled = enabled,
+                nowMillis = Clock.System.now().toEpochMilliseconds(),
+                source = config.analyticsSource,
+            )
+            if (!written) {
+                logger.warning(tag, "alarm switch: task ${target.item.id} has no one-shot date")
+                onMessage(Res.string.inbox_task_update_failed)
+                return@withOpenItem
+            }
+            if (enabled) askPermissionIfMissing()
+        }
+    }
+
+    private fun askPermissionIfMissing() {
+        if (!reminderScheduler.hasNotificationPermission()) {
+            _state.update { it.copy(notificationPermissionOpen = true) }
+        }
+    }
+
     /** Writes through the shared [ItemReminderWriter], then closes the reminder sheet. */
     private fun saveItemReminder(
         reminderAt: Long?,
@@ -617,10 +677,11 @@ internal class ItemSheetController(
     ) {
         val fullScreen = _state.value.reminder?.fullScreen == true
         withOpenItem("save reminder") { target ->
-            ItemReminderWriter(repository, reminderScheduler, analytics).write(
+            reminderWriter.write(
                 checklistId = target.checklistId,
                 fill = target.fill,
-                target = target.item,
+                // A series always rings: it has no switch to turn a muted date back on.
+                target = if (repeatRule != null) target.item.withAlarmEnabled(true) else target.item,
                 reminderAt = reminderAt,
                 source = config.analyticsSource,
                 repeatRule = repeatRule,
@@ -690,6 +751,19 @@ internal class ItemSheetController(
 
     // ── Custom date + time picker ────────────────────────────────────────────────────────────
 
+    /** "Pick a date" on the item sheet itself: the limit first, as when the reminder sheet opens. */
+    private fun openPickerFromItemSheet() {
+        val row = openRow()
+        if (row == null) {
+            logger.warning(tag, "date picker skipped: no row behind the open sheet")
+            onMessage(Res.string.inbox_task_update_failed)
+            return
+        }
+        scope.launch {
+            if (!lockedAtReminderLimit(row.item)) openCustomPicker()
+        }
+    }
+
     private fun openCustomPicker() {
         val tz = TimeZone.currentSystemDefault()
         val today = Clock.System.now().toLocalDateTime(tz).date
@@ -748,7 +822,7 @@ internal class ItemSheetController(
             return
         }
         _state.update { it.copy(customPicker = null) }
-        saveItemReminder(triggerAt, repeatRule = null, repeatTimeOfDayMinutes = null)
+        saveDate(triggerAt)
     }
 
     // ── Attachments ──────────────────────────────────────────────────────────────────────────

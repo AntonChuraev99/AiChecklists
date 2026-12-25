@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -327,6 +328,11 @@ private fun ListMenu(list: HomeListHeader?) {
                     text = { Text(stringResource(Res.string.checklist_rename)) },
                     leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                     onClick = { list.onIntent(InboxIntent.OnRenameChecklistClick) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.project_look_title)) },
+                    leadingIcon = { Icon(Icons.Outlined.Palette, null) },
+                    onClick = { list.onIntent(InboxIntent.OnProjectLookClick()) },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.inbox_project_delete), color = MaterialTheme.colorScheme.error) },

@@ -710,6 +710,151 @@ class ChecklistDetailItemReminderTest {
         assertFalse(contentState(vm).showNotificationPermissionSheet)
     }
 
+    // ── Task sheet: due tiles, picker, repeat, alarm switch ────────────────
+
+    private fun openTaskSheet(vm: ChecklistDetailViewModel, itemId: String) {
+        vm.onIntent(ChecklistDetailIntent.OnItemTapForDetails(itemId))
+        assertEquals(itemId, contentState(vm).itemDetailsSheetFor)
+    }
+
+    private fun storedItem(id: String) = repository.lastUpdatedFill?.items?.firstOrNull { it.id == id }
+
+    @Test
+    fun tile_setsTheDateAndItsAlarm_andTheTaskSheetStays() = runTest {
+        val vm = createViewModel()
+        openTaskSheet(vm, itemNoReminder.id)
+        val at = System.currentTimeMillis() + 3_600_000L
+
+        vm.onIntent(ChecklistDetailIntent.OnItemDateSet(itemNoReminder.id, at))
+
+        assertEquals(itemNoReminder.withReminderAt(at), storedItem(itemNoReminder.id))
+        assertEquals(listOf(ScheduledItemReminder(1L, 10L, itemNoReminder.id, at)), scheduler.scheduledItemReminders)
+        assertEquals(itemNoReminder.id, contentState(vm).itemDetailsSheetFor)
+    }
+
+    @Test
+    fun tile_thatWentByWhileTheSheetWasOpen_writesNothing_andSaysSo() = runTest {
+        val vm = createViewModel()
+        openTaskSheet(vm, itemNoReminder.id)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemDateSet(itemNoReminder.id, System.currentTimeMillis() - 1_000L))
+
+        assertNull(repository.lastUpdatedFill)
+        assertEquals(ChecklistDetailViewModel.SNACKBAR_REMINDER_IN_PAST, contentState(vm).snackbarMessage)
+    }
+
+    /** Two served values, so that a number written in the code cannot pass. */
+    @Test
+    fun tileAndPicker_lockOnlyAtTheServedLimit() = runTest {
+        val at = System.currentTimeMillis() + 3_600_000L
+        val ways = listOf(
+            ChecklistDetailIntent.OnItemDateSet(itemNoReminder.id, at),
+            ChecklistDetailIntent.OnItemDatePick(itemNoReminder.id),
+            ChecklistDetailIntent.OnItemRepeatClick(itemNoReminder.id),
+        )
+        for (limit in listOf(5, 7)) {
+            for (way in ways) {
+                for (active in listOf(limit - 1, limit)) {
+                    repository.lastUpdatedFill = null
+                    repository.activeRemindersCount = active
+                    val vm = createViewModel(maxRemindersFree = limit.toLong())
+                    openTaskSheet(vm, itemNoReminder.id)
+
+                    vm.onIntent(way)
+
+                    val locked = active == limit
+                    assertEquals(locked, contentState(vm).itemReminderSheetLocked, "limit $limit, active $active, $way")
+                    if (locked) {
+                        assertNull(repository.lastUpdatedFill)
+                        assertFalse(contentState(vm).showCustomPicker)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun tile_withoutPermission_keepsTheDate_asks_andADenialSaysNothingWillRing() = runTest {
+        scheduler.notificationPermissionGranted = false
+        val vm = createViewModel()
+        openTaskSheet(vm, itemNoReminder.id)
+        val at = System.currentTimeMillis() + 3_600_000L
+
+        vm.onIntent(ChecklistDetailIntent.OnItemDateSet(itemNoReminder.id, at))
+        assertEquals(at, storedItem(itemNoReminder.id)?.reminderAt)
+        assertTrue(contentState(vm).showNotificationPermissionSheet)
+
+        vm.onIntent(ChecklistDetailIntent.OnNotificationPermissionResult(granted = false))
+        val state = contentState(vm)
+        assertFalse(state.showNotificationPermissionSheet)
+        assertFalse(state.showReminderSheet, "the checklist's own reminder sheet must not open")
+        assertEquals(itemNoReminder.id, state.itemDetailsSheetFor)
+        assertEquals(ChecklistDetailViewModel.SNACKBAR_REMINDER_PERMISSION_DENIED, state.snackbarMessage)
+    }
+
+    @Test
+    fun pickedDate_datesTheTask_keepsItMuted_andReturnsToTheTaskSheet() = runTest {
+        val muted = itemWithOneShotReminder.withAlarmEnabled(false)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(muted))
+        val vm = createViewModel()
+        openTaskSheet(vm, muted.id)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemDatePick(muted.id))
+        assertTrue(contentState(vm).showCustomPicker)
+        vm.onIntent(ChecklistDetailIntent.OnDateSelected(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000))
+        vm.onIntent(ChecklistDetailIntent.OnTimeSelected(hour = 10, minute = 0))
+
+        val stored = assertNotNull(storedItem(muted.id))
+        assertTrue(assertNotNull(stored.reminderAt) > muted.reminderAt!!)
+        assertFalse(stored.alarmEnabled)
+        assertTrue(scheduler.scheduledItemReminders.isEmpty())
+        assertTrue(scheduler.scheduledReminders.isEmpty())
+        assertFalse(contentState(vm).showCustomPicker)
+        assertEquals(muted.id, contentState(vm).itemDetailsSheetFor)
+    }
+
+    @Test
+    fun repeatRow_opensTheRepeatTab_withARuleReadyToSave() = runTest {
+        val vm = createViewModel()
+        openTaskSheet(vm, itemNoReminder.id)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemRepeatClick(itemNoReminder.id))
+
+        val state = contentState(vm)
+        assertEquals(itemNoReminder.id, state.itemReminderSheetFor)
+        assertEquals(ReminderTab.REPEAT, state.activeItemReminderTab)
+        assertNotNull(state.pendingRepeatConfig)
+    }
+
+    /** A series has no switch, so one saved over a muted date would stay silent for good. */
+    @Test
+    fun aRepeatSavedOverAMutedDate_rings() = runTest {
+        val muted = itemWithOneShotReminder.withAlarmEnabled(false)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(muted))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnSaveItemReminder(muted.id, null, repeatRule, 9 * 60, fullScreen = false))
+
+        assertTrue(assertNotNull(storedItem(muted.id)).alarmEnabled)
+        assertEquals(muted.id, scheduler.scheduledItemRepeats.single().itemId)
+    }
+
+    @Test
+    fun alarmSwitch_mutesTheDate_andRingsItAgain() = runTest {
+        val vm = createViewModel()
+        openTaskSheet(vm, itemWithOneShotReminder.id)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(itemWithOneShotReminder.id, enabled = false))
+        assertEquals(itemWithOneShotReminder.withAlarmEnabled(false), storedItem(itemWithOneShotReminder.id))
+        assertTrue(itemWithOneShotReminder.id in scheduler.cancelledItemReminders)
+        assertTrue(scheduler.scheduledItemReminders.isEmpty())
+
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(itemWithOneShotReminder.id, enabled = true))
+        assertEquals(itemWithOneShotReminder, storedItem(itemWithOneShotReminder.id))
+        assertEquals(itemWithOneShotReminder.reminderAt, scheduler.scheduledItemReminders.single().triggerAtMillis)
+    }
+
     // ─── Test doubles ─────────────────────────────────────────────────────
 
     data class ScheduledItemReminder(val checklistId: Long, val fillId: Long, val itemId: String, val triggerAtMillis: Long)

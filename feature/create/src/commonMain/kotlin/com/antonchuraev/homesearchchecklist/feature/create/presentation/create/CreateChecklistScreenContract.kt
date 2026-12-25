@@ -82,6 +82,10 @@ data class CreateChecklistState(
     // Create mode starts with the new-checklist default; edit mode overwrites it from the loaded row.
     val separateCompleted: Boolean = NEW_CHECKLIST_SEPARATE_COMPLETED,
     val autoDeleteCompleted: Boolean = false,
+    /** The project's colour and emoji: a draft like the name, written on Create / Save. Null = not chosen. */
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
+    val lookSheetOpen: Boolean = false,
 
     // ── Reminder (DESIGN_SPEC §2.1 / §2.5) ──────────────────────────────────────────────────────
     //
@@ -118,6 +122,10 @@ sealed interface CreateChecklistIntent : Intent {
     data object OnSaveClick : CreateChecklistIntent
     data object OnChooseTemplateClick : CreateChecklistIntent
     data class OnNameChange(val name: String) : CreateChecklistIntent
+    data object OnLookClick : CreateChecklistIntent
+    data object OnLookDismiss : CreateChecklistIntent
+    data class OnColorSelected(val colorIndex: Int?) : CreateChecklistIntent
+    data class OnEmojiSelected(val emoji: String?) : CreateChecklistIntent
     data class OnNewItemTextChange(val text: String) : CreateChecklistIntent
     data object OnAddItemFromInput : CreateChecklistIntent
     data class OnDeleteItem(val item: ChecklistItem) : CreateChecklistIntent

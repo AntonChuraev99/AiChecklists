@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiRecipe
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiStudioUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import org.jetbrains.compose.resources.StringResource
 
@@ -87,6 +88,8 @@ sealed interface DeskScreenState : State {
          * it has no detail screen of its own (same rule as the Inbox sheet's "Open project").
          */
         val itemSheetCanOpenList: Boolean = false,
+        /** The list the sheet's task lives in; null = the list is gone. */
+        val itemSheetProject: ItemSheetProject? = null,
         val snackbar: DeskSnackbar? = null,
         val pinOffer: Boolean = false,
         val exportSupported: Boolean = false,
@@ -459,6 +462,9 @@ enum class DeskItemSurface {
 
     /** A Week-ahead (Large) agenda row. Not [Today]: the first-tick pin offer is Today-only. */
     Week,
+
+    /** The round check of the item sheet, whatever tile opened it. */
+    Sheet,
 }
 
 sealed interface DeskIntent : Intent {
@@ -485,6 +491,9 @@ sealed interface DeskIntent : Intent {
 
     /** The sheet's "Open list" row: closes the sheet and opens the item's list (its own fill). */
     data object OpenItemSheetList : DeskIntent
+
+    /** The sheet's "Remind me" switch. */
+    data class ItemSheetAlarm(val enabled: Boolean) : DeskIntent
     data class MarkReminderDone(val checklistId: Long, val fillId: Long, val fillItemId: String) : DeskIntent
     data class ChangeReminderTime(val target: DeskItemSheetTarget) : DeskIntent
     data object AddReminder : DeskIntent

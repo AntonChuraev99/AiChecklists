@@ -60,6 +60,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -74,7 +75,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.com
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.defaultDayScreenPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckOutcome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.keepWithinToday
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.oneHourLater
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -86,6 +86,27 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.StringResource
+import aichecklists.core.designsystem.generated.resources.calendar_added_to
+import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
+import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.captureTimeOn
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withCustomReminder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableAttachmentStorage
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableCalendarLauncher
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import kotlinx.coroutines.Job
 
 private const val TAG = "TodayViewModel"
 
@@ -115,6 +136,9 @@ private const val PAYWALL_SOURCE_DOCK_REPEAT = "calendar_capture_repeat_limit"
 
 /** Paywall attribution for "Today" on an undated task when the free reminders are used up. */
 private const val PAYWALL_SOURCE_UNDATED = "my_day_reminder_limit"
+
+/** Paywall attribution for the locked repeat in the Calendar page's item sheet. */
+private const val PAYWALL_SOURCE_SHEET = "calendar_item_reminder"
 
 // Wire values of [AnalyticsParams.SOURCE] for the actions of the "My day" page.
 private const val SOURCE_MY_DAY = "my_day"
@@ -180,6 +204,13 @@ class TodayViewModel(
     private val activationCoordinator: ActivationCoordinator = ActivationCoordinator.NoOp,
     // "N tasks done today" of the My day page. Null (hand-built test VMs) = a finished day reads as empty.
     private val completedItems: CompletedItemsRepository? = null,
+    // The end of the day on "My day". Null (hand-built test VMs) = no evening card.
+    carryOver: CarryOverUseCase? = null,
+    morningSummary: MorningSummaryRepository? = null,
+    datastore: AppDatastore? = null,
+    // The shared item sheet over the Calendar page.
+    attachmentStorage: AttachmentStoragePort? = null,
+    calendarEventLauncher: CalendarEventLauncher? = null,
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
 
     /** Stable snapshot of "now" at VM creation (epoch millis). */
@@ -276,6 +307,104 @@ class TodayViewModel(
     private val checkWriter = ItemCheckWriter(repository, reminderScheduler, analytics, logger)
     private val reminderWriter = ItemReminderWriter(repository, reminderScheduler, analytics)
 
+    private val minutes: Flow<Long> = flow {
+        while (true) {
+            val now = currentTimeMillis()
+            emit(now)
+            delay(MINUTE_MILLIS - now % MINUTE_MILLIS)
+        }
+    }
+
+    private val eveningController = EveningController(
+        scope = viewModelScope,
+        repository = repository,
+        deps = EveningDeps(carryOver, completedItems, morningSummary, datastore),
+        dropper = TaskDropper(repository, reminderScheduler, logger),
+        logger = logger,
+        minutes = minutes,
+        now = ::currentTimeMillis,
+    )
+
+    /** The end of the day: the card on "My day", "Move what's left" and "Good night". */
+    val evening: StateFlow<EveningState> = eveningController.state
+
+    // ─── Capture target and day ──────────────────────────────────────────────
+
+    /** Lists a capture can go to, the Inbox first. Empty until the Inbox exists: the chip then names it anyway. */
+    val captureTargets: StateFlow<List<CaptureTarget>> =
+        combine(repository.observeInbox(), repository.projects) { inbox, projects ->
+            (listOfNotNull(inbox) + projects).map { CaptureTarget(it.id, it.name, it.isInbox, it.colorIndex, it.emoji) }
+        }.catch { e ->
+            logger.error(TAG, "capture targets failed to load: ${e.message}", e)
+            emit(emptyList())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), emptyList())
+
+    private val _captureTargetId = MutableStateFlow<Long?>(null)
+
+    /** The project picked in the dock; null = the system Inbox. Kept while the dock is open. */
+    val captureTargetId: StateFlow<Long?> = _captureTargetId
+
+    /** The day of the Calendar page a capture is for; null = this screen's own default. */
+    private var captureDay: LocalDate? = null
+
+    // ─── Item sheet ──────────────────────────────────────────────────────────
+
+    private val sheetTarget = MutableStateFlow<SheetTarget?>(null)
+    private val sheetItem = MutableStateFlow<ChecklistFillItem?>(null)
+    private var sheetJob: Job? = null
+
+    private val sheet = ItemSheetController(
+        scope = viewModelScope,
+        repository = repository,
+        reminderScheduler = reminderScheduler,
+        analytics = analytics,
+        logger = logger,
+        attachmentStorage = attachmentStorage ?: UnavailableAttachmentStorage,
+        calendarEventLauncher = calendarEventLauncher ?: UnavailableCalendarLauncher,
+        config = ItemSheetHostConfig(
+            tag = TAG,
+            analyticsSource = SOURCE_CALENDAR,
+            permissionSource = NotificationPermissionSource.ITEM_REMINDER,
+            deletedEvent = null,
+        ),
+        userLimits = { _userLimits.value },
+        rows = { itemId ->
+            val target = sheetTarget.value
+            sheetItem.value?.takeIf { target != null && it.id == itemId }?.let { ItemSheetRow(target!!.checklistId, target.fillId, it) }
+        },
+        onMessage = { text -> viewModelScope.launch { showMessage(text) } },
+        onOpenAttachment = { path, mimeType -> emitSideEffect(TodaySideEffect.OpenAttachment(path, mimeType)) },
+        onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_SHEET) },
+    )
+
+    /** The task of the Calendar page the shared sheet is open over; null = shut, or the row is not read yet. */
+    internal val itemSheet: StateFlow<ItemSheetUi?> =
+        combine(sheetTarget, sheetItem, sheet.state, _userLimits) { target, item, state, limits ->
+            if (target != null && item != null && state.taskId == item.id) state.toUi(item, limits) else null
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), null)
+
+    /** The list that task lives in; null until it is read. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val itemSheetProject: StateFlow<ItemSheetProject?> = sheetTarget
+        .map { it?.checklistId }
+        .distinctUntilChanged()
+        .flatMapLatest { id ->
+            if (id == null) {
+                flowOf(null)
+            } else {
+                repository.observeChecklistById(id)
+                    .map { list -> list?.let { ItemSheetProject(it.id, it.name, it.isInbox, it.colorIndex, it.emoji) } }
+                    .onStart { emit(null) }
+                    .catch { e ->
+                        logger.error(TAG, "the sheet's list $id failed to load: ${e.message}", e)
+                        emit(null)
+                    }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), null)
+
+    private data class SheetTarget(val checklistId: Long, val fillId: Long, val itemId: String)
+
     init {
         observePremium()
         // Declared after [_draft] and read by nothing above it — see the property's own note on
@@ -341,8 +470,28 @@ class TodayViewModel(
                     AiEntrySource.CAPTURE_DOCK_CALENDAR,
                 )
             }
-            is TodayIntent.OnTaskDone -> markDone(intent.task, intent.fromNextCard)
+            is TodayIntent.OnTaskDone -> markDone(intent.task, if (intent.fromNextCard) SOURCE_MY_DAY_CARD else SOURCE_MY_DAY)
             is TodayIntent.OnUndoDone -> undoDone(intent.task)
+            is TodayIntent.OnCalendarTick ->
+                if (intent.done) markDone(intent.task, SOURCE_CALENDAR) else undoDone(intent.task, SOURCE_CALENDAR)
+            is TodayIntent.OnOpenTask -> openSheet(SheetTarget(intent.checklistId, intent.fillId, intent.itemId))
+            is TodayIntent.OnItemSheet -> sheet.onAction(intent.action)
+            is TodayIntent.OnItemSheetTick -> tickFromSheet(intent.done)
+            is TodayIntent.OnItemSheetAlarm -> sheet.setAlarmEnabled(intent.enabled)
+            TodayIntent.OnItemSheetOpenList -> {
+                val target = sheetTarget.value
+                sheet.close()
+                if (target == null) logger.warning(TAG, "open list: no sheet is open")
+                else appNavigator.navigateToChecklistDetail(target.checklistId, focusItemId = target.itemId)
+            }
+            is TodayIntent.OnEvening -> eveningController.onIntent(intent.evening)
+            is TodayIntent.OnCaptureDayChanged -> changeCaptureDay(intent.epochDay?.let(LocalDate::fromEpochDays))
+            is TodayIntent.OnCaptureTargetSelected -> _captureTargetId.value = intent.checklistId
+            TodayIntent.OnCaptureDockClosed -> _captureTargetId.value = null
+            is TodayIntent.OnDraftHandedToChat -> if (_draft.value.text.trim() == intent.text) {
+                _draft.value = freshDraft()
+                dueController.reset()
+            }
             is TodayIntent.OnTaskLater -> moveOneHourLater(intent.task)
             is TodayIntent.OnUndatedToday -> dateForToday(intent.task)
             TodayIntent.OnOpenCapturedChecklist -> {
@@ -427,12 +576,14 @@ class TodayViewModel(
             }
         }
 
+        val pickedTarget = _captureTargetId.value
         viewModelScope.launch {
             runCatching {
                 // The Inbox row may legitimately not exist yet: a user can reach the Calendar tab
                 // before ever opening the Inbox tab, and EnsureInboxUseCase is invoked from there.
-                val inboxName = getString(Res.string.inbox_checklist_name)
-                val inboxId = ensureInbox(inboxName) ?: error("Inbox unavailable")
+                val inboxId = pickedTarget
+                    ?: ensureInbox(getString(Res.string.inbox_checklist_name))
+                    ?: error("Inbox unavailable")
                 val checklist = repository.getChecklistById(inboxId)
                     ?: error("Checklist $inboxId not found")
                 val fill = repository.getDefaultFillByChecklistId(inboxId).first()
@@ -472,15 +623,15 @@ class TodayViewModel(
                 if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
                     activationCoordinator.onUserTaskCreated(ReminderTarget.Item(inboxId, fill.id, fillItem.id, text))
                 }
-                inboxId
-            }.onSuccess { inboxId ->
+                checklist
+            }.onSuccess { checklist ->
                 // Reset to a FRESH day draft, not an empty one: the next capture on this screen wants
                 // the same default chip, recomputed against the clock as it stands now.
-                _draft.value = dayScreenDraft()
+                _draft.value = freshDraft()
                 // ...and the rail with it: the dock stays open for the next capture, so a planner
                 // left expanded would sit over a fresh draft with the AI source row still hidden.
                 dueController.reset()
-                lastCapturedChecklistId = inboxId
+                lastCapturedChecklistId = checklist.id
                 // Same event and param shape as `InboxViewModel.addTask`, with this tab's own SOURCE
                 // value: the create-FAB funnel counts `inbox_quick_added`, so a capture made here and
                 // not emitted is a capture the funnel never sees. A third wire value rather than
@@ -507,7 +658,11 @@ class TodayViewModel(
                 )
                 emitSideEffect(
                     TodaySideEffect.ShowCaptureMessage(
-                        text = getString(Res.string.today_task_captured_message),
+                        text = if (checklist.isInbox || pickedTarget == null) {
+                            getString(Res.string.today_task_captured_message)
+                        } else {
+                            getString(Res.string.calendar_added_to, checklist.name)
+                        },
                         actionLabel = getString(Res.string.today_task_captured_action),
                     )
                 )
@@ -566,15 +721,8 @@ class TodayViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildMyDayFlow(): Flow<MyDayState> {
-        val clock = flow {
-            while (true) {
-                val now = currentTimeMillis()
-                emit(now)
-                delay(MINUTE_MILLIS - now % MINUTE_MILLIS)
-            }
-        }
-        val day = clock.map { computeTodayRange(it) }.distinctUntilChanged().flatMapLatest(::observeDay)
-        return combine(clock, day) { now, content -> content.copy(nowMillis = now) as MyDayState }
+        val day = minutes.map { computeTodayRange(it) }.distinctUntilChanged().flatMapLatest(::observeDay)
+        return combine(minutes, day) { now, content -> content.copy(nowMillis = now) as MyDayState }
             .catch { e ->
                 logger.error(TAG, "my day stream failed: ${e.message}", e)
                 emit(MyDayState.Failed)
@@ -621,16 +769,85 @@ class TodayViewModel(
             }
         }
 
+    // ─── Capture day ─────────────────────────────────────────────────────────
+
+    /** The day under the open dock changed. The typed text stays, the date becomes that day's. */
+    private fun changeCaptureDay(day: LocalDate?) {
+        if (day == captureDay) return
+        captureDay = day
+        val draft = _draft.value
+        _draft.value = freshDraft().copy(text = draft.text, important = draft.important, attachments = draft.attachments)
+    }
+
+    private fun freshDraft(): TaskDraft =
+        captureDay?.let { TaskDraft().withCustomReminder(captureTimeOn(it, TimeZone.currentSystemDefault())) } ?: dayScreenDraft()
+
+    // ─── Item sheet ──────────────────────────────────────────────────────────
+
+    /** The row is observed while the sheet is open: a change made elsewhere shows, a deletion closes it. */
+    private fun openSheet(target: SheetTarget) {
+        sheetJob?.cancel()
+        sheetItem.value = null
+        sheetTarget.value = target
+        sheet.open(target.itemId)
+        sheetJob = viewModelScope.launch {
+            launch {
+                sheet.state.first { it.taskId != target.itemId }
+                this@launch.coroutineContext[Job]?.parent?.cancel()
+            }
+            repository.getFillsByChecklistId(target.checklistId)
+                .map { fills -> fills.firstOrNull { it.id == target.fillId }?.items?.firstOrNull { it.id == target.itemId } }
+                .catch { e ->
+                    logger.error(TAG, "sheet row ${target.itemId} failed to load: ${e.message}", e)
+                    sheet.close()
+                    viewModelScope.launch { showMessage(Res.string.inbox_task_update_failed) }
+                }
+                .collect { item ->
+                    if (item != null) {
+                        sheetItem.value = item
+                    } else if (!sheet.isRemoving(target.itemId)) {
+                        logger.warning(TAG, "item ${target.itemId} is gone under the open sheet")
+                        viewModelScope.launch { showMessage(Res.string.desk_msg_item_gone) }
+                        sheet.close()
+                    }
+                }
+        }
+    }
+
+    /** The page's own tick, with its message and undo. */
+    private fun tickFromSheet(done: Boolean) {
+        val target = sheetTarget.value
+        val item = sheetItem.value
+        if (target == null || item == null || item.id != target.itemId) {
+            logger.warning(TAG, "sheet tick: no task is open")
+            viewModelScope.launch { showMessage(Res.string.inbox_task_update_failed) }
+            return
+        }
+        sheet.close()
+        val task = MyDayTask(
+            id = item.id,
+            checklistId = target.checklistId,
+            fillId = target.fillId,
+            itemId = item.id,
+            title = item.text,
+            checklistName = "",
+            isInbox = false,
+            dueAt = item.reminderAt ?: item.repeatNextAt ?: 0L,
+            isRecurring = item.repeatRule != null,
+        )
+        if (done) markDone(task, SOURCE_CALENDAR) else undoDone(task, SOURCE_CALENDAR)
+    }
+
     // ─── My day actions ───────────────────────────────────────────────────────
 
     /** The Inbox's own tick write. The row leaves the page, so the message carries the way back. */
-    private fun markDone(task: MyDayTask, fromNextCard: Boolean) = onMyDayTask("mark done", task.itemId) { itemId ->
+    private fun markDone(task: MyDayTask, source: String) = onMyDayTask("mark done", task.itemId) { itemId ->
         val outcome = checkWriter.setChecked(
             checklistId = task.checklistId,
             fillId = task.fillId,
             itemId = itemId,
             checked = true,
-            source = if (fromNextCard) SOURCE_MY_DAY_CARD else SOURCE_MY_DAY,
+            source = source,
         )
         when (outcome) {
             ItemCheckOutcome.Written -> emitSideEffect(
@@ -647,13 +864,13 @@ class TodayViewModel(
         }
     }
 
-    private fun undoDone(task: MyDayTask) = onMyDayTask("undo done", task.itemId) { itemId ->
+    private fun undoDone(task: MyDayTask, source: String = SOURCE_MY_DAY_UNDO) = onMyDayTask("undo done", task.itemId) { itemId ->
         checkWriter.setChecked(
             checklistId = task.checklistId,
             fillId = task.fillId,
             itemId = itemId,
             checked = false,
-            source = SOURCE_MY_DAY_UNDO,
+            source = source,
         )
     }
 
@@ -883,6 +1100,36 @@ sealed interface TodayIntent : Intent {
     /** A task of "My day" was ticked, on its row or on the next-task card. */
     data class OnTaskDone(val task: MyDayTask, val fromNextCard: Boolean = false) : TodayIntent
 
+    /** A task of the Calendar page was ticked or, when it was done, unticked. */
+    data class OnCalendarTick(val task: MyDayTask, val done: Boolean) : TodayIntent
+
+    /** A task of the Calendar page was tapped: the shared item sheet opens over the page. */
+    data class OnOpenTask(val checklistId: Long, val fillId: Long, val itemId: String) : TodayIntent
+
+    /** Anything done in that sheet. */
+    data class OnItemSheet(val action: ItemSheetAction) : TodayIntent
+
+    /** The round check of that sheet: the page's own tick, then the sheet closes. */
+    data class OnItemSheetTick(val done: Boolean) : TodayIntent
+
+    /** The "Remind me" switch of that sheet. */
+    data class OnItemSheetAlarm(val enabled: Boolean) : TodayIntent
+
+    /** The project row of that sheet. */
+    data object OnItemSheetOpenList : TodayIntent
+
+    /** Anything done at the end of the day. */
+    data class OnEvening(val evening: EveningIntent) : TodayIntent
+
+    /** The day captures are for while the dock is over the Calendar page; null = the screen's default. */
+    data class OnCaptureDayChanged(val epochDay: Long?) : TodayIntent
+
+    data class OnCaptureTargetSelected(val checklistId: Long) : TodayIntent
+    data object OnCaptureDockClosed : TodayIntent
+
+    /** The chat took the draft; it is cleared unless the user has typed on. */
+    data class OnDraftHandedToChat(val text: String) : TodayIntent
+
     /** Snackbar action after [OnTaskDone]. */
     data class OnUndoDone(val task: MyDayTask) : TodayIntent
 
@@ -910,6 +1157,8 @@ sealed interface TodayIntent : Intent {
  */
 sealed interface TodaySideEffect : SideEffect {
     data class ShowCaptureMessage(val text: String, val actionLabel: String?) : TodaySideEffect
+
+    data class OpenAttachment(val path: String, val mimeType: String?) : TodaySideEffect
 
     /** [task] travels with the message: with two quick ticks each snackbar undoes its own. */
     data class ShowUndoDone(val text: String, val actionLabel: String, val task: MyDayTask) : TodaySideEffect

@@ -8,13 +8,24 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -59,11 +70,51 @@ class CalendarViewModel(
         .flatMapLatest { buildRemindersFlow() }
         .defaultStateIn(CalendarState.Loading)
 
+    private val shownWeek = MutableStateFlow<LocalDate?>(null)
+
+    /**
+     * The v2 page: the same [-7d, +30d] window, done tasks included, plus the weeks around the one on
+     * screen when the user leafs past the window. Follows the local day across midnight.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val week: StateFlow<CalendarWeekState> = _retryTrigger
+        .flatMapLatest { attempt -> buildWeekFlow().onStart { if (attempt > 0) emit(CalendarWeekState.Loading) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(WEEK_STOP_MS), CalendarWeekState.Loading)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun buildWeekFlow(): Flow<CalendarWeekState> {
+        val today = flow {
+            while (true) {
+                val now = clock()
+                emit(KtInstant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date)
+                delay(MINUTE_MS - now % MINUTE_MS)
+            }
+        }.distinctUntilChanged()
+        return today.flatMapLatest { date ->
+            val window = windowRange(date)
+            val extra = shownWeek.map { week -> week?.let { extraRange(window, it) } }
+                .distinctUntilChanged()
+                .flatMapLatest { range -> if (range == null) flowOf(emptyList()) else observe(range) }
+            combine(observe(window), extra) { base, more ->
+                CalendarWeekState.Content(calendarDays(base + more, date, TimeZone.currentSystemDefault())) as CalendarWeekState
+            }
+        }.catch { e ->
+            logger.error(TAG, "calendar week failed to load: ${e.message}", e)
+            emit(CalendarWeekState.Failed)
+        }
+    }
+
+    private fun observe(range: DayRange): Flow<List<TodayReminderInfo>> {
+        val (from, to) = range.millis(TimeZone.currentSystemDefault())
+        return repository.observeRemindersInRangeWithDone(from, to)
+    }
+
     // ─── Intent handling ─────────────────────────────────────────────────────
 
     override fun onIntent(intent: CalendarIntent) {
         when (intent) {
             is CalendarIntent.OnReminderClick -> handleReminderClick(intent.info)
+            is CalendarIntent.OnWeekShown -> shownWeek.value = LocalDate.fromEpochDays(intent.startEpochDay)
             CalendarIntent.OnRetry -> _retryTrigger.update { it + 1 }
         }
     }
@@ -226,6 +277,8 @@ class CalendarViewModel(
         internal const val PAST_DUE_LABEL = "Past due"
         private const val MS_PER_DAY = 86_400_000L
         private const val DAY_MS = 86_400_000L
+        private const val MINUTE_MS = 60_000L
+        private const val WEEK_STOP_MS = 5_000L
         private const val PAST_DAYS_MS = 7 * DAY_MS
         private const val FUTURE_DAYS_MS = 30 * DAY_MS
     }

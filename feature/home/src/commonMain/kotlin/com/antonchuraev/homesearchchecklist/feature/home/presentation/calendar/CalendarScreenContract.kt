@@ -41,6 +41,17 @@ sealed interface CalendarState : State {
     data class Error(val message: String) : CalendarState
 }
 
+// ─── Week (v2) ────────────────────────────────────────────────────────────────
+
+/** The days of the v2 Calendar page, done tasks included. See [CalendarViewModel.week]. */
+sealed interface CalendarWeekState {
+    data object Loading : CalendarWeekState
+    data class Content(val days: CalendarDays) : CalendarWeekState
+
+    /** The read failed (already logged); [CalendarIntent.OnRetry] reads again. */
+    data object Failed : CalendarWeekState
+}
+
 // ─── Intent ───────────────────────────────────────────────────────────────────
 
 /**
@@ -50,6 +61,9 @@ sealed interface CalendarIntent : Intent {
 
     /** User tapped a reminder row. */
     data class OnReminderClick(val info: TodayReminderInfo) : CalendarIntent
+
+    /** The week starting on [startEpochDay] is on screen: load it when the window does not reach it. */
+    data class OnWeekShown(val startEpochDay: Long) : CalendarIntent
 
     /** User tapped "Retry" after an error. */
     data object OnRetry : CalendarIntent

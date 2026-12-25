@@ -8,7 +8,10 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 
 private const val TAG = "ProjectsViewModel"
@@ -81,6 +85,24 @@ internal fun toProjectRow(
         // Unfiltered on purpose — see the folder note above. Same fill-first / template-fallback
         // source as the counts, so the three can not answer from two different snapshots.
         isEmpty = (nodes?.size ?: checklist.items.size) == 0,
+        nextTitle = nextTitle(leaves?.filterNot { it.checked }?.map { it.text to it.priority }
+            ?: checklist.items.filterNot { it.isFolder }.map { it.text to it.priority }),
+        colorIndex = checklist.colorIndex,
+        emoji = checklist.emoji,
+        coverImagePath = fill?.coverImagePath?.takeIf { it.isNotBlank() },
+    )
+}
+
+/** The project screen's order (`withSortedItems`): priority first, then the list's own order. */
+private fun nextTitle(open: List<Pair<String, Int>>): String? =
+    open.filter { it.first.isNotBlank() }.maxByOrNull { it.second }?.first
+
+/** While the sheet is open its choice is on the card too, ahead of the write. */
+internal fun ProjectsScreenState.withLook(look: ProjectLookUi?): ProjectsScreenState = when {
+    this !is ProjectsScreenState.Content || look == null -> this
+    else -> copy(
+        projects = projects.map { if (it.checklistId == look.checklistId) it.copy(colorIndex = look.colorIndex, emoji = look.emoji) else it },
+        look = look,
     )
 }
 
@@ -104,7 +126,14 @@ class ProjectsViewModel(
     private val repository: ChecklistRepository,
     private val navigator: AppNavigator,
     private val logger: AppLogger,
-) : AppViewModel<ProjectsScreenState, ProjectsIntent, Nothing>() {
+) : AppViewModel<ProjectsScreenState, ProjectsIntent, ProjectsSideEffect>() {
+
+    private val _sideEffect = Channel<ProjectsSideEffect>(Channel.BUFFERED)
+    val sideEffect: Flow<ProjectsSideEffect> = _sideEffect.receiveAsFlow()
+
+    private val lookEditor = ProjectLookEditor(viewModelScope, repository, logger) {
+        _sideEffect.trySend(ProjectsSideEffect.LookNotSaved)
+    }
 
     /** Incrementing this re-subscribes the checklist stream through flatMapLatest. */
     private val _retryTrigger = MutableStateFlow(0)
@@ -120,6 +149,7 @@ class ProjectsViewModel(
             // this flow whenever the tab is re-entered, and that should show the cached state.
             buildProjectsFlow().onStart { if (attempt > 0) emit(ProjectsScreenState.Loading) }
         }
+        .combine(lookEditor.look) { state, look -> state.withLook(look) }
         .defaultStateIn(ProjectsScreenState.Loading)
 
     override fun onIntent(intent: ProjectsIntent) {
@@ -144,7 +174,21 @@ class ProjectsViewModel(
             ProjectsIntent.OnTemplatesClick -> navigator.navigateToTemplatesScreen()
 
             ProjectsIntent.OnRetry -> _retryTrigger.update { it + 1 }
+
+            is ProjectsIntent.OnProjectLookClick -> openLook(intent.checklistId)
+            is ProjectsIntent.OnProjectColorSelected -> lookEditor.setColor(intent.colorIndex)
+            is ProjectsIntent.OnProjectEmojiSelected -> lookEditor.setEmoji(intent.emoji)
+            ProjectsIntent.OnProjectLookDismiss -> lookEditor.dismiss()
         }
+    }
+
+    private fun openLook(checklistId: Long) {
+        val row = (screenState.value as? ProjectsScreenState.Content)?.projects?.firstOrNull { it.checklistId == checklistId }
+        if (row == null) {
+            logger.warning(TAG, "project look skipped: $checklistId is not on screen")
+            return
+        }
+        lookEditor.open(ProjectLookUi(row.checklistId, row.title, row.colorIndex, row.emoji))
     }
 
     /**

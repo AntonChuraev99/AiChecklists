@@ -378,7 +378,8 @@ fun DeskContent(
     WhilePageShown {
         BottomChromeOverrideEffect(
             when {
-                !compact -> null
+                // The bar is drawn in the page there, and takes the plate's place all the same.
+                !compact -> if (editBar != null || aiBarShown) BottomChrome.Hidden else null
                 editBar != null -> BottomChrome.Replace(editBar)
                 aiBarShown -> BottomChrome.Replace(aiBar)
                 aiEntry -> BottomChrome.Extend(aiRow)

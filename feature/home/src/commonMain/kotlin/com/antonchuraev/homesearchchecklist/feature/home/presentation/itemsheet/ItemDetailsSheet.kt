@@ -1,53 +1,57 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_attachments
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_delete
+import aichecklists.core.designsystem.generated.resources.attachment_add_image_button
+import aichecklists.core.designsystem.generated.resources.desk_action_add
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_edit_note
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_note
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_open_link
 import aichecklists.core.designsystem.generated.resources.detail_item_sheet_action_reminder
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_subtitle_attachment_count_one
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_subtitle_attachment_count_other
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_subtitle_no_attachments
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_subtitle_no_note
-import aichecklists.core.designsystem.generated.resources.detail_item_sheet_subtitle_no_reminder
+import aichecklists.core.designsystem.generated.resources.task_sheet_attachments
+import aichecklists.core.designsystem.generated.resources.activation_sheet_cta
 import aichecklists.core.designsystem.generated.resources.folder_move
+import aichecklists.core.designsystem.generated.resources.inbox_task_sheet_delete
+import aichecklists.core.designsystem.generated.resources.inbox_title
+import aichecklists.core.designsystem.generated.resources.item_create_chip_important
+import aichecklists.core.designsystem.generated.resources.item_create_chip_repeat
 import aichecklists.core.designsystem.generated.resources.item_priority_mark
 import aichecklists.core.designsystem.generated.resources.item_priority_unmark
+import aichecklists.core.designsystem.generated.resources.next_task_mark_done
+import aichecklists.core.designsystem.generated.resources.onboarding_showcase_attach_title
+import aichecklists.core.designsystem.generated.resources.reminder_ends_never
 import aichecklists.core.designsystem.generated.resources.save
+import aichecklists.core.designsystem.generated.resources.task_sheet_add_note
+import aichecklists.core.designsystem.generated.resources.task_sheet_mark_not_done
+import aichecklists.core.designsystem.generated.resources.task_sheet_no
+import aichecklists.core.designsystem.generated.resources.task_sheet_project
+import aichecklists.core.designsystem.generated.resources.task_sheet_remind_at
+import aichecklists.core.designsystem.generated.resources.task_sheet_yes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Note
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.NoteAdd
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -63,39 +69,88 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.PlatformCapabilities
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.asWholeUrl
 import com.antonchuraev.homesearchchecklist.desingsystem.util.displayDomain
 import com.antonchuraev.homesearchchecklist.desingsystem.util.extractUrls
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelStyle
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentThumbnail
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentsThumbnailRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.formatItemReminderLabel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
+import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import kotlin.time.Clock
+import kotlin.time.Instant
+
+/** The list a task lives in, for the sheet's Project row. The system Inbox is named by the sheet. */
+@Immutable
+data class ItemSheetProject(
+    val checklistId: Long,
+    val name: String,
+    val isInbox: Boolean,
+    val colorIndex: Int? = null,
+    val emoji: String? = null,
+    /** What a tap on the row does, for a screen reader. */
+    val clickLabel: String? = null,
+)
 
 /**
- * Things-style detail sheet for a checklist item: editable name plus one row per per-item action —
- * Reminder, Note, Open link (one per URL in the text/note), Attachments, Priority, Move, Delete.
+ * The date half of the sheet: the due tiles, the Repeat row and the alarm switch.
  *
- * Hosted by TWO screens. The checklist detail screen opens it from a `ChecklistItemCard`'s right 70%;
- * the v2 Inbox tab opens it from a task row and adds the [showMoveToProjectAction] row. It stays one
- * composable on purpose — the Inbox previously carried a four-row copy of it, and the copy read to
- * the user as the Inbox having lost reminders, notes and attachments.
- *
- * Every host-specific surface (the reminder sheet, the note dialog, the file pickers, the fullscreen
- * attachment viewer) is raised through a callback and rendered by the HOST, so wiring a row here
- * without wiring its surface there produces a dead row. Both hosts wire all of them.
+ * @property onAlarmChange null when the host cannot mute a date: the switch is then not drawn.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@Immutable
+internal class ItemSheetDueActions(
+    val onSetDate: (Long) -> Unit,
+    val onClearDate: () -> Unit,
+    val onPickDate: () -> Unit,
+    val onRepeatClick: () -> Unit,
+    val onAlarmChange: ((Boolean) -> Unit)? = null,
+)
+
+/**
+ * The task sheet: name edited in place with the round check beside it, note, photos, the due tiles, then
+ * one row per property (reminder, project, importance, repeat, files, links) and Delete.
+ *
+ * One composable for every host (Inbox, My day, Calendar, Home desk, the list screen), on purpose: a
+ * host's own copy of it once lost reminders, notes and attachments.
+ *
+ * Every surface a row raises (reminder sheet, note dialog, pickers, viewer) belongs to the HOST. A
+ * control whose callback is null is not drawn, so there is no dead row.
+ *
+ * @param onCheckedChange ticks the task; null hides the check.
+ * @param dueActions null hides the tiles and the Repeat row: the reminder row then carries both.
+ * @param project null hides the Project row. [onProjectClick] null leaves it as plain text.
+ * @param showMoveAction "Move to…" another folder of the same list.
+ * @param hostActions extra rows above Delete; build them with [TaskSheetRow].
+ */
 @Composable
 internal fun ItemDetailsSheet(
     item: ChecklistFillItem,
@@ -110,286 +165,405 @@ internal fun ItemDetailsSheet(
     onTogglePriority: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
-    // Attachment callbacks — defaulted so existing call sites compile unchanged
     onAttachmentClick: (attachmentId: String) -> Unit = {},
     onAddImageClick: () -> Unit = {},
     onAddFileClick: () -> Unit = {},
     canAddAttachment: Boolean = true,
-    // Move to… — only shown when the checklist has folders enabled (Phase 4). Defaulted off so
-    // existing call sites / tests compile unchanged.
     showMoveAction: Boolean = false,
     onMoveClick: () -> Unit = {},
-    /**
-     * Extra action rows contributed by the HOST, rendered between Move and Delete.
-     *
-     * A slot rather than one more `showX`/`onX` pair per host row: the Inbox adds two ("Move to
-     * project", "Open project"), a third host would add its own, and each pair widens this signature
-     * for every call site that will never use it. Build the rows with [ItemDetailsSheetRow] — it is
-     * `internal` for exactly this — so a host row is visually identical to a built-in one instead of
-     * being a look-alike copy.
-     */
     hostActions: (@Composable () -> Unit)? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    dueActions: ItemSheetDueActions? = null,
+    project: ItemSheetProject? = null,
+    onProjectClick: (() -> Unit)? = null,
 ) {
     val uriHandler = LocalUriHandler.current
     val logger = koinInject<AppLogger>()
-    // URLs found in the item text + note (deduped). Each gets its own "Open link" action row.
-    val itemUrls = remember(item.text, item.note) {
-        (extractUrls(item.text) + extractUrls(item.note)).distinct()
-    }
-
-    // Compact → ModalBottomSheet (phone / narrow web); wider → AlertDialog (desktop web / tablet).
+    // The AlertDialog of a wide window already adds Material's own bottom padding.
     val isDialog = rememberAppWindowSizeClass() != AppWindowSizeClass.Compact
+    // Read again whenever the task changes, so a tile never offers a time that passed meanwhile.
+    val nowMillis = remember(item) { currentTimeMillis() }
 
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        // No small title: the editable headline below is the only item name. On Expanded/web the
-        // AlertDialog would otherwise also render this title, duplicating the name (user-reported;
-        // same fix already applied to FolderActionsSheet).
-    ) {
-        Column(
+    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
+        ItemDetailsSheetContent(
+            item = item,
+            nowMillis = nowMillis,
+            isEditingText = isEditingText,
+            editingTextDraft = editingTextDraft,
+            onStartTextEdit = onStartTextEdit,
+            onTextDraftChange = onTextDraftChange,
+            onConfirmTextEdit = onConfirmTextEdit,
+            onReminderClick = onReminderClick,
+            onNoteClick = onNoteClick,
+            onTogglePriority = onTogglePriority,
+            onDelete = onDelete,
+            // Synchronous on purpose: a browser blocks a window opened outside the click itself.
+            onOpenLink = { url ->
+                runCatching { uriHandler.openUri(url) }
+                    .onFailure { logger.warning("OpenLink", "openUri failed for $url: ${it.message}") }
+            },
+            onAttachmentClick = onAttachmentClick,
+            onAddImageClick = onAddImageClick,
+            onAddFileClick = onAddFileClick,
+            canAddAttachment = canAddAttachment,
+            showMoveAction = showMoveAction,
+            onMoveClick = onMoveClick,
+            hostActions = hostActions,
+            onCheckedChange = onCheckedChange,
+            dueActions = dueActions,
+            project = project,
+            onProjectClick = onProjectClick,
             modifier = Modifier
-                .fillMaxWidth()
-                // Scrollable because the row set is not fixed: URLs add one row each, and RU/HI
-                // titles are 30-50% longer than the English they were laid out against, so the tall
-                // case (reminder + note + two links + attachments + priority + both moves + delete)
-                // overflows a short phone. Without this the Delete row simply cannot be reached.
+                // The row set is not fixed (one row per link, longer RU / HI labels): without the scroll
+                // Delete is out of reach on a short phone.
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                // The bottom sheet sits flush to the screen edge → keep full breathing room.
-                // The AlertDialog already adds Material's own bottom padding; stacking ours on top
-                // is what produced the oversized gap on web, so drop it in the dialog branch.
-                .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXxl)
-        ) {
-            // Item name as sheet title — tap to enter inline edit mode
+                .padding(horizontal = if (isDialog) 0.dp else SheetPadding)
+                .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXl),
+        )
+    }
+}
+
+/** The body of [ItemDetailsSheet] without its window, drawn as of [nowMillis]. */
+@Composable
+internal fun ItemDetailsSheetContent(
+    item: ChecklistFillItem,
+    nowMillis: Long,
+    isEditingText: Boolean,
+    editingTextDraft: String,
+    onStartTextEdit: () -> Unit,
+    onTextDraftChange: (String) -> Unit,
+    onConfirmTextEdit: () -> Unit,
+    onReminderClick: () -> Unit,
+    onNoteClick: () -> Unit,
+    onTogglePriority: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenLink: (String) -> Unit,
+    onAttachmentClick: (attachmentId: String) -> Unit,
+    onAddImageClick: () -> Unit,
+    onAddFileClick: () -> Unit,
+    canAddAttachment: Boolean,
+    showMoveAction: Boolean,
+    onMoveClick: () -> Unit,
+    hostActions: (@Composable () -> Unit)?,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    dueActions: ItemSheetDueActions?,
+    project: ItemSheetProject?,
+    onProjectClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val links = remember(item.text, item.note) { (extractUrls(item.text) + extractUrls(item.note)).distinct() }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Top) {
             if (isEditingText) {
-                val focusRequester = remember { FocusRequester() }
-                val keyboardController = LocalSoftwareKeyboardController.current
-                var hasGainedFocus by remember { mutableStateOf(false) }
-                val canSave = remember(editingTextDraft, item.text) {
-                    val trimmed = editingTextDraft.trim()
-                    trimmed.isNotEmpty() && trimmed != item.text.trim()
-                }
-
-                LaunchedEffect(Unit) {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                }
-
-                // Header: Save action top-right, independent of title width
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    AppButtonText(
-                        text = stringResource(Res.string.save),
-                        onClick = onConfirmTextEdit,
-                        enabled = canSave,
-                    )
-                }
-
-                BasicTextField(
-                    value = editingTextDraft,
-                    onValueChange = onTextDraftChange,
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = AppDimens.SpacingMd)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                hasGainedFocus = true
-                            } else if (hasGainedFocus) {
-                                onConfirmTextEdit()
-                            }
-                        }
-                )
+                TitleEditor(item.text, editingTextDraft, onTextDraftChange, onConfirmTextEdit)
             } else {
                 Text(
                     text = item.text,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = titleStyle(),
+                    color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .heightIn(min = AppDimens.MinTouchTarget)
                         .clickable(onClick = onStartTextEdit)
-                        .padding(bottom = AppDimens.SpacingMd)
+                        .padding(vertical = 7.dp),
                 )
+                if (onCheckedChange != null) DoneCheck(item, onCheckedChange)
             }
+        }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        NoteText(item.note, onNoteClick)
 
-            // ── Reminder row ──
-            // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
-            val hasReminder = item.hasActiveReminder && !item.checked
-            val reminderMissed = hasReminder && isReminderMissed(item)
-            val reminderTitle = stringResource(Res.string.detail_item_sheet_action_reminder)
-            val reminderSubtitle = when {
-                hasReminder -> formatItemReminderLabel(item)
-                else -> stringResource(Res.string.detail_item_sheet_subtitle_no_reminder)
-            }
-            val reminderIconTint = when {
-                reminderMissed -> MaterialTheme.colorScheme.error
-                hasReminder -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-
-            ItemDetailsSheetRow(
-                icon = if (hasReminder) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                iconTint = reminderIconTint,
-                title = reminderTitle,
-                subtitle = reminderSubtitle,
-                showChevron = true,
-                onClick = onReminderClick,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Note row ──
-            val hasNote = item.note != null
-            val noteTitle = stringResource(
-                if (hasNote) Res.string.detail_item_sheet_action_edit_note
-                else Res.string.detail_item_sheet_action_note
-            )
-            // If the note is just a pasted URL, show its domain instead of the long raw link.
-            val noteSubtitle = item.note?.let { note -> note.asWholeUrl()?.let(::displayDomain) ?: note }
-                ?: stringResource(Res.string.detail_item_sheet_subtitle_no_note)
-            val noteIconTint = if (hasNote)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant
-
-            ItemDetailsSheetRow(
-                icon = if (hasNote) Icons.Filled.Note else Icons.Outlined.NoteAdd,
-                iconTint = noteIconTint,
-                title = noteTitle,
-                subtitle = noteSubtitle,
-                showChevron = true,
-                onClick = onNoteClick,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Open link row(s) — one per URL detected in the text/note ──
-            // openUri is called synchronously from onClick (NOT a coroutine) so the web build
-            // doesn't get the window.open blocked as a popup. runCatching guards a malformed URL.
-            val openLinkTitle = stringResource(Res.string.detail_item_sheet_action_open_link)
-            itemUrls.forEach { url ->
-                ItemDetailsSheetRow(
-                    icon = Icons.Filled.Link,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = openLinkTitle,
-                    subtitle = displayDomain(url),
-                    showChevron = true,
-                    onClick = {
-                        runCatching { uriHandler.openUri(url) }
-                            .onFailure { logger.warning("OpenLink", "openUri failed for $url: ${it.message}") }
-                    },
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-
-            // ── Attachments section (Android only — gated via PlatformCapabilities) ──
-            if (PlatformCapabilities.attachmentsSupported) {
-                val attachmentCount = item.attachments.size
-                val attachmentsSubtitle = when (attachmentCount) {
-                    0 -> stringResource(Res.string.detail_item_sheet_subtitle_no_attachments)
-                    1 -> stringResource(Res.string.detail_item_sheet_subtitle_attachment_count_one, 1)
-                    else -> stringResource(Res.string.detail_item_sheet_subtitle_attachment_count_other, attachmentCount)
-                }
-                val attachmentsIconTint = if (attachmentCount > 0)
-                    MaterialTheme.colorScheme.primary
-                else
-                    MaterialTheme.colorScheme.onSurfaceVariant
-
-                // Row header — static, no chevron; thumbnails expand inline below
-                ItemDetailsSheetRow(
-                    icon = if (attachmentCount > 0)
-                        Icons.Filled.AttachFile
-                    else
-                        Icons.Outlined.AttachFile,
-                    iconTint = attachmentsIconTint,
-                    title = stringResource(Res.string.detail_item_sheet_action_attachments),
-                    subtitle = attachmentsSubtitle,
-                    showChevron = false,
-                    // Tapping the row header opens the any-file/photo picker (same as the "+File" tile),
-                    // so the whole "Attachments — tap to add" row is an add affordance, not just the tiles.
-                    onClick = onAddFileClick,
-                )
-
-                // Inline thumbnails below — not wrapped in ItemDetailsSheetRow.
-                // The parent Column has horizontal padding = ScreenPaddingHorizontal (16dp).
-                // AttachmentsThumbnailRow uses zero horizontal contentPadding so tiles align
-                // with the left edge of the other rows inside the same Column.
+        if (PlatformCapabilities.attachmentsSupported && item.attachments.isNotEmpty()) {
+            val onlyPhoto = item.attachments.singleOrNull()?.takeIf { it.isImage }
+            val top = Modifier.padding(top = AppDimens.SpacingSm)
+            if (onlyPhoto != null) {
+                PhotoBanner(onlyPhoto, { onAttachmentClick(onlyPhoto.id) }, top)
+            } else {
                 AttachmentsThumbnailRow(
                     attachments = item.attachments,
                     onAttachmentClick = onAttachmentClick,
                     onAddImageClick = onAddImageClick,
                     onAddFileClick = onAddFileClick,
                     canAddMore = canAddAttachment,
-                    modifier = Modifier.padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingMd),
+                    modifier = top,
                 )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
+        }
 
-            // ── Priority row ──
-            val isImportant = item.priority > 0
-            val priorityTitle = stringResource(
-                if (isImportant) Res.string.item_priority_unmark
-                else Res.string.item_priority_mark
-            )
-            val priorityIconTint = if (isImportant)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant
-
-            ItemDetailsSheetRow(
-                icon = if (isImportant) Icons.Filled.Star else Icons.Outlined.Star,
-                iconTint = priorityIconTint,
-                title = priorityTitle,
-                subtitle = null,
-                showChevron = false,
-                onClick = onTogglePriority,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // ── Move to… row (folder mode only) ──
-            if (showMoveAction) {
-                ItemDetailsSheetRow(
-                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = stringResource(Res.string.folder_move),
-                    subtitle = null,
-                    showChevron = true,
-                    onClick = onMoveClick,
+        if (dueActions != null) {
+            val tiles = dueTiles(item, Instant.fromEpochMilliseconds(nowMillis), TimeZone.currentSystemDefault())
+            if (tiles.isNotEmpty()) {
+                DueTileRow(
+                    tiles = tiles,
+                    onTileClick = { tile ->
+                        when {
+                            // The picker always opens: a date of its own is changed far more than dropped.
+                            tile.id == DueTileId.PICK || tile.atMillis == null -> dueActions.onPickDate()
+                            tile.selected -> dueActions.onClearDate()
+                            else -> dueActions.onSetDate(tile.atMillis)
+                        }
+                    },
+                    modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                 )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
+        }
 
-            // ── Host-contributed rows (Inbox: "Move to project", "Open project") ──
-            hostActions?.invoke()
+        ReminderRow(item, nowMillis, dueActions, onReminderClick)
 
-            Spacer(modifier = Modifier.height(AppDimens.SpacingSm))
-
-            // ── Delete row ──
-            ItemDetailsSheetRow(
-                icon = Icons.Outlined.Delete,
-                iconTint = MaterialTheme.colorScheme.error,
-                title = stringResource(Res.string.detail_item_sheet_action_delete),
-                subtitle = null,
-                showChevron = false,
-                titleColor = MaterialTheme.colorScheme.error,
-                onClick = onDelete,
+        if (project != null) {
+            TaskSheetRow(
+                icon = GistiIcons.Text,
+                label = stringResource(Res.string.task_sheet_project),
+                value = if (project.isInbox) stringResource(Res.string.inbox_title) else project.name,
+                clickLabel = project.clickLabel,
+                onClick = onProjectClick,
+                mark = if (project.isInbox) null else {
+                    { ProjectMark(project.colorIndex, project.emoji, autoKey = project.checklistId, size = 18.dp) }
+                },
             )
         }
+
+        val important = item.priority > 0
+        TaskSheetRow(
+            icon = if (important) TaskSheetIcons.StarFilled else TaskSheetIcons.Star,
+            iconTint = if (important) GistiColors.priorityIndicator else MaterialTheme.colorScheme.onSurface,
+            label = stringResource(Res.string.item_create_chip_important),
+            value = stringResource(if (important) Res.string.task_sheet_yes else Res.string.task_sheet_no),
+            clickLabel = stringResource(if (important) Res.string.item_priority_unmark else Res.string.item_priority_mark),
+            onClick = onTogglePriority,
+        )
+
+        if (dueActions != null) {
+            TaskSheetRow(
+                icon = TaskSheetIcons.Repeat,
+                label = stringResource(Res.string.item_create_chip_repeat),
+                value = item.repeatRule?.let { resolveRepeatSummaryLabel(it) } ?: stringResource(Res.string.reminder_ends_never),
+                onClick = dueActions.onRepeatClick,
+            )
+        }
+
+        if (PlatformCapabilities.attachmentsSupported) {
+            FilesRow(item, canAddAttachment, onAddImageClick, onAddFileClick)
+        }
+
+        links.forEach { url ->
+            TaskSheetRow(
+                icon = GistiIcons.Link,
+                label = stringResource(Res.string.detail_item_sheet_action_open_link),
+                value = displayDomain(url),
+                onClick = { onOpenLink(url) },
+            )
+        }
+
+        if (showMoveAction) {
+            TaskSheetRow(icon = TaskSheetIcons.Folder, label = stringResource(Res.string.folder_move), onClick = onMoveClick)
+        }
+
+        hostActions?.invoke()
+
+        TaskSheetRow(
+            icon = TaskSheetIcons.Trash,
+            label = stringResource(Res.string.inbox_task_sheet_delete),
+            iconTint = MaterialTheme.colorScheme.error,
+            labelColor = MaterialTheme.colorScheme.error,
+            onClick = onDelete,
+        )
     }
 }
+
+@Composable
+private fun titleStyle(): TextStyle =
+    MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium)
+
+/** The name as a field, with Save where the check was: ticking a half-typed name is not offered. */
+@Composable
+private fun RowScope.TitleEditor(
+    stored: String,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var hasGainedFocus by remember { mutableStateOf(false) }
+    val canSave = draft.isNotBlank() && draft.trim() != stored.trim()
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
+    BasicTextField(
+        value = draft,
+        onValueChange = onDraftChange,
+        textStyle = titleStyle().copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = Modifier
+            .weight(1f)
+            .padding(vertical = 7.dp)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focusState ->
+                if (focusState.isFocused) {
+                    hasGainedFocus = true
+                } else if (hasGainedFocus) {
+                    onConfirm()
+                }
+            },
+    )
+    AppButtonText(text = stringResource(Res.string.save), onClick = onConfirm, enabled = canSave)
+}
+
+@Composable
+private fun DoneCheck(item: ChecklistFillItem, onCheckedChange: (Boolean) -> Unit) {
+    val label = stringResource(
+        if (item.checked) Res.string.task_sheet_mark_not_done else Res.string.next_task_mark_done,
+        item.text,
+    )
+    Box(
+        modifier = Modifier
+            .padding(start = AppDimens.SpacingSm)
+            .size(AppDimens.MinTouchTarget)
+            .clip(CircleShape)
+            .toggleable(value = item.checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AppRoundCheckbox(checked = item.checked, modifier = Modifier.scale(DoneCheckScale))
+    }
+}
+
+/** The note reads as text under the name; a note that is only a link shows its site. */
+@Composable
+private fun NoteText(note: String?, onClick: () -> Unit) {
+    val text = note?.takeIf { it.isNotBlank() }?.let { it.asWholeUrl()?.let(::displayDomain) ?: it }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppDimens.MinTouchTarget)
+            .clickable(
+                onClickLabel = text?.let { stringResource(Res.string.detail_item_sheet_action_edit_note) },
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(vertical = AppDimens.SpacingXs),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text ?: stringResource(Res.string.task_sheet_add_note),
+            style = taskSheetText(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = NoteMaxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** One photo fills the width; the thumbnail's own hairline is pushed out of the clip. */
+@Composable
+private fun PhotoBanner(photo: Attachment, onClick: () -> Unit, modifier: Modifier) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().height(PhotoHeight).clip(RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        AttachmentThumbnail(
+            attachment = photo,
+            modifier = Modifier.requiredSize(maxWidth + PhotoBleed, PhotoHeight + PhotoBleed),
+            onClick = onClick,
+        )
+    }
+}
+
+/**
+ * The reminder: a tap opens the reminder sheet (full screen, Telegram, calendar, remove), the switch
+ * mutes the date without taking it off. A series has no switch: nothing would move a muted one on.
+ */
+@Composable
+private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheetDueActions?, onClick: () -> Unit) {
+    // A done task keeps its reminder for an untick, but nothing will ring and nothing is missed.
+    val active = item.hasActiveReminder && !item.checked
+    val at = item.reminderAt
+    val oneShot = active && item.repeatRule == null && at != null
+    val missed = oneShot && at != null && at <= nowMillis
+    val time = when {
+        !active || missed || due == null -> null
+        item.repeatRule != null -> item.repeatTimeOfDayMinutes?.let(::timeOfDay)
+        else -> at?.let(TodayViewModel::formatTime)
+    }
+    val alarmChange = due?.onAlarmChange?.takeIf { oneShot && !missed }
+    val label = if (time != null) {
+        stringResource(Res.string.task_sheet_remind_at, time)
+    } else {
+        stringResource(Res.string.activation_sheet_cta)
+    }
+    TaskSheetRow(
+        icon = TaskSheetIcons.Bell,
+        iconTint = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        label = label,
+        value = when {
+            time != null -> null
+            active -> item.dueLabelSpec(nowMillis, DueLabelStyle.Absolute)?.label()
+            else -> stringResource(Res.string.task_sheet_no)
+        },
+        valueColor = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        clickLabel = stringResource(Res.string.detail_item_sheet_action_reminder),
+        onClick = onClick,
+        trailing = alarmChange?.let { change ->
+            {
+                AppSwitch(
+                    checked = item.alarmEnabled,
+                    onCheckedChange = change,
+                    modifier = Modifier.semantics { contentDescription = label },
+                )
+            }
+        },
+        modifier = Modifier.heightIn(min = 56.dp),
+    )
+}
+
+private fun timeOfDay(minutes: Int): String =
+    "${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}"
+
+@Composable
+private fun FilesRow(
+    item: ChecklistFillItem,
+    canAdd: Boolean,
+    onAddImageClick: () -> Unit,
+    onAddFileClick: () -> Unit,
+) {
+    val count = item.attachments.size
+    // The thumbnail row carries its own "add photo" tile.
+    val hasOwnTiles = count > 1 || item.attachments.any { !it.isImage }
+    TaskSheetRow(
+        icon = TaskSheetIcons.Clip,
+        label = stringResource(Res.string.onboarding_showcase_attach_title),
+        value = if (count == 0) {
+            stringResource(Res.string.desk_action_add)
+        } else {
+            pluralStringResource(Res.plurals.task_sheet_attachments, count, count)
+        },
+        onClick = onAddFileClick,
+        trailing = if (hasOwnTiles) null else {
+            {
+                IconButton(onClick = onAddImageClick, enabled = canAdd) {
+                    Icon(
+                        imageVector = GistiIcons.Photo,
+                        contentDescription = stringResource(Res.string.attachment_add_image_button),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        },
+    )
+}
+
+private val SheetPadding = 20.dp
+private val PhotoHeight = 96.dp
+private val PhotoBleed = 4.dp
+private const val NoteMaxLines = 5
+
+/** The shared round check is 24dp; the sheet's is 34dp. */
+private const val DoneCheckScale = 34f / 24f
 
 /**
  * One action row of [ItemDetailsSheet]. `internal` so a host filling the `hostActions` slot renders

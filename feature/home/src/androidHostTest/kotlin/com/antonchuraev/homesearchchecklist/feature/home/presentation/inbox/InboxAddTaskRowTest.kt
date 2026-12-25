@@ -46,10 +46,10 @@ import androidx.compose.ui.test.onNodeWithTag
  * The v2 Inbox must always offer a way to add a task, and EXACTLY ONE way at a time.
  *
  * The carrier depends on whether the page has anything on it, and that is the part these tests pin:
- *  - **with tasks** — a row at the END of the list, the Todoist anatomy the owner picked after seeing
- *    both variants rendered;
+ *  - **with tasks** — the pill of the shell's bottom plate, always in sight (owner, 2026-12-25: a row
+ *    at the end of the list went under that plate). The list itself has no add row;
  *  - **empty** — the dashed first row at the top of the page, on the Inbox and on a project alike,
- *    with the trailing row withheld (design refresh, 2026-12-24).
+ *    (design refresh, 2026-12-24).
  *
  * Tested through the real [InboxScreen] composable rather than through state, because every claim
  * here is about what is COMPOSED and where: "the row exists", "it is below the last task", "it is
@@ -92,51 +92,6 @@ class InboxAddTaskRowTest {
     @After
     fun stopKoinAfterTest() {
         stopKoin()
-    }
-
-    // ── A1. Present as the LAST element of a non-empty list ──────────────────
-
-    /**
-     * Catches: no add-task row on the Inbox at all (today's state — capture is hidden behind the
-     * shell's floating "+"), and a row that is composed somewhere other than after the last task
-     * (pinned above the bar, or at the top of the list).
-     *
-     * The position is asserted geometrically rather than by list index because "last element" is a
-     * claim about what the user sees at the bottom of their tasks; a row rendered in the scaffold's
-     * bottomBar would pass an index check and still be the wrong anatomy.
-     */
-    @Test
-    fun inboxScreen_withTasks_showsAddTaskRowBelowTheLastTask() {
-        var addTaskLabel = ""
-        composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
-            InboxUnderTest(
-                state = inboxContent(
-                    tasks = listOf(
-                        inboxTask(id = "t1", text = "First task"),
-                        inboxTask(id = "t2", text = "Second task"),
-                    ),
-                ),
-            )
-        }
-        composeTestRule.waitForIdle()
-
-        // Precondition, so a missing add-row can never be confused with a screen that failed to
-        // compose at all: the task list itself is on screen.
-        composeTestRule.onNodeWithText("Second task").assertIsDisplayed()
-
-        composeTestRule.onNodeWithText(addTaskLabel).assertIsDisplayed()
-
-        val lastTaskBottom = composeTestRule.onNodeWithText("Second task")
-            .fetchSemanticsNode().boundsInRoot.bottom
-        val addRowTop = composeTestRule.onNodeWithText(addTaskLabel)
-            .fetchSemanticsNode().boundsInRoot.top
-
-        assertTrue(
-            addRowTop >= lastTaskBottom,
-            "The add-task row must sit AFTER the last task (row top=$addRowTop, " +
-                "last task bottom=$lastTaskBottom)",
-        )
     }
 
     // ── A2. On an EMPTY page the action is PART OF THE PLACEHOLDER ───────────
@@ -216,13 +171,9 @@ class InboxAddTaskRowTest {
         assertEquals(1, raised.count { it is InboxIntent.OnAddTaskRowClick })
     }
 
-    /**
-     * With TASKS on the page the placeholder is gone, so the trailing row is the only carrier — and
-     * still the only one. The mirror image of the assertion above: it is what fails if a future edit
-     * "helpfully" leaves the empty-state button composed once the list fills up.
-     */
+    /** With tasks the list has no add row: the pill of the shell's plate is the one control. */
     @Test
-    fun inboxScreen_withTasks_hasExactlyOneAddTaskControl() {
+    fun inboxScreen_withTasks_hasNoAddRowInTheList() {
         var addTaskLabel = ""
         composeTestRule.setContent {
             addTaskLabel = stringResource(Res.string.inbox_add_task_row)
@@ -230,12 +181,9 @@ class InboxAddTaskRowTest {
         }
         composeTestRule.waitForIdle()
 
-        assertEquals(
-            1,
-            composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size,
-            "one action, one control: with tasks on the page the trailing row is the carrier and the " +
-                "placeholder is not composed at all",
-        )
+        composeTestRule.onNodeWithText("First task").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag(FirstRowTag).assertDoesNotExist()
     }
 
     private fun assertFirstRowIsTheOnlyAddControl(addTaskLabel: String) {
@@ -271,16 +219,14 @@ class InboxAddTaskRowTest {
      * but a plain field also lets the test body inspect it.
      */
     @Test
-    fun inboxScreen_tappingAddTaskRow_opensTheQuickCaptureDock() {
-        var addTaskLabel = ""
+    fun inboxScreen_tappingTheFirstRow_opensTheQuickCaptureDock() {
         var placeholder = ""
         val raisedIntents = mutableListOf<InboxIntent>()
         var dockOpen by mutableStateOf(false)
         composeTestRule.setContent {
-            addTaskLabel = stringResource(Res.string.inbox_add_task_row)
             placeholder = stringResource(Res.string.inbox_quick_add_placeholder)
             InboxUnderTest(
-                state = inboxContent(tasks = listOf(inboxTask(id = "t1", text = "First task"))),
+                state = inboxContent(tasks = emptyList()),
                 createDockOpen = dockOpen,
                 onIntent = { intent ->
                     raisedIntents += intent
@@ -291,7 +237,7 @@ class InboxAddTaskRowTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(addTaskLabel).performClick()
+        composeTestRule.onNodeWithTag(FirstRowTag).performClick()
         composeTestRule.waitForIdle()
 
         assertTrue(

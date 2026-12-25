@@ -31,6 +31,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.fills.Fill
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.StoredHomeHintFacts
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.asSource
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.picker.AddToChecklistPickerViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
@@ -62,6 +64,7 @@ val homeFeatureModule = module {
             hintsRepository = get(),
             telegramPromoPrefs = get(),
             homeHints = get(),
+            carryOver = get<CarryOverUseCase>().asSource(),
         )
     }
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry

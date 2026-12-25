@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -41,6 +42,23 @@ class InboxItemSheetLogicTest {
         customPicker = customPicker,
         notificationPermissionOpen = notificationPermissionOpen,
     )
+
+    // ── The task's own list ──────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a task is written into its own list and not into the selected page`() {
+        val milk = ChecklistFillItem(text = "Buy milk", checked = false)
+        val rent = ChecklistFillItem(text = "Pay rent", checked = false)
+        val pages = listOf(
+            InboxPage(checklistId = 1L, title = "Inbox", isInbox = true, tasks = listOf(InboxTask(milk))),
+            InboxPage(checklistId = 7L, title = "Home", isInbox = false, tasks = listOf(InboxTask(rent))),
+        )
+        val content = InboxScreenState.Content(pages = pages, selectedPage = 0)
+
+        assertEquals(7L, content.pages.pageOf(rent.id)?.checklistId)
+        assertEquals(1L, content.pages.pageOf(milk.id)?.checklistId)
+        assertNull(content.pages.pageOf("gone"))
+    }
 
     // ── Surface arbitration ──────────────────────────────────────────────────────────────────
 

@@ -2,7 +2,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.cancel
-import aichecklists.core.designsystem.generated.resources.capture_dock_ai_entry_title
 import aichecklists.core.designsystem.generated.resources.checklist_delete_message
 import aichecklists.core.designsystem.generated.resources.checklist_delete_title
 import aichecklists.core.designsystem.generated.resources.checklist_name_placeholder
@@ -43,17 +42,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -98,8 +94,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
-import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
-import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
@@ -115,7 +109,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.Ho
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AnimatedNotificationsOffBanner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
@@ -139,8 +135,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.NoDockReserv
 import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
 import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
-import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSection
-import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceRowSectionStyle
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTabMark
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSourcesRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CollapsibleSourceRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
@@ -156,7 +156,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRo
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AddTaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
 import kotlinx.coroutines.delay
@@ -194,17 +193,8 @@ import org.jetbrains.compose.resources.pluralStringResource
  * every dot behaviour: hidden on one page, `Role.Tab` names, auto-centre, tap-to-jump.
  *
  * ## Where capture is reached from
- * On COMPACT, an [AddTaskRow] at the END of the task list, scrolling with it — Todoist's anatomy,
- * picked by the owner after seeing it and a pinned variant rendered side by side. It replaced the
- * shell's floating "+" FAB, which read as chrome hovering over the content and left the tab's
- * primary action off the list it acts on. Two earlier shapes were tried and rejected: a row PINNED
- * above the bottom bar (it made the tab read as an input form) and the FAB (self-evident, but
- * detached). At rail and permanent-drawer width the shell KEEPS its "+" and the row is withheld —
- * see `showAddTaskRow` in the body.
- *
- * The row is composed for EVERY page state, empty ones included — see the empty-state item in
- * [InboxPageList]. A new user's Inbox is empty by definition, so an add affordance that only appears
- * once there is something to add is no affordance at all.
+ * "Ask or add a task" on the shell's bottom plate, on every tab and at every width. It is not part of
+ * the list: rows never slide under it. An EMPTY page also offers its own first row, see [InboxPageList].
  *
  * @param contentBottomPadding the breathing gap the v2 shell reserves above its bottom plate. (The
  *   plate itself needs no reserve: the shell renders it outside the content slot and consumes its
@@ -268,6 +258,8 @@ fun InboxScreen(
     sharedHeader: HomeHeaderHost? = null,
     /** See [InboxRoute]. Null = an empty project offers the first item alone. */
     projectStart: ProjectStartActions? = null,
+    /** Opens the "add a widget" flow from the "Notifications are off" card; null = no such button. */
+    onAddWidget: (() -> Unit)? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     WhilePageShown { LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) } }
@@ -281,10 +273,14 @@ fun InboxScreen(
     // stays composed under a pushed detail, and a handler registered later than NavDisplay's wins —
     // so an unconditional handler makes BACK dead on Expanded instead of dismissing the detail pane.
     // The two handlers are mutually exclusive by state, so their registration order is irrelevant.
-    // 1) Capture dock open → BACK closes it (and nothing else): the user is escaping the keyboard,
-    //    not the screen.
+    // 1) Capture dock open → BACK closes the innermost thing: the picker, the planner, then the dock.
+    val openContent = state as? InboxScreenState.Content
     PageBackHandler(enabled = createDockOpen) {
-        onCreateDockDismiss()
+        when {
+            openContent?.capturePickerOpen == true -> onIntent(InboxIntent.OnCapturePickerDismiss)
+            openContent?.due?.plannerExpanded == true -> onIntent(InboxIntent.OnDue(DraftDueIntent.OnPlannerCollapse))
+            else -> onCreateDockDismiss()
+        }
     }
     PageBackHandler(enabled = swallowRootBack && !createDockOpen) {
         // Intentionally no-op — see above.
@@ -346,28 +342,11 @@ fun InboxScreen(
         } else if (dockWasOpen) {
             dockWasOpen = false
             onIntent(InboxIntent.OnDue(DraftDueIntent.OnPlannerCollapse))
+            onIntent(InboxIntent.OnCaptureDockClosed)
         }
     }
 
-    // Whether the trailing add-task row is composed at all. Two independent reasons to withhold it,
-    // and both are decided here rather than inside the list, which knows neither:
-    //
-    //  1. NOT COMPACT. The v2 shell drops its floating "+" on Compact only; at rail and
-    //     permanent-drawer width it still renders one, and `showCreateFab` covers this tab. Drawing
-    //     the row there as well gave ONE action two doors on one screen, and made the shell's own
-    //     rationale ("without this button there is no way to add a task at rail width at all")
-    //     false. Nothing is lost by narrowing it: every window size keeps exactly one way in.
-    //  2. THE DOCK IS UP. The dock is the expanded form of this row; leaving both composed puts two
-    //     task inputs on one screen (the Calendar tab hides its pinned copy for the same reason),
-    //     and the row is unreachable anyway under the dismiss overlay — a visible control that
-    //     cannot be tapped.
-    //
-    // This screen is mounted by the v2 arm only, so there is no arm gate to read first: the classic
-    // shell never composes it.
-    val showAddTaskRow = !createDockOpen &&
-        rememberAppWindowSizeClass() == AppWindowSizeClass.Compact
-
-    // The in-list "any content -> checklist" block, under the same rule as the row above it: the
+    // The in-list "any content -> checklist" block: the
     // capture dock hosts the SAME four pills under its own heading, so while the dock is up both
     // were on screen at once — EIGHT identical pills under two different phrasings of one promise,
     // in the state (an almost-empty Inbox) that is exactly a new user (UI audit, 2026-08-19). The
@@ -375,8 +354,7 @@ fun InboxScreen(
     // control that cannot be tapped anyway, while the dock's copy is the tab's only live route into
     // Analyze during a capture — and content -> checklist is half of all checklist creation here.
     //
-    // Not gated on window size, unlike the add-task row: the duplication is caused by the dock
-    // being open, and that is true at every width the dock is mounted at.
+    // The first row of an empty page follows the same flag.
     val showAiSourceRow = !createDockOpen
 
     // The toolbar names the page the pager is on — this is what replaced the tab row. Read from the
@@ -453,7 +431,7 @@ fun InboxScreen(
                     // Owner decision O3: the keyboard goes down while the planner is open (it
                     // and the planner do not fit a 360×800 window together) and comes back on
                     // Done. UI-local — the dock owns focus, the draft is untouched.
-                    inputSuspended = content.due.plannerExpanded,
+                    inputSuspended = content.due.plannerExpanded || content.capturePickerOpen,
                     // The due rail, replacing the chip row this dock carried until now.
                     //
                     // Pick time and Repeat are no longer switched OFF: they moved into the rail's
@@ -494,43 +472,31 @@ fun InboxScreen(
                             },
                         )
                     },
-                    // The main entry into Analyze. Inside the dock rather than behind the "+"
-                    // or an overflow: content → checklist is HALF of all checklist creation
-                    // (20 of 40 unique creators), and the v2 shell shipped with no route to it
-                    // at all — the funnel "saw the v2 shell → started a analysis" read 31 → 0.
-                    // A door that has to be discovered is the state we are leaving, not
-                    // arriving at.
-                    //
-                    // With its HEADING, not bare: four unlabelled pills sitting under a task
-                    // field read as "attach one of these to the task you are typing" — an offer
-                    // the app already serves elsewhere — instead of "or hand me this and I will
-                    // build the whole list". The Inbox's in-list door has carried a heading for
-                    // that exact reason since it shipped; this copy had none, and the owner
-                    // reported it (2026-08-17). Its own string rather than the Inbox's: here the
-                    // row is the ALTERNATIVE to a task already being typed, so the copy has to
-                    // say "or".
                     belowInput = {
-                        // Folded away while the planner is open, and folded BACK when it closes.
-                        //
-                        // Not decoration: measured on a 320dp window at fontScale 1.3 in RU, the
-                        // expanded panel and this row together overrun the window and the "Link"
-                        // and "Voice" pills are cut off by its edge — with `ime = 0`, i.e. before
-                        // a real keyboard takes its ~250dp. Animated rather than swapped, because
-                        // a row that vanishes on an unrelated tap reads as a feature that was
-                        // removed; this project has shipped that report before.
-                        CollapsibleSourceRow(collapsed = content.due.plannerExpanded) {
-                            SourceRowSection(
-                                title = stringResource(Res.string.capture_dock_ai_entry_title),
-                                style = SourceRowSectionStyle.Dock,
+                        // The sources are an alternative to typing: gone with the first letter, and
+                        // while the planner needs the room (measured on 320dp at fontScale 1.3).
+                        CollapsibleSourceRow(
+                            collapsed = content.due.plannerExpanded || content.draft.text.isNotBlank(),
+                        ) {
+                            CaptureSourcesRow(
                                 onSelect = { kind ->
-                                    onIntent(
-                                        InboxIntent.OnAiSourceTapped(
-                                            kind = kind,
-                                            source = AiEntrySource.CAPTURE_DOCK_INBOX,
-                                        )
-                                    )
+                                    onIntent(InboxIntent.OnAiSourceTapped(kind, AiEntrySource.CAPTURE_DOCK_INBOX))
                                 },
                             )
+                        }
+                    },
+                    actionRow = {
+                        CaptureActionRow(
+                            canAdd = content.draft.text.isNotBlank(),
+                            onAdd = { onIntent(InboxIntent.OnQuickAddSubmit) },
+                            onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
+                        ) {
+                            content.capturePage?.let { page ->
+                                CaptureProjectChip(
+                                    target = page.toCaptureTarget(),
+                                    onClick = { onIntent(InboxIntent.OnCapturePickerOpen) },
+                                )
+                            }
                         }
                     },
                 )
@@ -629,9 +595,9 @@ fun InboxScreen(
                             // While the dock is up the shell's plate is gone (the dock IS the bottom
                             // chrome then), so its gap would strand the list above chrome that is not on
                             // screen; the dock's own reach is added in the list's measure pass instead.
-                            contentBottomPadding = if (createDockOpen) 0.dp else contentBottomPadding,
+                            // What stays between the last row and whatever stands below: the dock or the plate.
+                            contentBottomPadding = if (createDockOpen) AppDimens.SpacingXl else AppDimens.SpacingSm + contentBottomPadding,
                             dockReservePx = if (captureDockRenders) readDockPageReserve else readHintReserve,
-                            showAddTaskRow = showAddTaskRow,
                             showAiSourceRow = showAiSourceRow,
                             onIntent = onIntent,
                             homeSignal = homeSignal,
@@ -639,6 +605,7 @@ fun InboxScreen(
                             onAnchorChecklistChanged = onAnchorChecklistChanged,
                             onPlanDayClick = onPlanDayClick,
                             projectStart = projectStart,
+                            onAddWidget = onAddWidget,
                         )
                     }
                 }
@@ -697,6 +664,36 @@ fun InboxScreen(
             due = content.due,
             onIntent = { onIntent(InboxIntent.OnDue(it)) },
         )
+
+        if (content.capturePickerOpen && createDockOpen) {
+            CaptureProjectPicker(
+                targets = content.pages.map { it.toCaptureTarget() },
+                selectedId = content.capturePage?.checklistId,
+                onSelect = { onIntent(InboxIntent.OnCaptureTargetSelected(it)) },
+                onDismiss = { onIntent(InboxIntent.OnCapturePickerDismiss) },
+            )
+        }
+
+        content.projectLook?.let { look ->
+            ProjectLookSheet(
+                name = look.name,
+                autoKey = look.checklistId,
+                colorIndex = look.colorIndex,
+                emoji = look.emoji,
+                onColorChange = { onIntent(InboxIntent.OnProjectColorSelected(it)) },
+                onEmojiChange = { onIntent(InboxIntent.OnProjectEmojiSelected(it)) },
+                onDismiss = { onIntent(InboxIntent.OnProjectLookDismiss) },
+            )
+        }
+
+        content.carryOver?.takeIf { it.chosen != null }?.let { carried ->
+            CarryOverSheet(
+                ui = carried,
+                onToggle = { onIntent(InboxIntent.OnCarryOverToggle(it)) },
+                onMove = { onIntent(InboxIntent.OnCarryOverMoveChosen(it)) },
+                onDismiss = { onIntent(InboxIntent.OnCarryOverChooserDismiss) },
+            )
+        }
 
         content.renameDraft?.let { draft ->
             RenameChecklistDialog(
@@ -760,30 +757,33 @@ private fun InboxItemSheetHost(
         ui = ui,
         onAction = { action -> onIntent(action.toInboxIntent()) },
         telegramSurface = AnalyticsEvents.Telegram.SURFACE_INBOX_TASK,
-        hostActions = {
-            // "Move to project" — offered on every page: from the Inbox it is triage, from a project
-            // it is a re-file.
-            ItemDetailsSheetRow(
-                icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                title = stringResource(Res.string.inbox_task_sheet_move),
-                subtitle = null,
-                showChevron = true,
-                onClick = { onIntent(InboxIntent.OnMovePickerOpen) },
+        onCheckedChange = task?.let {
+            { checked ->
+                onIntent(InboxIntent.OnTaskSheetDismiss)
+                onIntent(InboxIntent.OnTaskCheckedChanged(it.fillItemId, checked))
+            }
+        },
+        onAlarmChange = { onIntent(InboxIntent.OnTaskAlarmChanged(it)) },
+        // The row moves the task, on every page: from the Inbox it is triage, from a project a re-file.
+        project = page?.let {
+            ItemSheetProject(
+                checklistId = it.checklistId,
+                name = it.title,
+                isInbox = it.isInbox,
+                colorIndex = it.colorIndex,
+                emoji = it.emoji,
+                clickLabel = stringResource(Res.string.inbox_task_sheet_move),
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
+        },
+        onProjectClick = { onIntent(InboxIntent.OnMovePickerOpen) },
+        hostActions = {
             // "Open project" — only on project pages: the system Inbox page has no detail screen.
             if (page != null && !page.isInbox) {
-                ItemDetailsSheetRow(
-                    icon = Icons.Outlined.ChecklistRtl,
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    title = stringResource(Res.string.inbox_open_project_action),
-                    subtitle = null,
-                    showChevron = true,
+                TaskSheetRow(
+                    icon = TaskSheetIcons.Open,
+                    label = stringResource(Res.string.inbox_open_project_action),
                     onClick = { onIntent(InboxIntent.OnOpenProject(page.checklistId)) },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
         hostSurface = { surface ->
@@ -867,7 +867,6 @@ private fun InboxContent(
     layout: InboxLayout,
     contentBottomPadding: Dp,
     dockReservePx: () -> Int,
-    showAddTaskRow: Boolean,
     showAiSourceRow: Boolean,
     onIntent: (InboxIntent) -> Unit,
     homeSignal: Int = 0,
@@ -875,6 +874,7 @@ private fun InboxContent(
     onAnchorChecklistChanged: (Long?) -> Unit = {},
     onPlanDayClick: (() -> Unit)? = null,
     projectStart: ProjectStartActions? = null,
+    onAddWidget: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     // Notifications-off banner CTA: its dialog answer goes back through onIntent (a reply to a tap).
@@ -882,6 +882,9 @@ private fun InboxContent(
     // only (plus OnPageSelected); InboxRoute sends the lifecycle check straight to the ViewModel.
     val bannerPermission = rememberNotificationPermissionController { result ->
         onIntent(InboxIntent.OnNotificationsBannerPermissionResult(result))
+    }
+    val askPermission = rememberNotificationPermissionController { result ->
+        onIntent(InboxIntent.OnReminderAskResult(result))
     }
     // pageCount is a lambda, not a snapshot: rememberPagerState re-reads it every composition, so a
     // project created or deleted while the tab is open resizes the pager without a state reset.
@@ -999,6 +1002,7 @@ private fun InboxContent(
                     PageTab(
                         title = resolveChecklistDisplayName(page.title, page.isInbox, inboxName),
                         count = page.tasks.count { !it.checked },
+                        mark = PageTabMark(page.colorIndex, page.emoji).takeIf { !page.isInbox },
                     )
                 }
             }
@@ -1006,6 +1010,9 @@ private fun InboxContent(
                 pagerState = pagerState,
                 tabs = tabs,
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                onLongSelect = { index ->
+                    pages.getOrNull(index)?.let { onIntent(InboxIntent.OnProjectLookClick(it.checklistId)) }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     // Centres the content COLUMN on wide windows; the tabs start at its left edge.
@@ -1026,16 +1033,28 @@ private fun InboxContent(
             // was rebuilt every time and every page's InboxPageList recomposed with it. Captured
             // fields keep the same identity across a page change, so the pages skip.
             val bannerState = content.notificationsBanner
+            val reminderAskAt = content.reminderAskAt
+            val carryOverCount = content.carryOver?.tasks?.size ?: 0
+            val onReminderYes = { onIntent(InboxIntent.OnReminderAskYes(askPermission.request())) }
             val promoTracksSlot = content.telegramPromoTracksSlot
             val promoVisible = content.telegramPromoVisible
             val notificationsBanner: @Composable () -> Unit = {
-                AnimatedNotificationsOffBanner(
-                    banner = bannerState,
+                val inset = Modifier
+                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+                    .padding(bottom = AppDimens.SpacingSm)
+                if (bannerState?.settingsRequired == true) {
+                    RemindersDeniedCard(
+                        onOpenSettings = { onIntent(InboxIntent.OnNotificationsBannerCta(bannerPermission.request())) },
+                        onAddWidget = onAddWidget,
+                        onDismiss = { onIntent(InboxIntent.OnNotificationsBannerDismiss) },
+                        modifier = inset,
+                    )
+                } else AnimatedNotificationsOffBanner(
+                    // One question at a time: the card below asks about a real task.
+                    banner = bannerState.takeIf { reminderAskAt == null },
                     onCta = { onIntent(InboxIntent.OnNotificationsBannerCta(bannerPermission.request())) },
                     onDismiss = { onIntent(InboxIntent.OnNotificationsBannerDismiss) },
-                    modifier = Modifier
-                        .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                        .padding(bottom = AppDimens.SpacingSm),
+                    modifier = inset,
                 )
             }
             // The Inbox page's header: the same ONE slot, at most one banner in it (spec §4.1). The
@@ -1056,7 +1075,7 @@ private fun InboxContent(
                 Column {
                     notificationsBanner()
                     AnimatedTelegramPromoBanner(
-                        visible = promoVisible && bannerState == null,
+                        visible = promoVisible && bannerState == null && reminderAskAt == null && carryOverCount == 0,
                         onOpenTelegram = { onIntent(InboxIntent.OnTelegramPromoClick) },
                         onDismiss = { onIntent(InboxIntent.OnTelegramPromoDismiss) },
                         modifier = Modifier
@@ -1099,21 +1118,22 @@ private fun InboxContent(
                         sheetOpen = sheetOpen,
                         contentBottomPadding = contentBottomPadding,
                         dockReservePx = dockReservePx,
-                        showAddTaskRow = showAddTaskRow,
                         showAiSourceRow = showAiSourceRow,
                         planNudgeSuppressed = planNudgeSuppressed,
                         onPlanDayClick = onPlanDayClick,
                         onIntent = onIntent,
                         listHeader = if (page.isInbox) inboxHeader else notificationsBanner,
                         projectStart = projectStart,
+                        reminderAskAt = reminderAskAt,
+                        onReminderYes = onReminderYes,
+                        carryOverCount = if (page.isInbox) carryOverCount else 0,
                     )
                 }
             }
         }
 
         // The capture DOCK is not here — it is an overlay drawn over this whole page (see
-        // InboxScreen). What this Column owns is the add-task ROW that raises it, and that row sits
-        // INSIDE the pager's LazyColumn rather than pinned here. No imePadding() belongs anywhere in
+        // InboxScreen), raised from the shell's plate. No imePadding() belongs anywhere in
         // this content: the dock's overlay owns the keyboard inset.
     }
 }
@@ -1128,29 +1148,30 @@ private fun InboxPageTabRow(
     pagerState: PagerState,
     tabs: List<PageTab>,
     onSelect: (Int) -> Unit,
+    onLongSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AppPageTabRow(
         pages = tabs,
         selectedIndex = pagerState.currentPage,
         onSelect = onSelect,
+        onLongSelect = onLongSelect,
         modifier = modifier,
     )
 }
 
 /**
- * One page of the pager: the task list of a single checklist, its empty state, and the add-task row.
+ * One page of the pager: the task list of a single checklist, or its empty state.
  *
  * A composable of its own rather than a lambda body inside [InboxContent] — it is the page anatomy,
  * and inlined it sat eight levels deep, where the horizontal inset below could not be read against
  * the list it applies to.
  *
  * @param showAiSourceRow whether the trailing "any content -> checklist" block is composed. Decided
- *   by [InboxScreen] for the same reason as [showAddTaskRow] and never here — the capture dock hosts
- *   the same four pills, and both on screen at once is eight identical pills under two headings.
- * @param showAddTaskRow whether the trailing add-task row is composed. Decided by [InboxScreen] (see
- *   its `showAddTaskRow`), never here: the reasons are the window size and the host's dock flag, and
- *   neither is this composable's business.
+ *   by [InboxScreen] and never here — the capture dock hosts the same four pills, and both on screen
+ *   at once is eight identical pills under two headings. The empty page's first row follows it too.
+ * @param reminderAskAt due time of "Remind you at …?", null = not asked.
+ * @param carryOverCount tasks in the "stayed from yesterday" card, 0 = no card.
  * @param listHeader the first item of the list (the notifications-off banner; on the Inbox page also
  *   the Telegram promo), composed on every page and always present — it animates its own
  *   visibility, so an empty banner is a 0-height item.
@@ -1164,13 +1185,15 @@ private fun InboxPageList(
     sheetOpen: Boolean,
     contentBottomPadding: Dp,
     dockReservePx: () -> Int,
-    showAddTaskRow: Boolean,
     showAiSourceRow: Boolean,
     planNudgeSuppressed: Boolean,
     onPlanDayClick: (() -> Unit)?,
     onIntent: (InboxIntent) -> Unit,
     listHeader: @Composable () -> Unit = {},
     projectStart: ProjectStartActions? = null,
+    reminderAskAt: Long? = null,
+    onReminderYes: () -> Unit = {},
+    carryOverCount: Int = 0,
 ) {
     // The screen's horizontal inset, applied PER ITEM instead of once on the list. It used to sit on
     // the LazyColumn's own modifier, and that broke the moment the empty state moved INSIDE the
@@ -1181,19 +1204,8 @@ private fun InboxPageList(
     // carries exactly one inset and the empty state carries only its own.
     val rowInset = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizontal)
 
-    // ── Which carrier holds the add-task action on THIS page ─────────────────────────────────────
-    // The single source of truth for a decision with two readers, written the way the Today page
-    // writes it (`hostsAddTaskAction()`): the placeholder's `onAction` slot is this, and the trailing
-    // row is composed for the complement of it. Both derive from ONE named condition, so the pair
-    // cannot drift into a page with two controls labelled "Add task" (ambiguous to a screen reader and
-    // to every UI test matching that label) or with none at all — which on Compact would delete this
-    // tab's only route into the capture dock.
-    //
-    // `page.tasks`, not a leaf projection: it is the very list the sections below are built from, so
-    // "the page renders no rows" and "this is true" are the same statement. (The trap is real in this
-    // repo — `visibleFillItemIds` held only leaves while the list rendered folder nodes too, and an
-    // emptiness test on the wrong set printed "No tasks yet" over a screen full of folders.)
-    val emptyStateHostsAddTask = showAddTaskRow && page.tasks.isEmpty()
+    // The empty page's own first row; the plate's control is the add action everywhere else.
+    val emptyStateHostsAddTask = showAiSourceRow && page.tasks.isEmpty()
 
     // Hoisted out of the LazyColumn purely so the regroup below can ask whether the user's finger
     // is currently on the list. Same scope the implicit one lived in, so scroll position survives
@@ -1244,7 +1256,7 @@ private fun InboxPageList(
             // last row scrolls clear of it without the keyboard animation recomposing the page.
             contentPadding = rememberDockReservePadding(
                 top = AppDimens.SpacingXs,
-                bottom = AppDimens.SpacingXl + contentBottomPadding,
+                bottom = contentBottomPadding,
                 reservePx = dockReservePx,
             ),
         ) {
@@ -1274,11 +1286,37 @@ private fun InboxPageList(
                 }
             }
 
+            reminderAskAt?.let { dueAt ->
+                item(key = "reminder_ask", contentType = "reminder_ask") {
+                    ReminderAskCard(
+                        dueAt = dueAt,
+                        nowMillis = settledNow,
+                        onYes = onReminderYes,
+                        onNotNow = { onIntent(InboxIntent.OnReminderAskNotNow) },
+                        modifier = rowInset
+                            .animateItem(placementSpec = AppMotion.spatialDefaultAs())
+                            .padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
+                    )
+                }
+            }
+
+            if (carryOverCount > 0) {
+                item(key = "carry_over", contentType = "carry_over") {
+                    CarryOverCard(
+                        count = carryOverCount,
+                        onMoveAll = { onIntent(InboxIntent.OnCarryOverMoveAll) },
+                        onChoose = { onIntent(InboxIntent.OnCarryOverChoose) },
+                        onHide = { onIntent(InboxIntent.OnCarryOverHide) },
+                        modifier = rowInset
+                            .animateItem(placementSpec = AppMotion.spatialDefaultAs())
+                            .padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
+                    )
+                }
+            }
+
             // ── The empty page: a start, not a blank ──────────────────────────────────────────────
             // An ITEM of the list rather than a replacement for it: the banner above and the insets
-            // stay the list's own. Its first row IS the add-task action of an empty page, gated on
-            // `emptyStateHostsAddTask` — the same ONE named condition that withholds the trailing
-            // `"inline_add_task"` row — so a page never carries two add controls, nor none on Compact.
+            // stay the list's own. Its first row raises the same dock as the shell's plate.
             //
             // While the capture dock is up it carries both the input and the sources, so the page
             // stands down to one quiet line: a blank page under the scrim would read as a failed load.
@@ -1396,31 +1434,6 @@ private fun InboxPageList(
                 }
             }
 
-            // LAST element of the list, and it scrolls with it — the Todoist anatomy the owner
-            // picked after seeing a pinned variant rendered too.
-            //
-            // The extra top gap is what keeps it from reading as one more task: in the compact
-            // layout the list's arrangement spacing is zero and the rows are separated by rules, so
-            // without it the row would butt straight against the last task with no divider between
-            // them. No rule is drawn above it on purpose — a divider would enrol it into the list it
-            // must stand apart from.
-            // NOT while the placeholder is carrying the same action: the complement of
-            // `emptyStateHostsAddTask`, derived from that one named condition rather than from a second
-            // `when` over `page.tasks` — see its declaration at the top of this composable for why the
-            // two readers must not be written twice. Both at once is what the owner's request rules
-            // out, and it would put two nodes labelled "Add task" on one screen, which the strings file
-            // explicitly forbids for exactly this pair.
-            if (showAddTaskRow && !emptyStateHostsAddTask) {
-                item(key = "inline_add_task", contentType = "inline_add_task") {
-                    AddTaskRow(
-                        onClick = { onIntent(InboxIntent.OnAddTaskRowClick) },
-                        // 12dp: the list has no arrangement spacing any more, so this gap alone is
-                        // what keeps the pill from reading as one more segment of the last group.
-                        modifier = rowInset.padding(top = AppDimens.SpacingMd),
-                    )
-                }
-            }
-
             // Second door into Analyze, shown only on the INBOX page and only while it is SPARSE.
             //
             // Inbox-only because this composable also renders every PROJECT page of the pager, and
@@ -1429,8 +1442,6 @@ private fun InboxPageList(
             // "the Inbox was empty" with "some project was empty" into one unsplittable series — and
             // the tap itself lands wrong: `navigateToAnalyzeWithInput` carries no `checklistId`, so a
             // user who reached for it from inside a project gets their checklist created elsewhere.
-            // The add-task row directly above already draws this line (`SOURCE_INBOX` vs
-            // `SOURCE_PROJECT`), and this row must not contradict it.
             //
             // Nothing is lost on a project page: the capture dock hosts the SAME row for the whole
             // tab (see this screen's [CaptureDockOverlay]), one "+" tap away, and reports its own surface.
@@ -1439,13 +1450,6 @@ private fun InboxPageList(
             // user with nothing to act on, and "hand me a photo instead" is a real answer to that.
             // Once the list fills up the same row would be permanent furniture between the user and
             // their tasks, and the dock's copy is always one tap away regardless.
-            //
-            // Placed AFTER the add-task row rather than between it and the tasks: that row's own
-            // contract is to be the LAST element of the list (its top gap is what stops it reading
-            // as one more task), and splitting it from the list it terminates would undo a decision
-            // the owner already reviewed on device. The AI block therefore sits below it as a
-            // clearly separate offer — still inside the first viewport, which is what the sparse
-            // gate guarantees.
             //
             // From ONE task up, never at zero: an empty Inbox already carries the same four doors in
             // its `"empty_state"` card, and both at once would put eight tiles on one page.
