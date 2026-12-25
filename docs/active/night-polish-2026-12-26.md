@@ -163,6 +163,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   list called Groceries; a task without a list with 0, 1 and 2 lists and from an open list; the same with an empty wallet.
 - 2026-12-26, feature-expert: slice 12 of the first minutes, the desk on the second day, given in a separate worktree. It goes before
   the new onboarding, because without it the first task without a date disappears from view the next morning.
+- 2026-12-26, compose-expert: step 4, new task, task card, project sheet -> committed, `3a6ec372` and `a8b5e047`. Main changed one word:
+  the row that deletes completed tasks says "Delete", not "Clear". Open: deleting completed tasks has no undo; dictation closed before
+  its words arrive puts them into the next dock, even over another list; system Back on "List view" closes the whole sheet; the same
+  grey tick instead of an empty circle in `DebugScreen`. On the emulator: dictation, "Remind" from the Inbox sheet, the keyboard around
+  the calendar, `FolderFlowTest`.
+- 2026-12-26: a fresh critic of step 4 and the new onboarding (slices 5 and 6, a separate worktree) -> started.
 
 ## Machine
 
