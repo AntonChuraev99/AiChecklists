@@ -226,13 +226,11 @@ class GoneRemindersTest {
         settle()
     }
 
-    private fun shown() = notifications.activeNotifications.map { it.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString() }.sorted()
+    private fun shown() = notifications.activeNotifications.map { it.name() }.sorted()
 
-    /** A list's own notification has the list's name as its title and a count as its text. */
-    private fun android.service.notification.StatusBarNotification.name(): String {
-        val extras = notification.extras
-        return if (id == 1 || id == 2) extras.getCharSequence(Notification.EXTRA_TITLE).toString() else extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-    }
+    /** A reminder has its task or its list as the title; the push of these tests has only a text. */
+    private fun android.service.notification.StatusBarNotification.name(): String =
+        notification.extras.getCharSequence(if (id == PUSH) Notification.EXTRA_TEXT else Notification.EXTRA_TITLE).toString()
 
     /** The receiver and the watch work on other threads, and what must stay gives nothing to wait for. */
     private fun settle() = repeat(10) {
