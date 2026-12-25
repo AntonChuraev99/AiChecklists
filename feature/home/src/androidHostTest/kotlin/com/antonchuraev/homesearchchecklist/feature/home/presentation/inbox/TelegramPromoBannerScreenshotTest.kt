@@ -160,7 +160,10 @@ class TelegramPromoBannerScreenshotTest(
     private fun contentState(tasks: List<ChecklistFillItem>, promo: Boolean, notifications: Boolean) =
         InboxScreenState.Content(
             pages = listOf(
-                InboxPage(checklistId = 1L, title = "Inbox", isInbox = true, tasks = tasks.map { InboxTask(item = it) }),
+                InboxPage(checklistId = 1L, title = "Inbox", isInbox = true, tasks = tasks.mapIndexed { index, item ->
+                    // "Notifications are off" speaks only once a task has a time.
+                    InboxTask(item = if (notifications && index == 0) item.withReminderAt(FIXED_NOW_MILLIS + 3_600_000L) else item)
+                }),
                 InboxPage(checklistId = 2L, title = "Work", isInbox = false, tasks = emptyList()),
             ),
             notificationsBanner = if (notifications) {

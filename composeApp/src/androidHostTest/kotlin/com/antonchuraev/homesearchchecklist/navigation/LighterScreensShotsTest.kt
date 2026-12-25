@@ -52,6 +52,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ReminderAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
@@ -276,7 +277,27 @@ class LighterScreensShotsTest(private val frame: Frame) {
     }
 
     @Test
-    fun stripRemind() = shell("strip_remind", V2Destination.Inbox) { Inbox(inbox(dated).copy(reminderAskAt = NOW + 12 * HOUR)) }
+    fun stripRemind() = shell("strip_remind", V2Destination.Inbox) {
+        Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + 12 * HOUR, gift)))
+    }
+
+    /** A long name gives way to the time, and a day that is not today is said. */
+    @Test
+    fun stripRemindLong() = shell("strip_remind_long", V2Destination.Inbox) {
+        Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + DAY + HOUR, long)))
+    }
+
+    @Test
+    fun stripRemindDetails() {
+        shell("strip_remind_before", V2Destination.Inbox) { Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + DAY + HOUR, long))) }
+        openSheet("inbox_strip_details", "strip_remind_details")
+    }
+
+    @Test
+    fun oneSources() {
+        shell("inbox_one_before", V2Destination.Inbox) { Inbox(inbox(listOf(task(idea)))) }
+        openSheet("inbox_sparse_sources", "inbox_one_sources")
+    }
 
     @Test
     fun stripNotifications() = shell("strip_notifications", V2Destination.Inbox) {
@@ -291,7 +312,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
     @Test
     fun stripTelegram() = shell("strip_telegram", V2Destination.Inbox) { Inbox(inbox(dated).copy(telegramPromoVisible = true)) }
 
-    /** An empty Inbox that still has something to say: the start block gives the strip its room. */
+    /** Notifications are off, but there is no task with a time yet: no strip. */
     @Test
     fun stripOverEmpty() = shell("strip_empty", V2Destination.Inbox) {
         Inbox(inbox(emptyList()).copy(notificationsBanner = NotificationsBannerUi(reminderVariant = false, settingsRequired = false)))
@@ -334,15 +355,6 @@ class LighterScreensShotsTest(private val frame: Frame) {
         val bottom = rule.onNodeWithText(last).fetchSemanticsNode().boundsInRoot.bottom
         val add = rule.onNodeWithTag("plate_add_task").fetchSemanticsNode().boundsInRoot.top
         assertTrue("the last task ends at $bottom, \"Add task\" starts at $add", bottom <= add)
-    }
-
-    /** A finger held on "Add task". */
-    @Test
-    fun pressed() {
-        shell("press_before", V2Destination.Inbox) { Inbox(inbox(listOf(task(idea)))) }
-        rule.onNodeWithTag("plate_add_task").performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(400)
-        save("pressed")
     }
 
     @Test

@@ -210,48 +210,48 @@ class InboxCardControllersTest {
     @Test
     fun `asked about the first task, kept through the second, gone with its time`() = runTest(UnconfinedTestDispatcher()) {
         val ask = ask()
-        ask.onTimedTaskAdded(Now + HOUR, Now)
-        ask.onTimedTaskAdded(Now + 5 * HOUR, Now)
-        assertEquals(Now + HOUR, ask.dueAt.first())
+        ask.onTimedTaskAdded("Water the roses", Now + HOUR, Now)
+        ask.onTimedTaskAdded("Feed the cat", Now + 5 * HOUR, Now)
+        assertEquals(ReminderAsk(Now + HOUR, "Water the roses"), ask.ask.first())
 
         clock.value = Now + HOUR
-        assertNull(ask.dueAt.first())
+        assertNull(ask.ask.first())
     }
 
     @Test
     fun `a refusal is remembered across screens`() = runTest(UnconfinedTestDispatcher()) {
         val first = ask()
-        first.onTimedTaskAdded(Now + HOUR, Now)
+        first.onTimedTaskAdded("Water the roses", Now + HOUR, Now)
         first.onDeclined(Now)
-        assertNull(first.dueAt.first())
+        assertNull(first.ask.first())
 
         val next = ask()
-        next.onTimedTaskAdded(Now + HOUR, Now)
-        assertNull(next.dueAt.first())
+        next.onTimedTaskAdded("Water the roses", Now + HOUR, Now)
+        assertNull(next.ask.first())
 
         val later = Now + 7 * DAY
         clock.value = later
-        next.onTimedTaskAdded(later + HOUR, later)
-        assertNotNull(next.dueAt.first())
+        next.onTimedTaskAdded("Water the roses", later + HOUR, later)
+        assertNotNull(next.ask.first())
         next.onDeclined(later)
-        next.onTimedTaskAdded(later + 30 * DAY, later + 8 * DAY)
-        assertNull(next.dueAt.first(), "twice is enough")
+        next.onTimedTaskAdded("Water the roses", later + 30 * DAY, later + 8 * DAY)
+        assertNull(next.ask.first(), "twice is enough")
     }
 
     @Test
     fun `allowed or settings only - the question is void and is not a refusal`() = runTest(UnconfinedTestDispatcher()) {
         var enabled = false
         val ask = ask { enabled }
-        ask.onTimedTaskAdded(Now + HOUR, Now)
+        ask.onTimedTaskAdded("Water the roses", Now + HOUR, Now)
         ask.onStatusCheck(settingsRequired = true)
-        assertNull(ask.dueAt.first())
+        assertNull(ask.ask.first())
 
         ask.onStatusCheck(settingsRequired = false)
-        ask.onTimedTaskAdded(Now + HOUR, Now)
-        assertNotNull(ask.dueAt.first(), "nothing was refused")
+        ask.onTimedTaskAdded("Water the roses", Now + HOUR, Now)
+        assertNotNull(ask.ask.first(), "nothing was refused")
         enabled = true
         ask.onStatusCheck(settingsRequired = false)
-        assertNull(ask.dueAt.first())
+        assertNull(ask.ask.first())
     }
 
     // ── Fakes ─────────────────────────────────────────────────────────────────

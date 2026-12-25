@@ -7,6 +7,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +36,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import aichecklists.core.designsystem.generated.resources.empty_have_file
+import aichecklists.core.designsystem.generated.resources.empty_have_link
 import aichecklists.core.designsystem.generated.resources.empty_have_photo
 import aichecklists.core.designsystem.generated.resources.empty_have_voice
 
@@ -100,14 +103,22 @@ class InboxAiSourceRowTest {
     @Test
     fun sparseInbox_stillShowsTheRow() {
         var photo = ""
+        var file = ""
+        var link = ""
+        var voice = ""
         composeTestRule.setContent {
-            photo = stringResource(Res.string.analyze_source_photo)
+            photo = stringResource(Res.string.empty_have_photo)
+            voice = stringResource(Res.string.empty_have_voice)
+            file = stringResource(Res.string.empty_have_file)
+            link = stringResource(Res.string.empty_have_link)
             InboxUnderTest(state = inboxContent(tasks = listOf(task("Buy bread"))))
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Buy bread").assertIsDisplayed()
-        composeTestRule.onNodeWithText(photo).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        listOf(photo, file, link, voice).forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     /**
@@ -133,7 +144,8 @@ class InboxAiSourceRowTest {
 
         composeTestRule.onNodeWithText("Buy bread").assertIsDisplayed()
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a filled Inbox must not carry the AI source row as permanent furniture",
         )
     }
@@ -162,7 +174,8 @@ class InboxAiSourceRowTest {
         composeTestRule.waitForIdle()
 
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a project page must not carry the Inbox AI row — it would report INBOX_EMPTY and " +
                 "open Analyze with no target checklist",
         )
@@ -180,7 +193,8 @@ class InboxAiSourceRowTest {
 
         composeTestRule.onNodeWithText("Buy paint").assertIsDisplayed()
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a sparse project page must not carry the Inbox AI row",
         )
     }
@@ -222,7 +236,7 @@ class InboxAiSourceRowTest {
         val intents = mutableListOf<InboxIntent>()
         var photo = ""
         composeTestRule.setContent {
-            photo = stringResource(Res.string.analyze_source_photo)
+            photo = stringResource(Res.string.empty_have_photo)
             InboxUnderTest(
                 state = inboxContent(tasks = listOf(task("Buy bread"))),
                 onIntent = { intents += it },
@@ -230,6 +244,8 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(photo).performClick()
         composeTestRule.waitForIdle()
 
@@ -284,6 +300,7 @@ class InboxAiSourceRowTest {
             composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().size,
             "the dock and the list must not both offer the sources",
         )
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").assertDoesNotExist()
     }
 
     @Composable
