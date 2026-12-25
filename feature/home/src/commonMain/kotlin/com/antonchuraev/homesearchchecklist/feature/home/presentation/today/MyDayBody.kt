@@ -10,7 +10,7 @@ import aichecklists.core.designsystem.generated.resources.my_day_finished
 import aichecklists.core.designsystem.generated.resources.my_day_left
 import aichecklists.core.designsystem.generated.resources.my_day_tab
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
-import aichecklists.core.designsystem.generated.resources.inbox_section_overdue
+import aichecklists.core.designsystem.generated.resources.today_empty_state_title
 import aichecklists.core.designsystem.generated.resources.today_section_today
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,10 +62,11 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.FirstRowCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardCompact
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardFull
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
@@ -73,25 +76,21 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dayPart
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DueTone
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskWhen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.rememberSettledNow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.relativeDueText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.semantics.role
-import aichecklists.core.designsystem.generated.resources.today_empty_state_title
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
-import kotlinx.datetime.TimeZone
 
 /** "5 left", "All done", or the page's own name while there is nothing to count. */
 @Composable
@@ -294,6 +293,7 @@ private fun MyDayRow(
 ) {
     val title = task.title ?: checklistDisplayName(task.checklistName, task.isInbox)
     val markDone = stringResource(Res.string.next_task_mark_done, title)
+    val anchor = rememberRowTextAnchor()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -326,13 +326,13 @@ private fun MyDayRow(
                 .padding(start = AppDensity.GroupRowPaddingHorizontal),
         ) {
             if (checkable) {
-                AppRoundCheckbox(checked = false, important = task.priority > 0)
+                AppRoundCheckbox(checked = false, important = task.priority > 0, modifier = anchor.follower)
             } else {
                 Icon(
                     imageVector = if (task.itemId == null) Icons.Outlined.FormatListBulleted else Icons.Outlined.Notifications,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(AppDensity.RoundCheckboxBox),
+                    modifier = anchor.follower.size(AppDensity.RoundCheckboxBox),
                 )
             }
         }
@@ -347,26 +347,19 @@ private fun MyDayRow(
                 .padding(vertical = AppDensity.GroupRowPaddingVertical)
                 .padding(end = AppDensity.GroupRowPaddingHorizontal),
         ) {
-            GroupedRowText(due = task.taskWhen(now)) { TaskName(title) }
+            GroupedRowText(due = task.taskWhen(now), anchor = anchor) { TaskName(title, anchor.onTitleLayout) }
         }
     }
 }
 
 @Composable
-private fun MyDayTask.taskWhen(now: Long): TaskWhen {
-    val late = dueAt < now
-    val rule = repeatRule?.takeIf { isRecurring }
-        ?.let { resolveDueLabel(reminderAt = null, repeatRule = it, nowMillis = now)?.form?.dayPart() }
-    return TaskWhen(
-        time = TodayViewModel.formatTime(dueAt),
-        note = listOfNotNull(
-            if (late) stringResource(Res.string.inbox_section_overdue) else null,
-            rule,
-        ).joinToString(" · ").takeIf { it.isNotEmpty() },
-        tone = if (late) DueTone.Late else DueTone.Quiet,
-        alarmOff = !alarmEnabled,
-    )
-}
+private fun MyDayTask.taskWhen(now: Long): TaskWhen? = taskWhen(
+    dueAt = dueAt,
+    repeatRule = repeatRule?.takeIf { isRecurring },
+    repeatTimeOfDayMinutes = null,
+    alarmEnabled = alarmEnabled,
+    nowMillis = now,
+)
 
 private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (TodayIntent) -> Unit) {
     if (tasks.isEmpty()) return
@@ -429,12 +422,13 @@ private fun TwoLines(title: String, supporting: String, colorIndex: Int?, emoji:
 }
 
 @Composable
-private fun TaskName(title: String) = Text(
+private fun TaskName(title: String, onTextLayout: (TextLayoutResult) -> Unit = {}) = Text(
     text = title,
     style = AppTextStyles.taskTitle,
     color = MaterialTheme.colorScheme.onSurface,
     maxLines = GroupedTaskTitleMaxLines,
     overflow = TextOverflow.Ellipsis,
+    onTextLayout = onTextLayout,
 )
 
 @Composable

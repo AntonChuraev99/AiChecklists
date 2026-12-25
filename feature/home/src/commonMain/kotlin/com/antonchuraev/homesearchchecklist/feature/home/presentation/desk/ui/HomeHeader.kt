@@ -2,15 +2,11 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Tune
@@ -23,8 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -34,15 +31,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -56,31 +51,26 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeD
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxIntent
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** Two 48dp rows. What each page leaves free at its top, and how far the header scrolls away. */
-internal val HomeHeaderHeight: Dp = 96.dp
+/** One row. What each page leaves free at its top, and how far the header scrolls away. */
+internal val HomeHeaderHeight: Dp = 64.dp
 
 /**
- * The Home tab's header (DESIGN_SPEC home-header-2026-12-23, variant A).
+ * The Home tab's header (SPEC lighter-screens-2026-12-25): one row of the date, the desk's own menu and
+ * [HomeViewSwitch]. The page's name stands right under it, on the selected tab of the list.
  *
- * Row 1: date · credits · ⋮. Row 2: title · [HomeViewSwitch]. Fixed height at every font scale — the
- * title and the words cap their growth, the date picks a shorter form — so the switch keeps its place in
- * both views. Row 1 yields by the date alone; the chip and ⋮ are never squeezed.
+ * Fixed height at every font scale: the date and the words cap their growth, and the date picks a shorter
+ * form. The switch has the same width and place in both views, so it does not depend on what is beside it.
  *
- * Both views' titles and dates are composed and crossfade by [motion] in the layer and draw phases;
- * a screen reader gets the [selected] one only.
+ * Both views' dates are drawn by [motion]; a screen reader gets the [selected] one only.
  *
  * @param desk null while the desk is not composed; its title is only a date, so it does not wait for it.
- * @param creditsSource which surface the credits chip reports; null draws no chip (Koin-free callers).
- * @param onSelect null draws no switch, and the title takes its width.
- * @param onListDateFits whether the list's date has a form that fits row 1; false = the list's count
- *   line has to carry it. Called from the measure pass.
+ * @param onSelect null draws no switch, and the date takes its width.
  */
 @Composable
 internal fun HomeHeader(
@@ -88,168 +78,107 @@ internal fun HomeHeader(
     list: HomeListHeader?,
     desk: HomeDeskHeader?,
     motion: HomeViewMotion,
-    creditsSource: String?,
     onSelect: ((HomeView) -> Unit)?,
-    onListDateFits: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ) = CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    val openedAt = remember { currentTimeMillis() }
-    val listDay = localDate(epochDayOfMillis(list?.nowMillis?.takeIf { it > 0L } ?: openedAt, timeZone))
-    val deskDay = desk?.content?.todayEpochDay?.let(::localDate) ?: listDay
-    val deskSelected = selected == HomeView.Desk
+    CappedFontScale(DATE_FONT_SCALE_CAP) {
+        val openedAt = remember { currentTimeMillis() }
+        val listDay = localDate(epochDayOfMillis(list?.nowMillis?.takeIf { it > 0L } ?: openedAt, timeZone))
+        val deskDay = desk?.content?.todayEpochDay?.let(::localDate) ?: listDay
+        val deskSelected = selected == HomeView.Desk
+        val listDates = headerDates(listDay)
+        val deskDates = headerDates(deskDay)
+        val spokenDesk = deskDates.spoken.let { date -> desk?.content?.headline?.let { "$date. ${it.text()}" } ?: date }
+        val color = MaterialTheme.colorScheme.onSurface
+        // The desk's menu fades with the desk. Not composed over a resting list: it would be read aloud there.
+        val menuShown by remember(deskSelected, motion) { derivedStateOf { deskSelected || motion.clampedProgress > 0f } }
 
-    val listDates = homeDateForms(listDay)
-    val deskDates = listOf(stringResource(weekdayRes(deskDay.dayOfWeek)), stringResource(weekdayAbbrRes(deskDay.dayOfWeek.ordinal + 1)))
-    val spokenDesk = homeDateForms(deskDay).first().let { date -> desk?.content?.headline?.let { "$date. ${it.text()}" } ?: date }
-
-    Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().height(RowHeight).padding(start = StartPadding, end = AppDimens.SpacingXs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeaderDate(
-                listForms = listDates,
-                deskForms = deskDates,
-                // On the desk the title is the date: it speaks for both rows.
-                spoken = if (deskSelected) null else listDates.first(),
-                motion = motion,
-                onListDateFits = onListDateFits,
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(end = AppDimens.SpacingSm),
-            )
-            if (creditsSource != null) {
-                // Past this scale "Get More Credits" alone is wider than a 320dp row and would push ⋮ out.
-                CappedFontScale(CHIP_FONT_SCALE_CAP) { CreditsToolbarAction(source = creditsSource) }
-            }
-            if (deskSelected) DeskMenu(desk) else ListMenu(list)
-        }
-        TitleRow(
-            title = {
-                Box(contentAlignment = Alignment.CenterStart) {
-                    val listTitle = list?.title ?: stringResource(Res.string.inbox_title)
-                    HeaderTitle(
-                        listTitle,
-                        if (deskSelected) Modifier.clearAndSetSemantics {} else Modifier.semantics { heading() },
-                        Modifier.graphicsLayer {
-                            alpha = outgoingAlpha(motion.clampedProgress)
-                            translationY = -TitleRise.toPx() * motion.clampedProgress
-                        },
-                    )
-                    if (onSelect != null || desk != null) {
-                        HeaderTitle(
-                            deskShortDate(deskDay),
-                            Modifier.clearAndSetSemantics {
-                                if (deskSelected) {
-                                    contentDescription = spokenDesk
-                                    heading()
+        Layout(
+            contents = listOf(
+                {
+                    Spacer(
+                        Modifier
+                            .fillMaxSize()
+                            .clearAndSetSemantics {
+                                if (deskSelected) contentDescription = spokenDesk else text = AnnotatedString(listDates.spoken)
+                                heading()
+                            }
+                            .drawBehind {
+                                val listLine = listDates.fit(size.width.toInt())
+                                val deskLine = deskDates.fit(size.width.toInt() - MenuWidth.roundToPx())
+                                val p = motion.clampedProgress
+                                fun draw(line: TextLayoutResult, alpha: Float, shift: Float) {
+                                    if (alpha <= 0f) return
+                                    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - line.size.width else 0f
+                                    drawText(line, color, Offset(x, (size.height - line.size.height) / 2f + shift), alpha)
+                                }
+                                if (listLine.layoutInput.text == deskLine.layoutInput.text && listLine.size == deskLine.size) {
+                                    // The same words in both views: nothing to change.
+                                    draw(listLine, 1f, 0f)
+                                } else {
+                                    val rise = DateRise.toPx()
+                                    draw(listLine, outgoingAlpha(p), -rise * p)
+                                    draw(deskLine, incomingAlpha(p), rise * (1f - p))
                                 }
                             },
-                            Modifier.graphicsLayer {
-                                alpha = incomingAlpha(motion.clampedProgress)
-                                translationY = TitleRise.toPx() * (1f - motion.clampedProgress)
-                            },
-                        )
-                    }
-                }
-            },
-            switch = onSelect?.let { { HomeViewSwitch(selected, motion, it) } },
-        )
-    }
-}
-
-/**
- * Row 2. The switch is offered what is left past the title's least width; it drops its words when that is
- * short. The least width keeps the Inbox's own name whole, and does not depend on the page or the view:
- * the switch must not change its width while the user swipes through projects.
- */
-@Composable
-private fun TitleRow(title: @Composable () -> Unit, switch: (@Composable () -> Unit)?) {
-    val measurer = rememberTextMeasurer()
-    val inboxTitle = stringResource(Res.string.inbox_title)
-    val style = MaterialTheme.typography.headlineLarge
-    Layout(
-        contents = listOf(title, switch ?: {}),
-        modifier = Modifier.fillMaxWidth().height(RowHeight).padding(start = StartPadding, end = AppDimens.ScreenPaddingHorizontal),
-    ) { (titles, switches), constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val gap = TitleGap.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val smallest = measurer.measure(
-            inboxTitle,
-            style.copy(fontSize = style.fontSize * TITLE_MIN_SCALE),
-            softWrap = false,
-            maxLines = 1,
-            density = Density(density, minOf(fontScale, TITLE_FONT_SCALE_CAP)),
-        )
-        val titleRoom = maxOf(TitleMinWidth.roundToPx(), smallest.size.width)
-        val toggle = switches.firstOrNull()?.measure(loose.copy(maxWidth = (width - gap - titleRoom).coerceAtLeast(0)))
-        val room = if (toggle == null) width else (width - gap - toggle.width).coerceAtLeast(0)
-        val text = titles.first().measure(loose.copy(maxWidth = room))
-        layout(width, height) {
-            text.placeRelative(0, (height - text.height) / 2)
-            toggle?.placeRelative(width - toggle.width, (height - toggle.height) / 2)
+                    )
+                },
+                { if (menuShown) Box(Modifier.graphicsLayer { alpha = incomingAlpha(motion.clampedProgress) }) { DeskMenu(desk) } },
+                { onSelect?.let { HomeViewSwitch(selected, motion, it) } },
+            ),
+            modifier = modifier
+                .fillMaxWidth()
+                .height(HomeHeaderHeight)
+                .padding(start = StartPadding, end = AppDimens.ScreenPaddingHorizontal),
+        ) { (dates, menus, switches), constraints ->
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            // What the date keeps at the least, in either view: the switch is offered the rest, so it never
+            // changes its width from one view to the other.
+            val room = maxOf(listDates.narrowest + DateGap.roundToPx(), deskDates.narrowest + MenuWidth.roundToPx())
+            val toggle = switches.firstOrNull()?.measure(loose.copy(maxWidth = (width - room).coerceAtLeast(0)))
+            val left = (width - (toggle?.width ?: 0)).coerceAtLeast(0)
+            val menu = menus.firstOrNull()?.measure(loose)
+            val dateWidth = if (toggle == null) left else (left - DateGap.roundToPx()).coerceAtLeast(0)
+            val date = dates.first().measure(Constraints.fixed(dateWidth, height))
+            layout(width, height) {
+                date.placeRelative(0, 0)
+                menu?.placeRelative(left - menu.width, (height - menu.height) / 2)
+                toggle?.placeRelative(left, (height - toggle.height) / 2)
+            }
         }
     }
 }
 
-/** One line: a long name first shrinks a little, then ends in an ellipsis; semantics keep it whole. */
-@Composable
-private fun HeaderTitle(text: String, semantics: Modifier, layer: Modifier) = CappedFontScale(TITLE_FONT_SCALE_CAP) {
-    val style = MaterialTheme.typography.headlineLarge
-    BasicText(
-        text,
-        style = style.copy(color = MaterialTheme.colorScheme.onSurface),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * TITLE_MIN_SCALE, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-        modifier = layer.then(semantics),
-    )
+/** One day's date, from its longest form to its shortest, each measured once. */
+private class HeaderDates(val spoken: String, private val lines: List<TextLayoutResult>) {
+    private val widths = lines.map { it.size.width }
+    val narrowest: Int = widths.min()
+
+    /** The best form no wider than [width]; the narrowest one when none is. */
+    fun fit(width: Int): TextLayoutResult = lines[fitDateForm(widths, width).takeIf { it >= 0 } ?: widths.indexOf(narrowest)]
 }
 
-/**
- * The date of row 1: the longest of its forms that fits the width really left, never an ellipsis. Both
- * views' dates are measured once and drawn by [motion]; nothing here recomposes while it moves.
- */
 @Composable
-private fun HeaderDate(
-    listForms: List<String>,
-    deskForms: List<String>,
-    spoken: String?,
-    motion: HomeViewMotion,
-    onListDateFits: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val measurer = rememberTextMeasurer(cacheSize = listForms.size + deskForms.size)
-    val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    fun lay(forms: List<String>) = forms.map { measurer.measure(it, style, softWrap = false, maxLines = 1) }
-    val list = lay(listForms)
-    val desk = lay(deskForms)
-    fun fit(forms: List<TextLayoutResult>, width: Int) = forms.getOrNull(fitDateForm(forms.map { it.size.width }, width))
-    Spacer(
-        modifier
-            .clearAndSetSemantics { if (spoken != null) text = AnnotatedString(spoken) }
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                onListDateFits(fit(list, placeable.width) != null)
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-            }
-            .drawBehind {
-                fun draw(line: TextLayoutResult?, alpha: Float, shift: Float) {
-                    if (line == null || alpha <= 0f) return
-                    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - line.size.width else 0f
-                    drawText(line, color, Offset(x, (size.height - line.size.height) / 2f + shift), alpha)
-                }
-                val p = motion.clampedProgress
-                val rise = TitleRise.toPx()
-                draw(fit(list, size.width.toInt()), outgoingAlpha(p), -rise * p)
-                draw(fit(desk, size.width.toInt()), incomingAlpha(p), rise * (1f - p))
+private fun headerDates(day: LocalDate): HeaderDates {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
+    val (full, weekday, short) = homeDateForms(day)
+    return remember(measurer, style, full, weekday, short) {
+        // A slightly smaller weekday tells more than a bare date in full size.
+        val forms = listOf(full to 1f, weekday to 1f, weekday to 0.9f, short to 1f, short to 0.9f, short to DATE_MIN_SCALE)
+        HeaderDates(
+            spoken = full,
+            lines = forms.map { (text, scale) ->
+                measurer.measure(text, style.copy(fontSize = style.fontSize * scale), softWrap = false, maxLines = 1)
             },
-    )
+        )
+    }
 }
 
-/** Index of the first (longest) form no wider than [available]; -1 = none, the date goes elsewhere. */
+/** Index of the first (longest) form no wider than [available]; -1 = none. */
 internal fun fitDateForm(widths: List<Int>, available: Int): Int = widths.indexOfFirst { it <= available }
 
 /** "Wednesday, Dec 23" → "Wed, Dec 23" → "Dec 23". */
@@ -263,26 +192,6 @@ private fun homeDateForms(day: LocalDate): List<String> {
     )
 }
 
-/** The list's line under the header: "6 tasks", led by the date when row 1 had no room for it. */
-@Composable
-internal fun HomeListCountLine(count: String?, dateMoved: Boolean, nowMillis: Long?, modifier: Modifier = Modifier) {
-    val openedAt = remember { currentTimeMillis() }
-    val date = if (dateMoved) {
-        deskHeaderDate(epochDayOfMillis(nowMillis?.takeIf { it > 0L } ?: openedAt, TimeZone.currentSystemDefault()))
-    } else {
-        null
-    }
-    Text(
-        // Empty while loading: the line keeps its height, so the list does not jump when the count lands.
-        text = if (date != null && count != null) stringResource(Res.string.desk_row_meta, date, count) else date ?: count.orEmpty(),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(start = StartPadding, end = AppDimens.ScreenPaddingHorizontal),
-    )
-}
-
 @Composable
 private fun DeskMenu(desk: HomeDeskHeader?) = DeskOverflowMenu(
     onEditHome = if (desk?.content != null) ({ desk.onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) }) else null,
@@ -290,10 +199,13 @@ private fun DeskMenu(desk: HomeDeskHeader?) = DeskOverflowMenu(
     onHomeSettings = { desk?.onIntent(DeskIntent.OpenHomeSettings) },
 )
 
-/** The list's ⋮: display options on the Inbox; on a project page the screen opens the project's settings sheet. */
+/**
+ * The list's ⋮, at the end of its tab row: display options on the Inbox; on a project page the screen
+ * opens the project's settings sheet.
+ */
 @Composable
-private fun ListMenu(list: HomeListHeader?) {
-    Box {
+internal fun ListMenu(list: HomeListHeader?, modifier: Modifier = Modifier) {
+    Box(modifier) {
         IconButton(onClick = { list?.onIntent(InboxIntent.OnListMenuOpen) }, enabled = list?.ready == true) {
             Icon(
                 Icons.Outlined.MoreVert,
@@ -341,11 +253,11 @@ private fun weekdayRes(day: DayOfWeek) = when (day) {
     DayOfWeek.SUNDAY -> Res.string.weekday_sunday
 }
 
-private val RowHeight = 48.dp
 private val StartPadding = 20.dp
-private val TitleGap = 10.dp
-private val TitleMinWidth = 116.dp
-private val TitleRise = 10.dp
-private const val TITLE_FONT_SCALE_CAP = 1.3f
-private const val TITLE_MIN_SCALE = 0.75f
-private const val CHIP_FONT_SCALE_CAP = 1.5f
+
+/** The desk's ⋮ stands right against the switch; its own box is the gap. */
+private val MenuWidth = 48.dp
+private val DateGap = 12.dp
+private val DateRise = 10.dp
+private const val DATE_FONT_SCALE_CAP = 1.3f
+private const val DATE_MIN_SCALE = 0.8f

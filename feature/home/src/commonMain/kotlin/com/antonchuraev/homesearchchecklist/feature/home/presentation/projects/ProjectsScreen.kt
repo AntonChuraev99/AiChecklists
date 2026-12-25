@@ -40,8 +40,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -90,6 +90,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiI
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
@@ -214,7 +215,7 @@ private fun EmptyProjects(contentBottomPadding: Dp, onIntent: (ProjectsIntent) -
             text = stringResource(Res.string.projects_empty_description),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingXs).padding(bottom = AppDimens.SpacingLg),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = AppDensity.GroupRowPaddingHorizontal).padding(bottom = AppDimens.SpacingLg),
         )
         StartActionRow(
             icon = Icons.Filled.Add,

@@ -17,6 +17,9 @@ enum class HomeHintId(val key: String) {
     Switch("switch"),
     Add("add"),
     Phone("phone"),
+
+    /** The cloud on the bottom plate is the chat now: for those who knew the app without it. */
+    Cloud("cloud"),
 }
 
 /**
@@ -55,6 +58,7 @@ sealed interface HomeHintEffect : SideEffect {
     data class SwitchTo(val view: HomeView) : HomeHintEffect
     data object OpenGallery : HomeHintEffect
     data object ExportToday : HomeHintEffect
+    data object OpenChat : HomeHintEffect
 }
 
 /**

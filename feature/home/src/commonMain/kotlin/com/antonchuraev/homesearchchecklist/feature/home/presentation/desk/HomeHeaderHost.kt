@@ -30,9 +30,6 @@ class HomeHeaderHost internal constructor() {
     /** The desk, null until it is composed for the first time; it stays while the list shows. */
     internal var desk: HomeDeskHeader? by mutableStateOf(null)
 
-    /** Row 1 has no room for any form of the date: the list's count line carries it. */
-    internal var listDateMoved: Boolean by mutableStateOf(false)
-
     /** The user switched to the desk: it opens at the top. Consumed by [DeskRoute]. */
     internal var deskToTop: Boolean by mutableStateOf(false)
 

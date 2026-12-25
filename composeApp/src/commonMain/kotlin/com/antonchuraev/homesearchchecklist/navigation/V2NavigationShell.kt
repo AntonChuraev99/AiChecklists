@@ -1,5 +1,15 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.calendar_nav_label
+import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
+import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
+import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
+import aichecklists.core.designsystem.generated.resources.nav_tab_overview
+import aichecklists.core.designsystem.generated.resources.nav_tab_projects
+import aichecklists.core.designsystem.generated.resources.settings_title
+import aichecklists.core.designsystem.generated.resources.update_feed_menu_item
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
@@ -96,32 +108,30 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.calendar_nav_label
-import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
-import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
-import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
-import aichecklists.core.designsystem.generated.resources.nav_tab_overview
-import aichecklists.core.designsystem.generated.resources.nav_tab_projects
-import aichecklists.core.designsystem.generated.resources.settings_title
-import aichecklists.core.designsystem.generated.resources.update_feed_menu_item
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideState
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.LocalBottomChromeOverride
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.calendarNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
@@ -135,9 +145,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideState
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.LocalBottomChromeOverride
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -234,7 +241,7 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * never in responsiveness):
  * - Compact (<600dp): the bottom PLATE — "Add task" with the chat and the call beside it
  *   ([PlateActionRow]) above four equal tabs. Nothing floats over the content any more.
- * - Medium (600–839dp): [NavigationRail] headed by Gisti's face; the plate, without tabs, under the content.
+ * - Medium (600–839dp): [NavigationRail] with Gisti's face only where a pushed screen has no plate; the plate, without tabs, under the content.
  * - Expanded (≥840dp): [PermanentNavigationDrawer] with the four tabs plus Settings / Updates,
  *   which have no tab of their own and would otherwise be unreachable at this size.
  *
@@ -284,7 +291,7 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  *   lower half behind the dock panel and left its upper half bright above the scrim.
  * @param onOpenChatVoice a long press on the plate's cloud — opens the chat dock already recording. The
  *   plate has no mic of its own; the chat composer does.
- * @param onOpenChatCloud Gisti's face: the plate's cloud and the rail / drawer header. Defaults to
+ * @param onOpenChatCloud Gisti's face: the plate's cloud, or the rail / drawer one on a pushed screen. Defaults to
  *   [onOpenChat]; attachments are added from the chat composer.
  * @param onStartVoiceCall the plate's call button. Null (the default) draws none.
  * @param onAddTask the plate's "Add task" where the screen has no capture dock of its own (Projects,
@@ -367,6 +374,8 @@ fun V2NavigationShell(
                 AppWindowSizeClass.Medium -> V2ShellRail(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
+                    // One Gisti at a time: the plate has the chat, the voice and the call on a tab.
+                    chatInSideBar = !barVisible,
                     onOpenChatCloud = onOpenChatCloud,
                     pane = { pane(null) },
                 )
@@ -374,6 +383,8 @@ fun V2NavigationShell(
                 AppWindowSizeClass.Expanded -> V2ShellPermanent(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
+                    // One Gisti at a time: the plate has the chat, the voice and the call on a tab.
+                    chatInSideBar = !barVisible,
                     onOpenChatCloud = onOpenChatCloud,
                     onOpenSettings = onOpenSettings,
                     onOpenUpdates = onOpenUpdates,
@@ -738,6 +749,16 @@ private fun V2SplitNavigationBar(
     val accent = MaterialTheme.colorScheme.primaryContainer
     val onAccent = MaterialTheme.colorScheme.primary
 
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val labelSize = labelStyle.fontSize * (minOf(density.fontScale, TabLabelMaxFontScale) / density.fontScale)
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    // In bold, the selected tab's weight, so a tab switch moves nothing.
+    val widestAtMax = remember(items, measurer, labelStyle, labelSize) {
+        val style = labelStyle.copy(fontSize = labelSize, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+        items.maxOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
+    }
+
     val selectedIndex = items.indexOfFirst { it.id == selectedItemId }
 
     // ONE pill for the whole bar, sliding from the old tab to the new one (owner's pick 2026-10-18,
@@ -908,7 +929,7 @@ private fun V2SplitNavigationBar(
                                 },
                         )
                     },
-                    label = { V2TabLabel(text = item.label, selected = isSelected, color = labelColor) },
+                    label = { V2TabLabel(text = item.label, widestAtMax = widestAtMax, largest = labelSize, selected = isSelected, color = labelColor) },
                     modifier = Modifier.weight(1f).semantics { traversalIndex = traversal },
                 )
             }
@@ -950,13 +971,13 @@ private fun V2Tab(
  * since the v2 bar shipped). So the label is single-line and steps its size DOWN to fit. It grows with
  * the user's font scale only up to [TabLabelMaxFontScale] (Android's own bottom bars do not scale their
  * labels at all): past that four words cannot share a 320dp bar, and the longest ones were cut while the
- * short one towered over them. The full word stays the accessible name either way.
+ * short one towered over them. All the labels take one size, that of the longest ([SharedTabLabelSize]).
+ * The full word stays the accessible name either way.
  */
 @Composable
-private fun V2TabLabel(text: String, selected: Boolean, color: Color) {
+private fun V2TabLabel(text: String, widestAtMax: Int, largest: TextUnit, selected: Boolean, color: Color) {
     val density = LocalDensity.current
     val base = MaterialTheme.typography.labelMedium
-    val largest = base.fontSize * (minOf(density.fontScale, TabLabelMaxFontScale) / density.fontScale)
     val style = base.copy(
         fontWeight = if (selected) FontWeight.Bold else base.fontWeight,
         letterSpacing = 0.sp,
@@ -969,15 +990,29 @@ private fun V2TabLabel(text: String, selected: Boolean, color: Color) {
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = with(density) { TabLabelFloor.toSp() },
-            maxFontSize = largest,
-        ),
+        autoSize = SharedTabLabelSize(widestAtMax, min = with(density) { TabLabelFloor.toSp() }, max = largest),
         // Two neighbours that both fill their slot must not read as one word.
         modifier = Modifier.padding(horizontal = 3.dp),
     )
 }
 
+/**
+ * The largest size at which the WIDEST label of the bar fits a slot: the slots are equal, so each tab comes
+ * to the same answer on its own.
+ *
+ * @param widestAtMax the widest label's width at [max], px.
+ */
+private data class SharedTabLabelSize(val widestAtMax: Int, val min: TextUnit, val max: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        // Two pixels off: the bar's width does not divide evenly, and glyphs are not rounded in proportion.
+        val slot = constraints.maxWidth - 2
+        if (widestAtMax <= slot) return max
+        val fitting = floor(max.value * slot / widestAtMax / TabLabelStep) * TabLabelStep
+        return fitting.coerceAtLeast(min.value).sp
+    }
+}
+
+private const val TabLabelStep = 0.25f
 private const val TabLabelMaxFontScale = 1.3f
 
 /** A size on screen, not in sp: the floor must not grow with the font scale it protects from. */
@@ -1036,11 +1071,12 @@ private fun pillCovers(pill: Rect, bounds: Rect): Boolean {
     return bounds.left >= pill.left + capInset && bounds.right <= pill.right - capInset
 }
 
-/** Medium: a rail with the same four destinations, headed by Gisti's face (the chat, without the keyboard). */
+/** Medium: a rail with the same four destinations. [chatInSideBar]: Gisti's face below them, the way to the chat on a screen without the plate. */
 @Composable
 private fun V2ShellRail(
     selectedTab: String,
     onNavigate: (String) -> Unit,
+    chatInSideBar: Boolean,
     onOpenChatCloud: () -> Unit,
     pane: @Composable () -> Unit,
 ) {
@@ -1050,8 +1086,12 @@ private fun V2ShellRail(
     val overviewLabel = stringResource(Res.string.nav_tab_overview)
     val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
     val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-        indicatorColor = MaterialTheme.colorScheme.primary,
+        // The tabs of the phone's plate: the plus on it is the one solid blue.
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = AppSurface.onBottomChrome(),
+        unselectedTextColor = AppSurface.onBottomChrome(),
     )
 
     Row(modifier = Modifier.fillMaxSize()) {
@@ -1072,17 +1112,7 @@ private fun V2ShellRail(
         ) {
             NavigationRail(
                 containerColor = AppSurface.bottomChrome(),
-                header = {
-                    IconButton(
-                        onClick = onOpenChatCloud,
-                        modifier = Modifier.padding(vertical = AppDimens.SpacingMd).size(56.dp),
-                    ) {
-                        GistiCloud(
-                            width = 44.dp,
-                            modifier = Modifier.semantics { contentDescription = chatLabel },
-                        )
-                    }
-                },
+                header = { Spacer(Modifier.height(AppDimens.SpacingSm)) },
             ) {
                 NavigationRailItem(
                     colors = itemColors,
@@ -1112,6 +1142,17 @@ private fun V2ShellRail(
                     icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
                     label = { Text(overviewLabel) },
                 )
+                if (chatInSideBar) {
+                    IconButton(
+                        onClick = onOpenChatCloud,
+                        modifier = Modifier.padding(vertical = AppDimens.SpacingSm).size(56.dp).testTag("side_bar_chat"),
+                    ) {
+                        GistiCloud(
+                            width = 44.dp,
+                            modifier = Modifier.semantics { contentDescription = chatLabel },
+                        )
+                    }
+                }
             }
         }
 
@@ -1132,6 +1173,7 @@ private fun V2ShellRail(
 private fun V2ShellPermanent(
     selectedTab: String,
     onNavigate: (String) -> Unit,
+    chatInSideBar: Boolean,
     onOpenChatCloud: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -1145,6 +1187,9 @@ private fun V2ShellPermanent(
     val updatesLabel = stringResource(Res.string.update_feed_menu_item)
     val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
     val itemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
         unselectedTextColor = MaterialTheme.colorScheme.onSurface,
         unselectedIconColor = MaterialTheme.colorScheme.onSurface,
     )
@@ -1166,15 +1211,7 @@ private fun V2ShellPermanent(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    IconButton(
-                        onClick = onOpenChatCloud,
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd).size(56.dp),
-                    ) {
-                        GistiCloud(
-                            width = 44.dp,
-                            modifier = Modifier.semantics { contentDescription = chatLabel },
-                        )
-                    }
+                    Spacer(Modifier.height(AppDimens.SpacingMd))
                     NavigationDrawerItem(
                         label = { Text(inboxLabel) },
                         icon = { Icon(Icons.Outlined.Inbox, contentDescription = null) },
@@ -1230,6 +1267,17 @@ private fun V2ShellPermanent(
                         colors = itemColors,
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                     )
+                    if (chatInSideBar) {
+                        IconButton(
+                            onClick = onOpenChatCloud,
+                            modifier = Modifier.padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd).size(56.dp).testTag("side_bar_chat"),
+                        ) {
+                            GistiCloud(
+                                width = 44.dp,
+                                modifier = Modifier.semantics { contentDescription = chatLabel },
+                            )
+                        }
+                    }
                 }
             }
         },

@@ -100,7 +100,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.RectangleShape
@@ -120,13 +119,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePad
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
@@ -296,6 +294,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDock
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
@@ -2955,6 +2954,7 @@ internal fun ChecklistItemCard(
                 )
             }
             // ── Visual layer: Checkbox + Text at original positions ──
+            val textAnchor = rememberRowTextAnchor()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2975,7 +2975,7 @@ internal fun ChecklistItemCard(
                             modifier = Modifier.size(AppDensity.RoundCheckboxBox),
                         )
                     } else {
-                        AppRoundCheckbox(checked = item.checked, important = item.priority > 0)
+                        AppRoundCheckbox(checked = item.checked, important = item.priority > 0, modifier = textAnchor.follower)
                     }
                     Spacer(modifier = Modifier.width(AppDensity.GroupRowGap))
                 } else if (!isEditMode) {
@@ -3017,6 +3017,7 @@ internal fun ChecklistItemCard(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                                 textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                                onTextLayout = textAnchor.onTitleLayout,
                                 modifier = textModifier.then(textStartPadding)
                             )
                         }
@@ -3029,7 +3030,7 @@ internal fun ChecklistItemCard(
                                     imageVector = Icons.Filled.Star,
                                     contentDescription = stringResource(Res.string.item_priority_action),
                                     tint = GistiColors.star,
-                                    modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                                    modifier = textAnchor.titleMark.padding(start = 6.dp).size(16.dp),
                                 )
                             }
                         } else {
@@ -3068,6 +3069,7 @@ internal fun ChecklistItemCard(
                     // The same second line and time as in the Inbox. Priority is the ring + the star.
                     GroupedRowText(
                         due = if (isEditMode) null else item.taskWhen(currentTimeMillis()),
+                        anchor = textAnchor,
                         extras = if (isEditMode || item.attachments.isEmpty()) {
                             null
                         } else {
@@ -4031,32 +4033,7 @@ private fun CompletedSectionHeader(
     modifier: Modifier = Modifier,
 ) {
     if (quiet) {
-        val chevronRotation by animateFloatAsState(
-            targetValue = if (expanded) 0f else 180f,
-            animationSpec = AppMotion.spatialDefault,
-            label = "completed_chevron",
-        )
-        Row(
-            modifier = modifier
-                .clip(AppShapeTokens.Group)
-                .toggleable(value = expanded, role = Role.Button, onValueChange = { onToggle() })
-                .heightIn(min = 48.dp)
-                .padding(horizontal = AppDensity.GroupRowPaddingHorizontal),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-        ) {
-            Text(
-                text = stringResource(Res.string.detail_completed_count, completedCount),
-                style = AppTextStyles.sectionHeader,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                imageVector = Icons.Filled.ExpandLess,
-                contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
-            )
-        }
+        CompletedFold(completedCount, expanded, onToggle, modifier)
         return
     }
     Row(

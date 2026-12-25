@@ -2649,7 +2649,6 @@
     <string name="empty_first_row">What don't you want to forget?</string>
     <string name="empty_first_item">Add the first item</string>
     <string name="empty_first_today">Add something for today</string>
-    <string name="empty_try_title">Try one of these</string>
     <string name="empty_try_1">Call mum tonight</string>
     <string name="empty_try_2">Buy milk and eggs</string>
     <string name="empty_try_3">Gym tomorrow at 18:00</string>
@@ -2677,7 +2676,6 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
     <!-- design refresh: home -->
-    <string name="empty_or_start_faster">Or start faster</string>
     <string name="empty_or_pick_undated">Or pick one without a date</string>
     <string name="next_task_in_hours">In %1$d h</string>
     <string name="next_task_time_in_hours">%1$s, in %2$d h</string>
@@ -2781,7 +2779,6 @@
     <string name="capture_project_a11y">Project: %1$s. Change</string>
     <string name="capture_picker_title">Add to project</string>
     <string name="capture_sources_inline">Or a list from</string>
-    <string name="carry_over_move">Move to today</string>
     <string name="carry_over_choose">Choose</string>
     <string name="carry_over_sheet_title">From yesterday</string>
     <string name="carry_over_hide">Hide until tomorrow</string>
@@ -2800,10 +2797,6 @@
     <string name="remind_ask_not_now">Not now</string>
     <string name="remind_denied_body">I can't remind you about tasks. Allow it in settings, or keep today on your phone screen.</string>
     <string name="remind_denied_add_widget">Add widget</string>
-    <plurals name="carry_over_title">
-        <item quantity="one">%1$d thing stayed from yesterday</item>
-        <item quantity="other">%1$d things stayed from yesterday</item>
-    </plurals>
 
     <!-- refresh2: project -->
     <string name="projects_next">Next: %1$s</string>
@@ -2926,4 +2919,17 @@
     </plurals>
     <string name="task_reminder_off">Reminder is off</string>
     <string name="plate_add_short">Add</string>
+    <!-- lighter screens: the strip above the list, the empty page, done tasks -->
+    <plurals name="carry_over_strip">
+        <item quantity="one">%1$d from yesterday</item>
+        <item quantity="other">%1$d from yesterday</item>
+    </plurals>
+    <string name="carry_over_strip_action">Move to today</string>
+    <string name="remind_ask_strip_action">Remind me</string>
+    <string name="strip_details">Details</string>
+    <string name="empty_start_body">Write it down and I'll remind you.</string>
+    <string name="empty_project_body">One line is enough to start.</string>
+    <string name="empty_have_link_row">The list is already in a photo or a file</string>
+    <string name="home_hint_cloud">The cloud below opens the chat. Hold it to speak.</string>
+    <string name="home_hint_cloud_action">Open chat</string>
 </resources>

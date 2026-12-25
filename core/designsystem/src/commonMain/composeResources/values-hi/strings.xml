@@ -2482,7 +2482,6 @@
     <string name="empty_first_row">क्या नहीं भूलना है?</string>
     <string name="empty_first_item">पहला आइटम जोड़ें</string>
     <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
-    <string name="empty_try_title">इनमें से कुछ आज़माएँ</string>
     <string name="empty_try_1">शाम को माँ को कॉल करना</string>
     <string name="empty_try_2">दूध और अंडे खरीदना</string>
     <string name="empty_try_3">कल 18:00 बजे जिम</string>
@@ -2510,7 +2509,6 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
     <!-- design refresh: home -->
-    <string name="empty_or_start_faster">या जल्दी शुरू करें</string>
     <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
     <string name="next_task_in_hours">%1$d घंटे में</string>
     <string name="next_task_time_in_hours">%1$s, %2$d घंटे में</string>
@@ -2614,7 +2612,6 @@
     <string name="capture_project_a11y">प्रोजेक्ट: %1$s. बदलें</string>
     <string name="capture_picker_title">प्रोजेक्ट में जोड़ें</string>
     <string name="capture_sources_inline">या इनसे सूची</string>
-    <string name="carry_over_move">आज पर ले जाएँ</string>
     <string name="carry_over_choose">चुनें</string>
     <string name="carry_over_sheet_title">कल से</string>
     <string name="carry_over_hide">कल तक छिपाएँ</string>
@@ -2633,10 +2630,6 @@
     <string name="remind_ask_not_now">अभी नहीं</string>
     <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के काम फ़ोन की स्क्रीन पर रखें।</string>
     <string name="remind_denied_add_widget">विजेट जोड़ें</string>
-    <plurals name="carry_over_title">
-        <item quantity="one">कल का %1$d काम बाकी है</item>
-        <item quantity="other">कल के %1$d काम बाकी हैं</item>
-    </plurals>
 
     <!-- refresh2: project -->
     <string name="projects_next">अगला: %1$s</string>
@@ -2759,4 +2752,17 @@
     </plurals>
     <string name="task_reminder_off">रिमाइंडर बंद है</string>
     <string name="plate_add_short">जोड़ें</string>
+    <!-- lighter screens: the strip above the list, the empty page, done tasks -->
+    <plurals name="carry_over_strip">
+        <item quantity="one">कल का %1$d काम</item>
+        <item quantity="other">कल के %1$d काम</item>
+    </plurals>
+    <string name="carry_over_strip_action">आज करें</string>
+    <string name="remind_ask_strip_action">याद दिलाएँ</string>
+    <string name="strip_details">विवरण</string>
+    <string name="empty_start_body">लिख दीजिए, Gisti याद दिलाएगा।</string>
+    <string name="empty_project_body">शुरू करने के लिए एक लाइन काफ़ी है।</string>
+    <string name="empty_have_link_row">सूची पहले से फ़ोटो या फ़ाइल में है</string>
+    <string name="home_hint_cloud">नीचे वाला बादल चैट खोलता है। बोलने के लिए उसे दबाकर रखें।</string>
+    <string name="home_hint_cloud_action">चैट खोलें</string>
 </resources>

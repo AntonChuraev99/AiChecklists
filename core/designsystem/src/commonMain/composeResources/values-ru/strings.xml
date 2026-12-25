@@ -2555,7 +2555,6 @@
     <string name="empty_first_row">О чём нельзя забыть?</string>
     <string name="empty_first_item">Добавьте первый пункт</string>
     <string name="empty_first_today">Добавьте что-нибудь на сегодня</string>
-    <string name="empty_try_title">Попробуйте что-то из этого</string>
     <string name="empty_try_1">Позвонить маме вечером</string>
     <string name="empty_try_2">Купить молоко и яйца</string>
     <string name="empty_try_3">Зал завтра в 18:00</string>
@@ -2587,7 +2586,6 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">Про &#171;%1$s&#187;</string>
     <!-- design refresh: home -->
-    <string name="empty_or_start_faster">Или начните быстрее</string>
     <string name="empty_or_pick_undated">Или возьмите дело без даты</string>
     <string name="next_task_in_hours">Через %1$d ч</string>
     <string name="next_task_time_in_hours">%1$s, через %2$d ч</string>
@@ -2707,7 +2705,6 @@
     <string name="capture_project_a11y">Проект: %1$s. Изменить</string>
     <string name="capture_picker_title">Добавить в проект</string>
     <string name="capture_sources_inline">Или список из</string>
-    <string name="carry_over_move">Перенести на сегодня</string>
     <string name="carry_over_choose">Выбрать</string>
     <string name="carry_over_sheet_title">Со вчера</string>
     <string name="carry_over_hide">Скрыть до завтра</string>
@@ -2726,12 +2723,6 @@
     <string name="remind_ask_not_now">Не сейчас</string>
     <string name="remind_denied_body">Я не могу напоминать о делах. Разрешите это в настройках или держите сегодняшний день на экране телефона.</string>
     <string name="remind_denied_add_widget">Добавить виджет</string>
-    <plurals name="carry_over_title">
-        <item quantity="one">Со вчера осталось %1$d дело</item>
-        <item quantity="few">Со вчера осталось %1$d дела</item>
-        <item quantity="many">Со вчера осталось %1$d дел</item>
-        <item quantity="other">Со вчера осталось %1$d дела</item>
-    </plurals>
 
     <!-- refresh2: project -->
     <string name="projects_next">Дальше: %1$s</string>
@@ -2868,4 +2859,19 @@
     </plurals>
     <string name="task_reminder_off">Напоминание выключено</string>
     <string name="plate_add_short">Добавить</string>
+    <!-- lighter screens: the strip above the list, the empty page, done tasks -->
+    <plurals name="carry_over_strip">
+        <item quantity="one">%1$d дело со вчера</item>
+        <item quantity="few">%1$d дела со вчера</item>
+        <item quantity="many">%1$d дел со вчера</item>
+        <item quantity="other">%1$d дела со вчера</item>
+    </plurals>
+    <string name="carry_over_strip_action">На сегодня</string>
+    <string name="remind_ask_strip_action">Напомнить</string>
+    <string name="strip_details">Подробнее</string>
+    <string name="empty_start_body">Запишите, а я напомню.</string>
+    <string name="empty_project_body">Для начала хватит одной строки.</string>
+    <string name="empty_have_link_row">Список уже есть на фото или в файле</string>
+    <string name="home_hint_cloud">Облако внизу открывает чат. Удерживайте его, чтобы говорить.</string>
+    <string name="home_hint_cloud_action">Открыть чат</string>
 </resources>

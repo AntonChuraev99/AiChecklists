@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.hints
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -32,7 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 
 internal const val HOME_HINT_TAG = "home_hint"
 
@@ -60,14 +58,12 @@ internal fun HomeHint(
     announce: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.medium
     Row(
         modifier
             .fillMaxWidth()
             .testTag(HOME_HINT_TAG)
-            .clip(shape)
-            .background(AppSurface.card())
-            .border(1.dp, scheme.outlineVariant, shape)
+            // The same voice as the strip above the list ([HintStrip]), so the same colour and corners.
+            .background(scheme.primaryContainer, AppShapeTokens.Group)
             .heightIn(min = 64.dp)
             .padding(start = AppDimens.SpacingMd, end = AppDimens.SpacingXs),
         verticalAlignment = Alignment.CenterVertically,

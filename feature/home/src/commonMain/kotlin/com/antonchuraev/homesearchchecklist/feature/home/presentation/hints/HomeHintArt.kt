@@ -1,8 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.hints
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -13,11 +15,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 
 /** The picture of a hint. Decorative: it has no semantics. */
 @Composable
 internal fun HomeHintArt(id: HomeHintId, modifier: Modifier = Modifier) {
+    if (id == HomeHintId.Cloud) {
+        // The hint is about the cloud itself: the same face as on the plate below.
+        Box(modifier, contentAlignment = Alignment.Center) { GistiCloud(width = 40.dp) }
+        return
+    }
     val line = MaterialTheme.colorScheme.onSurfaceVariant
     val ink = MaterialTheme.colorScheme.onSurface
     Canvas(modifier) {
@@ -31,6 +40,7 @@ internal fun HomeHintArt(id: HomeHintId, modifier: Modifier = Modifier) {
                 HomeHintId.Switch -> drawListBesideTiles(line)
                 HomeHintId.Add -> drawPlaceForOneMore(line, ink)
                 HomeHintId.Phone -> drawPhoneWithToday(line)
+                HomeHintId.Cloud -> Unit
             }
         }
     }

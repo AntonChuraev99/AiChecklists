@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -21,31 +22,43 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiScheduleState
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelForm
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dayPart
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.isRepeat
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.timePart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.dueAtMillis
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.RelativeDue
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.relativeDue
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** How loud a row's date is. */
 internal enum class DueTone {
@@ -62,8 +75,8 @@ internal enum class DueTone {
 /**
  * When a task is due, in the words a grouped row shows ([GroupedRowText]).
  *
- * @property time the end of the row: the clock time, or the date when there is none to show.
- * @property note the second line: "In 40 minutes", "Overdue", "Tomorrow", "Daily"; null = one line.
+ * @property time the end of the row: the clock time today, the day on any other day.
+ * @property note the second line: "In 40 minutes", "Overdue", "Daily", the time of another day; null = one line.
  * @property alarmOff the task has a date, but nothing will ring. The exception is what gets an icon; a
  *   working reminder shows none.
  */
@@ -78,10 +91,6 @@ internal data class TaskWhen(
 /**
  * [TaskWhen] of this item, or null when it has nothing to say: undated, or done (a done task keeps its
  * date for an untick, but is no longer due).
- *
- * @param nearest the page's next task: blue time and how long is left. The caller picks it (`pickNextTask`).
- * @param lateWord false when a heading above already says "Overdue".
- * @param compact the user's compact lists: a day goes next to the time instead of a line of its own.
  */
 @Composable
 internal fun ChecklistFillItem.taskWhen(
@@ -91,21 +100,68 @@ internal fun ChecklistFillItem.taskWhen(
     compact: Boolean = false,
 ): TaskWhen? {
     if (checked) return null
-    val spec = dueLabelSpec(nowMillis = nowMillis) ?: return null
-    val dueAt = dueAtMillis()
-    val late = !nearest && (spec.state == GistiScheduleState.Overdue || (dueAt != null && dueAt < nowMillis))
-    val clock = spec.form.timePart()
-    val dayInTime = clock != null && compact && !spec.form.isRepeat
+    return taskWhen(
+        dueAt = dueAtMillis(),
+        repeatRule = repeatRule,
+        repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+        alarmEnabled = alarmEnabled,
+        nowMillis = nowMillis,
+        nearest = nearest,
+        lateWord = lateWord,
+        compact = compact,
+    )
+}
+
+/**
+ * The words for one date. The end of the row answers "when" by itself: the clock time today, the DAY on
+ * any other day ("Tomorrow", "Sun", "Dec 28"). An hour alone there reads as today's, so on another day it
+ * goes below the title.
+ *
+ * @param dueAt the moment, for a repeat its next one; null for a repeat whose next one is not known.
+ * @param nearest the page's next task: blue time and how long is left. The caller picks it (`pickNextTask`).
+ * @param lateWord false when a heading above already says "Overdue".
+ * @param compact the user's compact lists: a day goes next to the time instead of a line of its own.
+ */
+@Composable
+internal fun taskWhen(
+    dueAt: Long?,
+    repeatRule: ReminderRepeatRule?,
+    repeatTimeOfDayMinutes: Int?,
+    alarmEnabled: Boolean,
+    nowMillis: Long,
+    nearest: Boolean = false,
+    lateWord: Boolean = true,
+    compact: Boolean = false,
+): TaskWhen? {
+    if (dueAt == null && repeatRule == null) return null
+    val day = dueAt?.let { resolveDueLabel(reminderAt = it, repeatRule = null, nowMillis = nowMillis)?.form }
+    // "Weekly Sun", not the bare "Sun" of the short vocabulary: the end of the row may say a day too.
+    val rule = repeatRule?.let {
+        resolveDueLabel(
+            reminderAt = null,
+            repeatRule = it,
+            repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+            nowMillis = nowMillis,
+            style = DueLabelStyle.Absolute,
+        )?.form
+    }
+    val clock = dueAt?.let(::clockTime) ?: rule?.timePart().orEmpty()
+    val today = day == null || day is DueLabelForm.Today
+    val late = !nearest && dueAt != null && dueAt < nowMillis
+    // One line has no second place for the hour: "Tomorrow 09:00" at the end.
+    val dayWithTime = compact && rule == null && !late
     return TaskWhen(
         time = when {
-            clock == null -> spec.form.dayPart().orEmpty()
-            dayInTime && spec.form !is DueLabelForm.Today -> spec.form.label()
-            else -> clock
+            day == null || today -> clock
+            dayWithTime -> day.label()
+            else -> day.dayPart().orEmpty()
         },
         note = listOfNotNull(
             if (nearest && dueAt != null && !compact) relativeDueLongText(dueAt, nowMillis) else null,
             if (late && lateWord) stringResource(Res.string.inbox_section_overdue) else null,
-            if (clock != null && !dayInTime) spec.form.dayPart() else null,
+            rule?.dayPart(),
+            // The hour of a day that has passed is no longer news.
+            if (!today && !dayWithTime && (!late || rule != null)) clock else null,
         ).joinToString(NoteSeparator).takeIf { it.isNotEmpty() },
         tone = when {
             nearest -> DueTone.Next
@@ -115,6 +171,49 @@ internal fun ChecklistFillItem.taskWhen(
         alarmOff = !alarmEnabled,
     )
 }
+
+private fun clockTime(at: Long): String {
+    val time = Instant.fromEpochMilliseconds(at).toLocalDateTime(TimeZone.currentSystemDefault())
+    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+}
+
+/**
+ * Where a grouped row's checkbox and time stand: in the middle of the row, but on the first line of a
+ * title of [TallTitleLines] lines or more, where the middle is far from the words a reader starts with.
+ *
+ * Written while the text is measured, read while the row is placed, so both are right in the same frame.
+ */
+@Stable
+internal class RowTextAnchor {
+    private var tallFirstLineCentre: Float? = null
+
+    /** From the middle of the row up to the first line; 0 for a short title. */
+    private var shift by mutableIntStateOf(0)
+
+    /** The same, but from the middle of the title alone. */
+    private var markShift by mutableIntStateOf(0)
+
+    val onTitleLayout: (TextLayoutResult) -> Unit = {
+        tallFirstLineCentre = if (it.lineCount >= TallTitleLines) (it.getLineTop(0) + it.getLineBottom(0)) / 2f else null
+        markShift = tallFirstLineCentre?.let { centre -> (centre - it.size.height / 2f).roundToInt() } ?: 0
+    }
+
+    /** On the column that starts with the title. */
+    val text: Modifier = Modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        shift = tallFirstLineCentre?.let { (it - placeable.height / 2f).roundToInt() } ?: 0
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+
+    /** On whatever follows it: centred by the row, moved here. */
+    val follower: Modifier = Modifier.offset { IntOffset(0, shift) }
+
+    /** On a mark in one row with the title itself (the star). */
+    val titleMark: Modifier = Modifier.offset { IntOffset(0, markShift) }
+}
+
+@Composable
+internal fun rememberRowTextAnchor(): RowTextAnchor = remember { RowTextAnchor() }
 
 /** "In 40 minutes" / "In 3 hours" / "20 minutes ago" / "Now": the full words, a row has the room. */
 @Composable
@@ -131,20 +230,22 @@ internal fun relativeDueLongText(dueAt: Long, nowMillis: Long): String = when (v
  *
  * ⛔ Nothing here is clickable: the rows lay their 30/70 zones over it.
  *
- * From font scale 1.5 the time moves to the start of the second line, where it wraps instead of taking a
+ * From font scale [StackedFontScale] the time moves to the start of the second line, where it wraps instead of taking a
  * third of the title's width.
  *
+ * @param anchor shared with the row's checkbox; the title reports its layout to it.
  * @param extras read-only marks after the second line's text (attachments, source).
  */
 @Composable
 internal fun RowScope.GroupedRowText(
     due: TaskWhen?,
+    anchor: RowTextAnchor,
     modifier: Modifier = Modifier,
     extras: (@Composable RowScope.() -> Unit)? = null,
     title: @Composable () -> Unit,
 ) {
     val stacked = LocalDensity.current.fontScale >= StackedFontScale
-    Column(modifier.weight(1f)) {
+    Column(modifier.weight(1f).then(anchor.text)) {
         title()
         val timeBelow = due != null && stacked
         if (due?.note != null || timeBelow || extras != null) {
@@ -177,7 +278,7 @@ internal fun RowScope.GroupedRowText(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-            modifier = Modifier.padding(start = AppDimens.SpacingMd),
+            modifier = anchor.follower.padding(start = AppDimens.SpacingMd),
         ) {
             if (due.alarmOff) AlarmOffIcon()
             Text(
@@ -228,6 +329,7 @@ private fun DueTone.timeColor(): Color = when (this) {
 private fun DueTone.timeWeight(): FontWeight? = if (this == DueTone.Next) FontWeight.Bold else null
 
 private const val NoteSeparator = " · "
-private const val StackedFontScale = 1.5f
+private const val StackedFontScale = 1.3f
+private const val TallTitleLines = 3
 private val NoteTopGap = 1.dp
 private val MarkSize = 16.dp

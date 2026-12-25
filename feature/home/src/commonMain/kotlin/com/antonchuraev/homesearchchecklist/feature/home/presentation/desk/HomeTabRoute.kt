@@ -55,7 +55,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ho
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintNod
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintTab
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -93,6 +92,7 @@ fun HomeTabRoute(
     onAddItem: (DeskHeroDay?) -> Unit,
     captureDockOpen: Boolean,
     onOpenProjects: () -> Unit,
+    onOpenChat: () -> Unit,
     covered: () -> Boolean = { false },
     appSnackbar: SnackbarHostState? = null,
     holder: HomeViewHolder = koinInject(),
@@ -137,6 +137,7 @@ fun HomeTabRoute(
                     // The hints about tiles show on the desk only, so it is there.
                     HomeHintEffect.OpenGallery ->
                         header.desk?.let { it.local = it.local.copy(galleryOpen = true, galleryKind = null, menuTileId = null) }
+                    HomeHintEffect.OpenChat -> onOpenChat()
                     HomeHintEffect.ExportToday -> header.desk?.onIntent?.invoke(DeskIntent.ExportToday)
                 }
             },
@@ -246,7 +247,6 @@ internal fun HomeSharedHeader(
     selected: HomeView,
     motion: HomeViewMotion,
     onSelect: (HomeView) -> Unit,
-    creditsSource: String? = if (selected == HomeView.Desk) CreditsChipSource.V2_DESK else CreditsChipSource.V2_INBOX,
 ) {
     HomeHintNod(host, motion)
     if (selected == HomeView.Desk && host.desk?.editing == true) return
@@ -256,9 +256,7 @@ internal fun HomeSharedHeader(
             list = host.list,
             desk = host.desk,
             motion = motion,
-            creditsSource = creditsSource,
             onSelect = onSelect,
-            onListDateFits = { host.listDateMoved = !it },
             modifier = Modifier
                 .graphicsLayer {
                     val scrolled = (host.desk?.scroll?.value ?: 0).toFloat().coerceAtMost(size.height)

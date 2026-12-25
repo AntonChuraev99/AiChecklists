@@ -2804,6 +2804,7 @@ fun App() {
                         appSnackbar = snackbarHostState,
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
+                        onOpenChat = openChatFromCloud,
                         inbox = { sharedHeader, transientList, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
@@ -2830,12 +2831,8 @@ fun App() {
                             // must return to the desk there (HomeTabRoute handles it).
                             swallowRootBack = v2InboxOnTop && !transientList,
                             homeSignal = v2InboxHomeSignal,
-                            // The paywall entry point on the v2 HOME tab. Passed explicitly even
-                            // though InboxRoute defaults to it, so all four tabs read alike here and
-                            // the set of surfaces is visible in one place.
-                            creditsSource = CreditsChipSource.V2_INBOX,
-                            // The Home tab draws one header over the list and the desk, with its own
-                            // chip per view; null = the Inbox draws it and reports the source above.
+                            // The Home tab draws one header over the list and the desk; null = the
+                            // Inbox draws it. No credits chip here: it is on Overview and in the chat.
                             sharedHeader = sharedHeader,
                             // "+ Add for today / tomorrow" on the desk: the dock arrives with that
                             // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
