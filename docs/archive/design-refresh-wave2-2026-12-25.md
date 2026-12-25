@@ -1,6 +1,6 @@
 # Design refresh, wave 2: every mock screen in the app
 
-**Статус:** In Progress
+**Статус:** Done
 
 ## Task
 
@@ -69,3 +69,23 @@ Plan and contracts: [WAVE2.md](../designs/design-refresh-2026-12-24/WAVE2.md). F
   (`CarryOverUseCase.fitsReminderLimit`), all or nothing. Left for later, older than this branch: "Share" into a weekly list
   (`AddToChecklistPickerViewModel`) has the same weekday gap. Desk tiles and launcher widgets still colour a project by its id,
   not by the chosen colour.
+- 2026-12-25, main: `origin/master` merged again, now without wasmJs and the Compose web app. The emoji font wrapper went with it;
+  only `lastEmoji` stays (`LastEmoji.kt`). All recorded screens are pixel-identical after the merge.
+
+## Выводы
+
+Every board of the mock except Premium is in the app, with the mascot the owner picked. Decisions:
+[ADR](../decisions/2026-12-25-design-refresh-wave2-pinned-add-project-look.md).
+
+Checked by unit tests and screenshots only. Not checked on a phone: the whole second wave, "Stop" in the middle of an answer
+followed by a new question, the morning summary for a Premium user with the app unloaded, and the evening screen at the free limit
+(paywall, then back).
+
+At release:
+
+1. Update the name of the bottom line, and add the morning summary and the project colour and emoji to both feature lists the
+   assistant reads (rule ai-chat), then redeploy the functions.
+2. Mark `push_action_tapped` as Inactive in Amplitude.
+3. Show the new Hindi strings to a native speaker.
+
+Leftovers: [backlog](../backlog/2026-12-25-project-colour-and-weekday-leftovers.md).
