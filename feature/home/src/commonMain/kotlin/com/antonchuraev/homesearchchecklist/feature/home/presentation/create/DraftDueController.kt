@@ -9,7 +9,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.DuePresetId
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -268,11 +268,15 @@ class DraftDueController(
             val staged = draft.value.repeat
             val lockedAtLimit = runCatching {
                 // The ceiling comes from Remote Config through `UserLimits`, never from a constant
-                // here: a local number drifts from the served one. `canAddReminder` is the gate every
-                // other screen calls.
+                // here: a local number drifts from the served one. `ReminderLimitGate` is the gate
+                // every other screen calls.
                 val current = limits()
                 current?.maxRecurringReminders
-                    ?.takeUnless { staged != null || current.canAddReminder(countActiveReminders()) }
+                    ?.takeIf {
+                        ReminderLimitGate.isAtLimit(current, targetAlreadyHasReminder = staged != null) {
+                            countActiveReminders()
+                        }
+                    }
             }.getOrElse { e ->
                 if (e is CancellationException) throw e
                 // Open UNLOCKED rather than lock paid behaviour behind a read error — and say why the

@@ -25,7 +25,8 @@ import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.csat.InAppReviewLauncher
 import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionHost
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
-import com.antonchuraev.homesearchchecklist.sync.UserCreditsSync
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
@@ -443,58 +444,27 @@ fun App() {
         // tree, so the failure is relayed through this flow instead of restructuring the layout.
         val signInFailed = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
+        // Sign-in → account link and sign-out are the shared session rules (SessionCoordinator, ADR
+        // 2026-11-18 step 3.2c); this composable keeps only the snackbar. The drawer / chat / Telegram
+        // path has never emitted the login funnel events — kept that way (trackFunnel = false).
+        val sessionCoordinator: SessionCoordinator = koinInject()
         val handleSignIn: () -> Unit = {
             scope.launch {
-                authDiagLogger.debug("AuthDiag", "handleSignIn: click -> calling signInWithGoogle()")
-                googleAuthRepository.signInWithGoogle()
-                    .onSuccess { user ->
-                        authDiagLogger.debug(
-                            "AuthDiag",
-                            "handleSignIn: signInWithGoogle SUCCESS uid=" + user.firebaseUid.take(6) +
-                                " email=" + user.email,
-                        )
-                        val idToken = googleAuthRepository.getIdToken()
-                        if (idToken == null) {
-                            authDiagLogger.error(
-                                "AuthDiag",
-                                "handleSignIn: getIdToken() returned NULL -> linkGoogleAccount SKIPPED, drawer will NOT update",
-                            )
-                            signInFailed.tryEmit(Unit)
-                            return@launch
-                        }
-                        userDataRepository.linkGoogleAccount(
-                            idToken = idToken,
-                            platform = getPlatformName(),
-                        )
-                            .onSuccess {
-                                authDiagLogger.debug(
-                                    "AuthDiag",
-                                    "handleSignIn: linkGoogleAccount SUCCESS email=" + it.googleEmail +
-                                        " -> isGoogleLinked should now be true",
-                                )
-                            }
-                            .onFailure {
-                                authDiagLogger.error(
-                                    "AuthDiag",
-                                    "handleSignIn: linkGoogleAccount FAILED (" + it.message +
-                                        ") -> Firebase signed in but drawer stays 'Sign in'",
-                                    it,
-                                )
-                                signInFailed.tryEmit(Unit)
-                            }
-                    }
-                    .onFailure { e ->
-                        authDiagLogger.error("AuthDiag", "handleSignIn: signInWithGoogle FAILED (" + e.message + ")", e)
-                        signInFailed.tryEmit(Unit)
-                    }
+                authDiagLogger.debug("AuthDiag", "handleSignIn: click -> SessionCoordinator.signInWithGoogle()")
+                when (val outcome = sessionCoordinator.signInWithGoogle(trackFunnel = false)) {
+                    is SignInOutcome.Success -> authDiagLogger.debug(
+                        "AuthDiag",
+                        "handleSignIn: linkGoogleAccount SUCCESS email=" + outcome.link.googleEmail +
+                            " -> isGoogleLinked should now be true",
+                    )
+                    // Every failure (sign-in, missing token, link) is logged by the coordinator.
+                    is SignInOutcome.Failure -> signInFailed.tryEmit(Unit)
+                }
             }
         }
 
         val handleSignOut: () -> Unit = {
-            scope.launch {
-                googleAuthRepository.signOut()
-                userDataRepository.clearGoogleAccountData()
-            }
+            scope.launch { sessionCoordinator.signOut() }
         }
 
         val csatViewModel: CsatViewModel = koinInject()
@@ -502,8 +472,8 @@ fun App() {
 
         // Live AI-credits / premium sync: Firestore listener on users/{userId} keeps the
         // cached balance current and shared across web/Android (credits are spent server-side).
-        val userCreditsSync: UserCreditsSync = koinInject()
-        LaunchedEffect(Unit) { userCreditsSync.start() }
+        // Started once per process: start() is latched inside the coordinator.
+        LaunchedEffect(Unit) { sessionCoordinator.start() }
 
         // Home Deck layout sync (FEATURE_SPEC §5.4) starts with the APP: a sign-in from Settings must
         // reconcile the desk even if it was never opened, and its RestoredFromAccount Undo is held by

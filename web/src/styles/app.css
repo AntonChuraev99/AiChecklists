@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+@import './theme-reset.css';
+@import '../generated/tokens.css';
+
+/* .dark / .light on <html> are set by the inline script in index.html before first paint. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Theme-independent DS tokens (Gisti DS + DESIGN_SPEC §4 web additions). Colours are generated. */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
+
+  --spacing: 4px;
+
+  /* DESIGN_SPEC §2 — compact < 640 ≤ medium < 1024 ≤ expanded < 1440 ≤ wide (rem, so zoom works) */
+  --breakpoint-medium: 40rem;
+  --breakpoint-expanded: 64rem;
+  --breakpoint-wide: 90rem;
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-group: 18px;
+  --radius-button: 12px;
+  --radius-pill: 9999px;
+
+  /* Type scale (DS) — `text-title-large` etc. carry size, line height and weight together. */
+  --text-display-small: 30px;
+  --text-display-small--line-height: 38px;
+  --text-display-small--font-weight: 600;
+  --text-display-small--letter-spacing: -0.5px;
+  --text-headline-large: 28px;
+  --text-headline-large--line-height: 36px;
+  --text-headline-large--font-weight: 700;
+  --text-headline-large--letter-spacing: -0.4px;
+  --text-headline-medium: 24px;
+  --text-headline-medium--line-height: 32px;
+  --text-headline-medium--font-weight: 700;
+  --text-headline-medium--letter-spacing: -0.3px;
+  --text-headline-small: 22px;
+  --text-headline-small--line-height: 28px;
+  --text-headline-small--font-weight: 700;
+  --text-headline-small--letter-spacing: -0.2px;
+  --text-title-large: 20px;
+  --text-title-large--line-height: 28px;
+  --text-title-large--font-weight: 700;
+  --text-title-large--letter-spacing: -0.1px;
+  --text-title-medium: 16px;
+  --text-title-medium--line-height: 24px;
+  --text-title-medium--font-weight: 600;
+  /* Web only: section headings (Overdue, Today, a day, a settings group). */
+  --text-section: 15px;
+  --text-section--line-height: 20px;
+  --text-section--font-weight: 600;
+  --text-title-small: 14px;
+  --text-title-small--line-height: 20px;
+  --text-title-small--font-weight: 600;
+  --text-body-large: 16px;
+  --text-body-large--line-height: 24px;
+  --text-body-medium: 14px;
+  --text-body-medium--line-height: 20px;
+  --text-body-small: 12px;
+  --text-body-small--line-height: 16px;
+  --text-body-small--letter-spacing: 0.2px;
+  --text-label-large: 14px;
+  --text-label-large--line-height: 20px;
+  --text-label-large--font-weight: 600;
+  --text-label-large--letter-spacing: 0.1px;
+  --text-label-medium: 12px;
+  --text-label-medium--line-height: 16px;
+  --text-label-medium--font-weight: 600;
+  --text-label-medium--letter-spacing: 0.3px;
+  --text-label-small: 11px;
+  --text-label-small--line-height: 16px;
+  --text-label-small--font-weight: 600;
+  --text-label-small--letter-spacing: 0.4px;
+
+  --ease-spatial: cubic-bezier(0.2, 0, 0, 1);
+  --ease-slow: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+:root {
+  /* Web layout (DESIGN_SPEC §2–§4) — used as w-(--sidebar-w), max-w-(--content-max), … */
+  --container-max: 1200px;
+  --content-max: 760px;
+  /* Grids: month calendar, Projects and Templates galleries. */
+  --content-max-wide: 1120px;
+  --measure: 68ch;
+  --header-h: 64px;
+  --topbar-h: 56px;
+  --sidebar-w: 248px;
+  --rail-w: 72px;
+  --panel-w: 400px;
+  --panel-w-wide: 440px;
+  --min-touch-target: 48px;
+
+  --dur-fast: 140ms;
+  --dur-default: 220ms;
+  --dur-spatial: 320ms;
+  --dur-slow: 520ms;
+  --opacity-scrim: 0.32;
+  --opacity-disabled: 0.38;
+}
+
+/* Web look (REFRESH_2026-12-24 §4, variant B). tokens.css is generated from Kotlin, so the web-only
+   values are set here, after it. `:root:not(.light)` carries the specificity of the dark blocks. */
+:root,
+:root:not(.light) {
+  --docked-seam: var(--outline-variant);
+  --bottom-chrome-seam: var(--outline-variant);
+  --nav-chrome: var(--surface);
+  /* Fill of quiet controls (secondary buttons, chat options, the chosen source) instead of outlines. */
+  --fill-quiet: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  --fill-quiet-strong: color-mix(in srgb, var(--on-surface) 9%, transparent);
+}
+@theme inline {
+  --color-fill-quiet: var(--fill-quiet);
+  --color-fill-quiet-strong: var(--fill-quiet-strong);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* One visible focus treatment for every control (DESIGN_SPEC §4 --focus-ring: 2px primary, offset 2). */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+/* Native controls draw their own glyphs; replace them with the app's (ui/icons.tsx: ChevronDown,
+   Calendar). Unlayered, so the padding wins over the px-* utilities on the same element. The
+   chevron is one mid tone that keeps 3:1 on the light and the dark field. */
+select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237d766d' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8l4.5 4.5L14.5 8'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 18px;
+}
+::-webkit-calendar-picker-indicator {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  cursor: pointer;
+  background: var(--on-surface-variant);
+  filter: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.25' y='4.25' width='13.5' height='12.25' rx='3'/%3E%3Cpath d='M3.25 8.25h13.5M7 2.75v2.6M13 2.75v2.6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* Content cross-fade (Upgrade Free → Paid, §6.6.9); used as motion-safe:animate-[fade-in_…]. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* A completed task leaving the list (DESIGN_SPEC §10): height collapses over --dur-spatial. */
+.task-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--dur-spatial) var(--ease-spatial),
+    opacity var(--dur-spatial) var(--ease-spatial);
+}
+.task-collapse[data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.task-collapse > * {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-collapse {
+    transition: none;
+  }
+}
+
+/* Reduced motion (DESIGN_SPEC §8/§10) is handled per component with `motion-reduce:` — a global
+   duration override would also cut the 600 ms completion hold that leaves time for Undo. */

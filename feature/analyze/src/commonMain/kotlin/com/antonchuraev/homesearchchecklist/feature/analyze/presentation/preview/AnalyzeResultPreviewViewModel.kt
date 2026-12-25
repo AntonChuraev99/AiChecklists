@@ -86,8 +86,10 @@ class AnalyzeResultPreviewViewModel(
         // Flat editable text list. In folder mode the flat list is the checkable LEAVES only
         // (folders aren't checklist items); for a flat response it's every item. This is the list
         // shown/created on the folders-off path.
+        // Local copy: no smart cast on a property declared in another module (:feature:analyze:data).
+        val fillDefaultItems = data.fillDefaultItems
         val flatTexts: List<String> = when {
-            data.isFillMode && data.fillDefaultItems != null -> data.fillDefaultItems.map { it.text }
+            data.isFillMode && fillDefaultItems != null -> fillDefaultItems.map { it.text }
             aiReturnedFolders -> data.items.filter { it.type == ChecklistNodeType.ITEM }.map { it.text }
             else -> data.items.map { it.text }
         }

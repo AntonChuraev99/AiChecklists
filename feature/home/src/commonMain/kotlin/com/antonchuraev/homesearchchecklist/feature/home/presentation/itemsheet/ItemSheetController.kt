@@ -28,6 +28,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -38,8 +39,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Che
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import kotlinx.coroutines.CoroutineScope
@@ -121,18 +122,9 @@ internal data class ItemSheetState(
         triggerFilePicker = triggerFilePicker,
         pendingAttachmentTaskId = pendingAttachmentTaskId,
         movePickerOpen = movePickerOpen,
-        canAddAttachment = item == null || canAddAttachment(item.attachments.size, limits),
+        canAddAttachment = item == null || AttachmentLimitGate.allows(limits, item.attachments.size),
     )
 }
-
-/**
- * Whether one more attachment fits on an item that already has [currentCount]. Before the first
- * `UserLimits` emission the same static free-tier default the detail screen falls back to applies,
- * so no two sheets can disagree on that first frame.
- */
-internal fun canAddAttachment(currentCount: Int, limits: UserLimits?): Boolean =
-    limits?.canAddAttachment(currentCount)
-        ?: (currentCount < ChecklistDetailViewModel.FREE_ATTACHMENT_LIMIT_PER_ITEM)
 
 /**
  * The shared holder behind the v1 [ItemDetailsSheet] — one implementation for every host (the v2
@@ -160,6 +152,8 @@ internal class ItemSheetController(
     private val onOpenAttachment: suspend (path: String, mimeType: String?) -> Unit,
     private val onUpgradeClick: () -> Unit,
     private val onPermissionGranted: () -> Unit = {},
+    // Every reminder write + alarm goes through it; [reminderScheduler] is left with the permission query.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
 ) {
     private val tag get() = config.tag
 
@@ -368,10 +362,7 @@ internal class ItemSheetController(
                 val target = fill.items.firstOrNull { it.id == taskId }
                     ?: error("Task $taskId not found in fill ${fill.id}")
 
-                if (target.hasActiveReminder) {
-                    reminderScheduler.cancelItemReminder(row.checklistId, fill.id, taskId)
-                    reminderScheduler.cancelItemRepeat(row.checklistId, fill.id, taskId)
-                }
+                reminderCoordinator.disarmItemIfActive(row.checklistId, fill.id, target)
                 repository.updateFill(fill.copy(items = fill.items.filterNot { it.id == taskId }))
                 // Only the DEFAULT fill mirrors the template. An extra fill is a session of its own
                 // (FillDetailViewModel writes fill-only): removing its row from the template would
@@ -612,8 +603,8 @@ internal class ItemSheetController(
     }
 
     /**
-     * Persists a one-shot and/or repeating reminder onto the fill row AND registers the alarm — the
-     * two halves that must stay together (mirrors `ChecklistDetailViewModel.saveItemReminder`).
+     * Persists a one-shot and/or repeating reminder and registers its alarm through the shared
+     * [ReminderCoordinator], the same call as `ChecklistDetailViewModel.saveItemReminder`.
      */
     private fun saveItemReminder(
         reminderAt: Long?,
@@ -623,44 +614,15 @@ internal class ItemSheetController(
         val fullScreen = _state.value.reminder?.fullScreen == true
         withOpenItem("save reminder") { target ->
             val checklistId = target.checklistId
-            val fillId = target.fill.id
-            val itemId = target.item.id
-
-            // Cancel both kinds first: a one-shot → repeat switch must not leave a stale alarm.
-            if (target.item.hasActiveReminder) {
-                reminderScheduler.cancelItemReminder(checklistId, fillId, itemId)
-                reminderScheduler.cancelItemRepeat(checklistId, fillId, itemId)
-            }
-
-            // A done task never rings: asking to be reminded of it means it is to be done again.
-            val item = target.item.withChecked(false, atMillis = null)
-            val updatedItem = if (repeatRule != null && repeatTimeOfDayMinutes != null) {
-                item
-                    .withRepeatRule(
-                        repeatRule,
-                        repeatTimeOfDayMinutes,
-                        firstRepeatTriggerAt(
-                            timeOfDayMinutes = repeatTimeOfDayMinutes,
-                            now = Clock.System.now(),
-                            timeZone = TimeZone.currentSystemDefault(),
-                        ),
-                    )
-                    .withReminderAt(reminderAt)
-            } else {
-                item.withReminderCleared().withReminderAt(reminderAt)
-            }.withReminderFullScreen(fullScreen)
-
-            repository.updateFill(
-                target.fill.copy(items = target.fill.items.map { if (it.id == itemId) updatedItem else it })
+            reminderCoordinator.setItemReminder(
+                checklistId = checklistId,
+                fill = target.fill,
+                item = target.item,
+                reminderAt = reminderAt,
+                repeatRule = repeatRule,
+                repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
+                fullScreen = fullScreen,
             )
-
-            if (reminderAt != null) {
-                reminderScheduler.scheduleItemReminder(checklistId, fillId, itemId, reminderAt)
-            }
-            val nextAt = updatedItem.repeatNextAt
-            if (repeatRule != null && nextAt != null) {
-                reminderScheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextAt)
-            }
 
             _state.update { it.copy(reminder = null, customPicker = null) }
             analytics.event(
@@ -676,16 +638,8 @@ internal class ItemSheetController(
 
     private fun removeItemReminder() {
         withOpenItem("remove reminder") { target ->
-            // Both, regardless of which was active: a row can hold a one-shot and a repeat at once.
-            reminderScheduler.cancelItemReminder(target.checklistId, target.fill.id, target.item.id)
-            reminderScheduler.cancelItemRepeat(target.checklistId, target.fill.id, target.item.id)
-            repository.updateFill(
-                target.fill.copy(
-                    items = target.fill.items.map { item ->
-                        if (item.id == target.item.id) item.withReminderCleared() else item
-                    },
-                )
-            )
+            // Cancels both kinds, regardless of which was active: a row can hold a one-shot and a repeat.
+            reminderCoordinator.removeItemReminder(target.checklistId, target.fill, target.item.id)
             _state.update { it.copy(reminder = null, customPicker = null) }
             analytics.event(
                 AnalyticsEvents.Reminder.ITEM_REMOVED,
@@ -804,7 +758,7 @@ internal class ItemSheetController(
             return
         }
         val limits = userLimits()
-        if (!canAddAttachment(row.item.attachments.size, limits)) {
+        if (!AttachmentLimitGate.allows(limits, row.item.attachments.size)) {
             logger.warning(
                 tag,
                 "attach blocked by quota (have=${row.item.attachments.size}, " +

@@ -49,6 +49,11 @@ Found by reading the code of `4f843cb7` and `bdc7f4ae` on 2026-12-22. None was r
 19. Open. Some ways to add a reminder still skip the free limit: a date or "every day" recognized in the typed text, the date chips of the bottom input bar, and the sheet that offers a reminder after the first task.
 20. Open, server (`default_fill_items` in `reminder_schedule.py`). Telegram reminders read the default fill only, so a task of an additional fill rings on the phone and not in Telegram.
 
+## Found on 2026-12-24, not fixed
+
+17. **A reminder on a task of an additional fill is outside the limit and is not set anew.** The Home desk and the web can put a reminder on such a task, but `countActiveReminders` and `getAllItemRemindersForRescheduling` (`ChecklistRepositoryImpl.kt`) read only the default fills. So it takes no free place, and after a reboot its alarm is not armed again. Found by reading the code, not reproduced on a device. Counting all fills would take places away from people who already have such reminders: the owner's call.
+18. **Repeats of whole lists have their own count against the same ceiling** (`countActiveRepeatSchedules`), so a free user can hold five of them and five task reminders. Already so in 1.28.0.
+
 ## Not a defect
 
 "Next reminder" keeps today's missed task first until it is ticked. The spec asks for it (`docs/designs/home-desk-2026-11-27/FEATURE_SPEC.md`, Candidate R).

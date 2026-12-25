@@ -6,7 +6,7 @@ package com.antonchuraev.homesearchchecklist.core.auth.api
  *
  * [code] is a STABLE string literal — deliberately NOT an enum `.name` or a class `simpleName`, both
  * of which R8 can obfuscate on release builds. It is used verbatim as the analytics `error_code`
- * (see MainScreenViewModel.handleSignInClick) so `login_failed` stays segmentable by cause in
+ * (see SessionCoordinatorImpl.signInWithGoogle in feature:paywall:data) so `login_failed` stays segmentable by cause in
  * Amplitude/Firebase on obfuscated Play builds.
  */
 sealed class SignInError(val code: String) {
@@ -29,8 +29,8 @@ sealed class SignInError(val code: String) {
  * contract returns `Result<GoogleUser>`, so the typed error rides along as this exception.
  *
  * [message] intentionally keeps the Credential Manager `TYPE_` prefix
- * (e.g. `"TYPE_NO_CREDENTIAL: ..."`) that MainScreenViewModel.signInErrorSnackbarKey matches on to
- * pick the user-facing snackbar — do NOT drop the prefix when constructing this.
+ * (e.g. `"TYPE_NO_CREDENTIAL: ..."`) that `classifySignInError` (feature:paywall:data, session) matches
+ * on to pick the user-facing snackbar — do NOT drop the prefix when constructing this.
  */
 class SignInException(
     val error: SignInError,

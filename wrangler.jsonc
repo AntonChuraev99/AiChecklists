@@ -1,4 +1,5 @@
-// Cloudflare Worker configuration for the Gisti AI Checklists wasmJs build.
+// Cloudflare Worker configuration for the Gisti web app (React SPA in web/, built by Vite over the
+// shared Kotlin/JS data library — ADR 2026-11-18).
 //
 // Production URL: https://gisti-ai.com/ (custom domains below; zone lives in
 // this Cloudflare account — wrangler creates DNS + TLS on deploy).
@@ -6,19 +7,22 @@
 // gisti-ai.com via src/redirect.js (www.gisti-ai.com redirects too).
 // Migration plan: docs/plans/2026-06-12-web-domain-migration-gisti-ai-plan.md.
 //
-// Worker type: Static Assets + a tiny hostname-canonicalization script
-// (src/redirect.js). run_worker_first routes every request through the script
+// Worker type: Static Assets (web/dist) + a small script (src/redirect.js): hostname
+// canonicalization, robots.txt, /.well-known/assetlinks.json, the /__/auth/* Firebase proxy and
+// COOP + no-cache on every HTML response. run_worker_first routes every request through the script
 // (an asset match would otherwise bypass it); non-redirect hosts fall through
 // to env.ASSETS.fetch, which keeps SPA fallback (`not_found_handling`).
 //
-// Deploy strategy (Cloudflare Workers Builds):
+// Deploy strategy (Cloudflare Workers Builds; build command `bash .cloudflare/build.sh`):
 //   - Push to `master` triggers `npx wrangler deploy` → production
 //     (https://gisti-ai.com/).
 //   - Push to other branches triggers `npx wrangler versions upload` → preview URL
 //     on *.gisti.workers.dev (custom domains apply only on `deploy`).
 //     See: https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 //
-// Local deploy: `./gradlew composeApp:wasmJsBrowserDistribution && npx wrangler@4 deploy`.
+// Local deploy: `./gradlew :shared:jsBrowserProductionLibraryDistribution`, then
+// `npm --prefix web ci && npm --prefix web run build` (VITE_FIREBASE_* env set), then
+// `npx wrangler@4 deploy` — after `npx wrangler@4 whoami` matches account_id below.
 //
 // ⚠ Do not add `env` blocks without an explicit "routes": [] override in each —
 // wrangler v4 inherits top-level routes and an `--env` deploy would steal the
@@ -43,7 +47,7 @@
 	],
 	"main": "src/redirect.js",
 	"assets": {
-		"directory": "./composeApp/build/dist/wasmJs/productionExecutable",
+		"directory": "./web/dist",
 		"not_found_handling": "single-page-application",
 		"binding": "ASSETS",
 		"run_worker_first": true

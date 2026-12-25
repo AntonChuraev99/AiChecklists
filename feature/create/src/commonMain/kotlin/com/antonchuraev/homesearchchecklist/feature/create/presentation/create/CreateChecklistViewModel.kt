@@ -15,6 +15,7 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -34,11 +35,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
@@ -59,7 +58,8 @@ class CreateChecklistViewModel(
     private val appNavigator: AppNavigator,
     private val analyticsTracker: AnalyticsTracker,
     private val getUserLimitsUseCase: GetUserLimitsUseCase,
-    private val reminderScheduler: ChecklistReminderScheduler,
+    // Only feeds the default [reminderCoordinator] below — never called directly.
+    reminderScheduler: ChecklistReminderScheduler,
     private val logger: AppLogger,
     // Feeds the one-time reminder opt-in sheet after a new user's first checklist. Defaulted so
     // tests / previews that build the VM by hand need no coordinator; Koin passes the singleton.
@@ -88,6 +88,12 @@ class CreateChecklistViewModel(
      */
     private val createWeeklyChecklistUseCase: CreateWeeklyChecklistUseCase =
         CreateWeeklyChecklistUseCase(checklistRepository, getUserLimitsUseCase),
+    /**
+     * Shared write-then-arm sequence (feature:checklist:data) for the staged reminder. Defaulted
+     * from its two collaborators so hand-built test VMs keep asserting on their fake scheduler.
+     */
+    private val reminderCoordinator: ReminderCoordinator =
+        ReminderCoordinator(checklistRepository, reminderScheduler),
 ) : AppViewModel<CreateChecklistState, CreateChecklistIntent, Nothing>() {
 
     private val _screenState = MutableStateFlow(CreateChecklistState(
@@ -533,14 +539,12 @@ class CreateChecklistViewModel(
         if (once == null && repeat == null) return
         try {
             if (once != null) {
-                checklistRepository.setReminder(checklistId, once)
-                reminderScheduler.scheduleReminder(checklistId, once)
+                reminderCoordinator.setChecklistReminder(checklistId, once)
             }
             if (repeat != null) {
                 val minutes = state.repeatTimeOfDayMinutes ?: DEFAULT_REPEAT_MINUTES
-                val firstTriggerAt = firstRepeatTriggerAt(minutes)
-                checklistRepository.setRepeatSchedule(checklistId, repeat, minutes, firstTriggerAt)
-                reminderScheduler.scheduleRepeat(checklistId, firstTriggerAt)
+                // Today at [minutes] if still ahead, otherwise tomorrow — written, then armed.
+                reminderCoordinator.setChecklistRepeat(checklistId, repeat, minutes)
                 analyticsTracker.event(AnalyticsEvents.Reminder.REPEAT_SCHEDULE_SET, mapOf(
                     "type" to repeat.type.name,
                     "interval" to repeat.interval.toString(),
@@ -553,17 +557,6 @@ class CreateChecklistViewModel(
         } catch (e: Exception) {
             logger.error(LOG_TAG, "staged reminder not applied to checklist $checklistId: ${e.message}", e)
         }
-    }
-
-    /** Today at [timeOfDayMinutes] if that is still ahead, otherwise the same time tomorrow. */
-    private fun firstRepeatTriggerAt(timeOfDayMinutes: Int): Long {
-        val tz = TimeZone.currentSystemDefault()
-        val nowMillis = currentTimeMillis()
-        val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(tz).date
-        val time = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)
-        val todayTrigger = LocalDateTime(today, time).toInstant(tz).toEpochMilliseconds()
-        if (todayTrigger > nowMillis) return todayTrigger
-        return LocalDateTime(today.plus(1, DateTimeUnit.DAY), time).toInstant(tz).toEpochMilliseconds()
     }
 
     private fun startEdit(itemId: String) {

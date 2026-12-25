@@ -73,6 +73,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.create.data.repository.TemplatesRepositoryImpl
 import com.antonchuraev.homesearchchecklist.feature.create.domain.model.TemplateCategory
 import com.antonchuraev.homesearchchecklist.feature.create.presentation.templates.TemplatesScreen
+import com.antonchuraev.homesearchchecklist.feature.create.resources.ComposeResourcesTemplatesJsonSource
 import com.antonchuraev.homesearchchecklist.feature.create.presentation.templates.TemplatesScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
@@ -258,7 +259,7 @@ class StoreListingFramesScreenshotTest {
     @Config(qualifiers = "w360dp-h960dp-port-xxxhdpi")
     fun a7_rawTemplates() {
         // The REAL bundled gallery (the same Compose Resource the app reads), not a hand-made list.
-        val categories = runBlocking { TemplatesRepositoryImpl(NoopLogger).getTemplatesByCategory() }
+        val categories = runBlocking { TemplatesRepositoryImpl(NoopLogger, ComposeResourcesTemplatesJsonSource).getTemplatesByCategory() }
         captureRaw("templates") { TemplatesUnderTest(categories) }
     }
 

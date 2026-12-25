@@ -12,21 +12,11 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 /**
- * Converts a [ToolCall] into the human-readable object line shown to the user — the "what"
- * of a proposed or applied action ("• Milk → Shopping").
- *
- * Since D1 this is the ONLY place that renders the object: the choice question itself is
- * argument-less ("Add to a list?") and the object is rendered here, into the batch-item list of
- * the bubble. Consequently every string here is user-facing on ~11 screens and MUST come from
- * Compose Resources — only the bullet and arrow stay literal (punctuation, not language).
- *
- * `suspend` for the same reason: `getString` suspends. Both call sites (the agent batch and the
- * single-action choice) are already in coroutines.
+ * The Android (Compose Resources) implementation of the [ToolCallPreviewRenderer] port declared in
+ * `:feature:aichat:data`: renders the agent-batch object line. Every string here is user-facing
+ * and MUST come from Compose Resources — only the bullet and arrow stay literal (punctuation, not
+ * language).
  */
-interface ToolCallPreviewRenderer {
-    suspend fun render(toolCall: ToolCall): String
-}
-
 internal class ToolCallPreviewRendererImpl(
     private val dateFormatter: ChatDateFormatter,
 ) : ToolCallPreviewRenderer {

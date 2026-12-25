@@ -37,7 +37,7 @@ val position: Int = 0,                       // Drag-and-drop ordering
 val autoDeleteCompleted: Boolean = false     // Auto-remove checked items
 ```
 
-`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free limit: `max_recurring_reminders_free` (5), one gate for every screen: `UserLimits?.canAddReminder(repository.countRemindersUnderFreeLimit())`; the chat compares the same count with `freeReminderLimit()`. The count is one-off dates and repeats of lists plus tasks of ALL fills, never `countActiveReminders()` alone. <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
+`ReminderRepeatRule` (`feature/checklist/domain/model/`): Daily, Weekly, Monthly, Weekdays, Biweekly, Quarterly, Yearly, Custom. Android impl: `ReminderReceiver`, `ReminderScheduler` (AlarmManager), `BootCompletedReceiver`. Free limit: `max_recurring_reminders_free` (5), one count for every gate: `repository.countRemindersUnderFreeLimit()` — one-off dates and repeats of lists plus tasks of ALL fills, never `countActiveReminders()` alone. The chat and the web read it through `ReminderLimitGate` (`feature/paywall/data`); screens compare it with `UserLimits?.canAddReminder`. <!-- docs-leak-scan: reviewed — repeat-rule enum, no audience figure -->
 
 ## KMP platform constraints — verify before using in `commonMain`
 
@@ -51,4 +51,4 @@ Per-entity preferences (`separateCompleted`, `autoDeleteCompleted`, `position`) 
 
 ## Database
 
-Room 3.0 with KSP across all targets. Database classes in `feature:checklist`. Platform `DatabaseBuilder` via expect/actual. Web uses `WebWorkerSQLiteDriver` over OPFS (survives reload); Android/iOS use bundled SQLite driver.
+Room 3.0 with KSP across all targets. Database classes, repositories, sync and the data Koin module live in the Compose-free `feature:checklist:data` (same packages); `feature:checklist` keeps only the Compose `ui/` and re-exports the data module. Platform `DatabaseBuilder` via expect/actual. Web uses `WebWorkerSQLiteDriver` over OPFS (survives reload); Android/iOS use bundled SQLite driver.

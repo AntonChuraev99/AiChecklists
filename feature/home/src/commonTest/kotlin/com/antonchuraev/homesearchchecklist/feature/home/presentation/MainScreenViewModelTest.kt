@@ -14,7 +14,14 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleUser
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.ChecklistSyncData
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.FirestoreSyncDataSource
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.GalleryTemplateSyncData
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.sync.UserDocSyncData
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinatorImpl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.emptyFlow
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncState
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
@@ -311,6 +318,23 @@ private class FakeAnalyticsTracker : AnalyticsTracker {
     fun publishedKeys(): Set<String> = (propertyWrites + onceWrites).flatMap { it.keys }.toSet()
 }
 
+/**
+ * The credits listener is started from App.kt, never by this screen, so no test here reaches the
+ * cloud user doc. Every call answers "nothing there" rather than throwing, so a future caller fails
+ * on an assertion instead of a stray exception.
+ */
+private object UnusedFirestoreSyncDataSource : FirestoreSyncDataSource {
+    override fun observeChecklistIds(userId: String): Flow<AppResult<List<String>>> = emptyFlow()
+    override fun observeChecklist(userId: String, cloudId: String): Flow<AppResult<ChecklistSyncData>> = emptyFlow()
+    override suspend fun uploadChecklist(userId: String, data: ChecklistSyncData): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun deleteChecklist(userId: String, cloudId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun uploadBatch(userId: String, checklists: List<ChecklistSyncData>): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun fetchAllChecklists(userId: String): AppResult<List<ChecklistSyncData>> = AppResult.Success(emptyList())
+    override fun observeUserDoc(userId: String): Flow<AppResult<UserDocSyncData?>> = emptyFlow()
+    override suspend fun findUserIdByGoogleUid(googleUid: String): AppResult<String?> = AppResult.Success(null)
+    override suspend fun fetchGalleryTemplate(slug: String): AppResult<GalleryTemplateSyncData?> = AppResult.Success(null)
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -345,8 +369,19 @@ private fun makeViewModel(
         ),
         analyticsTracker = analyticsTracker,
         hintsRepository = hintsRepository,
-        googleAuthRepository = googleAuthRepository,
-        syncRepository = syncRepository,
+        // The production coordinator over this test's fakes: the sign-in / push assertions below
+        // still exercise the real rules, which moved there in step 3.2c.
+        sessionCoordinator = SessionCoordinatorImpl(
+            userDataRepository = fakeUserDataRepo,
+            paywallRepository = fakePaywallRepo,
+            googleAuthRepository = googleAuthRepository,
+            syncRepository = syncRepository,
+            checklistRepository = checklistRepository,
+            firestoreSyncDataSource = UnusedFirestoreSyncDataSource,
+            analyticsTracker = analyticsTracker,
+            appScope = CoroutineScope(UnconfinedTestDispatcher()),
+            logger = logger,
+        ),
         premiumEntryPoint = premiumEntryPoint,
         logger = logger,
     )

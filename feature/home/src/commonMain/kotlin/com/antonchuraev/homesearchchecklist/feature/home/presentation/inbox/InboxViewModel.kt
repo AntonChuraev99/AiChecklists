@@ -2,11 +2,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
-import aichecklists.core.designsystem.generated.resources.attachment_deleted_snackbar
-import aichecklists.core.designsystem.generated.resources.attachment_load_error
-import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
-import aichecklists.core.designsystem.generated.resources.attachment_size_too_large_snackbar
-import aichecklists.core.designsystem.generated.resources.calendar_app_not_found
 import aichecklists.core.designsystem.generated.resources.inbox_open_failed
 import aichecklists.core.designsystem.generated.resources.error_save_failed
 import aichecklists.core.designsystem.generated.resources.inbox_task_update_failed
@@ -15,11 +10,8 @@ import aichecklists.core.designsystem.generated.resources.inbox_project_name_req
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_delete_failed
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_deleted_message
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_rename_failed
-import aichecklists.core.designsystem.generated.resources.inbox_reminder_permission_denied
 import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import aichecklists.core.designsystem.generated.resources.inbox_task_add_failed
-import aichecklists.core.designsystem.generated.resources.inbox_task_delete_failed
-import aichecklists.core.designsystem.generated.resources.inbox_task_deleted_message
 import aichecklists.core.designsystem.generated.resources.inbox_task_move_failed
 import aichecklists.core.designsystem.generated.resources.inbox_task_moved_message
 import aichecklists.core.designsystem.generated.resources.main_error_description
@@ -37,22 +29,16 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.buildCalendarEvent
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureSeed
@@ -70,9 +56,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.res
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withImportantToggled
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
@@ -82,8 +68,6 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationsBannerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
-import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
-import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramReminderLink
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
@@ -116,13 +100,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
-import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
@@ -185,6 +165,11 @@ class InboxViewModel(
     private val telegramLink: TelegramReminderLink? = null,
     private val hintsRepository: HintsRepository? = null,
     private val telegramPromoPrefs: TelegramPromoPrefsRepository? = null,
+    // Shared write/arm sequence (feature:checklist:data) — every alarm this screen sets or cancels
+    // goes through it; [reminderScheduler] is left with the permission queries and the tick
+    // ([ItemCheckWriter]). Defaulted from its two collaborators so hand-built test VMs keep asserting
+    // on their fake scheduler.
+    private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
     // One offer per day on Home, shared with the hints. Null in tests = every banner by its own rules only.
     private val homeHints: HomeHintJournal? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
@@ -217,6 +202,7 @@ class InboxViewModel(
         scope = viewModelScope,
         repository = repository,
         reminderScheduler = reminderScheduler,
+        reminderCoordinator = reminderCoordinator,
         analytics = analytics,
         logger = logger,
         attachmentStorage = attachmentStorage,
@@ -611,7 +597,7 @@ class InboxViewModel(
                 pendingAttachmentTaskId = itemSheet.pendingAttachmentTaskId,
                 isPremium = userLimits?.isPremium == true,
                 maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
-                    ?: InboxScreenState.FREE_ATTACHMENTS_FALLBACK,
+                    ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT,
                 // Opens on EVERY page: display options live in it. The header drops the project's own
                 // items on the Inbox, reading the page from this same state.
                 listMenuOpen = listMenu.menuOpen,
@@ -1150,12 +1136,13 @@ class InboxViewModel(
                 // Persisting the due fields is only half a reminder — without the alarm the row shows
                 // a bell that never rings, which is worse than no chip at all. BOTH kinds, because
                 // the dock can now stage either one.
-                dueOutcome.reminderAt?.let { at ->
-                    reminderScheduler.scheduleItemReminder(page.checklistId, fill.id, fillItem.id, at)
-                }
-                dueOutcome.repeatFirstTriggerAt?.let { at ->
-                    reminderScheduler.scheduleItemRepeat(page.checklistId, fill.id, fillItem.id, at)
-                }
+                reminderCoordinator.armItem(
+                    checklistId = page.checklistId,
+                    fillId = fill.id,
+                    itemId = fillItem.id,
+                    reminderAt = dueOutcome.reminderAt,
+                    repeatAt = dueOutcome.repeatFirstTriggerAt,
+                )
                 // A new user's first capture opens the once-per-install "remind me" sheet for THIS
                 // task — unless the dock already gave it a time (the user answered that question).
                 if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
@@ -1412,8 +1399,7 @@ class InboxViewModel(
             runCatching {
                 val checklist = repository.getChecklistById(page.checklistId)
                     ?: error("Checklist ${page.checklistId} not found")
-                reminderScheduler.cancelReminder(checklist.id)
-                reminderScheduler.cancelRepeat(checklist.id)
+                reminderCoordinator.disarmChecklist(checklist.id)
                 repository.deleteChecklist(checklist)
                 checklist
             }.onSuccess { checklist ->
@@ -1512,7 +1498,6 @@ class InboxViewModel(
 
         /** How long a swipe hides the plan-your-day invitation. 24 hours. */
         const val PLAN_NUDGE_SNOOZE_MILLIS = 24L * 60L * 60L * 1000L
-
 
         /** [NotificationsBannerSession.claimShownEvent] key: `telegram_promo_shown` once per session. */
         const val TELEGRAM_PROMO_SESSION_KEY = "telegram_promo_inbox"

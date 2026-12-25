@@ -37,6 +37,8 @@ export interface Strings {
   welcome: string;
   help: string;
   tokenExpired: string;
+  /** The same for a `premium_<token>` link, which comes from the upgrade window. */
+  premiumLinkExpired: string;
   noAccount: string;
   genericError: string;
 
@@ -81,6 +83,10 @@ export interface Strings {
 
   // Phase 3 — Stars subscription, mobile app
   premiumOffer: (priceStars: number, dailyCap: number) => string;
+  /** Under the offer: which Google account the purchase goes to. */
+  premiumFor: (email: string) => string;
+  /** This Telegram already pays for Premium of another Google account. */
+  premiumOtherAccount: (until: string) => string;
   premiumStore: string;
   premiumTelegram: (until: string, state: "active" | "canceled" | "failed" | null) => string;
   btnSubscribe: (priceStars: number) => string;
@@ -236,6 +242,9 @@ const EN: Strings = {
     "/reminders — reminders here or on the phone\n" +
     "/paysupport — payment help\n/unlink — disconnect Telegram\n/help — this help",
   tokenExpired: "This link has expired or was already used. Create a new one in the app: menu → Telegram.",
+  premiumLinkExpired:
+    "This link has expired or was already used. Send /premium to open the subscription here, " +
+    "or go back to Gisti and choose Telegram Stars again.",
   noAccount: "Sign in to the Gisti app with Google first, then create a new link: menu → Telegram.",
   genericError: "Something went wrong. Please try again.",
 
@@ -301,6 +310,14 @@ const EN: Strings = {
     "• Calendar\n" +
     "• Priority support\n\n" +
     "Renews every 30 days; cancel anytime in Telegram. Payment help and terms: /paysupport",
+  premiumFor: (email) =>
+    `Premium will be added to ${email}.\n` +
+    "Wrong account? Open Gisti on the web, sign in with the right Google account and choose Telegram Stars there.",
+  premiumOtherAccount: (until) =>
+    `⭐ This Telegram account already pays for Premium on another Google account, until ${until}. ` +
+    "A second subscription would charge you twice.\n\n" +
+    "To use that Premium, sign in to Gisti with that Google account. " +
+    "To subscribe for this one instead, cancel the current subscription in Telegram, then send /premium again.",
   premiumStore:
     "⭐ Premium is already active on your account through the app subscription — it works here in Telegram too. " +
     "There's nothing else to buy.",
@@ -432,6 +449,9 @@ const RU: Strings = {
     "/reminders — напоминания сюда или на телефон\n" +
     "/paysupport — помощь с оплатой\n/unlink — отключить Telegram\n/help — эта справка",
   tokenExpired: "Ссылка устарела или уже использована. Создайте новую в приложении: меню → Telegram.",
+  premiumLinkExpired:
+    "Ссылка устарела или уже использована. Отправьте /premium, чтобы открыть подписку здесь, " +
+    "или вернитесь в Gisti и снова выберите Telegram Stars.",
   noAccount: "Сначала войдите в приложение Gisti через Google, затем создайте новую ссылку: меню → Telegram.",
   genericError: "Что-то пошло не так, попробуйте ещё раз.",
 
@@ -496,6 +516,14 @@ const RU: Strings = {
     "• Календарь\n" +
     "• Приоритетная поддержка\n\n" +
     "Продлевается каждые 30 дней, отменить можно в любой момент в Telegram. Помощь с оплатой и условия: /paysupport",
+  premiumFor: (email) =>
+    `Premium включится для ${email}.\n` +
+    "Не тот аккаунт? Откройте Gisti в браузере, войдите в нужный Google-аккаунт и выберите там Telegram Stars.",
+  premiumOtherAccount: (until) =>
+    `⭐ С этого Telegram уже оплачен Premium для другого Google-аккаунта — до ${until}. ` +
+    "За вторую подписку звёзды спишутся ещё раз.\n\n" +
+    "Чтобы пользоваться этим Premium, войдите в Gisti с тем Google-аккаунтом. " +
+    "Чтобы оформить подписку для текущего, отмените действующую в Telegram и снова отправьте /premium.",
   premiumStore:
     "⭐ Premium уже активен по подписке из приложения — он работает и здесь, в Telegram. Ничего докупать не нужно.",
   premiumTelegram: (until, state) =>
@@ -626,6 +654,9 @@ const HI: Strings = {
     "/reminders — रिमाइंडर यहाँ या फ़ोन पर\n" +
     "/paysupport — भुगतान सहायता\n/unlink — Telegram को अलग करें\n/help — यह मदद",
   tokenExpired: "यह लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। ऐप में नया बनाएँ: मेनू → Telegram।",
+  premiumLinkExpired:
+    "यह लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। सब्सक्रिप्शन यहाँ खोलने के लिए /premium भेजें, " +
+    "या Gisti में वापस जाकर Telegram Stars फिर से चुनें।",
   noAccount: "पहले Gisti ऐप में Google से साइन इन करें, फिर नया लिंक बनाएँ: मेनू → Telegram।",
   genericError: "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
 
@@ -690,6 +721,14 @@ const HI: Strings = {
     "• कैलेंडर\n" +
     "• प्राथमिकता वाला सपोर्ट\n\n" +
     "हर 30 दिन में अपने-आप रिन्यू होता है; Telegram में कभी भी रद्द कर सकते हैं। भुगतान सहायता और शर्तें: /paysupport",
+  premiumFor: (email) =>
+    `Premium ${email} के लिए चालू होगा।\n` +
+    "यह सही अकाउंट नहीं है? वेब पर Gisti खोलें, सही Google अकाउंट से साइन इन करें और वहाँ Telegram Stars चुनें।",
+  premiumOtherAccount: (until) =>
+    `⭐ इस Telegram से किसी दूसरे Google अकाउंट के लिए Premium का भुगतान पहले से हो चुका है — ${until} तक। ` +
+    "दूसरी सब्सक्रिप्शन लेने पर Stars दो बार कटेंगे।\n\n" +
+    "उस Premium का इस्तेमाल करने के लिए Gisti में उसी Google अकाउंट से साइन इन करें। " +
+    "इस अकाउंट के लिए सब्सक्रिप्शन लेने के लिए पहले Telegram में मौजूदा सब्सक्रिप्शन रद्द करें, फिर /premium भेजें।",
   premiumStore:
     "⭐ ऐप सब्सक्रिप्शन से आपके अकाउंट पर Premium पहले से चालू है — यह यहाँ Telegram में भी काम करता है। " +
     "और कुछ खरीदने की ज़रूरत नहीं।",

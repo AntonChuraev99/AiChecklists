@@ -123,9 +123,11 @@ internal fun ReleaseCard(
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
                 ) {
                     // Google Play store description (release notes text)
-                    if (release.storeDescription != null) {
+                    // Local copy: no smart cast on a property declared in another module.
+                    val storeDescription = release.storeDescription
+                    if (storeDescription != null) {
                         Text(
-                            text = release.storeDescription,
+                            text = storeDescription,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()

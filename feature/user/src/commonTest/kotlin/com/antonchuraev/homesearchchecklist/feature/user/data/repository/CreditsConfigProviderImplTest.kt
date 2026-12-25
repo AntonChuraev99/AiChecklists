@@ -49,6 +49,21 @@ class CreditsConfigProviderImplTest {
     }
 
     @Test
+    fun decode_readsTheStarsPrice_andABadOneLeavesTheRestOfTheConfig() {
+        fun config(served: String) =
+            decodeCreditsConfig("""{"success":true,"config":{"action_cost":37,"premium_daily_credits_cap":777$served}}""")
+
+        assertEquals(150, config(""","telegram_premium_price_stars":150""").telegramPremiumPriceStars)
+        assertEquals(275, config(""","telegram_premium_price_stars":275""").telegramPremiumPriceStars)
+
+        val withoutPrice = CreditsConfig(actionCost = 37, premiumDailyCreditsCap = 777)
+        assertEquals(withoutPrice, config(""), "an older server")
+        listOf("null", "0", "-5", "150.5", "\"many\"", "true", "{}", "[150]").forEach { bad ->
+            assertEquals(withoutPrice, config(""","telegram_premium_price_stars":$bad"""), bad)
+        }
+    }
+
+    @Test
     fun decode_missingCap_isAFailure_notADefault() {
         // An older server without the cap must not turn into a made-up number.
         val raw = """{"success":true,"config":{"action_cost":20}}"""

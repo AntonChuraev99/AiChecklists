@@ -311,7 +311,8 @@ private fun ChoiceActionsArea(
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
         ) {
             EditField(
-                text = pending.editText,
+                // orEmpty(): PendingChoice now lives in :feature:aichat:data, so no smart cast.
+                text = pending.editText.orEmpty(),
                 onTextChange = onEditChange,
                 isChecklistName = pending.isCreatingChecklist,
             )

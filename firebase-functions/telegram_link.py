@@ -106,8 +106,11 @@ PAYMENT_REFUNDED = "refunded"
 # time is the norm (30-day renewals); the bound keeps a hostile backlog out of the transaction.
 PENDING_PAYMENTS_LIMIT = 20
 APPLIED_VIA_LINK = "link"
+# Applied payments of one Telegram account: one per 30 days, so this never cuts a real history.
+APPLIED_PAYMENTS_LIMIT = 200
 
 SUBSCRIPTION_STATES = ("active", "canceled", "failed")
+SUBSCRIPTION_ENDED = ("canceled", "failed")  # Telegram will not charge again
 
 _MAX_CHARGE_ID = 256
 _MAX_INVOICE_PAYLOAD = 128
@@ -881,15 +884,53 @@ def apply_payment(db, now: datetime, payment: dict, *, credits_cap: int) -> Outc
     return txn(db.transaction())
 
 
+def _paid_until_by_account(db, now: datetime, telegram_user_id: int, transaction=None) -> dict:
+    """{credit_user_id: end of the paid period} over this Telegram account's applied payments that
+    still run. Equality filters only (no composite index), so the date is checked here."""
+    paid = {}
+    for doc in (db.collection(PAYMENTS_COLLECTION)
+                .where(filter=FieldFilter("telegram_user_id", "==", telegram_user_id))
+                .where(filter=FieldFilter("status", "==", PAYMENT_APPLIED))
+                .limit(APPLIED_PAYMENTS_LIMIT).get(transaction=transaction)):
+        rec = doc.to_dict() or {}
+        cid = rec.get("credit_user_id")
+        until = _as_utc(rec.get("telegram_premium_until"))
+        if isinstance(cid, str) and _DOC_ID_RE.match(cid) and until is not None and until > now:
+            paid[cid] = max(until, paid.get(cid, until))
+    return paid
+
+
+def _other_account_until(db, now: datetime, telegram_user_id: int, credit_user_id: str):
+    """End of a period this Telegram account pays for on ANOTHER credit doc and that Telegram will
+    renew, or None. Selling here as well would charge the user twice."""
+    ends = []
+    for cid, until in _paid_until_by_account(db, now, telegram_user_id).items():
+        if cid == credit_user_id:
+            continue
+        sub = (db.collection(USERS_COLLECTION).document(cid).get().to_dict() or {}).get(
+            "telegram_subscription")
+        if not isinstance(sub, dict) or sub.get("state") not in SUBSCRIPTION_ENDED:
+            ends.append(until)
+    return max(ends, default=None)
+
+
 def subscription_update(db, now: datetime, telegram_user_id: int, state: str,
                         charge_id: str | None = None) -> Outcome:
     """Record the subscription state the bot learnt about. Never changes premium itself:
     a canceled / failed subscription stays paid until telegram_premium_until, and expiry is
-    picked up by the daily refill job (verify_premium → NOT_VERIFIED)."""
+    picked up by the daily refill job (verify_premium → NOT_VERIFIED).
+
+    Telegram names no charge, so the state goes to the linked account unless the only running
+    subscription of this Telegram account was bought for another one (it was linked elsewhere since).
+    Otherwise canceling it would go unnoticed and premium_status would keep refusing to sell."""
 
     @transactional
     def txn(transaction):
         _link, credit_ref, credit_snap = _read_linked_credit(db, transaction, telegram_user_id)
+        paid = _paid_until_by_account(db, now, telegram_user_id, transaction)
+        if paid and (credit_ref is None or credit_ref.id not in paid):
+            credit_ref = db.collection(USERS_COLLECTION).document(max(paid, key=paid.get))
+            credit_snap = credit_ref.get(transaction=transaction)
         if credit_snap is None or not credit_snap.exists:
             return Outcome(200, {"updated": False, "subscription_state": None})
         prev = credit_snap.to_dict() or {}
@@ -995,7 +1036,12 @@ def revoke_payment(db, now: datetime, charge_id: str, *, store_premium) -> Outco
 def premium_status(db, now: datetime, telegram_user_id: int, *, store_premium,
                    price_stars: int) -> Outcome:
     """What /premium shows. `source`: "store" when RevenueCat pays for premium (so the bot never
-    sells a second subscription), "telegram" when only Telegram premium is active, else None."""
+    sells a second subscription), "telegram" when only Telegram premium is active, else None.
+
+    Only when there is something to sell (linked, no premium) the body also has `google_email`, the
+    account a purchase goes to (None when the doc has none), and, when this Telegram account already
+    pays for another Google account, `other_account_until_ms`. The email is for the bot's screen
+    only: never log it."""
     link_snap = db.collection(LINKS_COLLECTION).document(str(telegram_user_id)).get()
     link = link_snap.to_dict() if link_snap.exists else None
     cid = (link or {}).get("credit_user_id")
@@ -1014,6 +1060,13 @@ def premium_status(db, now: datetime, telegram_user_id: int, *, store_premium,
     # RevenueCat unreachable: a premium doc that Telegram does not explain is a store subscriber.
     store = rc is True or (rc is None and bool(prev.get("is_premium")) and not telegram_active)
     sub = prev.get("telegram_subscription")
+    sale = {}
+    if not store and not telegram_active:
+        email = prev.get("google_email")
+        sale["google_email"] = email if isinstance(email, str) and email else None
+        other_until = _other_account_until(db, now, telegram_user_id, cid)
+        if other_until is not None:
+            sale["other_account_until_ms"] = _ms(other_until)
     return Outcome(200, {
         "linked": True,
         "is_premium": store or telegram_active,
@@ -1021,4 +1074,5 @@ def premium_status(db, now: datetime, telegram_user_id: int, *, store_premium,
         "telegram_premium_until_ms": _ms(prev.get("telegram_premium_until")),
         "subscription_state": sub.get("state") if isinstance(sub, dict) else None,
         "price_stars": price_stars,
+        **sale,
     })
