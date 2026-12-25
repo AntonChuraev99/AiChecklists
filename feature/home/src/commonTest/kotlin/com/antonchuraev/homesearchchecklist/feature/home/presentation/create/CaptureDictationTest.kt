@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -70,6 +71,40 @@ class CaptureDictationTest {
     fun spokenWordsGoAfterTheTypedOnes() {
         assertEquals("Call mum", joinDictation(" ", "Call mum"))
         assertEquals("Buy milk and bread", joinDictation("Buy milk ", "and bread"))
+    }
+
+    /** The dock closed while the words were being recognised; the next one to open is another list's. */
+    @Test
+    fun wordsWaitForTheirOwnList() = runTest {
+        viewModel.onPressStarted(dock = "groceries", listId = 1L, listName = "Groceries")
+        viewModel.onRecorded("/a.m4a", "audio/m4a", "detail")
+        viewModel.onDockList(dock = "work", listId = 2L, listName = "Work")
+        answer.complete(TranscriptionOutcome.Success("Buy bread"))
+
+        val work = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.spoken.takeFor(2L).collect(work::add) }
+        assertEquals(emptyList(), work)
+        assertEquals(DictationResult.Text("Buy bread", 1L, "Groceries"), viewModel.results.first())
+        assertEquals("Buy bread", viewModel.spoken.takeFor(1L).first())
+        assertEquals(false, viewModel.spoken.isWaiting(1L), "each word once")
+    }
+
+    /** The same dock, its task sent to another project meanwhile: the words belong to that task. */
+    @Test
+    fun wordsFollowTheTaskOfTheOpenDock() = runTest {
+        viewModel.onPressStarted(dock = "inbox", listId = 1L, listName = "Inbox")
+        viewModel.onRecorded("/a.m4a", "audio/m4a", "inbox")
+        viewModel.onDockList(dock = "inbox", listId = 2L, listName = "Work")
+        answer.complete(TranscriptionOutcome.Success("Call Ann"))
+        assertEquals("Call Ann", viewModel.spoken.takeFor(2L).first())
+    }
+
+    @Test
+    fun afterNoonTodaySaysEvening() {
+        val tonight = ItemCreateReminderPreset.TONIGHT
+        assertEquals(false, saysTonight(tonight, at(25, 11, 59), zone))
+        assertEquals(true, saysTonight(tonight, at(25, 12), zone))
+        assertEquals(false, saysTonight(ItemCreateReminderPreset.ONE_HOUR, at(25, 19), zone))
     }
 
     private val zone = TimeZone.UTC

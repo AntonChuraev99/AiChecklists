@@ -855,6 +855,23 @@ class ChecklistDetailItemReminderTest {
         assertEquals(itemWithOneShotReminder.reminderAt, scheduler.scheduledItemReminders.single().triggerAtMillis)
     }
 
+    @Test
+    fun theSwitchOfASeries_takesItOff_andPutsItBack() = runTest {
+        val series = itemNoReminder.withRepeatRule(repeatRule, 9 * 60, 1_900_000_000_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = false))
+        assertNull(assertNotNull(storedItem(series.id)).repeatRule)
+        assertEquals(series, contentState(vm).pausedSeries)
+
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = true))
+        assertEquals(repeatRule, assertNotNull(storedItem(series.id)).repeatRule)
+        assertEquals(9 * 60, assertNotNull(storedItem(series.id)).repeatTimeOfDayMinutes)
+        assertNull(contentState(vm).pausedSeries)
+    }
+
     // ─── Test doubles ─────────────────────────────────────────────────────
 
     data class ScheduledItemReminder(val checklistId: Long, val fillId: Long, val itemId: String, val triggerAtMillis: Long)

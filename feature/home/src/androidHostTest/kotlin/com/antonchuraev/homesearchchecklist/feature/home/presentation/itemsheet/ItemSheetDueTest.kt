@@ -9,6 +9,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.Ca
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -141,6 +143,29 @@ class ItemSheetDueTest {
         assertEquals(task.withReminderAt(later), stored)
         assertEquals(listOf(later), rung)
         assertEquals(listOf("test_alarm_off", "test_alarm_on"), events.map { it.second })
+    }
+
+    /** Off is "Remove repeat"; on again in the same sheet brings the same rule, time and full screen back. */
+    @Test
+    fun theSwitchOfASeriesTakesItOffAndPutsItBack() {
+        val series = task.withReminderFullScreen(true)
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 1, weekDays = setOf(1, 4)), 20 * 60, later)
+        open(series)
+        sheet.setAlarmEnabled(false)
+        assertNull(stored.repeatRule)
+        assertNull(stored.repeatNextAt)
+        assertEquals(series, sheet.state.value.pausedSeries)
+
+        sheet.setAlarmEnabled(true)
+        assertEquals(series.repeatRule, stored.repeatRule)
+        assertEquals(20 * 60, stored.repeatTimeOfDayMinutes)
+        assertNotNull(stored.repeatNextAt)
+        assertEquals(true, stored.reminderFullScreen)
+        assertNull(sheet.state.value.pausedSeries)
+
+        sheet.setAlarmEnabled(false)
+        sheet.open(series.id)
+        assertNull(sheet.state.value.pausedSeries, "a sheet opened anew remembers nothing")
     }
 
     @Test

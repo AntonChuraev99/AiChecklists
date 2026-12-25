@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
@@ -48,6 +50,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +64,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 import kotlin.time.Instant
+import org.robolectric.shadows.ShadowDialog
 
 /** The capture dock, the task card and the project sheet of SPEC lighter-screens-2026-12-25; `build/lighter-sheets`. */
 @OptIn(ExperimentalRoborazziApi::class)
@@ -134,8 +138,17 @@ class LighterSheetsShotsTest(private val frame: Frame) {
             onIntent = {},
             useInlineAddRow = true,
             onAskGisti = {},
+            captureVoice = voice(),
         )
     }
+
+    @Test
+    fun captureLater() = shoot("capture_later") {
+        Inbox(TaskDraft(text = text("Buy a present for Kate", "Купить подарок Кате"), reminderPreset = ItemCreateReminderPreset.CUSTOM, reminderAt = NOW + 6 * 86_400_000L))
+    }
+
+    @Test
+    fun capturePlannerEmpty() = shoot("capture_planner_empty") { Inbox(TaskDraft(), DraftDueUiState(plannerExpanded = true)) }
 
     // ── Task card ────────────────────────────────────────────────────────────
 
@@ -153,6 +166,14 @@ class LighterSheetsShotsTest(private val frame: Frame) {
         TaskCard(ChecklistFillItem(text = text("Buy stamps", "Купить марки"), checked = false), ItemSheetProject(1L, "Inbox", isInbox = true))
     }
 
+    /** The switch of [taskFull] has just been turned off. */
+    @Test
+    fun taskRepeatOff() = shoot("task_repeat_off", sheet = true) {
+        val series = ChecklistFillItem(text = text("Water the plants", "Полить цветы"), checked = false)
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.DAILY, interval = 1), 20 * 60, NOW + 475 * 60_000L)
+        TaskCard(series.withReminderCleared(), ItemSheetProject(1L, "Inbox", isInbox = true), pausedSeries = series)
+    }
+
     @Test
     fun taskFull() = shoot("task_full", sheet = true) {
         TaskCard(
@@ -161,7 +182,7 @@ class LighterSheetsShotsTest(private val frame: Frame) {
                 checked = false,
                 note = "https://example.com/insurance",
             ).withPriority(1)
-                .withRepeatRule(ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 1, weekDays = setOf(1, 4)), 20 * 60, NOW + 9 * 3_600_000L),
+                .withRepeatRule(ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 1, weekDays = setOf(1, 4)), 20 * 60, NOW + 3 * 86_400_000L + 475 * 60_000L),
             ItemSheetProject(3L, text("Apartment renovation and moving", "Ремонт квартиры и переезд"), isInbox = false, emoji = "\uD83D\uDCE6"),
         )
     }
@@ -175,6 +196,34 @@ class LighterSheetsShotsTest(private val frame: Frame) {
     fun projectInInboxView() = shoot("project_inbox_view", sheet = true, act = { rule.onNodeWithTag("project_sheet_view").performClick() }) {
         InboxProjectSheet()
     }
+
+    @Test
+    fun backOnTheViewPageReturnsToTheFirstOne() {
+        rule.mainClock.autoAdvance = true
+        ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
+            activity.setContent { AppTheme(darkTheme = frame.dark) { OwnProjectSheet { closed = true } } }
+        }
+        rule.onNodeWithTag("project_sheet_view").performClick()
+        rule.onNodeWithTag("project_sheet_back").assertExists()
+        @Suppress("DEPRECATION")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("project_sheet_view").assertExists()
+        assertFalse("the sheet stays", closed)
+    }
+
+    private var closed = false
+
+    @Test
+    fun projectSheetEnd() = shoot("project_own_end", sheet = true, act = { rule.onNodeWithTag("project_sheet_delete").performScrollTo() }) {
+        OwnProjectSheet()
+    }
+
+    @Test
+    fun projectInInboxViewEnd() = shoot("project_inbox_view_end", sheet = true, act = {
+        rule.onNodeWithTag("project_sheet_view").performClick()
+        rule.onNodeWithTag("project_sheet_auto_delete").performScrollTo()
+    }) { InboxProjectSheet() }
 
     @Test
     fun projectOwnScreen() = shoot("project_own", sheet = true) { OwnProjectSheet() }
@@ -201,7 +250,7 @@ class LighterSheetsShotsTest(private val frame: Frame) {
     )
 
     @Composable
-    private fun OwnProjectSheet() = OverflowMenuSheet(
+    private fun OwnProjectSheet(onDismiss: () -> Unit = {}) = OverflowMenuSheet(
         header = ProjectSheetHeader(3L, text("Apartment renovation and moving", "Ремонт квартиры и переезд"), colorIndex = 2),
         separateCompleted = true,
         autoDeleteCompleted = false,
@@ -220,11 +269,11 @@ class LighterSheetsShotsTest(private val frame: Frame) {
         onToggleAutoDeleteCompleted = {},
         onToggleSeparateCompleted = {},
         onDeleteClick = {},
-        onDismiss = {},
+        onDismiss = onDismiss,
     )
 
     @Composable
-    private fun TaskCard(item: ChecklistFillItem, project: ItemSheetProject) = ItemDetailsSheet(
+    private fun TaskCard(item: ChecklistFillItem, project: ItemSheetProject, pausedSeries: ChecklistFillItem? = null) = ItemDetailsSheet(
         item = item,
         onReminderClick = {},
         onNoteClick = {},
@@ -236,6 +285,7 @@ class LighterSheetsShotsTest(private val frame: Frame) {
         project = project,
         onProjectClick = {},
         onOpenProject = {},
+        pausedSeries = pausedSeries,
         nowMillis = NOW,
     )
 

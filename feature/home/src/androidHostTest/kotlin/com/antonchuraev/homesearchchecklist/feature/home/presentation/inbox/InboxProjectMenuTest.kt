@@ -70,6 +70,7 @@ class InboxProjectMenuTest {
     private val opened = mutableListOf<String>()
     private val alarmsOff = mutableListOf<Long>()
     private val messages = mutableListOf<String>()
+    private var undo: InboxIntent? = null
     private lateinit var scope: CoroutineScope
     private lateinit var vm: InboxViewModel
 
@@ -124,7 +125,7 @@ class InboxProjectMenuTest {
         )
         scope = CoroutineScope(main)
         scope.launch { vm.screenState.collect {} }
-        scope.launch { vm.sideEffect.collect { if (it is InboxSideEffect.ShowMessage) messages += it.text } }
+        scope.launch { vm.sideEffect.collect { if (it is InboxSideEffect.ShowMessage) { messages += it.text; undo = it.undo } } }
     }
 
     @After
@@ -302,6 +303,18 @@ class InboxProjectMenuTest {
         assertNull(content().projectMenu)
         await("the message about the removed task") { messages.isNotEmpty() }
         assertTrue("Garden" in messages.single(), messages.single())
+    }
+
+    @Test
+    fun undoOfDeleteCompleted_putsTheTasksBackWhereTheyStood() {
+        val template = stored()
+        val fill = storedFill()
+        openOnGardenThenSwipe()
+        act(ProjectMenuAction.DeleteCompleted)
+        await("the message with an undo") { undo != null }
+        vm.sendIntent(undo!!)
+        assertEquals(template.items, stored().items)
+        assertEquals(fill.items, storedFill().items)
     }
 
     // ── Fills ─────────────────────────────────────────────────────────────────
