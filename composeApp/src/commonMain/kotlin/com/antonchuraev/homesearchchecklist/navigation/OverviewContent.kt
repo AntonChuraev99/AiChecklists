@@ -370,7 +370,7 @@ private fun RowFrame(index: Int, size: Int, onClick: () -> Unit, spoken: String?
         horizontalArrangement = Arrangement.spacedBy(IconGap),
         modifier = Modifier
             .fillMaxWidth()
-            .groupSegment(groupPositionOf(index, size), dividerInsetStart = RowInset + IconSize + IconGap)
+            .groupSegment(groupPositionOf(index, size))
             .clickable(role = Role.Button, onClick = onClick)
             .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
             .heightIn(min = 58.dp)

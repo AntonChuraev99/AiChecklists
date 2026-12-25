@@ -945,6 +945,7 @@ class ChecklistRepositoryImpl(
                         repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
                         isDone = item.checked,
                         isFolder = item.templateItemId in folderIds,
+                        alarmEnabled = item.alarmEnabled,
                     )
                 }
                 itemOccurrences.forEach { occurrenceMs ->
@@ -964,6 +965,7 @@ class ChecklistRepositoryImpl(
                         repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
                         isDone = item.checked,
                         isFolder = item.templateItemId in folderIds,
+                        alarmEnabled = item.alarmEnabled,
                     )
                 }
             }

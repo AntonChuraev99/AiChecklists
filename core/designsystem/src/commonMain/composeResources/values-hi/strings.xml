@@ -2744,4 +2744,19 @@
         <item quantity="one">%1$d अटैचमेंट</item>
         <item quantity="other">%1$d अटैचमेंट</item>
     </plurals>
+    <!-- Task rows and the bottom plate -->
+    <plurals name="task_in_minutes">
+        <item quantity="one">%1$d मिनट में</item>
+        <item quantity="other">%1$d मिनट में</item>
+    </plurals>
+    <plurals name="task_in_hours">
+        <item quantity="one">%1$d घंटे में</item>
+        <item quantity="other">%1$d घंटे में</item>
+    </plurals>
+    <plurals name="task_minutes_ago">
+        <item quantity="one">%1$d मिनट पहले</item>
+        <item quantity="other">%1$d मिनट पहले</item>
+    </plurals>
+    <string name="task_reminder_off">रिमाइंडर बंद है</string>
+    <string name="plate_add_short">जोड़ें</string>
 </resources>

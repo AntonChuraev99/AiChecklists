@@ -401,7 +401,7 @@ private fun ReviewItemRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .groupSegment(position, dividerInsetStart = LeadingSlot)
+            .groupSegment(position)
             .toggleable(value = row.included, role = Role.Checkbox, onValueChange = { onToggle() })
             .heightIn(min = 56.dp)
             .padding(end = AppDimens.SpacingLg),

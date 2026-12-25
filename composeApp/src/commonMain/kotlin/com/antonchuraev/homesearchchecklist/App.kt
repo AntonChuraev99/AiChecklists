@@ -63,6 +63,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
@@ -1696,15 +1697,9 @@ fun App() {
                 }
             }
 
-            val v2OnNavigate: (String) -> Unit = { dest ->
-                // Both docks close on a tab tap. LaunchedEffect(currentTopRoute) already does this for
-                // every route CHANGE, but a rail/drawer tab is reachable while a dock is open (the
-                // overlay no longer covers the chrome on Medium/Expanded), and tapping the tab you are
-                // already on changes no route at all — so without this the dock would survive the tap,
-                // anchored to a screen the user has just left.
-                v2ChatDockOpen = false
-                v2CreateDockOpen = false
-
+            // POP to the Inbox root: the first half of every tab change, and all of "Add task" from a tab
+            // that has no capture dock of its own.
+            val popToInboxRoot: () -> Unit = {
                 // POP to the Inbox root, then push the tab — never a bare push. Every top-level nav
                 // helper in this app is pushLaunchSingleTop, so a bottom bar wired to them would grow
                 // the stack on each tap and Android BACK would walk the tab history instead of
@@ -1727,6 +1722,37 @@ fun App() {
                         navigator.backStack.removeAt(navigator.backStack.size - 1)
                     }
                 }
+            }
+
+            // The plate's "Add task" on Projects, Overview and the Home desk. The capture dock lives in the
+            // Inbox screen, so the task is written there, into the Inbox itself.
+            val addTaskToInbox: () -> Unit = {
+                if (navigator.backStack.lastOrNull() !is AppNavRoute.Inbox) {
+                    // Spare the Inbox from the route-change dock closer (see v2DockLaunchRoute).
+                    v2DockLaunchRoute = AppNavRoute.Inbox
+                    // Not the project page the Inbox pager was left on.
+                    v2InboxAnchorChecklistId = null
+                    popToInboxRoot()
+                    v2InboxHomeSignal++
+                }
+                if (homeViewHolder.view.value == HomeView.Desk) {
+                    // Borrows the list for the dock: closing the dock returns to the desk.
+                    homeViewHolder.openTransientCapture(dockAlreadyOpen = v2CreateDockOpen, onOpened = openCapture)
+                } else {
+                    openCapture()
+                }
+            }
+
+            val v2OnNavigate: (String) -> Unit = { dest ->
+                // Both docks close on a tab tap. LaunchedEffect(currentTopRoute) already does this for
+                // every route CHANGE, but a rail/drawer tab is reachable while a dock is open (the
+                // overlay no longer covers the chrome on Medium/Expanded), and tapping the tab you are
+                // already on changes no route at all — so without this the dock would survive the tap,
+                // anchored to a screen the user has just left.
+                v2ChatDockOpen = false
+                v2CreateDockOpen = false
+
+                popToInboxRoot()
                 when (dest) {
                     // The root itself — popping above was most of the job, but the Inbox tab hosts a
                     // PAGER whose page lives inside the screen and survives the pop. Without this
@@ -2992,6 +3018,7 @@ fun App() {
                     onOpenChatVoice = openChatInVoice,
                     onOpenChatCloud = openChatFromCloud,
                     onStartVoiceCall = startVoiceCall,
+                    onAddTask = addTaskToInbox,
                     onOpenChat = {
                         // Tagged "fab" so it stays distinguishable from the detail screen's top-bar
                         // action, which emits the same event with source="detail_toolbar". Two very

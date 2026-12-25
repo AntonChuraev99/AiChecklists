@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.pickNextTask
 import kotlinx.datetime.TimeZone
@@ -58,6 +59,10 @@ data class MyDayTask(
     /** The project's chosen colour and emoji; null = not chosen. */
     val colorIndex: Int? = null,
     val emoji: String? = null,
+    /** The rule of a repeating task: its words stand on the row ("Daily"). */
+    val repeatRule: ReminderRepeatRule? = null,
+    /** False = the task has a date, but nothing will ring. */
+    val alarmEnabled: Boolean = true,
 )
 
 /** An open task without a date, offered on an empty day. */
@@ -103,6 +108,7 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         priority = priority,
         colorIndex = colorIndex,
         emoji = emoji,
+        repeatRule = repeatRule,
     )
     is TodayReminderInfo.ItemLevel -> MyDayTask(
         id = "il_${fillId}_${itemId}_$reminderAt",
@@ -117,6 +123,8 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         priority = priority,
         colorIndex = colorIndex,
         emoji = emoji,
+        repeatRule = repeatRule,
+        alarmEnabled = alarmEnabled,
     )
 }
 

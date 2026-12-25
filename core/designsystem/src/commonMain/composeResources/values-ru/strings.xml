@@ -2847,4 +2847,25 @@
         <item quantity="many">%1$d вложений</item>
         <item quantity="other">%1$d вложения</item>
     </plurals>
+    <!-- Task rows and the bottom plate -->
+    <plurals name="task_in_minutes">
+        <item quantity="one">Через %1$d минуту</item>
+        <item quantity="few">Через %1$d минуты</item>
+        <item quantity="many">Через %1$d минут</item>
+        <item quantity="other">Через %1$d минуты</item>
+    </plurals>
+    <plurals name="task_in_hours">
+        <item quantity="one">Через %1$d час</item>
+        <item quantity="few">Через %1$d часа</item>
+        <item quantity="many">Через %1$d часов</item>
+        <item quantity="other">Через %1$d часа</item>
+    </plurals>
+    <plurals name="task_minutes_ago">
+        <item quantity="one">%1$d минуту назад</item>
+        <item quantity="few">%1$d минуты назад</item>
+        <item quantity="many">%1$d минут назад</item>
+        <item quantity="other">%1$d минуты назад</item>
+    </plurals>
+    <string name="task_reminder_off">Напоминание выключено</string>
+    <string name="plate_add_short">Добавить</string>
 </resources>

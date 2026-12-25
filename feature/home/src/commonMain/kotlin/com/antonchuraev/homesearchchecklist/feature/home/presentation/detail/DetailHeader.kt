@@ -173,7 +173,7 @@ internal fun DetailHeader(
                 height = 12.dp,
                 gap = 5.dp,
                 // The line above says the same in words.
-                modifier = Modifier.padding(top = 10.dp).clearAndSetSemantics {},
+                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp).clearAndSetSemantics {},
             )
         }
     }

@@ -42,10 +42,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
@@ -64,7 +60,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +90,9 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.PlateAddActionEffect
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.checklistDisplayName as resolveChecklistDisplayName
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
@@ -102,7 +100,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeV
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.PageBackHandler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PinnedAddTaskChrome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomePane
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
@@ -156,7 +153,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRow
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
@@ -168,14 +164,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
-import aichecklists.core.designsystem.generated.resources.next_task_mark_done
-import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardCompact
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nextTaskColor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 import aichecklists.core.designsystem.generated.resources.inbox_task_count
 import org.jetbrains.compose.resources.pluralStringResource
@@ -195,7 +187,7 @@ import org.jetbrains.compose.resources.pluralStringResource
  * every dot behaviour: hidden on one page, `Role.Tab` names, auto-centre, tap-to-jump.
  *
  * ## Where capture is reached from
- * "Ask or add a task" on the shell's bottom plate, on every tab and at every width. It is not part of
+ * "Add task" on the shell's bottom plate, on every tab and at every width. It is not part of
  * the list: rows never slide under it. An EMPTY page also offers its own first row, see [InboxPageList].
  *
  * @param contentBottomPadding the breathing gap the v2 shell reserves above its bottom plate. (The
@@ -1140,10 +1132,10 @@ private fun InboxContent(
             }
         }
 
-        // Hidden page (the desk is shown): no request, so the desk's own plate row stands.
+        // Hidden page (the desk is shown): "Add task" is the desk's then.
         if (pages.isNotEmpty()) {
             WhilePageShown {
-                InboxPinnedAddTask(pagerState, pages, onClick = { latestOnIntent(InboxIntent.OnAddTaskRowClick) })
+                PlateAddActionEffect { latestOnIntent(InboxIntent.OnAddTaskRowClick) }
             }
         }
 
@@ -1153,20 +1145,8 @@ private fun InboxContent(
     }
 }
 
-/** A page with nothing on it starts with its own add row ([InboxPageList]); the plate offers none. */
+/** A page with nothing on it starts with its own add row ([InboxPageList]). */
 private val InboxPage.showsEmptyStart: Boolean get() = tasks.isEmpty()
-
-/**
- * The plate's "+ Add task" for the settled page. Its own scope: a page change recomposes this only.
- */
-@Composable
-private fun InboxPinnedAddTask(pagerState: PagerState, pages: List<InboxPage>, onClick: () -> Unit) {
-    val latestPages by rememberUpdatedState(pages)
-    val visible by remember(pagerState) {
-        derivedStateOf { latestPages.getOrNull(pagerState.settledPage)?.showsEmptyStart == false }
-    }
-    PinnedAddTaskChrome(visible = visible, onClick = onClick)
-}
 
 /**
  * The tab row bound to [pagerState]. Its own composable so that `currentPage` — which flips
@@ -1253,13 +1233,13 @@ private fun InboxPageList(
     // up to one scroll-gesture stale.
     val settledNow = rememberSettledNow(nowMillis) { listState.isScrollInProgress || sheetOpen }
 
-    // The next-task card reads the same settled clock, and its task is taken out of the sections.
-    val split = remember(page.tasks, settledNow) { splitNextTask(page.tasks, settledNow) }
-    val sections = remember(split, groupByDate, settledNow) {
-        if (split.rest.isEmpty()) {
+    // The nearest task of today stays in its place in the list and is marked there, by the same settled clock.
+    val nearestId = remember(page.tasks, settledNow) { splitNextTask(page.tasks, settledNow).next?.fillItemId }
+    val sections = remember(page.tasks, groupByDate, settledNow) {
+        if (page.tasks.isEmpty()) {
             emptyList()
         } else {
-            sectionInboxTasks(tasks = split.rest, groupByDate = groupByDate, nowMillis = settledNow)
+            sectionInboxTasks(tasks = page.tasks, groupByDate = groupByDate, nowMillis = settledNow)
         }
     }
     val arrivals = rememberSectionArrivals(sections)
@@ -1277,9 +1257,8 @@ private fun InboxPageList(
                 // capped column in the pane it still holds.
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .adaptiveContentWidth(),
-            // Zero in BOTH layouts (redesign B): rows of one section are segments of ONE grouped
-            // container, separated by the segment's own inset divider; groups are separated by the
-            // section header's top gap.
+            // Zero in BOTH layouts: a row carries its own air, and sections are separated by the
+            // header's top gap.
             verticalArrangement = Arrangement.spacedBy(0.dp),
             // 4dp under the chip row; the bottom reserve is the shell's gap above its plate, plus — while
             // the capture dock is up — the dock overlay's reach, read in the list's measure pass so the
@@ -1295,26 +1274,6 @@ private fun InboxPageList(
             // contentType on every item (here and below): task rows are recycled only into slots of
             // their own type, so a header or a banner leaving the viewport is not reused as a row.
             item(key = "notifications_banner", contentType = "notifications_banner") { listHeader() }
-
-            split.next?.let { next ->
-                item(key = "next_task", contentType = "next_task") {
-                    NextTaskCardCompact(
-                        title = next.item.text,
-                        timeText = next.item.dueAtMillis()?.let { timeWithRelativeText(it, settledNow) }.orEmpty(),
-                        containerColor = nextTaskColor(page.checklistId, page.isInbox, page.colorIndex),
-                        onClick = { onIntent(InboxIntent.OnTaskDetailsClick(next.fillItemId)) },
-                        onDone = {
-                            onIntent(
-                                InboxIntent.OnTaskCheckedChanged(next.fillItemId, checked = true, fromNextCard = true),
-                            )
-                        },
-                        doneDescription = stringResource(Res.string.next_task_mark_done, next.item.text),
-                        modifier = rowInset
-                            .animateItem(placementSpec = AppMotion.spatialDefaultAs())
-                            .padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
-                    )
-                }
-            }
 
             reminderAskAt?.let { dueAt ->
                 item(key = "reminder_ask", contentType = "reminder_ask") {
@@ -1388,11 +1347,14 @@ private fun InboxPageList(
             // The plan nudge belongs to the ANYTIME run, so both are emitted section by section
             // rather than as one flat `itemsIndexed`. With grouping off there is exactly one
             // unheaded section and this loop degenerates to what it replaced.
-            sections.forEach { section ->
+            sections.forEachIndexed { sectionIndex, section ->
+                // One light card per page, under what matters now: today's tasks, or the whole list when
+                // it has no sections. The rest lies on the page.
+                val onCard = section.header == null || section.header == InboxSectionKind.TODAY
                 // ⛔ Never at the top. At the head of the list this copy reads as a heading, and a
                 // heading phrased as an invitation to catch up reads as an accusation. At the tail
                 // of the undated run it is what it is: an offer, sitting next to the things it
-                // would help with — now as the LAST SEGMENT of that run's group (spec §2.7).
+                // would help with — now as the LAST SEGMENT of that run's group.
                 val showPlanNudge = section.header.isPlanNudgeAnchor() &&
                     onPlanDayClick != null &&
                     !planNudgeSuppressed &&
@@ -1407,7 +1369,7 @@ private fun InboxPageList(
                     item(key = sectionHeaderKey(section.header), contentType = "section_header") {
                         InboxSectionHeader(
                             kind = section.header,
-                            openCount = section.tasks.count { !it.checked },
+                            opensList = sectionIndex == 0,
                             modifier = rowInset,
                         )
                     }
@@ -1419,17 +1381,16 @@ private fun InboxPageList(
                     contentType = { _, _ -> "task_row" },
                 ) { index, task ->
                     val position = groupPositionOf(index, groupSize)
-                    // ONE grouped container per section, painted per item (spec §2.1 / grabli 1):
-                    // the rows stay separate lazy items, so `animateItem`, swipe and reorder keep
-                    // working. The inset wrapper sits OUTSIDE the segment — it is the group's outer
-                    // margin — and the segment draws the hairline and the inset divider itself.
+                    // The card is painted per item: the rows stay separate lazy items, so `animateItem`,
+                    // swipe and reorder keep working. The inset wrapper sits OUTSIDE the segment — it
+                    // is the section's outer margin.
                     Box(
                         // Placement only. The row's job here is to TRAVEL to its new section when
                         // its date passes; fade specs are left at their defaults so adding and
                         // removing a task looks exactly as it did.
                         modifier = rowInset
                             .animateItem(placementSpec = AppMotion.spatialDefaultAs())
-                            .groupSegment(position),
+                            .inboxSegment(position, onCard),
                     ) {
                         SectionArrivalHighlight(
                             active = task.fillItemId in arrivals,
@@ -1439,13 +1400,21 @@ private fun InboxPageList(
                                 item = task.item,
                                 compact = compact,
                                 onCheckedChange = { checked ->
-                                    onIntent(InboxIntent.OnTaskCheckedChanged(task.fillItemId, checked))
+                                    onIntent(
+                                        InboxIntent.OnTaskCheckedChanged(
+                                            task.fillItemId,
+                                            checked,
+                                            fromNextCard = task.fillItemId == nearestId,
+                                        ),
+                                    )
                                 },
                                 onDetailsClick = {
                                     onIntent(InboxIntent.OnTaskDetailsClick(task.fillItemId))
                                 },
                                 nowMillis = settledNow,
                                 container = RowContainer.Grouped,
+                                nearest = task.fillItemId == nearestId,
+                                lateWord = section.header != InboxSectionKind.OVERDUE,
                             )
                         }
                     }
@@ -1456,8 +1425,9 @@ private fun InboxPageList(
                         PlanNudgeRow(
                             onClick = onPlanDayClick,
                             onDismiss = { onIntent(InboxIntent.OnPlanNudgeDismissed) },
-                            modifier = rowInset.groupSegment(
+                            modifier = rowInset.inboxSegment(
                                 groupPositionOf(section.tasks.size, groupSize),
+                                onCard,
                             ),
                         )
                     }
@@ -1635,57 +1605,37 @@ private fun SectionArrivalHighlight(
     }
 }
 
+/** A row's place in its section: a segment of the light card, or straight on the page. */
+@Composable
+private fun Modifier.inboxSegment(position: GroupPosition, onCard: Boolean): Modifier =
+    if (onCard) {
+        groupSegment(position).groupEdgePadding(position)
+    } else {
+        groupSegment(position, color = Color.Transparent)
+    }
+
 /**
- * A group heading — "Overdue", "Today" — with its icon tile and the section's OPEN-task count.
- *
- * Count ON by owner decision 2026-10-16 (redesign B, matching the approved mock). This reopens the
- * earlier "no debt counter" rule that stood here ("Overdue 7" as a standing reproach); the owner
- * reviewed the mock with counts and kept them. The page total stays in the header subtitle.
- *
- * Kind → icon / colours (spec §2.3), all from tokens: OVERDUE history on the overdue tint, TODAY sun
- * on palette peach, UPCOMING event on `primaryContainer`, ANYTIME ∞ on palette lilac.
+ * A section heading: "Overdue", "Today". One quiet word, without an icon or a count; only "Overdue" has a
+ * colour of its own.
  *
  * Not `stickyHeader`: pinning eats the list's own top padding and arrangement spacing, and a heading
  * that scrolls away costs nothing here because the groups are short.
+ *
+ * @param opensList the first section of the page: less air above it.
  */
 @Composable
 private fun InboxSectionHeader(
     kind: InboxSectionKind,
-    openCount: Int,
+    opensList: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val (icon, container, iconContent) = when (kind) {
-        InboxSectionKind.OVERDUE -> Triple(
-            Icons.Filled.History,
-            GistiSchedule.overdueContainer,
-            GistiSchedule.overdueContent,
-        )
-        InboxSectionKind.TODAY -> Triple(
-            Icons.Filled.WbSunny,
-            GistiColors.paletteTint(PalettePeach),
-            GistiColors.paletteContent(PalettePeach),
-        )
-        InboxSectionKind.UPCOMING -> Triple(Icons.Filled.Event, colors.primaryContainer, colors.primary)
-        InboxSectionKind.ANYTIME -> Triple(
-            Icons.Filled.AllInclusive,
-            GistiColors.paletteTint(PaletteLilac),
-            GistiColors.paletteContent(PaletteLilac),
-        )
-    }
     AppSectionHeader(
         label = stringResource(kind.labelResource()),
-        icon = icon,
-        iconContainer = container,
-        iconContent = iconContent,
-        count = openCount,
+        labelColor = if (kind == InboxSectionKind.OVERDUE) GistiSchedule.overdueContent else Color.Unspecified,
+        topPadding = if (opensList) AppDensity.PlainSectionHeaderFirstTop else Dp.Unspecified,
         modifier = modifier,
     )
 }
-
-/** `GistiColors` palette positions used by the section icons (0 green · 1 blue · 2 peach · 3 lilac). */
-private const val PalettePeach = 2
-private const val PaletteLilac = 3
 
 private fun InboxSectionKind.labelResource(): StringResource = when (this) {
     InboxSectionKind.OVERDUE -> Res.string.inbox_section_overdue
@@ -1781,15 +1731,11 @@ private fun InboxLoadingSkeleton() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // No checkbox slot here, so the divider starts under the bar, not at 52dp.
-                    .groupSegment(
-                        position = groupPositionOf(index, InboxSkeletonWidthFractions.size),
-                        dividerInsetStart = AppDensity.GroupRowPaddingHorizontal,
-                    )
-                    .heightIn(min = AppDensity.RowMinHeightComfortable)
+                    .inboxSegment(groupPositionOf(index, InboxSkeletonWidthFractions.size), onCard = true)
+                    .heightIn(min = AppDensity.GroupRowMinHeight)
                     .padding(
                         horizontal = AppDensity.GroupRowPaddingHorizontal,
-                        vertical = AppDensity.RowPaddingVertical,
+                        vertical = AppDensity.GroupRowPaddingVertical,
                     ),
                 contentAlignment = Alignment.CenterStart,
             ) {

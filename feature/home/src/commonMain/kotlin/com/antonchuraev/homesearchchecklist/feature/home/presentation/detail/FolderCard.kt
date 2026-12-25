@@ -177,7 +177,7 @@ internal fun FolderCard(
 /**
  * Grouped (redesign B) folder row. The whole row is the target (tap = open, long-press = actions);
  * in edit mode it is the reorder handle instead. The tile sits in the checkbox column of the leaf rows
- * so the name starts on the same x as their text (and the group's divider inset).
+ * so the name starts on the same x as their text.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -209,13 +209,13 @@ private fun GroupedFolderRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = AppDensity.RowMinHeightComfortable)
+                .heightIn(min = AppDensity.GroupRowMinHeight)
                 .graphicsLayer { if (isEditMode && !isDragging) rotationZ = wiggleAngle() }
                 .padding(
                     start = AppDensity.GroupRowPaddingHorizontal - FolderTileOverhang,
                     end = AppDimens.SpacingMd,
-                    top = AppDimens.SpacingSm,
-                    bottom = AppDimens.SpacingSm,
+                    top = AppDensity.GroupRowPaddingVertical,
+                    bottom = AppDensity.GroupRowPaddingVertical,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -254,8 +254,8 @@ private fun GroupedFolderRow(
                 Icon(
                     imageVector = Icons.Filled.Notifications,
                     contentDescription = stringResource(Res.string.folder_reminder),
-                    modifier = Modifier.padding(start = AppDimens.SpacingXs).size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = AppDimens.SpacingXs).size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Icon(

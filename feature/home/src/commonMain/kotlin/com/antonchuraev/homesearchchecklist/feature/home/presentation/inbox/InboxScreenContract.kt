@@ -436,7 +436,7 @@ sealed interface InboxIntent : Intent {
         val source: AiEntrySource,
     ) : InboxIntent
 
-    /** @param fromNextCard the tick came from the next-task card, not from a row (analytics source). */
+    /** @param fromNextCard the tick came from the nearest task's row, not from a row (analytics source). */
     data class OnTaskCheckedChanged(
         val taskId: String,
         val checked: Boolean,

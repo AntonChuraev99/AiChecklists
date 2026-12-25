@@ -68,7 +68,10 @@ sealed interface TodayReminderInfo {
         override val isDone: Boolean get() = false
     }
 
-    /** @param isFolder the row is a folder of its list: it can carry a reminder but is never ticked. */
+    /**
+     * @param isFolder the row is a folder of its list: it can carry a reminder but is never ticked.
+     * @param alarmEnabled false = the task keeps its date, but nothing will ring.
+     */
     data class ItemLevel(
         override val checklistId: Long,
         override val checklistName: String,
@@ -85,5 +88,6 @@ sealed interface TodayReminderInfo {
         override val repeatTimeOfDayMinutes: Int? = null,
         override val isDone: Boolean = false,
         val isFolder: Boolean = false,
+        val alarmEnabled: Boolean = true,
     ) : TodayReminderInfo
 }

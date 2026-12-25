@@ -156,7 +156,7 @@ fun StartActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .groupSegment(position, dividerInsetStart = LeadingSlot)
+            .groupSegment(position)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(end = 20.dp),

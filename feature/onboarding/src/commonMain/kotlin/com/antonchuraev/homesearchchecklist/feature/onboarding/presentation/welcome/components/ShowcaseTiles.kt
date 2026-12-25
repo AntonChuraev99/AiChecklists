@@ -143,13 +143,12 @@ internal fun ShowcaseTiles(
             }
         }
     } else {
-        val inset = if (showStages) StageDividerInset else DiscDividerInset
         Column(modifier.fillMaxWidth()) {
             tiles.forEachIndexed { i, tile ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .groupSegment(groupPositionOf(i, tiles.size), dividerInsetStart = inset)
+                        .groupSegment(groupPositionOf(i, tiles.size))
                         .clickable(enabled = enabled, onClickLabel = clickLabel, role = Role.Button) { onTileClick(tile.mode) }
                         .heightIn(min = TileMinHeight)
                         .padding(start = AppDimens.SpacingMd, top = AppDimens.SpacingMd, bottom = AppDimens.SpacingMd, end = AppDimens.SpacingSm),
@@ -505,10 +504,6 @@ private val StageWidth = 120.dp
 private val StageHeight = 96.dp
 private val DiscSize = 40.dp
 private val TileMinHeight = 88.dp
-/** 12 padding + 120 stage + 12 gap: the divider starts under the tile's text. */
-private val StageDividerInset = 144.dp
-/** 12 padding + 40 disc + 12 gap. */
-private val DiscDividerInset = 64.dp
 private val BubbleCorner = 12.dp
 private val RISE = 6.dp
 private val NOTE_SHIFT = 6.dp

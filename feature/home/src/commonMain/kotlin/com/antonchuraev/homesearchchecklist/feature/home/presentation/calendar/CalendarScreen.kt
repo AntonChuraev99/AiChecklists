@@ -26,7 +26,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -71,7 +70,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -84,7 +82,6 @@ import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.calendar_empty_title
 import aichecklists.core.designsystem.generated.resources.calendar_error_retry
 import aichecklists.core.designsystem.generated.resources.calendar_error_title
-import aichecklists.core.designsystem.generated.resources.calendar_grid_week_label
 import aichecklists.core.designsystem.generated.resources.calendar_next_week
 import aichecklists.core.designsystem.generated.resources.calendar_prev_week
 import aichecklists.core.designsystem.generated.resources.calendar_title
@@ -93,6 +90,7 @@ import aichecklists.core.designsystem.generated.resources.today_quick_add_placeh
 import androidx.compose.material3.TopAppBarDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.PlateAddActionEffect
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
@@ -162,7 +160,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRo
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PageTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PinnedAddTaskChrome
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.myDayTitle
 
@@ -720,15 +717,8 @@ fun CalendarScreen(
                     }
                     else -> calendarState.hostsAddTaskAction()
                 }
-                // v2: the same action in the shell's plate, unless the visible page already offers it.
-                if (onPinnedAddClick != null && v2) {
-                    val pageHasOwnAdd = when {
-                        pagerState.currentPage == 0 -> myDay is MyDayState.Content && myDay.showsFirstRow
-                        weekView -> week is CalendarWeekState.Content && week.days.hasOwnAdd(selectedDay, today)
-                        else -> calendarState.hostsAddTaskAction()
-                    }
-                    PinnedAddTaskChrome(visible = !captureVisible && !pageHasOwnAdd, onClick = onPinnedAddClick)
-                }
+                // v2: the shell's plate has "Add task" on every page.
+                if (onPinnedAddClick != null && v2) PlateAddActionEffect(onPinnedAddClick)
                 if (captureRowVisible && !pageHostsAddTask) {
                     AddTaskRow(
                         onClick = onAddTaskRowClick,

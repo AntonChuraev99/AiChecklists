@@ -5,6 +5,7 @@ import aichecklists.core.designsystem.generated.resources.due_absolute_date_time
 import aichecklists.core.designsystem.generated.resources.due_date
 import aichecklists.core.designsystem.generated.resources.due_missed
 import aichecklists.core.designsystem.generated.resources.due_overdue_day
+import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.due_repeat_daily
 import aichecklists.core.designsystem.generated.resources.due_repeat_monthly
 import aichecklists.core.designsystem.generated.resources.due_repeat_weekly
@@ -307,6 +308,63 @@ fun DueLabelForm.label(): String = when (this) {
     is DueLabelForm.RepeatWeeklyAny -> stringResource(Res.string.due_repeat_weekly_any, time)
     is DueLabelForm.RepeatMonthly -> stringResource(Res.string.due_repeat_monthly, time)
     is DueLabelForm.RepeatYearly -> stringResource(Res.string.due_repeat_yearly, time)
+}
+
+/** The clock time inside a label, or null when the label is a bare date (or "Someday"). */
+fun DueLabelForm.timePart(): String? = when (this) {
+    DueLabelForm.Someday,
+    is DueLabelForm.Date,
+    is DueLabelForm.OverdueDate,
+    is DueLabelForm.Missed,
+    -> null
+    is DueLabelForm.Today -> time
+    is DueLabelForm.Tomorrow -> time
+    is DueLabelForm.ThisWeek -> time
+    is DueLabelForm.DateTime -> time
+    is DueLabelForm.RepeatDaily -> time
+    is DueLabelForm.RepeatWeekly -> time
+    is DueLabelForm.RepeatWeeklyNamed -> time
+    is DueLabelForm.RepeatWeeklyAny -> time
+    is DueLabelForm.RepeatMonthly -> time
+    is DueLabelForm.RepeatYearly -> time
+}
+
+/** Whether the label states a repeat rule rather than one date. */
+val DueLabelForm.isRepeat: Boolean
+    get() = when (this) {
+        is DueLabelForm.RepeatDaily,
+        is DueLabelForm.RepeatWeekly,
+        is DueLabelForm.RepeatWeeklyNamed,
+        is DueLabelForm.RepeatWeeklyAny,
+        is DueLabelForm.RepeatMonthly,
+        is DueLabelForm.RepeatYearly,
+        -> true
+        else -> false
+    }
+
+/**
+ * The label without its [timePart], for a row that shows the time in a place of its own: "Tomorrow",
+ * "Fri", "Sep 14", "Daily". Null for today, which needs no word, and a bare date without "Overdue" or
+ * "Missed": the row says that itself.
+ */
+@Composable
+fun DueLabelForm.dayPart(): String? = when (this) {
+    is DueLabelForm.Today -> null
+    DueLabelForm.Someday -> stringResource(Res.string.due_someday)
+    is DueLabelForm.Tomorrow -> stringResource(Res.string.due_preset_tomorrow)
+    is DueLabelForm.ThisWeek -> stringResource(weekdayAbbr(isoDayOfWeek))
+    is DueLabelForm.Date -> dateText(monthNumber, dayOfMonth)
+    is DueLabelForm.OverdueDate -> dateText(monthNumber, dayOfMonth)
+    is DueLabelForm.DateTime -> dateText(monthNumber, dayOfMonth)
+    is DueLabelForm.Missed -> dateText(monthNumber, dayOfMonth)
+    is DueLabelForm.RepeatWeekly -> weekdayList(isoDaysOfWeek)
+    // The rule's own string with the time left out: one translation for both.
+    is DueLabelForm.RepeatDaily -> stringResource(Res.string.due_repeat_daily, "").trim()
+    is DueLabelForm.RepeatWeeklyNamed ->
+        stringResource(Res.string.due_repeat_weekly_named, weekdayList(isoDaysOfWeek), "").trim()
+    is DueLabelForm.RepeatWeeklyAny -> stringResource(Res.string.due_repeat_weekly_any, "").trim()
+    is DueLabelForm.RepeatMonthly -> stringResource(Res.string.due_repeat_monthly, "").trim()
+    is DueLabelForm.RepeatYearly -> stringResource(Res.string.due_repeat_yearly, "").trim()
 }
 
 /** Last day out that still gets a weekday name instead of a date. */

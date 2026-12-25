@@ -116,13 +116,18 @@ import androidx.compose.ui.zIndex
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
@@ -1159,10 +1164,8 @@ private fun ChecklistDetailContent(
     // does not restart the gesture.
     val latestDismissPlate by rememberUpdatedState(dismissPlate)
 
-    // "Ask Gisti about this list": seed the chat with THIS checklist, then open it. An empty project
-    // offers the same door as "Let Gisti write the list", so not twice.
-    val emptyStartAsksGisti = isLevelEmpty && state.currentFolderTitle == null && projectStart?.onAskGisti != null
-    val askAboutList: (() -> Unit)? = (onOpenChat ?: onCloudClick)?.takeUnless { emptyStartAsksGisti }?.let { open ->
+    // The plate's cloud, "Ask Gisti about this list": seed the chat with THIS checklist, then open it.
+    val askAboutList: (() -> Unit)? = (onCloudClick ?: onOpenChat)?.let { open ->
         {
             onOpenChatSheet?.invoke()
             open()
@@ -1238,7 +1241,6 @@ private fun ChecklistDetailContent(
         bottomBar = {
             if (showPlate) {
                 DetailBottomPlate(
-                    listName = state.currentFolderTitle ?: checklistTitle,
                     onAsk = askAboutList,
                     onAdd = openPlate,
                     onMicClick = onMicClick,
@@ -1594,8 +1596,6 @@ private fun ChecklistDetailContent(
                 mutableStateOf(sourceNodes)
             }
 
-            val card = DetailCard(localNodes.size, completedItems.size, completedExpanded)
-
             val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
                 // Offset = number of LazyColumn items BEFORE the reorderable list: ProgressHeader (1)
                 // + optional ViewAllFillsCard. Folders now live IN the reorderable list, so they no
@@ -1771,7 +1771,7 @@ private fun ChecklistDetailContent(
                         key = node.reorderId,
                         enabled = isEditMode,
                     ) { isDragging ->
-                        // v2 Standard: each row paints its own segment of ONE grouped container
+                        // v2 Standard: each open row paints its own segment of ONE light card
                         // (re-segmented live from localNodes order while a row is dragged). The
                         // dragged row lifts out as a single 16dp card with a 2dp primary ring.
                         val segment = when {
@@ -1781,7 +1781,10 @@ private fun ChecklistDetailContent(
                                 .background(AppSurface.card(), MaterialTheme.shapes.medium)
                                 .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                                 .clip(MaterialTheme.shapes.medium)
-                            else -> Modifier.groupSegment(groupPositionOf(index, card.size))
+                            else -> {
+                                val position = groupPositionOf(index, localNodes.size)
+                                Modifier.groupSegment(position).groupEdgePadding(position)
+                            }
                         }
                         val rowContainer = if (v2Standard) RowContainer.Grouped else RowContainer.Card
                         when (node) {
@@ -1866,12 +1869,11 @@ private fun ChecklistDetailContent(
                 if (state.separateCompleted && completedItems.isNotEmpty()) {
                     item(key = "completed_header", contentType = "completed_header") {
                         CompletedSectionHeader(
-                            // Moves with the rows around it: they are one card.
+                            // Moves with the rows around it.
                             modifier = if (v2Standard) Modifier.animateItem() else Modifier,
                             completedCount = completedItems.size,
                             expanded = completedExpanded,
-                            // v2 Standard: a quiet row of the same card.
-                            groupPosition = groupPositionOf(card.toggleIndex, card.size).takeIf { v2Standard },
+                            quiet = v2Standard,
                             onToggle = {
                                 val newExpanded = !completedExpanded
                                 completedExpanded = newExpanded
@@ -1898,12 +1900,12 @@ private fun ChecklistDetailContent(
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onIntent(ChecklistDetailIntent.OnSwipeDeleteItem(item.id))
                                 },
-                                // v2 Standard: the same card goes on; fade + place on expand /
-                                // collapse / check.
+                                // v2 Standard: done rows lie on the page, under the card of what is
+                                // left; fade + place on expand / collapse / check.
                                 modifier = if (v2Standard) {
                                     Modifier
                                         .animateItem()
-                                        .groupSegment(groupPositionOf(card.completedIndex(index), card.size))
+                                        .groupSegment(groupPositionOf(index, completedItems.size), color = Color.Transparent)
                                 } else {
                                     Modifier
                                 },
@@ -2894,7 +2896,7 @@ internal fun ChecklistItemCard(
     /**
      * [RowContainer.Card] (default) keeps today's outlined card byte-for-byte — v1, Weekly and every
      * other caller. [RowContainer.Grouped] (v2 Standard, redesign B) draws NO container: the caller
-     * paints the row's segment with `Modifier.groupSegment` (fill, hairline, inset divider, clip).
+     * paints the row's segment with `Modifier.groupSegment`, or leaves it on the page.
      * Grouped swaps the M3 checkbox for the visual-only [AppRoundCheckbox], shows priority as the
      * amber ring + an inline read-only star (instead of the meta-row chip), and gives the 30% check
      * zone `Role.Checkbox` semantics, since the round checkbox has none of its own.
@@ -2942,7 +2944,7 @@ internal fun ChecklistItemCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (grouped) AppDensity.RowMinHeightComfortable else 64.dp),
+                .heightIn(min = if (grouped) AppDensity.GroupRowMinHeight else 64.dp),
         ) {
             // ── Highlight overlay: drawn first (behind content), fades in/out ──
             if (highlightColor != Color.Transparent) {
@@ -2959,13 +2961,12 @@ internal fun ChecklistItemCard(
                     .align(Alignment.Center)
                     .padding(
                         horizontal = if (grouped) AppDensity.GroupRowPaddingHorizontal else AppDimens.SpacingMd,
-                        vertical = AppDimens.SpacingSm
+                        vertical = if (grouped) AppDensity.GroupRowPaddingVertical else AppDimens.SpacingSm
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (grouped) {
-                    // Same 24dp column in both modes so the text keeps its x (and stays on the
-                    // group's divider inset): round checkbox normally, a drag glyph in edit mode.
+                    // Same 24dp column in both modes so the text keeps its x: round checkbox normally, a drag glyph in edit mode.
                     if (isEditMode) {
                         Icon(
                             imageVector = Icons.Filled.DragIndicator,
@@ -2984,10 +2985,7 @@ internal fun ChecklistItemCard(
                         modifier = Modifier.padding(end = AppDimens.SpacingSm)
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)
-                ) {
+                val itemLines: @Composable () -> Unit = {
                     // Item text. If the whole line is a single URL, show a compact read-only
                     // "🔗 domain" tag instead of the long raw URL; if a URL sits among words,
                     // render it inline as a colored domain token (read-only — opening is offered
@@ -3065,9 +3063,25 @@ internal fun ChecklistItemCard(
                         }
                     }
 
-                    if (!isEditMode) {
-                        // Grouped: priority is the amber ring + the star, so the chip would repeat it.
-                        ItemMetaRow(item = item, showPriority = !grouped)
+                }
+                if (grouped) {
+                    // The same second line and time as in the Inbox. Priority is the ring + the star.
+                    GroupedRowText(
+                        due = if (isEditMode) null else item.taskWhen(currentTimeMillis()),
+                        extras = if (isEditMode || item.attachments.isEmpty()) {
+                            null
+                        } else {
+                            { RowAttachments(item.attachments.size) }
+                        },
+                        title = itemLines,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)
+                    ) {
+                        itemLines()
+                        if (!isEditMode) ItemMetaRow(item = item)
                     }
                 }
                 // Priority is now shown as a chip inside ItemMetaRow (below item text).
@@ -3167,9 +3181,8 @@ internal fun ChecklistItemCard(
 private fun ItemMetaRow(
     item: ChecklistFillItem,
     modifier: Modifier = Modifier,
-    showPriority: Boolean = true,
 ) {
-    val hasPriority = showPriority && item.priority > 0
+    val hasPriority = item.priority > 0
     // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
     val hasReminder = item.hasActiveReminder && !item.checked
     val hasAttachments = item.attachments.isNotEmpty()
@@ -4013,11 +4026,11 @@ private fun CompletedSectionHeader(
     completedCount: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
-    /** v2 Standard: the row's place in the list card. Null = the classic layout's own header. */
-    groupPosition: GroupPosition? = null,
+    /** v2 Standard: one quiet line on the page. False = the classic layout's own header. */
+    quiet: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    if (groupPosition != null) {
+    if (quiet) {
         val chevronRotation by animateFloatAsState(
             targetValue = if (expanded) 0f else 180f,
             animationSpec = AppMotion.spatialDefault,
@@ -4025,18 +4038,17 @@ private fun CompletedSectionHeader(
         )
         Row(
             modifier = modifier
-                .fillMaxWidth()
-                .groupSegment(groupPosition)
+                .clip(AppShapeTokens.Group)
                 .toggleable(value = expanded, role = Role.Button, onValueChange = { onToggle() })
                 .heightIn(min = 48.dp)
-                .padding(horizontal = AppDimens.SpacingLg),
+                .padding(horizontal = AppDensity.GroupRowPaddingHorizontal),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
         ) {
             Text(
                 text = stringResource(Res.string.detail_completed_count, completedCount),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                style = AppTextStyles.sectionHeader,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Icon(
                 imageVector = Icons.Filled.ExpandLess,

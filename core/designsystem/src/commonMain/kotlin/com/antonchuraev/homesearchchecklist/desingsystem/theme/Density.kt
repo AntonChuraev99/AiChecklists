@@ -87,6 +87,24 @@ object AppDensity {
 
     // ── Grouped section (redesign B) — rows living inside one `groupSegment` container ──
 
+    /**
+     * Least height of a row in a section: one line of text and its air. The rows have no lines between
+     * them, so this pitch is what keeps the list readable. A minimum, like every height here.
+     */
+    val GroupRowMinHeight: Dp = 52.dp
+
+    /** Vertical inset of a grouped row. */
+    val GroupRowPaddingVertical: Dp = 6.dp
+
+    /** Air inside a section card above its first and below its last row (`Modifier.groupEdgePadding`). */
+    val GroupEdgePadding: Dp = 4.dp
+
+    /** Space above a plain section header (`AppSectionHeader` without an icon). */
+    val PlainSectionHeaderTop: Dp = 20.dp
+
+    /** Space above a plain section header that opens the list: nothing to stand apart from. */
+    val PlainSectionHeaderFirstTop: Dp = 8.dp
+
     /** Row inset inside a group, from the group edge to the checkbox. Cards used [RowPaddingHorizontal]. */
     val GroupRowPaddingHorizontal: Dp = 16.dp
 
@@ -94,14 +112,14 @@ object AppDensity {
     val GroupRowGap: Dp = 12.dp
 
     /** Visual diameter of `AppRoundCheckbox`. */
-    val RoundCheckboxSize: Dp = 22.dp
+    val RoundCheckboxSize: Dp = 24.dp
 
     /** Layout box `AppRoundCheckbox` is laid out in — the ring is centred in it. */
     val RoundCheckboxBox: Dp = 24.dp
 
     /**
-     * Start inset of the divider between two rows of a group: it starts under the TEXT, not under the
-     * checkbox. Derived, never a literal, so a padding change moves the divider with it.
+     * Where the text of a grouped row starts, from the edge of the group. Derived, never a literal, so
+     * a padding change moves it too.
      */
     val GroupDividerInsetStart: Dp = GroupRowPaddingHorizontal + RoundCheckboxBox + GroupRowGap
 

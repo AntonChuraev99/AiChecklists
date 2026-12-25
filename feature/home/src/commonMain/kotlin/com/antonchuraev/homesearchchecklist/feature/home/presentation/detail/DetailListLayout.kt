@@ -1,7 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 
 /**
- * Rows of the one card of the v2 project screen, top to bottom: the open rows, the "Completed" toggle
+ * List items of the v2 project screen, top to bottom: the open rows, the "Completed" toggle
  * (when there is something under it), then the completed rows while they are expanded.
  */
 internal data class DetailCard(val openRows: Int, val completedRows: Int, val completedExpanded: Boolean) {

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
  * a slot in [AppTypography] rather than declaring metrics from scratch, so the `lineHeightStyle` that
  * keeps Devanagari matras from being clipped is inherited automatically.
  *
- * Tabular figures (`tnum`) appear on the two roles that render numbers which change in place. Without
+ * Tabular figures (`tnum`) appear on the roles that render numbers which change in place. Without
  * them "9:05" and "18:00" are different widths and the chip around them breathes on every tick.
  */
 object AppTextStyles {
@@ -51,6 +51,13 @@ object AppTextStyles {
     val monoTime: TextStyle
         @Composable @ReadOnlyComposable
         get() = MaterialTheme.typography.labelMedium.copy(
+            fontFeatureSettings = TabularFigures,
+        )
+
+    /** Clock time at the end of a task row. Tabular figures keep a column of times aligned. */
+    val rowTime: TextStyle
+        @Composable @ReadOnlyComposable
+        get() = MaterialTheme.typography.bodyMedium.copy(
             fontFeatureSettings = TabularFigures,
         )
 

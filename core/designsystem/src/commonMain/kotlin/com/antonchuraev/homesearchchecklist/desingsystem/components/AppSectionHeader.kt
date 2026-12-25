@@ -18,11 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 
@@ -39,7 +41,11 @@ object AppSectionHeaderDefaults {
 }
 
 /**
- * Section header with a tinted icon tile (redesign B): `[◉] Today 3`.
+ * Section header: a quiet word above its rows, "Today".
+ *
+ * Without an [icon] the label is `onSurfaceVariant` and starts where the rows' checkboxes start
+ * ([AppDensity.GroupRowPaddingHorizontal]); this is the header of the task lists. With an [icon] it is
+ * the older header with a tinted tile, `[◉] Today 3`, described below.
  *
  * Anatomy: 28dp circular tile ([iconContainer]) holding an 18dp icon ([iconContent]) · 10dp · label
  * in [AppTextStyles.sectionHeader] at `onSurface` · 6dp · optional [count] in `bodyMedium`
@@ -55,41 +61,61 @@ object AppSectionHeaderDefaults {
  *
  * Colours come from the caller as roles / palette tokens (e.g. `GistiColors.paletteTint(2)` /
  * `paletteContent(2)`), never as hex — keep icon-on-tile ≥ 3:1.
+ *
+ * @param labelColor the label's colour; unspecified = `onSurfaceVariant` without an icon, `onSurface`
+ *   with one. The overdue section passes its terracotta.
+ * @param topPadding space above the header; unspecified = the variant's own.
  */
 @Composable
 fun AppSectionHeader(
     label: String,
-    icon: ImageVector,
-    iconContainer: Color,
-    iconContent: Color,
+    icon: ImageVector? = null,
+    iconContainer: Color = Color.Unspecified,
+    iconContent: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     count: Int? = null,
+    labelColor: Color = Color.Unspecified,
+    topPadding: Dp = Dp.Unspecified,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = AppSectionHeaderDefaults.TileSize)
-            .padding(
-                top = AppDensity.SectionHeaderTop,
-                bottom = AppSectionHeaderDefaults.BottomPadding,
+            .then(
+                if (icon != null) {
+                    Modifier
+                        .heightIn(min = AppSectionHeaderDefaults.TileSize)
+                        .padding(
+                            top = topPadding.takeOrElse { AppDensity.SectionHeaderTop },
+                            bottom = AppSectionHeaderDefaults.BottomPadding,
+                        )
+                } else {
+                    Modifier.padding(
+                        start = AppDensity.GroupRowPaddingHorizontal,
+                        end = AppDensity.GroupRowPaddingHorizontal,
+                        top = topPadding.takeOrElse { AppDensity.PlainSectionHeaderTop },
+                        bottom = AppDensity.SectionHeaderBottom,
+                    )
+                },
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(AppSectionHeaderDefaults.TileSize)
-                .background(iconContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconContent,
-                modifier = Modifier.size(AppSectionHeaderDefaults.IconSize),
-            )
+        if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(AppSectionHeaderDefaults.TileSize)
+                    .background(iconContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconContent,
+                    modifier = Modifier.size(AppSectionHeaderDefaults.IconSize),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
         }
-        Spacer(Modifier.width(10.dp))
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -100,7 +126,9 @@ fun AppSectionHeader(
             Text(
                 text = label,
                 style = AppTextStyles.sectionHeader,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = labelColor.takeOrElse {
+                    if (icon != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (count != null) {
