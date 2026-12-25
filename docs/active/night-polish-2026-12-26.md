@@ -57,7 +57,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 | Task row, groups | critic 1 | edge cases 3: day away from its time, narrow title at font 1.3 | fixes given to the author |
 | Empty Inbox | critic 1 | calm 3, quality 3: another grid than a real task | fixes given to the author |
 | Bottom plate | critic 1 | none on a phone; tablet rail 2 for fidelity | rail fixes given to the author |
-| Inbox header, hint strip | critic 2 | one main action 3, spacing 3, words 3, large font 3 | seven fixes to the author |
+| Inbox header, hint strip | critic 2 | one main action 3, spacing 3, words 3, large font 3 | nine fixes done, fresh critic after step 4 |
 | First minutes, mocks | critic 1, author 4 | second day still looks different from the list: coloured tiles against rows | goes to code; the rest of it is the first question to the owner |
 
 ## Log iteracii
@@ -142,6 +142,15 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, main: the chat says a message costs 0-3 credits, while the classifier and the assistant together take 4. Goes to the owner
   together with the question about the price of a message.
 - 2026-12-26, compose-expert: nine notes of critic 2 given. feature-expert: first run by a gallery link given, in its own worktree.
+- 2026-12-26, compose-expert: nine notes of critic 2 -> done and committed, code and old checks apart. Still weak: at 320 dp with the
+  largest font two tasks are visible, the header and the plate take almost half of the screen.
+- 2026-12-26, compose-expert: step 4 given (new task with the microphone, task card, project sheet). First item: the ViewModel counts the
+  hidden "I can't remind you" strip as shown, so its event is wrong and the Telegram strip never comes.
+- 2026-12-26, main: the first run of the renamed checks died of the 3 GB heap of the Kotlin daemon while three builds were going; not one
+  test ran, and the result folder still held the green files of an earlier run. Look at the time of a result file before counting it.
+- 2026-12-26, feature-expert: first run by a gallery link -> cause found by reading: the app opens the list without waiting for the splash,
+  the splash then replaces the stack. Being written in a second worktree, the first one was removed as unchanged. Question for the owner: a
+  link creates a sixth free list, the limit is not checked there.
 
 ## Machine
 
