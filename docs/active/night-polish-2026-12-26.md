@@ -57,7 +57,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 | Task row, groups | critic 1 | edge cases 3: day away from its time, narrow title at font 1.3 | fixes given to the author |
 | Empty Inbox | critic 1 | calm 3, quality 3: another grid than a real task | fixes given to the author |
 | Bottom plate | critic 1 | none on a phone; tablet rail 2 for fidelity | rail fixes given to the author |
-| Inbox header, hint strip | main 1 | the strip grows to two rows when its button is long | fixes given to the author, fresh critic next |
+| Inbox header, hint strip | critic 2 | one main action 3, spacing 3, words 3, large font 3 | seven fixes to the author |
 | First minutes, mocks | critic 1, author 4 | second day still looks different from the list: coloured tiles against rows | goes to code; the rest of it is the first question to the owner |
 
 ## Log iteracii
@@ -114,6 +114,27 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   about notifications, one size for the four labels at 320 dp with a large font.
 - 2026-12-26, started in separate copies: a repeating task that comes back after a tick; the client side of the assistant (a list that is
   not found goes to the agent, a new task without a list goes to the Inbox, an exact list name wins).
+- 2026-12-26, core-expert: a ticked repeating task comes back on its next day -> written, NOT in this branch, waits for the owner.
+  Today a tick silences the repeat for good: the tick drops the alarm and nothing sets the next one. The fix is a new rule for the phone,
+  the web, the bot, MCP and the server at once, and it needs deploys. Four existing tests state the old rule on purpose
+  (`active_onlyWhileItCanStillRing`, `countActiveReminders_countsOnlyWhatCanStillRing`, `observeRemindersInRangeWithDone_addsDoneTasks_...`,
+  `putBack_ofARemovedTask_...`), so the rule is the owner's to change. Two effects to decide on: repeats ticked long ago come back and
+  ring after the update, and the tick history is erased when a task reopens. Still open in the code: auto-delete in
+  `ChecklistDetailViewModel` removes a repeating task. Not run on an emulator.
+  The patch lies outside git, `docs/reports/patches/repeat-after-tick.patch` of this worktree, and applies on top of the notification one.
+- 2026-12-26, to check in the full run: `DeskWidgetTickTest` passes alone and fails after `DeskWidgetNewDayTest`, probably a time zone that
+  leaks from one test to the other. Not checked on the base.
+- 2026-12-26, compose-expert: Inbox header, hint strip, empty pages, tablet side bar, notes of critic 1 -> committed, code and old checks
+  apart. The credits chip left the header of the Inbox and of the desk, as in the approved mocks, so the way to the paywall from the first
+  screen is gone: a question for the owner.
+- 2026-12-26, design-expert, fresh critic of that step -> the weakest place is the strip: it does not say which task it is about. Taken:
+  the task in the strip, one short Russian line, no strip on an empty page, a link instead of the old block under the first task, the
+  circle on the first line of a long name, a fade on the left of the tabs, wide examples on a tablet, the softer question of the mock.
+  Not taken: the hour on the right for other days, critic 1 asked for the opposite. The frame of a pressed row equals the plain one, so it
+  proves nothing: to be fixed or removed.
+- 2026-12-26, android-platform-expert: buttons of the notification -> merged here, the build and the tests of notifications pass. Not run
+  on an emulator.
+- 2026-12-26, main: the vocabulary applied to six string files, ten missing Hindi strings added; the tests that quote them are next.
 
 ## Machine
 
