@@ -53,6 +53,10 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.androidx.navigation.compose)
+            // Gallery-link first run: the real navigator, link handler and list opener.
+            implementation(projects.core.navigation.impl)
+            implementation(projects.shared)
+            implementation(projects.feature.create.data)
         }
     }
 }

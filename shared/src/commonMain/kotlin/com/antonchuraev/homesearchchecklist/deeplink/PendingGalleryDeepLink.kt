@@ -1,8 +1,10 @@
 package com.antonchuraev.homesearchchecklist.deeplink
 
+import com.antonchuraev.homesearchchecklist.core.common.api.LinkedListArrival
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 
 /**
@@ -32,8 +34,8 @@ data class GalleryDeepLink(
  *
  * `App.kt` observes [pending] in a `LaunchedEffect` and hands each non-null link to
  * [handleGalleryDeepLink], which emits `gallery_deeplink_opened` (once per arrival, gated by
- * [markOpenedReported]), invokes `CreateChecklistFromGalleryTemplateUseCase` → navigates to the
- * created checklist (or emits `gallery_deeplink_failed` + shows a snackbar), then calls [consume]
+ * [markOpenedReported]), invokes `CreateChecklistFromGalleryTemplateUseCase` → records the
+ * created checklist with [offerList] (or emits `gallery_deeplink_failed` + shows a snackbar), then calls [consume]
  * so a recompose / re-collect never re-fires it.
  *
  * A [StateFlow] (not a Channel) is used deliberately: a link submitted BEFORE App.kt's collector
@@ -41,10 +43,28 @@ data class GalleryDeepLink(
  * up when the collector starts. [consume] resets to null; a subsequent distinct link (e.g. warm
  * `onNewIntent`) re-emits normally.
  */
-class PendingGalleryDeepLink {
+class PendingGalleryDeepLink : LinkedListArrival {
 
     private val _pending = MutableStateFlow<GalleryDeepLink?>(null)
     val pending: StateFlow<GalleryDeepLink?> = _pending.asStateFlow()
+
+    /** The list made from a link and not opened yet; see [openListsFromGalleryLinks]. */
+    private val _listToOpen = MutableStateFlow<Long?>(null)
+    val listToOpen: StateFlow<Long?> = _listToOpen.asStateFlow()
+
+    /** Called when a link's list is created, before the arrival is [consume]d. Latest wins. */
+    fun offerList(checklistId: Long) {
+        _listToOpen.value = checklistId
+    }
+
+    /** True for the one caller that gets to open [checklistId]. */
+    fun takeList(checklistId: Long): Boolean =
+        _listToOpen.compareAndSet(expect = checklistId, update = null)
+
+    override suspend fun awaitLinkedList(): Boolean {
+        pending.first { it == null }
+        return listToOpen.value != null
+    }
 
     /**
      * The arrival for which `gallery_deeplink_opened` has already been reported, or null when the

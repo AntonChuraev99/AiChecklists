@@ -13,6 +13,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
+import com.antonchuraev.homesearchchecklist.core.common.api.LinkedListArrival
+import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
@@ -25,9 +27,11 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetFirst
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetOnboardingVariantUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetOnboardingVariantUseCase.OnboardingVariant
 import org.jetbrains.compose.resources.getString
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class SplashViewModel(
     private val bootUseCase: BootUseCase,
@@ -44,6 +48,7 @@ class SplashViewModel(
     private val activationPrefsRepository: ActivationPrefsRepository,
     private val navExperimentResolver: NavExperimentResolver,
     private val homeViewStartup: HomeViewStartup,
+    private val linkedListArrival: LinkedListArrival,
 ) : ViewModel() {
 
     init {
@@ -88,8 +93,12 @@ class SplashViewModel(
             // and lands on the Inbox (FEATURE_SPEC §6, Risks). Never throws.
             homeViewStartup.resolveBeforeOnboarding(userData.isOnboardingPassed)
 
+            // A first run that came from a gallery link skips onboarding once its list is there.
+            val cameForList = !userData.isOnboardingPassed && awaitLinkedList()
+
             navigateTo(
                 isOnboardingPassed = userData.isOnboardingPassed,
+                cameForList = cameForList,
                 rcActivated = rc?.activated,
                 rcFetchMs = rc?.totalMs,
                 rcError = rc?.error,
@@ -99,8 +108,34 @@ class SplashViewModel(
         }
     }
 
+    /**
+     * Bounded: on a bad network the user gets the usual first run, and a list created later still
+     * opens (App.kt takes them out of onboarding for it).
+     */
+    private suspend fun awaitLinkedList(): Boolean {
+        val hasList = withTimeoutOrNull(LINKED_LIST_WAIT_MS) { linkedListArrival.awaitLinkedList() }
+        if (hasList == null) {
+            logger.warning(TAG, "linked list not ready after $LINKED_LIST_WAIT_MS ms, going on without it")
+        }
+        return hasList == true
+    }
+
+    /** Fire-and-forget: navigation does not wait for the flag to be written. */
+    private fun completeOnboarding() {
+        appScope.launch {
+            try {
+                completeOnboardingUseCase()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "completing onboarding failed: ${e.message}", e)
+            }
+        }
+    }
+
     private fun navigateTo(
         isOnboardingPassed: Boolean,
+        cameForList: Boolean,
         rcActivated: Boolean? = null,
         rcFetchMs: Long? = null,
         rcError: String? = null,
@@ -137,11 +172,17 @@ class SplashViewModel(
                         },
                     )
                     when (variant) {
-                        OnboardingVariant.AI_WELCOME -> navigateToWelcomeOnboarding()
+                        OnboardingVariant.AI_WELCOME -> if (cameForList) {
+                            analyticsTracker.onboardingCompletedByLink()
+                            completeOnboarding()
+                            navigateToMainScreen(clearBackStack = true)
+                        } else {
+                            navigateToWelcomeOnboarding()
+                        }
                         OnboardingVariant.NONE -> {
                             // Skip onboarding entirely; persist as passed so future launches
                             // bypass the variant check even if RC flips back to ai_welcome.
-                            appScope.launch { runCatching { completeOnboardingUseCase() } }
+                            completeOnboarding()
                             navigateToMainScreen(clearBackStack = true)
                         }
                     }
@@ -189,5 +230,8 @@ class SplashViewModel(
 
     companion object {
         private const val TAG = "SplashViewModel"
+
+        /** How long the splash holds for a list from a link: a slow fetch, not a hung one. */
+        private const val LINKED_LIST_WAIT_MS = 5_000L
     }
 }

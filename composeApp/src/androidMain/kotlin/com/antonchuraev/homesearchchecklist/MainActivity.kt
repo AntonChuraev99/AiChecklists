@@ -599,7 +599,9 @@ class MainActivity : ComponentActivity() {
      * `getQueryParameter` percent-decodes and never throws on a malformed query.
      */
     private fun submitGalleryDeepLinkIfPresent(intent: Intent?) {
-        val uri = intent?.data ?: return
+        // Reopened from Recents: the same link again would create a second copy of the list.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uri = intent.data ?: return
         if (uri.getQueryParameter("g") != "create") return
         val slug = uri.getQueryParameter("template")?.takeIf { it.isNotBlank() } ?: return
         pendingGalleryDeepLink.submit(

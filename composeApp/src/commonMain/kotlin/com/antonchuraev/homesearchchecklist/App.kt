@@ -18,6 +18,9 @@ import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.Create
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateWeeklyChecklistUseCase
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.deeplink.handleGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.deeplink.openListsFromGalleryLinks
+import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
+import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
 import com.antonchuraev.homesearchchecklist.csat.CsatIntent
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
@@ -335,6 +338,7 @@ import aichecklists.core.designsystem.generated.resources.voice_call_snackbar_ca
 import org.jetbrains.compose.resources.getString
 import org.koin.core.qualifier.named
 import org.koin.compose.KoinContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import com.antonchuraev.homesearchchecklist.navigation.handOverToChat
@@ -550,6 +554,7 @@ fun App() {
             val pendingGalleryDeepLink: PendingGalleryDeepLink = koinInject()
             val createFromGalleryUseCase: CreateChecklistFromGalleryTemplateUseCase = koinInject()
             val analyticsTracker: AnalyticsTracker = koinInject()
+            val completeOnboardingUseCase: CompleteOnboardingUseCase = koinInject()
             val galleryNotFoundMessage = stringResource(Res.string.gallery_deeplink_not_found)
             val galleryErrorMessage = stringResource(Res.string.gallery_deeplink_error)
             LaunchedEffect(Unit) {
@@ -560,13 +565,33 @@ fun App() {
                         pending = pendingGalleryDeepLink,
                         analyticsTracker = analyticsTracker,
                         createFromGallery = { slug -> createFromGalleryUseCase(slug) },
-                        onCreated = { checklistId ->
-                            navigator.navigateToChecklistDetail(checklistId, clearBackStack = true)
-                        },
-                        showNotFoundMessage = { snackbarHostState.showSnackbar(galleryNotFoundMessage) },
-                        showErrorMessage = { snackbarHostState.showSnackbar(galleryErrorMessage) },
+                        // Only recorded: the splash still replaces the stack after this.
+                        onCreated = pendingGalleryDeepLink::offerList,
+                        // Not awaited: the splash waits for the link to be consumed, not for a snackbar.
+                        showNotFoundMessage = { launch { snackbarHostState.showSnackbar(galleryNotFoundMessage) } },
+                        showErrorMessage = { launch { snackbarHostState.showSnackbar(galleryErrorMessage) } },
                     )
                 }
+            }
+            LaunchedEffect(Unit) {
+                openListsFromGalleryLinks(
+                    pending = pendingGalleryDeepLink,
+                    awaitScreen = { navigator.awaitShellOrOnboarding() },
+                    leaveOnboarding = {
+                        if (navigator.backStack.any { it is AppNavRoute.WelcomeOnboarding }) {
+                            analyticsTracker.onboardingCompletedByLink()
+                            try {
+                                completeOnboardingUseCase()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                logger.error("GalleryDeepLink", "completing onboarding failed: ${e.message}", e)
+                            }
+                            navigator.navigateToMainScreen(clearBackStack = true)
+                        }
+                    },
+                    openList = { navigator.navigateToChecklistDetail(it, clearBackStack = true) },
+                )
             }
 
             // ── Telegram screen + bot sign-in link (app.gisti-ai.com/?tg_link=<token>) ──────
@@ -3393,6 +3418,11 @@ private fun isV2TabRoute(key: Any?): Boolean =
  */
 internal suspend fun AppNavigator.awaitAppShell() {
     snapshotFlow { backStack.any(::isV2TabRoute) }.first { it }
+}
+
+/** [awaitAppShell] for what may also end onboarding: a list from a link. */
+private suspend fun AppNavigator.awaitShellOrOnboarding() {
+    snapshotFlow { backStack.any { isV2TabRoute(it) || it is AppNavRoute.WelcomeOnboarding } }.first { it }
 }
 
 /**

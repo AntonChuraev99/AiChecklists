@@ -14,7 +14,7 @@ import kotlinx.coroutines.isActive
  *
  * Extracted out of `App.kt`'s `LaunchedEffect` so the funnel invariant is unit-testable — the
  * cancel/restart path that produced the prod double-count only exists here, and inside a composable
- * it was unreachable from a test. `App.kt` supplies the UI-bound effects ([onCreated] navigates,
+ * it was unreachable from a test. `App.kt` supplies the UI-bound effects ([onCreated] records the list,
  * [showNotFoundMessage] / [showErrorMessage] raise the snackbar) as plain lambdas.
  *
  * ## Funnel contract
@@ -36,7 +36,7 @@ import kotlinx.coroutines.isActive
  *
  * @param createFromGallery injected as a lambda, not the use-case instance, so tests can drive the
  *   Created / NotFound / Error branches (and a hang) without a Firestore + Room stack.
- * @param onCreated invoked with the new checklist id BEFORE navigation; must not suspend.
+ * @param onCreated invoked with the new checklist id; must not suspend.
  */
 suspend fun handleGalleryDeepLink(
     link: GalleryDeepLink,
