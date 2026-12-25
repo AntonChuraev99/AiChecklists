@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -31,7 +32,7 @@ import org.junit.Test
  * Element-finding strategy (per project rule: prefer by-text / contentDescription over testTag):
  *  - Overflow button:  contentDescription "More options"
  *  - Folders toggle:   text "Folders" (a clickable Row, NOT the AppSwitch thumb)
- *  - New Folder menu:   text "New Folder" (folder_create) while the overflow sheet is open
+ *  - New Folder menu:   text "New Folder" (folder_create) while the sheet's "List view" page is open
  *  - FolderCard:        text = folder name (the card renders the name as its label)
  *  - Folder title:      text = folder name — now the TOP APP BAR title after drill-down (it used to
  *                       be the in-list ProgressHeader; the v2 detail screen moved the name into the
@@ -74,7 +75,13 @@ class FolderFlowTest : BaseUiTest() {
             .onNode(hasContentDescription("More options"))
             .performClick()
         waitForIdle()
-        // The "Folders" toggle row identifies the open overflow sheet.
+        // The folder rows live on the sheet's "List view" page.
+        waitUntil(3000) {
+            composeTestRule.onAllNodesWithText("List view")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("List view").performScrollTo().performClick()
+        waitForIdle()
         waitUntil(3000) {
             composeTestRule.onAllNodesWithText("Folders")
                 .fetchSemanticsNodes().isNotEmpty()
@@ -88,7 +95,7 @@ class FolderFlowTest : BaseUiTest() {
      */
     private fun enableFoldersViaOverflow() {
         openOverflowSheet()
-        composeTestRule.onNodeWithText("Folders").performClick()
+        composeTestRule.onNodeWithText("Folders").performScrollTo().performClick()
         waitForIdle()
         // Once folders are enabled, the "New Folder" action appears in the same sheet.
         waitUntil(3000) {
@@ -106,6 +113,7 @@ class FolderFlowTest : BaseUiTest() {
         // While the sheet is open the only "New Folder" node is the menu action; tap it.
         composeTestRule
             .onAllNodesWithText(folderDefaultName)[0]
+            .performScrollTo()
             .performClick()
         waitForIdle()
         // Sheet dismisses; the created FolderCard ("New Folder") shows at the root level.
@@ -170,7 +178,7 @@ class FolderFlowTest : BaseUiTest() {
         composeTestRule.onAllNodesWithText("New folder").assertCountEquals(0)
 
         // Enable folders via the toggle row.
-        composeTestRule.onNodeWithText("Folders").performClick()
+        composeTestRule.onNodeWithText("Folders").performScrollTo().performClick()
         waitForIdle()
 
         // Now the "New Folder" action is present in the still-open sheet.
@@ -178,7 +186,7 @@ class FolderFlowTest : BaseUiTest() {
             composeTestRule.onAllNodesWithText("New folder")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText("New folder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("New folder").performScrollTo().assertIsDisplayed()
     }
 
     @Test

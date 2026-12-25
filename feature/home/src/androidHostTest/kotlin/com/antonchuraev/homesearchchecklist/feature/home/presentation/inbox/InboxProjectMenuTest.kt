@@ -91,6 +91,9 @@ class InboxProjectMenuTest {
                 override fun navigateToChecklistDetail(checklistId: Long, focusItemId: String?, clearBackStack: Boolean) {
                     opened += "project $checklistId"
                 }
+                override fun navigateToChecklistReminder(checklistId: Long) {
+                    opened += "reminder $checklistId"
+                }
                 override fun navigateToEditChecklist(checklistId: Long) {
                     opened += "edit $checklistId"
                 }
@@ -172,6 +175,14 @@ class InboxProjectMenuTest {
         vm.sendIntent(InboxIntent.OnOpenCurrentChecklist)
         assertNull(content().projectMenu)
         assertEquals(listOf("edit $GARDEN", "share $GARDEN", "project $GARDEN"), opened)
+    }
+
+    @Test
+    fun remind_leavesForTheReminderOfTheProjectOfTheSheet() {
+        openOnGardenThenSwipe()
+        act(ProjectMenuAction.Remind)
+        assertNull(content().projectMenu)
+        assertEquals(listOf("reminder $GARDEN"), opened)
     }
 
     @Test
@@ -283,11 +294,11 @@ class InboxProjectMenuTest {
     @Test
     fun deleteCompleted_clearsTheTemplateAndTheFill_andSaysSo() {
         openOnGardenThenSwipe()
-        assertTrue(menuOfGarden().hasCompleted)
+        assertTrue(menuOfGarden().completedCount > 0)
         act(ProjectMenuAction.DeleteCompleted)
         assertEquals(listOf("Weed"), stored().items.map { it.text })
         assertEquals(listOf("Weed"), storedFill().items.map { it.text })
-        assertFalse(menuOfGarden().hasCompleted)
+        assertEquals(0, menuOfGarden().completedCount)
         assertNull(content().projectMenu)
         await("the message about the removed task") { messages.isNotEmpty() }
         assertTrue("Garden" in messages.single(), messages.single())

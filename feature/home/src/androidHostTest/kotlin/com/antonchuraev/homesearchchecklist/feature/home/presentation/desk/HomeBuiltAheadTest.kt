@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -93,6 +94,13 @@ class HomeBuiltAheadTest {
     private val lists = calls.watch<ChecklistRepository>(
         FakeChecklistRepository(flowOf(listOf(inbox))),
         "getDefaultFillByChecklistId" to flowOf(fill),
+    )
+
+    /** The same list as [lists], its task's date in the test's hands. */
+    private val openFill = MutableStateFlow(fill)
+    private val changingLists = calls.watch<ChecklistRepository>(
+        FakeChecklistRepository(flowOf(listOf(inbox))),
+        "getDefaultFillByChecklistId" to openFill,
     )
 
     @Before
@@ -167,7 +175,42 @@ class HomeBuiltAheadTest {
         await("$shown in ${calls.writes}") { shown in calls.writes }
     }
 
+    /** Nothing to miss, so the screen draws no "I can't remind you" strip: it must not count as shown. */
+    @Test
+    fun withoutATimedTask_theNotificationsBannerIsNotCounted() {
+        val vm = list(notificationsOff = true)
+        scope.launch { vm.screenState.collect {} }
+        await("the list with its data") { vm.screenState.value is InboxScreenState.Content }
+
+        vm.sendIntent(InboxIntent.OnNotificationsStatusCheck(settingsRequired = false))
+        settle()
+        val shown = "event ${AnalyticsEvents.NotificationsBanner.SHOWN}"
+        assertEquals(emptyList<String>(), calls.writes.filter { it == shown })
+
+        // The first task with a time is the moment the strip appears, without another visit.
+        openFill.value = timed(fill)
+        await("$shown in ${calls.writes}") { shown in calls.writes }
+        assertEquals(true, (vm.screenState.value as InboxScreenState.Content).notificationsBanner != null)
+    }
+
+    /** A strip nobody sees must not hold the Telegram promo back. */
+    @Test
+    fun withoutATimedTask_theHiddenNotificationsBannerLeavesTheTelegramPromo() {
+        val vm = list(notificationsOff = true)
+        scope.launch { vm.screenState.collect {} }
+
+        vm.sendIntent(InboxIntent.OnNotificationsStatusCheck(settingsRequired = false))
+        settle()
+        assertEquals(true, (vm.screenState.value as InboxScreenState.Content).telegramPromoVisible)
+    }
+
+    private fun timed(fill: ChecklistFill) = fill.copy(
+        items = fill.items.map { it.withReminderAt(System.currentTimeMillis() + 3_600_000L) },
+    )
+
     private fun listBuiltAhead(notificationsOff: Boolean): InboxViewModel {
+        // The banner is about a task with a time; the promo has nothing to do with one.
+        if (notificationsOff) openFill.value = timed(fill)
         val vm = list(notificationsOff)
         scope.launch { vm.screenState.collect {} }
         await("the list with its data") { (vm.screenState.value as? InboxScreenState.Content)?.let { state ->
@@ -181,8 +224,8 @@ class HomeBuiltAheadTest {
     }
 
     private fun list(notificationsOff: Boolean) = InboxViewModel(
-        repository = lists,
-        ensureInbox = EnsureInboxUseCase(lists, analytics, logger),
+        repository = changingLists,
+        ensureInbox = EnsureInboxUseCase(changingLists, analytics, logger),
         reminderScheduler = calls.watch<ChecklistReminderScheduler>(
             NoOpScheduler(),
             "areNotificationsEnabled" to !notificationsOff,
@@ -193,7 +236,7 @@ class HomeBuiltAheadTest {
         analytics = analytics,
         getUserLimitsUseCase = GetUserLimitsUseCase(
             remoteConfigProvider = FakeRemoteConfigProvider(),
-            checklistRepository = lists,
+            checklistRepository = changingLists,
             paywallRepository = FakePaywallRepository(),
             userDataRepository = FakeUserDataRepository(),
         ),
@@ -229,6 +272,12 @@ class HomeBuiltAheadTest {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
+    }
+
+    /** For "it does not happen": the time a wrong answer gets to show up. */
+    private fun settle() = repeat(50) {
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(10)
     }
 
     private class Calls {

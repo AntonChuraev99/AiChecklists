@@ -115,6 +115,9 @@ class ReminderDeliveryRowScreenshotTest(
                                 ),
                                 callbacks = NoopCallbacks,
                                 initialDeliveryExpanded = fixture.expanded,
+                                // Noon: "Tonight" is offered only until the evening.
+                                nowMillis = java.time.LocalDate.of(2026, 12, 25).atTime(12, 0)
+                                    .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
                             )
                         }
                     }

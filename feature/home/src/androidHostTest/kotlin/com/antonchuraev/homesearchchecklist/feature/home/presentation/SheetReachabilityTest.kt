@@ -28,6 +28,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Mov
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.MoveToFolderSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.OverflowMenuSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ProjectSheetHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverTask
@@ -96,11 +97,12 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
 
     @OptIn(ExperimentalMaterial3Api::class)
     enum class Sheet(val last: String, val show: @Composable () -> Unit) {
-        Overflow("Delete checklist", {
+        Overflow("Delete project", {
             OverflowMenuSheet(
+                header = ProjectSheetHeader(2L, "Groceries", emoji = "\uD83D\uDED2"),
                 separateCompleted = false,
                 autoDeleteCompleted = false,
-                hasCompletedItems = true,
+                completedCount = 2,
                 foldersEnabled = true,
                 insideFolder = false,
                 isWeeklyMode = false,
@@ -108,6 +110,8 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
                 onLookClick = {},
                 onFillClick = {},
                 onShareClick = {},
+                onReminderClick = {},
+                onOpenClick = {},
                 onCreateFolder = {},
                 onToggleFoldersEnabled = {},
                 onDeleteCompletedItems = {},

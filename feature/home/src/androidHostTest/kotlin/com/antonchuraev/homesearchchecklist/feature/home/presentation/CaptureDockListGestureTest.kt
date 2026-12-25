@@ -666,8 +666,8 @@ private const val SnackText = "Task added"
 /** A docked keyboard's height, roughly Gboard's on the owner's Pixel 9. */
 private const val KeyboardDp = 300f
 
-/** The v2 shell's Compact plate (Ask pill band + bottom bar), which leaves while the dock is up. */
-private val shellPlate = 144.dp
+/** `V2ShellMetrics.PlateHeight` (action row + tabs), which leaves while the dock is up. */
+private val shellPlate = 126.dp
 
 /** The owner's Pixel 9: 375 × 843dp at 460dpi. */
 private const val OwnerPixel9 = "w375dp-h843dp-normal-notlong-notround-any-460dpi-keyshidden-nonav"

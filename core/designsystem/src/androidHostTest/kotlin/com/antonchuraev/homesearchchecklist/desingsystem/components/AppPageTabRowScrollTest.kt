@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,10 +84,35 @@ class AppPageTabRowScrollTest {
         // The third title fits the row, but not the part of it that is drawn solid.
         show("Inbox", "Repairs", "Plan 2027", "Groceries", "Work")
         val before = tab(2).right
-        assertTrue("the case itself: ends at $before", before > SolidEnd && before <= RowWidth - MenuWidth)
+        assertTrue("the case itself: ends at $before", before > SolidEnd)
         selected = 2
         rule.waitForIdle()
         assertClearOfTheEdges(2)
+    }
+
+    /** "Work" was wholly past the edge and "Groceries" ended just before it: nothing said the row scrolls. */
+    @Test
+    fun aRowThatScrollsAlwaysHasATabAcrossItsEnd() {
+        for (viewport in 200..420) for (second in 60..160 step 5) {
+            val widths = listOf(100.dp, second.dp, 80.dp, 90.dp, 70.dp, 120.dp)
+            val inset = AppPageTabRowDefaults.StartInset
+            val gap = tabGapWithPeek(widths, viewport.dp, inset, inset)
+            val ends = widths.runningFold(inset) { start, width -> start + width + gap }
+            val across = widths.indices.any { ends[it] <= (viewport - 32).dp && ends[it] + widths[it] >= (viewport + 8).dp }
+            val fits = ends.last() - gap + inset <= viewport.dp
+            assertTrue("viewport $viewport, second $second, gap $gap", across || fits)
+        }
+    }
+
+    @Test
+    fun theEdgeOfAHiddenTabIsThereToSee() {
+        show("Inbox today", "Groceries list", "Work", "Garden")
+        val edge = RowWidth - MenuWidth
+        val seen = (0..3).filter { rule.onAllNodesWithTag("page_tab_$it").fetchSemanticsNodes().isNotEmpty() }.map { tab(it) }
+        assertTrue("edge $edge, tabs ${seen.map { it.left to it.right }}", (0..3).any { index ->
+            rule.onAllNodesWithTag("page_tab_$index").fetchSemanticsNodes().isNotEmpty() &&
+                tab(index).left <= edge - 32.dp && tab(index).right >= edge + 7.dp
+        })
     }
 
     private companion object {

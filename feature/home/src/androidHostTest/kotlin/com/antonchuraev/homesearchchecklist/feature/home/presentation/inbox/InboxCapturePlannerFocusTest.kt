@@ -2,7 +2,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.due_planner_done
-import aichecklists.core.designsystem.generated.resources.due_rail_no_date
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
@@ -13,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -75,14 +75,12 @@ class InboxCapturePlannerFocusTest {
 
     @Test
     fun plannerOpen_takesFocusOffTheField_andDoneGivesItBack_keepingTheDraft() {
-        var whenLabel = ""
         var doneLabel = ""
         // Hoisted OUT of setContent — see InboxAddTaskRowTest A3 for why a flag declared inside the
         // composition is thrown away on the first write.
         var plannerExpanded by mutableStateOf(false)
 
         composeTestRule.setContent {
-            whenLabel = stringResource(Res.string.due_rail_no_date)
             doneLabel = stringResource(Res.string.due_planner_done)
             AppTheme(darkTheme = false) {
                 InboxScreen(
@@ -117,9 +115,9 @@ class InboxCapturePlannerFocusTest {
         // Precondition: the dock raises the keyboard on mount, i.e. the field starts focused.
         field.assertIsFocused()
 
-        composeTestRule.onNodeWithText(whenLabel).performClick()
+        composeTestRule.onNodeWithTag("capture_calendar").performClick()
         composeTestRule.waitForIdle()
-        check(plannerExpanded) { "the lead chip must have opened the planner" }
+        check(plannerExpanded) { "the calendar chip must have opened the planner" }
         field.assertIsNotFocused()
         // Giving up focus must not cost the user what they typed.
         field.assertTextContains(DraftText)

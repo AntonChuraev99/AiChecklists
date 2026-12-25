@@ -8,17 +8,25 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
+import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxLayout
+import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -45,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -108,7 +117,7 @@ class InboxListMenuTest {
             repository = repository,
             ensureInbox = EnsureInboxUseCase(repository, NoOpAnalytics, NoOpAppLogger),
             reminderScheduler = NoOpScheduler(),
-            displayPrefs = FakeDisplayPrefs(),
+            displayPrefs = StoredDisplayPrefs(),
             navigator = object : FakeNavigator() {
                 override fun navigateToChecklistDetail(checklistId: Long, focusItemId: String?, clearBackStack: Boolean) {
                     opened += checklistId
@@ -192,42 +201,65 @@ class InboxListMenuTest {
 
     @Test
     fun projectPage_displayOptions() {
-        clickOnProject("Display options")
-        assertTrue(content().displayOptionsOpen)
+        openProjectSheet()
+        rule.onNodeWithText("List view").performScrollTo().assertIsDisplayed().performClick()
+        // Every value of the "Display" sheet, each written by its row.
+        val options = content().displayOptions
+        for (tag in listOf("project_sheet_by_date", "project_sheet_show_completed")) {
+            rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
+        }
+        rule.onNodeWithTag("project_sheet_sort").performScrollTo().performClick()
+        rule.onNodeWithTag("project_sheet_sort_priority").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("project_sheet_layout").performScrollTo().performClick()
+        rule.onNodeWithTag("project_sheet_layout_compact").assertIsDisplayed().performClick()
+        rule.waitForIdle()
+        assertEquals(
+            options.copy(
+                groupByDate = !options.groupByDate,
+                showCompleted = !options.showCompleted,
+                sort = InboxSort.PRIORITY,
+                layout = InboxLayout.COMPACT,
+            ),
+            content().displayOptions,
+        )
         assertFalse(content().listMenuOpen)
     }
 
     @Test
     fun projectPage_open() {
-        clickOnProject("Open project")
+        clickOnProject(hasText("Open project"))
         assertEquals(listOf(project.id), opened)
         assertFalse(content().listMenuOpen)
     }
 
     @Test
     fun projectPage_rename() {
-        clickOnProject("Rename")
+        clickOnProject(hasTestTag("project_sheet_name"))
         assertEquals("Garden", content().renameDraft)
         assertFalse(content().listMenuOpen)
     }
 
     @Test
     fun projectPage_delete() {
-        clickOnProject("Delete checklist")
+        clickOnProject(hasText("Delete project"))
         assertTrue(content().deleteConfirmationOpen)
         assertFalse(content().listMenuOpen)
     }
 
-    private fun clickOnProject(item: String) {
+    private fun clickOnProject(item: SemanticsMatcher) {
+        openProjectSheet()
+        // No waitForIdle after it: the rename field's blinking cursor never lets Compose go idle.
+        rule.onNode(item).performScrollTo().assertIsDisplayed().performClick()
+        assertNull(content().projectMenu, "the sheet closes before the row acts")
+    }
+
+    private fun openProjectSheet() {
         vm.sendIntent(InboxIntent.OnPageSelected(1))
         show()
         // Not whichever page the pager settled on: these must act on the project.
         assertFalse(content().pages[content().selectedPage].isInbox)
         rule.onNodeWithContentDescription("Project actions").performClick()
         rule.waitForIdle()
-        // No waitForIdle after it: the rename field's blinking cursor never lets Compose go idle.
-        rule.onNodeWithText(item).performScrollTo().assertIsDisplayed().performClick()
-        assertNull(content().projectMenu, "the sheet closes before the row acts")
     }
 
     private fun show() {
@@ -257,5 +289,14 @@ class InboxListMenuTest {
             }
         }
         rule.waitForIdle()
+    }
+
+    private class StoredDisplayPrefs : InboxDisplayPrefsRepository by FakeDisplayPrefs() {
+        private val options = MutableStateFlow(InboxDisplayOptions())
+        override fun observeDisplayOptions() = options
+        override suspend fun setLayout(layout: InboxLayout) = options.update { it.copy(layout = layout) }
+        override suspend fun setSort(sort: InboxSort) = options.update { it.copy(sort = sort) }
+        override suspend fun setShowCompleted(show: Boolean) = options.update { it.copy(showCompleted = show) }
+        override suspend fun setGroupByDate(group: Boolean) = options.update { it.copy(groupByDate = group) }
     }
 }

@@ -80,7 +80,7 @@ class InboxProjectMenuShotsTest(private val shot: Shot) {
                     title = "Дача",
                     isInbox = false,
                     tasks = tasks.map { (text, done) -> InboxTask(ChecklistFillItem(text = text, checked = done)) },
-                    menu = ProjectMenuSettings(separateCompleted = true, foldersEnabled = shot.folders, hasCompleted = true),
+                    menu = ProjectMenuSettings(separateCompleted = true, foldersEnabled = shot.folders, completedCount = 2),
                 ),
             ),
             selectedPage = 1,
