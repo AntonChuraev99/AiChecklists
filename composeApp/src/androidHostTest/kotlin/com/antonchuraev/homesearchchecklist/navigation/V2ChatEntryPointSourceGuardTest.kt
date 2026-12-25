@@ -167,7 +167,7 @@ class V2ChatEntryPointSourceGuardTest {
         val handlerStart = source.indexOf("onOpenChat = {", shellCall)
         assertTrue(handlerStart in (shellCall + 1)..(shellCall + 4_000), "Could not find onOpenChat in the v2 shell call")
 
-        val handlerEnd = source.indexOf("showCreateFab", handlerStart)
+        val handlerEnd = source.indexOf("onAskPillClick", handlerStart)
         assertTrue(handlerEnd > handlerStart, "Could not find the argument that follows onOpenChat")
 
         val handler = source.substring(handlerStart, handlerEnd)

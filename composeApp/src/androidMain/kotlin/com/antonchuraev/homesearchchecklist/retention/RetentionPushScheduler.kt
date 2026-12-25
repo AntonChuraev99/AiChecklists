@@ -6,7 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.antonchuraev.homesearchchecklist.AppBuildConfig
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.TimeZone
 import java.util.Calendar
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Schedules the two LOCAL retention auto-push alarms via [AlarmManager]. These are entirely separate
@@ -19,13 +25,16 @@ import java.util.Calendar
  *    at most one push (streak-save > overdue) and reschedules the alarm for the next day.
  *  - **Weekly digest alarm** — fires on [DIGEST_DAY_OF_WEEK] at the resolved hour; the receiver posts
  *    the weekly summary and reschedules +7 days.
+ *  - **Morning summary alarm** ([rearm]) — daily at the time the user chose, only while it is on.
  *
  * [scheduleAll] is idempotent (FLAG_UPDATE_CURRENT) so it is safe to call on every app start / boot.
  */
 class RetentionPushScheduler(
     private val context: Context,
     private val timingResolver: PushTimingResolver,
-) {
+    private val morningSummary: MorningSummaryRepository,
+    private val morningPrefs: RetentionPrefs,
+) : MorningSummaryAlarm {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -51,6 +60,25 @@ class RetentionPushScheduler(
             nextWeeklyTriggerMillis(hour, DIGEST_DAY_OF_WEEK, System.currentTimeMillis()),
             digestPendingIntent(),
         )
+    }
+
+    /** (Re)schedule the morning summary from its setting, or cancel it when it is off. */
+    override suspend fun rearm() {
+        val minutes = morningSummary.timeMinutes.first()
+        MorningSummaryClockReceiver.enable(context, on = minutes != null)
+        if (minutes == null) {
+            alarmManager.cancel(morningPendingIntent())
+            return
+        }
+        val now = Clock.System.now()
+        val next = MorningSummaryTiming.next(
+            minutes = minutes,
+            now = now,
+            zone = TimeZone.currentSystemDefault(),
+            handledToday = morningPrefs.isMorningHandledOn(localDayKey(now)),
+            changedAt = Instant.fromEpochMilliseconds(morningSummary.changedAtMillis()),
+        )
+        scheduleAlarm(next.toEpochMilliseconds(), morningPendingIntent())
     }
 
     // ─── D0->D1 come-back nudge (ONE-SHOT; no recurring/overdue precondition) ───
@@ -95,11 +123,12 @@ class RetentionPushScheduler(
     /**
      * The single "restore every LOCAL retention alarm" entry point for app start, boot and package
      * replace: daily + digest via [scheduleAll], then a still-pending come-back via
-     * [rearmPendingComeback]. Idempotent.
+     * [rearmPendingComeback], then the morning summary via [rearm]. Idempotent.
      */
     suspend fun restoreAll(prefs: RetentionPrefs, nowMs: Long) {
         scheduleAll()
         rearmPendingComeback(prefs, nowMs)
+        rearm()
     }
 
     /** Cancel a pending come-back alarm (PendingIntent equality ignores extras — id/name irrelevant). */
@@ -180,6 +209,11 @@ class RetentionPushScheduler(
         DIGEST_REQUEST_CODE,
     )
 
+    private fun morningPendingIntent(): PendingIntent = broadcast(
+        RetentionPushReceiver.ACTION_MORNING_SUMMARY,
+        MORNING_REQUEST_CODE,
+    )
+
     private fun broadcast(action: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, RetentionPushReceiver::class.java).apply { this.action = action }
         return PendingIntent.getBroadcast(
@@ -199,6 +233,8 @@ class RetentionPushScheduler(
 
         /** One-shot come-back alarm — disjoint negative request code (never collides with the above). */
         const val COMEBACK_REQUEST_CODE = -1_000_003
+
+        const val MORNING_REQUEST_CODE = -1_000_004
 
         /** Weekly digest fires on Sundays (Calendar.SUNDAY). */
         const val DIGEST_DAY_OF_WEEK = Calendar.SUNDAY

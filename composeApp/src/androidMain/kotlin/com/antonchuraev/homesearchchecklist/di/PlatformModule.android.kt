@@ -17,6 +17,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.core.common.impl.AndroidAppLogger
 import com.antonchuraev.homesearchchecklist.csat.ObservableAnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationStyle
@@ -25,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.Ca
 import com.antonchuraev.homesearchchecklist.feature.user.data.device.DeviceIdProvider
 import com.antonchuraev.homesearchchecklist.push.PushTokenRepositoryAndroid
 import com.antonchuraev.homesearchchecklist.push.PushTokenRetryWorker
+import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.PushTimingResolver
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
@@ -112,7 +114,30 @@ actual fun platformModule(): Module = module {
     // available in composeApp). RetentionPushReceiver pulls these via GlobalContext at fire time.
     single { RetentionPrefs(get()) }
     single { PushTimingResolver(remoteConfig = get(), prefs = get(), analytics = get(), logger = get()) }
-    single { RetentionPushScheduler(context = AppContextHolder.context, timingResolver = get()) }
+    single {
+        RetentionPushScheduler(
+            context = AppContextHolder.context,
+            timingResolver = get(),
+            morningSummary = get(),
+            morningPrefs = get(),
+        )
+    }
+    // Makes the morning summary setting work: MorningSummaryRepository looks it up on use.
+    single<MorningSummaryAlarm> { get<RetentionPushScheduler>() }
+    // ChecklistReminderScheduler comes from :androidApp, so this resolves only in the running app.
+    single {
+        MorningSummary(
+            context = AppContextHolder.context,
+            repository = get(),
+            reminderScheduler = get(),
+            settings = get(),
+            alarm = get(),
+            prefs = get(),
+            languages = get(),
+            analytics = get(),
+            logger = get(),
+        )
+    }
 
     // Small icon of the background-analysis notifications (feature:analyze cannot reach this
     // module's drawables) — the same one every app notification uses.

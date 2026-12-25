@@ -159,6 +159,9 @@ class ToolCallDispatcherImpl(
             // never a silent skip.
             return DispatchOutcome.NotFound("chat_undo_item_gone")
         }
+        // An undone task must not ring later.
+        fill.items.firstOrNull { it.id == handle.fillItemId }
+            ?.let { reminderScheduler.cancelItemAlarms(handle.checklistId, fill.id, it) }
         // BY ID — never `!it.text.contains(handle.itemText)`. A text filter would also delete the
         // user's OWN same-named rows that existed before the chat touched the list: an undo that
         // destroys data it never created. The id guard above does NOT protect against that — it
@@ -425,7 +428,15 @@ class ToolCallDispatcherImpl(
 
         // An open item first: a done one with the same name never rings.
         val matches = fill.items.filter { it.text.contains(toolCall.itemText, ignoreCase = true) }
-        val matchingItem = matches.firstOrNull { !it.checked } ?: matches.firstOrNull()
+        // A named row that is gone is "not found": a task with a similar text must not get its date.
+        val rowId = toolCall.fillItemId
+        val matchingItem = (
+            if (rowId != null) {
+                fill.items.firstOrNull { it.id == rowId }
+            } else {
+                matches.firstOrNull { !it.checked } ?: matches.firstOrNull()
+            }
+            )
             ?: return DispatchOutcome.NotFound("chat_dispatch_item_not_found", listOf(toolCall.itemText, checklist.name))
 
         // An alarm for a moment that has passed rings at once, so refuse, as every reminder editor does.

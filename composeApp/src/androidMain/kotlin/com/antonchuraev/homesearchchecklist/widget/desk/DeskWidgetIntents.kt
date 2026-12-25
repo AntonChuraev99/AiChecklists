@@ -17,8 +17,11 @@ object DeskWidgetIntents {
     const val EXTRA_CHECKLIST_ID = "desk_widget_checklist_id"
     const val EXTRA_FILL_ID = "desk_widget_fill_id"
 
-    /** `Capture*` = the Analyze screen with that source already chosen, the same door the desk's capture tile uses. */
-    enum class Destination { Today, Calendar, CapturePhoto, CapturePdf, CaptureLink }
+    /**
+     * `Capture*` = the Analyze screen with that source already chosen, the same door the desk's capture tile uses.
+     * [MorningSummary] = the Today view, opened from the morning notification and not from a widget.
+     */
+    enum class Destination { Today, Calendar, CapturePhoto, CapturePdf, CaptureLink, MorningSummary }
 
     fun open(context: Context, destination: Destination): Intent = open(context).putExtra(EXTRA_DESTINATION, destination.name)
 

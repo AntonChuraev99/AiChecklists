@@ -233,8 +233,6 @@ class V2InboxRedesignScreenshotTest {
                         onOpenChat = {},
                         onOpenSettings = {},
                         onOpenUpdates = {},
-                        showCreateFab = true,
-                        onOpenCreate = {},
                         captureOpen = captureOpen,
                         onOpenChatVoice = {},
                     ) {

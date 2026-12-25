@@ -157,6 +157,46 @@
         <item quantity="other">%2$s में %1$d आइटम अब भी इंतज़ार में</item>
     </plurals>
 
+    <!-- Morning summary -->
+    <string name="morning_summary_next">%1$s %2$s पर</string>
+    <string name="morning_summary_next_then">%1$s %2$s पर, फिर %3$s</string>
+    <string name="morning_summary_inbox">इनबॉक्स</string>
+    <plurals name="morning_summary_today_count">
+        <item quantity="one">आज %1$d काम</item>
+        <item quantity="other">आज %1$d काम</item>
+    </plurals>
+    <plurals name="morning_summary_stayed">
+        <item quantity="one">कल का %1$d काम बाकी है</item>
+        <item quantity="other">कल के %1$d काम बाकी हैं</item>
+    </plurals>
+    <plurals name="morning_summary_move_question">
+        <item quantity="one">इसे आज पर ले जाएँ?</item>
+        <item quantity="other">इन्हें आज पर ले जाएँ?</item>
+    </plurals>
+    <plurals name="morning_summary_stayed_move">
+        <item quantity="one">कल का %1$d काम बाकी है। इसे आज पर ले जाएँ?</item>
+        <item quantity="other">कल के %1$d काम बाकी हैं। इन्हें आज पर ले जाएँ?</item>
+    </plurals>
+    <string name="morning_summary_move_one">आज पर ले जाएँ</string>
+    <string name="morning_summary_move_all">सभी %1$d ले जाएँ</string>
+    <string name="morning_summary_open_today">आज का दिन खोलें</string>
+    <string name="morning_summary_moved">आज पर ले जाया गया</string>
+    <plurals name="morning_summary_moved_count">
+        <item quantity="one">%1$d काम अब आज की सूची में है</item>
+        <item quantity="other">%1$d काम अब आज की सूची में हैं</item>
+    </plurals>
+    <plurals name="morning_summary_not_moved_count">
+        <item quantity="one">%1$d काम नहीं ले जाया जा सका। आज का दिन खोलकर फिर कोशिश करें।</item>
+        <item quantity="other">%1$d काम नहीं ले जाए जा सके। आज का दिन खोलकर फिर कोशिश करें।</item>
+    </plurals>
+    <string name="morning_summary_undo">पहले जैसा करें</string>
+    <string name="morning_summary_nothing_left">ले जाने को कुछ नहीं बचा</string>
+    <string name="morning_summary_nothing_left_body">ये काम पूरे हो चुके हैं या इनकी तारीख बदल गई है।</string>
+    <string name="morning_summary_failed">काम नहीं ले जाए जा सके</string>
+    <string name="morning_summary_undo_failed">पहले जैसा नहीं हो सका</string>
+    <string name="morning_summary_failed_body">कुछ नहीं बदला। फिर कोशिश करें।</string>
+    <string name="morning_summary_undo_gone_body">तब से ये काम बदल गए हैं। देखने के लिए आज का दिन खोलें।</string>
+
     <!-- ACTION_PROCESS_TEXT selection-toolbar menu labels (must stay short) -->
     <string name="process_text_create_ai">टेक्स्ट से चेकलिस्ट</string>
     <string name="process_text_add_to_existing">चेकलिस्ट में जोड़ें</string>

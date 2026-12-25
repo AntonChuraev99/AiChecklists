@@ -180,6 +180,58 @@
         <item quantity="other">В списке «%2$s» вас ждут %1$d элемента</item>
     </plurals>
 
+    <!-- Утренняя сводка: ближайшее дело со временем и то, что осталось с прошлых дней. -->
+    <string name="morning_summary_next">%1$s в %2$s</string>
+    <string name="morning_summary_next_then">%1$s в %2$s, потом %3$s</string>
+    <string name="morning_summary_inbox">Входящие</string>
+    <plurals name="morning_summary_today_count">
+        <item quantity="one">На сегодня %1$d дело</item>
+        <item quantity="few">На сегодня %1$d дела</item>
+        <item quantity="many">На сегодня %1$d дел</item>
+        <item quantity="other">На сегодня %1$d дела</item>
+    </plurals>
+    <plurals name="morning_summary_stayed">
+        <item quantity="one">%1$d дело осталось со вчера</item>
+        <item quantity="few">%1$d дела остались со вчера</item>
+        <item quantity="many">%1$d дел остались со вчера</item>
+        <item quantity="other">%1$d дела остались со вчера</item>
+    </plurals>
+    <plurals name="morning_summary_move_question">
+        <item quantity="one">Перенести на сегодня?</item>
+        <item quantity="few">Перенести на сегодня?</item>
+        <item quantity="many">Перенести на сегодня?</item>
+        <item quantity="other">Перенести на сегодня?</item>
+    </plurals>
+    <plurals name="morning_summary_stayed_move">
+        <item quantity="one">%1$d дело осталось со вчера. Перенести на сегодня?</item>
+        <item quantity="few">%1$d дела остались со вчера. Перенести на сегодня?</item>
+        <item quantity="many">%1$d дел остались со вчера. Перенести на сегодня?</item>
+        <item quantity="other">%1$d дела остались со вчера. Перенести на сегодня?</item>
+    </plurals>
+    <string name="morning_summary_move_one">На сегодня</string>
+    <string name="morning_summary_move_all">Перенести все %1$d</string>
+    <string name="morning_summary_open_today">Открыть день</string>
+    <string name="morning_summary_moved">Перенесено на сегодня</string>
+    <plurals name="morning_summary_moved_count">
+        <item quantity="one">%1$d дело теперь в списке на сегодня</item>
+        <item quantity="few">%1$d дела теперь в списке на сегодня</item>
+        <item quantity="many">%1$d дел теперь в списке на сегодня</item>
+        <item quantity="other">%1$d дела теперь в списке на сегодня</item>
+    </plurals>
+    <plurals name="morning_summary_not_moved_count">
+        <item quantity="one">Не удалось перенести %1$d дело. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="few">Не удалось перенести %1$d дела. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="many">Не удалось перенести %1$d дел. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="other">Не удалось перенести %1$d дела. Откройте день и попробуйте ещё раз.</item>
+    </plurals>
+    <string name="morning_summary_undo">Отменить</string>
+    <string name="morning_summary_nothing_left">Переносить нечего</string>
+    <string name="morning_summary_nothing_left_body">Эти дела уже выполнены или получили новую дату.</string>
+    <string name="morning_summary_failed">Не удалось перенести дела</string>
+    <string name="morning_summary_undo_failed">Не удалось отменить</string>
+    <string name="morning_summary_failed_body">Ничего не изменилось. Попробуйте ещё раз.</string>
+    <string name="morning_summary_undo_gone_body">Дела с тех пор изменились. Откройте день, чтобы их увидеть.</string>
+
     <!-- Пункты меню выделения текста ACTION_PROCESS_TEXT (должны быть короткими) -->
     <string name="process_text_create_ai">Чек-лист из текста</string>
     <string name="process_text_add_to_existing">Добавить в чек-лист</string>

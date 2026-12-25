@@ -570,8 +570,6 @@ class V2BarShoulderFillTest {
                             onOpenChat = {},
                             onOpenSettings = {},
                             onOpenUpdates = {},
-                            showCreateFab = true,
-                            onOpenCreate = {},
                             barVisible = true,
                             captureOpen = captureOpen,
                             overlayContent = null,

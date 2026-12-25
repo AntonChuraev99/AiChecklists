@@ -122,23 +122,23 @@ class InboxEmptyStartReportTest {
     @Test fun empty_411x914_fs20_hi() =
         shoot("empty_411x914_fs20_hi", w = 411, h = 914, fontScale = 2f, locale = HI)
 
-    // ── Rail / drawer: no Add task in the card ───────────────────────────────
+    // ── Rail / drawer: the side bar has no "+" any more, so the first row is there as on a phone ──
     @Test fun empty_600x960_rail_light() =
-        shoot("empty_600x960_rail_light", w = 600, h = 960, expectedAddTask = 0)
+        shoot("empty_600x960_rail_light", w = 600, h = 960)
     @Test fun empty_840x900_drawer_dark() =
-        shoot("empty_840x900_drawer_dark", w = 840, h = 900, dark = true, expectedAddTask = 0)
+        shoot("empty_840x900_drawer_dark", w = 840, h = 900, dark = true)
 
     // ── Dock open ────────────────────────────────────────────────────────────
     @Test fun empty_411x914_dockOpen() =
         shoot("empty_411x914_dockOpen", w = 411, h = 914, dockOpen = true, expectedAddTask = 0)
 
-    // ── Sparse (1–2 tasks): tiles under the trailing row ─────────────────────
+    // ── Sparse (1–2 tasks): tiles under the tasks ─────────────────────
     @Test fun sparse1_411x914_light() =
-        shoot("sparse1_411x914_light", w = 411, h = 914, tasks = listOf("Buy bread"))
+        shoot("sparse1_411x914_light", w = 411, h = 914, tasks = listOf("Buy bread"), expectedAddTask = 0)
     @Test fun sparse2_411x914_dark() =
-        shoot("sparse2_411x914_dark", w = 411, h = 914, dark = true, tasks = listOf("Buy bread", "Call the vet"))
+        shoot("sparse2_411x914_dark", w = 411, h = 914, dark = true, tasks = listOf("Buy bread", "Call the vet"), expectedAddTask = 0)
     @Test fun sparse1_320x568_fs13_ru() =
-        shoot("sparse1_320x568_fs13_ru", w = 320, h = 568, fontScale = 1.3f, locale = RU, tasks = listOf("Купить хлеб"))
+        shoot("sparse1_320x568_fs13_ru", w = 320, h = 568, fontScale = 1.3f, locale = RU, tasks = listOf("Купить хлеб"), expectedAddTask = 0)
 
     // ── Each rung of the tile ladder, isolated ───────────────────────────────
     @Test fun tiles_rungs_en() = shootRungs("tiles_rungs_en", Locale.ENGLISH, 1f)
@@ -163,7 +163,7 @@ class InboxEmptyStartReportTest {
         var addTaskLabel = ""
         var pillLabel = ""
         composeTestRule.setContent {
-            // An empty page adds through its first row, a page with tasks through the "Add task" row.
+            // An empty page adds through its first row, a page with tasks through the plate's pill.
             addTaskLabel = stringResource(
                 if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
             )
@@ -175,8 +175,6 @@ class InboxEmptyStartReportTest {
                     onOpenChat = {},
                     onOpenSettings = {},
                     onOpenUpdates = {},
-                    showCreateFab = true,
-                    onOpenCreate = {},
                     barVisible = true,
                     captureOpen = dockOpen,
                     overlayContent = null,

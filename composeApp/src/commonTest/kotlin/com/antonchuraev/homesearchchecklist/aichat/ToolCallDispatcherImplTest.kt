@@ -768,6 +768,48 @@ class ToolCallDispatcherImplTest {
         assertIs<DispatchOutcome.Success>(outcome)
     }
 
+    /** The caller knows the exact row: a task with a similar text earlier in the list is not it. */
+    @Test
+    fun setItemReminder_withFillItemId_setsThatRow_notTheFirstTextMatch() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко"), fillItem("fill_2", "Молоко")))
+        val scheduler = RecordingScheduler()
+
+        buildDispatcher(repo, scheduler = scheduler).dispatch(setReminder(FAR_AHEAD).copy(fillItemId = "fill_2"))
+
+        assertEquals(mapOf("item 1/11/fill_2" to FAR_AHEAD), scheduler.armed)
+        assertEquals(null, repo.fill(11L).items.first { it.id == "fill_1" }.reminderAt)
+    }
+
+    /** The named row is gone: no other task with a similar text may get its date. */
+    @Test
+    fun setItemReminder_withFillItemIdOfAGoneRow_isNotFoundAndTouchesNoOtherTask() = runTest {
+        val repo = shoppingRepo(fillItems = listOf(fillItem("fill_1", "Молоко и хлеб")))
+        val before = repo.fill(11L)
+        val scheduler = RecordingScheduler()
+
+        val outcome = buildDispatcher(repo, scheduler = scheduler)
+            .dispatch(setReminder(FAR_AHEAD).copy(fillItemId = "gone"))
+
+        assertEquals("chat_dispatch_item_not_found", assertIs<DispatchOutcome.NotFound>(outcome).messageKey)
+        assertEquals(before, repo.fill(11L))
+        assertEquals(emptyMap(), scheduler.armed)
+    }
+
+    /** An undone task must not ring: its alarm goes with the row. */
+    @Test
+    fun undo_addedItem_cancelsTheAlarmOfTheRemovedTask() = runTest {
+        val repo = shoppingRepo()
+        val scheduler = RecordingScheduler()
+        val dispatcher = buildDispatcher(repo, scheduler = scheduler)
+        val handle = dispatcher.dispatch(ToolCall.AddItem(checklistHint = "Покупки", itemText = "Молоко")).addedHandle()
+        dispatcher.dispatch(setReminder(FAR_AHEAD))
+        assertEquals(mapOf("item 1/11/${handle.fillItemId}" to FAR_AHEAD), scheduler.armed, "precondition: it rings")
+
+        dispatcher.undo(handle)
+
+        assertEquals(emptyMap(), scheduler.armed)
+    }
+
     private fun moveDay(from: Long, to: Long) =
         ToolCall.MoveAllReminders(fromDayStartMs = from, fromDayEndMs = from + DAY - 1, toDayStartMs = to)
 

@@ -17,6 +17,8 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRep
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.NavExperimentPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderDeliveryPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.TelegramLinkCacheRepository
@@ -29,6 +31,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.impl.FirstChecklistRe
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.HintsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.InboxDisplayPrefsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.LanguageRepositoryImpl
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.MorningSummaryRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.NavExperimentPrefsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.ReminderDeliveryPrefsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.TelegramLinkCacheRepositoryImpl
@@ -59,6 +62,10 @@ val datastoreModule = module {
     }
     single<TelegramPromoPrefsRepository> {
         TelegramPromoPrefsRepositoryImpl(dataStore = get(), logger = get())
+    }
+    // MorningSummaryAlarm is bound on Android only (platformModule); without it the setting is not offered.
+    single<MorningSummaryRepository> {
+        MorningSummaryRepositoryImpl(dataStore = get(), logger = get(), alarm = { getOrNull<MorningSummaryAlarm>() })
     }
     // Home Deck per-device flags (FEATURE_SPEC §5.2).
     single<HomeViewPrefsRepository> { HomeViewPrefsRepositoryImpl(dataStore = get(), logger = get()) }

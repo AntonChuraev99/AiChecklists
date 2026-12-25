@@ -29,6 +29,8 @@ import com.antonchuraev.homesearchchecklist.core.voice.impl.di.voiceModule
 import com.antonchuraev.homesearchchecklist.core.auth.impl.googleAuthModule
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallLanguage
+import com.antonchuraev.homesearchchecklist.feature.voicecall.di.VoiceCallSpeedStore
+import com.antonchuraev.homesearchchecklist.navigation.VoiceSpeedSetting
 import com.antonchuraev.homesearchchecklist.feature.voicecall.di.voiceCallFeatureModule
 import com.antonchuraev.homesearchchecklist.aichat.currentSystemLanguage
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
@@ -135,6 +137,9 @@ val appModule = module {
     viewModelOf(::AppViewModel)
     // The voice call listens and answers in the app language (the same source as the chat's locale).
     single<VoiceCallLanguage> { VoiceCallLanguage { currentSystemLanguage() } }
+    // The call's speech speed: the call reads it, the Overview row changes it.
+    single { VoiceSpeedSetting(get()) }
+    single { get<VoiceSpeedSetting>().let { VoiceCallSpeedStore(it.slower, it::setSlower) } }
     // CsatViewModel as singleton — accessed from App.kt and DebugScreen
     single {
         val hints = get<HomeHintJournal>()

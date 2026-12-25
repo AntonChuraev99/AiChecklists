@@ -15,6 +15,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
@@ -28,18 +29,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
 import org.koin.core.context.GlobalContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlin.time.Clock
 
 /**
  * Fires the LOCAL retention auto-pushes scheduled by [RetentionPushScheduler].
  *
- * Two entry actions:
+ * Entry actions of the nudges:
  *  - [ACTION_RETENTION_DAILY] — evaluates streak-save (highest value) then overdue, shows AT MOST one
  *    (subject to the daily frequency cap), and reschedules the daily alarm.
  *  - [ACTION_RETENTION_DIGEST] — posts the weekly cross-checklist summary and reschedules +7 days.
+ *
+ * Also the morning summary the user turned on ([MorningSummary]) and its buttons. While it is on, it replaces
+ * the digest, and the other pushes of the day wait until it had its turn.
  *
  * All notification/analytics plumbing is shared with the FCM path: the tap deep-link reuses
  * [ReminderReceiver.ACTION_OPEN_CHECKLIST] and [PushAnalytics.writeExtras] marks the intent as a push,
@@ -61,28 +66,58 @@ class RetentionPushReceiver : BroadcastReceiver() {
             ACTION_RETENTION_DAILY -> handleDaily(context)
             ACTION_RETENTION_DIGEST -> handleDigest(context)
             ACTION_RETENTION_COMEBACK -> handleComeback(context, intent)
+            ACTION_MORNING_SUMMARY -> withMorningSummary { onAlarm() }
+            ACTION_MORNING_MOVE_ALL -> withMorningSummary { onMoveAll(batchOf(intent)) }
+            ACTION_MORNING_UNDO -> withMorningSummary { onUndo(batchOf(intent)) }
         }
     }
 
+    private fun batchOf(intent: Intent) = intent.getLongExtra(EXTRA_MORNING_BATCH, 0L)
+
+    private fun withMorningSummary(work: suspend MorningSummary.() -> Unit) {
+        val pendingResult = goAsync()
+        launchInTurn {
+            runCatching { GlobalContext.get().get<MorningSummary>().work() }.onFailure { e ->
+                if (e is CancellationException) throw e
+                logSafe("morning summary crashed: ${e.message}", e)
+            }
+            pendingResult.finish()
+        }
+    }
+
+    /** One at a time: two alarms at the same minute must not both find the day's place free. */
+    private fun launchInTurn(work: suspend () -> Unit) {
+        CoroutineScope(Dispatchers.IO).launch { inTurn.withLock { work() } }
+    }
+
+    /** Whether the day's one place is free for a nudge: not taken, and not kept for the morning summary. */
+    private suspend fun Deps.canNudge(dateKey: String): Boolean =
+        prefs.canShowOn(dateKey) && !MorningSummaryTiming.isAhead(
+            minutes = morningSummary.timeMinutes.first(),
+            now = Clock.System.now(),
+            zone = TimeZone.currentSystemDefault(),
+            handledToday = prefs.isMorningHandledOn(dateKey),
+        )
+
     private fun handleDaily(context: Context) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        launchInTurn {
             try {
-                val deps = resolveDeps() ?: return@launch
+                val deps = resolveDeps() ?: return@launchInTurn
                 // Always keep the daily chain alive first, even if we skip showing anything today.
                 runCatching { deps.scheduler.rescheduleDaily() }
                     .onFailure { deps.logger.warning(TAG, "rescheduleDaily failed: ${it.message}") }
 
                 val dateKey = todayKey()
-                if (!deps.prefs.canShowOn(dateKey)) {
+                if (!deps.canNudge(dateKey)) {
                     deps.logger.debug(TAG, "daily: frequency cap hit for $dateKey — skipping")
-                    return@launch
+                    return@launchInTurn
                 }
 
                 val spec = findStreakSave(deps) ?: findOverdue(deps)
                 if (spec == null) {
                     deps.logger.debug(TAG, "daily: no streak/overdue candidate — nothing to show")
-                    return@launch
+                    return@launchInTurn
                 }
                 showRetentionPush(context, deps, spec)
                 deps.prefs.markShown(dateKey)
@@ -98,22 +133,27 @@ class RetentionPushReceiver : BroadcastReceiver() {
 
     private fun handleDigest(context: Context) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        launchInTurn {
             try {
-                val deps = resolveDeps() ?: return@launch
+                val deps = resolveDeps() ?: return@launchInTurn
                 runCatching { deps.scheduler.rescheduleDigest() }
                     .onFailure { deps.logger.warning(TAG, "rescheduleDigest failed: ${it.message}") }
 
+                if (deps.morningSummary.timeMinutes.first() != null) {
+                    deps.logger.debug(TAG, "digest: replaced by the morning summary")
+                    return@launchInTurn
+                }
+
                 val dateKey = todayKey()
-                if (!deps.prefs.canShowOn(dateKey)) {
+                if (!deps.canNudge(dateKey)) {
                     deps.logger.debug(TAG, "digest: frequency cap hit for $dateKey — skipping")
-                    return@launch
+                    return@launchInTurn
                 }
 
                 val spec = buildDigest(context, deps)
                 if (spec == null) {
                     deps.logger.debug(TAG, "digest: no active checklists — nothing to summarize")
-                    return@launch
+                    return@launchInTurn
                 }
                 showRetentionPush(context, deps, spec)
                 deps.prefs.markShown(dateKey)
@@ -146,7 +186,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
      */
     private fun handleComeback(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        launchInTurn {
             try {
                 val deps = resolveDeps()
                 if (deps == null) {
@@ -155,7 +195,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
                     // record it there; scheduled - COMEBACK_FIRED - <this> = alarm-miss is computable.
                     runCatching { FirebaseCrashlytics.getInstance().log("comeback dropped: deps_not_ready") }
                     android.util.Log.w(TAG, "comeback: dropped — deps not ready")
-                    return@launch
+                    return@launchInTurn
                 }
                 val force = AppBuildConfig.isDebug && intent.getBooleanExtra(EXTRA_COMEBACK_FORCE, false)
 
@@ -163,7 +203,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
                 // this very broadcast). It is not a fire — no event, no nudge.
                 if (!force && !deps.prefs.isComebackPending()) {
                     deps.logger.debug(TAG, "comeback: alarm for an already consumed one-shot — ignored")
-                    return@launch
+                    return@launchInTurn
                 }
 
                 // Fire-side signal — emitted before any gate so the funnel is complete. Out-of-session
@@ -186,12 +226,12 @@ class RetentionPushReceiver : BroadcastReceiver() {
                     when (decision) {
                         is ComebackGate.Decision.Reschedule -> {
                             reschedule(deps, intent, decision.atMs, now)
-                            return@launch
+                            return@launchInTurn
                         }
                         is ComebackGate.Decision.Skip -> {
                             deps.prefs.markComebackFired()
                             emitSkipped(deps, decision.reason)
-                            return@launch
+                            return@launchInTurn
                         }
                         ComebackGate.Decision.Show -> {
                             // Final decision reached — consume the one-shot before showing.
@@ -201,13 +241,13 @@ class RetentionPushReceiver : BroadcastReceiver() {
                 }
 
                 val dateKey = todayKey()
-                if (!force && !deps.prefs.canShowOn(dateKey)) {
+                if (!force && !deps.canNudge(dateKey)) {
                     emitSkipped(deps, ComebackGate.REASON_FREQUENCY_CAP)
-                    return@launch
+                    return@launchInTurn
                 }
 
                 // findComeback emits its own skip reason (no_checklist / no_unchecked) and returns null.
-                val spec = findComeback(deps, intent, force) ?: return@launch
+                val spec = findComeback(deps, intent, force) ?: return@launchInTurn
                 showRetentionPush(context, deps, spec)
                 if (!force) deps.prefs.markShown(dateKey)
             } catch (e: CancellationException) {
@@ -533,6 +573,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
         val prefs: RetentionPrefs,
         val timingResolver: PushTimingResolver,
         val scheduler: RetentionPushScheduler,
+        val morningSummary: MorningSummaryRepository,
         val analytics: AnalyticsTracker,
         val logger: AppLogger,
     )
@@ -546,6 +587,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
                 prefs = koin.get(),
                 timingResolver = koin.get(),
                 scheduler = koin.get(),
+                morningSummary = koin.get(),
                 analytics = koin.get(),
                 logger = koin.get(),
             )
@@ -561,7 +603,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
             ?: android.util.Log.e(TAG, message, e)
     }
 
-    private fun todayKey(): String = DATE_KEY_FORMAT.format(Date(System.currentTimeMillis()))
+    private fun todayKey(): String = localDayKey(Clock.System.now())
 
     private data class RetentionPushSpec(
         val pushType: String,
@@ -579,6 +621,11 @@ class RetentionPushReceiver : BroadcastReceiver() {
         const val ACTION_RETENTION_DAILY = "com.antonchuraev.aichecklists.ACTION_RETENTION_DAILY"
         const val ACTION_RETENTION_DIGEST = "com.antonchuraev.aichecklists.ACTION_RETENTION_DIGEST"
         const val ACTION_RETENTION_COMEBACK = "com.antonchuraev.aichecklists.ACTION_RETENTION_COMEBACK"
+
+        const val ACTION_MORNING_SUMMARY = "com.antonchuraev.aichecklists.ACTION_MORNING_SUMMARY"
+        const val ACTION_MORNING_MOVE_ALL = "com.antonchuraev.aichecklists.ACTION_MORNING_MOVE_ALL"
+        const val ACTION_MORNING_UNDO = "com.antonchuraev.aichecklists.ACTION_MORNING_UNDO"
+        const val EXTRA_MORNING_BATCH = "gisti.morning.batch"
 
         // Come-back alarm extras (namespaced; the id/name are captured at arm time, name re-resolved
         // live at fire time). EXTRA_COMEBACK_FORCE is honored ONLY on debuggable builds — the debug
@@ -612,6 +659,6 @@ class RetentionPushReceiver : BroadcastReceiver() {
         /** Don't nudge trivial one/zero-item lists as "overdue". */
         private const val MIN_OVERDUE_ITEMS = 2
 
-        private val DATE_KEY_FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        private val inTurn = Mutex()
     }
 }

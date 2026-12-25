@@ -148,8 +148,6 @@ class V2ShellBottomBarScreenshotTest {
                         onOpenChat = {},
                         onOpenSettings = {},
                         onOpenUpdates = {},
-                        showCreateFab = true,
-                        onOpenCreate = {},
                         barVisible = barVisible,
                         captureOpen = captureOpen,
                         overlayContent = null,
