@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useSession, valueOf } from '../data/hooks';
+import { announceRedirectSignIn } from '../features/signin/redirectSignIn';
 import { UpgradeDialog } from '../features/upgrade/UpgradeDialog';
 import { CreateDialog } from '../overlays/CreateDialog';
 import { useT } from '../providers/LocaleProvider';
@@ -58,6 +59,19 @@ function TelegramLinkClaimer({ fromUrl }: { fromUrl: string | undefined }) {
   return null;
 }
 
+/** A toast with how a redirect sign-in (mobile web) ended; nothing when there was none. */
+function RedirectSignInNotice() {
+  const t = useT();
+  const store = useStore();
+  const toast = useToast();
+
+  useEffect(() => {
+    announceRedirectSignIn(store, t, toast.show);
+  }, [store, t, toast]);
+
+  return null;
+}
+
 /** One `screen_view` per screen change; a task panel, a dialog or a query change is not one. */
 function ScreenViewTracker() {
   const store = useStore();
@@ -84,6 +98,7 @@ export function RootLayout() {
       <UpgradeDialog source={upgrade ?? null} />
       <TelegramLinkClaimer fromUrl={tg_link} />
       <ScreenViewTracker />
+      <RedirectSignInNotice />
     </>
   );
 }

@@ -84,6 +84,8 @@ export interface MockStoreOptions {
   latencyMs?: number;
   /** Makes `signInWithGoogle` fail with this reason (sign-in error states). */
   signInFailure?: SignInFailure['reason'];
+  /** What the sign-in that left the page ended with (`takeRedirectSignInResult`); none by default. */
+  redirectSignIn?: SignInFailure['reason'] | 'ok';
   /** Makes every chat turn answer with an AI-side error (a bubble with Retry). */
   chatFailure?: 'ai_unavailable' | 'timeout' | 'message_too_long';
   /** Opens the chat on a session state (batch plan, which-list, edit, executing, in flight). */
@@ -186,6 +188,7 @@ export class MockGistiStore implements GistiStore {
   private planWaiting = false;
   private turn: Promise<void> | null = null;
   private readonly signInFailure: SignInFailure['reason'] | undefined;
+  private redirectSignIn: SignInFailure['reason'] | 'ok' | undefined;
   private readonly chatFailure: MockStoreOptions['chatFailure'];
   /** Count of `refreshPlan` calls — tests assert the dialog's visibility refresh. */
   refreshPlanCalls = 0;
@@ -200,6 +203,7 @@ export class MockGistiStore implements GistiStore {
     this.scenario = options.scenario ?? 'default';
     this.latencyMs = options.latencyMs ?? 0;
     this.signInFailure = options.signInFailure;
+    this.redirectSignIn = options.redirectSignIn;
     this.chatFailure = options.chatFailure;
     this.state = applyScenario(seedState(this.now()), this.scenario, this.now());
     if (options.chatState) {
@@ -425,8 +429,22 @@ export class MockGistiStore implements GistiStore {
     return this.stream((s) => ({ online: s.online, pendingWrites: s.pendingWrites }), onValue, onError);
   }
 
+  takeRedirectSignInResult(): Promise<Result<undefined, SignInFailure> | null> {
+    const reason = this.redirectSignIn;
+    this.redirectSignIn = undefined;
+    if (!reason) return this.settle(null);
+    if (reason !== 'ok') return this.settle({ ok: false as const, reason });
+    this.commitGoogleSession();
+    return this.settle(ok);
+  }
+
   signInWithGoogle(): Promise<Result<undefined, SignInFailure>> {
     if (this.signInFailure) return this.settle({ ok: false as const, reason: this.signInFailure });
+    this.commitGoogleSession();
+    return this.settle(ok);
+  }
+
+  private commitGoogleSession(): void {
     this.commit({
       ...this.state,
       session: {
@@ -436,7 +454,6 @@ export class MockGistiStore implements GistiStore {
         googleDisplayName: 'Alex Morgan',
       },
     });
-    return this.settle(ok);
   }
 
   signOut(): Promise<Result> {

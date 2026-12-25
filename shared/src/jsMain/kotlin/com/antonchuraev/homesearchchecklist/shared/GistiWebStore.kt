@@ -3,6 +3,7 @@
 package com.antonchuraev.homesearchchecklist.shared
 
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
+import com.antonchuraev.homesearchchecklist.core.auth.api.SignInRedirectStartedException
 import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
@@ -99,6 +100,7 @@ import com.antonchuraev.homesearchchecklist.shared.ports.RemoteConfigPort
 import com.antonchuraev.homesearchchecklist.shared.ports.StringsPort
 import com.antonchuraev.homesearchchecklist.shared.ports.TemplatesPort
 import com.antonchuraev.homesearchchecklist.shared.ports.WebPorts
+import com.antonchuraev.homesearchchecklist.shared.web.WebRedirectSignIn
 import kotlin.js.Promise
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -216,6 +218,7 @@ class GistiWebStore(
     private val inboxDisplay: InboxDisplayPrefsRepository = koin.get()
     private val datastore: AppDatastore = koin.get()
     private val telegram = TelegramAccountApiServiceImpl(logger)
+    private val redirectSignIn = WebRedirectSignIn(session, datastore) { authRepository.isAuthenticated }
 
     // The sync pipeline starts itself on the auth state (SyncRepositoryImpl.init) — it only has to exist.
     private val sync: SyncRepository = koin.get()
@@ -275,10 +278,15 @@ class GistiWebStore(
     fun start(): Promise<String> = command {
         if (started) return@command okJson()
         started = true
-        val result = boot()
+        val result = try {
+            boot()
+        } catch (e: Throwable) {
+            redirectSignIn.abandonRestore()
+            throw e
+        }
         logger.info(TAG, "boot: userId=${result.userData.userId.take(8)} new=${result.isNewUser}")
         session.start()
-        scope.launch { runLogged("restoreSession") { session.restoreSession() } }
+        scope.launch { runLogged("restoreSession") { redirectSignIn.restore() } }
         scope.launch { runLogged("pushPendingChangesOnLocalEdits") { session.pushPendingChangesOnLocalEdits() } }
         scope.launch {
             runLogged("remote config") { remoteConfigProvider.fetchAndActivate() }
@@ -338,23 +346,31 @@ class GistiWebStore(
             }
         }, onNext, onError)
 
-    fun signInWithGoogle(): Promise<String> = command {
-        when (val outcome = session.signInWithGoogle(trackFunnel = true)) {
-            is SignInOutcome.Success -> okJson()
-            is SignInOutcome.Failure -> {
-                val cause = outcome.cause?.message.orEmpty()
-                failJson(
-                    when {
-                        "redirect-in-progress" in cause -> "cancelled" // the page is leaving for Google
-                        "blocked" in cause -> "popup_blocked"
-                        outcome.reason == SignInFailureReason.CANCELLED -> "cancelled"
-                        outcome.reason == SignInFailureReason.NETWORK -> "network"
-                        outcome.reason == SignInFailureReason.UNAVAILABLE && authRepository.isAuthenticated -> "link_failed"
-                        else -> "unavailable"
-                    },
-                )
-            }
-        }
+    fun signInWithGoogle(): Promise<String> = command { signInResultJson(redirectSignIn.signIn()) }
+
+    /**
+     * How a sign-in that left the page (mobile web redirect) ended, for the page load it returned to.
+     * Resolves once the session restore is done, with the JSON of [signInWithGoogle] — handed out
+     * ONCE — or with `null` when there is nothing to tell: no redirect behind this load, the account
+     * was already linked, or the result was taken before. A silent repair of an unlinked session
+     * reports nothing.
+     */
+    fun takeRedirectSignInResult(): Promise<String> = command {
+        redirectSignIn.takeRedirectResult()?.let(::signInResultJson) ?: JsonNull
+    }
+
+    private fun signInResultJson(outcome: SignInOutcome): JsonObject = when (outcome) {
+        is SignInOutcome.Success -> okJson()
+        is SignInOutcome.Failure -> failJson(
+            when {
+                outcome.cause is SignInRedirectStartedException -> "cancelled" // the page is leaving for Google
+                "blocked" in outcome.cause?.message.orEmpty() -> "popup_blocked"
+                outcome.reason == SignInFailureReason.CANCELLED -> "cancelled"
+                outcome.reason == SignInFailureReason.NETWORK -> "network"
+                outcome.reason == SignInFailureReason.UNAVAILABLE && authRepository.isAuthenticated -> "link_failed"
+                else -> "unavailable"
+            },
+        )
     }
 
     fun signOut(): Promise<String> = command {
@@ -1140,7 +1156,7 @@ class GistiWebStore(
      */
     private fun mutation(block: suspend () -> JsonObject): Promise<String> = command { writeLock.withLock { block() } }
 
-    private fun command(block: suspend () -> JsonObject): Promise<String> = scope.promise {
+    private fun command(block: suspend () -> JsonElement): Promise<String> = scope.promise {
         try {
             block().toString()
         } catch (e: CancellationException) {

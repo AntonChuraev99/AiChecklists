@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.domain.session
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.auth.api.SignInException
+import com.antonchuraev.homesearchchecklist.core.auth.api.SignInRedirectStartedException
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
@@ -154,75 +155,111 @@ class SessionCoordinatorImpl(
     override suspend fun signInWithGoogle(trackFunnel: Boolean): SignInOutcome {
         // login_started pairs with exactly one terminal login_success / login_failed.
         if (trackFunnel) analyticsTracker.event(AnalyticsEvents.Auth.LOGIN_STARTED)
-        var terminalEmitted = false
-        fun failed(code: String, message: String?) {
-            if (trackFunnel) {
-                analyticsTracker.event(
-                    AnalyticsEvents.Auth.LOGIN_FAILED,
-                    buildMap {
-                        put(AnalyticsParams.ERROR_CODE, code)
-                        message?.let { put(AnalyticsParams.ERROR_MESSAGE, it) }
-                    },
-                )
-            }
-            terminalEmitted = true
-        }
+        val funnel = LoginFunnel(trackFunnel)
         try {
             val signIn = googleAuthRepository.signInWithGoogle()
             val signInError = signIn.exceptionOrNull()
             if (signInError != null) {
-                logger.error(TAG, "signInWithGoogle failed: ${signInError.message}", signInError)
-                // error_code = the STABLE SignInError.code the Android provider forwards (R8-safe);
-                // simpleName only for untyped throwables.
-                failed(
-                    code = (signInError as? SignInException)?.error?.code ?: signInError::class.simpleName ?: "unknown",
-                    message = signInError.message,
-                )
+                if (signInError is SignInRedirectStartedException) {
+                    // The page is leaving for Google: completeGoogleLinkAfterRestore closes the pair.
+                    funnel.handOff()
+                    logger.info(TAG, "signInWithGoogle: redirect started, the next page load finishes it")
+                } else {
+                    logger.error(TAG, "signInWithGoogle failed: ${signInError.message}", signInError)
+                    // error_code = the STABLE SignInError.code the Android provider forwards (R8-safe);
+                    // simpleName only for untyped throwables.
+                    funnel.failed(
+                        code = (signInError as? SignInException)?.error?.code
+                            ?: signInError::class.simpleName ?: "unknown",
+                        message = signInError.message,
+                    )
+                }
                 return SignInOutcome.Failure(classifySignInError(signInError), signInError)
             }
-
-            val idToken = googleAuthRepository.getIdToken()
-            if (idToken == null) {
-                // Google credential obtained but no Firebase token — distinct from a cancelled
-                // sign-in, and surfaced rather than returned silently.
-                logger.error(TAG, "signIn: getIdToken() returned null — account link skipped")
-                if (trackFunnel) {
-                    analyticsTracker.event(
-                        AnalyticsEvents.Auth.LOGIN_FAILED,
-                        mapOf(AnalyticsParams.ERROR_CODE to "null_id_token"),
-                    )
-                }
-                terminalEmitted = true
-                return SignInOutcome.Failure(SignInFailureReason.UNAVAILABLE, null)
-            }
-
-            // linkGoogleAccount RETURNS Result.failure (e.g. "User not registered") far more often
-            // than it throws; runCatching folds the throwing path into the same Result so both are
-            // handled — a dropped failure once showed "Signed in" on an account linked to nothing.
-            val link = runCatching { userDataRepository.linkGoogleAccount(idToken, platformName()) }
-                .getOrElse { e ->
-                    if (e is CancellationException) throw e
-                    Result.failure(e)
-                }
-            val linkError = link.exceptionOrNull()
-            if (linkError != null) {
-                logger.error(TAG, "handleSignInClick: linkGoogleAccount failed: ${linkError.message}", linkError)
-                failed(code = "link_failed", message = linkError.message)
-                return SignInOutcome.Failure(SignInFailureReason.UNAVAILABLE, linkError)
-            }
-            if (trackFunnel) analyticsTracker.event(AnalyticsEvents.Auth.LOGIN_SUCCESS)
-            terminalEmitted = true
-            return SignInOutcome.Success(link.getOrThrow())
+            return linkAuthenticatedAccount(funnel)
         } finally {
-            if (trackFunnel && !terminalEmitted) {
-                // Cancelled before any terminal (screen disposed mid sign-in): still close the pair.
-                withContext(NonCancellable) {
-                    analyticsTracker.event(
-                        AnalyticsEvents.Auth.LOGIN_FAILED,
-                        mapOf(AnalyticsParams.ERROR_CODE to "USER_CANCELED"),
-                    )
-                }
+            funnel.closeAsCancelledIfOpen()
+        }
+    }
+
+    override suspend fun completeGoogleLinkAfterRestore(trackFunnel: Boolean): SignInOutcome? {
+        val funnel = LoginFunnel(trackFunnel)
+        try {
+            if (googleAuthRepository.authState.value !is GoogleAuthState.Authenticated) {
+                if (trackFunnel) logger.warning(TAG, "redirect sign-in returned without a Firebase user")
+                funnel.failed(code = "redirect_no_user")
+                return null
             }
+            // getUserData(), not the flow's value: right after boot the flow may still hold its default,
+            // which reads as "not linked".
+            if (userDataRepository.getUserData().isGoogleLinked) {
+                funnel.handOff()
+                return null
+            }
+            return linkAuthenticatedAccount(funnel)
+        } finally {
+            funnel.closeAsCancelledIfOpen()
+        }
+    }
+
+    /** Firebase has the user; link that account on the server and close the funnel. */
+    private suspend fun linkAuthenticatedAccount(funnel: LoginFunnel): SignInOutcome {
+        val idToken = googleAuthRepository.getIdToken()
+        if (idToken == null) {
+            // Google credential obtained but no Firebase token — distinct from a cancelled
+            // sign-in, and surfaced rather than returned silently.
+            logger.error(TAG, "signIn: getIdToken() returned null — account link skipped")
+            funnel.failed(code = "null_id_token")
+            return SignInOutcome.Failure(SignInFailureReason.UNAVAILABLE, null)
+        }
+
+        // linkGoogleAccount RETURNS Result.failure (e.g. "User not registered") far more often
+        // than it throws; runCatching folds the throwing path into the same Result so both are
+        // handled — a dropped failure once showed "Signed in" on an account linked to nothing.
+        val link = runCatching { userDataRepository.linkGoogleAccount(idToken, platformName()) }
+            .getOrElse { e ->
+                if (e is CancellationException) throw e
+                Result.failure(e)
+            }
+        val linkError = link.exceptionOrNull()
+        if (linkError != null) {
+            logger.error(TAG, "linkGoogleAccount failed: ${linkError.message}", linkError)
+            funnel.failed(code = "link_failed", message = linkError.message)
+            return SignInOutcome.Failure(SignInFailureReason.UNAVAILABLE, linkError)
+        }
+        funnel.succeeded()
+        return SignInOutcome.Success(link.getOrThrow())
+    }
+
+    /** The terminal of one `login_started`: at most one is emitted; a disabled funnel emits none. */
+    private inner class LoginFunnel(private val enabled: Boolean) {
+        private var closed = false
+
+        fun succeeded() {
+            closed = true
+            if (enabled) analyticsTracker.event(AnalyticsEvents.Auth.LOGIN_SUCCESS)
+        }
+
+        fun failed(code: String, message: String? = null) {
+            closed = true
+            if (!enabled) return
+            analyticsTracker.event(
+                AnalyticsEvents.Auth.LOGIN_FAILED,
+                buildMap {
+                    put(AnalyticsParams.ERROR_CODE, code)
+                    message?.let { put(AnalyticsParams.ERROR_MESSAGE, it) }
+                },
+            )
+        }
+
+        /** No terminal here: another page load emits it, or it was already emitted. */
+        fun handOff() {
+            closed = true
+        }
+
+        /** Cancelled before any terminal (screen disposed mid sign-in): still close the pair. */
+        suspend fun closeAsCancelledIfOpen() {
+            if (!closed) withContext(NonCancellable) { failed(code = "USER_CANCELED") }
         }
     }
 

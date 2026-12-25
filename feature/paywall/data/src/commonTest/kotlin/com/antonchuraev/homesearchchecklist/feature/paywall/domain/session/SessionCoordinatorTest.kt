@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleUser
 import com.antonchuraev.homesearchchecklist.core.auth.api.SignInError
 import com.antonchuraev.homesearchchecklist.core.auth.api.SignInException
+import com.antonchuraev.homesearchchecklist.core.auth.api.SignInRedirectStartedException
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
@@ -26,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -283,6 +285,92 @@ class SessionCoordinatorTest {
         val c = coordinator(backgroundScope, flow { throw IllegalStateException("DB failure") })
 
         assertFailsWith<IllegalStateException> { c.pushPendingChangesOnLocalEdits() }
+    }
+
+    // ── Sign-in that left the page (mobile web redirect) ────────────────────────────────────────
+
+    private fun restoredFirebaseUser() {
+        auth.state.value = GoogleAuthState.Authenticated(GoogleUser("uid-1", "u@gmail.com", "U"))
+    }
+
+    @Test
+    fun redirectStart_isNotALoginFailure_theFunnelStaysOpen() = runTest {
+        auth.signInResult = Result.failure(SignInRedirectStartedException())
+
+        val outcome = coordinator(backgroundScope).signInWithGoogle(trackFunnel = true)
+
+        assertIs<SignInOutcome.Failure>(outcome)
+        assertEquals(listOf(AnalyticsEvents.Auth.LOGIN_STARTED), eventNames())
+        assertTrue(logger.errors.isEmpty(), "got ${logger.errors}")
+        assertTrue(userData.linkCalls.isEmpty())
+    }
+
+    @Test
+    fun afterRestore_unlinkedFirebaseUser_isLinkedOnce_andTheSessionBecomesGoogle() = runTest(UnconfinedTestDispatcher()) {
+        restoredFirebaseUser()
+        userData.linkPersists = true
+        val c = coordinator(backgroundScope)
+        backgroundScope.launch { c.session.collect {} }
+
+        c.restoreSession()
+        c.completeGoogleLinkAfterRestore(trackFunnel = true)
+
+        assertEquals(listOf("id-token" to "web"), userData.linkCalls)
+        assertEquals(SessionKind.GOOGLE, c.session.value.kind)
+        assertEquals(listOf(AnalyticsEvents.Auth.LOGIN_SUCCESS), eventNames())
+    }
+
+    @Test
+    fun afterRestore_alreadyLinked_doesNotLinkAgain() = runTest {
+        restoredFirebaseUser()
+        userData.flow.value = userData.flow.value.copy(isGoogleLinked = true)
+
+        val outcome = coordinator(backgroundScope).completeGoogleLinkAfterRestore(trackFunnel = true)
+
+        assertNull(outcome)
+        assertTrue(userData.linkCalls.isEmpty())
+        assertTrue(tracker.events.isEmpty())
+    }
+
+    @Test
+    fun afterRestore_noFirebaseUser_doesNotLink_andOnlyAnOpenFunnelGetsATerminal() = runTest {
+        val c = coordinator(backgroundScope)
+
+        assertNull(c.completeGoogleLinkAfterRestore(trackFunnel = false))
+        assertTrue(tracker.events.isEmpty())
+
+        assertNull(c.completeGoogleLinkAfterRestore(trackFunnel = true))
+        assertTrue(userData.linkCalls.isEmpty())
+        assertEquals(listOf(AnalyticsEvents.Auth.LOGIN_FAILED), eventNames())
+        assertEquals("redirect_no_user", tracker.events.single().second[AnalyticsParams.ERROR_CODE])
+    }
+
+    @Test
+    fun afterRestore_linkFails_isLogged_andTheSessionStaysAnonymous() = runTest(UnconfinedTestDispatcher()) {
+        restoredFirebaseUser()
+        val cause = IllegalStateException("User not registered")
+        userData.linkResult = Result.failure(cause)
+        userData.linkPersists = true
+        val c = coordinator(backgroundScope)
+        backgroundScope.launch { c.session.collect {} }
+
+        val outcome = c.completeGoogleLinkAfterRestore(trackFunnel = true)
+
+        assertTrue(assertIs<SignInOutcome.Failure>(outcome).cause === cause)
+        assertTrue(logger.errors.any { it.second === cause })
+        assertEquals(SessionKind.ANONYMOUS, c.session.value.kind)
+        assertEquals("link_failed", tracker.events.single().second[AnalyticsParams.ERROR_CODE])
+    }
+
+    @Test
+    fun afterRestore_withoutAnOpenFunnel_repairsTheSessionSilently() = runTest {
+        restoredFirebaseUser()
+
+        val outcome = coordinator(backgroundScope).completeGoogleLinkAfterRestore()
+
+        assertIs<SignInOutcome.Success>(outcome)
+        assertEquals(1, userData.linkCalls.size)
+        assertTrue(tracker.events.isEmpty())
     }
 
     // ── Sign-out ────────────────────────────────────────────────────────────────────────────────

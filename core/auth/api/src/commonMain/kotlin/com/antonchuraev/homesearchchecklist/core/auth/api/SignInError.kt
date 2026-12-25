@@ -37,3 +37,9 @@ class SignInException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
+
+/**
+ * Not a failure: the sign-in left the page for Google (mobile web). The call that started it cannot
+ * finish it — the next page load does, once `restoreSession()` picked the Firebase user up.
+ */
+class SignInRedirectStartedException : IllegalStateException("redirect-in-progress")

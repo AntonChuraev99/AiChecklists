@@ -50,6 +50,18 @@ interface SessionCoordinator {
     suspend fun signInWithGoogle(trackFunnel: Boolean = true): SignInOutcome
 
     /**
+     * The second half of a sign-in that left the page (mobile web redirect): call after
+     * [restoreSession]. When Firebase has a user but the account is not linked locally, links it —
+     * which also repairs a session stranded by an earlier failed link. Not used on Android, where
+     * [signInWithGoogle] finishes in place.
+     *
+     * @param trackFunnel this page load returns from a redirect whose `login_started` is still
+     *   open: emit its terminal (`login_failed` / `redirect_no_user` when no Firebase user came back).
+     * @return null when there was nothing to link.
+     */
+    suspend fun completeGoogleLinkAfterRestore(trackFunnel: Boolean = false): SignInOutcome?
+
+    /**
      * Stops the cloud listener, signs out of Firebase and clears the local Google account fields.
      * The anonymous device identity and local data are kept. A failure is logged and returned.
      */

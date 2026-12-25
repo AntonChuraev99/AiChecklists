@@ -12,7 +12,7 @@ import { GoogleSignInButton } from '../../ui/brand';
 import { ChevronRightIcon } from '../../ui/icons';
 import { LogoMark } from '../../ui/LogoMark';
 import { Button, SkeletonPlate } from '../../ui/primitives';
-import { signInErrorText } from './signInCopy';
+import { signInFailureText } from './signInCopy';
 
 export function SignInPage() {
   const t = useT();
@@ -59,7 +59,7 @@ export function SignInPage() {
                   void navigate({ to: '/inbox', replace: true });
                   return;
                 }
-                setError(result.reason === 'error' ? t.sign_in_unavailable() : signInErrorText(t, result.reason));
+                setError(signInFailureText(t, result.reason));
               }}
             />
             {!online && <p className="text-body-small text-on-surface-variant">{t.web_upgrade_offline()}</p>}

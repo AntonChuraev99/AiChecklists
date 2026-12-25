@@ -6,6 +6,7 @@ _Last updated: 2026-12-11_
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-25 | auth | google sign-in, signInWithRedirect, mobile web, linkGoogleAccount, restoreSession, isGoogleLinked | [Mobile web Google sign-in: the account link must survive the redirect](web-infrastructure/web-mobile-google-redirect-account-link-2026-12-25.md) |
 | 2026-12-24 | pattern | reminder limit, countRemindersUnderFreeLimit, canAddReminder, additional fill, FollowReminders | [Reminder limit: one count for every gate](reminder-limit-one-count-2026-12-24.md) |
 | 2026-12-11 | pattern | migration, upgrade, compileSdk, minorApiLevel, binaryenArguments, Robolectric, RevenueCat 4 | [Kotlin 2.5 / CMP 1.13 / AGP 9.5 dependency upgrade — traps](kotlin-25-cmp-113-deps-upgrade-2026-12-11.md) |
 | 2026-12-11 | performance | jank, navigation3, transitionSpec, derivedStateOf, ReadScope, pager, perfetto, emulator-ab | [Tab switch and Inbox pager jank: Nav3 crossfade, root back-stack reads, chip colours](compose-tab-switch-pager-recomposition-2026-12-11.md) |
