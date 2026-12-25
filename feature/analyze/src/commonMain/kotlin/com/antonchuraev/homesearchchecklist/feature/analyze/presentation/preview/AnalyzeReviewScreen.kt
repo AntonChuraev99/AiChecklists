@@ -502,7 +502,7 @@ private fun ReviewProjectPicker(
     onDismiss: () -> Unit,
 ) {
     val title = stringResource(Res.string.analyze_review_picker_title)
-    AdaptiveSheetOrDialog(onDismiss = onDismiss) { ReviewProjectPickerContent(title, projects, onSelect) }
+    AdaptiveSheetOrDialog(onDismiss = onDismiss, scrollable = false) { ReviewProjectPickerContent(title, projects, onSelect) }
 }
 
 @Composable

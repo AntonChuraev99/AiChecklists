@@ -6,6 +6,7 @@ _Last updated: 2026-12-11_
 
 | Дата | Категория | Keywords | Файл |
 |---|---|---|---|
+| 2026-12-25 | ui-improvements | ModalBottomSheet, AppModalBottomSheet, AdaptiveSheetOrDialog, sheet scroll, fling jump, onPostFling | [Bottom sheets: the end is out of reach, and the sheet jumps after a fling](ui-improvements/bottom-sheet-scroll-and-fling-jump-2026-12-25.md) |
 | 2026-12-25 | decision | redesign, pinned bar, QuickCaptureDock, ProjectMark, CarryOverUseCase, weekdayForNewTask, mascot | [Design refresh, wave 2: pinned add line, project look, carry-over, mascot](../decisions/2026-12-25-design-refresh-wave2-pinned-add-project-look.md) |
 | 2026-12-24 | decision | redesign, GistiCloud, AppPageTabRow, next-task, my-day, empty-state, ask-pill, chat-page | [Design refresh: cloud, text tabs, next task, one-page chat](../decisions/2026-12-24-design-refresh-cloud-one-page-chat.md) |
 | 2026-12-25 | auth | google sign-in, signInWithRedirect, mobile web, linkGoogleAccount, restoreSession, isGoogleLinked | [Mobile web Google sign-in: the account link must survive the redirect](web-infrastructure/web-mobile-google-redirect-account-link-2026-12-25.md) |

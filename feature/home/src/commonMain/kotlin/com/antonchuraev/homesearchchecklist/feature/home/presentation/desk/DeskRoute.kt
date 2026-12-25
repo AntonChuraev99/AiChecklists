@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -314,7 +313,7 @@ private fun DeskListPickerSheet(
         title = { Text(stringResource(Res.string.desk_gallery_choose_list), style = MaterialTheme.typography.titleLarge) },
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = AppDimens.SpacingLg),
+            Modifier.fillMaxWidth().padding(bottom = AppDimens.SpacingLg),
         ) {
             if (picker.choices.isEmpty()) {
                 Text(

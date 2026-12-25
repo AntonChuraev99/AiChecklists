@@ -150,7 +150,7 @@ internal fun MorningSummarySheet(
         }
     }
 
-    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
+    AdaptiveSheetOrDialog(onDismiss = onDismiss, scrollable = false) {
         MorningSummaryContent(
             summary = summary,
             problem = morningProblem(raised, isOn = summary.onMinutes != null, notificationsOn = notificationsOn),

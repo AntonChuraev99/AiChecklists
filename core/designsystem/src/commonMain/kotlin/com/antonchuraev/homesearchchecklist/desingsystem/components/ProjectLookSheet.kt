@@ -93,6 +93,7 @@ fun ProjectLookSheet(
         onDismiss = onDismiss,
         modifier = modifier,
         title = { Text(stringResource(Res.string.project_look_title)) },
+        scrollable = false,
     ) {
         val window = LocalWindowInfo.current.containerSize.height
         val maxHeight = with(LocalDensity.current) { window.toDp() * SheetHeightFraction }

@@ -83,7 +83,7 @@ internal fun AddWidgetSheet(
     var byHand by rememberSaveable { mutableStateOf(!pinner.isPinSupported()) }
     var asking by remember { mutableStateOf(false) }
 
-    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
+    AdaptiveSheetOrDialog(onDismiss = onDismiss, scrollable = false) {
         AddWidgetContent(
             byHand = byHand,
             asking = asking,

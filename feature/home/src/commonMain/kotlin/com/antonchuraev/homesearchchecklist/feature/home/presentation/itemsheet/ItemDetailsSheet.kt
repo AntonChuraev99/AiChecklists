@@ -38,12 +38,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -214,9 +212,6 @@ internal fun ItemDetailsSheet(
             project = project,
             onProjectClick = onProjectClick,
             modifier = Modifier
-                // The row set is not fixed (one row per link, longer RU / HI labels): without the scroll
-                // Delete is out of reach on a short phone.
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (isDialog) 0.dp else SheetPadding)
                 .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXl),
         )

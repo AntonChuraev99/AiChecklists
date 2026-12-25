@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
@@ -92,12 +93,10 @@ import androidx.compose.material3.Text
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalysisReadySnackbarEffect
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AppRootSnackbar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -3212,9 +3211,9 @@ fun App() {
 
             // Widget instruction overlay — triggered by gisti://widget_instruction deeplink
             if (showWidgetInstruction) {
-                ModalBottomSheet(
+                AppModalBottomSheet(
                     onDismissRequest = { showWidgetInstruction = false },
-                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    scrollable = false,
                 ) {
                     WidgetInstructionOverlay(
                         onDone = { showWidgetInstruction = false }

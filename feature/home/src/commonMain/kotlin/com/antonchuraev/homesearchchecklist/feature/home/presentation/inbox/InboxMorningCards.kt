@@ -218,7 +218,7 @@ internal fun CarryOverSheet(
     onMove: (CarryOverTarget) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
+    AdaptiveSheetOrDialog(onDismiss = onDismiss, scrollable = false) {
         CarryOverSheetContent(ui, onToggle, onMove)
     }
 }
