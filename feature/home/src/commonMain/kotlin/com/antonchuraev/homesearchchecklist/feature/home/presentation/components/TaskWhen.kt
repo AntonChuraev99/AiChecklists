@@ -247,7 +247,8 @@ internal fun RowScope.GroupedRowText(
     val stacked = LocalDensity.current.fontScale >= StackedFontScale
     Column(modifier.weight(1f).then(anchor.text)) {
         title()
-        val timeBelow = due != null && stacked
+        // An empty time is a row that only has a second line to say (a task without a date in its list).
+        val timeBelow = due != null && stacked && due.time.isNotEmpty()
         if (due?.note != null || timeBelow || extras != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -274,7 +275,7 @@ internal fun RowScope.GroupedRowText(
             }
         }
     }
-    if (due != null && !stacked) {
+    if (due != null && !stacked && (due.time.isNotEmpty() || due.alarmOff)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),

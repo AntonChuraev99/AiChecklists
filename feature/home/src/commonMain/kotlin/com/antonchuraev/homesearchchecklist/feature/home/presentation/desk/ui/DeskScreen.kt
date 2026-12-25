@@ -136,6 +136,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.onStage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.rememberDeskAiWords
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntryOnDesk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.shownDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsBar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.withDraft
@@ -338,7 +339,7 @@ fun DeskContent(
     }
     // Two ways in to an own widget: a row in the shell's plate (Compact only, elsewhere there is no plate)
     // and a place after the tiles.
-    val aiEntry = content?.showsAiEntry() == true
+    val aiEntry = content?.showsAiEntryOnDesk() == true
     val aiFrom by rememberUpdatedState(if (content?.isEmpty == true) DeskAiEntry.EmptyDesk else DeskAiEntry.Desk)
     val openAi = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(aiFrom))) } }
     val openAiFromRow = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.AskRow))) } }
@@ -471,7 +472,16 @@ fun DeskContent(
                 }
                 .verticalScroll(scroll),
         ) {
-            if (!editing) Spacer(Modifier.height(HomeHeaderHeight + HeaderToTiles))
+            if (!editing) {
+                // The header is drawn over this room; its line stands in the page, where the list has tabs.
+                Spacer(Modifier.height(HomeHeaderHeight))
+                DeskListLine(
+                    onOpenList = header?.openList,
+                    onEditHome = if (content != null) ({ onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) }) else null,
+                    onAddWidget = openGallery,
+                    onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                )
+            }
             when (state) {
                 is DeskScreenState.Loading -> {
                     if (state.showSkeleton) {

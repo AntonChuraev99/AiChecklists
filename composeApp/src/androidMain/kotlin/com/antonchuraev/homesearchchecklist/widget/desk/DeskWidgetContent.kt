@@ -157,7 +157,13 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         model.empty == DeskTodayEmpty.AllClear -> context.getString(R.string.desk_widget_all_clear)
         else -> context.getString(R.string.desk_widget_free_day)
     }
-    val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today).takeIf { !onlyOverdue }
+    // Whose tasks the number counts; a mix of dated and undated ones has no word.
+    val day = when (model.word) {
+        DeskTodayWord.Tomorrow -> context.getString(R.string.desk_widget_word_tomorrow)
+        DeskTodayWord.Today -> context.getString(R.string.desk_widget_word_today)
+        DeskTodayWord.NoDate -> context.getString(R.string.desk_widget_word_no_date)
+        null -> null
+    }.takeIf { !onlyOverdue }
     val chip = overdueText.takeIf { model.overdueCount > 0 && !onlyOverdue }
     val dayStart = dayStartMillis(now, zone)
     val doneToday = if (model.closed) context.getString(R.string.desk_widget_done_today, model.doneToday) else null

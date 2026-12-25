@@ -77,18 +77,19 @@ import kotlin.math.abs
  *   only while this dock is up: when it closes, the desk comes back (owner report 2026-12-10).
  * @param inbox the host's Inbox. `sharedHeader` is the header drawn here, which the Inbox fills in and
  *   leaves room for (null = the Inbox draws its own, without the switch: the desk is unsupported here,
- *   or the list is the transient "N more today" view); `transientList`
- *   is true while that transient view shows — the host must NOT swallow BACK then, so it returns to
- *   the desk; `captureRequest` is the desk add flow running now (its day + a per-start id; null =
+ *   or the list is the transient "N more today" view); `backReturnsToDesk`
+ *   is true while that transient view shows, or the list was opened from the desk's line — the host must
+ *   NOT swallow BACK then, so it returns to the desk; `captureRequest` is the desk add flow running now (its day + a per-start id; null =
  *   none) — the host passes it to `InboxRoute(captureRequest = …)` so the dock arrives with that
  *   day's chip on, on EVERY start of the flow ([HomeViewHolder.captureRequest]).
  * @param covered something of the host's own is over Home: the chat, a call, a sheet. No hint appears then, and
  *   one on screen goes. Read outside composition.
  * @param appSnackbar the host's snackbar, which may show over Home.
+ * @param onTop the Home tab is the top of the back stack. A screen pushed beside it (tablets) takes BACK first.
  */
 @Composable
 fun HomeTabRoute(
-    inbox: @Composable (sharedHeader: HomeHeaderHost?, transientList: Boolean, captureRequest: CaptureRequest?) -> Unit,
+    inbox: @Composable (sharedHeader: HomeHeaderHost?, backReturnsToDesk: Boolean, captureRequest: CaptureRequest?) -> Unit,
     onAddItem: (DeskHeroDay?) -> Unit,
     captureDockOpen: Boolean,
     onOpenProjects: () -> Unit,
@@ -96,11 +97,13 @@ fun HomeTabRoute(
     covered: () -> Boolean = { false },
     appSnackbar: SnackbarHostState? = null,
     holder: HomeViewHolder = koinInject(),
+    onTop: Boolean = true,
 ) {
     val viewState = holder.view.collectAsStateWithLifecycle()
     val view by viewState
     val transient by holder.transientList.collectAsStateWithLifecycle()
     val captureRequest by holder.captureRequest.collectAsStateWithLifecycle()
+    val backToDesk by holder.backReturnsToDesk.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val latestCaptureDockOpen by rememberUpdatedState(captureDockOpen)
@@ -127,6 +130,7 @@ fun HomeTabRoute(
     }
 
     if (holder.deskSupported) {
+        SideEffect { header.openList = { select(HomeView.Inbox, HomeViewSwitchEntry.DeskLine) } }
         HomeHintTab(
             header = header,
             view = page,
@@ -167,9 +171,13 @@ fun HomeTabRoute(
             list = { shown ->
                 // "N more today" → BACK returns to the desk, never leaves the app. Live flag, not the
                 // pane's: a transient list fading out must not hold BACK any more.
-                PlatformBackHandler(enabled = transient) { holder.closeTransientList() }
+                // The list opened by the desk's line goes back to the desk too, but only while Home is on top.
+                val fromDesk = backToDesk && onTop && shownView == HomeView.Inbox
+                PlatformBackHandler(enabled = transient || fromDesk) {
+                    if (transient) holder.closeTransientList() else select(HomeView.Desk, HomeViewSwitchEntry.Back)
+                }
                 // The pane's own flag: the list fading out keeps the header it had.
-                inbox(header.takeIf { holder.deskSupported && !shown.transient }, shown.transient, captureRequest)
+                inbox(header.takeIf { holder.deskSupported && !shown.transient }, shown.transient || backToDesk, captureRequest)
             },
             header = if (holder.deskSupported) {
                 { pane, motion ->

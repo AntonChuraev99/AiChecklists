@@ -130,9 +130,12 @@ enum class RowContainer { Card, Grouped }
  * @param nearest [RowContainer.Grouped] only: the page's next task, with a blue time and "In 40
  *   minutes" under a bolder title.
  * @param lateWord [RowContainer.Grouped] only: false when a heading above already says "Overdue".
+ * @param whenLabel [RowContainer.Grouped] only: the caller's own words for the date; null = the item's.
+ * @param toggleModifier [RowContainer.Grouped] only: added to the 30% zone (its test tag and name).
+ * @param interactive false lays no hit zones: Edit Home owns every touch over a tile.
  */
 @Composable
-fun TaskRow(
+internal fun TaskRow(
     item: ChecklistFillItem,
     compact: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -143,6 +146,9 @@ fun TaskRow(
     container: RowContainer = RowContainer.Card,
     nearest: Boolean = false,
     lateWord: Boolean = true,
+    whenLabel: TaskWhen? = null,
+    toggleModifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val grouped = container == RowContainer.Grouped
     // Remembered on exactly the inputs the label is resolved from (plus the clock), so a row that
@@ -238,7 +244,7 @@ fun TaskRow(
                 if (grouped) {
                     val attachments = item.attachments.size
                     GroupedRowText(
-                        due = item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine),
+                        due = whenLabel ?: item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine),
                         anchor = anchor,
                         extras = if (source == GistiSourceKind.Manual && attachments == 0) {
                             null
@@ -287,7 +293,7 @@ fun TaskRow(
             // state change (checkbox flip / sheet appearing), not an indication.
             val checkInteraction = remember { MutableInteractionSource() }
             val detailsInteraction = remember { MutableInteractionSource() }
-            Row(modifier = Modifier.matchParentSize()) {
+            if (interactive) Row(modifier = Modifier.matchParentSize()) {
                 Box(
                     modifier = Modifier
                         .weight(CheckZoneWeight)
@@ -298,6 +304,7 @@ fun TaskRow(
                             onClick = { onCheckedChange(!item.checked) },
                             onLongClick = onDetailsClick,
                         )
+                        .then(toggleModifier)
                         // Grouped: the round checkbox has no semantics of its own, so the 30% zone
                         // carries them - TalkBack reads "checkbox, checked / not checked" (spec
                         // 2.2). The Card path keeps today's tree untouched.

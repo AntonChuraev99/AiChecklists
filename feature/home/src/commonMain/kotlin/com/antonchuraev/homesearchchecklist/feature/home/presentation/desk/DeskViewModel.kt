@@ -84,6 +84,9 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLim
  * Navigation stays out of here: every "open" is a [DeskSideEffect] the Route maps to the navigator or
  * to the shell.
  */
+/** A new desk keeps the two places for an own widget back until its fourth task (or first edit). */
+internal const val NEW_DESK_AI_ENTRY_TASKS = 4
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeskViewModel(
     private val deskRepository: DeskRepository,
@@ -119,6 +122,8 @@ class DeskViewModel(
         val revealTileId: Long? = null,
         val highlightItemId: String? = null,
         val pinOffer: Boolean = false,
+        /** This device's desk was seeded as a new desk; null until read. */
+        val newDesk: Boolean? = null,
     )
 
     /** What an op's Undo puts back: a desk op's raw rows, or the layout an account restore replaced. */
@@ -358,6 +363,8 @@ class DeskViewModel(
                     nowMillis = now,
                     aiWidgetAvailable = studio != null,
                     aiStudio = studio?.let { deskAiStudioUi(it, input) },
+                    aiEntryHeld = ui.newDesk != false && !data.layout.editedSinceSeed &&
+                        data.lists.sumOf { it.defaultFill?.leafItems(it.checklist)?.size ?: 0 } < NEW_DESK_AI_ENTRY_TASKS,
                 )
             }
         }
@@ -553,11 +560,19 @@ class DeskViewModel(
 
     private suspend fun seedIfNeeded() {
         try {
-            if (deskRepository.observeLayout().first().seeded) return
+            if (deskRepository.observeLayout().first().seeded) {
+                val newDesk = deskPrefs.getAutoAddedTiles() != null
+                _ui.update { it.copy(newDesk = newDesk) }
+                return
+            }
             val lists = listsFlow.first()
             val now = clock()
             val pending = pendingTasks(lists, inboxTitle)
-            if (deskRepository.seedIfEmpty(seedLayout(composeBrief(lists, pending, now)))) {
+            val ready = readyWaitingTiles(lists, pending, now, timeZone())
+            val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)), ready = ready)
+            if (deskRepository.seedIfEmpty(seed)) {
+                _ui.update { it.copy(newDesk = true) }
+                deskPrefs.setAutoAddedTiles(ready.mapTo(LinkedHashSet()) { it.first.name })
                 deskPrefs.setBriefDay(deskBriefDay(now, timeZone()))
                 logger.info(TAG, "desk seeded with the default layout (${lists.size} lists)")
             }
@@ -599,11 +614,25 @@ class DeskViewModel(
 
     private suspend fun recomposeBrief(layout: DeskLayout, now: Long) {
         val lists = latestLists.ifEmpty { listsFlow.first() }
-        val picks = composeBrief(lists, pendingTasks(lists, inboxTitle), now)
-        val next = applyBrief(layout.placements, picks)
+        val pending = pendingTasks(lists, inboxTitle)
+        val newDesk = isNewDesk(layout.placements)
+        val picks = if (newDesk) listOf(DeskBriefPick(DeskTileKind.Today)) else composeBrief(lists, pending, now)
+        var next = applyBrief(layout.placements, picks)
+        // A new desk the person has not arranged gets a tile the first time it has something of its own.
+        val added = if (newDesk && !layout.editedSinceSeed) deskPrefs.getAutoAddedTiles() else null
+        var given: Set<String>? = null
+        if (added != null) {
+            val ready = readyWaitingTiles(lists, pending, now, timeZone()).filterNot { it.first.name in added }
+            ready.forEach { (kind, binding) ->
+                if (next.none { it.kind == kind }) next = addTile(next, kind, kind.defaultSize, binding)
+            }
+            if (ready.isNotEmpty()) given = added + ready.map { it.first.name }
+        }
         if (next.map { it.copy(order = 0) } != normalizeOrder(layout.placements).map { it.copy(order = 0) }) {
             opMutex.withLock { deskRepository.applyPlacements(next, userEdit = false) }
         }
+        // After the write: a tile that did not land stays due.
+        given?.let { deskPrefs.setAutoAddedTiles(it) }
     }
 
     // ─── Items ──────────────────────────────────────────────────────────────

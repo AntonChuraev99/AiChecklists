@@ -69,7 +69,8 @@ fun decideHomeHint(input: HomeHintInput): HomeHintId? = with(input) {
 /** The user's hints in their order; none before the group is known, on a new user's first day and after two ×. */
 fun homeHintOrder(record: HomeHintRecord, today: Long): List<HomeHintId> = when {
     record.dismissStreak >= HOME_HINT_MAX_DISMISS_STREAK -> emptyList()
-    record.group == HomeHintGroup.New && today > (record.groupDay ?: today) -> listOf(HomeHintId.Add, HomeHintId.Phone, HomeHintId.Switch)
+    // No hint about the views for a new user: the desk says it with its "All tasks as a list" line.
+    record.group == HomeHintGroup.New && today > (record.groupDay ?: today) -> listOf(HomeHintId.Add, HomeHintId.Phone)
     record.group == HomeHintGroup.LongTime -> 
         listOf(HomeHintId.Cloud, HomeHintId.Switch, HomeHintId.Phone, HomeHintId.Add)
     else -> emptyList()

@@ -50,9 +50,10 @@ enum class DeskHeroDay { Today, Tomorrow }
  * Everything the desk header and the Today hero need, derived in one place (FEATURE_SPEC §4.1).
  *
  * @property done / [total] TODAY's "3 of 7 done" — also while the hero shows tomorrow.
- *   `total = done + today's pending`; undone overdue items are in neither (owner decision 3).
+ *   `total = done + today's pending`; undone overdue and undated items are in neither.
  * @property rows the hero's rows in display order: undone overdue first (oldest first), then the hero
- *   day's pending items by due time, untimed last — at most `visibleRows`.
+ *   day's pending items by due time, then (Today hero) the tasks without a date — at most `visibleRows`.
+ * @property undatedCount how many of [leftCount] have no date: what the word beside the number says.
  * @property overflowCount every row candidate not among [rows]: `rows.size + overflowCount == leftCount`,
  *   the task on the Next-reminder tile included (FEATURE_SPEC §4.2).
  * @property overdueCount every undone overdue item, shown or not ("N overdue" in the tile header).
@@ -61,7 +62,7 @@ enum class DeskHeroDay { Today, Tomorrow }
  *   (untimed last), at most [DESK_DAY_MARKS_CAP]. Today hero: Done (`completedAt` today) + Open (today's
  *   pending) + Overdue (undone, earlier
  *   day). Tomorrow hero: tomorrow's pending as Open only (no done, overdue is 0 there).
- * @property leftCount "4 left": overdue + today's pending on a Today hero (= `ItemsLeft.count`);
+ * @property leftCount "4 left": overdue + today's + undated pending on a Today hero (= `ItemsLeft.count`);
  *   tomorrow's pending on a Tomorrow hero (= `Tomorrow.count`); 0 for AllDone / NothingPlanned.
  * @property recentlyDone the one item completed within the last hour, when a row is free for it.
  * @property tomorrowMarks EVERY open task of tomorrow, sorted like [dayMarks], whichever day the hero
@@ -81,6 +82,7 @@ data class DeskTodaySummary(
     val dayMarks: List<DeskDayMark> = emptyList(),
     val leftCount: Int = headline.leftCount,
     val tomorrowMarks: List<DeskDayMark> = emptyList(),
+    val undatedCount: Int = 0,
 )
 
 /** State of one [DeskDayMark] on the Today tile's day arc. */
@@ -121,6 +123,7 @@ data class DeskDayBuckets(
     val tomorrow: List<DeskTask>,
     val overdue: List<DeskTask> = emptyList(),
     val completedToday: List<DeskTask> = emptyList(),
+    val undated: List<DeskTask> = emptyList(),
 )
 
 /** How long a completed item stays as the struck "recently done" row (owner decision 1). */
@@ -133,7 +136,8 @@ const val DESK_RECENTLY_DONE_MILLIS: Long = 60L * 60L * 1000L
  * Unlike the Inbox, an item due earlier TODAY that has already passed still counts as today: the
  * desk's question is "what is on today", and a 09:00 task not yet ticked at 11:00 is the most "today"
  * thing there is. A PENDING item due on an earlier day is overdue; a checked one is not (its tick is
- * counted by its `completedAt`, if it has one). Undated items are in no day bucket.
+ * counted by its `completedAt`, if it has one). Undated items are in no day bucket: the pending ones
+ * are [DeskDayBuckets.undated], so a task written down without a date stays on the desk.
  */
 fun deskDayBuckets(
     tasks: List<DeskTask>,
@@ -148,6 +152,7 @@ fun deskDayBuckets(
         tomorrow = byDay[today + 1].orEmpty(),
         overdue = overdue,
         completedToday = completedOnDay(tasks, nowMillis, timeZone),
+        undated = byDay[null].orEmpty().filterNot { it.item.checked },
     )
 }
 
@@ -168,7 +173,7 @@ fun completedOnDay(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): 
  * The desk's headline, counts and Today-hero rows (FEATURE_SPEC §4.1, owner decisions 2, 3, 5).
  *
  * Headline, first match wins:
- * 1. undone overdue + today's pending > 0 → [DeskHeadline.ItemsLeft], hero = Today;
+ * 1. undone overdue + today's pending + undated > 0 → [DeskHeadline.ItemsLeft], hero = Today;
  * 2. local hour ≥ [DESK_EVENING_START_HOUR] (20) and tomorrow has pending items →
  *    [DeskHeadline.Tomorrow], hero = Tomorrow. Overdue blocks this — it counts as "left today";
  * 3. something was done today → [DeskHeadline.AllDone];
@@ -184,6 +189,7 @@ fun completedOnDay(tasks: List<DeskTask>, nowMillis: Long, timeZone: TimeZone): 
  * @param completedToday the items done today in ANY list and fill (`completedAt` today). `null` = the
  *   caller has no completed stream (the launcher widget): done is then the checked items of [today].
  * @param visibleRows rows the hero has room for, EXCLUDING the overflow row. Negative = 0.
+ * @param undated pending tasks without a date (`deskDayBuckets(...).undated`); they follow today's.
  */
 fun deskTodaySummary(
     today: List<DeskTask>,
@@ -193,14 +199,16 @@ fun deskTodaySummary(
     visibleRows: Int,
     overdue: List<DeskTask> = emptyList(),
     completedToday: List<DeskTask>? = null,
+    undated: List<DeskTask> = emptyList(),
 ): DeskTodaySummary {
+    val pendingUndated = undated.filterNot { it.item.checked }
     val pendingToday = today.filterNot { it.item.checked }
     val pendingTomorrow = tomorrow.filterNot { it.item.checked }
     val pendingOverdue = overdue.filterNot { it.item.checked }
     val done = completedToday?.size ?: (today.size - pendingToday.size)
     val evening = Instant.fromEpochMilliseconds(nowMillis)
         .toLocalDateTime(timeZone).hour >= DESK_EVENING_START_HOUR
-    val leftToday = pendingOverdue.size + pendingToday.size
+    val leftToday = pendingOverdue.size + pendingToday.size + pendingUndated.size
 
     val (headline, heroDay) = when {
         leftToday > 0 -> DeskHeadline.ItemsLeft(leftToday) to DeskHeroDay.Today
@@ -214,7 +222,8 @@ fun deskTodaySummary(
     val byDue = compareBy<DeskTask, Long?>(nullsLast()) { it.dueAtMillis }
     val overdueSorted = if (heroDay == DeskHeroDay.Today) pendingOverdue.sortedWith(byDue) else emptyList()
     val dayPending = (if (heroDay == DeskHeroDay.Today) pendingToday else pendingTomorrow).sortedWith(byDue)
-    val candidates = overdueSorted + dayPending
+    val undatedShown = if (heroDay == DeskHeroDay.Today) pendingUndated else emptyList()
+    val candidates = overdueSorted + dayPending + undatedShown
     val capacity = visibleRows.coerceAtLeast(0)
     val shown = candidates.take(capacity)
     val overdueKeys = overdueSorted.mapTo(HashSet()) { it.key }
@@ -236,6 +245,7 @@ fun deskTodaySummary(
         recentlyDone = recentlyDone,
         dayMarks = dayMarks(heroDay, pendingOverdue, pendingToday, pendingTomorrow, completedToday ?: today.filter { it.item.checked }, nowMillis),
         tomorrowMarks = pendingTomorrow.map { DeskDayMark(it.dueAtMillis, DeskMarkState.Open) }.sortedWith(compareBy(nullsLast()) { it.atMillis }),
+        undatedCount = undatedShown.size,
     )
 }
 

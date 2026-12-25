@@ -548,7 +548,7 @@ internal val DeskRowMin: Dp = 46.dp
 
 /** The row of an item just added from onboarding glows for 2 s, once, from when its page shows. */
 @Composable
-private fun rememberHighlight(active: Boolean): State<Float> {
+internal fun rememberHighlight(active: Boolean): State<Float> {
     val alpha = remember { Animatable(if (active) 1f else 0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(active) {

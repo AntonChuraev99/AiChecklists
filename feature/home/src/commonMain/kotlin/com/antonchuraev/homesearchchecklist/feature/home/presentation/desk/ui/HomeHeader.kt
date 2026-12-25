@@ -1,7 +1,18 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -45,8 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeDeskHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
@@ -61,8 +69,8 @@ import kotlin.math.roundToInt
 internal val HomeHeaderHeight: Dp = 64.dp
 
 /**
- * The Home tab's header (SPEC lighter-screens-2026-12-25): one row of the date, the desk's own menu and
- * [HomeViewSwitch]. The page's name stands right under it, on the selected tab of the list.
+ * The Home tab's header (SPEC lighter-screens-2026-12-25): one row of the date and [HomeViewSwitch]. The
+ * page's line stands right under it: the list's tabs, or the desk's [DeskListLine].
  *
  * Fixed height at every font scale: the date and the words cap their growth, and the date picks a shorter
  * form. The switch has the same width and place in both views, so it does not depend on what is beside it.
@@ -91,8 +99,6 @@ internal fun HomeHeader(
         val deskDates = headerDates(deskDay)
         val spokenDesk = deskDates.spoken.let { date -> desk?.content?.headline?.let { "$date. ${it.text()}" } ?: date }
         val color = MaterialTheme.colorScheme.onSurface
-        // The desk's menu fades with the desk. Not composed over a resting list: it would be read aloud there.
-        val menuShown by remember(deskSelected, motion) { derivedStateOf { deskSelected || motion.clampedProgress > 0f } }
 
         Layout(
             contents = listOf(
@@ -106,7 +112,7 @@ internal fun HomeHeader(
                             }
                             .drawBehind {
                                 val listLine = listDates.fit(size.width.toInt())
-                                val deskLine = deskDates.fit(size.width.toInt() - MenuWidth.roundToPx())
+                                val deskLine = deskDates.fit(size.width.toInt())
                                 val p = motion.clampedProgress
                                 fun draw(line: TextLayoutResult, alpha: Float, shift: Float) {
                                     if (alpha <= 0f) return
@@ -124,28 +130,25 @@ internal fun HomeHeader(
                             },
                     )
                 },
-                { if (menuShown) Box(Modifier.graphicsLayer { alpha = incomingAlpha(motion.clampedProgress) }) { DeskMenu(desk) } },
                 { onSelect?.let { HomeViewSwitch(selected, motion, it) } },
             ),
             modifier = modifier
                 .fillMaxWidth()
                 .height(HomeHeaderHeight)
                 .padding(start = StartPadding, end = AppDimens.ScreenPaddingHorizontal),
-        ) { (dates, menus, switches), constraints ->
+        ) { (dates, switches), constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
             // What the date keeps at the least, in either view: the switch is offered the rest, so it never
             // changes its width from one view to the other.
-            val room = maxOf(listDates.narrowest + DateGap.roundToPx(), deskDates.narrowest + MenuWidth.roundToPx())
+            val room = maxOf(listDates.narrowest, deskDates.narrowest) + DateGap.roundToPx()
             val toggle = switches.firstOrNull()?.measure(loose.copy(maxWidth = (width - room).coerceAtLeast(0)))
             val left = (width - (toggle?.width ?: 0)).coerceAtLeast(0)
-            val menu = menus.firstOrNull()?.measure(loose)
             val dateWidth = if (toggle == null) left else (left - DateGap.roundToPx()).coerceAtLeast(0)
             val date = dates.first().measure(Constraints.fixed(dateWidth, height))
             layout(width, height) {
                 date.placeRelative(0, 0)
-                menu?.placeRelative(left - menu.width, (height - menu.height) / 2)
                 toggle?.placeRelative(left, (height - toggle.height) / 2)
             }
         }
@@ -192,12 +195,54 @@ private fun homeDateForms(day: LocalDate): List<String> {
     )
 }
 
+/**
+ * The line under the desk's header, where the list has its tabs: the way to the whole list, and the
+ * desk's ⋮.
+ *
+ * @param onOpenList null = there is no list to go to; the ⋮ stands alone.
+ */
 @Composable
-private fun DeskMenu(desk: HomeDeskHeader?) = DeskOverflowMenu(
-    onEditHome = if (desk?.content != null) ({ desk.onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) }) else null,
-    onAddWidget = { desk?.run { local = local.copy(galleryOpen = true, galleryKind = null, menuTileId = null) } },
-    onHomeSettings = { desk?.onIntent(DeskIntent.OpenHomeSettings) },
-)
+internal fun DeskListLine(onOpenList: (() -> Unit)?, onEditHome: (() -> Unit)?, onAddWidget: () -> Unit, onHomeSettings: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = DeskListLineHeight).padding(horizontal = AppDimens.SpacingSm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (onOpenList != null) {
+                Row(
+                    Modifier
+                        .clip(AppShapeTokens.Group)
+                        .clickable(role = Role.Button, onClick = onOpenList)
+                        .testTag(DESK_OPEN_LIST_TAG)
+                        .heightIn(min = DeskListLineHeight)
+                        .padding(horizontal = AppDimens.SpacingMd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+                ) {
+                    // Capped so that the line stays one line on a narrow phone, as the header's date is.
+                    CappedFontScale(DeskTallScale) {
+                        Text(
+                            stringResource(Res.string.desk_all_tasks_as_list),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        DeskOverflowMenu(onEditHome = onEditHome, onAddWidget = onAddWidget, onHomeSettings = onHomeSettings)
+    }
+}
+
+internal const val DESK_OPEN_LIST_TAG = "desk_open_list"
+private val DeskListLineHeight = 48.dp
 
 /**
  * The list's ⋮, at the end of its tab row: display options on the Inbox; on a project page the screen
@@ -255,8 +300,6 @@ private fun weekdayRes(day: DayOfWeek) = when (day) {
 
 private val StartPadding = 20.dp
 
-/** The desk's ⋮ stands right against the switch; its own box is the gap. */
-private val MenuWidth = 48.dp
 private val DateGap = 12.dp
 private val DateRise = 10.dp
 private const val DATE_FONT_SCALE_CAP = 1.3f

@@ -2313,6 +2313,8 @@
     <string name="desk_repeat_yearly">Ежегодно</string>
     <!-- R6 colour tiles -->
     <string name="desk_today_word">сегодня</string>
+    <string name="desk_today_no_date_word">без даты</string>
+    <string name="desk_all_tasks_as_list">Все задачи списком</string>
     <string name="desk_tomorrow_word">завтра</string>
     <string name="desk_today_plan">План на день</string>
     <string name="desk_week_this">на этой неделе</string>

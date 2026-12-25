@@ -22,7 +22,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskWhen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -124,7 +135,12 @@ private fun rememberTodayUi(data: DeskTileData.Today, sky: SkyScene, closing: Da
     val fromCandidates = data.candidateRows.isNotEmpty()
     val phrase = todayPhrase(data)
     val oldPhrase = if (closing?.playing == true) todayPhrase(closing.before) else null
-    val note = if (!tomorrow && data.total > 0) stringResource(Res.string.desk_today_done_of, data.done, data.total) else null
+    val note = when {
+        // Nothing here has a date: "0 of 0 done today" would be about other tasks.
+        !tomorrow && data.undatedCount > 0 && data.undatedCount == data.left() -> stringResource(Res.string.desk_today_no_date_word)
+        !tomorrow && data.total > 0 -> stringResource(Res.string.desk_today_done_of, data.done, data.total)
+        else -> null
+    }
     return remember(data, phrase, note, sky, closing, oldPhrase) {
         TodayUi(
             data = data,
@@ -191,13 +207,14 @@ internal fun DayClosing.closedDay(next: DeskTileData.Today, nowMillis: Long): De
     candidateRows = emptyList(),
     doneToday = next.doneToday,
     tomorrowNext = null,
+    undatedCount = 0,
     dayMarks = before.dayMarks.map { if (it.state == DeskMarkState.Done) it else DeskDayMark(nowMillis, DeskMarkState.Done) },
     leftCount = 0,
 )
 
 /**
- * Today: the day's arc and what is left. Square adds the nearest task, Large the list on paper, Wide
- * keeps both in one row's height. The arc side opens the day's list. The field follows the hour ([DeskSky]).
+ * Today: the day's arc and what is left. Square adds the nearest task, Large the list on paper (under
+ * the sky with three tasks or fewer, beside it with more), Wide keeps both in one row's height. The arc side opens the day's list. The field follows the hour ([DeskSky]).
  */
 @Composable
 internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: DeskTileEnv, modifier: Modifier) {
@@ -222,7 +239,9 @@ internal fun DeskTodayTile(data: DeskTileData.Today, size: DeskTileSize, env: De
     val ui = rememberTodayUi(shown, animatedSky(deskSkyStep(hour, shown.heroDay)), closing)
     DeskTileField(ui.colors, modifier) {
         when (size) {
-            DeskTileSize.Large -> CappedFontScale(DeskTallScale) { TodayLarge(ui, env) }
+            DeskTileSize.Large -> CappedFontScale(DeskTallScale) {
+                if (ui.data.left() <= STACKED_MAX_TASKS) TodayStacked(ui, env) else TodayLarge(ui, env)
+            }
             DeskTileSize.Square -> CappedFontScale(DeskTallScale) { TodaySquare(ui, env) }
             DeskTileSize.Wide, DeskTileSize.Small -> CappedFontScale(DeskLowScale) { TodayWide(ui, env) }
         }
@@ -280,6 +299,258 @@ private fun TodaySquare(ui: TodayUi, env: DeskTileEnv) {
     }
 }
 
+/** The word beside the number: whose tasks they are. None when they are a mix, or when the phrase says it. */
+@Composable
+private fun todayWord(ui: TodayUi): String? {
+    val left = ui.data.left()
+    val word = when {
+        ui.tomorrow -> Res.string.desk_tomorrow_word
+        left == 0 || ui.data.overdue() > 0 -> return null
+        ui.data.undatedCount == 0 -> Res.string.desk_today_word
+        ui.data.undatedCount == left -> Res.string.desk_today_no_date_word
+        else -> return null
+    }
+    return stringResource(word)
+}
+
+/** "no date" in a row's time column, only where the other rows have dates. */
+@Composable
+private fun mixedNoDate(ui: TodayUi): String? =
+    if (!ui.tomorrow && ui.data.undatedCount in 1 until ui.data.left()) stringResource(Res.string.desk_today_no_date_word) else null
+
+/**
+ * Three tasks or fewer (SPEC first-minutes §9): the sky on top and a full-width sheet of paper under it,
+ * its rows the list's own [TaskRow]. The paper takes what its rows need and the sky the rest.
+ */
+@Composable
+private fun TodayStacked(ui: TodayUi, env: DeskTileEnv) {
+    val editing = LocalDeskTileEditing.current
+    val word = todayWord(ui)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Too narrow for the number, its word and an arc: the arc goes.
+        val showArc = maxWidth >= StackedArcMinWidth
+        val paperMax = maxHeight - StackedSkyMin
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.weight(1f).fillMaxWidth().openDay(ui, env).padding(start = 16.dp, end = if (editing) 48.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A row of their own: baseline children are placed from the top of their row, and this one
+                // stands in the middle of the sky.
+                Row {
+                    TodayPhrase(ui, 28f, Modifier.alignByBaseline())
+                    if (word != null) {
+                        Text(word, style = deskText(15.sp), color = ui.colors.soft, maxLines = 1, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 4.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (showArc) TodayArc(ui, env, Modifier.widthIn(max = 150.dp).fillMaxSize(), height = 64.dp, small = true)
+                }
+                // On an empty day the sheet's one row is the add.
+                if (!sheetIsTheAdd(ui) && !editing) {
+                    DeskRoundButton(
+                        DeskTileIcons.Plus,
+                        addLabel(ui),
+                        ui.colors,
+                        { env.onIntent(DeskIntent.AddItemFor(ui.data.heroDay)) },
+                        Modifier.testTag("desk_today_add"),
+                        disc = 36.dp,
+                    )
+                }
+            }
+            // The paper's ink is the tile's in both themes, and the row reads its colours from the theme.
+            AppTheme(darkTheme = false) {
+                MaterialTheme(
+                    colorScheme = MaterialTheme.colorScheme.copy(
+                        onSurface = Colors.onPaper,
+                        onSurfaceVariant = Colors.onPaperSoft,
+                        primary = Colors.tick,
+                        outline = Colors.onPaperSoft,
+                    ),
+                ) {
+                    TodaySheet(
+                        ui,
+                        env,
+                        Modifier
+                            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                            .fillMaxWidth()
+                            .heightIn(max = paperMax)
+                            .clip(AppDeskShapes.Inset)
+                            .background(AppTilePalette.Paper),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class SheetPart { Open, Hint, Extra, Add }
+
+/**
+ * Nothing to draw on the sheet: no open row, none done today and no first one of tomorrow. Ticking the
+ * last task leaves its struck row in its place, so the sheet keeps its height and the sky does not jump.
+ */
+private fun sheetIsTheAdd(ui: TodayUi): Boolean =
+    ui.pending.isEmpty() && (ui.tomorrow || (ui.data.doneToday.isEmpty() && ui.data.recentlyDone == null && ui.data.tomorrowNext == null))
+
+/**
+ * The open rows, then today's struck ones and tomorrow's first while the three places are not taken.
+ * What the height cannot hold goes in that order from the foot: the hint, the extras, then open rows
+ * behind "N more".
+ */
+@Composable
+private fun TodaySheet(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) {
+    val pending = ui.pending
+    val done = if (ui.tomorrow) {
+        emptyList()
+    } else {
+        ui.data.doneToday.ifEmpty { listOfNotNull(ui.data.recentlyDone) }.take((STACKED_MAX_TASKS - pending.size).coerceAtLeast(0))
+    }
+    val next = ui.data.tomorrowNext?.takeIf { !ui.tomorrow && pending.isEmpty() && done.size < STACKED_MAX_TASKS }
+    val hint = ui.data.showFirstRunHint && pending.size == 1
+    val noDate = mixedNoDate(ui)
+    // Three rows leave no room for a second line in each.
+    val listNames = ui.data.showListNames && pending.size + done.size <= 2
+    val tomorrowWord = stringResource(Res.string.desk_row_tomorrow)
+    val addRow = sheetIsTheAdd(ui)
+
+    val parts = buildList<Pair<SheetPart, @Composable (Modifier) -> Unit>> {
+        pending.forEach { row ->
+            add(SheetPart.Open to { m -> SheetRow(row.task, env, m, listName = row.task.listTitle.takeIf { listNames }, noDate = noDate) })
+        }
+        if (hint) {
+            add(
+                SheetPart.Hint to { _ ->
+                    Text(
+                        stringResource(Res.string.desk_today_first_hint),
+                        style = deskText(13.sp),
+                        color = Colors.onPaperSoft,
+                        modifier = Modifier.fillMaxWidth().padding(start = SheetTextStart, end = 12.dp, bottom = 10.dp),
+                    )
+                },
+            )
+        }
+        done.forEach { task -> add(SheetPart.Extra to { m -> SheetRow(task, env, m, done = true) }) }
+        if (next != null) add(SheetPart.Extra to { m -> SheetRow(next, env, m, listName = tomorrowWord) })
+        if (addRow) {
+            add(
+                SheetPart.Add to { m ->
+                    DeskPaperAction(
+                        DeskTileIcons.Plus,
+                        stringResource(if (ui.tomorrow) Res.string.desk_tomorrow_add else Res.string.desk_today_add),
+                        Colors,
+                        { env.onIntent(DeskIntent.AddItemFor(ui.data.heroDay)) },
+                        m.testTag("desk_today_add").padding(horizontal = 4.dp),
+                        shortLabel = stringResource(Res.string.desk_action_add),
+                    )
+                },
+            )
+        }
+    }
+
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val placeables = parts.mapIndexed { i, (part, content) ->
+            val line = Modifier.paperRule(i > 0 && part != SheetPart.Hint)
+            part to subcompose(i) { Box { content(line) } }.map { it.measure(loose) }
+        }
+        val shown = placeables.toMutableList()
+        var hidden = ui.beyond
+        var more = emptyList<Placeable>()
+        fun height() = shown.sumOf { (_, list) -> list.sumOf { it.height } } + more.sumOf { it.height }
+        fun measureMore() {
+            more = subcompose("more$hidden") { SheetMore(hidden, ui, env) }.map { it.measure(loose) }
+        }
+        if (hidden > 0) measureMore()
+        // A pixel of rounding per row must not cost the third one.
+        val max = if (constraints.hasBoundedHeight) constraints.maxHeight + SheetSlack.roundToPx() else Int.MAX_VALUE
+        while (height() > max) {
+            val drop = shown.indexOfLast { it.first == SheetPart.Hint }.takeIf { it >= 0 }
+                ?: shown.indexOfLast { it.first == SheetPart.Extra }.takeIf { it >= 0 }
+                ?: shown.indexOfLast { it.first == SheetPart.Open }.takeIf { it > 0 }
+                ?: break
+            if (shown.removeAt(drop).first == SheetPart.Open) {
+                hidden++
+                measureMore()
+            }
+        }
+        layout(constraints.maxWidth, height().coerceAtMost(constraints.maxHeight)) {
+            var y = 0
+            (shown.flatMap { it.second } + more).forEach {
+                it.placeRelative(0, y)
+                y += it.height
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetMore(hidden: Int, ui: TodayUi, env: DeskTileEnv) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .paperRule()
+            .heightIn(min = 40.dp)
+            .clickable(enabled = !LocalDeskTileEditing.current, role = Role.Button) { env.onIntent(DeskIntent.OpenOverflow(ui.data.heroDay)) }
+            .padding(start = SheetTextStart, end = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(stringResource(Res.string.desk_today_more_compact, hidden), style = deskText(13.5.sp), color = Colors.tick, maxLines = 1)
+    }
+}
+
+/** A task on the stacked tile: the list's row, on the tile's paper. */
+@Composable
+private fun SheetRow(
+    task: DeskTask,
+    env: DeskTileEnv,
+    modifier: Modifier,
+    done: Boolean = false,
+    listName: String? = null,
+    noDate: String? = null,
+) {
+    val minute = env.derived { now -> now - now % MillisPerMinute }
+    val item = if (done && !task.item.checked) task.item.withChecked(true, task.item.completedAt ?: minute) else task.item
+    // A struck row keeps the words of its date, so it keeps the height it had before the tick and the
+    // sheet does not shrink under the finger.
+    val dated = if (done) {
+        item.withChecked(false, minute).taskWhen(minute, lateWord = false, compact = true)?.let { TaskWhen(it.time, it.note) }
+    } else {
+        item.taskWhen(minute, lateWord = false, compact = true)
+    }
+    val timed = dated ?: noDate?.takeIf { !done && task.dueAtMillis == null }?.let { TaskWhen(it, note = null) }
+    val label = if (listName == null || done) {
+        timed
+    } else {
+        (timed ?: TaskWhen("", note = null)).let { it.copy(note = listOfNotNull(it.note, listName).joinToString(" · ")) }
+    }
+    val glow = rememberHighlight(env.highlightItemId == item.id)
+    val toggleName = if (item.checked) item.text else stringResource(Res.string.desk_reminder_done_a11y, item.text)
+    TaskRow(
+        item = item,
+        compact = true,
+        onCheckedChange = { env.actions.onTaskToggle(task, it) },
+        onDetailsClick = { env.actions.onTaskOpen(task) },
+        modifier = modifier.drawBehind { if (glow.value > 0f) drawRect(Colors.mark, alpha = glow.value * 0.45f) },
+        nowMillis = minute,
+        container = RowContainer.Grouped,
+        whenLabel = label,
+        toggleModifier = Modifier.testTag("desk_today_row_${item.id}_check").semantics { contentDescription = toggleName },
+        interactive = !LocalDeskTileEditing.current,
+    )
+}
+
+/** Where a row's title starts: the row's inset, its checkbox and the gap after it. */
+private val SheetTextStart: Dp
+    get() = AppDensity.GroupRowPaddingHorizontal + AppDensity.RoundCheckboxBox + AppDensity.GroupRowGap
+
+/** Most tasks the stacked arrangement holds; with more the list stands beside the sky. */
+private const val STACKED_MAX_TASKS = 3
+private const val MillisPerMinute = 60_000L
+private val StackedSkyMin = 46.dp
+private val StackedArcMinWidth = 300.dp
+private val SheetSlack = 2.dp
+
 @Composable
 private fun TodayLarge(ui: TodayUi, env: DeskTileEnv) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -307,6 +578,7 @@ private fun TodayPanel(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) {
     val next = ui.data.tomorrowNext?.takeIf { !ui.tomorrow }
     val hint = if (ui.data.showFirstRunHint && pending.isNotEmpty()) 1 else 0
     val extras = hint + done.size + if (next != null) 1 else 0
+    val noDate = mixedNoDate(ui)
     CompositionLocalProvider(LocalContentColor provides Colors.onPaper) {
         DeskFitRows(
             count = pending.size + extras,
@@ -318,12 +590,12 @@ private fun TodayPanel(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) {
             overflow = {},
             rule = PanelRow,
             footer = { hidden -> TodayFooter(ui, hidden, env) },
-            compactRow = { i -> TodayRow(pending[i], env, titleMaxLines = 1, Modifier.fillMaxHeight().paperRule(i > 0)) },
+            compactRow = { i -> TodayRow(pending[i], env, titleMaxLines = 1, Modifier.fillMaxHeight().paperRule(i > 0), noDate) },
         ) { i ->
             val line = Modifier.fillMaxHeight().paperRule(i > 0)
             val extra = i - pending.size
             when {
-                extra < 0 -> TodayRow(pending[i], env, titleMaxLines = 2, line)
+                extra < 0 -> TodayRow(pending[i], env, titleMaxLines = 2, line, noDate)
                 extra < hint -> Box(line.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
                     Text(
                         stringResource(Res.string.desk_today_first_hint),
@@ -340,8 +612,8 @@ private fun TodayPanel(ui: TodayUi, env: DeskTileEnv, modifier: Modifier) {
 }
 
 @Composable
-private fun TodayRow(row: DeskTodayRow, env: DeskTileEnv, titleMaxLines: Int, modifier: Modifier) =
-    DeskTodayTaskRow(row.task, env, modifier, overdue = row.overdue, titleMaxLines = titleMaxLines)
+private fun TodayRow(row: DeskTodayRow, env: DeskTileEnv, titleMaxLines: Int, modifier: Modifier, noDate: String?) =
+    DeskTodayTaskRow(row.task, env, modifier, overdue = row.overdue, titleMaxLines = titleMaxLines, noDateWord = noDate)
 
 /** "+ Add for today" and "1 more", side by side on the panel's foot. */
 @Composable
@@ -388,9 +660,9 @@ private fun TodayWide(ui: TodayUi, env: DeskTileEnv) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TodayPhrase(ui, 25f, Modifier.alignByBaseline())
-            if (ui.counting) {
-                val word = if (ui.tomorrow) Res.string.desk_tomorrow_word else Res.string.desk_today_word
-                Text(stringResource(word), style = deskText(15.sp), color = ui.colors.soft, maxLines = 1, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
+            val word = todayWord(ui).takeIf { ui.counting }
+            if (word != null) {
+                Text(word, style = deskText(15.sp), color = ui.colors.soft, maxLines = 1, modifier = Modifier.padding(start = 9.dp).alignByBaseline())
             }
             Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterEnd) {
                 TodayArc(ui, env, Modifier.widthIn(max = 190.dp).fillMaxSize(), height = 42.dp, small = true)
@@ -447,6 +719,7 @@ private fun TodayHead(ui: TodayUi, modifier: Modifier) =
 
 @Composable
 private fun addLabel(ui: TodayUi): String = stringResource(
+    // The same words as ever; the stacked sheet's own row always says which day it adds to.
     when {
         ui.tomorrow -> Res.string.desk_tomorrow_add
         ui.pending.isEmpty() && ui.data.done == 0 && ui.data.leftCount == 0 -> Res.string.desk_week_add
@@ -534,11 +807,12 @@ internal fun DeskTodayTaskRow(
     onToggle: (DeskTask, Boolean) -> Unit = env.actions.onTaskToggle,
     horizontalPadding: Dp = 12.dp,
     nearest: Boolean = false,
+    noDateWord: String? = null,
 ) {
     val item = task.item
     val due = task.dueAtMillis
     val time = when {
-        due == null -> null
+        due == null -> noDateWord.takeIf { !done }
         overdue -> deskOverdueMeta(due, env.rememberToday(), env.timeZone)
         else -> deskTimeOfDay(due, env.timeZone)
     }

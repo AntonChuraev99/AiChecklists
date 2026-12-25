@@ -2436,6 +2436,8 @@
     <string name="desk_repeat_yearly">Yearly</string>
     <!-- R6 colour tiles -->
     <string name="desk_today_word">today</string>
+    <string name="desk_today_no_date_word">no date</string>
+    <string name="desk_all_tasks_as_list">All tasks as a list</string>
     <string name="desk_tomorrow_word">tomorrow</string>
     <string name="desk_today_plan">Plan today</string>
     <string name="desk_week_this">this week</string>

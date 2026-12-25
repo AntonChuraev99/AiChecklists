@@ -20,6 +20,10 @@ import kotlin.coroutines.cancellation.CancellationException
 // Home Deck per-device DataStore keys — FEATURE_SPEC §5.2. The ONLY place these strings live.
 internal const val KEY_HOME_VIEW = "home_view"
 internal const val KEY_DESK_BRIEF_DAY = "desk_brief_day"
+internal const val KEY_DESK_AUTO_ADDED = "desk_auto_added"
+
+/** Leads the stored value, so "new desk, nothing added yet" differs from "no value". */
+private const val AUTO_ADDED_MARK = "v1"
 internal const val KEY_DESK_FIRST_TICK_DONE = "desk_first_tick_done"
 internal const val KEY_DESK_ONBOARDING_PICKS = "desk_onboarding_picks"
 internal const val KEY_GLANCE_MATCH_WALLPAPER = "glance_match_wallpaper"
@@ -104,6 +108,15 @@ class DeskPrefsRepositoryImpl(
 
     override suspend fun setBriefDay(briefDay: Long) {
         dataStore.saveLong(KEY_DESK_BRIEF_DAY, briefDay)
+    }
+
+    override suspend fun getAutoAddedTiles(): Set<String>? = readOr(logger, KEY_DESK_AUTO_ADDED, null) {
+        val stored = dataStore.observeString(KEY_DESK_AUTO_ADDED, "").first()
+        if (stored.isEmpty()) null else stored.split(PICKS_SEPARATOR).drop(1).toSet()
+    }
+
+    override suspend fun setAutoAddedTiles(kinds: Set<String>) {
+        dataStore.saveString(KEY_DESK_AUTO_ADDED, (listOf(AUTO_ADDED_MARK) + kinds).joinToString(PICKS_SEPARATOR))
     }
 
     override val firstTickDone: Flow<Boolean> =

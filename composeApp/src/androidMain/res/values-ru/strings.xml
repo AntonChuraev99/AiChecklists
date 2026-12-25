@@ -60,6 +60,7 @@
     <string name="desk_widget_phrase_left">Ещё %1$d</string>
     <string name="desk_widget_phrase_open">%1$d открыто</string>
     <string name="desk_widget_word_today">сегодня</string>
+    <string name="desk_widget_word_no_date">без даты</string>
     <string name="desk_widget_word_tomorrow">завтра</string>
     <string name="desk_widget_yesterday">Вчера</string>
     <string name="desk_widget_reminder_short">Напоминание</string>

@@ -30,6 +30,9 @@ class HomeHeaderHost internal constructor() {
     /** The desk, null until it is composed for the first time; it stays while the list shows. */
     internal var desk: HomeDeskHeader? by mutableStateOf(null)
 
+    /** The desk's "All tasks as a list" line; null = no list to go to, the line draws its ⋮ alone. */
+    internal var openList: (() -> Unit)? by mutableStateOf(null)
+
     /** The user switched to the desk: it opens at the top. Consumed by [DeskRoute]. */
     internal var deskToTop: Boolean by mutableStateOf(false)
 

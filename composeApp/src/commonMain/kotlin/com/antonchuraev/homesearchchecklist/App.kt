@@ -2831,7 +2831,8 @@ fun App() {
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
                         onOpenChat = openChatFromCloud,
-                        inbox = { sharedHeader, transientList, captureRequest ->
+                        onTop = v2InboxOnTop,
+                        inbox = { sharedHeader, backReturnsToDesk, captureRequest ->
                         InboxRoute(
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the plate's "+ Add task", cleared on dismiss. Owned by App so the shell can hide its
@@ -2853,9 +2854,9 @@ fun App() {
                             // so an always-on handler makes BACK dead instead of dismissing the detail
                             // pane. Derived from the SnapshotStateList, so this re-evaluates on push/pop
                             // but recomposes this entry only when the answer flips.
-                            // Not while the list is the desk's transient "N more today" view: BACK
-                            // must return to the desk there (HomeTabRoute handles it).
-                            swallowRootBack = v2InboxOnTop && !transientList,
+                            // Not while the list was reached from the desk ("N more today", "All tasks
+                            // as a list"): BACK must return to the desk there (HomeTabRoute handles it).
+                            swallowRootBack = v2InboxOnTop && !backReturnsToDesk,
                             homeSignal = v2InboxHomeSignal,
                             // The Home tab draws one header over the list and the desk; null = the
                             // Inbox draws it. No credits chip here: it is on Overview and in the chat.

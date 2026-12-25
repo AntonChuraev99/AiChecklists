@@ -2272,6 +2272,8 @@
     <string name="desk_repeat_yearly">हर साल</string>
     <!-- R6 colour tiles -->
     <string name="desk_today_word">आज</string>
+    <string name="desk_today_no_date_word">बिना तारीख</string>
+    <string name="desk_all_tasks_as_list">सभी टास्क सूची में</string>
     <string name="desk_tomorrow_word">कल</string>
     <string name="desk_today_plan">आज की योजना</string>
     <string name="desk_week_this">इस हफ़्ते</string>

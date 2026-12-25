@@ -65,6 +65,7 @@
     <string name="desk_widget_phrase_left">%1$d left</string>
     <string name="desk_widget_phrase_open">%1$d open</string>
     <string name="desk_widget_word_today">today</string>
+    <string name="desk_widget_word_no_date">no date</string>
     <string name="desk_widget_word_tomorrow">tomorrow</string>
     <string name="desk_widget_yesterday">Yesterday</string>
     <string name="desk_widget_reminder_short">Reminder</string>

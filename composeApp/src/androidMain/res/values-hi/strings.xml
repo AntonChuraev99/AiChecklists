@@ -60,6 +60,7 @@
     <string name="desk_widget_phrase_left">%1$d बाकी</string>
     <string name="desk_widget_phrase_open">%1$d खुले</string>
     <string name="desk_widget_word_today">आज</string>
+    <string name="desk_widget_word_no_date">बिना तारीख</string>
     <string name="desk_widget_word_tomorrow">कल</string>
     <string name="desk_widget_yesterday">कल (बीता)</string>
     <string name="desk_widget_reminder_short">रिमाइंडर</string>
