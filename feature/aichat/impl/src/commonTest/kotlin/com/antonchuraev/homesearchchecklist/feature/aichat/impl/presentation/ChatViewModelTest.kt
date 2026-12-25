@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -269,7 +270,10 @@ private class FakeToolCallDispatcher(
     private val outcome: DispatchOutcome = DispatchOutcome.Success("chat_dispatch_added", listOf("item")),
     private val undoOutcome: DispatchOutcome = DispatchOutcome.Success("chat_undo_removed", listOf("item")),
     private val moveOutcome: DispatchOutcome = DispatchOutcome.Success("chat_dispatch_added_to", listOf("item", "list")),
+    private val unknownList: Boolean = false,
 ) : ToolCallDispatcher {
+    override suspend fun namesUnknownList(toolCall: ToolCall): Boolean = unknownList
+
     var lastDispatched: ToolCall? = null
     var dispatchCount = 0
     var lastUndone: UndoHandle? = null
@@ -5509,5 +5513,117 @@ class ChatViewModelTest {
             repo.agentStepScreenSnapshots[1],
             "round 2 must NOT re-upload the inbox — the model's own tool results are authoritative",
         )
+    }
+}
+
+/** A Layer 2 command the app cannot aim by itself, and the open list on the agent path. */
+class ChatListTargetTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun lists(vararg names: String) = FakeChecklistRepository(
+        seed = names.mapIndexed { index, name -> Checklist(id = index + 1L, name = name, items = emptyList()) },
+    )
+
+    private fun classified(intent: ChatIntent, toolCall: ToolCall, agent: List<AgentStepResult>) = FakeAiChatRepository(
+        classifyResult = IntentClassification(
+            intent = intent,
+            confidence = 1.0f,
+            layer = RoutingLayer.Classifier,
+            preBuiltToolCall = toolCall,
+        ),
+        agentStepResults = agent,
+    )
+
+    private fun TestScope.send(vm: ChatViewModel, text: String): List<ChatScreenSideEffect> {
+        val effects = mutableListOf<ChatScreenSideEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sideEffect.collect { effects += it } }
+        vm.sendIntent(ChatScreenIntent.OnInputChange(text))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+        return effects
+    }
+
+    private val answered = listOf(AgentStepResult.Final(content = "Added.", creditsRemaining = 6))
+
+    @Test
+    fun addToAListNobodyHas_goesToTheAgent_withoutAnErrorBubble() = runTest {
+        val repo = classified(ChatIntent.CreateItem, ToolCall.AddItem("покупки", "картошка"), answered)
+        val dispatcher = FakeToolCallDispatcher(unknownList = true)
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Продукты"))
+
+        val effects = send(vm, "закинь картошки в покупки")
+
+        assertEquals(1, repo.agentStepCallCount)
+        assertEquals(0, dispatcher.dispatchCount, "the Layer 2 action must not run as well")
+        assertEquals(emptyList(), effects.filterIsInstance<ChatScreenSideEffect.ShowAssistantMessage>())
+        assertEquals("Added.", vm.screenState.value.messages.last().content)
+    }
+
+    @Test
+    fun deleteFromAListNobodyHas_goesToTheAgent_beforeAskingToConfirm() = runTest {
+        val repo = classified(ChatIntent.DeleteItem, ToolCall.DeleteItem("покупки", "картошка"), answered)
+        val dispatcher = FakeToolCallDispatcher(unknownList = true)
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Продукты"))
+
+        send(vm, "убери картошку из покупок")
+
+        assertNull(vm.screenState.value.pendingChoice)
+        assertEquals(1, repo.agentStepCallCount)
+        assertEquals(0, dispatcher.dispatchCount)
+    }
+
+    @Test
+    fun agentRefusingTheEscalatedTurnForCredits_showsTheBanner() = runTest {
+        val repo = classified(
+            ChatIntent.CreateItem,
+            ToolCall.AddItem("покупки", "картошка"),
+            listOf(AgentStepResult.InsufficientCredits),
+        )
+        val vm = makeVm(
+            repo = repo,
+            dispatcher = FakeToolCallDispatcher(unknownList = true),
+            checklistRepo = lists("Продукты"),
+        )
+
+        val effects = send(vm, "закинь картошки в покупки")
+
+        assertNotNull(vm.screenState.value.outOfCredits)
+        assertEquals(false, vm.screenState.value.isProcessing)
+        assertEquals(emptyList(), effects.filterIsInstance<ChatScreenSideEffect.ShowAssistantMessage>())
+    }
+
+    @Test
+    fun agentAddNamingNoList_withAListOpen_goesToThatList() = runTest {
+        val repo = FakeAiChatRepository(
+            classifyResult = IntentClassification(ChatIntent.FreeForm, 1.0f, RoutingLayer.FullChat),
+            agentStepResults = listOf(
+                AgentStepResult.ToolCalls(
+                    calls = listOf(
+                        AgentToolCall("call-1", "add_item", buildJsonObject { put("item_text", "milk") }),
+                    ),
+                    creditsRemaining = 6,
+                ),
+            ) + answered,
+        )
+        val dispatcher = FakeToolCallDispatcher()
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Ремонт кухни", "Продукты"))
+        vm.sendIntent(ChatScreenIntent.OnSetScreenContext(checklistId = 2L, surface = ChatSurface.ChecklistDetail))
+
+        send(vm, "add milk")
+        vm.sendIntent(ChatScreenIntent.OnChoiceSelected("execute_all"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2L, assertIs<ToolCall.AddItem>(dispatcher.lastDispatched).checklistId)
     }
 }

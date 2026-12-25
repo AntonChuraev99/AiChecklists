@@ -981,10 +981,14 @@ class ChatSessionController(
                         // the checklist name (not id) so it flows through the dispatcher's existing
                         // hint → name-match path. Explicit hints are preserved (user choice wins).
                         val toolCall = biasToolCallToContext(builtToolCall)
+                        if (namesUnknownList(toolCall)) {
+                            runAgentTurn(text, locale, turn)
+                            return@runCatching
+                        }
                         // Generic-target "add to a checklist" with no resolvable list AND no open
                         // checklist (hint still null after context-bias) → ask "which list?" up front
                         // when 2+ lists exist (ambiguous). With 0 or 1 list there is nothing to pick,
-                        // so fall through — the dispatcher resolves a null hint to the single/none list.
+                        // so fall through — the dispatcher files a null hint into the Inbox.
                         // Covers both single (AddItem) and multi (AddItems) adds; withTarget() handles both.
                         val hintlessAdd = (toolCall is ToolCall.AddItem && toolCall.checklistHint == null) ||
                             (toolCall is ToolCall.AddItems && toolCall.checklistHint == null)
@@ -1065,6 +1069,17 @@ class ChatSessionController(
             }
         }
         return SendResult.Sent
+    }
+
+    /**
+     * True when [toolCall] names a list that no list matches. The app turns a Layer 2 verdict into
+     * one action without reading the lists, so an inflected or retold name would end in "list not
+     * found"; Layer 3 can read the lists and pick. Checked before anything is shown or written.
+     */
+    private suspend fun namesUnknownList(toolCall: ToolCall): Boolean {
+        val unknown = toolCallDispatcher.namesUnknownList(toolCall)
+        if (unknown) logger.info(TAG, "no list matches the named one — escalating to Layer 3 (agent)")
+        return unknown
     }
 
     // ─── Choice block — build (write-intent path) ─────────────────────────────
@@ -1986,6 +2001,10 @@ class ChatSessionController(
                                     return@runCatching
                                 }
                                 val toolCall = biasToolCallToContext(builtToolCall)
+                                if (namesUnknownList(toolCall)) {
+                                    runAgentTurn(originalText, locale, turn)
+                                    return@runCatching
+                                }
                                 if (isStopped(turn)) return@runCatching
                                 showWriteChoice(toolCall, originalText = originalText, sourceLayer = classification.layer)
                             }
@@ -2256,8 +2275,7 @@ class ChatSessionController(
         // cannot move under a turn, and a list deleted mid-turn is still caught by the dispatcher's
         // "a missed id never retries by name" rule.
         //
-        // It biases the v2 TAB surfaces only; an open checklist is left alone here so the control
-        // arm's agent dispatch stays where it was before this work — see [withTurnContext].
+        // Calls that name no list work with this one — see [withTurnContext].
         val turnContext = resolveContextChecklist()
         // The screen the dock is anchored to, for the two surfaces checklistsSummary cannot see.
         // Null (and therefore absent from the wire) on every other surface and in the control arm.
@@ -2943,17 +2961,13 @@ class ChatSessionController(
      * already resolved once for the whole turn (see [runAgentTurn]). Non-suspending, so it can be
      * applied inside the plan-card `map` without re-hitting the repository per row.
      *
-     * **[ContextOrigin.OpenChecklist] is deliberately NOT biased here.** Before the screen-aware
-     * work the agent path applied no context bias at all: a hintless `add_item` landed in
-     * `projects.first()` and a hintless `clear_completed_items` raised the which-list picker. An
-     * open checklist is reachable in BOTH arms of the live nav_v2_arm A/B — the control arm's dock
-     * is opened from ChecklistDetailScreen — so biasing on it would move the frozen baseline's
-     * dispatch destinations and silently stop a destructive bulk clear from asking which list.
-     * The two v2-only tab surfaces below are new ground and carry no baseline to preserve.
+     * One exception for [ContextOrigin.OpenChecklist]: `clear_completed_items` stays untargeted,
+     * so a destructive bulk clear keeps asking which list. Every other call that names no list
+     * works with the open one.
      */
     private fun ToolCall.withTurnContext(context: ScreenContext?): ToolCall = when {
         context == null -> this
-        context.origin == ContextOrigin.OpenChecklist -> this
+        context.origin == ContextOrigin.OpenChecklist && this is ToolCall.ClearCompleted -> this
         else -> applyContextChecklist(this, context)
     }
 

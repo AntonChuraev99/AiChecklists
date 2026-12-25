@@ -20,6 +20,12 @@ interface ToolCallDispatcher {
     suspend fun dispatch(toolCall: ToolCall): DispatchOutcome
 
     /**
+     * True when [toolCall] names a list that no list matches, so dispatching it could only answer
+     * "list not found". Reads only.
+     */
+    suspend fun namesUnknownList(toolCall: ToolCall): Boolean = false
+
+    /**
      * Rolls back the mutation described by [handle], addressing rows by id only.
      *
      * @return [DispatchOutcome.Success] with a confirmation message key on rollback;

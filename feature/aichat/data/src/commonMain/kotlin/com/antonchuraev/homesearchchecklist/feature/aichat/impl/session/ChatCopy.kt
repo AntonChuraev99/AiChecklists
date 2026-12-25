@@ -89,4 +89,7 @@ enum class ChatCopyKey(val resName: String) {
     // ── Tool dispatcher (`ToolCallDispatcherImpl` in :shared) ──
     /** The refusal of a reminder time that has already passed. */
     ReminderTimeInPast("inbox_reminder_time_in_past"),
+
+    /** Name of the system Inbox, where new items with no list named go. */
+    InboxName("inbox_checklist_name"),
 }

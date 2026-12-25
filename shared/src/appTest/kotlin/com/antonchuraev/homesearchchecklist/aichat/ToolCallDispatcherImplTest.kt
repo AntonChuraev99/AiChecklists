@@ -1830,3 +1830,91 @@ private fun inboxRepo(
         ChecklistFill(id = 99L, checklistId = 9L, name = "Inbox", items = inboxFill, isDefault = true),
     ),
 )
+
+/** Which list a call reaches: the name it gives, or the system Inbox when a new item names none. */
+class ToolCallDispatcherListTargetTest {
+
+    @Test
+    fun addItem_noListNamed_landsInTheInbox_notInTheFirstList() = runTest {
+        val repo = inboxRepo()
+
+        val outcome = buildDispatcher(repo).dispatch(ToolCall.AddItem(checklistHint = null, itemText = "снять бельё"))
+
+        assertEquals(listOf("снять бельё"), repo.fill(99L).items.map { it.text })
+        assertEquals(emptyList(), repo.fill(11L).items.map { it.text })
+        val success = assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals("chat_dispatch_added_to", success.messageKey, "the reply must say where the item went")
+        assertEquals(listOf("снять бельё", "Inbox"), success.args)
+    }
+
+    @Test
+    fun callsOfOneTurnWithoutAHint_keepWorkingWithTheSameList() = runTest {
+        val repo = inboxRepo()
+        val dispatcher = buildDispatcher(repo)
+
+        dispatcher.dispatch(ToolCall.AddItems(checklistHint = null, itemTexts = listOf("снять бельё")))
+        val outcome = dispatcher.dispatch(ToolCall.CompleteItem(checklistHint = null, itemText = "бельё"))
+
+        assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals(listOf("снять бельё" to true), repo.fill(99L).items.map { it.text to it.checked })
+        assertEquals(emptyList(), repo.fill(11L).items.map { it.text })
+    }
+
+    @Test
+    fun existingItemWithoutAHint_isStillFoundInTheFirstList() = runTest {
+        val repo = inboxRepo(projectFill = listOf(fillItem("f_milk", "Молоко")))
+
+        val outcome = buildDispatcher(repo).dispatch(ToolCall.CompleteItem(checklistHint = null, itemText = "Молоко"))
+
+        assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals(true, repo.fill(11L).items.single().checked)
+    }
+
+    @Test
+    fun namesUnknownList_onlyWhenTheNamedListMatchesNothing_andWritesNothing() = runTest {
+        val repo = twoListRepo("Продукты", "Ремонт")
+        val dispatcher = buildDispatcher(repo)
+
+        assertEquals(true, dispatcher.namesUnknownList(ToolCall.AddItem("покупки", "картошка")))
+        assertEquals(true, dispatcher.namesUnknownList(ToolCall.DeleteItem("покупки", "картошка")))
+        assertEquals(false, dispatcher.namesUnknownList(ToolCall.AddItem("продукт", "картошка")))
+        assertEquals(false, dispatcher.namesUnknownList(ToolCall.AddItem(null, "картошка")))
+        assertEquals(false, dispatcher.namesUnknownList(ToolCall.AddItem("покупки", "картошка", checklistId = 1L)))
+        assertEquals(emptyList(), repo.calls)
+    }
+
+    @Test
+    fun exactName_winsOverAListThatOnlyContainsIt() = runTest {
+        val repo = twoListRepo("Продукты на дачу", "Продукты")
+
+        val outcome = buildDispatcher(repo).dispatch(ToolCall.AddItem(checklistHint = " продукты ", itemText = "торт"))
+
+        assertIs<DispatchOutcome.Success>(outcome)
+        assertEquals(listOf("торт"), repo.fill(22L).items.map { it.text })
+        assertEquals(emptyList(), repo.fill(11L).items.map { it.text })
+    }
+
+    @Test
+    fun twoListsWithTheSameName_areStillAskedAbout() = runTest {
+        val repo = twoListRepo("Продукты", "продукты ")
+
+        val outcome = buildDispatcher(repo).dispatch(ToolCall.AddItem(checklistHint = "Продукты", itemText = "торт"))
+
+        assertIs<DispatchOutcome.AmbiguousMatch>(outcome)
+        assertEquals(emptyList(), repo.calls)
+    }
+
+    @Test
+    fun rename_andClearCompleted_alsoPreferTheExactName() = runTest {
+        val repo = twoListRepo("Продукты на дачу", "Продукты")
+        val dispatcher = buildDispatcher(repo)
+
+        assertIs<DispatchOutcome.Success>(dispatcher.dispatch(ToolCall.ClearCompleted(checklistHint = "Продукты")))
+        assertIs<DispatchOutcome.Success>(
+            dispatcher.dispatch(ToolCall.RenameChecklist(checklistHint = "Продукты", newName = "Еда")),
+        )
+
+        assertEquals("Еда", repo.checklist(2L).name)
+        assertEquals("Продукты на дачу", repo.checklist(1L).name)
+    }
+}

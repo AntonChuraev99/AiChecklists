@@ -70,6 +70,8 @@ val aiChatDispatcherModule = module {
             attachmentLimitGate = get(),
             reminderLimitGate = get(),
             reminderCoordinator = get(),
+            inboxName = { get<ChatCopy>().text(ChatCopyKey.InboxName) },
+            ensureInbox = get(),
         )
     }
     factory { params ->
