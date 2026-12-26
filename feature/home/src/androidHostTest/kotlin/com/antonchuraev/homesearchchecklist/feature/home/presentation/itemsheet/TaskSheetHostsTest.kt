@@ -16,9 +16,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailContent
@@ -171,6 +174,41 @@ class TaskSheetTickTest {
 
         assertEquals(true, data.stored(data.plumber.id).checked)
         assertEquals(false, data.stored(data.milk.id).checked)
+    }
+
+    /** What the card draws, not what the controller remembers: the Inbox used to lose the switched-off series. */
+    @Test
+    fun inbox_theCardOfASeriesCanSwitchItsReminderBackOn() {
+        val series = data.milk.withRepeatRule(ReminderRepeatRule(RepeatType.MONTHLY), 9 * 60, System.currentTimeMillis() + 12 * 86_400_000L)
+        data.fills.value = data.fills.value.map { fill -> if (fill.id == 10L) fill.copy(items = listOf(series)) else fill }
+        val vm = data.inbox()
+        collector.launch { vm.screenState.collect {} }
+        fun card() = (vm.screenState.value as InboxScreenState.Content).itemSheet
+
+        vm.sendIntent(InboxIntent.OnTaskDetailsClick(series.id))
+        assertEquals(ItemSheetUi(item = series), card())
+        vm.sendIntent(InboxIntent.OnTaskAlarmChanged(false))
+        assertNull(data.stored(series.id).repeatRule)
+        assertEquals(series, card().pausedSeries)
+
+        vm.sendIntent(InboxIntent.OnTaskAlarmChanged(true))
+        assertEquals(series, data.stored(series.id))
+        assertEquals(ItemSheetUi(item = series), card())
+    }
+
+    @Test
+    fun inbox_aRepeatStartsOnTheTasksDate() {
+        val vm = data.inbox()
+        collector.launch { vm.screenState.collect {} }
+
+        vm.sendIntent(InboxIntent.OnTaskDetailsClick(data.plumber.id))
+        vm.sendIntent(InboxIntent.OnReminderTabSelected(ReminderTab.REPEAT))
+        val config = assertNotNull((vm.screenState.value as InboxScreenState.Content).itemSheet.reminder?.pendingRepeatConfig)
+        vm.sendIntent(InboxIntent.OnSmartPresetSelected(config.copy(type = RepeatType.MONTHLY)))
+        vm.sendIntent(InboxIntent.OnRepeatSave)
+
+        val minute = 60_000L
+        assertEquals(data.plumber.reminderAt!! / minute * minute, data.stored(data.plumber.id).repeatNextAt)
     }
 
     @Test

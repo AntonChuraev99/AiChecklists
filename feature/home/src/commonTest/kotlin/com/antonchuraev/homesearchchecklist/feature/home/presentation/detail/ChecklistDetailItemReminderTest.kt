@@ -57,6 +57,8 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toPath
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -457,6 +459,65 @@ class ChecklistDetailItemReminderTest {
         assertTrue(scheduler.cancelledItemRepeats.any { it == itemWithOneShotReminder.id })
         // New repeat was scheduled
         assertTrue(scheduler.scheduledItemRepeats.any { it.itemId == itemWithOneShotReminder.id })
+    }
+
+    // ── A repeat out of the task's own date ────────────────────────────────
+
+    private val ownDate = LocalDate.now().plusDays(40).atTime(17, 36).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** What the sheet's Save sends. */
+    private fun saveRepeat(vm: ChecklistDetailViewModel, itemId: String) {
+        val config = assertNotNull(contentState(vm).pendingRepeatConfig)
+        vm.onIntent(
+            ChecklistDetailIntent.OnSaveItemReminder(
+                itemId, null, config.toRule(), config.timeHour * 60 + config.timeMinute, fullScreen = false, config.startAt,
+            ),
+        )
+    }
+
+    @Test
+    fun aRepeat_startsOnTheTasksDateAndTime_byBothWaysIntoTheTab() = runTest {
+        val rent = itemNoReminder.withReminderAt(ownDate)
+        val ways = listOf(
+            listOf(ChecklistDetailIntent.OnItemRepeatClick(rent.id)),
+            listOf(ChecklistDetailIntent.OnItemReminderClick(rent.id), ChecklistDetailIntent.OnItemReminderTabSelected(ReminderTab.REPEAT)),
+        )
+        for (way in ways) for (type in RepeatType.entries) {
+            repository.defaultFillFlow.value = testFill.copy(items = listOf(rent))
+            val vm = createViewModel()
+            way.forEach(vm::onIntent)
+            val config = assertNotNull(contentState(vm).pendingRepeatConfig)
+            vm.onIntent(ChecklistDetailIntent.OnSmartPresetSelected(config.copy(type = type)))
+            saveRepeat(vm, rent.id)
+
+            assertEquals(itemNoReminder.withRepeatRule(ReminderRepeatRule(type), 17 * 60 + 36, ownDate), repository.lastUpdatedFill?.items?.single(), "$type")
+            assertEquals(ownDate, scheduler.scheduledItemRepeats.last().triggerAtMillis, "$type")
+        }
+    }
+
+    @Test
+    fun aStoredSeries_openedAndSaved_staysWhereItWas() = runTest {
+        val series = itemNoReminder.withRepeatRule(ReminderRepeatRule(RepeatType.MONTHLY), 17 * 60 + 36, ownDate)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(series.id))
+        saveRepeat(vm, series.id)
+
+        assertEquals(series, repository.lastUpdatedFill?.items?.single())
+    }
+
+    /** The picker leaves the sheet for good: the next one must not start on this task's date. */
+    @Test
+    fun theDatePicker_dropsTheRepeatOfTheSheetItLeft() = runTest {
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder.withReminderAt(ownDate)))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemRepeatClick(itemNoReminder.id))
+        assertNotNull(contentState(vm).pendingRepeatConfig)
+        vm.onIntent(ChecklistDetailIntent.OnCustomDateRequested)
+
+        assertNull(contentState(vm).pendingRepeatConfig)
     }
 
     // ── Ticking in a list that deletes done tasks ──────────────────────────

@@ -5,6 +5,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.repeatConfigOf
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,11 +38,13 @@ class InboxItemSheetLogicTest {
     ) = InboxScreenState.Content(
         pages = emptyList(),
         sheetForTaskId = sheetForTaskId,
-        movePickerOpen = movePickerOpen,
-        noteDraft = noteDraft,
-        reminderSheet = reminderSheet,
-        customPicker = customPicker,
-        notificationPermissionOpen = notificationPermissionOpen,
+        itemSheet = ItemSheetUi(
+            movePickerOpen = movePickerOpen,
+            noteDraft = noteDraft,
+            reminder = reminderSheet,
+            customPicker = customPicker,
+            notificationPermissionOpen = notificationPermissionOpen,
+        ),
     )
 
     // ── The task's own list ──────────────────────────────────────────────────────────────────

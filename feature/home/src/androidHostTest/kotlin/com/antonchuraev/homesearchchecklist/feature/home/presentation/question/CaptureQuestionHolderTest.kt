@@ -352,6 +352,33 @@ class CaptureQuestionHolderTest {
         alarms -= mum.itemId
     }
 
+    /** The bar under a ticked task still promised "I'll remind you tomorrow at 09:00". */
+    @Test
+    fun `the confirmation goes when its task is done, not when another one is`() = test {
+        val holder = holder()
+        holder.confirmed(at("18:00"))
+        val promise = assertIs<CaptureQuestionMessage.Reminding>(messages.last())
+
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == milk.itemId) it.withChecked(true, 1L) else it })
+        assertEquals(promise, messages.last())
+        tickMum()
+
+        assertEquals(listOf(promise, CaptureQuestionMessage.Clear), messages.takeLast(2))
+    }
+
+    @Test
+    fun `the confirmation without a notification goes with the tick too`() = test {
+        val holder = holder()
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withReminderAt(at("18:00")) else it })
+        holder.onTaskSaved(mum, dueAt = at("18:00"), repeats = false)
+        holder.needsPermission(holder.state.value.saved!!.id, NotificationPermissionAction.SystemDialog, false)
+        holder.onPermissionResult(NotificationPermissionResult(granted = false, permanentlyDenied = false))
+        assertEquals(CaptureQuestionMessage.WithoutNotification(at("18:00")), messages.last())
+        tickMum()
+
+        assertEquals(CaptureQuestionMessage.Clear, messages.last())
+    }
+
     @Test
     fun `change on a done task says it is done and opens no picker`() = test {
         val holder = holder()

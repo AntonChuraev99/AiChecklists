@@ -20,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -211,6 +213,52 @@ class ItemSheetDueTest {
         sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
         assertEquals(ReminderTab.REPEAT, sheet.state.value.reminder?.tab)
         assertNotNull(sheet.state.value.reminder?.pendingRepeatConfig, "Save needs a rule to store")
+    }
+
+    // ── A repeat out of the task's own date ──
+
+    private fun moment(daysAhead: Long, hour: Int, minute: Int): Long =
+        LocalDate.now().plusDays(daysAhead).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private fun repeatConfig() = assertNotNull(sheet.state.value.reminder?.pendingRepeatConfig)
+
+    @Test
+    fun aRepeatStartsOnTheTasksDateAndTime() {
+        val own = moment(40, 17, 36)
+        for (type in RepeatType.entries) {
+            open(task.withReminderAt(own))
+            rungRepeats.clear()
+            sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+            sheet.onAction(ItemSheetAction.SmartPresetSelected(repeatConfig().copy(type = type)))
+            sheet.onAction(ItemSheetAction.RepeatSave)
+
+            assertEquals(task.withRepeatRule(ReminderRepeatRule(type), 17 * 60 + 36, own), stored, "$type")
+            assertEquals(listOf(own), rungRepeats, "$type")
+        }
+    }
+
+    /** The other way in: the reminder sheet opened on "Once", then its Repeat tab. */
+    @Test
+    fun anotherTimeChosenInTheSheetKeepsTheTasksDate() {
+        open(task.withReminderAt(moment(40, 17, 36)))
+        sheet.onAction(ItemSheetAction.ReminderClick)
+        sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+        sheet.onAction(ItemSheetAction.SmartPresetSelected(repeatConfig().copy(type = RepeatType.MONTHLY)))
+        sheet.onAction(ItemSheetAction.RepeatTimeChanged(8, 5))
+        sheet.onAction(ItemSheetAction.RepeatSave)
+
+        assertEquals(moment(40, 8, 5), stored.repeatNextAt)
+    }
+
+    @Test
+    fun aStoredSeriesOpenedAndSavedStaysWhereItWas() {
+        val series = task.withRepeatRule(ReminderRepeatRule(RepeatType.MONTHLY), 20 * 60, moment(12, 20, 0))
+        open(series)
+        sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+        assertEquals(series, stored)
+
+        sheet.onAction(ItemSheetAction.RepeatSave)
+        assertEquals(series, stored)
     }
 
     private companion object {

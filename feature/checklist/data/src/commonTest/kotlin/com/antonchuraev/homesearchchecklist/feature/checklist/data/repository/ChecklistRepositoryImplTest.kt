@@ -627,6 +627,25 @@ class ChecklistRepositoryImplTest {
         )
     }
 
+    /** "Every day from the 1st" must not be on the days before it. */
+    @Test
+    fun observeRemindersInRange_showsNothingBetweenNowAndTheFirstRingOfARepeat() = runTest {
+        val day = 86_400_000L
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val rule = ReminderRepeatRule(type = RepeatType.DAILY)
+        checklistDao.checklists.add(
+            Checklist(id = 1L, name = "Home", items = emptyList()).toEntityRow()
+                .copy(repeatRule = rule, repeatTimeOfDayMinutes = 540, repeatNextAt = now + 10 * day),
+        )
+        val daily = ChecklistFillItem(text = "Water", checked = false).withRepeatRule(rule, 540, now + 10 * day)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(daily)))
+
+        val rows = newRepo().observeRemindersInRange(now + 60_000L, now + 11 * day + day / 2).first()
+
+        // Halves of a day: a change of the clocks moves the second ring by an hour.
+        assertEquals(listOf(10L, 10L, 11L, 11L), rows.map { (it.reminderAt - now + day / 2) / day }.sorted())
+    }
+
     // ─── Tests: project colour, emoji, repeat rule and done tasks on the reminder entries ──
 
     @Test

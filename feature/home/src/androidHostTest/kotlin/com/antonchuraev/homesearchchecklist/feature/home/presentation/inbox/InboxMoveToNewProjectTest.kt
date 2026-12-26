@@ -164,7 +164,7 @@ class InboxMoveToNewProjectTest {
         assertEquals("   ", vm.content().moveNewProjectName)
         vm.onIntent(InboxIntent.OnMoveNewProjectDismiss)
         assertNull(vm.content().moveNewProjectName)
-        assertEquals(true, vm.content().movePickerOpen)
+        assertEquals(true, vm.content().itemSheet.movePickerOpen)
     }
 
     /** Two limits, so that a number written in the code cannot pass. */

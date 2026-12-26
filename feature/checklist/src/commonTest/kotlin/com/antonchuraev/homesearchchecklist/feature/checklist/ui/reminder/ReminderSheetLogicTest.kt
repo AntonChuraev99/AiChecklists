@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder
 
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
@@ -179,6 +180,54 @@ class ReminderSheetLogicTest {
         val config = PendingRepeatConfig().withChoice(RepeatChoice.Weekdays, todayIsoDay = 5)
 
         assertEquals(LocalDateTime(2026, 12, 28, 9, 0), local(config.firstTriggerAt(fridayAfternoon, berlin)))
+    }
+
+    private val task = ChecklistFillItem(text = "Pay the rent", checked = false)
+
+    private fun first(config: PendingRepeatConfig, choice: RepeatChoice) =
+        local(config.withChoice(choice, config.weekSeedDay(fridayAfternoon, berlin)).firstTriggerAt(fridayAfternoon, berlin))
+
+    /** 2027-01-02 is a Saturday. */
+    @Test
+    fun firstOne_isTheTasksOwnDateAndTime() {
+        val config = repeatSeedOf(task.withReminderAt(at(2027, 1, 2, 17, 36)), fridayAfternoon, berlin)
+        val own = LocalDateTime(2027, 1, 2, 17, 36)
+
+        assertEquals(17 to 36, config.timeHour to config.timeMinute)
+        for (choice in RepeatChoice.entries - RepeatChoice.Weekdays) assertEquals(own, first(config, choice), "$choice")
+        assertEquals(LocalDateTime(2027, 1, 4, 17, 36), first(config, RepeatChoice.Weekdays))
+        assertEquals(
+            LocalDateTime(2027, 1, 2, 8, 0),
+            first(config.copy(timeHour = 8, timeMinute = 0), RepeatChoice.Monthly),
+            "the date stays when the time is changed",
+        )
+        assertEquals(setOf(6), config.copy(type = RepeatType.WEEKLY).withUnit(RepeatType.WEEKLY, config.weekSeedDay(fridayAfternoon, berlin)).weekDays)
+    }
+
+    @Test
+    fun withoutADateAhead_theRepeatStartsAsBefore() {
+        for (item in listOf(null, task, task.withReminderAt(fridayAfternoon - 1))) {
+            assertEquals(PendingRepeatConfig(), repeatSeedOf(item, fridayAfternoon, berlin))
+        }
+        assertEquals(LocalDateTime(2026, 12, 26, 9, 0), first(PendingRepeatConfig(), RepeatChoice.Monthly))
+    }
+
+    @Test
+    fun aStoredSeries_keepsItsDays_untilItsRuleIsChanged() {
+        val next = at(2027, 1, 12, 20)
+        fun seed(rule: ReminderRepeatRule) = repeatSeedOf(task.withRepeatRule(rule, 20 * 60, next), fridayAfternoon, berlin)
+
+        for (rule in listOf(
+            ReminderRepeatRule(RepeatType.MONTHLY),
+            ReminderRepeatRule(RepeatType.YEARLY),
+            ReminderRepeatRule(RepeatType.WEEKLY),
+            ReminderRepeatRule(RepeatType.WEEKLY, interval = 2, weekDays = setOf(2)),
+            ReminderRepeatRule(RepeatType.DAILY, interval = 30),
+        )) {
+            assertEquals(next, seed(rule).firstTriggerAt(fridayAfternoon, berlin), "$rule")
+            assertEquals(LocalDateTime(2027, 1, 12, 8, 0), local(seed(rule).copy(timeHour = 8).firstTriggerAt(fridayAfternoon, berlin)), "$rule")
+        }
+        assertEquals(LocalDateTime(2026, 12, 25, 20, 0), first(seed(ReminderRepeatRule(RepeatType.MONTHLY)), RepeatChoice.Daily))
     }
 
     // ── "Ends on date" ────────────────────────────────────────────
