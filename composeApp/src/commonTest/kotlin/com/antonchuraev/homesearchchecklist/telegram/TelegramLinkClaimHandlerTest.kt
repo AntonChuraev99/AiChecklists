@@ -71,6 +71,22 @@ class TelegramLinkClaimHandlerTest {
         assertEquals(listOf<TelegramSnackbar>(TelegramSnackbar.Linked("anton")), snackbars)
     }
 
+    /** Two instances of the app's screen in one process: the second claim would answer "expired" to a success. */
+    @Test
+    fun oneToken_twoScreens_isClaimedOnce() = runTest {
+        val phase = MutableStateFlow(TelegramAuthPhase.SignedOut)
+        repeat(2) { backgroundScope.launch { pending.handleEach(awaitVisible = {}) { handle(it, phase) } } }
+        pending.submit("tok")
+        runCurrent()
+        assertEquals(1, screenOpens)
+
+        phase.value = TelegramAuthPhase.SignedIn
+        runCurrent()
+
+        assertEquals(listOf("tok"), repository.claimedTokens)
+        assertEquals(listOf<TelegramSnackbar>(TelegramSnackbar.Linked("anton")), snackbars)
+    }
+
     @Test
     fun signedIn_claimSucceeds_announcesOpensScreenAndConsumes() = runTest {
         pending.submit("tok")
