@@ -712,6 +712,20 @@ class WelcomeOnboardingViewModelTest {
     }
 
     @Test
+    fun firstTask_aDayWithItsMonth_isUnderstood() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        vm.type("Зарядка 1 января в 10:00")
+        advanceUntilIdle()
+
+        vm.onIntent(OnboardingIntent.OnFirstTaskSend)
+        advanceUntilIdle()
+
+        val task = assertNotNull(fakeChecklistRepository.inboxFill).items.single()
+        assertEquals("Зарядка", task.text)
+        assertEquals(Instant.parse("2027-01-01T10:00:00Z").toEpochMilliseconds(), task.reminderAt)
+    }
+
+    @Test
     fun firstTask_plantsExample_repeatsEverySaturday() = runTest(testDispatcher) {
         val vm = createViewModel()
         vm.onIntent(OnboardingIntent.OnExampleClick(OnboardingExample.WaterPlants))

@@ -646,6 +646,42 @@ class ChecklistRepositoryImplTest {
         assertEquals(listOf(10L, 10L, 11L, 11L), rows.map { (it.reminderAt - now + day / 2) / day }.sorted())
     }
 
+    /** A daily list and a daily task, both due next at [next] after [rang] rings; the days they stand on, counted from now. */
+    private suspend fun daysOfADailyRepeat(next: Long, rang: Int): List<Long> {
+        val day = 86_400_000L
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val rule = ReminderRepeatRule(type = RepeatType.DAILY)
+        checklistDao.checklists.add(
+            Checklist(id = 1L, name = "Home", items = emptyList()).toEntityRow()
+                .copy(repeatRule = rule, repeatTimeOfDayMinutes = 540, repeatNextAt = now + next, repeatOccurrenceCount = rang),
+        )
+        val task = ChecklistFillItem(text = "Water", checked = false)
+            .withRepeatRule(rule, 540, now + next)
+            .withRepeatAdvanced(now + next, rang)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(task)))
+
+        val rows = newRepo().observeRemindersInRange(now - 12 * day, now + next + day / 2).first()
+        val days = rows.groupBy({ it is TodayReminderInfo.ItemLevel }, { (it.reminderAt - now - next + 100 * day + day / 2) / day - 100 })
+        assertEquals(days[false], days[true], "a list and a task go by one rule")
+        return days.getValue(true)
+    }
+
+    /** "Every day from the 1st of January" was overdue in the Calendar on the 20th and 24th of December. */
+    @Test
+    fun observeRemindersInRange_aRepeatThatNeverRang_hasNoPast() = runTest {
+        assertEquals(listOf(0L), daysOfADailyRepeat(next = 10 * 86_400_000L, rang = 0))
+    }
+
+    @Test
+    fun observeRemindersInRange_aRepeatThatRang_keepsThoseDaysAndNoneBeforeItsStart() = runTest {
+        assertEquals(listOf(-3L, -2L, -1L, 0L), daysOfADailyRepeat(next = 3_600_000L, rang = 3))
+    }
+
+    @Test
+    fun observeRemindersInRange_aFirstOccurrenceThatIsLate_stays() = runTest {
+        assertEquals(listOf(0L), daysOfADailyRepeat(next = -3_600_000L, rang = 0))
+    }
+
     // ─── Tests: project colour, emoji, repeat rule and done tasks on the reminder entries ──
 
     @Test

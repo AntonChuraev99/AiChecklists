@@ -23,6 +23,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
@@ -455,6 +457,44 @@ class TodayViewModelTest {
 
         assertEquals(listOf(1L), vm.shown().pastDue.map { it.checklistId })
         screen.cancel()
+    }
+
+    // ── 2c. "My day" has what stayed from yesterday ──────────────────────────
+
+    private fun TodayViewModel.myDayRows() = assertIs<MyDayState.Content>(myDay.value).today.map { it.itemId }
+
+    /** The morning notification said "3 tasks left from yesterday" and opened an empty page. */
+    @Test
+    fun myDay_showsTheVeryTasksTheMorningNotificationCounts_andTheClassicTodayDoesNot() = runTest {
+        var now = at(29, 9)
+        val all = listOf(
+            itemLevelReminder(itemId = "old", reminderAt = at(25, 12)),
+            itemLevelReminder(itemId = "three days", reminderAt = at(26, 12)),
+            itemLevelReminder(itemId = "daily", reminderAt = at(28, 8), isRecurring = true),
+            itemLevelReminder(itemId = "yesterday", reminderAt = at(28, 23, 59)),
+            checklistLevelReminder(7L, reminderAt = at(28, 10)),
+        )
+        val repo = DatedRepository(all)
+        val carryOver = CarryOverUseCase(repo, ItemReminderWriter(repo, NoOpScheduler(), NoOpAnalytics()), logger)
+        val vm = TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser, carryOver = carryOver, clock = { now },
+        )
+        val screen = launch { vm.myDay.collect {} }
+        val classic = launch { vm.screenState.collect {} }
+        runCurrent()
+
+        val counted = carryOver.observeStayedFromYesterday(kotlin.time.Instant.fromEpochMilliseconds(now)).first().map { it.itemId }
+        assertEquals(listOf("three days", "yesterday"), counted)
+        assertEquals(counted, vm.myDayRows())
+        assertIs<TodayScreenState.Empty>(vm.screenState.value)
+
+        // Midnight with the page open: what was left on the 26th is out of the window now.
+        now = at(30, 0)
+        advanceTimeBy(16 * 3_600_000L)
+        runCurrent()
+        assertEquals(listOf<String?>("yesterday"), vm.myDayRows())
+        screen.cancel()
+        classic.cancel()
     }
 
     // ── 3. Sort: past-due ascending, future-today ascending ─────────────────

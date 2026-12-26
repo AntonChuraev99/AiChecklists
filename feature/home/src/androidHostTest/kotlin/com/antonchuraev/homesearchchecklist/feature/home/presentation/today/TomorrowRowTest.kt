@@ -25,6 +25,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
@@ -126,7 +128,7 @@ class TomorrowRowTest {
         otherTab = otherTab,
     )
 
-    private fun viewModel() = TodayViewModel(
+    private fun viewModel(carryOver: CarryOverUseCase? = null) = TodayViewModel(
         repository = repository,
         ensureInbox = EnsureInboxUseCase(repository, analytics, NoOpAppLogger),
         appNavigator = FakeNavigator(),
@@ -141,6 +143,7 @@ class TomorrowRowTest {
         ),
         smartDateParser = NoOpSmartDateParser,
         completedItems = completed,
+        carryOver = carryOver,
         datastore = store,
         captureQuestion = question,
     )
@@ -286,6 +289,33 @@ class TomorrowRowTest {
         settle()
         assertNull(question.state.value.question)
         row.assertExists()
+    }
+
+    @Test
+    fun `the day is not finished while something is left from yesterday, and undo brings it back`() {
+        val rent = ChecklistFillItem(text = "Pay the rent", checked = false).withReminderAt(System.currentTimeMillis() - 86_400_000L)
+        fill.value = fill.value.copy(items = listOf(rent) + fill.value.items)
+        vm = viewModel(CarryOverUseCase(repository, ItemReminderWriter(repository, NoOpScheduler(), analytics), NoOpAppLogger))
+        settle()
+        fun day() = vm!!.myDay.value as MyDayState.Content
+        val plan = planMyDay(day().today, day().nowMillis)
+        assertEquals("Buy milk", plan.next?.title)
+        assertEquals(listOf<String?>("Pay the rent"), plan.earlierDays.map { it.title })
+
+        vm!!.onIntent(TodayIntent.OnTaskDone(plan.next!!))
+        settle()
+        compose.onNodeWithText("Pay the rent").assertExists()
+        compose.onNodeWithTag("my_day_all_done").assertDoesNotExist()
+        row.assertDoesNotExist()
+
+        tickLast()
+        assertEquals(2, day().doneToday)
+        compose.onNodeWithTag("my_day_all_done").assertExists()
+
+        vm!!.onIntent(TodayIntent.OnUndoDone(plan.earlierDays.single()))
+        settle()
+        assertEquals(listOf<String?>("Pay the rent"), day().today.map { it.title })
+        compose.onNodeWithTag("my_day_all_done").assertDoesNotExist()
     }
 
     private class MemoryStore : DataStore<Preferences> {

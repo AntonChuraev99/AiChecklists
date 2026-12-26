@@ -99,6 +99,90 @@ class SmartDateParserTest {
         assertEquals("пятницу" to "Встреча, кафе", title("Встреча в пятницу, кафе, в 15:00"))
     }
 
+    // ─── A day with its month ─────────────────────────────────────────────────
+
+    private fun title(input: String): String? = parser.parse(input, now, timeZone)
+        ?.let { titleWithoutDate(input, it, parser, Instant.fromEpochMilliseconds(now), timeZone) }
+
+    /** "1 января в 10:00" was set for ten o'clock today. */
+    @Test
+    fun aDayWithItsMonth_isThatDay_andLeavesTheTitle() {
+        val jan1at10 = localMillis(2027, 1, 1, 10)
+        val jan1 = localMillis(2027, 1, 1, 9)
+        mapOf(
+            "Зарядка 1 января в 10:00" to ("Зарядка" to jan1at10),
+            "Зарядка в 10:00 1 января" to ("Зарядка" to jan1at10),
+            "Зарядка в 10 1 января" to ("Зарядка" to jan1at10),
+            "Зарядка 1 января в 10" to ("Зарядка" to jan1at10),
+            "Зарядка 1 января" to ("Зарядка" to jan1),
+            "Зарядка 1 янв. в 10:00" to ("Зарядка" to jan1at10),
+            "1 января в 10:00 зарядка" to ("Зарядка" to jan1at10),
+            "1 января, позвонить маме в 10:00" to ("Позвонить маме" to jan1at10),
+            "Сдать отчёт к 15 июня в 18:00" to ("Сдать отчёт" to localMillis(2026, 6, 15, 18)),
+            "Workout January 1 at 10am" to ("Workout" to jan1at10),
+            "Workout on January 1st at 10 am" to ("Workout" to jan1at10),
+            "Workout at 10am January 1" to ("Workout" to jan1at10),
+            "Workout at 10 January 1" to ("Workout" to jan1at10),
+            "Workout Jan 1" to ("Workout" to jan1),
+            "Workout 1 Jan" to ("Workout" to jan1),
+            "Pay the rent by the 1st of January" to ("Pay the rent" to jan1),
+            "Dentist May 20" to ("Dentist" to localMillis(2026, 5, 20, 9)),
+            "Dentist May 12" to ("Dentist" to localMillis(2027, 5, 12, 9)),
+            "Зарядка 13 мая в 18:00" to ("Зарядка" to localMillis(2026, 5, 13, 18)),
+            "Workout January 1, 2028 at 10am" to ("Workout" to localMillis(2028, 1, 1, 10)),
+            "Зарядка 1 января 2028 года в 10:00" to ("Зарядка" to localMillis(2028, 1, 1, 10)),
+        ).forEach { (typed, expected) -> assertEquals(expected, title(typed) to due(typed), typed) }
+    }
+
+    @Test
+    fun aDayWithItsMonth_isTheWholeToken() {
+        val result = assertNotNull(parser.parse("Зарядка 1 января в 10:00", now, timeZone))
+        assertEquals("1 января", result.originalSubstring)
+        assertEquals(10 * 60, result.timeOfDayMinutes)
+        assertNull(parser.parse("Jan 1", now, timeZone)?.timeOfDayMinutes)
+        assertEquals("Jan 1", title("Jan 1"), "nothing else is left to call it by")
+    }
+
+    /** The date beside its weekday is one day, said twice; a weekday elsewhere is the due, as it was. */
+    @Test
+    fun aWeekdayBesideTheDate_isTheDate() {
+        assertEquals(localMillis(2027, 1, 1, 10), due("Ёлка в пятницу 1 января в 10:00"))
+        assertEquals(localMillis(2027, 1, 1, 9), due("Party on Friday, January 1"))
+        assertEquals(localMillis(2026, 5, 15, 9), due("в пятницу купить билеты на 5 января"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("завтра купить билеты на 5 января"))
+    }
+
+    @Test
+    fun aRangeOrANumberWithoutAMonth_isReadAsBefore() {
+        listOf(
+            "Отпуск 5 – 10 января",
+            "Отпуск 5-10 января",
+            "Отпуск 5 января – 10 января",
+            "Отпуск с 5 по 10 января",
+            "Отпуск с 5 января по 10 января",
+            "Conference Jan 5 - 10",
+            "Conference Jan 5 – Jan 10",
+            "Дежурство 10 и 15 января",
+            "Дежурство 10, 15 января",
+            "Отчёт за 15 января",
+            "Photos from Jan 15",
+            "Купить 2 билета",
+            "2 may be enough",
+            "Встреча 31 февраля",
+            "Встреча 1 января 2020",
+        ).forEach { assertNull(due(it), it) }
+        // Ten o'clock has just come: the next one is tomorrow's.
+        assertEquals(localMillis(2026, 5, 14, 10), due("глава 5 в 10:00"))
+        assertEquals(localMillis(2026, 5, 14, 10), due("Отпуск 5 – 10 января, сбор в 10:00"))
+    }
+
+    /** Today's date with its hour behind: neither tomorrow nor a year from now. The words stay, nothing is set. */
+    @Test
+    fun todaysDate_whoseHourHasPassed_setsNothing() {
+        assertNull(parser.parse("Зарядка 13 мая", now, timeZone))
+        assertNull(parser.parse("Зарядка 13 мая в 8:00", now, timeZone))
+    }
+
     // ─── RU Happy Path (10 tests) ─────────────────────────────────────────────
 
     @Test

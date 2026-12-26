@@ -47,6 +47,23 @@ class DraftTitleTest {
         "Dinner tonight at 8" to "Dinner",
     )
 
+    @Test
+    fun aDayWithItsMonthLeavesTheTitle() {
+        check(
+            "Зарядка 1 января в 10:00" to "Зарядка",
+            "Зарядка в 10:00 1 января" to "Зарядка",
+            "Workout January 1 at 10am" to "Workout",
+            "Отпуск 5 – 10 января" to "Отпуск 5 – 10 января",
+            "Купить 2 билета" to "Купить 2 билета",
+        )
+        val typed = draft("Зарядка 1 января в 10:00")
+        assertEquals(Instant.parse("2027-01-01T10:00:00Z").toEpochMilliseconds(), typed.resolveReminderAtNow(now, TimeZone.UTC))
+        // Over the chip of the screen's own day as well.
+        val onMyDay = dayScreenDraft(now, TimeZone.UTC).copy(text = typed.text, parsedToken = typed.parsedToken)
+        assertEquals(Instant.parse("2027-01-01T10:00:00Z").toEpochMilliseconds(), onMyDay.resolveReminderAtNow(now, TimeZone.UTC))
+        assertEquals("Зарядка", onMyDay.title())
+    }
+
     /** The chip a screen put there gives way to the words; a chip the person tapped does not. */
     @Test
     fun aDateTypedOverTheScreensOwnChipWins() {

@@ -30,6 +30,20 @@ import kotlinx.datetime.TimeZone
  */
 class ReminderCoordinatorTest {
 
+    /** A task that already rang, moved to start on the 1st of January, has rung by the new schedule not once. */
+    @Test
+    fun setItemReminder_aStartPutOff_beginsTheCountAnew_aNewHourKeepsIt() = runTest {
+        val rang = ChecklistFillItem(text = "Water", checked = false).withRepeatRule(daily, 9 * 60, today0900).withRepeatAdvanced(today0900, 5)
+        val fill = ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(rang))
+        suspend fun countFrom(startIso: String?) = coordinator.setItemReminder(
+            7L, fill, rang, reminderAt = null, repeatRule = daily, repeatTimeOfDayMinutes = 10 * 60, fullScreen = false,
+            repeatStartAt = startIso?.let(::millis),
+        ).repeatOccurrenceCount
+        assertEquals(0, countFrom("2027-01-01T10:00:00Z"))
+        assertEquals(5, countFrom("2026-12-11T10:00:00Z"))
+        assertEquals(5, countFrom(null))
+    }
+
     private val log = mutableListOf<String>()
     private val repository = RecordingRepository(log)
     private val scheduler = RecordingScheduler(log)
