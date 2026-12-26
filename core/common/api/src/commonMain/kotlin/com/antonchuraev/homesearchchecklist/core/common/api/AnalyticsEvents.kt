@@ -225,7 +225,7 @@ object AnalyticsEvents {
      *   -> [Checklist.CREATED] with [AnalyticsParams.SOURCE] = "gallery"   (success)
      *   -> [DEEPLINK_FAILED] with [AnalyticsParams.REASON]                 (failure)
      *
-     * opened = created(gallery) + failed. A gap between them means slugs are resolving to
+     * opened = created(gallery) + reopened + failed. A gap between them means slugs are resolving to
      * nothing (stale gallery page / Firestore drift) — invisible before these events existed.
      * Every event carries [AnalyticsParams.TEMPLATE_SLUG] plus any utm_* captured off the
      * deep-link, so organic traffic is attributable to the exact landing page.
@@ -248,9 +248,16 @@ object AnalyticsEvents {
         /**
          * The deep-link arrived but no checklist was created. Param [AnalyticsParams.REASON]:
          * "not_found" (unknown/stale slug — the gallery page and Firestore have drifted apart)
-         * | "error" (fetch/persist failure — carries [AnalyticsParams.ERROR_MESSAGE]).
+         * | "error" (fetch/persist failure — carries [AnalyticsParams.ERROR_MESSAGE];
+         * [ERROR_FREE_LIMIT] there = refused by the free checklist limit, the app opened the paywall).
          */
         const val DEEPLINK_FAILED = "gallery_deeplink_failed"
+
+        /** [AnalyticsParams.ERROR_MESSAGE] of a link refused by the free limit; the web app sends the same. */
+        const val ERROR_FREE_LIMIT = "free_checklist_limit"
+
+        /** The link's list was already there and was opened instead of a second copy. */
+        const val DEEPLINK_REOPENED = "gallery_deeplink_reopened"
     }
 
     // ─── Checklist detail — items & menus ────────────────────────────────────

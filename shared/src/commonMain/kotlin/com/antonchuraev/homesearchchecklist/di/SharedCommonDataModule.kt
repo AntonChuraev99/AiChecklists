@@ -7,6 +7,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsReposito
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.di.datastoreModule
 import com.antonchuraev.homesearchchecklist.csat.CsatManager
+import com.antonchuraev.homesearchchecklist.deeplink.GalleryLists
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatDataModule
 import com.antonchuraev.homesearchchecklist.feature.analyze.di.analyzeDataModule
@@ -60,6 +61,7 @@ val sharedCommonDataModule = module {
     // Platform-agnostic hand-off for a gallery deep-link slug. Platform entry points
     // (Android MainActivity) pushes the parsed slug; App.kt observes + handles it.
     single { PendingGalleryDeepLink() } bind LinkedListArrival::class
+    single { GalleryLists(get(), get(), get(), get(), get(), get()) }
     // Gate for the one-time initial upload step of the sync pipeline.
     // Interface lives in :feature:checklist:data; impl is here so the feature module
     // stays free of any DataStore dependency (same boundary as FirestoreSyncDataSource).

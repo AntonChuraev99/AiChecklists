@@ -19,7 +19,9 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.common.impl.AndroidAppLogger
 import com.antonchuraev.homesearchchecklist.csat.ObservableAnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.AndroidSystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
+import com.antonchuraev.homesearchchecklist.core.datastore.api.SystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.aichecklists.R
 import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationStyle
@@ -135,6 +137,8 @@ actual fun platformModule(): Module = module {
             morningPrefs = get(),
         )
     }
+    // The language chosen for the app in the system settings (Android 13+): LanguageRepository reads it.
+    single<SystemAppLanguage> { AndroidSystemAppLanguage(AppContextHolder.context) }
     // Makes the morning summary setting work: MorningSummaryRepository looks it up on use.
     single<MorningSummaryAlarm> { get<RetentionPushScheduler>() }
     // ChecklistReminderScheduler comes from :androidApp, so this resolves only in the running app.

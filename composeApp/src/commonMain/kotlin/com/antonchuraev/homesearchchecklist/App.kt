@@ -16,9 +16,11 @@ import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateWeeklyChecklistUseCase
+import com.antonchuraev.homesearchchecklist.deeplink.GalleryLists
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.deeplink.handleGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.deeplink.openListsFromGalleryLinks
+import com.antonchuraev.homesearchchecklist.deeplink.openPaywallsFromGalleryLinks
 import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
@@ -29,6 +31,7 @@ import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionHost
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguageSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
@@ -43,7 +46,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBott
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.persistAppLocale
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.presentation.components.WidgetInstructionOverlay
@@ -322,6 +324,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.antonchuraev.homesearchchecklist.activation.WidgetPromoSheet
 import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 import kotlinx.datetime.plus
@@ -397,23 +400,30 @@ fun App() {
         }
 
         val languageRepository: LanguageRepository = remember { koin.get<LanguageRepository>() }
+        val languageSync: AppLanguageSync = remember { koin.get<AppLanguageSync>() }
         // Collect the language DIRECTLY — do NOT use collectAsStateWithLifecycle(initialValue = …).
         // An initialValue placeholder caused an infinite Activity-recreate loop on Android 33+:
         // each (re)composition first sees the placeholder (System → empty LocaleList) and only then
-        // the real value (e.g. English → [en]). Because persistAppLocale() → setApplicationLocales()
+        // the real value (e.g. English → [en]). Because syncWithSystem() → setApplicationLocales()
         // RECREATES the Activity, the placeholder and the real value kept flipping the system locale
         // [] ↔ [en], each flip triggering another recreate → it never settled. A raw Flow collect
-        // emits the real DataStore value first, so persistAppLocale converges after at most one
-        // (migration) recreate; distinctUntilChanged drops duplicate emissions within a session.
+        // emits the real value first — the person's latest choice, made here or in the system settings —
+        // and syncWithSystem writes to the system only a choice made HERE, so it converges after at most one
+        // recreate; distinctUntilChanged drops duplicate emissions within a session.
         LaunchedEffect(Unit) {
             languageRepository.language.distinctUntilChanged().collect { lang ->
+                // Android 33+: the system per-app language follows a choice made in the app, and the other way
+                // round (no-op elsewhere). First: what "System" means below is read from the system.
+                runCatching { languageSync.syncWithSystem() }.onFailure { e ->
+                    if (e is CancellationException) throw e
+                    logger.error("Language", "syncing the app language with the system failed: ${e.message}", e)
+                }
                 customAppLocale = lang.tag    // drives Compose string resources immediately (all platforms)
-                persistAppLocale(lang.tag)    // Android 33+: durable system per-app locale (no-op elsewhere)
             }
         }
         // Two complementary layers protect the chosen language against the Google Play
         // Billing sheet resetting the process-global Locale.getDefault():
-        //  • Android 33+ — persistAppLocale() hands the locale to the OS, which keeps our
+        //  • Android 33+ — syncWithSystem() hands the locale to the OS, which keeps our
         //    process locale correct across the whole billing round-trip → no flash at all.
         //  • Android <33 — no system per-app-locale API, so MainActivity.onResume re-asserts
         //    synchronously before the next frame. That kills the "stuck in device language
@@ -555,18 +565,32 @@ fun App() {
             // (a LaunchedEffect body is not) — see GalleryDeepLinkFunnelTest.
             val pendingGalleryDeepLink: PendingGalleryDeepLink = koinInject()
             val createFromGalleryUseCase: CreateChecklistFromGalleryTemplateUseCase = koinInject()
+            val galleryLists: GalleryLists = koinInject()
             val analyticsTracker: AnalyticsTracker = koinInject()
             val completeOnboardingUseCase: CompleteOnboardingUseCase = koinInject()
             val galleryNotFoundMessage = stringResource(Res.string.gallery_deeplink_not_found)
             val galleryErrorMessage = stringResource(Res.string.gallery_deeplink_error)
+            // Every Activity instance collects these holders, the stopped ones too: an arrival waits for a
+            // visible one, and ArrivalGate gives it to one of them.
+            val arrivalLifecycle = LocalLifecycleOwner.current.lifecycle
+            val awaitVisible: suspend () -> Unit = {
+                arrivalLifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+            }
             LaunchedEffect(Unit) {
-                pendingGalleryDeepLink.pending.collect { link ->
-                    if (link == null || link.slug.isBlank()) return@collect
+                pendingGalleryDeepLink.handleEach(awaitVisible) { link ->
                     handleGalleryDeepLink(
                         link = link,
                         pending = pendingGalleryDeepLink,
                         analyticsTracker = analyticsTracker,
-                        createFromGallery = { slug -> createFromGalleryUseCase(slug) },
+                        createFromGallery = { slug ->
+                            createFromGalleryUseCase(slug) { checklistId ->
+                                persisted(checklistId)
+                                galleryLists.remember(slug, checklistId)
+                            }
+                        },
+                        findExisting = galleryLists::find,
+                        isLimitReached = galleryLists::isFreeLimitReached,
+                        onLimitReached = pendingGalleryDeepLink::offerPaywall,
                         // Only recorded: the splash still replaces the stack after this.
                         onCreated = pendingGalleryDeepLink::offerList,
                         // Not awaited: the splash waits for the link to be consumed, not for a snackbar.
@@ -578,7 +602,10 @@ fun App() {
             LaunchedEffect(Unit) {
                 openListsFromGalleryLinks(
                     pending = pendingGalleryDeepLink,
-                    awaitScreen = { navigator.awaitShellOrOnboarding() },
+                    awaitScreen = {
+                        awaitVisible()
+                        navigator.awaitShellOrOnboarding()
+                    },
                     leaveOnboarding = {
                         navigator.leaveOnboarding(
                             report = analyticsTracker::onboardingCompletedByLink,
@@ -587,6 +614,21 @@ fun App() {
                         )
                     },
                     openList = { navigator.navigateToChecklistDetail(it, clearBackStack = true) },
+                )
+            }
+            LaunchedEffect(Unit) {
+                openPaywallsFromGalleryLinks(
+                    pending = pendingGalleryDeepLink,
+                    awaitScreen = {
+                        awaitVisible()
+                        navigator.awaitShellOrOnboarding()
+                    },
+                    openPaywall = {
+                        // A second tap on a link over the open paywall must not stack another one.
+                        if (navigator.backStack.lastOrNull() !is AppNavRoute.Paywall) {
+                            navigator.navigateToPaywall(source = "gallery_link_limit")
+                        }
+                    },
                 )
             }
 
@@ -619,8 +661,7 @@ fun App() {
             val telegramLinkRepository: TelegramLinkRepository = koinInject()
             LaunchedEffect(Unit) {
                 val telegramAuthPhase = telegramAuthPhaseFlow(googleAuthRepository, userDataRepository)
-                pendingTelegramLink.pending.collect { token ->
-                    if (token.isNullOrBlank()) return@collect
+                pendingTelegramLink.handleEach(awaitVisible) { token ->
                     handleTelegramLinkClaim(
                         token = token,
                         pending = pendingTelegramLink,
@@ -635,12 +676,15 @@ fun App() {
                         openTelegramScreen = {
                             openTelegramScreen(AnalyticsEvents.Telegram.SCREEN_SOURCE_DEEP_LINK)
                         },
+                        // Not awaited: the next token must not wait for this snackbar to go.
                         showSnackbar = { message ->
-                            val withDuration = resolveTelegramSnackbar(message)
-                            snackbarHostState.showSnackbar(
-                                message = withDuration.text,
-                                duration = withDuration.duration,
-                            )
+                            launch {
+                                val withDuration = resolveTelegramSnackbar(message)
+                                snackbarHostState.showSnackbar(
+                                    message = withDuration.text,
+                                    duration = withDuration.duration,
+                                )
+                            }
                         },
                     )
                 }

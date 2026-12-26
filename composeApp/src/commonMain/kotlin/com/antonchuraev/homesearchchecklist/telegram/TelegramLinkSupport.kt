@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.telegram
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
+import com.antonchuraev.homesearchchecklist.deeplink.ArrivalGate
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramAccountError
 import com.antonchuraev.homesearchchecklist.feature.user.data.remote.TelegramLinkStatus
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
@@ -106,7 +107,7 @@ internal fun TelegramAccountError.toReason(): TelegramErrorReason = when (this) 
  * (mirrors [com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink]).
  *
  * Platform entry points ([submit]): Android `MainActivity` on the App Link.
- * App.kt hands each token to [handleTelegramLinkClaim], which waits for Google sign-in, claims and
+ * App.kt takes the tokens with [handleEach] and hands each to [handleTelegramLinkClaim], which waits for Google sign-in, claims and
  * [consume]s it. A [StateFlow] so a token submitted before the collector mounts is not lost.
  *
  * [linkChanged] tells an open Telegram screen that the link state changed outside it (a claim), so
@@ -115,6 +116,12 @@ internal fun TelegramAccountError.toReason(): TelegramErrorReason = when (this) 
 class PendingTelegramLink {
     private val _pending = MutableStateFlow<String?>(null)
     val pending: StateFlow<String?> = _pending.asStateFlow()
+
+    private val gate = ArrivalGate()
+
+    /** Every token, one at a time across all the screens of the process; see [ArrivalGate.handleEach]. */
+    suspend fun handleEach(awaitVisible: suspend () -> Unit, handle: suspend (String) -> Unit) =
+        gate.handleEach(pending, awaitVisible, handle)
 
     private val _linkChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val linkChanged: SharedFlow<Unit> = _linkChanged.asSharedFlow()

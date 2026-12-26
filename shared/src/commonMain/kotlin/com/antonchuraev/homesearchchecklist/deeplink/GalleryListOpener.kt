@@ -1,7 +1,5 @@
 package com.antonchuraev.homesearchchecklist.deeplink
 
-import kotlinx.coroutines.flow.filterNotNull
-
 /**
  * Opens every list a gallery link made ([PendingGalleryDeepLink.offerList]). Never returns.
  *
@@ -9,7 +7,7 @@ import kotlinx.coroutines.flow.filterNotNull
  * stack, which wipes a route pushed earlier. A cancelled collector (Activity recreation) leaves the
  * id in [pending] for the next one.
  *
- * @param awaitScreen suspends until the app shell or onboarding is on screen.
+ * @param awaitScreen suspends until the app shell or onboarding is on screen, in a visible app.
  * @param leaveOnboarding ends onboarding when it is on screen, does nothing otherwise.
  */
 suspend fun openListsFromGalleryLinks(
@@ -18,9 +16,17 @@ suspend fun openListsFromGalleryLinks(
     leaveOnboarding: suspend () -> Unit,
     openList: (checklistId: Long) -> Unit,
 ) {
-    pending.listToOpen.filterNotNull().collect { checklistId ->
-        awaitScreen()
+    pending.handleEachList(awaitVisible = awaitScreen) { checklistId ->
         leaveOnboarding()
         if (pending.takeList(checklistId)) openList(checklistId)
     }
+}
+
+/** Opens the paywall for every link the free limit refused; waits like [openListsFromGalleryLinks]. Never returns. */
+suspend fun openPaywallsFromGalleryLinks(
+    pending: PendingGalleryDeepLink,
+    awaitScreen: suspend () -> Unit,
+    openPaywall: () -> Unit,
+) {
+    pending.handleEachPaywall(awaitVisible = awaitScreen) { openPaywall() }
 }

@@ -18,7 +18,9 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.AiExperimentPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguageSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.SystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.NavExperimentPrefsRepository
@@ -39,11 +41,14 @@ import com.antonchuraev.homesearchchecklist.core.datastore.impl.ReminderDelivery
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.TelegramLinkCacheRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.TelegramPromoPrefsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.ThemeRepositoryImpl
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val datastoreModule = module {
     single<ThemeRepository> { ThemeRepositoryImpl(dataStore = get()) }
-    single<LanguageRepository> { LanguageRepositoryImpl(dataStore = get()) }
+    // SystemAppLanguage is bound on Android only (platformModule).
+    single { LanguageRepositoryImpl(dataStore = get(), system = getOrNull<SystemAppLanguage>()) } binds
+        arrayOf(LanguageRepository::class, AppLanguageSync::class)
     single<AiChatPreferencesRepository> { AiChatPreferencesRepositoryImpl(dataStore = get()) }
     single<HintsRepository> { HintsRepositoryImpl(dataStore = get(), logger = get()) }
     single<FirstChecklistRepository> { FirstChecklistRepositoryImpl(dataStore = get()) }

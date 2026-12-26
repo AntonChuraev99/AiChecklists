@@ -51,6 +51,9 @@ private const val PAYWALL_SOURCE_RECURRING_LIMIT = "create_recurring_limit"
 /** Fallback time of day for a staged repeat whose config never reached the time picker. */
 private const val DEFAULT_REPEAT_MINUTES = 9 * 60
 
+/** A longer first line of a handed-over text is a sentence, not a title. */
+private const val MAX_NAME_FROM_TEXT = 60
+
 class CreateChecklistViewModel(
     private val editChecklistId: Long?,
     private val initialText: String? = null,
@@ -96,13 +99,7 @@ class CreateChecklistViewModel(
         ReminderCoordinator(checklistRepository, reminderScheduler),
 ) : AppViewModel<CreateChecklistState, CreateChecklistIntent, Nothing>() {
 
-    private val _screenState = MutableStateFlow(CreateChecklistState(
-        isEditMode = editChecklistId != null,
-        editChecklistId = editChecklistId,
-        // Prefill items from shared/selected text (ACTION_PROCESS_TEXT "New checklist" action).
-        // Only applies in create mode — edit mode loads from the persisted checklist.
-        items = if (editChecklistId == null) splitIntoItems(initialText) else emptyList()
-    ))
+    private val _screenState = MutableStateFlow(initialState())
     override val screenState: StateFlow<CreateChecklistState> = _screenState.asStateFlow()
 
     /**
@@ -138,15 +135,23 @@ class CreateChecklistViewModel(
     }
 
     /**
-     * Splits prefilled [text] into checklist items: one item per non-blank line.
-     * Single-line text becomes a single item. Returns empty for null/blank input.
+     * The form prefilled from a text handed over by another app (ACTION_PROCESS_TEXT "New checklist"). Only in
+     * create mode: edit mode loads the persisted checklist.
+     *
+     * The project form takes the only line as the name, and of several lines the first one if it is short; the
+     * rest are tasks. The classic form keeps every line as a task (see [useProjectForm]).
      */
-    private fun splitIntoItems(text: String?): List<ChecklistItem> {
-        if (text.isNullOrBlank()) return emptyList()
-        return text.lines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .map { ChecklistItem(it, false) }
+    private fun initialState(): CreateChecklistState {
+        val lines = initialText.takeIf { editChecklistId == null }.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val name = lines.firstOrNull()?.takeIf { useProjectForm && (lines.size == 1 || it.length <= MAX_NAME_FROM_TEXT) }
+        return CreateChecklistState(
+            isEditMode = editChecklistId != null,
+            editChecklistId = editChecklistId,
+            name = name.orEmpty(),
+            items = lines.drop(if (name == null) 0 else 1).map { ChecklistItem(it, false) },
+            // The keyboard would cover the very text the person came with.
+            nameFocusConsumed = lines.isNotEmpty(),
+        )
     }
 
     private fun observeUserLimits() {

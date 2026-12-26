@@ -46,8 +46,15 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Gisti">
+        <!--
+          singleTop: a link or a notification over the running app comes to onNewIntent instead of stacking
+          a second copy of the app. Not singleTask: it finishes what lies on top of this activity (a Play
+          purchase, Google sign-in, a file picker) when the app is reopened from its icon; RevenueCat asks
+          for standard or singleTop: https://www.revenuecat.com/docs/getting-started/installation/android
+        -->
         <activity
             android:exported="true"
+            android:launchMode="singleTop"
             android:name="com.antonchuraev.homesearchchecklist.MainActivity"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

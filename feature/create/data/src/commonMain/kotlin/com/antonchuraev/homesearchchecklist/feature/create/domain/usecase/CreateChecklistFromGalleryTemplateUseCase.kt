@@ -10,8 +10,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -43,6 +47,9 @@ class CreateChecklistFromGalleryTemplateUseCase(
      * - fetch failure (AppResult.Error) → [Result.Error]
      * - otherwise → [Result.Created] with the new checklist id
      *
+     * @param onPersisted called with the id as soon as the list is saved, even when the caller is cancelled
+     *   meanwhile: without it a retry would save a second copy.
+     *
      * Items keep the template's list order. The template `ordered` flag documents intent only
      * (an ordered how-to vs an unordered set) and carries no extra behaviour here.
      *
@@ -50,11 +57,13 @@ class CreateChecklistFromGalleryTemplateUseCase(
      * each linked back via `templateItemId`) — we then load it and back-fill the notes. We do NOT
      * call addFill (that would create a SECOND fill).
      */
-    suspend operator fun invoke(slug: String): Result {
+    suspend operator fun invoke(slug: String, onPersisted: suspend (checklistId: Long) -> Unit = {}): Result {
         val template: GalleryTemplateSyncData =
             when (val res = firestoreSyncDataSource.fetchGalleryTemplate(slug)) {
                 is AppResult.Success -> res.data ?: return Result.NotFound
                 is AppResult.Error -> {
+                    // A source may wrap our own cancellation in an Error: that is not a failed fetch.
+                    currentCoroutineContext().ensureActive()
                     logger.error(TAG, "fetchGalleryTemplate('$slug') failed: ${res.exception.message}", res.exception)
                     return Result.Error(res.exception)
                 }
@@ -78,7 +87,9 @@ class CreateChecklistFromGalleryTemplateUseCase(
                 items = templateItems,
                 separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED,
             )
-            val checklistId = checklistRepository.addChecklist(checklist)
+            val checklistId = withContext(NonCancellable) {
+                checklistRepository.addChecklist(checklist).also { onPersisted(it) }
+            }
 
             // Preserve per-item notes: addChecklist auto-created the default fill with note=null,
             // each fill item linked to its template item via templateItemId. Map templateItemId → note

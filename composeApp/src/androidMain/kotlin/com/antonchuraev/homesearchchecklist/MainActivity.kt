@@ -390,7 +390,7 @@ class MainActivity : ComponentActivity() {
         // follow the global Locale, not LocalConfiguration (Google issue 240191036) — don't stay
         // reverted. The staleness gate keeps a normal resume (no drift) from recomposing the tree.
         //
-        // On Android 33+ the language is persisted via LocaleManager (see persistAppLocale in
+        // On Android 33+ the language is persisted via LocaleManager (see syncWithSystem in
         // App.kt): the OS keeps our process locale correct across the billing round-trip, so by
         // the time we resume the locale is already restored, isAppLocaleOverrideStale() returns
         // false, and this block is a harmless no-op (the visible flash is gone there entirely).

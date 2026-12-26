@@ -3,7 +3,7 @@ package com.antonchuraev.homesearchchecklist.desingsystem.theme
 import android.app.LocaleManager
 import android.content.res.Configuration
 import android.os.Build
-import android.os.LocaleList
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -21,8 +21,7 @@ import java.util.Locale
  *   3. `CompositionLocalProvider(LocalConfiguration provides …)` — triggers Compose to re-read
  *      `stringResource()` under the new locale qualifier.
  *
- * The [default] field captures the device locale on first use, so [System] mode ([value] = null)
- * can restore it reliably without querying the system again.
+ * [LocalAppLocale.deviceDefault] is what [System] mode ([value] = null) restores.
  *
  * Source: Compose Multiplatform official docs, Android section —
  *   https://kotlinlang.org/docs/multiplatform/compose-resource-environment.html
@@ -35,14 +34,25 @@ actual object LocalAppLocale {
     private var default: Locale? = null
 
     /**
-     * The device-default locale, captured on first use (before any override) so
-     * System mode ([value] = null) restores it reliably. Exposed via this accessor
-     * so [isAppLocaleOverrideStale] can read it without duplicating the capture —
-     * single source of truth, no second `default` field.
+     * What System mode shows. Android 33+: the language the system has for this app, else the phone's own.
+     * Asked each time: both can change while the process lives, and a value captured under a per-app
+     * language would outlive it. Below 33: the device locale, captured on first use, before any override.
      */
     internal fun deviceDefault(): Locale {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) systemChoice()?.let { return it }
         return default ?: Locale.getDefault().also { default = it }
     }
+
+    /** Null when the system cannot be asked (previews, a test without the app context). */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun systemChoice(): Locale? = runCatching {
+        val manager = AppContextHolder.context.getSystemService(LocaleManager::class.java)
+        val locales = manager.applicationLocales.takeUnless { it.isEmpty } ?: manager.systemLocales
+        // The first one the app is translated into, as the system itself picks it for the process.
+        locales.getFirstMatch(TRANSLATIONS)
+    }.getOrNull()
+
+    private val TRANSLATIONS = arrayOf("en", "ru", "hi")
 
     actual val current: String
         @Composable get() = Locale.getDefault().toString()
@@ -100,35 +110,4 @@ actual fun reapplyAppLocaleNow() {
     @Suppress("DEPRECATION")
     val target = customAppLocale?.let { Locale(it) } ?: LocalAppLocale.deviceDefault()
     Locale.setDefault(target)
-}
-
-/**
- * Android API 33+: hand the chosen language to the system per-app-locale store
- * (`LocaleManager.setApplicationLocales`). The OS then keeps OUR process locale correct
- * across the entire Google Play Billing round-trip, so closing the sheet no longer flashes
- * the device language for a frame — the [reapplyAppLocaleNow]/[reassertAppLocale] onResume
- * path is inherently one frame late and cannot kill that flash on its own.
- *
- * `null` (System mode) → empty `LocaleList` → follow the device locale.
- *
- * Below API 33 there is no system per-app-locale API, so this is a no-op and the onResume
- * fallback remains the only mechanism (its residual one-frame flash is the deferred
- * limitation tracked in docs/todos/2026-06-15-locale-flash-on-billing-cmp-limitation.md).
- *
- * The unchanged-value guard matters: assigning `applicationLocales` recreates the Activity,
- * and `LaunchedEffect(language)` replays the persisted DataStore value on every app start —
- * without the guard every launch would needlessly recreate.
- */
-actual fun persistAppLocale(tag: String?) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val localeManager = AppContextHolder.context.getSystemService(LocaleManager::class.java)
-        ?: return
-    val target = if (tag == null) {
-        LocaleList.getEmptyLocaleList()
-    } else {
-        LocaleList.forLanguageTags(tag)
-    }
-    if (localeManager.applicationLocales != target) {
-        localeManager.applicationLocales = target
-    }
 }

@@ -32,7 +32,7 @@ data class GalleryDeepLink(
  * - Android `MainActivity` reads `intent.data` query params in `onCreate` (cold) and
  *   `onNewIntent` (warm).
  *
- * `App.kt` observes [pending] in a `LaunchedEffect` and hands each non-null link to
+ * `App.kt` takes the links with [handleEach] in a `LaunchedEffect` and hands each to
  * [handleGalleryDeepLink], which emits `gallery_deeplink_opened` (once per arrival, gated by
  * [markOpenedReported]), invokes `CreateChecklistFromGalleryTemplateUseCase` → records the
  * created checklist with [offerList] (or emits `gallery_deeplink_failed` + shows a snackbar), then calls [consume]
@@ -51,6 +51,32 @@ class PendingGalleryDeepLink : LinkedListArrival {
     /** The list made from a link and not opened yet; see [openListsFromGalleryLinks]. */
     private val _listToOpen = MutableStateFlow<Long?>(null)
     val listToOpen: StateFlow<Long?> = _listToOpen.asStateFlow()
+
+    /** A link met the free limit and the paywall was not shown yet; see [openPaywallsFromGalleryLinks]. */
+    private val _paywallToOpen = MutableStateFlow<Unit?>(null)
+
+    private val paywallGate = ArrivalGate()
+    private val linkGate = ArrivalGate()
+    private val listGate = ArrivalGate()
+
+    /** Every link, one at a time across all the screens of the process; see [ArrivalGate.handleEach]. */
+    suspend fun handleEach(awaitVisible: suspend () -> Unit, handle: suspend (GalleryDeepLink) -> Unit) =
+        linkGate.handleEach(pending, awaitVisible, handle)
+
+    /** The same for the lists to open. */
+    internal suspend fun handleEachList(awaitVisible: suspend () -> Unit, handle: suspend (Long) -> Unit) =
+        listGate.handleEach(listToOpen, awaitVisible, handle)
+
+    internal suspend fun handleEachPaywall(awaitVisible: suspend () -> Unit, handle: suspend () -> Unit) =
+        paywallGate.handleEach(_paywallToOpen, awaitVisible) {
+            handle()
+            _paywallToOpen.value = null
+        }
+
+    /** Called when a link is refused by the free limit, before the arrival is [consume]d. */
+    fun offerPaywall() {
+        _paywallToOpen.value = Unit
+    }
 
     /** Called when a link's list is created, before the arrival is [consume]d. Latest wins. */
     fun offerList(checklistId: Long) {
