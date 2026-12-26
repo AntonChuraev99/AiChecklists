@@ -124,6 +124,16 @@ class NextTaskTest {
         assertEquals(RelativeDue.Now, relativeDue(now - 59_000, now))
         assertEquals(RelativeDue.MinutesAgo(20), relativeDue(at(16, 0), now))
         assertEquals(RelativeDue.InHours(1), relativeDue(at(17, 20), now))
-        assertEquals(RelativeDue.InHours(4), relativeDue(at(21, 0), now))
+        assertEquals(RelativeDue.InHours(5), relativeDue(at(21, 0), now))
+    }
+
+    @Test
+    fun relativeTime_hoursAreTheNearestWholeNumber_andNeverZeroOrSixtyMinutes() {
+        val minute = 60_000L
+        assertEquals(RelativeDue.InMinutes(59), relativeDue(now + 59 * minute, now))
+        assertEquals(RelativeDue.InHours(1), relativeDue(now + 59 * minute + 1, now))
+        assertEquals(RelativeDue.InHours(1), relativeDue(now + 89 * minute, now))
+        assertEquals(RelativeDue.InHours(2), relativeDue(now + 90 * minute, now))
+        assertEquals(RelativeDue.InHours(2), relativeDue(now + 119 * minute, now))
     }
 }

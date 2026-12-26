@@ -298,6 +298,7 @@ class ChatLookTest {
     @Test fun settings_premium_360_ru_dark() =
         shoot("ru-rRU-w360dp-h780dp", settings(premium = true, credits = 300, language = "en"), sheet = true, locale = ru, dark = true)
     @Test fun settings_unknown_412_hi() = shoot("hi-rIN-w412dp-h900dp", settings(credits = 0), sheet = true, locale = hi)
+    @Test fun settings_360_ru_font15() = shoot("ru-rRU-w360dp-h780dp", settings(), sheet = true, locale = ru, fontScale = 1.5f)
     @Test fun settings_320_ru_font20() = shoot("ru-rRU-w320dp-h640dp", settings(), sheet = true, locale = ru, fontScale = 2f)
     @Test fun credits_free_360_en() = shoot("w360dp-h780dp", settings().copy(showSettingsSheet = false, showPricingSheet = true), sheet = true)
     @Test fun credits_overSettings_360_ru() = shoot("ru-rRU-w360dp-h780dp", settings().copy(showPricingSheet = true), sheet = true, locale = ru)
