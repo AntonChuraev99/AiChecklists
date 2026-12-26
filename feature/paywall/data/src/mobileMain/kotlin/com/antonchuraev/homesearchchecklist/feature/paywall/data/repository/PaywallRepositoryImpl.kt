@@ -310,7 +310,8 @@ class PaywallRepositoryImpl(
 
         suspendCancellableCoroutine { continuation ->
             Purchases.sharedInstance.getCustomerInfo(
-                onError = { _ ->
+                onError = { error ->
+                    logger?.warning(TAG, "[PAYWALL] refreshSubscriptionStatus() failed: ${error.code.name} / ${error.underlyingErrorMessage}")
                     continuation.resume(Unit)
                 },
                 onSuccess = { customerInfo ->

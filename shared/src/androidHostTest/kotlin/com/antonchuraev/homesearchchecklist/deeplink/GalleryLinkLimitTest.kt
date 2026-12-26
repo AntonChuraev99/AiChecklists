@@ -13,15 +13,19 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase.Result
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.Entitlements
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import java.lang.reflect.Proxy
@@ -104,16 +108,103 @@ class GalleryLinkLimitTest {
         assertEquals(0, paywalls)
     }
 
+    /** A cold start: the status is FREE until RevenueCat is up and has answered. */
+    @Test
+    fun aSubscriberNotKnownYet_getsTheList() = runTest {
+        lists.value = (1L..5L).map(::list)
+        paywall.configured = false
+        launch {
+            delay(500)
+            paywall.configured = true
+        }
+        paywall.onRefresh = {
+            delay(1_000)
+            paywall.status.value = SubscriptionStatus(isActive = true, activeEntitlements = setOf(Entitlements.PREMIUM))
+        }
+        tap("packing", waitMs = 2_000)
+        assertEquals(6, lists.value.size)
+        assertEquals(0, paywalls)
+        assertEquals(1, paywall.refreshes)
+    }
+
+    @Test
+    fun aFreePerson_isAskedAboutOnce_andGetsThePaywall() = runTest {
+        lists.value = (1L..5L).map(::list)
+        tap("packing")
+        assertEquals(1, paywall.refreshes)
+        assertEquals(1, paywalls)
+        assertEquals(5, lists.value.size)
+    }
+
+    @Test
+    fun noAnswer_thePaywallAfterThreeSeconds_andALogLine() = runTest {
+        val silent: List<suspend () -> Unit> = listOf({ awaitCancellation() }, { error("offline") })
+        silent.forEachIndexed { index, answer ->
+            lists.value = (1L..5L).map(::list)
+            paywalls = 0
+            logged.clear()
+            paywall.onRefresh = answer
+            tap("packing-$index", waitMs = 3_001)
+            assertEquals(1, paywalls, "case $index")
+            assertEquals(5, lists.value.size, "case $index")
+            assertEquals(1, logged.size, "case $index")
+        }
+    }
+
+    @Test
+    fun roomLeft_nothingIsAsked_andNothingWaits() = runTest {
+        lists.value = (1L..4L).map(::list)
+        paywall.onRefresh = { awaitCancellation() }
+        tap("packing")
+        assertEquals(5, lists.value.size)
+        assertEquals(0, paywall.refreshes)
+    }
+
+    /** The screen went away while the store was asked: the link stays for the next one. */
+    @Test
+    fun cancelledWhileAsking_theLinkIsKept() = runTest {
+        lists.value = (1L..5L).map(::list)
+        paywall.onRefresh = { awaitCancellation() }
+        tap("packing", waitMs = 1_000)
+        assertEquals(1, paywall.refreshes)
+        assertEquals(GalleryDeepLink("packing"), pending.pending.value)
+        assertEquals(0, paywalls)
+        assertEquals(emptyList(), logged)
+    }
+
+    private val paywall = FakePaywall()
+    private val logged = mutableListOf<String>()
+
+    private class FakePaywall(
+        private val unused: PaywallRepository = Proxy.newProxyInstance(
+            PaywallRepository::class.java.classLoader,
+            arrayOf(PaywallRepository::class.java),
+        ) { _, method, _ -> error("${method.name} is not expected") } as PaywallRepository,
+    ) : PaywallRepository by unused {
+        val status = MutableStateFlow(SubscriptionStatus.FREE)
+        var configured = true
+        var refreshes = 0
+        var onRefresh: suspend () -> Unit = {}
+        override val subscriptionStatus = status
+        override fun isConfigured() = configured
+        override suspend fun refreshSubscriptionStatus() {
+            // As the real one: nothing happens before RevenueCat is configured.
+            if (!configured) return
+            refreshes++
+            onRefresh()
+        }
+    }
+
     private val store = MemoryStore()
 
-    private fun TestScope.tap(slug: String) {
+    private fun TestScope.tap(slug: String, waitMs: Long = 0) {
         val galleryLists = GalleryLists(
             store = AppDatastore(store, StandardTestDispatcher(testScheduler)),
             repository = repository,
             limitGate = ChecklistLimitGate(remoteConfig, repository),
-            paywallRepository = fake { if (it == "getSubscriptionStatus") MutableStateFlow(SubscriptionStatus.FREE) else null },
+            paywallRepository = paywall,
             userDataRepository = fake { if (it == "getUserData") UserData(isPremium = premium) else null },
-            logger = fake { null },
+            logger = fake { level -> logged += level; null },
         )
         val screen = launch {
             launch {
@@ -142,6 +233,8 @@ class GalleryLinkLimitTest {
             launch { openPaywallsFromGalleryLinks(pending, awaitScreen = {}, openPaywall = { paywalls++ }) }
         }
         pending.submit(GalleryDeepLink(slug))
+        runCurrent()
+        if (waitMs > 0) advanceTimeBy(waitMs)
         runCurrent()
         screen.cancel()
         runCurrent()
