@@ -24,6 +24,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
@@ -128,7 +129,7 @@ class ChecklistDetailSmartAddTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.createViewModel(): ChecklistDetailViewModel {
+    private fun TestScope.createViewModel(dateParser: SmartDateParser = parser): ChecklistDetailViewModel {
         val datastore = AppDatastore(
             PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
                 "build/test_prefs_smartadd_${Random.nextLong()}.preferences_pb".toPath()
@@ -148,7 +149,7 @@ class ChecklistDetailSmartAddTest {
             analyticsTracker = FakeSmartAddAnalyticsTracker(),
             reminderScheduler = scheduler,
             datastore = datastore,
-            smartDateParser = parser,
+            smartDateParser = dateParser,
             attachmentStorage = FakeAttachmentStorage(),
             calendarEventLauncher = FakeCalendarEventLauncher(),
             logger = NoOpAppLogger,
@@ -730,6 +731,58 @@ class ChecklistDetailSmartAddTest {
 
         val newFillItem = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
         assertNull(newFillItem.weekday, "Standard add must leave weekday null")
+    }
+
+    /** The real parser: words that only look like a date stay in the title. */
+    @Test
+    fun onAddItemWithParse_cutsOnlyTheWordsOfTheDate() = runTest {
+        val titles = mapOf(
+            "Send weekly report" to "Send weekly report",
+            "Buy tickets for Friday concert" to "Buy tickets for Friday concert",
+            "Подготовить отчёт за пятницу" to "Подготовить отчёт за пятницу",
+            // Without a time no repeat is set, so nothing but the words says "every day".
+            "Water plants every day" to "Water plants every day",
+            "Water plants every day at 9" to "Water plants",
+            "Call Mum tomorrow at 9" to "Call Mum",
+            "Tomorrow call  Mum" to "Call Mum",
+        )
+        assertTitles(titles)
+    }
+
+    @Test
+    fun onAddItemWithParse_aTimeTakesItsPrepositionAlong() = runTest {
+        assertTitles(
+            mapOf(
+                "Зонт в 17:36" to "Зонт",
+                "Umbrella at 17:36" to "Umbrella",
+                "Зонт завтра в 17:36" to "Зонт",
+            ),
+        )
+    }
+
+    private fun TestScope.assertTitles(titles: Map<String, String>) {
+        for ((typed, title) in titles) {
+            val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+            vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+            advanceTimeBy(201)
+            vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+            assertEquals(title, repository.lastUpdatedFill?.items?.last()?.text, typed)
+        }
+    }
+
+    /** Nothing but a time: the field stays as it was, under a hint. */
+    @Test
+    fun onAddItemWithParse_onlyATime_keepsTheFieldAndHints() = runTest {
+        for (typed in listOf("в 17:36", "завтра")) {
+            val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+            vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+            advanceTimeBy(201)
+            vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+            assertNull(repository.lastUpdatedFill, typed)
+            assertEquals(typed, contentState(vm).pendingItemInput)
+            assertNotNull(contentState(vm).snackbarMessage, typed)
+        }
     }
 
     // ─── Test doubles ──────────────────────────────────────────────────────────

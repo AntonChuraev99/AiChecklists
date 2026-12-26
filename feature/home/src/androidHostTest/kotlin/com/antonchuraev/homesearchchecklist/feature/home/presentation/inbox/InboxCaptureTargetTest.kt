@@ -4,6 +4,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
+import com.antonchuraev.homesearchchecklist.desingsystem.components.DuePresetId
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeChecklistRepository
@@ -36,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -175,7 +178,35 @@ class InboxCaptureTargetTest {
         vm.sendIntent(InboxIntent.OnDraftHandedOver("soil", "preset:TOMORROW_MORNING"))
 
         assertEquals("seeds soil", content().draft.text)
-        assertNull(content().draft.reminderPreset, "the time belonged to the other words")
+        assertEquals(ItemCreateReminderPreset.TOMORROW_MORNING, content().draft.reminderPreset, "the field had no date of its own")
+        assertNotNull(content().draft.reminderAt)
+    }
+
+    @Test
+    fun `a handed text that only looks like a part of the field still arrives, once`() {
+        vm.sendIntent(InboxIntent.OnQuickAddTextChanged("Buy milk and bread"))
+        repeat(2) { vm.sendIntent(InboxIntent.OnDraftHandedOver("Buy milk", "!preset:TOMORROW_MORNING")) }
+
+        assertEquals("Buy milk and bread Buy milk", content().draft.text)
+        assertTrue(content().draft.important)
+        assertEquals(ItemCreateReminderPreset.TOMORROW_MORNING, content().draft.reminderPreset)
+        // What the route waits for before the host drops its copy: this request, not its words.
+        assertEquals("Buy milk", content().handedOver?.text)
+        vm.sendIntent(InboxIntent.OnHandedDraftShown)
+        assertNull(content().handedOver)
+    }
+
+    @Test
+    fun `a date chosen in the field wins over the handed one`() {
+        vm.sendIntent(InboxIntent.OnQuickAddTextChanged("seeds"))
+        vm.sendIntent(InboxIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.WEEKEND)))
+        val own = content().draft
+        assertNotNull(own.reminderAt)
+        vm.sendIntent(InboxIntent.OnDraftHandedOver("soil", "!preset:TOMORROW_MORNING"))
+
+        assertEquals("seeds soil", content().draft.text)
+        assertEquals(own.reminderPreset to own.reminderAt, content().draft.let { it.reminderPreset to it.reminderAt })
+        assertTrue(content().draft.important)
     }
 
     @Test

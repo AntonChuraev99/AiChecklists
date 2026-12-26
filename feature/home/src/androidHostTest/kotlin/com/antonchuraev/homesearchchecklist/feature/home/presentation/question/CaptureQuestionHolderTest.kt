@@ -60,6 +60,8 @@ class CaptureQuestionHolderTest {
     private val alarms = mutableMapOf<String, Long>()
     private var writeGate: CompletableDeferred<Unit>? = null
     private var alarmFails = false
+    private var alarmFailsAt: Long? = null
+    private var writeFails = false
     private var active = 0
 
     private val analytics = RecordingAnalytics()
@@ -78,6 +80,7 @@ class CaptureQuestionHolderTest {
         override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = stored
         override suspend fun updateFill(fill: ChecklistFill) {
             writeGate?.await()
+            if (writeFails) error("disk is full")
             stored.value = fill
         }
         override suspend fun countActiveReminders(): Int = active
@@ -85,7 +88,7 @@ class CaptureQuestionHolderTest {
     }
     private val scheduler = object : ChecklistReminderScheduler by NoOpScheduler() {
         override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
-            if (alarmFails) error("too many alarms")
+            if (alarmFails || triggerAtMillis == alarmFailsAt) error("too many alarms")
             alarms[itemId] = triggerAtMillis
         }
         override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
@@ -335,6 +338,60 @@ class CaptureQuestionHolderTest {
         assertEquals(mapOf(mum.itemId to at("21:00")), alarms)
         assertEquals(at("21:00"), holder.state.value.saved?.at)
         assertEquals(1, events("question_answered").size, "the question was answered once")
+    }
+
+    private fun CaptureQuestionHolder.confirmed(at: Long) {
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withReminderAt(at) else it })
+        alarms[mum.itemId] = at
+        onTaskSaved(mum, dueAt = at, repeats = false)
+        needsPermission(state.value.saved!!.id, NotificationPermissionAction.AlreadyEnabled, false)
+    }
+
+    private fun tickMum() {
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withChecked(true, 1L) else it })
+        alarms -= mum.itemId
+    }
+
+    @Test
+    fun `change on a done task says it is done and opens no picker`() = test {
+        val holder = holder()
+        holder.confirmed(at("18:00"))
+        tickMum()
+        holder.change(mum)
+
+        assertNull(holder.state.value.picker)
+        assertEquals(CaptureQuestionMessage.AlreadyDone("Call Mum"), messages.last())
+    }
+
+    @Test
+    fun `a task done under the open picker is not promised a reminder`() = test {
+        val holder = holder()
+        holder.confirmed(at("18:00"))
+        holder.change(mum)
+        tickMum()
+        holder.onPicked(at("21:00"), Dock)
+
+        assertNull(holder.state.value.saved)
+        assertEquals(at("18:00"), row(mum).reminderAt)
+        assertEquals(emptyMap(), alarms)
+        assertEquals(CaptureQuestionMessage.AlreadyDone("Call Mum"), messages.last())
+    }
+
+    @Test
+    fun `a change that fails keeps the time and the alarm there were`() {
+        for (failure in listOf("alarm", "write")) test {
+            val holder = holder()
+            holder.confirmed(at("18:00"))
+            holder.change(mum)
+            if (failure == "alarm") alarmFailsAt = at("21:00") else writeFails = true
+            holder.onPicked(at("21:00"), Dock)
+            writeFails = false
+
+            assertEquals(at("18:00"), row(mum).reminderAt, failure)
+            assertEquals(mapOf(mum.itemId to at("18:00")), alarms, failure)
+            assertEquals(CaptureQuestionMessage.Failed, messages.last(), failure)
+            assertNull(holder.state.value.saved, failure)
+        }
     }
 
     // ── A task that has its time ──────────────────────────────────────────────

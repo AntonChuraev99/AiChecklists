@@ -63,6 +63,45 @@ class DraftTitleTest {
         "Buy milk" to "Buy milk",
     )
 
+    /** The date names something: what is left without it is another task. */
+    @Test
+    fun aDateFollowedByAWordStays() = check(
+        "Buy tickets for Friday concert" to "Buy tickets for Friday concert",
+        "Prepare Friday meeting" to "Prepare Friday meeting",
+        "Prepare Friday morning meeting" to "Prepare Friday morning meeting",
+        "Buy tickets for Friday 8pm concert" to "Buy tickets for Friday 8pm concert",
+        "Send weekly report" to "Send weekly report",
+        "Friday concert tickets" to "Friday concert tickets",
+        "Pack for tomorrow trip" to "Pack for tomorrow trip",
+        "Book 9:30 train tomorrow" to "Book 9:30 train",
+        "Book 9:30 train" to "Book 9:30 train",
+        "Swim on Friday and Saturday" to "Swim on Friday and Saturday",
+        "Swim Friday & Saturday" to "Swim Friday & Saturday",
+        "Move the meeting to Friday" to "Move the meeting to Friday",
+        "Summary of Friday" to "Summary of Friday",
+        "Buy gifts for Black Friday" to "Buy gifts for Black Friday",
+        "Подготовить пятничный отчёт" to "Подготовить пятничный отчёт",
+        "Отчёт за пятницу" to "Отчёт за пятницу",
+        "Билеты на завтрашний концерт" to "Билеты на завтрашний концерт",
+        "Билеты на пятницу вечер" to "Билеты на пятницу вечер",
+        "Купить билеты на завтра маме" to "Купить билеты на завтра маме",
+        "Доклад про завтра" to "Доклад про завтра",
+        "शुक्रवार की मीटिंग की तैयारी" to "शुक्रवार की मीटिंग की तैयारी",
+        "Friday को मीटिंग" to "Friday को मीटिंग",
+    )
+
+    @Test
+    fun aDateThatClosesOrOpensTheTaskLeavesIt() = check(
+        "Tomorrow call Mum" to "Call Mum",
+        "Tomorrow at 9 call Mum" to "Call Mum",
+        "On Friday call Mum" to "Call Mum",
+        "В пятницу сдать отчёт" to "Сдать отчёт",
+        "Через 2 часа позвонить маме" to "Позвонить маме",
+        "Finish the slides by this Friday" to "Finish the slides",
+        "Call Mum on Friday, bring a cake" to "Call Mum, bring a cake",
+        "Call Mum (tomorrow)" to "Call Mum (tomorrow)",
+    )
+
     @Test
     fun aDateThatIsNotFromTheTextLeavesItAlone() {
         val typed = "Позвонить маме завтра в 9"

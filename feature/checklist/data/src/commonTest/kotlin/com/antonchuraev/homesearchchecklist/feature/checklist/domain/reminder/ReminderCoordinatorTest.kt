@@ -42,6 +42,44 @@ class ReminderCoordinatorTest {
     private val tomorrow0700 = Instant.parse("2026-12-12T07:00:00Z").toEpochMilliseconds()
     private val daily = ReminderRepeatRule(type = RepeatType.DAILY)
 
+    // ── A series switched off and on again ─────────────────────────────────
+
+    /** Today is the 11th; none of the three may move to it. */
+    @Test
+    fun putItemSeriesBack_keepsTheDayOfTheRule_andArmsIt() = runTest {
+        val cases = mapOf(
+            ReminderRepeatRule(type = RepeatType.MONTHLY) to "2027-01-01T09:00:00Z",
+            ReminderRepeatRule(type = RepeatType.YEARLY) to "2027-05-20T09:00:00Z",
+            ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 2) to "2026-12-22T09:00:00Z",
+        )
+        for ((rule, nextIso) in cases) {
+            val off = ChecklistFillItem(text = "Pay the rent", checked = false)
+            val series = off.withRepeatRule(rule, 9 * 60, millis(nextIso))
+                .withRepeatAdvanced(nextAt = millis(nextIso), newCount = 4)
+                .withReminderAt(tomorrow0700)
+                .withReminderFullScreen(true)
+            log.clear()
+            val written = coordinator.putItemSeriesBack(7L, ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(off)), off, series)
+
+            assertEquals(series, written, "$rule")
+            assertEquals(
+                listOf("alarm.scheduleItemReminder(7,70,${off.id},$tomorrow0700)", "alarm.scheduleItemRepeat(7,70,${off.id},${millis(nextIso)})"),
+                log.filter { it.startsWith("alarm.schedule") },
+                "$rule",
+            )
+        }
+    }
+
+    @Test
+    fun putItemSeriesBack_passedOccurrence_goesOnByTheRule() = runTest {
+        val off = ChecklistFillItem(text = "Pay the rent", checked = false)
+        val passed = Instant.parse("2026-12-11T07:30:00Z").toEpochMilliseconds()
+        val series = off.withRepeatRule(ReminderRepeatRule(type = RepeatType.MONTHLY), 9 * 60, passed)
+        val written = coordinator.putItemSeriesBack(7L, ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(off)), off, series)
+        assertEquals(millis("2027-01-11T07:30:00Z"), written.repeatNextAt)
+        assertEquals("alarm.scheduleItemRepeat(7,70,${off.id},${written.repeatNextAt})", log.last())
+    }
+
     // ── firstRepeatTriggerAt ───────────────────────────────────────────────
 
     @Test

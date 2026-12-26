@@ -963,6 +963,34 @@ class ChecklistDetailItemReminderTest {
         assertNull(contentState(vm).pausedSeries)
     }
 
+    @Test
+    fun theSwitchOfASeries_keepsItsNextDay_andSetsTheAlarmForIt() = runTest {
+        val next = 1_900_000_000_000L
+        val series = itemNoReminder.withRepeatRule(ReminderRepeatRule(type = RepeatType.MONTHLY), 9 * 60, next)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = false))
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = true))
+
+        assertEquals(series, storedItem(series.id))
+        assertEquals(next, scheduler.scheduledItemRepeats.single().triggerAtMillis)
+    }
+
+    /** The number at "Delete completed": a task ticked for its day only is not deleted, so it is not counted. */
+    @Test
+    fun deletableCount_leavesOutATaskThatComesBack() = runTest {
+        val daily = itemNoReminder
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.DAILY), 9 * 60, 1_800_000_000_000L)
+            .withChecked(true, 1_799_000_000_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(daily, ChecklistFillItem("Done", checked = true)))
+        assertEquals(1, contentState(createViewModel()).deletableCount)
+
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(daily))
+        assertEquals(0, contentState(createViewModel()).deletableCount)
+    }
+
     // ─── Test doubles ─────────────────────────────────────────────────────
 
     data class ScheduledItemReminder(val checklistId: Long, val fillId: Long, val itemId: String, val triggerAtMillis: Long)

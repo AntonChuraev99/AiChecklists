@@ -6,6 +6,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -303,6 +305,27 @@ class InboxProjectMenuTest {
         assertNull(content().projectMenu)
         await("the message about the removed task") { messages.isNotEmpty() }
         assertTrue("Garden" in messages.single(), messages.single())
+    }
+
+    /** A task ticked for its day only comes back, so "Delete completed" neither counts nor offers it. */
+    @Test
+    fun theNumberAtDeleteCompleted_isWhatItWouldDelete() {
+        val daily = ReminderRepeatRule(type = RepeatType.DAILY)
+        fun tickSeries(only: Boolean) = fills.update { all ->
+            all.map { fill ->
+                if (fill.checklistId != GARDEN) return@map fill
+                fill.copy(
+                    items = fill.items.map {
+                        if (it.text == "Weed") it.withRepeatRule(daily, 9 * 60, 1_800_000_000_000L).withChecked(true, 1_799_000_000_000L)
+                        else it.withChecked(!only, null)
+                    },
+                )
+            }
+        }
+        tickSeries(only = false)
+        assertEquals(1, menuOfGarden().completedCount)
+        tickSeries(only = true)
+        assertEquals(0, menuOfGarden().completedCount)
     }
 
     @Test

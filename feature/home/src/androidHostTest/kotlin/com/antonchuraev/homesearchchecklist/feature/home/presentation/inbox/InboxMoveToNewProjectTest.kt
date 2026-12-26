@@ -174,10 +174,13 @@ class InboxMoveToNewProjectTest {
             paywalls.clear()
             lists.value = lists.value.filter { it.isInbox } + List(limit.toInt()) { Checklist(id = 5L + it, name = "p$it", items = emptyList()) }
             fills.update { all -> all + lists.value.filterNot { it.isInbox }.associate { it.id to ChecklistFill(id = it.id * 10, checklistId = it.id, name = "", items = emptyList(), isDefault = true) } }
-            viewModel(maxLists = limit).create("Kitchen")
+            val vm = viewModel(maxLists = limit)
+            vm.create("Kitchen")
             assertEquals(limit.toInt() + 1, lists.value.size, "limit $limit")
             assertEquals(listOf("inbox_move_checklist_limit"), paywalls.toList(), "limit $limit")
             assertEquals(listOf(task), fills.value.getValue(1L).items)
+            assertEquals("Kitchen", vm.content().moveNewProjectName, "back from the offer the name is still there")
+            vm.onIntent(InboxIntent.OnMoveNewProjectDismiss)
         }
     }
 }
