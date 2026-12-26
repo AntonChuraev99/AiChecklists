@@ -68,6 +68,8 @@ class CaptureQuestionHolderTest {
     private val otherTab = MutableStateFlow(false)
     private var start = at("14:00")
     private val messages = mutableListOf<CaptureQuestionMessage>()
+    private var exactAsks = 0
+    private var exactGate: CompletableDeferred<Unit>? = null
 
     private fun target(text: String) = ReminderTarget.Item(1, 10, stored.value.items.first { it.text == text }.id, text)
 
@@ -106,6 +108,10 @@ class CaptureQuestionHolderTest {
             otherTab = otherTab,
             now = now,
             zone = { TimeZone.UTC },
+            exactAlarm = {
+                exactAsks++
+                exactGate?.await()
+            },
         ).also { holder -> backgroundScope.launch { holder.messages.collect { messages += it } } }
     }
 
@@ -233,6 +239,67 @@ class CaptureQuestionHolderTest {
         assertNull(row(mum).reminderAt)
         assertEquals(CaptureQuestionMessage.Failed, messages.last())
         assertFalse(holder.state.value.busy)
+    }
+
+    // ── Exact time ────────────────────────────────────────────────────────────
+
+    @Test
+    fun `exact time is asked about after the time is stored and notifications are allowed, before the confirmation`() = test {
+        val holder = holder()
+        exactGate = CompletableDeferred()
+        holder.ask()
+        holder.onAnswer(First, Dock)
+        assertEquals(at("19:00"), row(mum).reminderAt)
+        assertEquals(0, exactAsks, "notifications go first")
+        holder.needsPermission(holder.state.value.saved!!.id, NotificationPermissionAction.SystemDialog, refusedBefore = false)
+        holder.onPermissionResult(NotificationPermissionResult(granted = true, permanentlyDenied = false))
+
+        assertEquals(1, exactAsks)
+        assertFalse(messages.any { it is CaptureQuestionMessage.Reminding }, "one thing at a time")
+        exactGate!!.complete(Unit)
+        assertIs<CaptureQuestionMessage.Reminding>(messages.last())
+    }
+
+    @Test
+    fun `without notifications there is nothing to be late`() = test {
+        val holder = holder()
+        holder.onTaskSaved(mum, dueAt = at("18:00"), repeats = false)
+        holder.needsPermission(holder.state.value.saved!!.id, NotificationPermissionAction.SystemDialog, refusedBefore = false)
+        holder.onPermissionResult(NotificationPermissionResult(granted = false, permanentlyDenied = false))
+        assertEquals(0, exactAsks)
+        assertIs<CaptureQuestionMessage.WithoutNotification>(messages.last())
+    }
+
+    // ── Another tab ───────────────────────────────────────────────────────────
+
+    @Test
+    fun `a tab opened before the dialog delays the request, it does not lose it`() = test {
+        val holder = holder()
+        holder.ask()
+        holder.onAnswer(First, Dock)
+        otherTab.value = true
+        val saved = assertNotNull(holder.state.value.saved, "the time is stored, Android has not been asked")
+        otherTab.value = false
+
+        assertTrue(holder.needsPermission(saved.id, NotificationPermissionAction.SystemDialog, refusedBefore = false))
+        holder.onPermissionResult(NotificationPermissionResult(granted = true, permanentlyDenied = false))
+        assertEquals(at("19:00"), assertIs<CaptureQuestionMessage.Reminding>(messages.last()).at)
+    }
+
+    @Test
+    fun `back after the time has passed there is nothing to confirm`() = test {
+        val holder = holder()
+        holder.ask()
+        holder.onAnswer(First, Dock)
+        otherTab.value = true
+        testScheduler.advanceTimeBy(5 * 3_600_000L + 1)
+        otherTab.value = false
+
+        val saved = assertNotNull(holder.state.value.saved)
+        messages.clear()
+        assertFalse(holder.needsPermission(saved.id, NotificationPermissionAction.SystemDialog, refusedBefore = false))
+        assertNull(holder.state.value.saved)
+        assertEquals(emptyList(), messages)
     }
 
     // ── Another time ──────────────────────────────────────────────────────────

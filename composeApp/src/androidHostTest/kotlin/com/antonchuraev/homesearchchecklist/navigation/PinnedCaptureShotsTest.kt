@@ -33,7 +33,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ReminderAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -193,11 +192,6 @@ class PinnedCaptureShotsTest(private val frame: Frame) {
     @Test
     fun morning() {
         shot("morning", base.copy(carryOver = CarryOverUi(stayed)))
-    }
-
-    @Test
-    fun remindAsk() {
-        shot("remind_ask", base.copy(reminderAsk = ReminderAsk(NOW + 3 * 3_600_000L, "Buy a gift for mum")))
     }
 
     @Test

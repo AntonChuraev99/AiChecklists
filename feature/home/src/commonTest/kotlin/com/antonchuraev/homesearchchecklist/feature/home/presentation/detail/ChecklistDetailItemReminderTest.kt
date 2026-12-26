@@ -23,9 +23,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.Entitlements
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallOffering
@@ -45,12 +47,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toPath
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -138,16 +143,19 @@ class ChecklistDetailItemReminderTest {
         Dispatchers.resetMain()
     }
 
+    private fun TestScope.store() = AppDatastore(
+        PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
+            "build/test_prefs_item_reminder_${Random.nextLong()}.preferences_pb".toPath()
+        },
+        testDispatcher
+    )
+
     private fun TestScope.createViewModel(
         paywallRepository: FakePaywallRepository = FakePaywallRepository(),
         maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
+        exactAlarmAsk: ExactAlarmAsk? = null,
     ): ChecklistDetailViewModel {
-        val datastore = AppDatastore(
-            PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
-                "build/test_prefs_item_reminder_${Random.nextLong()}.preferences_pb".toPath()
-            },
-            testDispatcher
-        )
+        val datastore = store()
         return ChecklistDetailViewModel(
             checklistId = 1L,
             repository = repository,
@@ -166,11 +174,33 @@ class ChecklistDetailItemReminderTest {
             calendarEventLauncher = FakeCalendarEventLauncher(),
             logger = NoOpAppLogger,
             appScope = appScopeDouble(testDispatcher),
+            exactAlarmAsk = exactAlarmAsk,
         )
     }
 
     private fun contentState(vm: ChecklistDetailViewModel): ChecklistDetailState.Content =
         vm.screenState.value as ChecklistDetailState.Content
+
+    // ── Exact time ─────────────────────────────────────────────────────────
+
+    private val late = object : ChecklistReminderScheduler by FakeReminderScheduler() {
+        override fun canScheduleExactAlarms() = false
+        override fun areNotificationsEnabled() = true
+    }
+
+    @Test
+    fun aSavedReminderAsksForExactTime_theOpenedSheetDoesNot() = runTest {
+        val ask = ExactAlarmAsk(late, ReminderCoordinator(repository, late), store(), NoOpAppLogger, appScopeDouble(testDispatcher))
+        val vm = createViewModel(exactAlarmAsk = ask)
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(itemNoReminder.id))
+        assertEquals(ExactAlarmAsk.Phase.Idle, ask.phase.value)
+
+        val at = System.currentTimeMillis() + 7_200_000L
+        vm.onIntent(ChecklistDetailIntent.OnSaveItemReminder(itemNoReminder.id, reminderAt = at, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false))
+        assertEquals(at, repository.lastUpdatedFill?.items?.first { it.id == itemNoReminder.id }?.reminderAt)
+        // The preferences file is read on its own thread.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { ask.phase.first { it == ExactAlarmAsk.Phase.Shown } } }
+    }
 
     // ── OnItemReminderClick ────────────────────────────────────────────────
 

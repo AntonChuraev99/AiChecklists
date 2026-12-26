@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,8 @@ class ItemSheetReminderTest {
     private var limits: UserLimits? = null
     private var activeReminders = 0
     private var repeatingLists = 0
+    private var permitted = true
+    private var exactAsks = 0
 
     private val sheet = ItemSheetController(
         scope = CoroutineScope(Dispatchers.Unconfined),
@@ -38,7 +41,7 @@ class ItemSheetReminderTest {
                 else -> error("ChecklistRepository.$name")
             }
         },
-        reminderScheduler = fake<ChecklistReminderScheduler> { name, _ -> if (name == "hasNotificationPermission") true else Unit },
+        reminderScheduler = fake<ChecklistReminderScheduler> { name, _ -> if (name == "hasNotificationPermission") permitted else Unit },
         analytics = fake<AnalyticsTracker> { _, _ -> Unit },
         logger = fake<AppLogger> { _, _ -> Unit },
         attachmentStorage = fake<AttachmentStoragePort> { name, _ -> error(name) },
@@ -49,6 +52,7 @@ class ItemSheetReminderTest {
         onMessage = { messages += it },
         onOpenAttachment = { _, _ -> },
         onUpgradeClick = {},
+        exactAlarm = { exactAsks++ },
     )
 
     /** A done task never rings, so asking to be reminded of it means it is not done. */
@@ -106,6 +110,57 @@ class ItemSheetReminderTest {
         sheet.onAction(ItemSheetAction.ReminderRemove)
         assertEquals(null, fill.items.single().reminderAt)
         assertEquals(emptyList(), messages)
+    }
+
+    private fun asksAfter(vararg steps: () -> Unit): List<Int> = steps.map { step ->
+        exactAsks = 0
+        step()
+        exactAsks
+    }
+
+    /** Wherever on the sheet a time that rings is stored, exact time is asked about once, and never before it is stored. */
+    @Test
+    fun everyStoredTimeAsksForExactTime() {
+        val at = System.currentTimeMillis() + 3_600_000L
+        sheet.open(task.id)
+        assertEquals(
+            listOf(1, 0, 1, 0, 1, 0, 1, 0, 1, 0),
+            asksAfter(
+                { sheet.onAction(ItemSheetAction.ReminderPresetSelected(at)) },
+                { sheet.onAction(ItemSheetAction.ReminderClick) },
+                { sheet.onAction(ItemSheetAction.ReminderPresetSelected(at + 1L)) },
+                { sheet.setAlarmEnabled(false) },
+                { sheet.setAlarmEnabled(true) },
+                { sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT)) },
+                { sheet.onAction(ItemSheetAction.RepeatSave) },
+                { sheet.setAlarmEnabled(false) },
+                { sheet.setAlarmEnabled(true) },
+                { sheet.onAction(ItemSheetAction.ReminderRemove) },
+            ),
+        )
+        assertEquals(emptyList(), messages)
+    }
+
+    @Test
+    fun notificationsAreAskedAboutFirst() {
+        val at = System.currentTimeMillis() + 3_600_000L
+        permitted = false
+        sheet.open(task.id)
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(at))
+        assertEquals(true, sheet.state.value.notificationPermissionOpen)
+        assertEquals(0, exactAsks)
+        permitted = true
+        sheet.onAction(ItemSheetAction.NotificationPermissionResult(granted = true, permanentlyDenied = false))
+        assertEquals(1, exactAsks)
+
+        // From the reminder sheet the permission comes before the time: nothing is stored yet.
+        permitted = false
+        sheet.onAction(ItemSheetAction.ReminderClick)
+        permitted = true
+        sheet.onAction(ItemSheetAction.NotificationPermissionResult(granted = true, permanentlyDenied = false))
+        assertEquals(1, exactAsks)
+        sheet.onAction(ItemSheetAction.ReminderPresetSelected(at + 1L))
+        assertEquals(2, exactAsks)
     }
 
     private fun freeLimits(maxReminders: Int) = UserLimits(

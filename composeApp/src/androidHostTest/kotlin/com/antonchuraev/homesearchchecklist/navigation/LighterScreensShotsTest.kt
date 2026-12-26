@@ -55,7 +55,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ReminderAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoice
@@ -283,23 +282,6 @@ class LighterScreensShotsTest(private val frame: Frame) {
         Inbox(inbox(dated).copy(carryOver = CarryOverUi(List(3) { CarryOverTask("$it", "Task $it", "Inbox", listIsInbox = true) })))
     }
 
-    @Test
-    fun stripRemind() = shell("strip_remind", V2Destination.Inbox) {
-        Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + 12 * HOUR, gift)))
-    }
-
-    /** A long name gives way to the time, and a day that is not today is said. */
-    @Test
-    fun stripRemindLong() = shell("strip_remind_long", V2Destination.Inbox) {
-        Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + DAY + HOUR, long)))
-    }
-
-    @Test
-    fun stripRemindDetails() {
-        shell("strip_remind_before", V2Destination.Inbox) { Inbox(inbox(dated).copy(reminderAsk = ReminderAsk(NOW + DAY + HOUR, long))) }
-        openSheet("inbox_strip_details", "strip_remind_details")
-    }
-
     // "When should I remind you?": above the plate, in the open dock, and what is left once it is answered.
 
     private fun question(text: String = idea, late: Boolean = false, saving: Boolean = false) = CaptureQuestionSlot(
@@ -325,6 +307,12 @@ class LighterScreensShotsTest(private val frame: Frame) {
 
     @Test
     fun questionDock() = shell("question_dock", V2Destination.Inbox, dock = true) { Inbox(inbox(dated), question = question(), dock = true) }
+
+    @Test
+    fun questionMyDay() = shell("question_my_day", V2Destination.Calendar) { MyDay(emptyList(), question = question()) }
+
+    @Test
+    fun questionMyDayDock() = shell("question_my_day_dock", V2Destination.Calendar, dock = true) { MyDay(emptyList(), question = question(), dock = true) }
 
     /** The next task is being typed: the question is gone, the chips are back. */
     @Test
@@ -473,7 +461,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
     }
 
     @Composable
-    private fun MyDay(today: List<MyDayTask>, done: Int = 0) = CalendarScreen(
+    private fun MyDay(today: List<MyDayTask>, done: Int = 0, question: CaptureQuestionSlot? = null, dock: Boolean = false) = CalendarScreen(
         todayState = TodayScreenState.Loading,
         calendarState = CalendarState.Empty,
         drawerState = null,
@@ -484,6 +472,8 @@ class LighterScreensShotsTest(private val frame: Frame) {
         captureEnabled = true,
         onPinnedAddClick = {},
         myDay = MyDayState.Content(nowMillis = NOW, today = today, doneToday = done),
+        captureDockOpen = dock,
+        question = question,
     )
 
     private fun shell(name: String, tab: String, dock: Boolean = false, screen: @Composable () -> Unit) {

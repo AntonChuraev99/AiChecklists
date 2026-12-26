@@ -1776,6 +1776,25 @@ class WelcomeOnboardingViewModelTest {
         assertTrue(events(AnalyticsEvents.Onboarding.FALLBACK_ACTION).isEmpty(), "not a fallback")
     }
 
+    /** The example opens its own list; the text waits for the Inbox field, on disk and in the shell. */
+    @Test
+    fun startSheetExample_keepsTheTypedTextForTheInbox() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        vm.type(" Call mum ")
+        vm.onIntent(OnboardingIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.TOMORROW)))
+
+        vm.onIntent(OnboardingIntent.OnStartSheetOpen)
+        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.StartSheet))
+        advanceUntilIdle()
+        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
+        advanceUntilIdle()
+
+        assertTrue(fakeNavigator.navigatedToChecklistDetail)
+        assertEquals(KeptDraft("Call mum", "preset:TOMORROW_MORNING"), fakeHandoff.draft)
+        assertEquals(ShellLaunch.OpenCapture("Call mum", "preset:TOMORROW_MORNING"), fakeShellLaunch.pending.value)
+        assertEquals(FirstInputPrompt.Done, fakeHandoff.prompt, "the text opens the field, it does not open a second time")
+    }
+
     // ── S4. Talk starters: sent in the chat at once ────────────────────────────
 
     @Test

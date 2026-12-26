@@ -1,14 +1,23 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.desingsystem.components.DuePresetId
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeNavigator
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakePaywallRepository
@@ -17,7 +26,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpAnalytics
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpSmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +46,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 private const val HALF_HOUR = 1_800_000L
 
@@ -62,6 +76,30 @@ class TodayTaskWritesTest {
         }
     }
 
+    private val lateScheduler = object : ChecklistReminderScheduler by NoOpScheduler() {
+        override fun canScheduleExactAlarms() = false
+        override fun areNotificationsEnabled() = true
+    }
+    private val exactAsk = ExactAlarmAsk(
+        scheduler = lateScheduler,
+        coordinator = ReminderCoordinator(repository, lateScheduler),
+        datastore = AppDatastore(MemoryStore(), Dispatchers.Unconfined),
+        logger = NoOpAppLogger,
+        scope = CoroutineScope(Dispatchers.Unconfined),
+    )
+
+    private val question = CaptureQuestionHolder(
+        repository = repository,
+        coordinator = ReminderCoordinator(repository, NoOpScheduler()),
+        datastore = AppDatastore(MemoryStore(), Dispatchers.Unconfined),
+        supported = true,
+        limits = { null },
+        session = NotificationsBannerSession { 0L },
+        analytics = NoOpAnalytics,
+        logger = NoOpAppLogger,
+        scope = CoroutineScope(Dispatchers.Unconfined),
+    )
+
     private fun viewModel(freeLimit: Int = 5) = TodayViewModel(
         repository = repository,
         ensureInbox = EnsureInboxUseCase(repository, NoOpAnalytics, NoOpAppLogger),
@@ -83,6 +121,8 @@ class TodayTaskWritesTest {
             userDataRepository = FakeUserDataRepository(),
         ),
         smartDateParser = NoOpSmartDateParser,
+        exactAlarmAsk = exactAsk,
+        captureQuestion = question,
     )
 
     @Before
@@ -101,6 +141,36 @@ class TodayTaskWritesTest {
         val today = LocalDate.now().dayOfWeek.value
         assertEquals(listOf<Int?>(today), fill.items.map { it.weekday })
         assertEquals(listOf<Int?>(today), list.items.map { it.weekday })
+    }
+
+    @Test
+    fun `a task captured without a time is asked about until the next word`() {
+        val vm = viewModel()
+        vm.onIntent(TodayIntent.OnCaptureTargetSelected(2L))
+        vm.onIntent(TodayIntent.OnQuickAddTextChanged("Water the roses"))
+        vm.onIntent(TodayIntent.OnDue(DraftDueIntent.OnClearDate))
+        vm.onIntent(TodayIntent.OnQuickAddSubmit)
+
+        val task = assertNotNull(question.state.value.question).task
+        assertEquals("Water the roses", task.text)
+        assertEquals(fill.items.single().id, task.itemId)
+
+        vm.onIntent(TodayIntent.OnQuickAddTextChanged(""))
+        assertNotNull(question.state.value.question, "the field was only cleared")
+        vm.onIntent(TodayIntent.OnQuickAddTextChanged("F"))
+        assertNull(question.state.value.question)
+    }
+
+    @Test
+    fun `a task captured with its time is confirmed, not asked about`() {
+        val vm = viewModel()
+        vm.onIntent(TodayIntent.OnCaptureTargetSelected(2L))
+        vm.onIntent(TodayIntent.OnQuickAddTextChanged("Water the roses"))
+        vm.onIntent(TodayIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.TOMORROW)))
+        vm.onIntent(TodayIntent.OnQuickAddSubmit)
+
+        assertNull(question.state.value.question)
+        assertEquals(fill.items.single().reminderAt, assertNotNull(question.state.value.saved).at)
     }
 
     private fun anHourLater(dueIn: Long, activeCount: Int, freeLimit: Int): Boolean {
@@ -129,5 +199,20 @@ class TodayTaskWritesTest {
     fun `an hour later on a task that still rings is never refused`() {
         assertEquals(true, anHourLater(dueIn = HALF_HOUR, activeCount = 9, freeLimit = 2))
         assertEquals(emptyList(), paywalls.toList())
+    }
+
+    @Test
+    fun `an hour later asks about exact time once the new time is stored`() {
+        anHourLater(dueIn = -HALF_HOUR, activeCount = 5, freeLimit = 5)
+        assertEquals(ExactAlarmAsk.Phase.Idle, exactAsk.phase.value, "nothing was stored")
+        assertEquals(true, anHourLater(dueIn = HALF_HOUR, activeCount = 0, freeLimit = 5))
+        assertEquals(ExactAlarmAsk.Phase.Shown, exactAsk.phase.value)
+    }
+
+    private class MemoryStore : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            transform(state.value).also { state.value = it }
     }
 }

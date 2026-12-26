@@ -123,13 +123,12 @@ class TelegramPromoBannerScreenshotTest(
                     ) {
                         InboxStripView(
                             InboxStrip.Telegram,
-                            nowMillis = FIXED_NOW_MILLIS,
                             actions = NoActions,
                             modifier = Modifier
                                 .adaptiveContentWidth()
                                 .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
                         )
-                        InboxStripSheetContent(InboxStrip.Telegram, FIXED_NOW_MILLIS, NoActions, onDismiss = {})
+                        InboxStripSheetContent(InboxStrip.Telegram, NoActions, onDismiss = {})
                     }
                     else -> Column(modifier = Modifier.fillMaxSize()) {
                         Box(modifier = Modifier.weight(1f)) {
@@ -214,7 +213,7 @@ class TelegramPromoBannerScreenshotTest(
             .toInstant(TimeZone.currentSystemDefault())
             .toEpochMilliseconds()
 
-        private val NoActions = InboxStripActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        private val NoActions = InboxStripActions({}, {}, {}, {}, {}, {}, {}, {})
 
         private const val PHONE = "w320dp-h640dp-xhdpi"
         private const val PIXEL = "w411dp-h891dp-xhdpi"

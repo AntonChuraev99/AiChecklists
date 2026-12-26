@@ -7,6 +7,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.desingsystem.components.DuePresetId
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -22,7 +23,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpAttachmentStorage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpCalendarEventLauncher
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpScheduler
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.NoOpSmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
@@ -68,13 +68,13 @@ class InboxAsksWhenTest {
         override suspend fun countActiveRepeatSchedules(): Int = 0
     }
 
+    private val main = UnconfinedTestDispatcher()
     private lateinit var scope: CoroutineScope
     private lateinit var holder: CaptureQuestionHolder
     private lateinit var vm: InboxViewModel
 
     @Before
     fun setUp() {
-        val main = UnconfinedTestDispatcher()
         Dispatchers.setMain(main)
         scope = CoroutineScope(main)
         holder = CaptureQuestionHolder(
@@ -103,7 +103,7 @@ class InboxAsksWhenTest {
             ),
             attachmentStorage = NoOpAttachmentStorage(),
             calendarEventLauncher = NoOpCalendarEventLauncher(),
-            smartDateParser = NoOpSmartDateParser,
+            smartDateParser = SmartDateParserImpl(NoOpAppLogger),
             logger = NoOpAppLogger,
             captureQuestion = holder,
         )
@@ -141,6 +141,31 @@ class InboxAsksWhenTest {
 
         assertNull(holder.state.value.question)
         assertEquals(fill.value.items.single().reminderAt, holder.state.value.saved?.at)
+    }
+
+    /** What the date was read from is on the row already; the list keeps the task itself, in both halves. */
+    @Test
+    fun `the words of a recognised date leave the title`() {
+        type("Позвонить маме завтра в 9")
+        main.scheduler.advanceTimeBy(300)
+        vm.sendIntent(InboxIntent.OnQuickAddSubmit)
+
+        val task = fill.value.items.single()
+        assertNotNull(task.reminderAt)
+        assertEquals("Позвонить маме", task.text)
+        assertEquals("Позвонить маме", holder.state.value.saved?.task?.text)
+    }
+
+    @Test
+    fun `a dismissed date leaves the text alone`() {
+        type("Позвонить маме завтра в 9")
+        main.scheduler.advanceTimeBy(300)
+        vm.sendIntent(InboxIntent.OnDue(DraftDueIntent.OnClearDate))
+        vm.sendIntent(InboxIntent.OnQuickAddSubmit)
+
+        val task = fill.value.items.single()
+        assertNull(task.reminderAt)
+        assertEquals("Позвонить маме завтра в 9", task.text)
     }
 
     private class MemoryStore : DataStore<Preferences> {

@@ -1,9 +1,14 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.create_project_name_placeholder
+import aichecklists.core.designsystem.generated.resources.create_project_title
+import aichecklists.core.designsystem.generated.resources.create_submit
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -16,12 +21,17 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.LocalLateReminderSettings
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
@@ -31,12 +41,15 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Che
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.OverflowMenuSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ProjectSheetHeader
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmSteps
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxMoveProjectPicker
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectMenuHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectNameDialog
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetDueActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
@@ -49,6 +62,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import org.jetbrains.compose.resources.stringResource
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -184,6 +198,61 @@ class LighterSheetsShotsTest(private val frame: Frame) {
             ).withPriority(1)
                 .withRepeatRule(ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 1, weekDays = setOf(1, 4)), 20 * 60, NOW + 3 * 86_400_000L + 475 * 60_000L),
             ItemSheetProject(3L, text("Apartment renovation and moving", "Ремонт квартиры и переезд"), isInbox = false, emoji = "\uD83D\uDCE6"),
+        )
+    }
+
+    // ── A time that may come late ────────────────────────────────────────────
+
+    @Test
+    fun exactTime() = shoot("exact_time", sheet = true) {
+        AdaptiveSheetOrDialog(onDismiss = {}) {
+            ExactAlarmSteps(onOpenSettings = {}, onSkip = {})
+        }
+    }
+
+    @Test
+    fun reminderMayBeLate() = shoot("reminder_may_be_late", sheet = true, act = {
+        rule.onNodeWithTag("reminder_sheet_may_be_late").performScrollTo()
+    }) {
+        CompositionLocalProvider(LocalLateReminderSettings provides {}) {
+            ReminderSheet(
+                state = ReminderSheetState(currentReminder = NOW + 32 * 3_600_000L),
+                callbacks = ReminderSheetCallbacks(
+                    onTabSelected = {},
+                    onPresetSelected = {},
+                    onCustomDateRequested = {},
+                    onRemoveReminder = {},
+                    onSmartPresetSelected = {},
+                    onRepeatIntervalChanged = {},
+                    onWeekDayToggled = {},
+                    onResetChecksToggled = {},
+                    onRepeatTimeChanged = { _, _ -> },
+                    onEndConditionClick = {},
+                    onEndConditionSelected = {},
+                    onDismissEndCondition = {},
+                    onSaveRepeat = {},
+                    onRemoveRepeat = {},
+                    onDismiss = {},
+                ),
+            )
+        }
+    }
+
+    // ── "Move to" with no project yet ────────────────────────────────────────
+
+    @Test
+    fun moveWithoutProjects() = shoot("move_no_projects", sheet = true) { InboxMoveProjectPicker(moveTargets = emptyList(), onIntent = {}) }
+
+    @Test
+    fun moveNewProject() = shoot("move_new_project") {
+        ProjectNameDialog(
+            title = stringResource(Res.string.create_project_title),
+            placeholder = stringResource(Res.string.create_project_name_placeholder),
+            confirm = stringResource(Res.string.create_submit),
+            draft = "",
+            onDraftChange = {},
+            onConfirm = {},
+            onDismiss = {},
         )
     }
 

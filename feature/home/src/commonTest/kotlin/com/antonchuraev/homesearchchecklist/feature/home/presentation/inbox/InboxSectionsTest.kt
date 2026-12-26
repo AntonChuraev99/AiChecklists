@@ -162,22 +162,39 @@ class InboxSectionsTest {
         )
     }
 
-    /** A done task keeps its date for an untick, but it is neither overdue nor due today. */
+    private fun done(at: Long) = InboxTask(item = ChecklistFillItem(text = "done", checked = true).withReminderAt(at))
+
+    /** Ticked today, it stays where the person saw it; what is done is never overdue. */
     @Test
-    fun aDoneTaskIsNeverFiledByItsDate() {
-        val done = listOf(NOW - 1.hours, NOW + 1.hours).map { at ->
-            InboxTask(item = ChecklistFillItem(text = "done", checked = true).withReminderAt(at))
-        }
+    fun aDoneTaskStaysUnderItsDay() {
+        val today = listOf(NOW - 1.hours, NOW + 1.hours).map(::done)
+        val later = done(NOW + 48.hours)
+        val undated = undated("a").let { it.copy(item = it.item.withChecked(true, NOW)) }
 
         val sections = sectionInboxTasks(
-            tasks = done + dueAt("overdue", NOW - 24.hours),
+            tasks = listOf(undated, later) + today + dueAt("overdue", NOW - 24.hours),
             groupByDate = true,
             nowMillis = NOW,
             timeZone = ZONE,
         )
 
-        assertEquals(listOf(InboxSectionKind.OVERDUE, InboxSectionKind.ANYTIME), sections.map { it.header })
-        assertEquals(done, sections.last().tasks)
+        assertEquals(
+            listOf(InboxSectionKind.OVERDUE, InboxSectionKind.TODAY, InboxSectionKind.UPCOMING, InboxSectionKind.ANYTIME),
+            sections.map { it.header },
+        )
+        assertEquals(today, sections[1].tasks)
+        assertEquals(listOf(later), sections[2].tasks)
+        assertEquals(listOf(undated), sections[3].tasks)
+    }
+
+    /** The day of a done task has passed: it goes to "Completed", not to "Anytime" and not to "Overdue". */
+    @Test
+    fun aTaskDoneOnAPastDayIsCompleted() {
+        val past = done(NOW - 48.hours)
+        val stays = listOf(done(NOW), dueAt("overdue", NOW - 48.hours), undated("a"))
+
+        assertEquals(listOf(past) to stays, splitCompleted(stays + past, groupByDate = true, nowMillis = NOW, timeZone = ZONE))
+        assertEquals(emptyList<InboxTask>() to stays + past, splitCompleted(stays + past, groupByDate = false, nowMillis = NOW, timeZone = ZONE))
     }
 
     /**

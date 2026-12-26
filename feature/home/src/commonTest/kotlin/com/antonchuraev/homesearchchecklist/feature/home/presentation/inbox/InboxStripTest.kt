@@ -16,50 +16,45 @@ class InboxStripTest {
     private val off = NotificationsBannerUi(reminderVariant = false, settingsRequired = false)
     private val denied = NotificationsBannerUi(reminderVariant = true, settingsRequired = true)
 
-    private val gift = ReminderAsk(5L, "Buy a gift")
-
     /** Everything wants the place, unless switched off. */
     private fun strip(
         question: Boolean = false,
         inboxPage: Boolean = true,
         banner: NotificationsBannerUi? = off,
         timed: Boolean = true,
-        ask: ReminderAsk? = gift,
         carried: Int = 3,
         telegram: Boolean = true,
-    ) = inboxStrip(question, inboxPage, banner, timed, ask, carried, telegram)
+    ) = inboxStrip(question, inboxPage, banner, timed, carried, telegram)
 
     @Test
     fun order() {
         assertEquals(InboxStrip.NotificationsOff(denied), strip(banner = denied))
-        assertEquals(InboxStrip.OfferToRemind(gift), strip())
-        assertEquals(InboxStrip.NotificationsOff(off), strip(ask = null))
-        assertEquals(InboxStrip.LeftFromYesterday(3), strip(ask = null, banner = null))
-        assertEquals(InboxStrip.Telegram, strip(ask = null, banner = null, carried = 0))
-        assertNull(strip(ask = null, banner = null, carried = 0, telegram = false))
+        assertEquals(InboxStrip.NotificationsOff(off), strip())
+        assertEquals(InboxStrip.LeftFromYesterday(3), strip(banner = null))
+        assertEquals(InboxStrip.Telegram, strip(banner = null, carried = 0))
+        assertNull(strip(banner = null, carried = 0, telegram = false))
     }
 
     @Test
     fun questionAboveThePlate_silencesEveryStrip() {
         assertNull(strip(question = true))
         assertNull(strip(question = true, banner = denied))
-        assertNull(strip(question = true, banner = null, ask = null))
+        assertNull(strip(question = true, banner = null))
     }
 
     @Test
     fun projectPage_hasNeitherYesterdayNorTelegram() {
-        assertNull(strip(inboxPage = false, banner = null, ask = null))
-        assertEquals(InboxStrip.NotificationsOff(off), strip(inboxPage = false, ask = null))
-        assertEquals(InboxStrip.OfferToRemind(gift), strip(inboxPage = false, banner = null))
+        assertNull(strip(inboxPage = false, banner = null))
+        assertEquals(InboxStrip.NotificationsOff(off), strip(inboxPage = false))
     }
 
     @Test
     fun notificationsOff_areNoNewsUntilATaskHasATime() {
-        assertNull(strip(banner = off, timed = false, ask = null, carried = 0, telegram = false))
-        assertNull(strip(banner = denied, timed = false, ask = null, carried = 0, telegram = false))
-        assertNull(strip(inboxPage = false, banner = denied, timed = false, ask = null))
+        assertNull(strip(banner = off, timed = false, carried = 0, telegram = false))
+        assertNull(strip(banner = denied, timed = false, carried = 0, telegram = false))
+        assertNull(strip(inboxPage = false, banner = denied, timed = false))
         // The place goes to the next one, it is not left empty.
-        assertEquals(InboxStrip.LeftFromYesterday(3), strip(banner = denied, timed = false, ask = null))
+        assertEquals(InboxStrip.LeftFromYesterday(3), strip(banner = denied, timed = false))
     }
 
     @Test
