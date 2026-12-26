@@ -20,7 +20,8 @@ import kotlinx.datetime.toLocalDateTime
  * today or tomorrow.
  *
  * [ReminderRepeatRule.interval] counts from the first occurrence, so it does not delay it: "every
- * 2 weeks on Monday" saved on a Friday starts on the coming Monday.
+ * 2 weeks on Monday" saved on a Friday starts on the coming Monday. With [startAt] that day IS the first
+ * occurrence, so once its time has passed the next one is an interval away.
  *
  * The boundary is strict: saving a 09:00 daily repeat AT 09:00 schedules the next day — a trigger
  * equal to "now" would be handed to AlarmManager as already past and fire immediately.
@@ -49,8 +50,8 @@ fun firstRepeatTriggerAt(
         val firstTrigger = triggerOn(firstDate)
         if (firstTrigger > now.toEpochMilliseconds()) return firstTrigger
         val afterIt = when {
-            weekDays.isNotEmpty() -> findNextWeekday(firstDate, weekDays, intervalWeeks = 1)
-            else -> firstDate.plus(1, rule.type.unit)
+            weekDays.isNotEmpty() -> findNextWeekday(firstDate, weekDays, intervalWeeks = rule.interval.coerceAtLeast(1))
+            else -> firstDate.plus(rule.interval.coerceAtLeast(1), rule.type.unit)
         }
         return triggerOn(afterIt)
     }

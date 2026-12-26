@@ -4,6 +4,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -59,7 +61,7 @@ fun repeatSeedOf(
     nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): PendingRepeatConfig {
-    item?.let(::repeatConfigOf)?.let { return it }
+    item?.let { repeatConfigOf(it, nowMillis = nowMillis, timeZone = timeZone) }?.let { return it }
     val at = item?.reminderAt?.takeIf { it > nowMillis } ?: return PendingRepeatConfig()
     val time = Instant.fromEpochMilliseconds(at).toLocalDateTime(timeZone).time
     return PendingRepeatConfig(timeHour = time.hour, timeMinute = time.minute, start = RepeatStart(at))
@@ -74,6 +76,8 @@ fun repeatSeedOf(
 fun repeatConfigOf(
     item: ChecklistFillItem,
     defaultTimeOfDayMinutes: Int = DEFAULT_REPEAT_TIME_MINUTES,
+    nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): PendingRepeatConfig? {
     val rule = item.repeatRule ?: return null
     val minutes = item.repeatTimeOfDayMinutes ?: defaultTimeOfDayMinutes
@@ -88,8 +92,20 @@ fun repeatConfigOf(
         isCustom = rule.interval > 1 || !rule.weekDays.isNullOrEmpty(),
         timeHour = minutes / 60,
         timeMinute = minutes % 60,
-        start = item.repeatNextAt?.takeIf { rule.dependsOnItsStart() }?.let { RepeatStart(it, onlyWhile = rule) },
+        start = item.startToKeep(rule, minutes, nowMillis, timeZone)?.let { RepeatStart(it, onlyWhile = rule) },
     )
+}
+
+/**
+ * The day a stored series goes on from, when another hour must not move it: always for a rule whose days hang
+ * on where it started, and for "every day" or "on Mondays" when the next ring is later than the rule alone
+ * would give at its own hour - it starts on a later date, or today's was ticked ahead of time.
+ */
+private fun ChecklistFillItem.startToKeep(rule: ReminderRepeatRule, minutes: Int, nowMillis: Long, timeZone: TimeZone): Long? {
+    // A done task is next due on a later day than the stored occurrence.
+    val next = repeatDueAt() ?: repeatNextAt ?: return null
+    val usual = firstRepeatTriggerAt(rule, minutes, Instant.fromEpochMilliseconds(nowMillis), timeZone)
+    return next.takeIf { rule.dependsOnItsStart() || it > usual }
 }
 
 /** "Every day" and "on Mondays" fall on the same days from any start; "every month" and "every 2 days" do not. */

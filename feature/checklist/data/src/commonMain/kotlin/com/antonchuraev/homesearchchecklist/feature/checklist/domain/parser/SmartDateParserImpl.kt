@@ -65,6 +65,9 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
 
         val CLAUSE_BREAK = Regex("""[,;\n]""")
 
+        /** Words that may stand beside a day without naming anything to do: "on Friday", "в следующий понедельник". */
+        val DAY_ONLY_WORDS = setOf("в", "во", "на", "on", "for", "this", "next", "следующий", "следующую", "следующее")
+
         /** Words that may stand beside an hour without naming anything to do. */
         val TIME_ONLY_WORDS: Set<String> = buildSet {
             addAll(RuDateLexicon.timePrepositions)
@@ -166,30 +169,58 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
 
     /**
      * The parts of [text] one due can come from: split at commas, semicolons and line breaks. A comma alone
-     * does not part a day from its hour ("tomorrow, at 5pm", "в 15:00, завтра"): a part that says only a time
-     * stays with its neighbour.
+     * does not part a day from its hour: a part that says only a time stays with the day before it, over parts
+     * that say neither ("meeting on Friday, cafe, at 15:00") or with the day after it ("в 15:00, завтра"),
+     * and a part that says only a day takes the next one's hour ("tomorrow, call mum at 7pm"). The hour of
+     * another task with a day of its own, or after words of a task, is never taken.
      */
     private fun dueClauses(text: String, nowLocal: LocalDateTime, timeZone: TimeZone, nowInstant: Instant): List<IntRange> {
         val breaks = CLAUSE_BREAK.findAll(text).map { it.range.first }.toList()
         if (breaks.isEmpty()) return listOf(text.indices)
-        fun hasDay(range: IntRange) = parseDay(text.substring(range), nowLocal, timeZone, nowInstant) != null
+        fun day(range: IntRange) = parseDay(text.substring(range), nowLocal, timeZone, nowInstant)
+        fun isDayOnly(range: IntRange): Boolean {
+            val part = text.substring(range)
+            val token = day(range) ?: return false
+            return part.none(Char::isDigit) &&
+                normalizeToLowerRu(part.removeRange(token.startIndex, token.endIndex))
+                    .split(' ')
+                    .map { it.trim('.', '!', '?', '(', ')') }
+                    .all { it.isEmpty() || it in DAY_ONLY_WORDS || it in TIME_ONLY_WORDS }
+        }
         val clauses = mutableListOf<IntRange>()
         var from = 0
         (breaks + text.length).forEach { to ->
             val part = from until to
-            val last = clauses.lastOrNull()
-            val joins = last != null && text[from - 1] == ',' &&
-                (isTimeOnly(text.substring(part)) && hasDay(last) || isTimeOnly(text.substring(last)) && hasDay(part))
-            if (joins) clauses[clauses.lastIndex] = last!!.first until to else clauses += part
+            val comma = from > 0 && text[from - 1] == ','
+            // The clause [part] is joined to, with all that stands between them.
+            val joinAt = when {
+                !comma || clauses.isEmpty() -> -1
+                isTimeOnly(text.substring(part)) -> clauses.indexOfLast { day(it) != null }.takeIf { at ->
+                    at >= 0 && (at + 1..clauses.lastIndex).all { text[clauses[it].first - 1] == ',' && !hasTime(text.substring(clauses[it])) }
+                } ?: -1
+                isTimeOnly(text.substring(clauses.last())) && day(part) != null -> clauses.lastIndex
+                isDayOnly(clauses.last()) && hasTime(text.substring(part)) && day(part) == null -> clauses.lastIndex
+                else -> -1
+            }
+            if (joinAt < 0) {
+                clauses += part
+            } else {
+                clauses[joinAt] = clauses[joinAt].first until to
+                while (clauses.lastIndex > joinAt) clauses.removeAt(clauses.lastIndex)
+            }
             from = to + 1
         }
         return clauses
     }
 
-    private fun isTimeOnly(part: String): Boolean {
+    private fun hasTime(part: String): Boolean {
         val lower = normalizeToLowerRu(part)
-        if (extractTimeMinutes(part, lower, isRu = true) == null && extractTimeMinutes(part, lower, isRu = false) == null) return false
-        return lower.replace(CLOCK_REGEX, " ")
+        return extractTimeMinutes(part, lower, isRu = true) != null || extractTimeMinutes(part, lower, isRu = false) != null
+    }
+
+    private fun isTimeOnly(part: String): Boolean {
+        if (!hasTime(part)) return false
+        return normalizeToLowerRu(part).replace(CLOCK_REGEX, " ")
             .replace(BARE_HOUR_AMPM_REGEX, " ")
             .split(' ')
             .map { it.trim('.', '!', '?', '(', ')') }
