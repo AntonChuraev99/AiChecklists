@@ -21,8 +21,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -43,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The first screen as it is met: with the keyboard up and the system bars in place, at the windows, font
- * scales and languages of SPEC first-minutes-2026-12-25 §14. The keyboard itself is the empty strip below.
+ * scales and languages of SPEC onboarding-best-2026-12-26. The keyboard itself is the empty strip below.
  *
  *   ./gradlew :feature:onboarding:recordRoborazziAndroidHostTest
  */
@@ -147,6 +150,9 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
         }
         when (name) {
             "empty" -> OnboardingPreviewFixtures.firstTaskEmpty
+            "typedTime" -> typedWithTime(TYPED_TIME.getValue(frame.lang))
+            "split" -> OnboardingPreviewFixtures.firstTask(SPLIT.getValue(frame.lang))
+            "splitNone" -> OnboardingPreviewFixtures.firstTask(SPLIT.getValue(frame.lang)).copy(aiBreakdowns = AiBreakdowns.Left(0))
             "typed" -> OnboardingPreviewFixtures.firstTask(TYPED.getValue(frame.lang))
             "typedLong" -> OnboardingPreviewFixtures.firstTask(TYPED_LONG.getValue(frame.lang))
             "exampleCall" -> example(OnboardingExample.CallMum, getString(Res.string.onboarding_example_call))
@@ -163,10 +169,22 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
         }
     }
 
+    private fun typedWithTime(text: String): OnboardingUiState {
+        val now = OnboardingPreviewFixtures.now.toEpochMilliseconds()
+        val token = SmartDateParserImpl(NoLogger).parse(text, now, TimeZone.currentSystemDefault())
+        return OnboardingPreviewFixtures.firstTask(text).copy(draft = TaskDraft(text = text, parsedToken = token))
+    }
+
     companion object {
-        private const val IME = 276
+        private const val IME = 294
         private const val IME_SMALL = 240
         private val TYPED = mapOf("en" to "Book a dentist appointment", "ru" to "Записаться к стоматологу", "hi" to "डेंटिस्ट से समय लेना")
+        private val TYPED_TIME = mapOf("en" to "Call mom tomorrow at 7 pm", "ru" to "Позвонить маме завтра в 19:00")
+        private val SPLIT = mapOf(
+            "en" to "Pack the suitcase, buy tickets, water the plants, call the taxi",
+            "ru" to "Собрать чемодан, купить билеты, полить цветы, вызвать такси на утро",
+            "hi" to "सूटकेस पैक करना, टिकट खरीदना, पौधों को पानी देना, टैक्सी बुलाना",
+        )
         private val TYPED_LONG = mapOf(
             "en" to "Ask the landlord about the boiler, the window in the kitchen and the lease before the end of the month",
             "ru" to "Спросить у хозяина про котёл, окно на кухне и договор аренды до конца месяца",
@@ -178,34 +196,41 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
         fun frames(): List<Frame> = buildList {
             // The three languages at the main window, light and dark.
             for (lang in listOf("en", "ru", "hi")) {
-                add(Frame("empty", 360, 780, lang = lang, imeDp = IME))
-                add(Frame("exampleCall", 360, 780, lang = lang, imeDp = IME))
+                add(Frame("empty", 360, 800, lang = lang, imeDp = IME))
+                add(Frame("exampleCall", 360, 800, lang = lang, imeDp = IME))
                 add(Frame("empty", 412, 915, dark = true, lang = lang, imeDp = IME))
-                add(Frame("sheet", 360, 780, lang = lang))
+                add(Frame("sheet", 360, 800, lang = lang))
                 // The tightest corner of each language.
                 add(Frame("empty", 320, 640, lang = lang, imeDp = IME_SMALL))
-                add(Frame("empty", 360, 780, lang = lang, fontScale = 2f, imeDp = IME))
+                add(Frame("empty", 360, 800, lang = lang, fontScale = 2f, imeDp = IME))
                 add(Frame("exampleCall", 320, 640, lang = lang, fontScale = 2f, imeDp = IME_SMALL))
                 add(Frame("sheet", 320, 640, lang = lang, fontScale = 2f))
             }
+            // The band over a long text, and what it says with nothing left.
+            for (lang in listOf("en", "ru", "hi")) add(Frame("split", 360, 800, lang = lang, imeDp = IME))
+            add(Frame("splitNone", 360, 800, dark = true, imeDp = IME))
+            add(Frame("split", 360, 800, lang = "ru", fontScale = 1.5f, imeDp = IME))
+            add(Frame("split", 320, 640, lang = "ru", imeDp = IME_SMALL))
+            add(Frame("split", 840, 1280, imeDp = 340))
             // Every state once.
-            add(Frame("typed", 360, 780, imeDp = IME))
-            add(Frame("typedLong", 360, 780, lang = "ru", imeDp = IME))
-            add(Frame("exampleBill", 360, 780, imeDp = IME))
-            add(Frame("examplePlants", 360, 780, lang = "ru", imeDp = IME))
-            add(Frame("signingIn", 360, 780, imeDp = IME))
-            add(Frame("signedIn", 360, 780, imeDp = IME))
-            add(Frame("saving", 360, 780, imeDp = IME))
-            add(Frame("recording", 360, 780, imeDp = IME))
-            add(Frame("skipPending", 360, 780, imeDp = IME))
-            add(Frame("empty", 360, 780, imeDp = IME, message = Res.string.onboarding_sign_in_offline, suffix = "Offline"))
-            add(Frame("exampleCall", 360, 780, imeDp = IME, message = Res.string.onboarding_first_task_save_error, suffix = "SaveError"))
+            add(Frame("typedTime", 360, 800, lang = "ru", imeDp = IME))
+            add(Frame("typed", 360, 800, imeDp = IME))
+            add(Frame("typedLong", 360, 800, lang = "ru", imeDp = IME))
+            add(Frame("exampleBill", 360, 800, imeDp = IME))
+            add(Frame("examplePlants", 360, 800, lang = "ru", imeDp = IME))
+            add(Frame("signingIn", 360, 800, imeDp = IME))
+            add(Frame("signedIn", 360, 800, imeDp = IME))
+            add(Frame("saving", 360, 800, imeDp = IME))
+            add(Frame("recording", 360, 800, imeDp = IME))
+            add(Frame("skipPending", 360, 800, imeDp = IME))
+            add(Frame("empty", 360, 800, imeDp = IME, message = Res.string.onboarding_sign_in_offline, suffix = "Offline"))
+            add(Frame("exampleCall", 360, 800, imeDp = IME, message = Res.string.onboarding_first_task_save_error, suffix = "SaveError"))
             add(Frame("exampleCall", 320, 640, lang = "ru", imeDp = IME_SMALL, message = Res.string.onboarding_first_task_save_error, suffix = "SaveError"))
             // Without the keyboard, and the middle font step.
-            add(Frame("empty", 360, 780))
-            add(Frame("empty", 360, 780, dark = true))
-            add(Frame("exampleCall", 360, 780, dark = true, imeDp = IME))
-            add(Frame("empty", 360, 780, lang = "ru", fontScale = 1.5f, imeDp = IME))
+            add(Frame("empty", 360, 800))
+            add(Frame("empty", 360, 800, dark = true))
+            add(Frame("exampleCall", 360, 800, dark = true, imeDp = IME))
+            add(Frame("empty", 360, 800, lang = "ru", fontScale = 1.5f, imeDp = IME))
             add(Frame("exampleCall", 412, 915, lang = "ru", fontScale = 1.5f, imeDp = IME))
             add(Frame("sheet", 412, 915, dark = true, lang = "ru"))
             // Tablet and landscape.
@@ -216,4 +241,11 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
             add(Frame("empty", 780, 360))
         }
     }
+}
+
+private object NoLogger : AppLogger {
+    override fun debug(tag: String, message: String) = Unit
+    override fun info(tag: String, message: String) = Unit
+    override fun warning(tag: String, message: String) = Unit
+    override fun error(tag: String, message: String, throwable: Throwable?) = Unit
 }

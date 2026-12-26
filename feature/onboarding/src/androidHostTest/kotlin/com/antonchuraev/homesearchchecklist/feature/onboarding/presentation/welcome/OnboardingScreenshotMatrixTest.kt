@@ -30,7 +30,7 @@ import java.util.Locale
  *
  * Reduced motion is ON, so the demo stages show their poster (final) frame and no demo clock or orb
  * transition keeps Compose from idling. Frames with [Frame.advanceMs] > 0 idle the Robolectric main
- * looper that long — past the 300 ms spinner threshold, through the overlay's timeline.
+ * looper that long — past the 300 ms spinner threshold, to the frame under test.
  *
  *   ./gradlew :feature:onboarding:recordRoborazziAndroidHostTest
  *   ./gradlew :feature:onboarding:verifyRoborazziAndroidHostTest
@@ -100,6 +100,7 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
                                 LocalReducedMotion provides true,
                                 LocalSampleNoteImage provides placeholder,
                                 LocalAiLoaderElapsedOverride provides frame.loaderMs,
+                                LocalExampleMoment provides ExampleMoment(line = 2, shown = 5),
                             ) {
                                 OnboardingContent(
                                     state = state,
@@ -141,9 +142,6 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
 
         /** Past the wait for a keyboard that does not come: the first screen takes its calm layout. */
         private const val CALM_MS = 2000L
-
-        /** Past the reduced-motion overlay timeline (note 300 ms → crossfade → list). */
-        private const val OVERLAY_MS = 1500L
 
         /**
          * Half-size goldens (≈ mdpi) for the four full-width real-photo frames: the handwriting stays
@@ -249,19 +247,19 @@ class OnboardingScreenshotMatrixTest(private val frame: Frame) {
                 f("talkRecording", 360, 800, false, "en", 1.0f),
                 f("talkTranscribing", 360, 800, false, "en", 1.0f),
                 f("talkLeaving", 360, 800, false, "en", 1.0f),
-                // Overlays
-                f("sampleReading", 360, 800, false, "en", 1.0f, OVERLAY_MS, photo = true, scale = KEY_PHOTO_SCALE),
-                f("sampleReading", 412, 915, true, "ru", 1.0f, OVERLAY_MS),
-                f("sampleReading", 320, 640, false, "ru", 1.0f, OVERLAY_MS),
-                f("sampleReady", 360, 800, false, "en", 1.0f, OVERLAY_MS, photo = true),
-                f("sampleReady", 412, 915, true, "ru", 1.0f, OVERLAY_MS, photo = true),
-                f("sampleReady", 320, 640, false, "ru", 1.0f, OVERLAY_MS, photo = true),
-                f("sampleReady", 1280, 800, false, "en", 1.0f, OVERLAY_MS),
+                // The example: the middle of the reading, and the result
+                f("exampleReading", 360, 800, false, "en", 1.0f, photo = true, scale = KEY_PHOTO_SCALE),
+                f("exampleReading", 412, 915, true, "hi", 1.0f, photo = true),
+                f("exampleReading", 320, 640, false, "ru", 1.0f, photo = true),
+                f("exampleRead", 360, 800, false, "en", 1.0f, photo = true),
+                f("exampleRead", 412, 915, true, "ru", 1.0f, photo = true),
+                f("exampleRead", 320, 640, false, "ru", 1.0f, photo = true),
+                f("exampleRead", 1280, 800, false, "en", 1.0f),
                 // AI loader v2 (DESIGN_SPEC 2026-11-17 §L2.14). Reduced motion (static ring); the
                 // advance runs the loader's own frame clock to the step / caption under test.
                 f("aiGenerating", 360, 800, false, "en", 1.0f, loader = LOADER_STEP_2_MS),
                 f("aiGeneratingSlowLongPrompt", 360, 800, true, "ru", 1.5f, loader = LOADER_STEP_4_MS),
-                f("sampleFromStartSheet", 360, 800, false, "en", 1.0f, OVERLAY_MS),
+                f("exampleRead", 360, 800, false, "ru", 1.5f),
                 f("aiGenerating", 412, 915, true, "ru", 1.0f, loader = LOADER_STEP_4_MS),
                 f("aiGenerating", 320, 640, false, "ru", 1.0f, loader = LOADER_STEP_2_MS),
                 f("aiGenerating", 320, 640, false, "ru", 1.5f, loader = LOADER_STEP_2_MS),

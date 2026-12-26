@@ -19,10 +19,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.FoundItemDate
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ReminderRoom
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSource
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSourceKind
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.AnalyzeResultPreviewScreenState
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.AnalyzeReviewScreen
+import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.LocalReviewNow
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.ReviewProjectPickerContent
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.matchKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
@@ -108,6 +111,25 @@ class AnalyzeReviewScreenshotTest {
         }
     }
 
+    /** Three dates found, room for two: the third keeps its words and the screen says why. */
+    @Test fun review_dates_360_ru() = shoot(PHONE, locale = ru) { Dated() }
+    @Test fun review_dates_320_ru_fs15() = shoot(SMALL, fontScale = 1.5f, locale = ru) { Dated() }
+
+    @Composable
+    private fun Dated() = CompositionLocalProvider(LocalReviewNow provides NOW) {
+        val texts = listOf("Стоматолог завтра в 15:00", "Молоко", "Оплатить электричество до 15-го", "Йога в четверг")
+        Review(
+            review(texts, null).copy(
+                foundDates = mapOf(
+                    texts[0] to FoundItemDate("Стоматолог", NOW + 22 * HOUR),
+                    texts[2] to FoundItemDate("Оплатить электричество до 15-го", NOW + 500 * HOUR),
+                    texts[3] to FoundItemDate("Йога", NOW + 90 * HOUR),
+                ),
+                reminderRoom = ReminderRoom(limit = 5, left = 2),
+            ),
+        )
+    }
+
     @Test fun voice_idle_360() = shoot(PHONE) { Voice(recording = false) }
     @Test fun voice_recording_360() = shoot(PHONE) { Voice(recording = true) }
     @Test fun voice_recording_360_dark() = shoot(PHONE, dark = true) { Voice(recording = true) }
@@ -172,6 +194,8 @@ class AnalyzeReviewScreenshotTest {
     }
 
     private companion object {
+        const val HOUR = 3_600_000L
+        const val NOW = 1_798_300_860_000L
         const val PHONE = "w360dp-h800dp"
         const val SMALL = "w320dp-h640dp"
         const val LARGE = "w412dp-h915dp"

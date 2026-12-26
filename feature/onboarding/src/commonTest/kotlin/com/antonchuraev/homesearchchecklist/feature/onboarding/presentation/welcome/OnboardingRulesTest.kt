@@ -6,11 +6,16 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.Transc
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.resolveDueOutcome
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /** Pure rules of the onboarding (FEATURE_SPEC §11.1, first paragraph). */
@@ -59,14 +64,74 @@ class OnboardingRulesTest {
 
     @Test
     fun steps_branchesShareStepIndex2_countStays2() {
-        assertEquals(listOf(1, 2, 2, 2), OnboardingStep.entries.map { it.index })
+        assertEquals(listOf(1, 1, 2, 2, 2), OnboardingStep.entries.map { it.index })
         assertEquals(2, OnboardingStep.count)
-        assertEquals(listOf("first_task", "write", "attach", "talk"), OnboardingStep.entries.map { it.wire })
+        assertEquals(listOf("first_task", "example", "write", "attach", "talk"), OnboardingStep.entries.map { it.wire })
         assertEquals(
             listOf(OnboardingStep.FirstTask, OnboardingStep.Write, OnboardingStep.Talk),
             OnboardingStep.entries.filter { it.hasComposer },
         )
-        assertEquals(OnboardingMode.entries.map { it.step }, OnboardingStep.entries.drop(1), "one row of the start sheet per branch")
+        assertEquals(OnboardingMode.entries.map { it.step }, OnboardingStep.entries.filter { it.index == 2 }, "one row of the start sheet per branch")
+    }
+
+    // ── several tasks in one text ──────────────────────────────────────────────
+
+    @Test
+    fun severalTasks_threeParts_orALongText() {
+        listOf(
+            "Pack the suitcase, buy tickets, water the plants",
+            "milk and eggs and bread",
+            "молоко\nяйца\nхлеб",
+            "Собрать чемодан, купить билеты и полить цветы",
+            "दूध, अंडे और ब्रेड",
+            "x".repeat(81),
+        ).forEach { assertTrue(looksLikeSeveralTasks(it), it) }
+    }
+
+    @Test
+    fun oneTask_isNotTakenApart() {
+        listOf(
+            "",
+            "  \n\n ",
+            "Call mom tomorrow at 7 pm",
+            "Buy milk, eggs",
+            "Pay 1,500,000 to the landlord",
+            "Andrew and Sandra",
+            "Milk, ,, ",
+            "x".repeat(80),
+        ).forEach { assertFalse(looksLikeSeveralTasks(it), it) }
+    }
+
+    @Test
+    fun aiBreakdowns_countTheWalletInRunsOfTheServersPrice() {
+        assertEquals(AiBreakdowns.Left(5), aiBreakdownsOf(CreditsBadge(100, isPremium = false), cost = 20))
+        assertEquals(AiBreakdowns.Left(3), aiBreakdownsOf(CreditsBadge(100, isPremium = false), cost = 30))
+        assertEquals(AiBreakdowns.Left(0), aiBreakdownsOf(CreditsBadge(19, isPremium = false), cost = 20))
+        assertEquals(AiBreakdowns.Premium, aiBreakdownsOf(CreditsBadge(0, isPremium = true), cost = null))
+        assertEquals(AiBreakdowns.Unknown, aiBreakdownsOf(CreditsBadge(100, isPremium = false), cost = null))
+        assertEquals(AiBreakdowns.Unknown, aiBreakdownsOf(CreditsBadge(0, isPremium = false, isBalanceKnown = false), cost = 20))
+    }
+
+    // ── the example's note ─────────────────────────────────────────────────────
+
+    /** Whatever the day, no date of the picture is today or behind, and each is the nearest of its kind. */
+    @Test
+    fun exampleRows_datesAreAlwaysAhead() {
+        (0 until 400).forEach { day ->
+            val now = Instant.parse("2026-12-25T23:30:00Z") + day.days
+            val today = now.toLocalDateTime(TimeZone.UTC).date
+            val dated = exampleRows(now, TimeZone.UTC).filter { it.dueAt != null }
+                .map { it to Instant.fromEpochMilliseconds(it.dueAt!!).toLocalDateTime(TimeZone.UTC) }
+
+            assertEquals(3, dated.size)
+            dated.forEach { (row, at) -> assertTrue(at.date > today, "$row on $today") }
+            val (dentist, bill, yoga) = dated.map { it.second }
+            assertEquals(DayOfWeek.TUESDAY to 15, dentist.dayOfWeek to dentist.hour)
+            assertEquals(15, bill.day)
+            assertEquals(DayOfWeek.THURSDAY, yoga.dayOfWeek)
+            assertTrue(today.daysUntil(dentist.date) <= 7 && today.daysUntil(yoga.date) <= 7 && today.daysUntil(bill.date) <= 31)
+        }
+        assertEquals(listOf(0, 1, 1, 1, 2, 3, 4, 5), exampleRows(Instant.parse("2026-12-25T10:00:00Z"), TimeZone.UTC).map { it.line })
     }
 
     // ── plainListName ──────────────────────────────────────────────────────────

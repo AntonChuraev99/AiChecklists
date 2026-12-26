@@ -35,6 +35,9 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
 import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchRequests
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
+import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDateReader
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiAnalyzeError
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeInputData
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeResult
@@ -159,6 +162,8 @@ class WelcomeOnboardingViewModelTest {
         variant: NavVariant = NavVariant.V2,
         isCallAvailable: Boolean = true,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        aiBreakdowns: AiBreakdowns = AiBreakdowns.Unknown,
+        reminders: ReminderCoordinator = ReminderCoordinator(fakeChecklistRepository, fakeAlarms, { now }, { TimeZone.UTC }),
     ): WelcomeOnboardingViewModel = WelcomeOnboardingViewModel(
         savedStateHandle = savedStateHandle,
         navigator = fakeNavigator,
@@ -174,10 +179,19 @@ class WelcomeOnboardingViewModelTest {
         shellLaunchRequests = fakeShellLaunch,
         voiceTranscriber = fakeTranscriber,
         captureHandoff = fakeHandoff,
-        reminderCoordinator = ReminderCoordinator(fakeChecklistRepository, fakeAlarms, { now }, { TimeZone.UTC }),
+        reminderCoordinator = reminders,
         dateParser = SmartDateParserImpl(NoOpLogger()),
         account = fakeAccount,
         reminderQuestion = fakeQuestion,
+        itemDates = ItemDates(
+            reader = ItemDateReader(SmartDateParserImpl(NoOpLogger()), { now }, { TimeZone.UTC }),
+            checklistRepository = fakeChecklistRepository,
+            reminderCoordinator = reminders,
+            remoteConfigProvider = DefaultsRemoteConfig,
+            isPremium = { false },
+            logger = NoOpLogger(),
+        ),
+        aiBreakdowns = flowOf(aiBreakdowns),
         isCallAvailable = isCallAvailable,
         isDebugBuild = false,
         stringResolver = fakeStringResolver,
@@ -188,7 +202,7 @@ class WelcomeOnboardingViewModelTest {
     /** The first screen → [mode]'s screen through the start sheet. */
     private fun WelcomeOnboardingViewModel.toBranch(mode: OnboardingMode = OnboardingMode.Write) {
         onIntent(OnboardingIntent.OnStartSheetOpen)
-        onIntent(OnboardingIntent.OnModeClick(mode))
+        onIntent(OnboardingIntent.OnModeClick(mode, OnboardingModeSource.Sheet))
     }
 
     private fun WelcomeOnboardingViewModel.type(text: String) = onIntent(OnboardingIntent.OnInputChanged(text))
@@ -238,121 +252,177 @@ class WelcomeOnboardingViewModelTest {
         assertEquals(2, viewed[AnalyticsParams.STEP_COUNT])
     }
 
-    // ── 1–4. Sample ────────────────────────────────────────────────────────────
+    // ── 1–4. Example: shown, never saved ───────────────────────────────────────
 
     @Test
-    fun sample_createsExactlyOneChecklist_withLocalizedItems_noAiCall() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        vm.toBranch(OnboardingMode.Attach)
+    fun example1a_isAPictureOnly_nothingSaved_noAi_onboardingGoesOn() = runTest(testDispatcher) {
+        SampleOrigin.entries.forEach { origin ->
+            resetFakes()
+            val vm = createViewModel()
 
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
+            vm.onIntent(OnboardingIntent.OnSampleClick(origin))
+            assertFalse(vm.screenState.value.isExampleRead, "$origin")
+            vm.onIntent(OnboardingIntent.OnExampleRead)
+            advanceUntilIdle()
+
+            val state = vm.screenState.value
+            assertEquals(OnboardingStep.Example, state.step, "$origin")
+            assertTrue(state.isExampleRead, "$origin")
+            assertEquals(OnboardingPhase.Idle, state.phase, "$origin")
+            assertEquals(0, fakeChecklistRepository.addChecklistCallCount)
+            assertEquals(0, fakeChecklistRepository.itemWrites)
+            assertEquals(0, fakeAnalyzeRepository.analyzeCallCount, "no AI, no credits")
+            assertTrue(calls.isEmpty(), "$origin: $calls")
+            assertEquals(origin.wire, events(AnalyticsEvents.Onboarding.SAMPLE_USED).single()[AnalyticsParams.ORIGIN])
+            val viewed = events(AnalyticsEvents.Onboarding.STEP_VIEWED).last()
+            assertEquals("example", viewed[AnalyticsParams.STEP])
+            assertEquals(1, viewed[AnalyticsParams.STEP_INDEX])
+            assertTrue(events(AnalyticsEvents.Checklist.CREATED).isEmpty())
+        }
+    }
+
+    @Test
+    fun example1a_ownPhoto_opensAttach_once() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.FirstScreen))
+        vm.onIntent(OnboardingIntent.OnExampleRead)
+
+        repeat(2) { vm.onIntent(OnboardingIntent.OnExampleNext(OnboardingExampleNext.OwnPhoto)) }
+
+        assertEquals(OnboardingStep.Attach, vm.screenState.value.step)
+        assertEquals("own_photo", events(AnalyticsEvents.Onboarding.SAMPLE_NEXT).single()[AnalyticsParams.CHOICE])
+        val mode = events(AnalyticsEvents.Onboarding.MODE_SELECTED).single()
+        assertEquals("attach", mode[AnalyticsParams.MODE])
+        assertEquals("example", mode[AnalyticsParams.SOURCE])
+    }
+
+    @Test
+    fun example1a_writeATask_andBack_leadToTheFirstScreen_textKept() = runTest(testDispatcher) {
+        listOf(OnboardingIntent.OnExampleNext(OnboardingExampleNext.Write), OnboardingIntent.OnBack).forEach { way ->
+            resetFakes()
+            val vm = createViewModel()
+            vm.type("Call mum")
+            vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.FirstScreen))
+
+            vm.onIntent(way)
+
+            assertEquals(OnboardingStep.FirstTask, vm.screenState.value.step, "$way")
+            assertEquals("Call mum", vm.screenState.value.inputText, "$way")
+        }
+    }
+
+    @Test
+    fun example1a_skip_endsOnboarding_andHandsTheTextOver() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        vm.type("Call mum")
+        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.FirstScreen))
+
+        vm.onIntent(OnboardingIntent.OnSkip)
         advanceUntilIdle()
 
-        assertEquals(1, fakeChecklistRepository.addChecklistCallCount)
-        val saved = assertNotNull(fakeChecklistRepository.lastAddedChecklist)
-        assertEquals("resolved_text", saved.name)
-        assertEquals(6, saved.items.size)
-        assertTrue(saved.items.all { it.text.isNotBlank() && !it.checked })
-        assertTrue(saved.separateCompleted, "new lists set separateCompleted explicitly")
-        // No dates, no reminders (owner decision).
-        assertNull(saved.reminderAt)
-        assertNull(saved.repeatRule)
-        // No network, no credits.
+        assertTrue(fakeNavigator.navigatedToMainScreen)
+        assertEquals("skip", completedParams()[AnalyticsParams.SEED])
+        assertEquals(ShellLaunch.OpenCapture("Call mum"), fakeShellLaunch.pending.value)
+    }
+
+    @Test
+    fun example1a_processDeath_theResultIsStillThere_openedAgainItIsReadAgain() = runTest(testDispatcher) {
+        val handle = SavedStateHandle()
+        val vm1 = createViewModel(savedStateHandle = handle)
+        vm1.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.FirstScreen))
+        vm1.onIntent(OnboardingIntent.OnExampleRead)
+
+        val vm2 = createViewModel(savedStateHandle = handle)
+        assertEquals(OnboardingStep.Example, vm2.screenState.value.step)
+        assertTrue(vm2.screenState.value.isExampleRead)
+
+        vm2.onIntent(OnboardingIntent.OnBack)
+        vm2.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.FirstScreen))
+        assertFalse(vm2.screenState.value.isExampleRead)
+    }
+
+    // ── The band over a long text ──────────────────────────────────────────────
+
+    @Test
+    fun split_theAiTakesTheTextApart_onWrite() = runTest(testDispatcher) {
+        listOf(AiBreakdowns.Unknown, AiBreakdowns.Premium, AiBreakdowns.Left(1)).forEach { left ->
+            resetFakes()
+            val vm = createViewModel(aiBreakdowns = left)
+            vm.type(SEVERAL)
+            advanceUntilIdle()
+            assertTrue(vm.screenState.value.offersSplit)
+
+            vm.onIntent(OnboardingIntent.OnSplitClick)
+            assertIs<OnboardingPhase.AiGenerating>(vm.screenState.value.phase, "$left")
+            vm.onIntent(OnboardingIntent.OnSplitClick)
+            advanceUntilIdle()
+
+            assertEquals(1, fakeAnalyzeRepository.analyzeCallCount, "$left")
+            assertEquals(AnalyzeInputData.RawText(SEVERAL), fakeAnalyzeRepository.lastInput)
+            assertEquals(FakeAnalyzeRepository.CREATED_ID, fakeNavigator.lastDetailChecklistId)
+            val mode = events(AnalyticsEvents.Onboarding.MODE_SELECTED).single()
+            assertEquals("write" to "band", mode[AnalyticsParams.MODE] to mode[AnalyticsParams.SOURCE])
+        }
+    }
+
+    @Test
+    fun split_aiFails_theTextIsOnWrite_withItsTwoWaysOn() = runTest(testDispatcher) {
+        fakeAnalyzeRepository.analyzeShouldFail = true
+        val vm = createViewModel()
+        vm.type(SEVERAL)
+
+        vm.onIntent(OnboardingIntent.OnSplitClick)
+        advanceUntilIdle()
+
+        val state = vm.screenState.value
+        assertEquals(OnboardingStep.Write, state.step)
+        assertEquals(SEVERAL, state.inputText)
+        assertEquals(OnboardingAiError.Unavailable, state.aiError)
+    }
+
+    @Test
+    fun split_nothingLeft_saysSo_andStays() = runTest(testDispatcher) {
+        val vm = createViewModel(aiBreakdowns = AiBreakdowns.Left(0))
+        val effects = collectEffects(vm)
+        vm.type(SEVERAL)
+        advanceUntilIdle()
+
+        vm.onIntent(OnboardingIntent.OnSplitClick)
+        advanceUntilIdle()
+
+        assertEquals(OnboardingStep.FirstTask, vm.screenState.value.step)
+        assertEquals(SEVERAL, vm.screenState.value.inputText)
+        assertEquals(listOf<OnboardingSideEffect>(OnboardingSideEffect.ShowSnackbar(OnboardingSnackbar.NO_CREDITS)), effects)
         assertEquals(0, fakeAnalyzeRepository.analyzeCallCount)
-        // A rehearsal, not the user's own content (§10 Q4): no reminder opt-in soft-ask.
-        assertNull(fakeActivationCoordinator.lastUserChecklistId)
-        assertEquals(SampleStage.Ready, (vm.screenState.value.phase as OnboardingPhase.SampleRunning).stage)
-        val created = events(AnalyticsEvents.Checklist.CREATED).single()
-        assertEquals(ChecklistSource.ONBOARDING_SAMPLE.wire, created[AnalyticsParams.SOURCE])
-        assertEquals("card", events(AnalyticsEvents.Onboarding.SAMPLE_USED).single()[AnalyticsParams.ORIGIN])
     }
 
+    /** The real reader, limit and alarm over the list the AI has just made. */
     @Test
-    fun sample_doubleTap_insertsOnce() = runTest(testDispatcher) {
-        fakeChecklistRepository.blockAddUntilReleased = true
+    fun aiList_theDateOfAnItem_becomesItsReminder() = runTest(testDispatcher) {
+        val item = ChecklistItem(text = "Dentist tomorrow at 15:00")
+        val list = Checklist(id = FakeChecklistRepository.INBOX_ID, name = "AI Name", items = listOf(item))
+        fakeAnalyzeRepository.created = list
+        fakeChecklistRepository.inboxChecklist = list
+        fakeChecklistRepository.inboxFill = ChecklistFill(
+            id = FakeChecklistRepository.INBOX_FILL_ID,
+            checklistId = list.id,
+            name = "",
+            items = listOf(ChecklistFillItem(text = item.text, checked = false, templateItemId = item.id)),
+            isDefault = true,
+        )
         val vm = createViewModel()
-        vm.toBranch(OnboardingMode.Attach)
+        vm.toBranch()
+        vm.type("Dentist tomorrow at 15:00 and other things")
 
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        runCurrent()
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        runCurrent()
-        fakeChecklistRepository.releaseAddGate.complete(Unit)
+        vm.onIntent(OnboardingIntent.OnSendClick)
         advanceUntilIdle()
 
-        assertEquals(1, fakeChecklistRepository.addChecklistCallCount)
-        assertEquals(1, events(AnalyticsEvents.Onboarding.SAMPLE_USED).size)
-    }
-
-    @Test
-    fun sample_navigatesOnlyAfterWriteAndAnimation_writeFirst() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        vm.toBranch(OnboardingMode.Attach)
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        advanceUntilIdle()
-
-        assertFalse(fakeNavigator.navigatedToChecklistDetail, "write done, animation not finished: stay")
-
-        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-        advanceUntilIdle()
-
+        val due = Instant.parse("2026-12-26T15:00:00Z").toEpochMilliseconds()
+        assertEquals(due, fakeChecklistRepository.inboxFill?.items?.single()?.reminderAt)
+        assertEquals("Dentist", fakeChecklistRepository.inboxChecklist?.items?.single()?.text)
+        assertEquals(due, fakeAlarms.reminders.single().at)
+        assertTrue(asked.isEmpty(), "a date from the AI opens no question and no system dialog")
         assertTrue(fakeNavigator.navigatedToChecklistDetail)
-        assertTrue(fakeNavigator.lastDetailClearBackStack)
-        assertEquals(1L, fakeNavigator.lastDetailChecklistId)
-        assertEquals("sample", completedParams()[AnalyticsParams.SEED])
-        assertEquals("true", completedParams()[AnalyticsParams.CHECKLIST_CREATED])
-    }
-
-    @Test
-    fun sample_navigatesOnlyAfterWriteAndAnimation_animationFirst() = runTest(testDispatcher) {
-        fakeChecklistRepository.blockAddUntilReleased = true
-        val vm = createViewModel()
-        vm.toBranch(OnboardingMode.Attach)
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        runCurrent()
-
-        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-        runCurrent()
-        assertFalse(fakeNavigator.navigatedToChecklistDetail, "animation done, write not finished: stay")
-
-        fakeChecklistRepository.releaseAddGate.complete(Unit)
-        advanceUntilIdle()
-
-        assertTrue(fakeNavigator.navigatedToChecklistDetail)
-        assertTrue(fakeNavigator.lastDetailClearBackStack)
-    }
-
-    @Test
-    fun sample_writeTimeout_returnsToIdleWithSnackbar() = runTest(testDispatcher) {
-        fakeChecklistRepository.blockAddUntilReleased = true
-        val vm = createViewModel()
-        val effects = collectEffects(vm)
-        vm.toBranch(OnboardingMode.Attach)
-
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        advanceUntilIdle() // the 5 s timeout elapses in virtual time
-
-        assertEquals(OnboardingPhase.Idle, vm.screenState.value.phase)
-        assertTrue(effects.any { it == OnboardingSideEffect.ShowSnackbar(WelcomeOnboardingViewModel.ERROR_KEY) })
-        assertFalse(fakeNavigator.navigatedToChecklistDetail)
-        assertFalse(fakeUserDataRepository.onboardingMarkedPassed)
-        fakeChecklistRepository.releaseAddGate.complete(Unit)
-        advanceUntilIdle()
-    }
-
-    @Test
-    fun sample_writeFails_returnsToIdleWithSnackbar() = runTest(testDispatcher) {
-        fakeChecklistRepository.shouldThrowOnAdd = true
-        val vm = createViewModel()
-        val effects = collectEffects(vm)
-        vm.toBranch(OnboardingMode.Attach)
-
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-        advanceUntilIdle()
-
-        assertEquals(OnboardingPhase.Idle, vm.screenState.value.phase)
-        assertTrue(effects.any { it is OnboardingSideEffect.ShowSnackbar })
-        assertTrue(events(AnalyticsEvents.Checklist.CREATED).isEmpty())
     }
 
     // ── 5. completeOnboarding before navigation, every branch ──────────────────
@@ -360,11 +430,7 @@ class WelcomeOnboardingViewModelTest {
     @Test
     fun completeBeforeNavigation_everyBranch() = runTest(testDispatcher) {
         val branches: List<Pair<String, (WelcomeOnboardingViewModel) -> Unit>> = listOf(
-            "sample" to { vm ->
-                vm.toBranch(OnboardingMode.Attach)
-                vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Card))
-                vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-            },
+            "split" to { vm -> vm.type(SEVERAL); vm.onIntent(OnboardingIntent.OnSplitClick) },
             "chip" to { vm -> vm.toBranch(); vm.onIntent(OnboardingIntent.OnStarterChipClick(WelcomeStarterTemplate.TRIP)) },
             "typed" to { vm ->
                 vm.toBranch()
@@ -386,9 +452,9 @@ class WelcomeOnboardingViewModelTest {
                 vm.toBranch(OnboardingMode.Talk)
                 vm.onIntent(OnboardingIntent.OnTalkStarterClick(OnboardingTalkStarter.PlanWeek))
             },
-            "start_sheet_example" to { vm ->
+            "example_skip" to { vm ->
                 vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.StartSheet))
-                vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
+                vm.onIntent(OnboardingIntent.OnSkip)
             },
             "first_task" to { vm -> vm.type("Call mum"); vm.onIntent(OnboardingIntent.OnFirstTaskSend) },
             "sign_in" to { vm ->
@@ -402,12 +468,6 @@ class WelcomeOnboardingViewModelTest {
             val vm = createViewModel()
             act(vm)
             advanceUntilIdle()
-            if (name == "sample" || name == "start_sheet_example") {
-                // The animation-finished intent came before the write in this branch; send it again
-                // once the write is done (order-independence is covered by its own test).
-                vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-                advanceUntilIdle()
-            }
             try {
                 assertCompletedBeforeNavigation()
             } catch (e: AssertionError) {
@@ -1202,7 +1262,7 @@ class WelcomeOnboardingViewModelTest {
         val own = fakeAnalyticsTracker.events.filter { it.first.startsWith("onboarding_") }
         assertTrue(own.size >= 8, "$own")
         own.forEach { (name, params) ->
-            assertEquals(2, params[AnalyticsParams.FLOW_VERSION], name)
+            assertEquals(3, params[AnalyticsParams.FLOW_VERSION], name)
             assertEquals("ai_welcome", params[AnalyticsParams.VARIANT], name)
         }
     }
@@ -1236,7 +1296,7 @@ class WelcomeOnboardingViewModelTest {
     }
 
     @Test
-    fun typed_aiFailure_thenSample_createsSample() = runTest(testDispatcher) {
+    fun typed_aiFailure_thenExample_opensIt_textKept() = runTest(testDispatcher) {
         fakeAnalyzeRepository.analyzeShouldFail = true
         val vm = createViewModel()
         vm.toBranch()
@@ -1246,11 +1306,9 @@ class WelcomeOnboardingViewModelTest {
 
         vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.AiError))
         advanceUntilIdle()
-        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-        advanceUntilIdle()
 
-        assertEquals(6, assertNotNull(fakeChecklistRepository.lastAddedChecklist).items.size)
-        assertTrue(fakeNavigator.navigatedToChecklistDetail)
+        assertEquals(OnboardingStep.Example, vm.screenState.value.step)
+        assertEquals("Trip", vm.screenState.value.inputText)
         assertEquals("ai_error", events(AnalyticsEvents.Onboarding.SAMPLE_USED).single()[AnalyticsParams.ORIGIN])
         assertEquals("sample", events(AnalyticsEvents.Onboarding.FALLBACK_ACTION).single()[AnalyticsParams.ACTION])
     }
@@ -1477,27 +1535,6 @@ class WelcomeOnboardingViewModelTest {
         assertEquals(1, events(AnalyticsEvents.Onboarding.AI_ERROR_SHOWN).size)
     }
 
-    @Test
-    fun sampleFromAiErrorBox_writeFails_restoresTheBox() = runTest(testDispatcher) {
-        fakeAnalyzeRepository.analyzeShouldFail = true
-        val vm = createViewModel()
-        val effects = collectEffects(vm)
-        vm.toBranch()
-        vm.onIntent(OnboardingIntent.OnInputChanged("Trip"))
-        vm.onIntent(OnboardingIntent.OnSendClick)
-        advanceUntilIdle()
-        assertEquals(OnboardingAiError.Unavailable, vm.screenState.value.aiError)
-        fakeChecklistRepository.shouldThrowOnAdd = true
-
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.AiError))
-        advanceUntilIdle()
-
-        assertEquals(OnboardingPhase.Idle, vm.screenState.value.phase)
-        assertEquals(OnboardingAiError.Unavailable, vm.screenState.value.aiError, "the plain list is still offered")
-        assertTrue(effects.any { it is OnboardingSideEffect.ShowSnackbar })
-        assertFalse(fakeNavigator.navigatedToChecklistDetail)
-    }
-
     // ── 13. Empty send ─────────────────────────────────────────────────────────
 
     @Test
@@ -1710,7 +1747,10 @@ class WelcomeOnboardingViewModelTest {
             OnboardingIntent.OnSavePlainListClick,
             OnboardingIntent.OnChatClick,
             OnboardingIntent.OnCallClick,
-            OnboardingIntent.OnModeClick(OnboardingMode.Talk),
+            OnboardingIntent.OnModeClick(OnboardingMode.Talk, OnboardingModeSource.Tile),
+            OnboardingIntent.OnSplitClick,
+            OnboardingIntent.OnExampleRead,
+            OnboardingIntent.OnExampleNext(OnboardingExampleNext.Write),
             OnboardingIntent.OnStartSheetOpen,
             OnboardingIntent.OnFirstTaskSend,
             OnboardingIntent.OnExampleClick(OnboardingExample.CallMum),
@@ -1775,14 +1815,16 @@ class WelcomeOnboardingViewModelTest {
 
             vm.onIntent(OnboardingIntent.OnStartSheetOpen)
             assertTrue(vm.screenState.value.isStartSheetOpen)
-            vm.onIntent(OnboardingIntent.OnModeClick(mode))
+            vm.onIntent(OnboardingIntent.OnModeClick(mode, OnboardingModeSource.Sheet))
             // A second tap lands on the branch (the step changed synchronously): no second event.
-            vm.onIntent(OnboardingIntent.OnModeClick(mode))
+            vm.onIntent(OnboardingIntent.OnModeClick(mode, OnboardingModeSource.Sheet))
 
             assertEquals(mode.step, vm.screenState.value.step, "row $mode")
             assertFalse(vm.screenState.value.isStartSheetOpen)
             assertEquals(1, events(AnalyticsEvents.Onboarding.START_SHEET_OPENED).size)
-            assertEquals(mode.wire, events(AnalyticsEvents.Onboarding.MODE_SELECTED).single()[AnalyticsParams.MODE])
+            val selected = events(AnalyticsEvents.Onboarding.MODE_SELECTED).single()
+            assertEquals(mode.wire, selected[AnalyticsParams.MODE])
+            assertEquals("sheet", selected[AnalyticsParams.SOURCE])
             val viewed = events(AnalyticsEvents.Onboarding.STEP_VIEWED).last()
             assertEquals(mode.step.wire, viewed[AnalyticsParams.STEP])
             assertEquals(2, viewed[AnalyticsParams.STEP_INDEX])
@@ -1835,52 +1877,21 @@ class WelcomeOnboardingViewModelTest {
         assertEquals("talk", events(AnalyticsEvents.Onboarding.STEP_COMPLETED).last()[AnalyticsParams.STEP])
     }
 
-    // ── S3. "Show me an example" — the sample straight from the start sheet ─────────
+    // ── S3. "Show me an example" from the start sheet ──────────────────────────────
 
     @Test
-    fun startSheetExample_runsTheSampleFromStep1_noStep2() = runTest(testDispatcher) {
+    fun startSheetExample_closesTheSheet_andIsNotAWayToStart() = runTest(testDispatcher) {
         val vm = createViewModel()
 
         vm.onIntent(OnboardingIntent.OnStartSheetOpen)
         vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.StartSheet))
-        assertFalse(vm.screenState.value.isStartSheetOpen)
-        advanceUntilIdle()
-        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-        advanceUntilIdle()
 
-        assertEquals(1, fakeChecklistRepository.addChecklistCallCount)
-        assertEquals(6, assertNotNull(fakeChecklistRepository.lastAddedChecklist).items.size)
-        assertEquals(0, fakeAnalyzeRepository.analyzeCallCount, "no AI, no credits — works with AI down")
-        assertTrue(fakeNavigator.navigatedToChecklistDetail)
-        assertEquals(OnboardingStep.FirstTask, vm.screenState.value.step, "step 2 is never shown")
-        assertEquals("start_sheet", events(AnalyticsEvents.Onboarding.SAMPLE_USED).single()[AnalyticsParams.ORIGIN])
+        assertFalse(vm.screenState.value.isStartSheetOpen)
+        assertEquals(OnboardingStep.Example, vm.screenState.value.step)
         assertTrue(events(AnalyticsEvents.Onboarding.MODE_SELECTED).isEmpty())
-        assertEquals("sample", completedParams()[AnalyticsParams.SEED])
-        assertEquals(1, completedParams()[AnalyticsParams.STEP_INDEX])
-        assertEquals(listOf<Any?>("first_task"), events(AnalyticsEvents.Onboarding.STEP_COMPLETED).map { it[AnalyticsParams.STEP] })
         assertTrue(events(AnalyticsEvents.Onboarding.FALLBACK_ACTION).isEmpty(), "not a fallback")
     }
 
-    /** The example opens its own list; the text waits for the Inbox field, on disk and in the shell. */
-    @Test
-    fun startSheetExample_keepsTheTypedTextForTheInbox() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        vm.type(" Call mum ")
-        vm.onIntent(OnboardingIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.TOMORROW)))
-
-        vm.onIntent(OnboardingIntent.OnStartSheetOpen)
-        vm.onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.StartSheet))
-        advanceUntilIdle()
-        vm.onIntent(OnboardingIntent.OnSampleAnimationFinished)
-        advanceUntilIdle()
-
-        assertTrue(fakeNavigator.navigatedToChecklistDetail)
-        assertEquals(KeptDraft("Call mum", "preset:TOMORROW_MORNING"), fakeHandoff.draft)
-        assertEquals(ShellLaunch.OpenCapture("Call mum", "preset:TOMORROW_MORNING"), fakeShellLaunch.pending.value)
-        assertEquals(FirstInputPrompt.Done, fakeHandoff.prompt, "the text opens the field, it does not open a second time")
-    }
-
-    /** The other exits that do not use the typed text: where the person goes, then the text, never instead of it. */
     @Test
     fun exitsThatDoNotUseTheTypedText_keepItForTheInbox() = runTest(testDispatcher) {
         val exits: List<Triple<OnboardingMode, OnboardingIntent, ShellLaunch?>> = listOf(
@@ -2652,6 +2663,7 @@ class WelcomeOnboardingViewModelTest {
         /** Thrown out of analyzeData instead of being returned as a Result.failure. */
         var analyzeThrows: Throwable? = null
         var createShouldFail = false
+        var created: Checklist? = null
         var resultName: String? = "AI Name"
         var blockAnalyzeUntilReleased = false
         val releaseAnalyzeGate = CompletableDeferred<Unit>()
@@ -2676,7 +2688,7 @@ class WelcomeOnboardingViewModelTest {
         override suspend fun createChecklistFromResult(name: String, result: AnalyzeResult): Result<Checklist> {
             lastCreateName = name
             if (createShouldFail) return Result.failure(RuntimeException("create failed"))
-            return Result.success(Checklist(id = CREATED_ID, name = name, items = emptyList()))
+            return Result.success(created ?: Checklist(id = CREATED_ID, name = name, items = emptyList()))
         }
 
         override suspend fun applyToChecklist(checklistId: Long, result: AnalyzeResult): Result<Checklist> =
@@ -2693,6 +2705,13 @@ class WelcomeOnboardingViewModelTest {
         companion object {
             const val CREATED_ID = 42L
         }
+    }
+
+    private object DefaultsRemoteConfig : RemoteConfigProvider {
+        override suspend fun fetchAndActivate(): Boolean = true
+        override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
+        override fun getString(key: String, defaultValue: String): String = defaultValue
+        override fun getLong(key: String, defaultValue: Long): Long = defaultValue
     }
 
     private class RecordingActivationCoordinator : ActivationCoordinator {
@@ -2713,6 +2732,7 @@ class WelcomeOnboardingViewModelTest {
 
     private companion object {
         const val CALL_COMPLETE = "complete"
+        const val SEVERAL = "Pack the suitcase, buy tickets, water the plants"
 
         /** A Friday afternoon. */
         val NOW = Instant.parse("2026-12-25T14:20:00Z")
