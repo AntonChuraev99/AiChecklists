@@ -121,6 +121,7 @@ internal fun ChecklistFillItem.taskWhen(
  * @param nearest the page's next task: blue time and how long is left. The caller picks it (`pickNextTask`).
  * @param lateWord false when a heading above already says "Overdue".
  * @param compact the user's compact lists: a day goes next to the time instead of a line of its own.
+ * @param dayInHeading the heading above names the day ("Tomorrow"), so the row ends with the clock time.
  */
 @Composable
 internal fun taskWhen(
@@ -132,6 +133,7 @@ internal fun taskWhen(
     nearest: Boolean = false,
     lateWord: Boolean = true,
     compact: Boolean = false,
+    dayInHeading: Boolean = false,
 ): TaskWhen? {
     if (dueAt == null && repeatRule == null) return null
     val day = dueAt?.let { resolveDueLabel(reminderAt = it, repeatRule = null, nowMillis = nowMillis)?.form }
@@ -146,7 +148,7 @@ internal fun taskWhen(
         )?.form
     }
     val clock = dueAt?.let(::clockTime) ?: rule?.timePart().orEmpty()
-    val today = day == null || day is DueLabelForm.Today
+    val today = dayInHeading || day == null || day is DueLabelForm.Today
     val late = !nearest && dueAt != null && dueAt < nowMillis
     // One line has no second place for the hour: "Tomorrow 09:00" at the end.
     val dayWithTime = compact && rule == null && !late
@@ -226,7 +228,7 @@ internal fun relativeDueLongText(dueAt: Long, nowMillis: Long): String = when (v
 
 /**
  * Everything of a grouped row to the right of its checkbox: the [title], a second line, the time at the
- * end. One anatomy for the Inbox, My day and the project screen.
+ * end. One anatomy for the Inbox, My day, the Calendar and the project screen.
  *
  * ⛔ Nothing here is clickable: the rows lay their 30/70 zones over it.
  *

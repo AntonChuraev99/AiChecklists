@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -98,7 +97,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSec
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPageTabRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppPlanNudge
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
@@ -129,6 +127,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklis
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxSourcesLink
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
@@ -499,7 +498,7 @@ fun InboxScreen(
                     } else if (content == null) {
                         // Skeleton rather than a centred spinner: it shows the SHAPE of what is
                         // coming, so the list does not jump from a circle to a group of rows.
-                        InboxLoadingSkeleton()
+                        ListSkeleton()
                     } else {
                         InboxContent(
                             content = content,
@@ -1625,48 +1624,9 @@ private fun PlanNudgeRow(
 }
 
 /**
- * The loading state: the SHAPE of the list that is arriving.
- *
- * Replaced a centred spinner. A spinner says "something is happening somewhere"; five card-shaped
- * placeholders say "your tasks are coming, and they will be here" — and because they are the same
- * cards at the same height, the layout does not jump when the real rows land. The widths are uneven
- * by design: five identical bars read as a graphic, five ragged ones read as text.
- */
-@Composable
-private fun InboxLoadingSkeleton() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            // Same width treatment as the real list, so a wide window does not show a full-bleed
-            // skeleton that snaps to a narrower column the moment the data lands.
-            .wrapContentWidth(Alignment.CenterHorizontally)
-            .adaptiveContentWidth()
-            .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-            .padding(top = AppDimens.SpacingSm),
-    ) {
-        // ONE group of five segments — the same container the real rows land in (redesign B).
-        InboxSkeletonWidthFractions.forEachIndexed { index, fraction ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .inboxSegment(groupPositionOf(index, InboxSkeletonWidthFractions.size), onCard = true)
-                    .heightIn(min = AppDensity.GroupRowMinHeight)
-                    .padding(
-                        horizontal = AppDensity.GroupRowPaddingHorizontal,
-                        vertical = AppDensity.GroupRowPaddingVertical,
-                    ),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                AppSkeletonLine(widthFraction = fraction)
-            }
-        }
-    }
-}
-
-/**
  * The load failed, and says so.
  *
- * Before this branch existed the same failures rendered as [InboxLoadingSkeleton]'s predecessor —
+ * Before this branch existed the same failures rendered as [ListSkeleton]'s predecessor —
  * a spinner that never resolved. A four-second snackbar is not a substitute: it is gone long before
  * the user works out that nothing is coming.
  *
@@ -1746,14 +1706,6 @@ private const val SectionArrivalAlpha = 0.35f
  * back into view must no longer replay the pass.
  */
 private const val SectionArrivalHoldMillis = 700L
-
-/**
- * Widths of the five loading placeholders, as fractions of the row.
- *
- * Ragged on purpose, and in this order: an ascending or repeating run reads as a chart, while an
- * uneven one reads as sentences of different lengths — which is what is actually arriving.
- */
-private val InboxSkeletonWidthFractions = listOf(0.72f, 0.55f, 0.84f, 0.44f, 0.66f)
 
 /** Error glyph. Small: the sentence is the message, the icon only labels its genre. */
 private val InboxErrorIconSize = 20.dp

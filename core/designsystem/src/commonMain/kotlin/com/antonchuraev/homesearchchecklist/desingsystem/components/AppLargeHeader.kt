@@ -2,11 +2,15 @@ package com.antonchuraev.homesearchchecklist.desingsystem.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -88,6 +92,25 @@ fun AppLargeHeader(
                 }
             }
         }
+    }
+}
+
+/**
+ * The header of a tab in one line: the [title], then its [actions] at the end. Where the two do not fit
+ * (a narrow window, large letters) the actions take a line of their own.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppTitleHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth().padding(top = AppDimens.SpacingSm, end = AppDimens.SpacingXs),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.heightIn(min = HeaderRowHeight).padding(start = HeaderStartPadding), contentAlignment = Alignment.CenterStart) {
+            LargeTitle(title, Modifier)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 

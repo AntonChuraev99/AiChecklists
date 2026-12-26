@@ -32,9 +32,6 @@ sealed interface MyDayState {
         val tomorrow: List<MyDayTask> = emptyList(),
         val undated: List<UndatedTask> = emptyList(),
     ) : MyDayState {
-        /** Tasks left. A list-level reminder is not a task: it cannot be done. */
-        val left: Int get() = today.count { it.itemId != null }
-
         /** Nothing left, and something was done: the day is finished rather than empty. */
         val allDone: Boolean get() = today.isEmpty() && doneToday > 0
 

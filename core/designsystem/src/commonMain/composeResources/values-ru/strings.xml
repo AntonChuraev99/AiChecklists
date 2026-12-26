@@ -1671,12 +1671,6 @@
     <string name="projects_title">Проекты</string>
     <string name="projects_add_checklist">Новый проект</string>
     <string name="projects_complete">Всё выполнено</string>
-    <plurals name="projects_count">
-        <item quantity="one">%1$d проект</item>
-        <item quantity="few">%1$d проекта</item>
-        <item quantity="many">%1$d проектов</item>
-        <item quantity="other">%1$d проекта</item>
-    </plurals>
     <string name="projects_no_items">Пусто</string>
     <!-- Только для скринридера (stateDescription строки). %1$d — сделано, %2$d — всего. -->
     <string name="projects_progress">выполнено %1$d из %2$d</string>
@@ -2534,13 +2528,8 @@
     <string name="nav_ask_pill_cloud_description">Открыть чат с Gisti</string>
     <string name="nav_ask_pill_add_to">Добавить в «%1$s»</string>
     <string name="my_day_tab">Мой день</string>
-    <plurals name="my_day_left">
-        <item quantity="one">Осталось %1$d</item>
-        <item quantity="few">Осталось %1$d</item>
-        <item quantity="many">Осталось %1$d</item>
-        <item quantity="other">Осталось %1$d</item>
-    </plurals>
-    <string name="my_day_all_done">Всё сделано</string>
+    <!-- My day: the rest of today under the next task. -->
+    <string name="my_day_more">Ещё %1$d на сегодня</string>
     <plurals name="my_day_done_today">
         <item quantity="one">Сегодня сделана %1$d задача</item>
         <item quantity="few">Сегодня сделано %1$d задачи</item>
@@ -2549,8 +2538,6 @@
     </plurals>
     <string name="next_task_done">Готово</string>
     <string name="next_task_later">Через час</string>
-    <string name="next_task_in_minutes">Через %1$d мин</string>
-    <string name="next_task_time_in_minutes">%1$s, через %2$d мин</string>
     <string name="next_task_mark_done">Отметить выполненным: %1$s</string>
     <string name="next_task_moved">Перенесено на %1$s</string>
     <string name="empty_first_row">О чём не хочется забыть?</string>
@@ -2588,10 +2575,6 @@
     <string name="chat_about_list">Про &#171;%1$s&#187;</string>
     <!-- design refresh: home -->
     <string name="empty_or_pick_undated">Или возьмите задачу без даты</string>
-    <string name="next_task_in_hours">Через %1$d ч</string>
-    <string name="next_task_time_in_hours">%1$s, через %2$d ч</string>
-    <string name="next_task_minutes_ago">%1$d мин назад</string>
-    <string name="next_task_time_minutes_ago">%1$s, %2$d мин назад</string>
     <string name="next_task_now">Сейчас</string>
     <string name="my_day_finished">Вы всё сделали</string>
     <string name="my_day_marked_done">Отмечено выполненным</string>
@@ -2727,8 +2710,6 @@
 
     <!-- refresh2: project -->
     <string name="projects_next">Дальше: %1$s</string>
-    <string name="detail_progress_short">Осталось %1$d, готово %2$d</string>
-    <string name="detail_progress_all_done">Готово: %1$d</string>
     <string name="detail_completed_count">Выполнено · %1$d</string>
 
     <!-- refresh2: calendar -->

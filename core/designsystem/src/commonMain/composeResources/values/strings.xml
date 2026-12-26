@@ -1739,14 +1739,10 @@
          ViewModel; this is only the action. -->
     <string name="inbox_error_retry">Try again</string>
 
-    <!-- Projects tab (v2). One card per checklist: progress ring, name, mini-stat badges. -->
+    <!-- Projects tab (v2). One row per project: mark, name, how many tasks are left. -->
     <string name="projects_title">Projects</string>
     <string name="projects_add_checklist">New project</string>
     <string name="projects_complete">All done</string>
-    <plurals name="projects_count">
-        <item quantity="one">%1$d project</item>
-        <item quantity="other">%1$d projects</item>
-    </plurals>
     <!-- Trailing count for a checklist that renders nothing when opened — no tasks AND no folders.
          Owned by this screen: the v1 home card's main_no_items used to be borrowed here, and a
          cross-screen borrow is a shared-vocabulary claim nothing enforces. -->
@@ -2629,19 +2625,14 @@
     <string name="nav_ask_pill_cloud_description">Open the chat with Gisti</string>
     <string name="nav_ask_pill_add_to">Add to %1$s</string>
     <string name="my_day_tab">My day</string>
-    <plurals name="my_day_left">
-        <item quantity="one">%1$d left</item>
-        <item quantity="other">%1$d left</item>
-    </plurals>
-    <string name="my_day_all_done">All done</string>
+    <!-- My day: the rest of today under the next task. -->
+    <string name="my_day_more">%1$d more today</string>
     <plurals name="my_day_done_today">
         <item quantity="one">%1$d task done today</item>
         <item quantity="other">%1$d tasks done today</item>
     </plurals>
     <string name="next_task_done">Done</string>
     <string name="next_task_later">In 1 hour</string>
-    <string name="next_task_in_minutes">In %1$d min</string>
-    <string name="next_task_time_in_minutes">%1$s, in %2$d min</string>
     <string name="next_task_mark_done">Mark "%1$s" as done</string>
     <string name="next_task_moved">Moved to %1$s</string>
     <string name="empty_first_row">What do you want to remember?</string>
@@ -2675,10 +2666,6 @@
     <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
     <!-- design refresh: home -->
     <string name="empty_or_pick_undated">Or pick one without a date</string>
-    <string name="next_task_in_hours">In %1$d h</string>
-    <string name="next_task_time_in_hours">%1$s, in %2$d h</string>
-    <string name="next_task_minutes_ago">%1$d min ago</string>
-    <string name="next_task_time_minutes_ago">%1$s, %2$d min ago</string>
     <string name="next_task_now">Now</string>
     <string name="my_day_finished">You finished everything</string>
     <string name="my_day_marked_done">Marked as done</string>
@@ -2798,8 +2785,6 @@
 
     <!-- refresh2: project -->
     <string name="projects_next">Next: %1$s</string>
-    <string name="detail_progress_short">%1$d left, %2$d done</string>
-    <string name="detail_progress_all_done">All %1$d done</string>
     <string name="detail_completed_count">Completed · %1$d</string>
 
     <!-- refresh2: calendar -->

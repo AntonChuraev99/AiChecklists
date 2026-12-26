@@ -4,11 +4,9 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.empty_first_today
 import aichecklists.core.designsystem.generated.resources.empty_or_pick_undated
-import aichecklists.core.designsystem.generated.resources.my_day_all_done
 import aichecklists.core.designsystem.generated.resources.my_day_done_today
 import aichecklists.core.designsystem.generated.resources.my_day_finished
-import aichecklists.core.designsystem.generated.resources.my_day_left
-import aichecklists.core.designsystem.generated.resources.my_day_tab
+import aichecklists.core.designsystem.generated.resources.my_day_more
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
 import aichecklists.core.designsystem.generated.resources.today_empty_state_title
 import aichecklists.core.designsystem.generated.resources.today_section_today
@@ -16,12 +14,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,11 +27,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FormatListBulleted
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,24 +38,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.FirstRowCard
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardCompact
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardFull
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
@@ -78,35 +63,18 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskWhen
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskHeaderDate
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.rememberSettledNow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.relativeDueText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
-import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** "5 left", "All done", or the page's own name while there is nothing to count. */
-@Composable
-internal fun myDayTitle(state: MyDayState?): String {
-    val content = state as? MyDayState.Content
-    return when {
-        content != null && content.left > 0 -> pluralStringResource(Res.plurals.my_day_left, content.left, content.left)
-        content?.allDone == true -> stringResource(Res.string.my_day_all_done)
-        else -> stringResource(Res.string.my_day_tab)
-    }
-}
-
 /**
- * The "My day" page: the next task as a full card, the rest of the day under it; a finished day; an
- * empty one that offers to add something or to pick an undated task.
+ * The "My day" page: the next task as a full card at once, the rest of the day under it; a
+ * finished day; an empty one that offers to add something or to pick an undated task.
  *
  * @param onAddTask opens the capture dock from the empty day's first row; null where the shell's own
  *   "+" is the door or the dock is already up.
@@ -140,14 +108,6 @@ internal fun MyDayBody(
             reservePx = dockReservePx,
         ),
     ) {
-        item(key = "date") {
-            Text(
-                text = deskHeaderDate(epochDayOf(now, TimeZone.currentSystemDefault())),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = RowInset.fillMaxWidth().padding(bottom = AppDimens.SpacingSm),
-            )
-        }
         if (evening.leftCount > 0) {
             item(key = "evening") {
                 EveningCard(
@@ -165,13 +125,21 @@ internal fun MyDayBody(
                     }
                 }
                 // One card for the day: what is late first, then what is ahead.
-                dayGroup("today", plan.pastDue + plan.later, now, onIntent) {
-                    MyDayHeading(stringResource(Res.string.today_section_today))
+                val rest = plan.pastDue + plan.later
+                dayGroup("today", rest, now, onIntent) {
+                    MyDayHeading(
+                        text = if (plan.next != null) {
+                            stringResource(Res.string.my_day_more, rest.size)
+                        } else {
+                            stringResource(Res.string.today_section_today)
+                        },
+                        opensPage = plan.next == null && evening.leftCount == 0,
+                    )
                 }
             }
             content.allDone -> {
                 item(key = "all_done") { AllDoneCard(content.doneToday) }
-                dayGroup("tomorrow", content.tomorrow, now, onIntent, checkable = false, onCard = false) {
+                dayGroup("tomorrow", content.tomorrow, now, onIntent, isToday = false) {
                     MyDayHeading(stringResource(Res.string.due_preset_tomorrow))
                 }
             }
@@ -206,7 +174,11 @@ internal fun MyDayBody(
 private val RowInset = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizontal)
 
 @Composable
-private fun MyDayHeading(text: String) = AppSectionHeader(label = text, modifier = RowInset)
+private fun MyDayHeading(text: String, opensPage: Boolean = false) = AppSectionHeader(
+    label = text,
+    topPadding = if (opensPage) AppDensity.PlainSectionHeaderFirstTop else Dp.Unspecified,
+    modifier = RowInset,
+)
 
 @Composable
 private fun LazyItemScope.NextCard(
@@ -238,12 +210,7 @@ private fun LazyItemScope.NextCard(
     } else {
         NextTaskCardFull(
             title = title,
-            projectName = listOfNotNull(
-                next.emoji?.takeIf { it.isNotBlank() },
-                checklistDisplayName(next.checklistName, next.isInbox),
-            ).joinToString(" "),
-            relativeText = relativeDueText(next.dueAt, now),
-            timeText = TodayViewModel.formatTime(next.dueAt),
+            timeText = timeWithRelativeText(next.dueAt, now),
             containerColor = color,
             onClick = open,
             onDone = done,
@@ -258,109 +225,24 @@ private fun LazyListScope.dayGroup(
     tasks: List<MyDayTask>,
     now: Long,
     onIntent: (TodayIntent) -> Unit,
-    checkable: Boolean = true,
-    onCard: Boolean = true,
+    isToday: Boolean = true,
     header: @Composable () -> Unit,
 ) {
     if (tasks.isEmpty()) return
     item(key = "header_$key", contentType = "header") { header() }
     itemsIndexed(tasks, key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
-        MyDayRow(
+        DayTaskRow(
             task = task,
-            now = now,
+            due = task.taskWhen(now, dayInHeading = !isToday),
             position = groupPositionOf(index, tasks.size),
-            onCard = onCard,
-            checkable = checkable && task.itemId != null,
-            onIntent = onIntent,
-            modifier = Modifier.animateItem(placementSpec = AppMotion.spatialDefaultAs()),
+            // The light card is for today.
+            onCard = isToday,
+            onToggle = { onIntent(TodayIntent.OnTaskDone(task)) },
+            onOpen = { onIntent(TodayIntent.OnReminderClick(task.checklistId, task.itemId)) },
+            modifier = Modifier.animateItem(placementSpec = AppMotion.spatialDefaultAs()).then(RowInset),
         )
     }
 }
-
-/**
- * One reminder of the day: the check, the task, the time at the end, like a row of the Inbox. The time
- * says it all, so there is no bell; a list's own reminder has no check. Which project a task is from
- * opens with the task.
- */
-@Composable
-private fun MyDayRow(
-    task: MyDayTask,
-    now: Long,
-    position: GroupPosition,
-    onCard: Boolean,
-    checkable: Boolean,
-    onIntent: (TodayIntent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val title = task.title ?: checklistDisplayName(task.checklistName, task.isInbox)
-    val markDone = stringResource(Res.string.next_task_mark_done, title)
-    val anchor = rememberRowTextAnchor()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .then(RowInset)
-            .fillMaxWidth()
-            .then(
-                if (onCard) {
-                    Modifier.groupSegment(position).groupEdgePadding(position)
-                } else {
-                    Modifier.groupSegment(position, color = Color.Transparent)
-                },
-            )
-            .height(IntrinsicSize.Min)
-            .heightIn(min = AppDensity.GroupRowMinHeight),
-    ) {
-        Box(
-            contentAlignment = Alignment.CenterStart,
-            modifier = Modifier
-                .width(LeadingSlot)
-                .fillMaxHeight()
-                .then(
-                    if (checkable) {
-                        Modifier
-                            .toggleable(value = false, role = Role.Checkbox) { onIntent(TodayIntent.OnTaskDone(task)) }
-                            .semantics { contentDescription = markDone }
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(start = AppDensity.GroupRowPaddingHorizontal),
-        ) {
-            if (checkable) {
-                AppRoundCheckbox(checked = false, important = task.priority > 0, modifier = anchor.follower)
-            } else {
-                Icon(
-                    imageVector = if (task.itemId == null) Icons.Outlined.FormatListBulleted else Icons.Outlined.Notifications,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = anchor.follower.size(AppDensity.RoundCheckboxBox),
-                )
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clickable(role = Role.Button) {
-                    onIntent(TodayIntent.OnReminderClick(task.checklistId, task.itemId))
-                }
-                .padding(vertical = AppDensity.GroupRowPaddingVertical)
-                .padding(end = AppDensity.GroupRowPaddingHorizontal),
-        ) {
-            GroupedRowText(due = task.taskWhen(now), anchor = anchor) { TaskName(title, anchor.onTitleLayout) }
-        }
-    }
-}
-
-@Composable
-private fun MyDayTask.taskWhen(now: Long): TaskWhen? = taskWhen(
-    dueAt = dueAt,
-    repeatRule = repeatRule?.takeIf { isRecurring },
-    repeatTimeOfDayMinutes = null,
-    alarmEnabled = alarmEnabled,
-    nowMillis = now,
-)
 
 private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (TodayIntent) -> Unit) {
     if (tasks.isEmpty()) return
@@ -423,12 +305,11 @@ private fun TwoLines(title: String, supporting: String, colorIndex: Int?, emoji:
 }
 
 @Composable
-private fun TaskName(title: String, onTextLayout: (TextLayoutResult) -> Unit = {}) = WordCutText(
+private fun TaskName(title: String) = WordCutText(
     text = title,
     style = AppTextStyles.taskTitle,
     color = MaterialTheme.colorScheme.onSurface,
     maxLines = GroupedTaskTitleMaxLines,
-    onTextLayout = onTextLayout,
 )
 
 @Composable
@@ -461,6 +342,4 @@ private fun AllDoneCard(doneToday: Int) {
     }
 }
 
-/** Row inset, check and gap: the text starts where it starts in the Inbox. */
-private val LeadingSlot = AppDensity.GroupRowPaddingHorizontal + AppDensity.RoundCheckboxBox + AppDensity.GroupRowGap
 private val UndatedRowMinHeight = 60.dp

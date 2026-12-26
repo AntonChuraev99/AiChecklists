@@ -35,6 +35,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
  * | colour only | the solid colour, with [content] on it |
  * | nothing | [showAuto]: the automatic solid of [autoKey], with [content]; else no node at all |
  *
+ * @param plainWhenUnset a project the user never styled gets a quiet tile instead of an automatic colour,
+ *   so in a list only chosen colours stand out.
+ *
  * [content] (a count, a letter) inherits the on-colour and a size tied to [size], not to the font
  * scale: the tile is fixed, so a scaled glyph would be cut. Decorative: the name beside it speaks.
  */
@@ -46,11 +49,14 @@ fun ProjectMark(
     modifier: Modifier = Modifier,
     size: Dp = ProjectMarkDefaults.Size,
     showAuto: Boolean = true,
+    plainWhenUnset: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val glyph = emoji?.takeIf { it.isNotBlank() }
     if (glyph == null && colorIndex == null && !showAuto) return
+    val plain = plainWhenUnset && glyph == null && colorIndex == null
     val fill = when {
+        plain -> AppSurface.recessed()
         glyph == null -> GistiColors.projectSolid(autoKey, colorIndex)
         colorIndex != null -> GistiColors.projectTint(autoKey, colorIndex)
         else -> AppSurface.recessed()
@@ -69,7 +75,7 @@ fun ProjectMark(
         } else {
             val text = fixedSp(size * ProjectMarkDefaults.TextFraction)
             val line = fixedSp(size * (ProjectMarkDefaults.TextFraction * 1.2f))
-            CompositionLocalProvider(LocalContentColor provides GistiColors.onSolid) {
+            CompositionLocalProvider(LocalContentColor provides if (plain) MaterialTheme.colorScheme.onSurfaceVariant else GistiColors.onSolid) {
                 ProvideTextStyle(
                     MaterialTheme.typography.titleLarge.copy(
                         fontSize = text,

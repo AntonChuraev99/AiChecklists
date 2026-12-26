@@ -996,8 +996,11 @@ private fun ChecklistDetailContent(
     // One-shot guard: scroll happens only once per screen entry, not on every
     // recomposition or back-stack restore. rememberSaveable survives configuration change.
     var didFocusScroll by rememberSaveable { mutableStateOf(false) }
-    // Completed rows of the Standard list. A deeplink to one of them opens the group first.
-    var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    // Completed rows of the Standard list. v2 folds them while something is open; a deeplink to one of them
+    // opens the group first.
+    var completedExpanded by rememberSaveable {
+        mutableStateOf(!v2Standard || state.defaultFill?.items.orEmpty().all { it.checked })
+    }
 
     // Fade out the highlight after 1 s
     LaunchedEffect(highlightedItemId) {
@@ -1323,12 +1326,7 @@ private fun ChecklistDetailContent(
                     )
                 }
             } else if (v2Standard) {
-                DetailActions(
-                    hasSchedule = state.checklist.reminderAt != null || state.checklist.repeatRule != null,
-                    onShare = { onIntent(ChecklistDetailIntent.OnShareClick) },
-                    onReminder = { onIntent(ChecklistDetailIntent.OnReminderClick) },
-                    onMore = { onIntent(ChecklistDetailIntent.OnOverflowMenuClick) },
-                )
+                DetailActions(onMore = { onIntent(ChecklistDetailIntent.OnOverflowMenuClick) })
             } else {
                 // Normal mode: regular toolbar actions.
                 // Visual order right→left (as the user reads the bar): settings · notifications ·
@@ -1703,7 +1701,13 @@ private fun ChecklistDetailContent(
                                 emoji = if (look != null) look.emoji else state.checklist.emoji,
                                 done = checkedCount,
                                 total = totalCount,
+                                reminder = if (inFolder) {
+                                    emptyList()
+                                } else {
+                                    state.checklist.reminderForms(currentTimeMillis())
+                                },
                                 onMarkClick = { onIntent(ChecklistDetailIntent.OnProjectLookClick) }.takeUnless { inFolder },
+                                onReminderClick = { onIntent(ChecklistDetailIntent.OnReminderClick) },
                                 onTitleBottomChanged = { headerTitleBottomPx = it },
                             )
                         }

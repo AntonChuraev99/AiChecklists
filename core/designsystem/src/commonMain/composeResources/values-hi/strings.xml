@@ -1680,10 +1680,6 @@
     <string name="projects_title">प्रोजेक्ट्स</string>
     <string name="projects_add_checklist">नया प्रोजेक्ट</string>
     <string name="projects_complete">सब पूरा</string>
-    <plurals name="projects_count">
-        <item quantity="one">%1$d प्रोजेक्ट</item>
-        <item quantity="other">%1$d प्रोजेक्ट</item>
-    </plurals>
     <string name="projects_no_items">खाली</string>
     <!-- Screen-reader only (row stateDescription). %1$d = done, %2$d = total. -->
     <string name="projects_progress">%2$d में से %1$d पूरे</string>
@@ -2465,19 +2461,14 @@
     <string name="nav_ask_pill_cloud_description">Gisti के साथ चैट खोलें</string>
     <string name="nav_ask_pill_add_to">%1$s में जोड़ें</string>
     <string name="my_day_tab">मेरा दिन</string>
-    <plurals name="my_day_left">
-        <item quantity="one">%1$d बाकी</item>
-        <item quantity="other">%1$d बाकी</item>
-    </plurals>
-    <string name="my_day_all_done">सब पूरा</string>
+    <!-- My day: the rest of today under the next task. -->
+    <string name="my_day_more">आज के लिए %1$d और</string>
     <plurals name="my_day_done_today">
         <item quantity="one">आज %1$d टास्क पूरा हुआ</item>
         <item quantity="other">आज %1$d टास्क पूरे हुए</item>
     </plurals>
     <string name="next_task_done">हो गया</string>
     <string name="next_task_later">1 घंटे में</string>
-    <string name="next_task_in_minutes">%1$d मिनट में</string>
-    <string name="next_task_time_in_minutes">%1$s, %2$d मिनट में</string>
     <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
     <string name="next_task_moved">%1$s पर ले जाया गया</string>
     <string name="empty_first_row">क्या याद रखना है?</string>
@@ -2511,10 +2502,6 @@
     <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
     <!-- design refresh: home -->
     <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
-    <string name="next_task_in_hours">%1$d घंटे में</string>
-    <string name="next_task_time_in_hours">%1$s, %2$d घंटे में</string>
-    <string name="next_task_minutes_ago">%1$d मिनट पहले</string>
-    <string name="next_task_time_minutes_ago">%1$s, %2$d मिनट पहले</string>
     <string name="next_task_now">अभी</string>
     <string name="my_day_finished">आपने सब पूरा कर लिया</string>
     <string name="my_day_marked_done">पूरा हुआ मार्क किया</string>
@@ -2634,8 +2621,6 @@
 
     <!-- refresh2: project -->
     <string name="projects_next">अगला: %1$s</string>
-    <string name="detail_progress_short">%1$d बाकी, %2$d पूरे</string>
-    <string name="detail_progress_all_done">सभी %1$d पूरे</string>
     <string name="detail_completed_count">पूरे हुए · %1$d</string>
 
     <!-- refresh2: calendar -->
