@@ -9,6 +9,7 @@ import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_l
 import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_no_lists
 import aichecklists.core.designsystem.generated.resources.sign_in_no_account
 import aichecklists.core.designsystem.generated.resources.sign_in_unavailable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -1105,6 +1106,90 @@ class WelcomeOnboardingViewModelTest {
         assertEquals("AI Name", fakeAnalyzeRepository.lastCreateName, "the list itself is kept, it waits among the others")
     }
 
+    /** What App.kt's `leaveOnboarding` does for a link and for a text from another app. */
+    private fun TestScope.appOpensSomethingElse() {
+        fakeNavigator.backStack.clear()
+        fakeNavigator.backStack.add(AppNavRoute.Main)
+        fakeNavigator.backStack.add(AppNavRoute.Analyze(initialText = "Shared"))
+        Snapshot.sendApplyNotifications()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun endedByALinkOrASharedText_theTypedTaskWaitsForTheInbox() = runTest(testDispatcher) {
+        fakeNavigator.backStack.add(AppNavRoute.WelcomeOnboarding)
+        fakeAccount.gate = CompletableDeferred()
+        fakeAccount.result = OnboardingSignIn.SignedIn(lists = 1)
+        val vm = createViewModel()
+        vm.onIntent(OnboardingIntent.OnSignInClick)
+        vm.type(" Call mum ")
+        vm.onIntent(OnboardingIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.TOMORROW)))
+        advanceUntilIdle()
+        assertNull(fakeHandoff.draft)
+
+        appOpensSomethingElse()
+
+        assertEquals(KeptDraft("Call mum", "preset:TOMORROW_MORNING"), fakeHandoff.draft)
+        val handedOver = ShellLaunch.OpenCapture("Call mum", "preset:TOMORROW_MORNING")
+        assertEquals(handedOver, fakeShellLaunch.pending.value)
+        assertTrue(calls.isEmpty(), "the person stays where they were taken: $calls")
+
+        // The Inbox field shows it; a sign-in that ends only now must not bring it again.
+        fakeShellLaunch.consume(handedOver)
+        fakeHandoff.drop()
+        fakeAccount.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(fakeHandoff.draft)
+        assertNull(fakeShellLaunch.pending.value)
+    }
+
+    @Test
+    fun endedByALink_nothingTyped_nothingIsAskedFor() = runTest(testDispatcher) {
+        fakeNavigator.backStack.add(AppNavRoute.WelcomeOnboarding)
+        createViewModel()
+        advanceUntilIdle()
+        appOpensSomethingElse()
+        assertNull(fakeHandoff.draft)
+        assertNull(fakeShellLaunch.pending.value)
+    }
+
+    /** A list is being made of the text: made = the text is in it; failed = the text is all there is. */
+    @Test
+    fun endedByALinkDuringGeneration_theTextIsKeptOnlyIfNoListCameOfIt() = runTest(testDispatcher) {
+        listOf(false, true).forEach { fails ->
+            resetFakes()
+            fakeAnalyzeRepository.blockAnalyzeUntilReleased = true
+            fakeAnalyzeRepository.analyzeShouldFail = fails
+            fakeNavigator.backStack.add(AppNavRoute.WelcomeOnboarding)
+            val vm = createViewModel()
+            vm.toBranch()
+            vm.type("Trip")
+            vm.onIntent(OnboardingIntent.OnSendClick)
+            runCurrent()
+
+            appOpensSomethingElse()
+            assertNull(fakeHandoff.draft, "not decided yet")
+            fakeAnalyzeRepository.releaseAnalyzeGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(if (fails) KeptDraft("Trip") else null, fakeHandoff.draft, "generation fails: $fails")
+            assertEquals(if (fails) ShellLaunch.OpenCapture("Trip") else null, fakeShellLaunch.pending.value)
+        }
+    }
+
+    /** The recorder goes with the screen and says nothing: the text must not wait for it. */
+    @Test
+    fun endedByALinkDuringRecording_theTypedTextIsKept() = runTest(testDispatcher) {
+        fakeNavigator.backStack.add(AppNavRoute.WelcomeOnboarding)
+        val vm = createViewModel()
+        vm.type("Call mum")
+        vm.onIntent(OnboardingIntent.OnVoiceRecordingStarted)
+        advanceUntilIdle()
+        appOpensSomethingElse()
+        assertEquals(KeptDraft("Call mum"), fakeHandoff.draft)
+        assertEquals(ShellLaunch.OpenCapture("Call mum"), fakeShellLaunch.pending.value)
+    }
+
     @Test
     fun everyOnboardingEvent_carriesTheFlowVersion() = runTest(testDispatcher) {
         val vm = createViewModel()
@@ -1793,6 +1878,64 @@ class WelcomeOnboardingViewModelTest {
         assertEquals(KeptDraft("Call mum", "preset:TOMORROW_MORNING"), fakeHandoff.draft)
         assertEquals(ShellLaunch.OpenCapture("Call mum", "preset:TOMORROW_MORNING"), fakeShellLaunch.pending.value)
         assertEquals(FirstInputPrompt.Done, fakeHandoff.prompt, "the text opens the field, it does not open a second time")
+    }
+
+    /** The other exits that do not use the typed text: where the person goes, then the text, never instead of it. */
+    @Test
+    fun exitsThatDoNotUseTheTypedText_keepItForTheInbox() = runTest(testDispatcher) {
+        val exits: List<Triple<OnboardingMode, OnboardingIntent, ShellLaunch?>> = listOf(
+            Triple(OnboardingMode.Attach, OnboardingIntent.OnOwnSourceClick(AnalyzeInputKind.PHOTO), null),
+            Triple(OnboardingMode.Write, OnboardingIntent.OnStarterChipClick(WelcomeStarterTemplate.TRIP), null),
+            Triple(
+                OnboardingMode.Talk,
+                OnboardingIntent.OnTalkStarterClick(OnboardingTalkStarter.PackTrip),
+                ShellLaunch.OpenChat("resolved_text", autoSend = true),
+            ),
+            Triple(OnboardingMode.Talk, OnboardingIntent.OnCallClick, ShellLaunch.StartVoiceCall),
+        )
+        val handedOver = ShellLaunch.OpenCapture("Call mum", "preset:TOMORROW_MORNING")
+        exits.forEach { (mode, exit, goesFirst) ->
+            resetFakes()
+            val vm = createViewModel()
+            vm.type(" Call mum ")
+            vm.onIntent(OnboardingIntent.OnDue(DraftDueIntent.OnPresetClick(DuePresetId.TOMORROW)))
+            vm.toBranch(mode)
+
+            vm.onIntent(exit)
+            advanceUntilIdle()
+
+            assertEquals(KeptDraft("Call mum", "preset:TOMORROW_MORNING"), fakeHandoff.draft, "$exit: on disk")
+            assertEquals(FirstInputPrompt.Done, fakeHandoff.prompt, "$exit")
+            if (goesFirst != null) {
+                assertEquals(goesFirst, fakeShellLaunch.pending.value, "$exit")
+                fakeShellLaunch.consume(goesFirst)
+                advanceUntilIdle()
+            }
+            assertEquals(handedOver, fakeShellLaunch.pending.value, "$exit: in the shell")
+        }
+    }
+
+    /** What the list, the task or the message is made of does not come back as a draft. */
+    @Test
+    fun exitsThatUseTheTypedText_doNotLeaveItInTheInboxToo() = runTest(testDispatcher) {
+        val exits = listOf(
+            null to OnboardingIntent.OnFirstTaskSend,
+            OnboardingMode.Write to OnboardingIntent.OnSendClick,
+            OnboardingMode.Write to OnboardingIntent.OnSavePlainListClick,
+            OnboardingMode.Talk to OnboardingIntent.OnChatClick,
+        )
+        exits.forEach { (mode, exit) ->
+            resetFakes()
+            val vm = createViewModel()
+            vm.type("Call mum")
+            mode?.let { vm.toBranch(it) }
+
+            vm.onIntent(exit)
+            advanceUntilIdle()
+
+            assertNull(fakeHandoff.draft, "$exit")
+            assertFalse(fakeShellLaunch.pending.value is ShellLaunch.OpenCapture, "$exit")
+        }
     }
 
     // ── S4. Talk starters: sent in the chat at once ────────────────────────────

@@ -63,6 +63,31 @@ class V2ChatEntryPointSourceGuardTest {
         )
     }
 
+    // ── A quick action asked for outside the chat opens the chat ─────────────
+
+    /**
+     * Catches: "Create with AI" on the templates screen doing nothing (emulator, 2026-12-26). `onQuickAction`
+     * fills the message and sets `chatSheetOpen`, which only mirrors the dock and opens nothing.
+     */
+    @Test
+    fun v2QuickActionsOutsideTheChat_openTheChat() {
+        val source = strippedSource("src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/App.kt")
+
+        fun argument(name: String, length: Int): String {
+            val start = source.indexOf(name)
+            assertTrue(start >= 0, "$name not found in App.kt — anchor moved")
+            return source.substring(start, start + length)
+        }
+
+        listOf("onCreateWithAi = {", "onInlineQuickAction = if (navVariant == NavVariant.V2)").forEach {
+            assertTrue("openChatForAction(" in argument(it, 400), "$it must open the chat in v2, not only fill it")
+        }
+        val opener = argument("val openChatForAction:", 1_400)
+        val filled = opener.indexOf("onQuickAction(action)")
+        val opened = opener.indexOf("v2ChatDockOpen = true")
+        assertTrue(filled in 0..<opened, "the message is filled, then the chat opens over it:\n$opener")
+    }
+
     // ── B8. One `ai_chat_opened` per open ────────────────────────────────────
 
     /**

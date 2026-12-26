@@ -22,6 +22,22 @@ class CaptureLaunchStepTest {
         assertEquals(CaptureLaunchStep.Drop, captureLaunchStep(byItself, showV2Shell = true, onInbox = false))
     }
 
+    /** The chat and the call are drawn over the Inbox, not pushed: the person went there from the first screen. */
+    @Test
+    fun chatOrCallOverTheInbox_textWaitsForItsEnd() {
+        assertEquals(CaptureLaunchStep.Wait, captureLaunchStep(withText, showV2Shell = true, onInbox = true, covered = true))
+        assertEquals(
+            CaptureLaunchStep.Wait,
+            captureLaunchStep(withText, showV2Shell = false, onInbox = false, onClassicHome = true, covered = true),
+        )
+    }
+
+    @Test
+    fun classicShell_anotherScreenIsOpen_textWaitsForHome() {
+        assertEquals(CaptureLaunchStep.Wait, captureLaunchStep(withText, showV2Shell = false, onInbox = false, onClassicHome = false))
+        assertEquals(CaptureLaunchStep.ToChat, captureLaunchStep(withText, showV2Shell = false, onInbox = false, onClassicHome = true))
+    }
+
     @Test
     fun classicShell_textGoesToTheChatField_emptyFieldIsNotOpened() {
         assertEquals(CaptureLaunchStep.ToChat, captureLaunchStep(withText, showV2Shell = false, onInbox = false))

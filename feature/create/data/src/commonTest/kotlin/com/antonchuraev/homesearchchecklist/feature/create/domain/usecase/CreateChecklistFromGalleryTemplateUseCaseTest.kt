@@ -19,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Today
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -414,6 +415,18 @@ class CreateChecklistFromGalleryTemplateUseCaseTest {
         running.cancel()
         advanceUntilIdle()
         assertEquals(listOf(NEW_CHECKLIST_ID), saved)
+    }
+
+    /** The screen turned right after the list was saved: nobody comes back for its notes later. */
+    @Test
+    fun invoke_whenCancelledRightAfterTheListIsSaved_theNotesAreSavedToo() = runTest {
+        val rig = buildRig(AppResult.Success(template(GalleryTemplateItemData(text = "Passport", note = "Front pocket"))))
+        lateinit var running: Deferred<CreateChecklistFromGalleryTemplateUseCase.Result>
+        running = async { rig.useCase(SLUG) { running.cancel() } }
+        advanceUntilIdle()
+
+        assertFailsWith<CancellationException> { running.await() }
+        assertEquals(listOf<String?>("Front pocket"), rig.repository.updatedFills.single().items.map { it.note })
     }
 
     private companion object {

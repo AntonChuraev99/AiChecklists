@@ -140,6 +140,27 @@ class TwoScreensOneArrivalTest {
         visible.cancel()
     }
 
+    /** The list is saved, its notes are not yet: the first arrival is over, its handler is not. */
+    @Test
+    fun theSameLinkAgainWhileTheFirstOneIsBeingFinished_isNotLost() = runTest {
+        val notes = CompletableDeferred<Unit>()
+        val only = screen { save().also { notes.await() } }
+        holder.submit(LINK)
+        runCurrent()
+        assertEquals(1, lists.size)
+        assertNull(holder.pending.value)
+
+        holder.submit(LINK)
+        runCurrent()
+        notes.complete(Unit)
+        runCurrent()
+
+        assertEquals(2, lists.size, "the second tap hangs in the holder")
+        assertNull(holder.pending.value)
+        assertEquals(2, analytics.count(AnalyticsEvents.Gallery.DEEPLINK_OPENED))
+        only.cancel()
+    }
+
     private class Events : AnalyticsTracker {
         private val names = mutableListOf<String>()
         override fun setUserId(userId: String) = Unit
