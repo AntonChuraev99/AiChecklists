@@ -188,7 +188,7 @@ fun ReminderRepeatRule.expandInRange(
  * isn't worth the complexity for this read-only history feature) and for any
  * rule whose end-condition makes a past occurrence meaningless.
  */
-private fun ReminderRepeatRule.previousOccurrence(currentTriggerMillis: Long): Long? {
+internal fun ReminderRepeatRule.previousOccurrence(currentTriggerMillis: Long): Long? {
     val tz = TimeZone.currentSystemDefault()
     val dt = Instant.fromEpochMilliseconds(currentTriggerMillis).toLocalDateTime(tz)
     val time = dt.time

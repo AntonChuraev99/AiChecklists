@@ -194,6 +194,33 @@ describe("clear_completed_items", () => {
   });
 });
 
+describe("a repeating row", () => {
+  const repeating = () => {
+    const l = list("Health", ["tablets", "milk"], 1);
+    const fill = l.checklist.fills[0]!;
+    fill.itemsJson = JSON.stringify(
+      JSON.parse(fill.itemsJson).map((i: Record<string, unknown>, n: number) => (n ? i : { ...i, repeatRule: { type: "daily" }, repeatNextAt: 1 })),
+    );
+    return [l];
+  };
+
+  it("complete_item ticks it anew: the tick in the cloud may be of an earlier day", () => {
+    const lists = repeating();
+    const { plan } = run(lists, call("complete_item", { item_text: "tablets" }));
+    applyOps(lists, plan.ops, GOOGLE, 9_000_000);
+    expect(rawRows(lists[0]!.checklist)[0]!["completedAt"]).toBe(9_000_000);
+    expect(run(lists, call("complete_item", { item_text: "tablets" })).plan.ops).toHaveLength(1);
+  });
+
+  it("clear_completed_items keeps it", () => {
+    const lists = repeating();
+    run(lists, call("complete_item", { item_text: "tablets" }));
+    run(lists, call("complete_item", { item_text: "milk" }));
+    expect(run(lists, call("clear_completed_items", {})).plan.result).toEqual({ status: "success", details: ["1", "Health"] });
+    expect(rows(lists[0]!.checklist).map((r) => r.text)).toEqual(["tablets"]);
+  });
+});
+
 describe("set_item_reminder", () => {
   it("writes reminderAt from the user's local time by spread — every other field survives", () => {
     const lists = [list("Groceries", ["milk", "bread"], 1)];

@@ -48,7 +48,8 @@ sealed interface TodayReminderInfo {
     val repeatTimeOfDayMinutes: Int?
 
     /**
-     * Whether the task is done. Always false from `observeRemindersInRange`, which leaves done tasks
+     * Whether the task is done on this day; a done repeating one is not on its later days. Always
+     * false from `observeRemindersInRange`, which leaves done tasks
      * out; see `observeRemindersInRangeWithDone`. A list-level reminder has no done state.
      */
     val isDone: Boolean

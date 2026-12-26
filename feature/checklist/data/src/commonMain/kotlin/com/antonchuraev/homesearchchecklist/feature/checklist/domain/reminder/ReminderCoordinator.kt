@@ -107,8 +107,8 @@ class ReminderCoordinator(
      * Sequence: disarm the old alarms if the task had any (it may be switching kinds) → write the
      * fill → arm the one-shot if [reminderAt] is set → arm the repeat's first occurrence.
      * Without a repeat rule any previous repeat is cleared; `reminderAt = null` clears the one-shot.
-     * A done task becomes undone: it never rings, so asking to be reminded of it means it is to be
-     * done again.
+     * A done task becomes undone: asking to be reminded of it means it is to be done again, now and
+     * not on the next day of its old repeat.
      *
      * @return the task as written.
      */
@@ -206,8 +206,8 @@ class ReminderCoordinator(
     /**
      * Takes away the one-time date ([oneShot]), the repeat ([repeat]) or both. Taking away is not
      * asking to be reminded: `checked` and `completedAt` stay, and what is left of the reminder is
-     * armed again only for an open, unmuted task and a time still ahead. When nothing is left this is
-     * [removeItemReminder].
+     * armed again only for an unmuted task and a time still ahead; of a done one, that is its repeat's
+     * next round. When nothing is left this is [removeItemReminder].
      */
     suspend fun removeItemReminderParts(
         checklistId: Long,
@@ -225,7 +225,7 @@ class ReminderCoordinator(
         }
         disarmItem(checklistId, fill.id, itemId)
         repository.updateFill(fill.copy(items = fill.items.map { if (it.id == itemId) left else it }))
-        if (!left.checked) scheduler.armItemAlarms(checklistId, fill.id, left, now().toEpochMilliseconds())
+        scheduler.armItemAlarms(checklistId, fill.id, left, now().toEpochMilliseconds())
     }
 
     /**

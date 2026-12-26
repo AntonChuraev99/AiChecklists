@@ -226,8 +226,8 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, started: "Make a list" (feature/analyze) and Overview, Telegram, Claude, morning and evening (composeApp), compose-expert,
   one worktree each.
 - 2026-12-26, the owner saw the screenshot report and left the six open questions to me ("decide yourself"). Decided:
-  1. A ticked repeating task comes back on its next day (the ready patch goes in). A repeat whose next day passed more than 14 days ago
-     stays done, so the update does not wake up everything ever ticked. One rule for the phone, the web, the bot, MCP and the server.
+  1. A ticked repeating task comes back on its next day (the ready patch goes in). A repeat ticked before 2026-12-26T00:00Z, or
+     without a time, stays done, so the update does not wake up everything ever ticked; the date does not move. One rule for the phone, the web, the bot, MCP and the server.
   2. The classifier's credit is returned when the assistant answers or the phrase was not understood, so a chat reply costs 0 to 3, as the
      app says. The answer carries `credits_charged`. Written and tested offline, not deployed.
   3. A new install starts on the list, not on the widget desk: the desk does not show a task due tomorrow, and a newcomer could lose the

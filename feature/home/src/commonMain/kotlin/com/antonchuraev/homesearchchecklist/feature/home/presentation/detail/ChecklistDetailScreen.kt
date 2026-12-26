@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 import aichecklists.core.designsystem.generated.resources.*
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_no_completed_items
 import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import aichecklists.core.designsystem.generated.resources.project_done_count
@@ -786,6 +787,7 @@ private fun ChecklistDetailContent(
     val notificationsOnMsg = stringResource(Res.string.notif_granted_snackbar)
     val projectLookFailedMsg = stringResource(Res.string.project_look_failed)
     val itemUpdateFailedMsg = stringResource(Res.string.inbox_task_update_failed)
+    val nothingToDeleteMsg = stringResource(Res.string.chat_dispatch_no_completed_items, checklistTitle)
     val reminderInPastMsg = stringResource(Res.string.inbox_reminder_time_in_past)
     val reminderPermissionDeniedMsg = stringResource(Res.string.inbox_reminder_permission_denied)
     LaunchedEffect(state.snackbarMessage) {
@@ -807,6 +809,7 @@ private fun ChecklistDetailContent(
             ChecklistDetailViewModel.SNACKBAR_NOTIFICATIONS_ON -> notificationsOnMsg
             ChecklistDetailViewModel.SNACKBAR_PROJECT_LOOK_FAILED -> projectLookFailedMsg
             ChecklistDetailViewModel.SNACKBAR_ITEM_UPDATE_FAILED -> itemUpdateFailedMsg
+            ChecklistDetailViewModel.SNACKBAR_NOTHING_TO_DELETE -> nothingToDeleteMsg
             ChecklistDetailViewModel.SNACKBAR_REMINDER_PERMISSION_DENIED -> reminderPermissionDeniedMsg
             ChecklistDetailViewModel.SNACKBAR_REMINDER_IN_PAST -> reminderInPastMsg
             else -> message

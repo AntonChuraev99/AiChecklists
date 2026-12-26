@@ -21,6 +21,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.returnsAfterTick
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
@@ -1043,9 +1045,12 @@ class ChecklistDetailViewModel(
         val state = _screenState.value
         if (state !is ChecklistDetailState.Content || state.defaultFill == null) return
 
-        // Auto-delete: when checking an item and autoDeleteCompleted is on, remove it
-        if (checked && state.autoDeleteCompleted) {
-            val itemToDelete = state.defaultFill.items.firstOrNull { it.id == itemId } ?: return
+        val now = currentTimeMillis()
+        val target = state.defaultFill.items.firstOrNull { it.id == itemId } ?: return
+        // Auto-delete: when checking an item and autoDeleteCompleted is on, remove it. A repeating one is done for
+        // its day only (as in ItemCheckWriter): deleting it would take its next days away too.
+        if (checked && state.autoDeleteCompleted && !target.returnsAfterTick(now)) {
+            val itemToDelete = target
             val updatedFillItems = state.defaultFill.items.filter { it.id != itemId }
             val updatedFill = state.defaultFill.copy(items = updatedFillItems)
 
@@ -1075,7 +1080,7 @@ class ChecklistDetailViewModel(
         val updatedItems = state.defaultFill.items.map { item ->
             if (item.id == itemId) {
                 // Alarms follow the tick; the reminder fields stay on the item (applyItemCheck).
-                reminderScheduler.applyItemCheck(checklistId, state.defaultFill.id, item, checked, currentTimeMillis())
+                reminderScheduler.applyItemCheck(checklistId, state.defaultFill.id, item, checked, now)
             } else {
                 item
             }
@@ -1227,8 +1232,11 @@ class ChecklistDetailViewModel(
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
         val fill = state.defaultFill ?: return
 
-        val completedItems = fill.items.filter { it.checked }
-        if (completedItems.isEmpty()) return
+        val completedItems = fill.items.filter { it.isDoneForGood() }
+        if (completedItems.isEmpty()) {
+            updateContentState { it.copy(showOverflowSheet = false, snackbarMessage = SNACKBAR_NOTHING_TO_DELETE) }
+            return
+        }
 
         // Optimistic UI: drop the checked template rows so the list updates before the write lands.
         // Prefer the stable link; for legacy fill rows without a link, fall back to text. Splitting
@@ -3655,6 +3663,8 @@ class ChecklistDetailViewModel(
 
         /** A write on one task failed; nothing changed. */
         const val SNACKBAR_ITEM_UPDATE_FAILED = "item_update_failed"
+        /** "Delete completed" where only repeating tasks that come back are done. */
+        const val SNACKBAR_NOTHING_TO_DELETE = "nothing_to_delete"
         /** The date is saved, but without the notification permission it will not ring. */
         const val SNACKBAR_REMINDER_PERMISSION_DENIED = "reminder_permission_denied"
         const val SNACKBAR_REMINDER_IN_PAST = "reminder_in_past"

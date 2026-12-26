@@ -83,6 +83,11 @@ internal class MorningSummary(
         alarm.rearm()
         if (!isOurs) return
 
+        // The start of this process, which the alarm may have caused, opens yesterday's done repeats at the same time.
+        runCatching { repository.reopenDoneRepeats(now.toEpochMilliseconds()) }.onFailure { e ->
+            if (e is CancellationException) throw e
+            logger.error(TAG, "done repeats not opened: ${e.message}", e)
+        }
         // Yesterday's, if it is still there, is wrong today.
         notifications.cancel(NOTIFICATION_ID)
         if (!prefs.canShowOn(today)) {

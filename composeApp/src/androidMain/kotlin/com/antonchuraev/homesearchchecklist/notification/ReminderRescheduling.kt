@@ -34,7 +34,8 @@ internal fun dueIsAhead(dueAtMillis: Long, nowMillis: Long): Boolean = dueAtMill
 /**
  * Sets the alarms of all reminders ahead anew, the lists' and the items', one-shot and repeating: exact if that is
  * allowed now, inexact if not. A repeat whose time passed while it had no alarm moves on to its first occurrence ahead;
- * nothing else would ever move it. A part that fails is logged and does not stop the others.
+ * nothing else would ever move it. A done repeating task whose next day has come is opened first. A part that fails is
+ * logged and does not stop the others.
  *
  * @return the items' reminders as they were before that, those that have passed too.
  */
@@ -51,6 +52,7 @@ internal suspend fun rescheduleAllReminders(koin: Koin): List<ItemReminderInfo> 
         part("lists' reminders") { it.rescheduleAllActiveReminders() }
         part("lists' passed repeats") { koin.get<RecoverRecurringRemindersUseCase>()(now) }
         part("lists' repeats") { it.rescheduleAllActiveRepeats() }
+        koin.reopenDoneRepeats(now)
         part("items' reminders") { scheduler ->
             val repository = koin.get<ChecklistRepository>()
             found = repository.getAllItemRemindersForRescheduling()

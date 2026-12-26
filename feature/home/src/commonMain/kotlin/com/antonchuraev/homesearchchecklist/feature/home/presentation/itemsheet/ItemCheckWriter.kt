@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.returnsAfterTick
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
@@ -35,7 +36,7 @@ enum class ItemCheckOutcome {
  * - `completedAt` follows `withChecked(checked, now)`;
  * - `autoDeleteCompleted` removes a checked row from the default fill AND the template (the pair rule
  *   of `.claude/rules/checklist-domain.md`); a non-default fill has no template mirror, so there the
- *   item is only checked;
+ *   item is only checked, and so is a repeating task that comes back on its next day;
  * - `item_checked` / `item_unchecked` and `fill_completed` carry the Inbox's param shapes, plus an
  *   optional `surface` (FEATURE_SPEC §12) so the desk stays in the same series.
  *
@@ -75,12 +76,14 @@ class ItemCheckWriter(
             ?: error("Item $itemId not found in fill ${fill.id}")
         if (target.checked == checked) return ItemCheckOutcome.Unchanged
 
-        if (checked && checklist.autoDeleteCompleted && fill.isDefault) {
+        val now = clock()
+        // A repeating task is done for its day only: deleting it would take its next days away too.
+        if (checked && checklist.autoDeleteCompleted && fill.isDefault && !target.returnsAfterTick(now)) {
             reminderScheduler.cancelItemAlarms(checklistId, fill.id, target)
             deleteCheckedItem(checklist, fill, target, source)
             return ItemCheckOutcome.AutoDeleted
         }
-        val updated = reminderScheduler.applyItemCheck(checklistId, fill.id, target, checked, clock())
+        val updated = reminderScheduler.applyItemCheck(checklistId, fill.id, target, checked, now)
         val updatedItems = fill.items.map { item -> if (item.id == itemId) updated else item }
         repository.updateFill(fill.copy(items = updatedItems))
         trackChecked(checklistId, checked, updatedItems, source, surface)

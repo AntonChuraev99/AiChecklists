@@ -28,7 +28,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRoundReset
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.expandInRange
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.nextRoundAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.tickedOccurrenceAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.normalizeProjectEmoji
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -433,15 +438,16 @@ class ChecklistRepositoryImpl(
         return fillsWithReminders().flatMap { entity ->
             entity.items
                 // A done item keeps its reminder fields but has no alarm; neither has a muted one.
-                .filter { item -> item.hasActiveReminder && item.alarmEnabled && !item.checked }
+                // A done repeating one has the alarm of the day it comes back on.
+                .filter { item -> item.hasActiveReminder && item.alarmEnabled && (!item.checked || item.nextRoundAt() != null) }
                 .map { item ->
                     ItemReminderInfo(
                         checklistId = entity.checklistId,
                         fillId = entity.id,
                         itemId = item.id,
-                        reminderAt = item.reminderAt,
+                        reminderAt = item.reminderAt.takeUnless { item.checked },
                         repeatRule = item.repeatRule,
-                        repeatNextAt = item.repeatNextAt,
+                        repeatNextAt = item.repeatDueAt(),
                         repeatOccurrenceCount = item.repeatOccurrenceCount
                     )
                 }
@@ -505,7 +511,8 @@ class ChecklistRepositoryImpl(
 
     override suspend fun deleteCompletedItems(checklistId: Long): Int {
         val fill = getDefaultFillOneShot(checklistId) ?: return 0
-        val completedItems = fill.items.filter { it.checked }
+        // A repeating task that comes back is done for its day only.
+        val completedItems = fill.items.filter { it.isDoneForGood() }
         if (completedItems.isEmpty()) return 0
 
         // Identify the template rows to drop. Prefer the stable link; fall back to text only for
@@ -517,7 +524,7 @@ class ChecklistRepositoryImpl(
         // Dual-write, same as the AI-chat dispatcher and ChecklistDetailViewModel:
         // fill (detail screen) then template (edit screen). updateFill marks the fill dirty and
         // touches the parent for sync; updateChecklistTemplate marks the template dirty.
-        updateFill(fill.copy(items = fill.items.filter { !it.checked }))
+        updateFill(fill.copy(items = fill.items.filterNot { it.isDoneForGood() }))
 
         val checklist = getChecklistById(checklistId)
         if (checklist != null) {
@@ -700,6 +707,23 @@ class ChecklistRepositoryImpl(
             }
         }
         return result
+    }
+
+    override suspend fun reopenDoneRepeats(nowMillis: Long): Boolean {
+        fun ChecklistFillEntity.reopened() = items.map { it.reopenedIfDue(nowMillis) }
+        // Asked after every change of the tables, and almost always there is nothing to write.
+        if (fillsWithReminders().none { it.reopened() != it.items }) return false
+        var reopened = false
+        transactionRunner.withTransaction {
+            for (stored in fillsWithReminders()) {
+                val items = stored.reopened()
+                if (items == stored.items) continue
+                // The sync metadata stays as stored, see updateFillLocalOnlyFromAlarm.
+                fillDao.insert(stored.copy(items = items))
+                reopened = true
+            }
+        }
+        return reopened
     }
 
     override suspend fun deleteFill(fill: ChecklistFill) {
@@ -908,26 +932,26 @@ class ChecklistRepositoryImpl(
             val emoji = emojiOrNull(parent.emoji)
             val folderIds = parent.items.filter { it.isFolder }.map { it.id }.toSet()
             for (item in fillEntity.items) {
-                // A done item keeps its reminder fields, but nothing about it is still due.
-                if (item.checked && !includeDone) continue
-                // Recurring — same expansion pattern as checklist-level.
                 val itemRule = item.repeatRule
-                val itemRepeatNextAt = item.repeatNextAt
-                val itemOccurrences = if (itemRule != null && itemRepeatNextAt != null && item.checked) {
-                    listOf(itemRepeatNextAt).filter { it in fromMs..toMs }
-                } else if (itemRule != null && itemRepeatNextAt != null) {
+                // The occurrence a done repeating task was ticked at. It keeps its reminder fields, but nothing of
+                // that day is still due.
+                val tickedAt = if (includeDone) item.tickedOccurrenceAt()?.takeIf { it in fromMs..toMs } else null
+                // Recurring — same expansion pattern as checklist-level. A done one goes on from its next round.
+                val itemRepeatNextAt = item.repeatDueAt()
+                val dueOccurrences = if (itemRule != null && itemRepeatNextAt != null) {
                     itemRule.expandInRange(
                         startTriggerMillis = itemRepeatNextAt,
-                        startOccurrenceCount = item.repeatOccurrenceCount,
-                        fromMs = fromMs,
+                        startOccurrenceCount = item.repeatOccurrenceCount + if (itemRepeatNextAt == item.repeatNextAt) 0 else 1,
+                        fromMs = if (item.checked) maxOf(fromMs, itemRepeatNextAt) else fromMs,
                         toMs = toMs,
                     )
                 } else {
                     emptyList()
                 }
+                val itemOccurrences = listOfNotNull(tickedAt) + dueOccurrences
                 // One-shot — same dedupe as checklist-level: the Today key is
                 // `il_<fillId>_<itemId>_<at>`, so a one-shot on a recurring instant is dropped.
-                val reminderAt = item.reminderAt
+                val reminderAt = item.reminderAt.takeIf { includeDone || !item.checked }
                 if (reminderAt != null && reminderAt in fromMs..toMs && reminderAt !in itemOccurrences) {
                     result += TodayReminderInfo.ItemLevel(
                         checklistId = fillEntity.checklistId,
@@ -963,7 +987,7 @@ class ChecklistRepositoryImpl(
                         emoji = emoji,
                         repeatRule = itemRule,
                         repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
-                        isDone = item.checked,
+                        isDone = occurrenceMs == tickedAt,
                         isFolder = item.templateItemId in folderIds,
                         alarmEnabled = item.alarmEnabled,
                     )

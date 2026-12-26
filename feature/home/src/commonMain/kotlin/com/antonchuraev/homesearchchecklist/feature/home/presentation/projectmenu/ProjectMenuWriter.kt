@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import kotlinx.coroutines.flow.firstOrNull
@@ -72,10 +73,10 @@ internal class ProjectMenuWriter(
         )
     }
 
-    /** @return what was removed, for [restoreCompleted]; null when nothing was completed. */
+    /** @return what was removed, for [restoreCompleted]; null when there was nothing to remove ([isDoneForGood]). */
     suspend fun deleteCompleted(checklistId: Long): RemovedTasks? {
         val rows = repository.getDefaultFillByChecklistId(checklistId).firstOrNull()?.items.orEmpty()
-        val (completed, open) = rows.partition { it.checked }
+        val (completed, open) = rows.partition { it.isDoneForGood() }
         if (completed.isEmpty()) return null
         val template = repository.getChecklistById(checklistId)?.items.orEmpty()
         repository.deleteCompletedItems(checklistId)
@@ -90,7 +91,7 @@ internal class ProjectMenuWriter(
         )
         return RemovedTasks(
             checklistId = checklistId,
-            rows = rows.withIndex().filter { it.value.checked },
+            rows = rows.withIndex().filter { it.value.isDoneForGood() },
             templateRows = template.withIndex().filter { it.value.id !in left },
         )
     }

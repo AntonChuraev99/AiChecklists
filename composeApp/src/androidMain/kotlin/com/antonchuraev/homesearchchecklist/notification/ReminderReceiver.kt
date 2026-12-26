@@ -18,6 +18,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterOneShotFired
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRepeatPassed
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.computeNextOccurrence
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.shouldNotifyOneShot
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -258,7 +260,9 @@ class ReminderReceiver : BroadcastReceiver() {
                     val now = System.currentTimeMillis()
                     var rung: ChecklistFillItem? = null
                     // Local-only write — see handleItemOneShot.
-                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { item ->
+                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { saved ->
+                        // Done on an earlier day: the alarm may be the first to notice that this is the next one.
+                        val item = saved.reopenedIfDue(now)
                         // Guard: no notification if the item is completed, or its repeat was removed or moved
                         if (item.checked || item.repeatRule == null || item.repeatNextAt?.let { dueIsAhead(it, now) } == true) {
                             item
@@ -268,10 +272,9 @@ class ReminderReceiver : BroadcastReceiver() {
                             item.afterRepeatPassed(nowMillis = now, isFolder = checklist.hasFolderRow(item))
                         }
                     } ?: return@launch
-                    val nextOccurrence = stored.repeatNextAt
-                    val item = rung
-                    if (item == null) {
-                        if (!stored.checked && stored.repeatRule != null && nextOccurrence != null) {
+                    val nextOccurrence = stored.repeatDueAt()
+                    if (rung == null) {
+                        if (nextOccurrence != null) {
                             if (stored.alarmEnabled) scheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextOccurrence)
                             koin.logRingIgnored("item $itemId", nextOccurrence)
                         }

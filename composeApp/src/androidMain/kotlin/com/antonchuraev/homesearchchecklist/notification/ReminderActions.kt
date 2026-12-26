@@ -190,8 +190,8 @@ internal class ReminderActions(
         val found = repeatsLock.withLock {
             val found = find(target) ?: return null
             val item = found.item ?: return null
-            if (found.list.autoDeleteCompleted && found.fill?.isDefault == true) record = found.removal(item)
             val outcome = checks.setChecked(target.checklistId, target.fillId, item.id, checked = true, source = SOURCE)
+            if (outcome == ItemCheckOutcome.AutoDeleted) record = found.removal(item)
             if (outcome == ItemCheckOutcome.Unchanged) return null
             found
         }
