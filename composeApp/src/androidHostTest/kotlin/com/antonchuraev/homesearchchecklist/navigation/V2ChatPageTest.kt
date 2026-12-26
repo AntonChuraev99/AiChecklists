@@ -255,7 +255,6 @@ class V2ChatPageTest {
                 navigation = ChatHeaderNavigation.Collapse,
                 onNavigationClick = onClose,
                 creditBalance = 80,
-                onCreditsClick = {},
                 onSettingsClick = {},
                 modifier = headerDrag.testTag("page_header"),
             )
@@ -267,14 +266,12 @@ class V2ChatPageTest {
                 isDragCancel = false,
                 onDragCancelChanged = {},
                 onAttachmentSourceSheet = {},
-                onPhotoClick = {},
                 onVoiceRecordingStarted = null,
                 onVoiceRecordingStopped = null,
                 onVoiceRecordingCancelled = null,
                 onCallClick = {},
                 // As in App.kt: triage is offered over the Inbox only, never in a chat about a list.
                 startActions = ChatStartActions(
-                    onPhoto = {},
                     onNewList = {},
                     onTriageInbox = if (aboutListName == null) ({}) else null,
                 ),

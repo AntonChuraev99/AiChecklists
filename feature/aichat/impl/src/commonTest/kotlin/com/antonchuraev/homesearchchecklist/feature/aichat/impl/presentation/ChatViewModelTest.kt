@@ -885,6 +885,38 @@ class ChatViewModelTest {
         assertEquals(1, userMsg.costCredits, "Layer 2 (classifier) costs 1 credit — costCredits must be 1")
     }
 
+    // ── 9b. The server names the price: its number wins over the layer's ─────
+
+    private suspend fun userCostFor(charged: Int?, layer: RoutingLayer, intent: ChatIntent): Int {
+        val vm = makeVm(
+            repo = FakeAiChatRepository(
+                classifyResult = IntentClassification(
+                    intent = intent,
+                    confidence = 0.9f,
+                    layer = layer,
+                    preBuiltToolCall = ToolCall.AddItem(checklistHint = "shopping", itemText = "milk")
+                        .takeIf { intent == ChatIntent.CreateItem },
+                    creditsCharged = charged,
+                ),
+            ),
+        )
+        vm.sendIntent(ChatScreenIntent.OnInputChange("add milk to shopping"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        return vm.screenState.value.messages.first().costCredits
+    }
+
+    @Test
+    fun userMessagePrice_followsTheServersCharge() = runTest {
+        val command = ChatIntent.CreateItem
+        assertEquals(0, userCostFor(0, RoutingLayer.Classifier, command), "the server took nothing")
+        assertEquals(1, userCostFor(1, RoutingLayer.Classifier, command), "the server took one")
+        assertEquals(1, userCostFor(null, RoutingLayer.Classifier, command), "an old server: the layer's price")
+        assertEquals(0, userCostFor(0, RoutingLayer.FullChat, ChatIntent.FreeForm), "passed on, refunded")
+        assertEquals(1, userCostFor(1, RoutingLayer.FullChat, ChatIntent.FreeForm), "passed on, refund failed")
+        assertEquals(0, userCostFor(null, RoutingLayer.FullChat, ChatIntent.FreeForm), "an old server, as before")
+        assertEquals(0, userCostFor(1, RoutingLayer.Classifier, ChatIntent.InsufficientCredits), "402 charges nothing")
+    }
+
     // ── 10. RequiresPremium outcome → emits ShowSnackbar with correct key ──────
 
     @Test

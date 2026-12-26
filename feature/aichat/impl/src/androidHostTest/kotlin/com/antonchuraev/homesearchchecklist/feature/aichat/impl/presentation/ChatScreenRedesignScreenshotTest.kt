@@ -630,7 +630,7 @@ class ChatScreenRedesignScreenshotTest {
                     ChatStart(
                         summary = ChatStartSummary(leftToday = 5, undated = 3, next = nextTask),
                         onPrefill = { _, _ -> },
-                        actions = ChatStartActions(onPhoto = {}, onNewList = {}, onTriageInbox = {}, onFile = {}, onVoice = {}),
+                        actions = ChatStartActions(onNewList = {}, onTriageInbox = {}),
                         canAskAi = canAskAi,
                     )
                 }
