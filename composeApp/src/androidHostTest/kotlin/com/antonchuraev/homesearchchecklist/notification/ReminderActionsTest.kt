@@ -323,6 +323,25 @@ class ReminderActionsTest {
     }
 
     @Test
+    fun doneAndPutBack_ofARepeatingTask_inAListThatDeletesDoneOnes() {
+        lists[1L] = lists.getValue(1L).copy(autoDeleteCompleted = true)
+        // It rang this Saturday, after the date from which ticks come back.
+        now = at("2027-01-16T09:05")
+        val weekly = repeating().withRepeatAdvanced(ms("2027-01-23T09:00"), 4)
+        put(weekly, other)
+        show()
+        tap("Done")
+        assertTrue(stored().checked, "done for its day only, so not deleted")
+        assertEquals(mapOf("repeat ${task.id}" to weekly.repeatNextAt), alarms.toMap<String, Long?>())
+
+        stopKoin()
+        start()
+        tap("Put back")
+        assertEquals(listOf(weekly, other), fills.getValue(10L).items)
+        assertEquals(mapOf("repeat ${task.id}" to weekly.repeatNextAt), alarms.toMap<String, Long?>())
+    }
+
+    @Test
     fun aSecondTap_doesNothing() {
         show()
         val done = button("Done")

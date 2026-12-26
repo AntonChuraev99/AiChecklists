@@ -13,6 +13,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -119,6 +121,23 @@ class ItemCheckWriterTest {
         writer.setChecked(1, 10, item.id, checked = true, source = "desk")
 
         assertEquals(listOf("reminder:1/10/${item.id}", "repeat:1/10/${item.id}"), scheduler.cancelled)
+    }
+
+    @Test
+    fun autoDelete_keepsARepeatingTask_untilItsSeriesIsOver() = runTest {
+        val now = 1_800_000_000_000L // 2027-01-15: ticks come back from 2026-12-26 on
+        val writer = ItemCheckWriter(repo, scheduler, analytics, NoLog, clock = { now })
+        val daily = ChecklistFillItem(text = "tablets", checked = false)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 540, now + 3_600_000)
+        val list = Checklist(id = 1, name = "L", items = emptyList(), autoDeleteCompleted = true)
+        repo.seed(list, fill(10, isDefault = true, daily))
+
+        assertEquals(ItemCheckOutcome.Written, writer.setChecked(1, 10, daily.id, checked = true, source = "desk"))
+        assertTrue(repo.fills.getValue(10).items.single().checked)
+
+        val last = daily.withRepeatRule(ReminderRepeatRule(RepeatType.DAILY, endCondition = RepeatEndCondition.AfterCount(1)), 540, now + 3_600_000)
+        repo.seed(list, fill(10, isDefault = true, last))
+        assertEquals(ItemCheckOutcome.AutoDeleted, writer.setChecked(1, 10, last.id, checked = true, source = "desk"))
     }
 
     @Test

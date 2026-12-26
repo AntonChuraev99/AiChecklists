@@ -19,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
@@ -382,6 +383,27 @@ class ChecklistRepositoryImplTest {
         assertEquals(0, removed, "nothing checked → nothing removed")
         val savedFill = fillDao.fills.single { it.id == 10L }
         assertEquals(SyncStatus.SYNCED.value, savedFill.syncStatus, "no checked rows → no write, the fill stays clean")
+    }
+
+    /** Done for its day only, so not completed: deleting it would take its next days away too. */
+    @Test
+    fun deleteCompletedItems_keepsARepeatThatComesBack_andRemovesOneThatDoesNot() = runTest {
+        val tickedAt = 1_800_000_000_000L // 2027-01-15
+        val rows = listOf(
+            ChecklistFillItem(text = "Tablets", checked = false).withRepeatRule(daily, 540, tickedAt),
+            ChecklistFillItem(text = "Last injection", checked = false)
+                .withRepeatRule(daily.copy(endCondition = RepeatEndCondition.AfterCount(1)), 540, tickedAt),
+            ChecklistFillItem(text = "Milk", checked = false),
+        ).map { it.withChecked(true, tickedAt) }
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Health", items = rows.map { ChecklistItem(text = it.text) }).toEntityRow())
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = rows))
+
+        assertEquals(2, newRepo().deleteCompletedItems(1L))
+        assertEquals(listOf(rows.first()), fillDao.fills.single().items)
+        assertEquals(listOf("Tablets"), checklistDao.checklists.single().items.map { it.text })
+
+        assertEquals(0, newRepo().deleteCompletedItems(1L), "nothing else to delete")
+        assertEquals(listOf(rows.first()), fillDao.fills.single().items)
     }
 
     // ─── Tests: clearInboxFlag demotes the Inbox without losing anything ──────

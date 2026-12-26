@@ -319,6 +319,7 @@ class DeskWidgetNewDayTest {
             when (it) {
                 "getFillById" -> ChecklistFill(id = 11L, checklistId = 1L, name = "Trip", items = fill.items, createdAt = 0L, isDefault = true)
                 "getChecklistById" -> null
+                "reopenDoneRepeats" -> false
                 else -> error("ChecklistRepository.$it")
             }
         }

@@ -25,8 +25,11 @@ import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigPr
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
@@ -93,6 +96,7 @@ class MorningSummaryTest {
             "getDefaultFillOneShot" -> null
             "countActiveReminders" -> fill.items.count { it.isReminderActive(now.toEpochMilliseconds()) }
             "countActiveRepeatSchedules" -> 0
+            "reopenDoneRepeats" -> true.also { fill = fill.copy(items = fill.items.map { it.reopenedIfDue(args[0] as Long) }) }
             else -> error(name)
         }
     }
@@ -243,6 +247,17 @@ class MorningSummaryTest {
         assertEquals("morning_summary", background.single().second["push_type"])
         assertTrue(!prefs.canShowOn("2026-12-25"), "no nudge of ours today")
         assertEquals(2, rearmed)
+    }
+
+    @Test
+    fun alarm_namesATaskTickedYesterday_thatIsDueAgain() = runBlocking {
+        now = at("2027-01-15T08:00")
+        val tablets = task("Tablets", null)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 21 * 60, at("2027-01-15T21:00").toEpochMilliseconds())
+        put(tablets.withChecked(true, at("2027-01-14T21:05").toEpochMilliseconds()))
+        summary.onAlarm()
+        assertEquals("Tablets at 21:00", shown().title())
+        assertEquals(emptyList(), errors.toList())
     }
 
     @Test
@@ -468,9 +483,11 @@ class MorningSummaryTest {
         fill = fill.copy(items = items.toList())
     }
 
-    private fun infos(): List<TodayReminderInfo.ItemLevel> = fill.items.filter { !it.checked && it.reminderAt != null }.map {
-        TodayReminderInfo.ItemLevel(1L, "Home", fill.id, it.id, it.text, it.reminderAt!!, isRecurring = false)
+    private fun infos(): List<TodayReminderInfo.ItemLevel> = fill.items.filter { !it.checked && it.dueAt() != null }.map {
+        TodayReminderInfo.ItemLevel(1L, "Home", fill.id, it.id, it.text, it.dueAt()!!, isRecurring = false)
     }
+
+    private fun ChecklistFillItem.dueAt() = reminderAt ?: repeatNextAt
 
     private fun info(text: String, due: String) =
         TodayReminderInfo.ItemLevel(1L, "Home", 10L, text, text, ms(due), isRecurring = false)

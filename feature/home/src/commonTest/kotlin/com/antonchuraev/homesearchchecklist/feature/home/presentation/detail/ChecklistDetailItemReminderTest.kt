@@ -429,6 +429,67 @@ class ChecklistDetailItemReminderTest {
         assertTrue(scheduler.scheduledItemRepeats.any { it.itemId == itemWithOneShotReminder.id })
     }
 
+    // ── Ticking in a list that deletes done tasks ──────────────────────────
+
+    /** A repeating task is done for its day only: deleting it would take its next days away too. */
+    @Test
+    fun autoDelete_keepsARepeatingTask_andSetsItsNextAlarm() = runTest {
+        repository.storedChecklist = testChecklist.copy(autoDeleteCompleted = true)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithRepeatReminder.id, true))
+
+        val items = assertNotNull(repository.lastUpdatedFill).items
+        assertEquals(testFill.items.map { it.id }, items.map { it.id })
+        assertTrue(items.last().checked)
+        assertEquals(testChecklist.items, contentState(vm).checklist.items)
+        assertTrue(scheduler.scheduledItemRepeats.any { it.itemId == itemWithRepeatReminder.id })
+    }
+
+    @Test
+    fun autoDelete_removesAOneTimeTask_andTheLastTimeOfARepeat() = runTest {
+        val last = itemWithRepeatReminder.withRepeatRule(
+            repeatRule.copy(endCondition = RepeatEndCondition.AfterCount(1)), 9 * 60, System.currentTimeMillis(),
+        )
+        repository.storedChecklist = testChecklist.copy(autoDeleteCompleted = true)
+        for (done in listOf(itemWithOneShotReminder, last)) {
+            repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder, done))
+            createViewModel().onIntent(ChecklistDetailIntent.OnItemCheckedChange(done.id, true))
+            assertEquals(listOf(itemNoReminder), repository.lastUpdatedFill?.items)
+        }
+    }
+
+    // ── "Delete completed" ─────────────────────────────────────────────────
+
+    @Test
+    fun deleteCompleted_keepsARepeatThatComesBack() = runTest {
+        val now = System.currentTimeMillis()
+        val plain = itemNoReminder.withChecked(true, now)
+        repository.defaultFillFlow.value =
+            testFill.copy(items = listOf(plain, itemWithOneShotReminder, itemWithRepeatReminder.withChecked(true, now)))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteCompletedItems)
+
+        assertEquals(listOf("Task B", "Task C"), contentState(vm).checklist.items.map { it.text })
+        assertEquals(listOf(plain), contentState(vm).pendingUndoCompleted?.rows?.map { it.value })
+        assertNull(contentState(vm).snackbarMessage)
+    }
+
+    @Test
+    fun deleteCompleted_whenOnlySuchRepeatsAreDone_saysThereIsNothingToDelete() = runTest {
+        val tablets = itemWithRepeatReminder.withChecked(true, System.currentTimeMillis())
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder, tablets))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteCompletedItems)
+
+        assertEquals(testChecklist.items, contentState(vm).checklist.items)
+        assertNull(contentState(vm).pendingUndoCompleted)
+        assertEquals("nothing_to_delete", contentState(vm).snackbarMessage)
+        assertFalse(contentState(vm).showOverflowSheet)
+    }
+
     // ── OnRemoveItemReminder ───────────────────────────────────────────────
 
     @Test

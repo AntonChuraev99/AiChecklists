@@ -30,6 +30,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.Dispatchers
@@ -407,6 +408,27 @@ class AnalyzeResultPreviewViewModelTest {
         viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnSaveBeforeLeave)
         advanceUntilIdle()
         assertEquals("Party", repo.added?.name)
+    }
+
+    /** Without the time a repeating task would stay done for good; a plain one done by AI has none. */
+    @Test
+    fun fillDefault_aTickOfARepeatingTaskHasItsTime() = runTest {
+        val repo = ProjectsRepository(groceries)
+        val plain = repo.fill.items.single()
+        val tablets = ChecklistFillItem(text = "Tablets", checked = false).withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 540, 1L)
+        repo.fill = repo.fill.copy(items = listOf(plain, tablets))
+        AnalyzeResultHolder.set(
+            items = emptyList(), suggestedName = "", summary = null, isFillMode = true, fillDefault = true, targetChecklistId = 7L,
+            fillDefaultItems = repo.fill.items.map { ChecklistFillItem(text = it.text, checked = true) },
+        )
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, true), repo.fill.items.map { it.checked })
+        assertEquals(null, repo.fill.items.first().completedAt)
+        assertNotNull(repo.fill.items.last().completedAt)
     }
 
     /** One project with its default fill, both writable. */
