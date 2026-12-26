@@ -1871,6 +1871,24 @@ class ToolCallDispatcherListTargetTest {
     }
 
     @Test
+    fun namesUnknownList_followsTheRuleTheServerCopies() = runTest {
+        // The same rows as test_names_match_as_in_the_app in firebase-functions/tests/test_classifier_credit.py.
+        for ((name, hint, known) in listOf(
+            Triple("Продукты", "продукт", true),
+            Triple("Продукты", " ПРОДУКТЫ ", true),
+            Triple("Продукты", "продуктах", false),
+            Triple("Shopping list", "shopping", true),
+            Triple("Straße", "STRASSE", false),
+            Triple("ΟΔΟΣ", "οδος", true),
+            Triple("İstanbul", "istanbul", true),
+            Triple("किराना", "किराना", true),
+        )) {
+            val dispatcher = buildDispatcher(twoListRepo(name, "Ремонт"))
+            assertEquals(!known, dispatcher.namesUnknownList(ToolCall.AddItem(hint, "молоко")), "$hint in $name")
+        }
+    }
+
+    @Test
     fun namesUnknownList_onlyWhenTheNamedListMatchesNothing_andWritesNothing() = runTest {
         val repo = twoListRepo("Продукты", "Ремонт")
         val dispatcher = buildDispatcher(repo)

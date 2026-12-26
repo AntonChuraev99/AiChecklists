@@ -135,7 +135,7 @@ private class ScriptedAgentRepository(
 ) : AiChatRepository {
     private var index = 0
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean) =
+    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean, listNames: List<String>?) =
         IntentClassification(
             intent = ChatIntent.FreeForm,
             confidence = 1f,

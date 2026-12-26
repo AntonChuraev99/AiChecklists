@@ -171,20 +171,51 @@ def test_only_verdicts_the_app_can_execute_reach_it(server, text, verdict, expec
     assert body["intent"] == expected
 
 
-@pytest.mark.parametrize("hint, expected", [
-    ("किराना लिस्ट", "किराना"),
-    ("список продуктов", "продуктов"),
-    ("shopping list", "shopping"),
-    ("the Work checklist", "Work"),
-    ("list", None),
-    ("Listings", "Listings"),
-    ("Чистка", "Чистка"),
+@pytest.mark.parametrize("text, query, sends_names, expected", [
+    # The app of the store searches for «молоко?» and finds nothing; the new one drops the sign.
+    ("Найди молоко?", "молоко", False, "free_form"),
+    ("Найди молоко?", "молоко?", False, "free_form"),
+    ("find milk!", "milk", False, "free_form"),
+    ("Найди молоко?", "молоко", True, "find_items"),
+    ("Найди молоко ?!", "молоко?", True, "find_items"),
+    ("find ?", None, True, "free_form"),
 ])
-def test_list_hint_is_the_bare_name(server, hint, expected):
-    """The app matches the hint as a substring: «किराना लिस्ट» never matched the list «किराना»."""
+def test_a_search_is_served_only_if_the_app_looks_for_the_same_words(server, text, query, sends_names, expected):
+    names = {"checklist_names": ["Продукты"]} if sends_names else {}
+    body, _ = server.classify({"text": text, **names}, {"intent": "find_items", "entities": {"query": query}})
+    assert body["intent"] == expected
+
+
+def _hint_for_the_app(server, hint, **names):
     body, _ = server.classify(
-        {"text": "add tea"}, {"intent": "create_item", "entities": {"itemText": "tea", "checklistHint": hint}})
-    assert body["entities"]["checklistHint"] == expected
+        {"text": "add tea", **names}, {"intent": "create_item", "entities": {"itemText": "tea", "checklistHint": hint}})
+    assert body["intent"] == "create_item"
+    return body["entities"]["checklistHint"]
+
+
+@pytest.mark.parametrize("hint, names, expected", [
+    # The app looks for the hint inside the names: «किराना लिस्ट» never matched the list «किराना».
+    ("किराना लिस्ट", ["किराना"], "किराना"),
+    ("список продуктов", ["Магазин продуктов"], "продуктов"),
+    ("shopping list", ["Shopping"], "shopping"),
+    ("the Work checklist", ["Work"], "Work"),
+    ("Listings", ["Listings"], "Listings"),
+    ("Чистка", ["Чистка"], "Чистка"),
+    # The full name wins: the bare one fits both lists, and the app asked which.
+    ("Список покупок", ["Список покупок", "План покупок"], "Список покупок"),
+    ("список покупок", ["Мой список покупок", "План покупок"], "список покупок"),
+    # Only the word "list" names no list, unless one is called exactly that.
+    ("list", ["Shopping list", "Work"], None),
+    ("список", ["Список", "Список покупок"], "список"),
+])
+def test_list_hint_is_the_name_the_app_will_find(server, hint, names, expected):
+    assert _hint_for_the_app(server, hint, checklist_names=names) == expected
+
+
+@pytest.mark.parametrize("hint", ["Список покупок", "shopping list", "список", "Work"])
+def test_an_app_that_sends_no_names_gets_the_hint_untouched(server, hint):
+    """Without the names nobody knows whether the shorter hint fits more lists than the full one."""
+    assert _hint_for_the_app(server, hint) == hint
 
 
 # ─── the reply ──────────────────────────────────────────────────────────────────
@@ -238,3 +269,36 @@ def test_agent_knows_when_it_cannot_see_dates(server, screen, knows_dates):
     """«Посмотрел календарь, задач нет» was said from the inbox, with a reminder set for that day."""
     prompt = _agent_prompt(server, **screen)
     assert (main.CHAT_NO_DATES_NOTE not in prompt) == knows_dates
+
+
+# ─── an empty answer and the time of the function ───────────────────────────────
+
+class SlowEmptyGemini:
+    """Says nothing, after [seconds] on the fake clock; keeps the time budget of every call."""
+
+    def __init__(self, clock, seconds):
+        self.clock, self.seconds, self.budgets, self.models = clock, seconds, [], self
+
+    def generate_content(self, **kwargs):
+        options = kwargs["config"].http_options
+        self.budgets.append(options.retry_options.attempts * options.timeout / 1000)
+        self.clock.now += self.seconds
+        return types.GenerateContentResponse(candidates=[types.Candidate(content=types.Content(role="model", parts=[]))])
+
+
+@pytest.mark.parametrize("first_call_took, calls", [(1, 2), (45, 2), (51, 1)])
+def test_an_empty_answer_is_refunded_before_the_platform_kills_the_function(server, monkeypatch, first_call_took, calls):
+    """Two calls of up to 50 s each outlive the 60 s of chat_agent, and a killed request refunds nothing."""
+    clock = SimpleNamespace(now=1000.0)
+    monkeypatch.setattr(main.time, "monotonic", lambda: clock.now)
+    refunds = []
+    monkeypatch.setattr(main, "refund_chat_completion_credits", lambda user, reason: refunds.append(reason) or True)
+    gemini = SlowEmptyGemini(clock, first_call_took)
+    monkeypatch.setattr(main, "gemini_client", gemini)
+    with flask.Flask(__name__).test_request_context(
+            json={"user_id": "u", "transcript": [{"role": "user", "text": "hi"}]}, method="POST"):
+        body = main.chat_agent(flask.request).get_json()
+    assert (body["type"], body["credits_remaining"], len(refunds)) == ("final", 100, 1)
+    assert len(gemini.budgets) == calls
+    if calls == 2:
+        assert first_call_took + gemini.budgets[1] <= main.ANALYZE_DEADLINE_SECONDS

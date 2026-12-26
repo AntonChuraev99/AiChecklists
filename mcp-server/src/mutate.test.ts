@@ -155,6 +155,9 @@ describe("toggleItem", () => {
     expect(at(toggleItem(tabletsDone, tablets, true, muchLater)!, tablets)).toBe(muchLater);
     const byAi = applyFilledItems(toggleItem(tabletsDone, tablets, false, T0 + 2)!, [{ index: 2, text: "tablets", checked: true, note: null }], T0 + 3);
     expect(at(byAi, tablets)).toBe(T0 + 3);
+    // Still ticked from an earlier day: the AI's tick is for today, like the one of toggleItem.
+    const again = applyFilledItems(tabletsDone, [{ index: 2, text: "tablets", checked: true, note: null }], muchLater);
+    expect(at(again, tablets)).toBe(muchLater);
   });
 });
 

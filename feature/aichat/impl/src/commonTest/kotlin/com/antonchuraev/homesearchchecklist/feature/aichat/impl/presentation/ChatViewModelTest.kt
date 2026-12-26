@@ -147,8 +147,17 @@ private class FakeAiChatRepository(
         return agentStepResults.getOrElse(index) { AgentStepResult.ServiceError }
     }
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    /** The list names each classify call carried. */
+    val classifyListNames = mutableListOf<List<String>?>()
+
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         classifyCallCount++
+        classifyListNames.add(listNames)
         lastSkipLayer1 = skipLayer1
         classifyGate?.await()
         return if (skipLayer1 && skipLayer1Result != null) skipLayer1Result else classifyResult
@@ -5582,6 +5591,27 @@ class ChatListTargetTest {
     }
 
     private val answered = listOf(AgentStepResult.Final(content = "Added.", creditsRemaining = 6))
+
+    /** "add milk to the inbox" works there for one credit, though no other screen finds the Inbox by name. */
+    @Test
+    fun onTheInboxScreen_theClassifierAlsoKnowsTheInbox() = runTest {
+        val repo = classified(ChatIntent.CreateItem, ToolCall.AddItem("Inbox", "milk"), answered)
+        val vm = makeVm(
+            repo = repo,
+            checklistRepo = FakeChecklistRepository(
+                seed = listOf(
+                    Checklist(id = 1L, name = "Groceries", items = emptyList()),
+                    Checklist(id = 9L, name = "Inbox", items = emptyList(), isInbox = true),
+                ),
+            ),
+        )
+
+        send(vm, "add milk to groceries")
+        vm.sendIntent(ChatScreenIntent.OnSetScreenContext(checklistId = null, surface = ChatSurface.Inbox))
+        send(vm, "add milk to the inbox")
+
+        assertEquals(listOf<List<String>?>(listOf("Groceries"), listOf("Inbox", "Groceries")), repo.classifyListNames)
+    }
 
     @Test
     fun addToAListNobodyHas_goesToTheAgent_withoutAnErrorBubble() = runTest {

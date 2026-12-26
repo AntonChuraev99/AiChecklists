@@ -77,7 +77,12 @@ private class ScriptedSessionRepository(
     var agentStepCount = 0
     val transcripts = mutableListOf<List<AgentTranscriptEntry>>()
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         classifyCount++
         return classification
     }
@@ -130,8 +135,12 @@ private fun TestScope.sessionRig(
     lists: List<String> = listOf("Trip"),
     userRepo: HarnessUserDataRepository = HarnessUserDataRepository("u1"),
     scope: CoroutineScope = backgroundScope,
+    unknownList: Boolean = false,
 ): SessionRig {
-    val dispatcher = RecordingToolCallDispatcher(DispatchOutcome.Success("chat_dispatch_added", listOf("item")))
+    val dispatcher = RecordingToolCallDispatcher(
+        DispatchOutcome.Success("chat_dispatch_added", listOf("item")),
+        unknownList = unknownList,
+    )
     val analytics = RecordingAnalytics()
     val controller = ChatSessionController(
         scope = scope,
@@ -156,6 +165,24 @@ private fun TestScope.sessionRig(
     testScheduler.runCurrent()
     return SessionRig(controller, dispatcher, events, analytics)
 }
+
+/** The real repository over fake endpoints: what one phrase costs is decided between them. */
+private class PricedTurn(classified: RemoteClassificationResult) {
+    val classifier = FakeClassifierApi(classified)
+    val agent = FakeAgentApi(AgentStepResult.Final(content = FINAL_ANSWER, creditsRemaining = 0))
+    val repository = AiChatRepositoryImpl(
+        classifierApi = classifier,
+        completionApi = FakeCompletionApi(),
+        transcribeApi = FakeTranscribeApi(),
+        chatAgentApi = agent,
+        userDataRepository = HarnessUserDataRepository("u1"),
+        aiChatPreferencesRepository = FakeAiChatPreferences(initial = false),
+        logger = HarnessNoOpLogger,
+    )
+}
+
+private fun classified(intent: ChatIntent, toolCall: ToolCall?, charged: Int) =
+    RemoteClassificationResult.Success(intent, toolCall, confidence = 1f, creditsRemaining = 0, creditsCharged = charged)
 
 private fun createChecklistCall(id: String = "call-plan", name: String = "Trip") =
     AgentToolCall(id = id, name = "create_checklist", args = buildJsonObject { put("name", name) })
@@ -388,6 +415,64 @@ class ChatSessionControllerTest {
         assertFalse(rig.state.isProcessing)
         assertEquals(1, repo.agentStepCount, "the suspended turn ends without a declined round")
         assertTrue(rig.events.none { it is ChatSessionEvent.ShowAssistantMessage }, "nothing replies into the wiped chat")
+    }
+
+    // ── the price of one phrase: 0 to 3 credits ─────────────────────────────────
+
+    @Test
+    fun theClassifierIsToldTheLists_andACommandItReturnedCostsOnlyTheAssistant() = runTest {
+        val turn = PricedTurn(classified(ChatIntent.FreeForm, toolCall = null, charged = 0))
+        val rig = sessionRig(turn.repository, lists = listOf("Продукты", "Work"))
+
+        rig.controller.send("добавь молоко в продуктах")
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("Продукты", "Work"), turn.classifier.lastListNames)
+        assertEquals(listOf(FINAL_ANSWER), rig.assistantReplies)
+        assertEquals(3, rig.state.messages.sumOf { it.costCredits })
+    }
+
+    /** The list was deleted while the server was answering: it saw the name and kept its credit. */
+    @Test
+    fun aPaidCommandForAListThatIsGone_isAnsweredWithoutTheAssistant() = runTest {
+        val turn = PricedTurn(classified(ChatIntent.DeleteItem, ToolCall.DeleteItem("Work", "report"), charged = 1))
+        val rig = sessionRig(turn.repository, unknownList = true)
+
+        rig.controller.send("delete report from Work")
+        testScheduler.runCurrent()
+
+        assertEquals(0, turn.agent.callCount, "1 + 3 would cost more than the app promises")
+        val reply = rig.events.filterIsInstance<ChatSessionEvent.ShowAssistantMessage>().single()
+        assertEquals("chat_dispatch_no_checklist_match" to listOf("Work"), reply.messageKey to reply.args)
+        assertTrue(rig.dispatcher.dispatched.isEmpty())
+        assertNull(rig.state.pendingChoice)
+        assertFalse(rig.state.isProcessing)
+    }
+
+    @Test
+    fun aPaidCommandWithoutItsItem_isAnsweredWithoutTheAssistant() = runTest {
+        val turn = PricedTurn(classified(ChatIntent.CreateItem, toolCall = null, charged = 1))
+        val rig = sessionRig(turn.repository)
+
+        rig.controller.send("add")
+        testScheduler.runCurrent()
+
+        assertEquals(0, turn.agent.callCount)
+        assertEquals("chat_extract_fail", rig.events.filterIsInstance<ChatSessionEvent.ShowAssistantMessage>().single().messageKey)
+        assertFalse(rig.state.isProcessing)
+    }
+
+    @Test
+    fun aSearchDropsTheSignsAtTheEnd() = runTest {
+        for ((phrase, query) in listOf("Найди молоко?" to "молоко", "find milk !" to "milk", "find dr. who" to "dr. who")) {
+            val turn = PricedTurn(classified(ChatIntent.FindItems, ToolCall.FindItemsQuery(query), charged = 1))
+            val rig = sessionRig(turn.repository)
+
+            rig.controller.send(phrase)
+            testScheduler.runCurrent()
+
+            assertEquals(listOf<ToolCall>(ToolCall.FindItemsQuery(query)), rig.dispatcher.dispatched)
+        }
     }
 
     // ── network error ───────────────────────────────────────────────────────────

@@ -362,7 +362,12 @@ class ChatStopAndTaskTest {
         var steps = 0
         var classified = 0
 
-        override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+        override suspend fun classify(
+            input: String,
+            locale: ChatLocale,
+            skipLayer1: Boolean,
+            listNames: List<String>?,
+        ): IntentClassification {
             classified++
             return FreeForm
         }
