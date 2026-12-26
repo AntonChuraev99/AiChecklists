@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.question
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.antonchuraev.homesearchchecklist.core.common.api.AnsweredTask
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
@@ -271,6 +272,63 @@ class CaptureQuestionHolderTest {
         holder.onPermissionResult(NotificationPermissionResult(granted = false, permanentlyDenied = false))
         assertEquals(0, exactAsks)
         assertIs<CaptureQuestionMessage.WithoutNotification>(messages.last())
+    }
+
+    // ── Answered in the onboarding ────────────────────────────────────────────
+
+    private fun answered(dueAt: Long? = at("19:00"), notified: Boolean = true, refused: Boolean = false, planMinutes: Int? = null) =
+        AnsweredTask(mum, dueAt, repeats = false, notified = notified, timeDeclined = dueAt == null, refused = refused, planMinutes = planMinutes)
+
+    @Test
+    fun `a task answered elsewhere is confirmed and not asked about`() = test {
+        val holder = holder()
+        holder.onTaskHeld(mum)
+        holder.onTaskHeld(null)
+        holder.onTaskAnswered(answered(planMinutes = 480))
+
+        assertNull(holder.question)
+        assertNull(holder.state.value.saved, "no Android dialog")
+        assertEquals(0, exactAsks, "two system windows in a row are one too many")
+        assertEquals(CaptureQuestionMessage.Reminding(mum, at("19:00"), CaptureQuestionMessage.Action.Change), messages.last())
+    }
+
+    @Test
+    fun `what the message says follows the answers`() {
+        listOf(
+            answered(notified = false, refused = true) to CaptureQuestionMessage.WithoutNotification(at("19:00")),
+            answered(dueAt = null, planMinutes = 435) to CaptureQuestionMessage.PlanOn(435),
+            answered(dueAt = null, notified = false) to CaptureQuestionMessage.SavedWithoutReminder,
+        ).forEach { (answer, message) ->
+            test {
+                holder().onTaskAnswered(answer)
+                assertEquals(message, messages.last())
+            }
+        }
+    }
+
+    @Test
+    fun `a no there counts as a no here`() = test {
+        val holder = holder()
+        holder.onTaskAnswered(answered(dueAt = null, notified = false))
+        assertEquals(1, declines())
+        holder.ask(milk)
+        assertNull(holder.question, "not on the next task of the same visit")
+    }
+
+    @Test
+    fun `the app killed in the onboarding asks about the task on Home, once`() = test {
+        holder().onTaskHeld(mum)
+
+        val next = holder()
+        assertEquals(mum, next.question?.task)
+        assertNull(holder().question, "asked once")
+    }
+
+    @Test
+    fun `a held task that has its time by now is not asked about`() = test {
+        holder().onTaskHeld(mum)
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withReminderAt(at("19:00")) else it })
+        assertNull(holder().question)
     }
 
     // ── Another tab ───────────────────────────────────────────────────────────

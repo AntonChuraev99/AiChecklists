@@ -239,6 +239,10 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
             add(Frame("exampleCall", 840, 1280, dark = true, imeDp = 340))
             add(Frame("sheet", 840, 1280))
             add(Frame("empty", 780, 360))
+            // The dock must not cut the terms in half.
+            add(Frame("typed", 800, 360, lang = "ru"))
+            add(Frame("split", 800, 360, lang = "ru"))
+            add(Frame("split", 800, 360, lang = "ru", fontScale = 1.5f))
         }
     }
 }

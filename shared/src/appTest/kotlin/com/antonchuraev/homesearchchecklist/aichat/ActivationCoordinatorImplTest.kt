@@ -142,6 +142,24 @@ class ActivationCoordinatorImplTest {
         assertEquals(null, sut.reminderOptInTarget.value, "cleared once resolved")
     }
 
+    /** The onboarding's own agreement about reminders takes the place of the sheet; the first AI list still counts. */
+    @Test
+    fun onReminderAsked_theSheetDoesNotComeAfterIt() = runTest {
+        val analytics = RecordingAnalytics()
+        val sut = coordinator(FakeActivationPrefs(pending = setOf("uid-1")), analytics)
+        val collected = mutableListOf<Long>()
+        val job = launch { sut.reminderOptInRequests.toList(collected) }
+        advanceUntilIdle()
+
+        sut.onReminderAsked()
+        sut.onAiChecklistCreated(checklistId = 42L)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertTrue(collected.isEmpty(), "asked twice: $collected")
+        assertEquals(listOf(AnalyticsEvents.Activation.FIRST_AI_CHECKLIST_CREATED), analytics.events.map { it.first })
+    }
+
     private val task = ReminderTarget.Item(checklistId = 3L, fillId = 30L, itemId = "item-1", text = "Buy milk")
 
     @Test

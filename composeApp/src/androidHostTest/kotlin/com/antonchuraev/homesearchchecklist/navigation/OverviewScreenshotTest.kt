@@ -142,6 +142,13 @@ class OverviewScreenshotTest {
     @Test fun widget_412_hi() = widget("widget_412_hi", Phone412, locale = HI)
     @Test fun widget_360_byHand() = widget("widget_360_byHand", Phone360, byHand = true)
 
+    // What the onboarding shows of it: one thing on the widget, no blank under it.
+    @Test fun widget_one_timed_ru() = widget("widget_one_timed_ru", Phone360, locale = RU, tasks = tasks().take(1))
+    @Test fun widget_one_undated_ru() = widget("widget_one_undated_ru", Phone360, locale = RU, tasks = listOf(undated()))
+    @Test fun widget_one_undated_ru13() = widget("widget_one_undated_ru13", Phone320, fontScale = 1.3f, locale = RU, tasks = listOf(undated()))
+    @Test fun widget_two_360() = widget("widget_two_360", Phone360, tasks = tasks().take(2))
+    @Test fun widget_none_360() = widget("widget_none_360", Phone360, tasks = emptyList())
+
     @Test fun settings_360_light() = settings("settings_360_light", Phone360)
     @Test fun settings_360_dark() = settings("settings_360_dark", Phone360, dark = true)
     @Test fun settings_320_ru13() = settings("settings_320_ru13", Phone320, fontScale = 1.3f, locale = RU)
@@ -183,7 +190,7 @@ class OverviewScreenshotTest {
             AsSheet { MorningSummaryContent(OverviewMorning(on, on ?: 480), problem, onSwitch = {}, onTime = {}, onAllowNotifications = {}) }
         }
 
-    private fun widget(name: String, qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, byHand: Boolean = false) =
+    private fun widget(name: String, qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, byHand: Boolean = false, tasks: List<DeskTask> = tasks()) =
         shoot(name, qualifiers, dark, fontScale, locale) {
             AsSheet {
                 AddWidgetContent(
@@ -191,7 +198,7 @@ class OverviewScreenshotTest {
                     asking = false,
                     onAdd = {},
                     onDone = {},
-                    preview = { TodayWidgetView(flowOf(DeskWidgetData.Tasks(tasks())), flowOf(locale.asAppLanguage()), StrictLogger, it, clock = { NOON }) },
+                    preview = { TodayWidgetView(flowOf(DeskWidgetData.Tasks(tasks)), flowOf(locale.asAppLanguage()), StrictLogger, it, clock = { NOON }) },
                 )
             }
         }
@@ -243,6 +250,8 @@ class OverviewScreenshotTest {
     private fun tasks(): List<DeskTask> = listOf("Call the plumber" to 17, "Pick up the cake" to 18, "Water the plants" to 20).map { (text, hour) ->
         DeskTask(ChecklistFillItem(text = text, checked = false).withReminderAt(NOON + (hour - 12) * HOUR), checklistId = 1L, listTitle = "Home")
     }
+
+    private fun undated() = DeskTask(ChecklistFillItem(text = "Купить батарейки", checked = false), checklistId = 1L, listTitle = "Входящие")
 
     /** A swallowed failure would leave a picture without its widget: fail instead. */
     private object StrictLogger : AppLogger {

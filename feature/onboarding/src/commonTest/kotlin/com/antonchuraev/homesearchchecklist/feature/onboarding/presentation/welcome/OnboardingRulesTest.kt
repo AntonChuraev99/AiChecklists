@@ -64,14 +64,17 @@ class OnboardingRulesTest {
 
     @Test
     fun steps_branchesShareStepIndex2_countStays2() {
-        assertEquals(listOf(1, 1, 2, 2, 2), OnboardingStep.entries.map { it.index })
+        val (questions, steps) = OnboardingStep.entries.partition { it.isPath }
+        assertEquals(listOf(1, 1, 2, 2, 2), steps.map { it.index })
         assertEquals(2, OnboardingStep.count)
-        assertEquals(listOf("first_task", "example", "write", "attach", "talk"), OnboardingStep.entries.map { it.wire })
+        assertEquals(listOf("first_task", "example", "write", "attach", "talk"), steps.map { it.wire })
+        assertEquals(listOf("when" to 2, "morning" to 3, "pact" to 4, "widget" to 5), questions.map { it.wire to it.index })
+        assertEquals(5, OnboardingStep.PATH_COUNT)
         assertEquals(
             listOf(OnboardingStep.FirstTask, OnboardingStep.Write, OnboardingStep.Talk),
             OnboardingStep.entries.filter { it.hasComposer },
         )
-        assertEquals(OnboardingMode.entries.map { it.step }, OnboardingStep.entries.filter { it.index == 2 }, "one row of the start sheet per branch")
+        assertEquals(OnboardingMode.entries.map { it.step }, steps.filter { it.index == 2 }, "one row of the start sheet per branch")
     }
 
     // ── several tasks in one text ──────────────────────────────────────────────
@@ -120,7 +123,7 @@ class OnboardingRulesTest {
         (0 until 400).forEach { day ->
             val now = Instant.parse("2026-12-25T23:30:00Z") + day.days
             val today = now.toLocalDateTime(TimeZone.UTC).date
-            val dated = exampleRows(now, TimeZone.UTC).filter { it.dueAt != null }
+            val dated = exampleRows(now, TimeZone.UTC, "en").filter { it.dueAt != null }
                 .map { it to Instant.fromEpochMilliseconds(it.dueAt!!).toLocalDateTime(TimeZone.UTC) }
 
             assertEquals(3, dated.size)
@@ -131,7 +134,16 @@ class OnboardingRulesTest {
             assertEquals(DayOfWeek.THURSDAY, yoga.dayOfWeek)
             assertTrue(today.daysUntil(dentist.date) <= 7 && today.daysUntil(yoga.date) <= 7 && today.daysUntil(bill.date) <= 31)
         }
-        assertEquals(listOf(0, 1, 1, 1, 2, 3, 4, 5), exampleRows(Instant.parse("2026-12-25T10:00:00Z"), TimeZone.UTC).map { it.line })
+        assertEquals(listOf(0, 1, 1, 1, 2, 3, 4, 5), exampleRows(Instant.parse("2026-12-25T10:00:00Z"), TimeZone.UTC, "en").map { it.line })
+    }
+
+    /** The real reader does not take a date out of Hindi text, so the picture must not promise one. */
+    @Test
+    fun exampleRows_hindi_noDates() {
+        val now = Instant.parse("2026-12-25T10:00:00Z")
+        val rows = exampleRows(now, TimeZone.UTC, "hi")
+        assertEquals(exampleRows(now, TimeZone.UTC, "en").map { it.line }, rows.map { it.line })
+        assertTrue(rows.all { it.dueAt == null && !it.hasTime })
     }
 
     // ── plainListName ──────────────────────────────────────────────────────────

@@ -2330,14 +2330,14 @@ class WelcomeOnboardingViewModelTest {
 
     // ── Test doubles ───────────────────────────────────────────────────────────
 
-    private class NoOpLogger : AppLogger {
+    internal class NoOpLogger : AppLogger {
         override fun debug(tag: String, message: String) {}
         override fun info(tag: String, message: String) {}
         override fun warning(tag: String, message: String) {}
         override fun error(tag: String, message: String, throwable: Throwable?) {}
     }
 
-    private class FakeVoiceTranscriber : CaptureTranscriber {
+    internal class FakeVoiceTranscriber : CaptureTranscriber {
         var outcome: TranscriptionOutcome = TranscriptionOutcome.Success("transcript")
         var throws: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
@@ -2351,7 +2351,7 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private class FakeCaptureHandoff : CaptureHandoffRepository {
+    internal class FakeCaptureHandoff : CaptureHandoffRepository {
         var draft: KeptDraft? = null
         var prompt = FirstInputPrompt.None
         var throws = false
@@ -2371,7 +2371,7 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private class FakeAccount : OnboardingAccount {
+    internal class FakeAccount : OnboardingAccount {
         var result: OnboardingSignIn = OnboardingSignIn.Cancelled
         var throws: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
@@ -2385,11 +2385,12 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private data class Alarm(val checklistId: Long, val fillId: Long, val itemId: String, val at: Long)
+    internal data class Alarm(val checklistId: Long, val fillId: Long, val itemId: String, val at: Long)
 
-    private class RecordingScheduler : ChecklistReminderScheduler {
+    internal class RecordingScheduler : ChecklistReminderScheduler {
         val reminders = mutableListOf<Alarm>()
         val repeats = mutableListOf<Alarm>()
+        val cancelled = mutableListOf<String>()
 
         override fun scheduleItemReminder(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
             reminders += Alarm(checklistId, fillId, itemId, triggerAtMillis)
@@ -2397,7 +2398,9 @@ class WelcomeOnboardingViewModelTest {
         override fun scheduleItemRepeat(checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long) {
             repeats += Alarm(checklistId, fillId, itemId, triggerAtMillis)
         }
-        override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {}
+        override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {
+            cancelled += itemId
+        }
         override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {}
         override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) {}
         override fun cancelReminder(checklistId: Long) {}
@@ -2407,7 +2410,7 @@ class WelcomeOnboardingViewModelTest {
         override suspend fun rescheduleAllActiveRepeats() {}
     }
 
-    private class FakeShellLaunchRequests : ShellLaunchRequests {
+    internal class FakeShellLaunchRequests : ShellLaunchRequests {
         override val pending = MutableStateFlow<ShellLaunch?>(null)
         override fun request(launch: ShellLaunch) {
             pending.value = launch
@@ -2436,6 +2439,7 @@ class WelcomeOnboardingViewModelTest {
         var listFill: ChecklistFill? = null
         var itemWrites = 0
         var throwOnNextItemWrite = false
+        var throwOnNextFillWrite = false
 
         override var checklists: Flow<List<Checklist>> = flowOf(emptyList())
 
@@ -2500,10 +2504,14 @@ class WelcomeOnboardingViewModelTest {
                 },
             )
         override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
-        override suspend fun getFillById(id: Long): ChecklistFill? = null
+        override suspend fun getFillById(id: Long): ChecklistFill? = listOfNotNull(inboxFill, listFill).firstOrNull { it.id == id }
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 0
         override suspend fun addFill(fill: ChecklistFill): Long = 1L
         override suspend fun updateFill(fill: ChecklistFill) {
+            if (throwOnNextFillWrite) {
+                throwOnNextFillWrite = false
+                throw RuntimeException("Room write error")
+            }
             if (fill.checklistId == INBOX_ID) inboxFill = fill
         }
         override suspend fun deleteFill(fill: ChecklistFill) {}
@@ -2549,7 +2557,7 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private class FixedNavResolver(private val variant: NavVariant) : NavExperimentResolver {
+    internal class FixedNavResolver(private val variant: NavVariant) : NavExperimentResolver {
         override fun currentArm(): NavVariant = variant
         override suspend fun ensureResolved(): NavVariant = variant
         override suspend fun setVariant(variant: NavVariant) {}
@@ -2557,7 +2565,7 @@ class WelcomeOnboardingViewModelTest {
         override fun isArmAssigned(): Boolean = true
     }
 
-    private class FakeAppNavigator(private val calls: MutableList<String>) : AppNavigator {
+    internal class FakeAppNavigator(private val calls: MutableList<String>) : AppNavigator {
         var navigatedToMainScreen = false
         var lastMainClearBackStack = false
         var navigatedToChecklistDetail = false
@@ -2612,7 +2620,7 @@ class WelcomeOnboardingViewModelTest {
         override fun navigateToAddToChecklistPicker(text: String, purpose: AddToChecklistPurpose) {}
     }
 
-    private class FakeUserDataRepository(private val calls: MutableList<String>) : UserDataRepository {
+    internal class FakeUserDataRepository(private val calls: MutableList<String>) : UserDataRepository {
         private val dataFlow = MutableStateFlow(UserData())
         var onboardingMarkedPassed = false
 
@@ -2646,7 +2654,7 @@ class WelcomeOnboardingViewModelTest {
         override suspend fun getFirstLaunchAtMillis(): Long = 0L
     }
 
-    private class RecordingAnalyticsTracker : AnalyticsTracker {
+    internal class RecordingAnalyticsTracker : AnalyticsTracker {
         val events = mutableListOf<Pair<String, Map<String, Any>>>()
 
         override fun setUserId(userId: String) {}
@@ -2657,7 +2665,7 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private class FakeAnalyzeRepository : AnalyzeRepository {
+    internal class FakeAnalyzeRepository : AnalyzeRepository {
         var analyzeShouldFail = false
         var analyzeError: Throwable? = null
         /** Thrown out of analyzeData instead of being returned as a Result.failure. */
@@ -2707,21 +2715,26 @@ class WelcomeOnboardingViewModelTest {
         }
     }
 
-    private object DefaultsRemoteConfig : RemoteConfigProvider {
+    internal object DefaultsRemoteConfig : RemoteConfigProvider {
         override suspend fun fetchAndActivate(): Boolean = true
         override fun getBoolean(key: String, defaultValue: Boolean): Boolean = defaultValue
         override fun getString(key: String, defaultValue: String): String = defaultValue
         override fun getLong(key: String, defaultValue: Long): Long = defaultValue
     }
 
-    private class RecordingActivationCoordinator : ActivationCoordinator {
+    internal class RecordingActivationCoordinator : ActivationCoordinator {
         var lastChecklistId: Long? = null
         var lastUserChecklistId: Long? = null
+        val order = mutableListOf<String>()
 
+        override suspend fun onReminderAsked() {
+            order += "asked"
+        }
         override val reminderOptInRequests: SharedFlow<Long> = MutableSharedFlow()
 
         override suspend fun onAiChecklistCreated(checklistId: Long) {
             lastChecklistId = checklistId
+            order += "list"
         }
 
         override suspend fun onUserChecklistCreated(checklistId: Long) {

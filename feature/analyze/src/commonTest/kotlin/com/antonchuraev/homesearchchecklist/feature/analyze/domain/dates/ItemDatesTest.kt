@@ -92,6 +92,43 @@ class ItemDatesTest {
         ).forEach { assertNull(reader().read(it), it) }
     }
 
+    /** Every form a note or the AI writes a date in; the words of a deadline stay in the title. */
+    @Test
+    fun aDayWithItsMonth_isADate() {
+        val jan15 = millis("2027-01-15T09:00:00Z")
+        mapOf(
+            "Оплатить до 15 января" to FoundItemDate("Оплатить до 15 января", jan15),
+            "Стоматолог 15 января" to FoundItemDate("Стоматолог", jan15),
+            "Стоматолог, 15 янв" to FoundItemDate("Стоматолог", jan15),
+            "Сдать отчёт к 15 янв." to FoundItemDate("Сдать отчёт", jan15),
+            "Dentist Jan 15" to FoundItemDate("Dentist", jan15),
+            "Dentist 15 Jan" to FoundItemDate("Dentist", jan15),
+            "Pay the rent by January 15th" to FoundItemDate("Pay the rent", jan15),
+            "Pay the rent before 15 January" to FoundItemDate("Pay the rent before 15 January", jan15),
+            "Pay the rent by the 15th of January" to FoundItemDate("Pay the rent", jan15),
+            "Поздравить Иру 31 декабря" to FoundItemDate("Поздравить Иру", millis("2026-12-31T09:00:00Z")),
+        ).forEach { (text, expected) -> assertEquals(expected, reader().read(text), text) }
+    }
+
+    @Test
+    fun aMonthThatIsNotADueDate_staysInTheText() {
+        listOf(
+            "встреча 15 января Иванова",
+            "Встреча с 10 по 15 января",
+            "Отчёт за 15 января",
+            "Дежурство 10 и 15 января",
+            "Дежурство 10, 15 января",
+            "Photos from Jan 15",
+            "15 января",
+            // Ten days ago: a late task, not one for next December.
+            "Оплатить до 15 декабря",
+            "Dentist 31 February",
+            "Dentist 45 January",
+        ).forEach { assertNull(reader().read(it), it) }
+        // This morning's nine has passed.
+        assertNull(reader().read("Pay by Dec 25"))
+    }
+
     @Test
     fun aDayOfMonth_isTheNextOneThatExists() {
         assertEquals(millis("2027-01-31T09:00:00Z"), reader(Instant.parse("2027-01-31T08:00:00Z")).read("Rent by the 31st")?.dueAt)
