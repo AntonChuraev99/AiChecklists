@@ -2923,13 +2923,14 @@ def classify_chat_intent(request: Request):
         "intent": "create_item" | ... | "unknown",
         "entities": { ... },
         "confidence": 0.0–1.0,
-        "credits_remaining": int  # new balance after this call's deduction
+        "credits_remaining": int,  # new balance after this call's deduction
+        "credits_charged": int     # 0 when the phrase goes on to the assistant or was not understood
     }
 
     Error responses:
         400 — missing/invalid fields
         402 — insufficient credits
-        500 — Gemini call or JSON parse failed (credit already deducted, see code comment)
+        500 — Gemini call or JSON parse failed (credit refunded, see code comment)
     """
     if request.method == "OPTIONS":
         return cors_preflight_ok()
@@ -3007,6 +3008,13 @@ def classify_chat_intent(request: Request):
             confidence = 0.0
         confidence = max(0.0, min(1.0, confidence))
 
+        # Only a phrase the classifier serves itself is paid for. The assistant bills its own turn,
+        # so keeping this credit would make one answer cost 4 while the app promises 3 at most.
+        credits_charged = CHAT_INTENT_COST
+        if intent in ("free_form", "unknown") and refund_chat_credit(user_id, reason=f"chat_classifier_{intent}"):
+            credits_charged = 0
+            new_credits += CHAT_INTENT_COST
+
         # Log usage stats (separate from credit deduction — credits are the source of truth)
         try:
             increment_usage(user_id, "classify_chat_intent", "text")
@@ -3020,6 +3028,7 @@ def classify_chat_intent(request: Request):
             "entities": entities,
             "confidence": confidence,
             "credits_remaining": new_credits,
+            "credits_charged": credits_charged,
         })
 
     except Exception as e:
