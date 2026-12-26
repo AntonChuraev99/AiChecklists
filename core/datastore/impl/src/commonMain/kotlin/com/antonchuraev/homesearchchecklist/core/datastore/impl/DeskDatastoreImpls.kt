@@ -79,11 +79,10 @@ class HomeViewPrefsRepositoryImpl(
 
     override suspend fun resolveHomeView(isOnboardingPassed: Boolean): HomeViewResolution {
         getHomeView()?.let { return HomeViewResolution(it, HomeViewResolveReason.Stored) }
-        val (view, reason) = if (isOnboardingPassed) {
-            HOME_VIEW_INBOX to HomeViewResolveReason.Existing
-        } else {
-            HOME_VIEW_DESK to HomeViewResolveReason.NewInstall
-        }
+        // The list for everyone: the desk has no place for a task due tomorrow, so a newcomer who wrote
+        // one would not find it on the next launch. The desk stays one tap away, in the switch.
+        val view = HOME_VIEW_INBOX
+        val reason = if (isOnboardingPassed) HomeViewResolveReason.Existing else HomeViewResolveReason.NewInstall
         val persisted = try {
             dataStore.saveString(KEY_HOME_VIEW, view)
             true

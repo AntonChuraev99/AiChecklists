@@ -26,8 +26,9 @@ interface HomeViewPrefsRepository {
      * itself passed:
      * - a stored value wins ([HomeViewResolution.reason] = [HomeViewResolveReason.Stored]);
      * - absent and [isOnboardingPassed] → existing user → [HOME_VIEW_INBOX] is written;
-     * - absent and not passed → new install → [HOME_VIEW_DESK] is written (covers RC `onboarding =
-     *   none`, because the resolve runs before that path marks onboarding passed).
+     * - absent and not passed → new install → [HOME_VIEW_INBOX] too since 2026-12-26 (it was the desk),
+     *   only the reason differs (covers RC `onboarding = none`, because the resolve runs before that
+     *   path marks onboarding passed).
      *
      * [isOnboardingPassed] is the caller's `UserData.isOnboardingPassed` (the `is_onboarding_passed`
      * key is owned by `feature/user`; reading it here would duplicate the key string).

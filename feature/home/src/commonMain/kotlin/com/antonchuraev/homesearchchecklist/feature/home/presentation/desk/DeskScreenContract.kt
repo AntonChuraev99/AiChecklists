@@ -29,7 +29,7 @@ enum class HomeView(val storageKey: String) {
     /** The existing v2 Inbox list — what every existing user keeps. */
     Inbox("inbox"),
 
-    /** The widget desk — the default for new installs. */
+    /** The widget desk — a choice in the switch; every install starts on the list. */
     Desk("desk"),
 }
 
