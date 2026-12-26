@@ -327,8 +327,48 @@ class CaptureQuestionHolderTest {
     @Test
     fun `a held task that has its time by now is not asked about`() = test {
         holder().onTaskHeld(mum)
-        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withReminderAt(at("19:00")) else it })
+        giveMumATime()
         assertNull(holder().question)
+    }
+
+    private fun giveMumATime() {
+        stored.value = stored.value.copy(items = stored.value.items.map { if (it.id == mum.itemId) it.withReminderAt(at("19:00")) else it })
+    }
+
+    @Test
+    fun `the app killed after the time - the permission is asked for until it is settled`() = test {
+        holder().onTaskHeld(mum)
+        giveMumATime()
+        holder()
+        val holder = holder()
+        val saved = assertNotNull(holder.state.value.saved, "killed once more before Home could ask")
+        assertEquals(mum to at("19:00"), saved.task to saved.at)
+        assertTrue(holder.needsPermission(saved.id, NotificationPermissionAction.SystemDialog, refusedBefore = false))
+        holder.onPermissionResult(NotificationPermissionResult(granted = false, permanentlyDenied = false))
+
+        assertNull(holder().state.value.saved, "settled")
+    }
+
+    @Test
+    fun `a task handed over with its time is held until the permission is settled`() = test {
+        val first = holder()
+        first.onTaskHeld(mum)
+        giveMumATime()
+        first.onTaskSaved(mum, dueAt = at("19:00"), repeats = false)
+        val holder = holder()
+        holder.needsPermission(assertNotNull(holder.state.value.saved).id, NotificationPermissionAction.AlreadyEnabled, false)
+        assertNull(holder().state.value.saved)
+    }
+
+    /** The screens of the onboarding come back after the death too: what they settle is not asked again. */
+    @Test
+    fun `an answer in the restored onboarding takes the request back`() = test {
+        holder().onTaskHeld(mum)
+        giveMumATime()
+        val holder = holder()
+        holder.onTaskAnswered(answered(notified = false, refused = true))
+        assertNull(holder.state.value.saved)
+        assertNull(holder().state.value.saved)
     }
 
     // ── Another tab ───────────────────────────────────────────────────────────

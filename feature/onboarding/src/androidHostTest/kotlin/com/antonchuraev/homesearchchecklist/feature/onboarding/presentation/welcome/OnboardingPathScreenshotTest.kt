@@ -154,6 +154,7 @@ class OnboardingPathScreenshotTest(private val name: String, private val state: 
                 "pactLong" -> f.path(OnboardingStep.Pact, LONG_RU, hasTime = true, hasPlan = true)
                 "pactOneWord" -> f.path(OnboardingStep.Pact, "Ы".repeat(100), hasTime = true, hasPlan = true)
                 "pactLongAgreed" -> f.path(OnboardingStep.Pact, LONG_RU, hasTime = true, hasPlan = true).with { copy(pact = PactStage.Agreed) }
+                "pactBlocked" -> pact.with { copy(permission = PathPermission.Blocked) }
                 "pactAgreed" -> pact.with { copy(pact = PactStage.Agreed) }
                 "widget" -> widget
                 "widgetBlocked" -> widget.with { copy(permission = PathPermission.Blocked) }
@@ -169,7 +170,7 @@ class OnboardingPathScreenshotTest(private val name: String, private val state: 
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun frames(): List<Array<Any>> {
             val all = listOf("when", "morningTimed", "morningUntimed", "pact", "pactList", "pactPlan", "pactTime", "pactAgreed", "widget", "widgetBlocked")
-            val frames = (all + listOf("whenLong", "whenLate", "pactLong", "pactLongAgreed", "pactOneWord")).map { it to Ru } +
+            val frames = (all + listOf("whenLong", "whenLate", "pactLong", "pactLongAgreed", "pactOneWord", "pactBlocked")).map { it to Ru } +
                 (all + "whenLong").map { it to RuLarge } +
                 all.map { it to Window("en_320", 320, 640, "en") } +
                 Main.map { it to Window("hi_412", 412, 915, "hi") } +

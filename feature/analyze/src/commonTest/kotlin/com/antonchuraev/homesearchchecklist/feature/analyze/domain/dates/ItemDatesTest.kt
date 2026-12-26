@@ -129,6 +129,26 @@ class ItemDatesTest {
         assertNull(reader().read("Pay by Dec 25"))
     }
 
+    /** From a day to a day is a stretch of time, not a deadline. */
+    @Test
+    fun aRange_keepsItsWordsAndHasNoDate() {
+        listOf("-", "–", "—").forEach { dash ->
+            listOf(
+                "Отпуск 5 $dash 10 января",
+                "Отпуск 5$dash 10 января",
+                "Отпуск 5${dash}10 января",
+                "Отпуск 5 января $dash 10 января",
+                "Отпуск 5-го $dash 10-го января",
+                "Conference Jan 5 $dash Jan 10",
+                "Conference 5th $dash 10th January",
+                "Conference Monday $dash Tuesday",
+            ).forEach { assertNull(reader().read(it), it) }
+            val jan15 = millis("2027-01-15T09:00:00Z")
+            assertEquals(FoundItemDate("Отчёт", jan15), reader().read("Отчёт $dash 15 января"))
+            assertEquals(FoundItemDate("Report", jan15), reader().read("Report $dash Jan 15"))
+        }
+    }
+
     @Test
     fun aDayOfMonth_isTheNextOneThatExists() {
         assertEquals(millis("2027-01-31T09:00:00Z"), reader(Instant.parse("2027-01-31T08:00:00Z")).read("Rent by the 31st")?.dueAt)

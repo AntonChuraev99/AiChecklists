@@ -312,10 +312,24 @@ class OnboardingPathTest {
     fun taskWithATime_startsWithThePlan() = runTest(dispatcher) {
         val vm = sent("Call mum tomorrow at 7 pm")
         assertEquals(OnboardingStep.Morning, vm.step)
-        assertTrue(home.held.isEmpty())
+        assertNotNull(home.held.single(), "the permission is still to be asked for")
         vm.onIntent(OnboardingIntent.OnBack)
         advanceUntilIdle()
         assertTrue(isAtHome(), "nothing was asked before it")
+    }
+
+    /** The sample, the letter and the notification put the time after the name: the name must not have it too. */
+    @Test
+    fun taskWithATime_isCalledWithoutIt() = runTest(dispatcher) {
+        val vm = sent("Call mum tomorrow at 7 pm")
+        val at = Instant.parse("2026-12-26T19:00:00Z").toEpochMilliseconds()
+        assertEquals("Call mum" to at, task().let { it.text to it.reminderAt })
+        assertEquals("Call mum", assertNotNull(repository.inboxChecklist).items.single().text)
+        assertEquals("Call mum", vm.asks.task.text)
+        assertEquals("sample:Call mum", vm.asks.sample?.title)
+        vm.onIntent(OnboardingIntent.OnSkip)
+        advanceUntilIdle()
+        assertEquals("Call mum", home.saved.single().first.text)
     }
 
     @Test
@@ -438,18 +452,65 @@ class OnboardingPathTest {
     }
 
     @Test
-    fun skipOnThePlan_theTimeIsAnswered_thePlanIsNot() = runTest(dispatcher) {
+    fun skipOnThePlan_homeAsksForThePermission_notForTheTime() = runTest(dispatcher) {
         val vm = sent()
-        vm.path(PathIntent.OnWhen(WhenAnswer.Second))
+        vm.path(PathIntent.OnWhen(WhenAnswer.First))
         advanceUntilIdle()
+        assertEquals("Call mum", home.held.last()?.text, "a killed app must still ask for the permission")
         vm.onIntent(OnboardingIntent.OnSkip)
         advanceUntilIdle()
         assertTrue(isAtHome())
-        assertTrue(home.saved.isEmpty())
-        assertFalse(home.answered.single().refused)
-        assertFalse(home.answered.single().notified)
+        assertEquals("Call mum" to EVENING, home.saved.single().let { it.first.text to it.second })
+        assertTrue(home.answered.isEmpty())
         assertTrue(home.planAsked.isEmpty())
-        assertEquals(listOf("Call mum", null), home.held.map { it?.text }, "let go once it has its time")
+    }
+
+    /** Every way out before the agreement with a time on the task and nobody asked for the permission. */
+    @Test
+    fun aTimeWithoutAPermissionAsked_isHomesToFinish() = runTest(dispatcher) {
+        mapOf<String, (WelcomeOnboardingViewModel) -> Unit>(
+            "back to the time, skip" to { vm ->
+                vm.onIntent(OnboardingIntent.OnBack)
+                vm.onIntent(OnboardingIntent.OnSkip)
+            },
+            "back twice" to { vm -> repeat(2) { vm.onIntent(OnboardingIntent.OnBack) } },
+        ).forEach { (name, leave) ->
+            reset()
+            val vm = sent()
+            vm.path(PathIntent.OnWhen(WhenAnswer.First))
+            advanceUntilIdle()
+            leave(vm)
+            advanceUntilIdle()
+            assertTrue(isAtHome(), name)
+            assertEquals(EVENING, home.saved.single().second, name)
+            assertTrue(home.answered.isEmpty(), name)
+        }
+        reset()
+        val typed = sent("Call mum tomorrow at 7 pm")
+        typed.onIntent(OnboardingIntent.OnSkip)
+        advanceUntilIdle()
+        assertEquals(task().reminderAt, home.saved.single().second, "a time typed with the task")
+
+        reset()
+        isPermitted = true
+        val allowed = sent()
+        allowed.path(PathIntent.OnWhen(WhenAnswer.First))
+        advanceUntilIdle()
+        allowed.onIntent(OnboardingIntent.OnSkip)
+        advanceUntilIdle()
+        assertTrue(home.saved.isEmpty(), "nothing is left to ask")
+        assertTrue(home.answered.single().notified)
+    }
+
+    @Test
+    fun theTaskIsLetGo_onceThePermissionIsRefused() = runTest(dispatcher) {
+        val vm = atPact()
+        assertEquals("Call mum", home.held.last()?.text)
+        deal(vm)
+        assertEquals("Call mum", home.held.last()?.text, "the dialog is up, nothing is decided")
+        dialog(vm, granted = false)
+        assertEquals(OnboardingStep.Widget, vm.step)
+        assertNull(home.held.last(), "killed on the widget, the app does not ask again")
     }
 
     // ── Failures, taps, back ───────────────────────────────────────────────────
@@ -470,6 +531,25 @@ class OnboardingPathTest {
         vm.path(PathIntent.OnWhen(WhenAnswer.First))
         advanceUntilIdle()
         assertEquals(EVENING, task().reminderAt)
+    }
+
+    /** The alarm is cancelled before the row is written, so a failed write must set it again. */
+    @Test
+    fun anotherAnswerNotStored_theTimeBeforeStillRings() = runTest(dispatcher) {
+        listOf(WhenAnswer.Second, WhenAnswer.NoNeed).forEach { answer ->
+            reset()
+            val vm = sent()
+            vm.path(PathIntent.OnWhen(WhenAnswer.First))
+            advanceUntilIdle()
+            vm.onIntent(OnboardingIntent.OnBack)
+            val armed = alarms.reminders.size
+            repository.throwOnNextFillWrite = true
+            vm.path(PathIntent.OnWhen(answer))
+            advanceUntilIdle()
+            assertEquals(OnboardingStep.When, vm.step, "$answer")
+            assertEquals(EVENING, task().reminderAt, "$answer")
+            assertEquals(listOf(EVENING), alarms.reminders.drop(armed).map { it.at }, "$answer")
+        }
     }
 
     @Test
@@ -586,6 +666,20 @@ class OnboardingPathTest {
         assertEquals(420, summary.time.value)
         assertEquals(1, assertNotNull(repository.inboxFill).items.size)
         assertEquals(1, events(AnalyticsEvents.Onboarding.PACT_SHOWN).size)
+    }
+
+    @Test
+    fun processDeath_onThePlan_theSampleIsWhole_andTheTaskIsHeldAgain() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        sent(handle = handle).path(PathIntent.OnWhen(WhenAnswer.First))
+        advanceUntilIdle()
+
+        home = RecordingQuestion()
+        val vm = viewModel(handle)
+        advanceUntilIdle()
+        assertEquals(OnboardingStep.Morning, vm.step)
+        assertEquals("$EVENING", vm.asks.sample?.body)
+        assertEquals("Call mum", home.held.single()?.text)
     }
 
     /** Killed while the dialog was up: it has had its one time. */
