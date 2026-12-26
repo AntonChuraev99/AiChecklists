@@ -16,10 +16,12 @@ import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.reminderChoices
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.restoreItemDate
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import kotlin.time.Instant
@@ -148,6 +150,14 @@ internal class OnboardingPathController(
         )
     }
 
+    /** After [restore], with its path on screen. */
+    fun onRestored() {
+        if (step == OnboardingStep.Morning) path?.let { writeSample(it.task) }
+        // Home let go of the task when the app started anew.
+        val open = target?.takeIf { !refused && !(timeDeclined && dueAt == NONE) } ?: return
+        scope.launch { question?.onTaskHeld(open) }
+    }
+
     fun onIntent(intent: PathIntent) {
         val now = path
         if (now == null || ended) {
@@ -232,17 +242,8 @@ internal class OnboardingPathController(
         answered(KIND_WHEN, answer.wire)
         update { it.copy(isSaving = true, chosen = answer) }
         scope.launch {
-            val stored = write("the time was not saved") {
-                val fill = fillOf(item)
-                try {
-                    writer.moveDate(item.checklistId, fill, item.itemId, at, SOURCE) ?: error("the task is gone")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // A time that no alarm stands behind must not stay on the row.
-                    putBack(item, path?.task?.dueAt)
-                    throw e
-                }
+            val stored = changeTime(item, "the time was not saved") { fill ->
+                writer.moveDate(item.checklistId, fill, item.itemId, at, SOURCE)
             }
             if (!stored) {
                 update { it.copy(isSaving = false, chosen = null) }
@@ -250,7 +251,8 @@ internal class OnboardingPathController(
             }
             timeDeclined = false
             update { it.copy(task = it.task.copy(dueAt = at)) }
-            question?.onTaskHeld(null)
+            // Until the permission is settled: a killed app asks for it on Home.
+            question?.onTaskHeld(item)
             delay(LANDING_MILLIS)
             forward()
         }
@@ -262,8 +264,8 @@ internal class OnboardingPathController(
         update { it.copy(isSaving = true) }
         scope.launch {
             // Back from the next step, and another answer.
-            val stored = path?.task?.dueAt == null || write("the time was not taken off") {
-                coordinator.moveItemDate(item.checklistId, fillOf(item), item.itemId, reminderAt = null) ?: error("the task is gone")
+            val stored = path?.task?.dueAt == null || changeTime(item, "the time was not taken off") { fill ->
+                coordinator.moveItemDate(item.checklistId, fill, item.itemId, reminderAt = null)
             }
             if (!stored) {
                 update { it.copy(isSaving = false) }
@@ -276,15 +278,27 @@ internal class OnboardingPathController(
         }
     }
 
-    private suspend fun fillOf(item: ReminderTarget.Item): ChecklistFill =
-        repository.getFillById(item.fillId) ?: error("no fill ${item.fillId} for the first task")
-
-    private suspend fun putBack(item: ReminderTarget.Item, at: Long?) {
+    /** A change that fails leaves the time there was, with its alarm. @param change null = the task is gone. */
+    private suspend fun changeTime(
+        item: ReminderTarget.Item,
+        context: String,
+        change: suspend (ChecklistFill) -> ChecklistFillItem?,
+    ): Boolean = write(context) {
+        val fill = repository.getFillById(item.fillId) ?: error("no fill ${item.fillId} for the first task")
+        val before = fill.items.firstOrNull { it.id == item.itemId }
         try {
-            val fill = repository.getFillById(item.fillId) ?: return
-            if (fill.items.firstOrNull { it.id == item.itemId }?.reminderAt != at) {
-                coordinator.moveItemDate(item.checklistId, fill, item.itemId, at)
-            }
+            change(fill) ?: error("the task is gone")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            before?.let { putBack(item, it) }
+            throw e
+        }
+    }
+
+    private suspend fun putBack(item: ReminderTarget.Item, before: ChecklistFillItem) {
+        try {
+            coordinator.restoreItemDate(repository, item, before, now().toEpochMilliseconds())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -374,6 +388,7 @@ internal class OnboardingPathController(
             PactOutcome.HomeWithReminders -> switchOn()
             PactOutcome.Widget -> {
                 refused = true
+                if (target != null) question?.onTaskHeld(null)
                 toWidget()
             }
             PactOutcome.HomeWithout -> {
@@ -532,13 +547,16 @@ internal class OnboardingPathController(
         val isSettled = isStepDone || refused
         val isPlanOn = now.hasPlan && isSettled && !refused
         target?.let { task ->
-            if (now.task.dueAt == null && !timeDeclined && canAskTime) {
-                question?.onTaskSaved(task, dueAt = null, repeats = false)
+            val dueAt = now.task.dueAt
+            val isOpen = if (dueAt == null) !timeDeclined && canAskTime else !refused && now.permission != PathPermission.Granted
+            if (isOpen) {
+                // Without a time Home asks for one, with a time only for the permission nobody has asked for here.
+                question?.onTaskSaved(task, dueAt, now.task.repeats)
             } else {
                 question?.onTaskAnswered(
                     AnsweredTask(
                         target = task,
-                        dueAt = now.task.dueAt,
+                        dueAt = dueAt,
                         repeats = now.task.repeats,
                         notified = now.permission == PathPermission.Granted && !refused,
                         timeDeclined = timeDeclined,

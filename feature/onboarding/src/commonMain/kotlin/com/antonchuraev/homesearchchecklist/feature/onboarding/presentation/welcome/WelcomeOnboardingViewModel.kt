@@ -61,6 +61,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dat
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dueDateOffsetDays
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.observeDraftTextForSmartAdd
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.resolveDueOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withChipsFromWire
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withCustomReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withImportantToggled
@@ -117,7 +118,7 @@ class WelcomeOnboardingViewModel(
     // The text Skip and sign-in hand to the Inbox field, and whether that field opens by itself once.
     private val captureHandoff: CaptureHandoffRepository,
     private val reminderCoordinator: ReminderCoordinator,
-    dateParser: SmartDateParser,
+    private val dateParser: SmartDateParser,
     private val account: OnboardingAccount,
     // "When should I remind you?" about the first task; the Inbox shows it. Null = nobody asks.
     private val reminderQuestion: TaskReminderQuestion? = null,
@@ -535,11 +536,13 @@ class WelcomeOnboardingViewModel(
         val fill = checklistRepository.getDefaultFillByChecklistId(listId).first()
             ?: error("No default fill for checklist $listId")
 
+        // As in the Inbox: the row, the sample and the notification say the time beside the name.
+        val title = if (due.dueAtMillis == null) draft.text else draft.titleWithoutDate(dateParser, now(), timeZone())
         val weekday = list.weekdayForNewTask()
         val priority = if (draft.important) 1 else 0
-        val templateItem = ChecklistItem(text = draft.text, weekday = weekday, priority = priority)
+        val templateItem = ChecklistItem(text = title, weekday = weekday, priority = priority)
         val base = ChecklistFillItem(
-            text = draft.text,
+            text = title,
             checked = false,
             note = null,
             weekday = weekday,
@@ -562,7 +565,7 @@ class WelcomeOnboardingViewModel(
         reminderCoordinator.armItem(listId, fill.id, fillItem.id, reminderAt = reminderAt, repeatAt = firstAt)
         return SavedFirstTask(
             listId = listId,
-            target = ReminderTarget.Item(listId, fill.id, fillItem.id, draft.text),
+            target = ReminderTarget.Item(listId, fill.id, fillItem.id, title),
             dueAt = due.dueAtMillis,
             repeats = firstAt != null,
         )
@@ -584,8 +587,8 @@ class WelcomeOnboardingViewModel(
     private fun asksHere(): Boolean = path != null && !_screenState.value.isSignedIn && !isEndedElsewhere
 
     private suspend fun startPath(saved: SavedFirstTask): Boolean {
-        // Whatever happens from here on, the task is there and its question is not lost.
-        if (saved.dueAt == null) reminderQuestion?.onTaskHeld(saved.target)
+        // Whatever happens from here on, the task is there and its question is not lost: the time, or the permission for one.
+        reminderQuestion?.onTaskHeld(saved.target)
         val canAskTime = saved.dueAt == null && hasReminderRoom()
         return startPath(PathTask(saved.target.text, saved.dueAt, saved.repeats), saved.target, canAskTime)
     }
@@ -630,7 +633,7 @@ class WelcomeOnboardingViewModel(
     private fun restorePath() {
         val restored = path?.restore()
         _screenState.update { if (restored == null) it.copy(step = OnboardingStep.FirstTask) else it.copy(path = restored) }
-        if (restored == null) logger.warning(TAG, "the questions were not restored: back to the first screen")
+        if (restored == null) logger.warning(TAG, "the questions were not restored: back to the first screen") else path?.onRestored()
     }
 
     private suspend fun leavePath(end: PathEnd) {

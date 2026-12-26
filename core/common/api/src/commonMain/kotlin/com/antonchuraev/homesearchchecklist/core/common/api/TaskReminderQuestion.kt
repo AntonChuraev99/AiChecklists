@@ -16,7 +16,8 @@ interface TaskReminderQuestion {
 
     /**
      * Onboarding stored [target] and asks about it itself. Written down: if the app dies before an answer, Home asks
-     * on the next start. Null = it is settled, [onTaskSaved] and [onTaskAnswered] settle it as well.
+     * on the next start: when to remind, or, if the task has its time by then, only for the permission. Null = it is
+     * settled, the permission included; [onTaskAnswered] settles it as well, and so does Home after [onTaskSaved].
      */
     suspend fun onTaskHeld(target: ReminderTarget.Item?) = Unit
 

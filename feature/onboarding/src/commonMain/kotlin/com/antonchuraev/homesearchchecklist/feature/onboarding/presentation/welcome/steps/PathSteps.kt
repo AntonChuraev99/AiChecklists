@@ -68,6 +68,7 @@ import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welc
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.WhenAnswer
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.clockOf
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.PathTopBar
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -253,7 +254,8 @@ private fun rememberPathNotifications(path: OnboardingPath, slots: OnboardingPat
 private fun PathPickers(path: OnboardingPath, slots: OnboardingPathSlots, send: (PathIntent) -> Unit) {
     when (path.picker) {
         PathPicker.When -> ReminderTimePicker(
-            onPicked = { send(PathIntent.OnTimePicked(it)); true },
+            // A time that has passed keeps the picker, which says so itself.
+            onPicked = { at -> (at > Clock.System.now().toEpochMilliseconds()).also { if (it) send(PathIntent.OnTimePicked(at)) } },
             onDismiss = { send(PathIntent.OnPickerClosed) },
         )
         PathPicker.Morning -> AppTimeDialog(

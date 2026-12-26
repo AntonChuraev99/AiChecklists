@@ -127,19 +127,26 @@ class CaptureQuestionHolder(
     override fun onTaskSaved(target: ReminderTarget.Item, dueAt: Long?, repeats: Boolean) {
         dropUnanswered()
         if (!supported) return
-        release()
         if (dueAt != null) {
+            // Held on: the permission is still to be asked for, see [confirm].
             remember(target, dueAt, repeats, ownTime = true)
             return
         }
+        release()
         raising = scope.launch { if (mayAsk()) raise(target) }
     }
 
     override suspend fun onTaskHeld(target: ReminderTarget.Item?) {
         if (!supported) return
         restoring?.join()
+        target?.let(::forget)
         holds = target != null
         count { hold(target) }
+    }
+
+    /** Onboarding, restored with the app, has taken the task back or settled it. */
+    private fun forget(task: ReminderTarget.Item) = _state.update {
+        it.copy(saved = it.saved?.takeUnless { saved -> saved.task.itemId == task.itemId })
     }
 
     /** The question of the held task is this process's business now. */
@@ -153,6 +160,7 @@ class CaptureQuestionHolder(
         dropUnanswered()
         if (!supported) return
         if (answer.refused) session.suppressForSession()
+        forget(answer.target)
         release()
         if (answer.timeDeclined) {
             quiet = true
@@ -177,20 +185,30 @@ class CaptureQuestionHolder(
         PREF_HELD, target?.run { listOf(checklistId, fillId, itemId).joinToString(HELD_SEPARATOR) }.orEmpty(),
     )
 
-    /** The app died while onboarding was asking: the task is stored, its question is still open. */
+    /**
+     * The app died while onboarding was asking: the task is stored, its question is still open. With a time by now only
+     * the permission is left to ask for, and the task is held until that is settled.
+     */
     private suspend fun askAboutHeld() = count {
         val held = datastore.observeString(PREF_HELD, "").first().takeIf { it.isNotEmpty() } ?: return@count
-        hold(null)
         val ids = held.split(HELD_SEPARATOR, limit = HELD_PARTS)
         val listId = ids.getOrNull(0)?.toLongOrNull()
         val fillId = ids.getOrNull(1)?.toLongOrNull()
         val itemId = ids.getOrNull(2)
         if (listId == null || fillId == null || itemId == null) {
+            hold(null)
             logger.warning(TAG, "the held task is unreadable, its question is dropped")
             return@count
         }
-        val item = repository.getFillById(fillId)?.items?.firstOrNull { it.id == itemId } ?: return@count
-        val open = !item.checked && item.reminderAt == null && item.repeatRule == null
+        val item = repository.getFillById(fillId)?.items?.firstOrNull { it.id == itemId }?.takeUnless { it.checked }
+        val dueAt = item?.run { if (repeatRule != null) repeatNextAt else reminderAt }?.takeIf { item.alarmEnabled }
+        if (dueAt != null && !_state.value.busy) {
+            holds = true
+            remember(ReminderTarget.Item(listId, fillId, itemId, item.text), dueAt, repeats = item.repeatRule != null, ownTime = true)
+            return@count
+        }
+        hold(null)
+        val open = item != null && item.reminderAt == null && item.repeatRule == null
         // Something newer may be on screen by now.
         if (open && mayAsk() && !_state.value.busy) raise(ReminderTarget.Item(listId, fillId, itemId, item.text))
     }
@@ -294,6 +312,7 @@ class CaptureQuestionHolder(
         // It waited for a page to come back to, and its time has passed: nothing is left to ask about or confirm.
         if (!saved.repeats && saved.at <= now().toEpochMilliseconds()) {
             _state.update { it.copy(saved = null) }
+            release()
             return false
         }
         if (action == NotificationPermissionAction.SystemDialog && !refusedBefore) {
@@ -492,20 +511,9 @@ class CaptureQuestionHolder(
         return false
     }
 
-    /**
-     * A failed write leaves the time the task had [before], with its alarm: that one was cancelled before the write.
-     * Without one the row must not show a time that no alarm stands behind.
-     */
     private suspend fun putBack(task: ReminderTarget.Item, before: ChecklistFillItem) {
         try {
-            val fill = repository.getFillById(task.fillId) ?: return
-            val stored = fill.items.firstOrNull { it.id == task.itemId } ?: return
-            if (stored.reminderAt != before.reminderAt) {
-                coordinator.moveItemDate(task.checklistId, fill, task.itemId, before.reminderAt)
-            } else {
-                val ahead = before.reminderAt?.takeIf { before.alarmEnabled && it > now().toEpochMilliseconds() }
-                coordinator.armItem(task.checklistId, task.fillId, task.itemId, reminderAt = ahead, repeatAt = null)
-            }
+            coordinator.restoreItemDate(repository, task, before, now().toEpochMilliseconds())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -520,6 +528,7 @@ class CaptureQuestionHolder(
 
     private fun confirm(saved: SavedReminder, notified: Boolean) {
         _state.update { it.copy(saved = null) }
+        release()
         if (!notified) {
             _messages.trySend(CaptureQuestionMessage.WithoutNotification(saved.at))
             clearWhenDone(saved.task)

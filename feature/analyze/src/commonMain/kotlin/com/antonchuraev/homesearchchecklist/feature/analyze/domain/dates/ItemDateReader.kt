@@ -41,11 +41,13 @@ class ItemDateReader(
         if (whole.isEmpty()) return null
         val at = now()
         val zone = timeZone()
+        if (listOf(DayOfMonth, DayAndMonth).any { date -> date.find(whole)?.let { whole.endsRange(it.range.first, at, zone) } == true }) return null
         dayOfMonth(whole, at, zone)?.let { return it }
         dayAndMonth(whole, at, zone)?.let { return it }
 
         val token = parser.parse(whole, at.toEpochMilliseconds(), zone) ?: return null
         val dueAt = token.reminderAt?.takeIf { it > at.toEpochMilliseconds() } ?: return null
+        if (whole.endsRange(token.startIndex, at, zone)) return null
         if (token.repeatRule != null || token.display is ChipDisplay.AbsoluteTime) return null
 
         val title = titleWithoutDate(whole, token, parser, at, zone)
@@ -80,7 +82,7 @@ class ItemDateReader(
     }
 
     private fun found(text: String, match: MatchResult, dueAt: Long): FoundItemDate? {
-        val title = text.take(match.range.first).trimEnd(' ', ',', ';', ':', '-', '–', '—')
+        val title = text.take(match.range.first).trimEnd(' ', ',', ';', ':', *Dashes)
         if (title.none(Char::isLetterOrDigit)) return null
         // "before the 15th" says more than the date does, so those words stay.
         return FoundItemDate(if (match.groupValues[1].lowercase() in DeadlineWords) text else title, dueAt)
@@ -114,6 +116,15 @@ class ItemDateReader(
         }
     }
 
+    /** "Vacation 5 – 10 January", "Mon – Fri": a dash right after a number or a date, and the text goes on at [start]. */
+    private fun String.endsRange(start: Int, at: Instant, zone: TimeZone): Boolean {
+        val before = take(start).trimEnd()
+        if (before.lastOrNull()?.let { it in Dashes } != true) return false
+        val head = before.trimEnd(' ', '.', *Dashes)
+        return NumberAtEnd.containsMatchIn(head) || monthOf(head.substringAfterLast(' ')) != null ||
+            parser.parse(head, at.toEpochMilliseconds(), zone)?.endIndex == head.length
+    }
+
     /** The day closes the text and the word before it says "not later than". */
     private fun String.isDeadline(start: Int, end: Int): Boolean =
         substring(end).none(Char::isLetterOrDigit) &&
@@ -125,6 +136,8 @@ class ItemDateReader(
         /** The same time the parser gives a day without one. */
         val DefaultTime = LocalTime(9, 0)
         val DeadlineWords = setOf("before", "до")
+        val Dashes = charArrayOf('-', '–', '—')
+        val NumberAtEnd = Regex("\\d(?:st|nd|rd|th|-?го)?$", RegexOption.IGNORE_CASE)
         val Joins = setOf("and", "и", "or", "или")
 
         /** Half a year: beyond it the same date behind us is the nearer one. */
