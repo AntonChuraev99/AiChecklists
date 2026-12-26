@@ -41,23 +41,20 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsUtm
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedBySharedText
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
-import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.deeplink.GalleryDeepLink
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.DeliveryClaimant
-import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationIntents
-import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.navigateToReadyDestination
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.ReadyDestination
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.telegram.PendingTelegramLink
 import com.antonchuraev.homesearchchecklist.telegram.TelegramConfig
+import com.antonchuraev.homesearchchecklist.launch.LaunchArrivals
 import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
-import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
@@ -99,98 +96,35 @@ class MainActivity : ComponentActivity() {
         null
     }
 
-    var pendingChecklistId: Long? = null
-        private set
-
-    fun consumePendingChecklistId(): Long? {
-        val id = pendingChecklistId
-        pendingChecklistId = null
-        return id
-    }
-
-    /**
-     * Pending ACTION_PROCESS_TEXT request captured on cold start (before the NavController is
-     * ready). Consumed in the setContent LaunchedEffect once navigation can run.
-     */
-    private var pendingProcessText: ProcessTextRequest? = null
-
-    private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
-
     /** A launcher widget tap that opens a screen or a list: cold and warm starts both go through it. */
     private val widgetTap = DeskWidgetTap()
 
-    /**
-     * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
-     * can run (same as [pendingChecklistId]).
-     */
-    private var pendingAnalysisJobId: String? = null
+    /** A notification or a text from another app: cold and warm starts both go through it. */
+    private val arrivals by lazy {
+        LaunchArrivals(
+            navigator = appNavigator,
+            analytics = analyticsTracker,
+            logger = logger,
+            completeOnboarding = { completeOnboarding() },
+            claimAnalysis = ::claimAnalysisResult,
+        )
+    }
 
-    /**
-     * Notification tap → claim the delivery, navigate only on a win. A null from `onOpen` means the
-     * outcome was already delivered in-app (row 26): the app simply opens where it was. Idempotent, so
-     * a config-change recreate re-delivering the launch intent cannot navigate twice.
-     */
-    private suspend fun openAnalysisResult(jobId: String) {
+    /** Null = the outcome was already delivered in-app (row 26), or it cannot be claimed (logged). */
+    private suspend fun claimAnalysisResult(jobId: String): ReadyDestination? {
         val signal: AnalysisReadySignal? = GlobalContext.getOrNull()?.getOrNull()
         if (signal == null) {
             logger.error(ANALYSIS_TAG, "no AnalysisReadySignal bound — notification tap for $jobId ignored", IllegalStateException("missing binding"))
-            return
+            return null
         }
         val destination = runCatching { signal.onOpen(jobId, DeliveryClaimant.NOTIFICATION) }
             .getOrElse { e ->
                 if (e is CancellationException) throw e
                 logger.error(ANALYSIS_TAG, "onOpen($jobId) from notification failed: ${e.message}", e)
-                return
+                return null
             }
-        if (destination == null) {
-            logger.info(ANALYSIS_TAG, "notification tap for $jobId: already delivered — no navigation")
-            return
-        }
-        appNavigator.navigateToReadyDestination(destination)
-    }
-
-    private fun extractProcessTextRequest(intent: Intent?): ProcessTextRequest? {
-        if (intent?.action != ProcessTextContract.ACTION_PROCESS_TEXT) return null
-        val text = intent.getStringExtra(ProcessTextContract.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
-            ?: return null
-        val mode = intent.getStringExtra(ProcessTextContract.EXTRA_MODE)
-            ?.let { name -> ProcessTextMode.entries.firstOrNull { it.name == name } }
-            ?: ProcessTextMode.CREATE_AI
-        return ProcessTextRequest(text, mode)
-    }
-
-    /**
-     * The splash and onboarding end by replacing the stack, so the screen for the text opens after them:
-     * the splash is waited for, and onboarding gives way to what the person came with.
-     */
-    private suspend fun openProcessText(request: ProcessTextRequest) {
-        appNavigator.awaitShellOrOnboarding()
-        appNavigator.leaveOnboarding(
-            report = analyticsTracker::onboardingCompletedBySharedText,
-            complete = { completeOnboarding() },
-            logger = logger,
-        )
-        routeProcessText(request)
-    }
-
-    private fun routeProcessText(request: ProcessTextRequest) {
-        analyticsTracker.event(
-            "process_text_entry",
-            mapOf("mode" to request.mode.name.lowercase())
-        )
-        when (request.mode) {
-            ProcessTextMode.CREATE_AI ->
-                appNavigator.navigateToAnalyzeScreen(initialText = request.text, fillDefault = false)
-            ProcessTextMode.FILL_AI ->
-                appNavigator.navigateToAddToChecklistPicker(
-                    text = request.text,
-                    purpose = AddToChecklistPurpose.FILL_AI,
-                )
-            ProcessTextMode.NEW_CHECKLIST ->
-                appNavigator.navigateToCreateChecklistScreen(initialText = request.text)
-            ProcessTextMode.ADD_TO_EXISTING ->
-                appNavigator.navigateToAddToChecklistPicker(request.text)
-        }
+        if (destination == null) logger.info(ANALYSIS_TAG, "notification tap for $jobId: already delivered — no navigation")
+        return destination
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -221,24 +155,14 @@ class MainActivity : ComponentActivity() {
             fillId = DeskWidgetIntents.fillIdOf(intent),
         )
 
-        // Check for deep link in launch intent (cold start from notification)
-        extractDeepLinkChecklistId(intent)?.let { id ->
-            pendingChecklistId = id
-        }
-        // Cold start from an analysis-ready notification. No savedInstanceState guard needed: onOpen
-        // claims the delivery once, a re-delivered intent gets null and does nothing.
-        pendingAnalysisJobId = AnalysisNotificationIntents.jobIdFrom(intent)
+        // Launch from a notification or from the selection toolbar of another app.
+        arrivals.onCreate(intent, savedInstanceState)
         // Cold-start push tap: emit push_opened once. Guarded on savedInstanceState == null so a
         // config-change recreate (which re-delivers the same launch intent) never double-counts.
         if (savedInstanceState == null) {
             noteLaunchSource(intent)
             emitPushOpenedIfPresent(intent)
         }
-
-        // Check for an ACTION_PROCESS_TEXT request (cold start from the selection toolbar).
-        // Navigation can't run until the NavController is ready, so stash and consume below.
-        // A recreated activity gets the same intent again, and that text already has its screen.
-        if (savedInstanceState == null) pendingProcessText = extractProcessTextRequest(intent)
 
         // Cold start from a gallery App Link (app.gisti-ai.com/?g=create&template={slug}). The slug
         // is stashed in the retained StateFlow; App.kt's LaunchedEffect consumes it once mounted.
@@ -354,30 +278,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar). On its own:
-            // it waits for the splash.
-            LaunchedEffect(Unit) {
-                pendingProcessText?.let { request ->
-                    pendingProcessText = null
-                    openProcessText(request)
-                }
-            }
-
-            // Consume pending deep link after NavController is ready (cold start from notification)
-            LaunchedEffect(Unit) {
-                consumePendingChecklistId()?.let { id ->
-                    appNavigator.navigateToChecklistDetail(id)
-                    analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
-                        "checklist_id" to id.toString()
-                    ))
-                }
-
-                // Consume a pending analysis-ready notification tap (cold start).
-                pendingAnalysisJobId?.let { jobId ->
-                    pendingAnalysisJobId = null
-                    openAnalysisResult(jobId)
-                }
-            }
+            // Each on its own: they wait for different screens, and none may hold another.
+            LaunchedEffect(Unit) { arrivals.openLists() }
+            LaunchedEffect(Unit) { arrivals.openAnalyses() }
+            LaunchedEffect(Unit) { arrivals.openSharedTexts() }
         }
     }
 
@@ -478,6 +382,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         widgetTap.toSave()?.let { outState.putString(STATE_WIDGET_TAP, it) }
+        arrivals.save(outState)
     }
 
     override fun onStop() {
@@ -553,29 +458,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         noteLaunchSource(intent)
-        // A push deep-link reuses ACTION_OPEN_CHECKLIST for navigation, so distinguish it from a
-        // LOCAL reminder tap — otherwise one push tap would inflate reminder_notification_tapped too.
-        val isPush = PushAnalytics.isPushIntent(intent)
-        // Warm start — NavController is already ready
-        extractDeepLinkChecklistId(intent)?.let { id ->
-            appNavigator.navigateToChecklistDetail(id)
-            if (!isPush) {
-                analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
-                    "checklist_id" to id.toString()
-                ))
-            }
-        }
-        // Warm start from an analysis-ready notification — its own action, never ACTION_OPEN_CHECKLIST,
-        // so it is not counted as reminder_notification_tapped above.
-        AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
-            lifecycleScope.launch { openAnalysisResult(jobId) }
-        }
+        // Warm start from a notification or from the selection toolbar of another app.
+        arrivals.onNewIntent(intent)
         // Warm start from a launcher widget: a screen or a list.
         widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent), DeskWidgetIntents.fillIdOf(intent))
-        // Warm start from the ACTION_PROCESS_TEXT selection toolbar.
-        extractProcessTextRequest(intent)?.let { request ->
-            lifecycleScope.launch { openProcessText(request) }
-        }
         // Warm start from a gallery App Link — submit the slug; App.kt's collector re-fires on the
         // distinct value and invokes the create-from-template UseCase.
         submitGalleryDeepLinkIfPresent(intent)
@@ -594,12 +480,6 @@ class MainActivity : ComponentActivity() {
     private fun emitPushOpenedIfPresent(intent: Intent?) {
         if (intent == null || !PushAnalytics.isPushIntent(intent)) return
         analyticsTracker.event(AnalyticsEvents.Push.OPENED, PushAnalytics.paramsFromIntent(intent))
-    }
-
-    private fun extractDeepLinkChecklistId(intent: Intent?): Long? {
-        if (intent?.action != ReminderReceiver.ACTION_OPEN_CHECKLIST) return null
-        val id = intent.getLongExtra(ReminderReceiver.EXTRA_NAVIGATE_CHECKLIST_ID, -1L)
-        return if (id != -1L) id else null
     }
 
     /**

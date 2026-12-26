@@ -1,17 +1,10 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
+import com.antonchuraev.homesearchchecklist.launch.LaunchTap
 
 /**
  * One tap on a launcher widget that opens a screen or a list: opened exactly once, and only when the app shell
- * is up. Main thread only.
- *
- * - The launch intent outlives its tap: a recreated activity (rotation) and a task brought back from Recents
- *   get the same intent again, so a restored activity trusts only what [toSave] put aside, and a launch from
- *   Recents opens nothing.
- * - Before the shell is up (splash, onboarding) the stack is about to be replaced, so the tap waits. It waits
- *   through a rotation too. A second tap meanwhile replaces the first.
+ * is up (see [LaunchTap]). Main thread only.
  */
 internal class DeskWidgetTap {
 
@@ -20,7 +13,7 @@ internal class DeskWidgetTap {
         data class Checklist(val id: Long, val fillId: Long?) : Tap
     }
 
-    private val pending = MutableStateFlow<Tap?>(null)
+    private val tap = LaunchTap(encode = ::encoded, decode = ::restore)
 
     /**
      * @param restored the activity has a saved state; [saved] is what [toSave] left in it.
@@ -29,26 +22,23 @@ internal class DeskWidgetTap {
      * @param fillId the named fill of it that the widget showed.
      */
     fun onCreate(tapped: DeskWidgetIntents.Destination?, restored: Boolean, saved: String?, fromHistory: Boolean, checklistId: Long? = null, fillId: Long? = null) {
-        pending.value = when {
-            restored -> restore(saved)
-            fromHistory -> null
-            else -> tapOf(tapped, checklistId, fillId)
-        }
+        tap.onCreate(tapOf(tapped, checklistId, fillId), restored, saved, fromHistory)
     }
 
     fun onNewIntent(tapped: DeskWidgetIntents.Destination?, checklistId: Long? = null, fillId: Long? = null) {
-        tapOf(tapped, checklistId, fillId)?.let { pending.value = it }
+        tap.onNewIntent(tapOf(tapped, checklistId, fillId))
     }
 
     /** The tap that still waits, for the saved instance state. */
-    fun toSave(): String? = when (val tap = pending.value) {
+    fun toSave(): String? = tap.toSave()
+
+    private fun encoded(tap: Tap): String = when (tap) {
         is Tap.Screen -> tap.destination.name
         is Tap.Checklist -> CHECKLIST_PREFIX + listOfNotNull(tap.id, tap.fillId).joinToString(":")
-        null -> null
     }
 
-    private fun restore(saved: String?): Tap? {
-        val ids = saved?.substringAfter(CHECKLIST_PREFIX, "").orEmpty().split(":").map { it.toLongOrNull() }
+    private fun restore(saved: String): Tap? {
+        val ids = saved.substringAfter(CHECKLIST_PREFIX, "").split(":").map { it.toLongOrNull() }
         return tapOf(DeskWidgetIntents.Destination.entries.firstOrNull { it.name == saved }, ids.first(), ids.getOrNull(1))
     }
 
@@ -73,15 +63,14 @@ internal class DeskWidgetTap {
         onChecklistGone: (Long) -> Unit,
         fillExists: suspend (Long, Long) -> Boolean = { _, _ -> true },
         openFill: (Long) -> Unit = { error("no way to open fill $it") },
-    ): Nothing {
-        while (true) {
-            pending.first { it != null }
-            awaitAppShell()
-            val tap = pending.value ?: continue
-            // While this is found out the tap still waits, so a rotation right now does not lose it.
+    ): Nothing = tap.openEach(
+        awaitReady = awaitAppShell,
+        prepare = { tap ->
             val exists = tap !is Tap.Checklist || checklistExists(tap.id)
             val fillId = if (tap is Tap.Checklist && exists) tap.fillId?.takeIf { fillExists(it, tap.id) } else null
-            if (!pending.compareAndSet(tap, null)) continue
+            exists to fillId
+        },
+        open = { tap, (exists, fillId) ->
             when (tap) {
                 is Tap.Screen -> open(tap.destination)
                 is Tap.Checklist -> when {
@@ -90,8 +79,8 @@ internal class DeskWidgetTap {
                     else -> openChecklist(tap.id)
                 }
             }
-        }
-    }
+        },
+    )
 
     private companion object {
         const val CHECKLIST_PREFIX = "checklist:"

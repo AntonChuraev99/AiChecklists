@@ -1612,6 +1612,23 @@ fun App() {
                 v2ChatDockOpen = true
             }
 
+            // A quick action asked for on a screen of the v2 shell, with the chat not open yet. [onQuickAction]
+            // only fills or sends the message: the chat itself opens here, over that screen.
+            // [topic] finishes the sentence of "Create with AI".
+            val openChatForAction: (GistiQuickAction, String, String?) -> Unit = { action, source, topic ->
+                onQuickAction(action)
+                if (action == GistiQuickAction.CREATE_WITH_AI && !topic.isNullOrBlank()) {
+                    chatViewModel.sendIntent(ChatScreenIntent.OnPrefillInput(quickCreateWithAiPrefill + topic))
+                }
+                analyticsTracker.event(
+                    AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
+                    mapOf(AnalyticsParams.SOURCE to source),
+                )
+                v2CreateDockOpen = false
+                v2ChatRaiseKeyboard = action.leavesSentenceOpen()
+                v2ChatDockOpen = true
+            }
+
             // The chat from a project's own screen: its "Ask Gisti about this list" row (or the top-bar
             // action of the weekly view) with the keyboard, its cloud without. Each entry has its own
             // `source`: without one, chat opens from a project would have no event at all.
@@ -2489,27 +2506,10 @@ fun App() {
                                 // ChatViewModel + inline dock. See onQuickAction above.
                                 onQuickAction = onQuickAction,
                                 // v2 only: the dock that used to host these six chips is gone, so the
-                                // chips move to their own row and the host must ALSO navigate — plain
-                                // onQuickAction just prefills the singleton chat ViewModel and relies
-                                // on a dock being on screen, so without the navigate every chip would
-                                // be a silent no-op. null in control leaves that arm's tree untouched.
+                                // chips move to their own row and the chat opens over this tab.
+                                // null in control leaves that arm's tree untouched.
                                 onInlineQuickAction = if (navVariant == NavVariant.V2) {
-                                    { action ->
-                                        onQuickAction(action)
-                                        analyticsTracker.event(
-                                            AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
-                                            mapOf(AnalyticsParams.SOURCE to "home_chip"),
-                                        )
-                                        // onQuickAction only prefills / sends into the singleton chat
-                                        // ViewModel — it needs a chat surface on screen or the tap is
-                                        // invisible. That surface is now the shell's dock, opened over
-                                        // this tab, instead of the pushed chat route it used to be.
-                                        // The keyboard only for the chips that leave a sentence to finish.
-                                        v2ChatRaiseKeyboard = action == GistiQuickAction.CREATE_WITH_AI ||
-                                            action == GistiQuickAction.LINK ||
-                                            action == GistiQuickAction.REMIND
-                                        v2ChatDockOpen = true
-                                    }
+                                    { action -> openChatForAction(action, "home_chip", null) }
                                 } else {
                                     null
                                 },
@@ -2565,6 +2565,10 @@ fun App() {
                             // the words they already chose — and still taps Send themselves, which
                             // is what protects the AI-credit budget.
                             onCreateWithAi = { query ->
+                                if (navVariant == NavVariant.V2) {
+                                    openChatForAction(GistiQuickAction.CREATE_WITH_AI, "templates", query)
+                                    return@TemplatesScreen
+                                }
                                 onQuickAction(GistiQuickAction.CREATE_WITH_AI)
                                 if (!query.isNullOrBlank()) {
                                     chatViewModel.sendIntent(
@@ -3015,13 +3019,16 @@ fun App() {
             val v2InboxRootedState = remember(navigator) {
                 derivedStateOf { navigator.backStack.any { it is AppNavRoute.Inbox } }
             }
+            // Derived: the call's own state changes every second.
+            val callOpen = remember(voiceCallState) { derivedStateOf { voiceCallState.value != VoiceCallUiState.Closed } }
             // ReadScope: showShell and currentTopRoute change on a tab switch (PERF note at
             // currentTopRoute). Snapshotted into vals, exactly like the former plain `val` keys.
             ReadScope {
             val launchShowShell = showShell
             val v2InboxRooted = v2InboxRootedState.value
             val launchTopRoute = currentTopRoute
-            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute) {
+            val launchCovered = v2ChatDockOpen || v2ChatDockClosing || callOpen.value
+            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute, launchCovered) {
                 val request = pendingShellLaunch ?: return@LaunchedEffect
                 // Shell not stable yet: wait for the next key change. In v2 that also means the one-shot
                 // Inbox re-root (above) has already happened — before it, the stack is still [Main]
@@ -3080,7 +3087,14 @@ fun App() {
                         request.signedInLists?.let(showSignedIn)
                     }
                     is ShellLaunch.OpenCapture -> {
-                        when (captureLaunchStep(request, showV2Shell, onInbox = launchTopRoute is AppNavRoute.Inbox)) {
+                        val step = captureLaunchStep(
+                            request = request,
+                            showV2Shell = showV2Shell,
+                            onInbox = launchTopRoute is AppNavRoute.Inbox,
+                            onClassicHome = launchTopRoute is AppNavRoute.Main,
+                            covered = launchCovered,
+                        )
+                        when (step) {
                             CaptureLaunchStep.Wait -> return@LaunchedEffect
                             CaptureLaunchStep.Drop -> logger.info("ShellLaunch", "the task field stays closed: another screen is open")
                             CaptureLaunchStep.ToChat -> {
@@ -3490,11 +3504,32 @@ internal fun isShellStableForLaunch(
     else -> showShell
 }
 
+/** The action leaves a sentence for the person to finish: the chat opens with the keyboard up. */
+internal fun GistiQuickAction.leavesSentenceOpen(): Boolean = when (this) {
+    GistiQuickAction.CREATE_WITH_AI, GistiQuickAction.LINK, GistiQuickAction.REMIND -> true
+    GistiQuickAction.PHOTO, GistiQuickAction.PDF, GistiQuickAction.PLAN_DAY, GistiQuickAction.TRIAGE_INBOX -> false
+}
+
 internal enum class CaptureLaunchStep { Open, Wait, Drop, ToChat }
 
-/** What to do with a request for the task field: a text is never dropped, a field that opens by itself never waits. */
-internal fun captureLaunchStep(request: ShellLaunch.OpenCapture, showV2Shell: Boolean, onInbox: Boolean): CaptureLaunchStep = when {
-    !showV2Shell -> if (request.text.isEmpty()) CaptureLaunchStep.Drop else CaptureLaunchStep.ToChat
+/**
+ * What to do with a request for the task field: a text is never dropped, a field that opens by itself never waits.
+ * A text never takes the person out of where they are: not from another screen, and not from the chat or the
+ * call over this one ([covered]).
+ */
+internal fun captureLaunchStep(
+    request: ShellLaunch.OpenCapture,
+    showV2Shell: Boolean,
+    onInbox: Boolean,
+    onClassicHome: Boolean = true,
+    covered: Boolean = false,
+): CaptureLaunchStep = when {
+    covered && request.text.isNotEmpty() -> CaptureLaunchStep.Wait
+    !showV2Shell -> when {
+        request.text.isEmpty() -> CaptureLaunchStep.Drop
+        onClassicHome -> CaptureLaunchStep.ToChat
+        else -> CaptureLaunchStep.Wait
+    }
     onInbox -> CaptureLaunchStep.Open
     request.text.isEmpty() -> CaptureLaunchStep.Drop
     else -> CaptureLaunchStep.Wait
@@ -3552,10 +3587,13 @@ internal suspend fun AppNavigator.awaitShellOrOnboarding() {
 /**
  * Ends onboarding, if it is on screen, for what the person came with from outside. A failed [complete] is
  * logged and does not hold them: the worst of it is the first screen once more on the next launch.
+ *
+ * A text typed there is not lost: the onboarding itself hands it to the Inbox field once it is gone from the stack.
+ *
+ * [report] comes after [complete]: a caller cancelled in between (rotation) runs all of this again.
  */
 internal suspend fun AppNavigator.leaveOnboarding(report: () -> Unit, complete: suspend () -> Unit, logger: AppLogger) {
     if (backStack.none { it is AppNavRoute.WelcomeOnboarding }) return
-    report()
     try {
         complete()
     } catch (e: CancellationException) {
@@ -3563,6 +3601,7 @@ internal suspend fun AppNavigator.leaveOnboarding(report: () -> Unit, complete: 
     } catch (e: Exception) {
         logger.error("Onboarding", "completing it for an arrival from outside failed: ${e.message}", e)
     }
+    report()
     navigateToMainScreen(clearBackStack = true)
 }
 

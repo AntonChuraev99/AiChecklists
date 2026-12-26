@@ -12,6 +12,7 @@ import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_n
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_default_checklist_name
 import aichecklists.core.designsystem.generated.resources.sign_in_no_account
 import aichecklists.core.designsystem.generated.resources.sign_in_unavailable
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
@@ -193,6 +194,7 @@ class WelcomeOnboardingViewModel(
             now = { now().toEpochMilliseconds() },
             timeZone = timeZone,
         )
+        viewModelScope.launch { keepTextWhenEndedElsewhere() }
         val restored = savedStateHandle.get<Boolean>(KEY_STARTED_TRACKED) == true
         if (!restored) {
             track(AnalyticsEvents.Onboarding.STARTED)
@@ -512,8 +514,7 @@ class WelcomeOnboardingViewModel(
             logger.info(TAG, "signed in with $lists lists after onboarding was finished another way")
             return
         }
-        leaveToMain(OnboardingSeed.SignIn) {
-            val kept = keepText()
+        leaveToMain(OnboardingSeed.SignIn) { kept ->
             if (kept == null) {
                 ShellLaunch.OpenInbox(signedInLists = lists)
             } else {
@@ -665,8 +666,7 @@ class WelcomeOnboardingViewModel(
         viewModelScope.launch {
             // What was typed is not part of the example: it waits for the task field of the Inbox.
             val kept = keepText()
-            finish(OnboardingSeed.Sample, checklistCreated = true, inputSettled = kept != null) {
-                kept?.let { shellLaunchRequests.request(ShellLaunch.OpenCapture(it.text, it.due)) }
+            finish(OnboardingSeed.Sample, checklistCreated = true, kept = kept) {
                 navigator.navigateToChecklistDetail(id, clearBackStack = true)
             }
         }
@@ -699,7 +699,7 @@ class WelcomeOnboardingViewModel(
         )
         _screenState.update { it.copy(phase = OnboardingPhase.Leaving(seed)) }
         viewModelScope.launch {
-            finish(seed, checklistCreated = false) {
+            finish(seed, checklistCreated = false, kept = keepText()) {
                 // navigateToAnalyzeWithInput only PUSHES: from here it would leave [Onboarding, Analyze]
                 // and back from Analyze would land on this screen, frozen in Leaving. Collapse onto the
                 // shell's home first, so back from Analyze → Inbox (same shape as the detail exits).
@@ -811,6 +811,7 @@ class WelcomeOnboardingViewModel(
             source = ChecklistSource.ONBOARDING_CHIP,
             name = { stringResolver.resolve(template.checklistNameRes) },
             items = { template.itemRes.map { stringResolver.resolve(it) } },
+            keepsText = true,
         )
     }
 
@@ -832,13 +833,18 @@ class WelcomeOnboardingViewModel(
         )
     }
 
-    /** Local, AI-free create → detail. Failure: back to Idle with a snackbar; the error box (if any) stays. */
+    /**
+     * Local, AI-free create → detail. Failure: back to Idle with a snackbar; the error box (if any) stays.
+     *
+     * @param keepsText the list is not made of the typed text, which then waits for the Inbox field.
+     */
     private fun createLocalAndOpen(
         seed: OnboardingSeed,
         createdKey: String,
         source: ChecklistSource,
         name: suspend () -> String,
         items: suspend () -> List<String>,
+        keepsText: Boolean = false,
     ) {
         val errorBefore = _screenState.value.aiError
         _screenState.update { it.copy(phase = OnboardingPhase.Creating(seed), aiError = null, showEmptyInputHint = false) }
@@ -856,7 +862,9 @@ class WelcomeOnboardingViewModel(
                 failToIdle("onboarding ${seed.wire} create failed: ${e.message}", e, restoreAiError = errorBefore)
                 return@launch
             }
-            finish(seed, checklistCreated = true) { navigator.navigateToChecklistDetail(id, clearBackStack = true) }
+            finish(seed, checklistCreated = true, kept = if (keepsText) keepText() else null) {
+                navigator.navigateToChecklistDetail(id, clearBackStack = true)
+            }
         }
     }
 
@@ -869,7 +877,7 @@ class WelcomeOnboardingViewModel(
     private fun handleChat() {
         val prefill = _screenState.value.inputText.trim().ifBlank { null }
         track(AnalyticsEvents.Onboarding.CHAT_TAPPED, mapOf(AnalyticsParams.PREFILLED to (prefill != null).toString()))
-        leaveToMain(OnboardingSeed.Chat) { ShellLaunch.OpenChat(prefill, autoSend = prefill != null) }
+        leaveToMain(OnboardingSeed.Chat, keepsText = false) { ShellLaunch.OpenChat(prefill, autoSend = prefill != null) }
     }
 
     /** A Talk starter: its text, resolved in the UI language, is sent in the chat at once. */
@@ -930,8 +938,7 @@ class WelcomeOnboardingViewModel(
                 AnalyticsParams.HAS_TEXT to hasText.toString(),
             ),
         )
-        leaveToMain(OnboardingSeed.Skip) {
-            val kept = keepText()
+        leaveToMain(OnboardingSeed.Skip) { kept ->
             when {
                 kept != null -> ShellLaunch.OpenCapture(kept.text, kept.due)
                 step == OnboardingStep.FirstTask -> {
@@ -973,12 +980,48 @@ class WelcomeOnboardingViewModel(
         }
     }
 
-    /** Skip / Chat / Call / sign-in: the shell hand-off resolved by [shellLaunch], then main with a cleared stack. */
-    private fun leaveToMain(seed: OnboardingSeed, shellLaunch: suspend () -> ShellLaunch) {
+    /**
+     * Opens the Inbox field with [kept] once the shell has done what it was asked for before: a chat or a call
+     * goes first. Skip and sign-in have asked for this very text already.
+     */
+    private suspend fun handToInbox(kept: KeptDraft) {
+        fun ShellLaunch.carriesIt() = this is ShellLaunch.OpenCapture && text == kept.text
+        val asked = shellLaunchRequests.pending.first { it == null || it.carriesIt() }
+        if (asked == null) shellLaunchRequests.request(ShellLaunch.OpenCapture(kept.text, kept.due))
+    }
+
+    /**
+     * A link or a text from another app has ended onboarding: this ViewModel outlives the screen, and what is
+     * typed here goes to the Inbox field. An exit of its own takes care of the text by itself.
+     */
+    private suspend fun keepTextWhenEndedElsewhere() {
+        snapshotFlow { isEndedElsewhere }.first { it }
+        // A list or a task being made may be made of the text: how it ends decides. A recording has no end
+        // without its screen.
+        val phase = _screenState.first { !it.isBusy || it.isRecording || it.phase is OnboardingPhase.Leaving }.phase
+        if (phase is OnboardingPhase.Leaving) return
+        val kept = keepText() ?: return
+        // Handed over: a sign-in that ends later must not bring it once more.
+        setText("")
+        handToInbox(kept)
+    }
+
+    /**
+     * Skip / Chat / Call / sign-in: the shell hand-off resolved by [shellLaunch], then main with a cleared stack.
+     *
+     * @param keepsText false = the hand-off itself takes the typed text away.
+     * @param shellLaunch gets the text kept for the Inbox field, null = there is none.
+     */
+    private fun leaveToMain(
+        seed: OnboardingSeed,
+        keepsText: Boolean = true,
+        shellLaunch: suspend (kept: KeptDraft?) -> ShellLaunch,
+    ) {
         _screenState.update { it.copy(phase = OnboardingPhase.Leaving(seed), isSkipPending = false) }
         viewModelScope.launch {
-            val launch = shellLaunch()
-            finish(seed, checklistCreated = false) {
+            val kept = if (keepsText) keepText() else null
+            val launch = shellLaunch(kept)
+            finish(seed, checklistCreated = false, kept = kept) {
                 shellLaunchRequests.request(launch)
                 navigator.navigateToMainScreen(clearBackStack = true)
             }
@@ -994,21 +1037,25 @@ class WelcomeOnboardingViewModel(
      *
      * Nothing happens when a link has ended onboarding meanwhile ([isEndedElsewhere]): this ViewModel
      * outlives its screen, and its list would open over the one the person came for.
+     *
+     * @param kept the typed text this exit did not use: it waits for the Inbox field, after [navigate] and whatever
+     *   the screen opened by it asks the shell for.
      */
     private suspend fun finish(
         seed: OnboardingSeed,
         checklistCreated: Boolean,
         hasTime: Boolean? = null,
-        inputSettled: Boolean = seed in SEEDS_THAT_SETTLE_THE_INPUT,
+        kept: KeptDraft? = null,
         navigate: () -> Unit,
     ) {
         slowGenerationJob?.cancel()
         _screenState.update { it.copy(phase = OnboardingPhase.Leaving(seed)) }
         // Some have settled it themselves. After the rest the Inbox may well be empty: the splash
         // of the next launch looks, and opens the task field over it once.
-        if (!inputSettled) setInputPrompt(FirstInputPrompt.Armed)
+        if (kept == null && seed !in SEEDS_THAT_SETTLE_THE_INPUT) setInputPrompt(FirstInputPrompt.Armed)
         if (isEndedElsewhere) {
             logger.info(TAG, "${seed.wire} is ready, but the app was opened by a link: staying there")
+            kept?.let { handToInbox(it) }
             return
         }
         val exitStep = _screenState.value.step
@@ -1033,6 +1080,7 @@ class WelcomeOnboardingViewModel(
             logger.error(TAG, "completing onboarding failed, going on: ${e.message}", e)
         }
         navigate()
+        kept?.let { handToInbox(it) }
     }
 
     private suspend fun failToIdle(context: String, e: Throwable, restoreAiError: OnboardingAiError? = null) {
