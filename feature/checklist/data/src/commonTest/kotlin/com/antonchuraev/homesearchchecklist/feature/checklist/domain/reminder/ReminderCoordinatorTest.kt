@@ -46,18 +46,110 @@ class ReminderCoordinatorTest {
 
     @Test
     fun firstRepeatTrigger_timeStillAhead_isToday() {
-        assertEquals(today0900, firstRepeatTriggerAt(9 * 60, now, TimeZone.UTC))
+        assertEquals(today0900, firstRepeatTriggerAt(daily, 9 * 60, now, TimeZone.UTC))
     }
 
     @Test
     fun firstRepeatTrigger_timeAlreadyPast_isTomorrow() {
-        assertEquals(tomorrow0700, firstRepeatTriggerAt(7 * 60, now, TimeZone.UTC))
+        assertEquals(tomorrow0700, firstRepeatTriggerAt(daily, 7 * 60, now, TimeZone.UTC))
     }
 
     @Test
     fun firstRepeatTrigger_exactlyNow_isTomorrow_neverAPastAlarm() {
         val tomorrow0800 = Instant.parse("2026-12-12T08:00:00Z").toEpochMilliseconds()
-        assertEquals(tomorrow0800, firstRepeatTriggerAt(8 * 60, now, TimeZone.UTC))
+        assertEquals(tomorrow0800, firstRepeatTriggerAt(daily, 8 * 60, now, TimeZone.UTC))
+    }
+
+    // ── First occurrence of a rule with week days (2026-12-11 is a Friday) ──
+
+    private val weekdays = ReminderRepeatRule(type = RepeatType.WEEKLY, weekDays = setOf(1, 2, 3, 4, 5))
+    private val monThu = ReminderRepeatRule(type = RepeatType.WEEKLY, weekDays = setOf(1, 4))
+
+    private fun millis(iso: String): Long = Instant.parse(iso).toEpochMilliseconds()
+
+    private suspend fun firstOccurrence(
+        rule: ReminderRepeatRule,
+        nowIso: String,
+        minutes: Int = 9 * 60,
+        zone: TimeZone = TimeZone.UTC,
+    ): Long = ReminderCoordinator(repository, scheduler, now = { Instant.parse(nowIso) }, timeZone = { zone })
+        .setChecklistRepeat(7L, rule, minutes)
+
+    @Test
+    fun firstOccurrence_weekdays_fridayEvening_isMonday() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(weekdays, "2026-12-11T20:00:00Z"))
+        assertEquals("alarm.scheduleRepeat(7,${millis("2026-12-14T09:00:00Z")})", log.last())
+    }
+
+    @Test
+    fun firstOccurrence_monThu_onFriday_isMonday() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(monThu, "2026-12-11T20:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_weekdays_saturdayMorning_isMonday_thoughTheTimeIsStillAhead() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(weekdays, "2026-12-12T07:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_matchingDayWithTimeAhead_isToday() = runTest {
+        assertEquals(today0900, firstOccurrence(weekdays, "2026-12-11T08:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_exactlyNowOnAMatchingDay_isTheNextMatchingDay() = runTest {
+        // Monday 09:00 sharp: Monday's slot is not "ahead", the next one is Thursday.
+        assertEquals(millis("2026-12-17T09:00:00Z"), firstOccurrence(monThu, "2026-12-14T09:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_theDayIsTheUsersDay_notTheUtcOne() = runTest {
+        // Friday 20:00 UTC is already Saturday 05:00 in Tokyo: the next weekday there is Monday.
+        assertEquals(
+            millis("2026-12-14T00:00:00Z"),
+            firstOccurrence(weekdays, "2026-12-11T20:00:00Z", zone = TimeZone.of("Asia/Tokyo")),
+        )
+        // Saturday 02:00 UTC is still Friday 18:00 in Los Angeles: 20:00 today is a weekday slot.
+        assertEquals(
+            millis("2026-12-12T04:00:00Z"),
+            firstOccurrence(
+                weekdays,
+                "2026-12-12T02:00:00Z",
+                minutes = 20 * 60,
+                zone = TimeZone.of("America/Los_Angeles"),
+            ),
+        )
+    }
+
+    @Test
+    fun firstOccurrence_everyOtherWeek_startsOnTheNearestChosenDay() = runTest {
+        // The interval counts from the first occurrence, as it does for "every 3 days".
+        assertEquals(
+            millis("2026-12-14T09:00:00Z"),
+            firstOccurrence(monThu.copy(interval = 2), "2026-12-11T20:00:00Z"),
+        )
+    }
+
+    @Test
+    fun firstOccurrence_weeklyWithoutDays_staysTodayOrTomorrow() = runTest {
+        val weekly = ReminderRepeatRule(type = RepeatType.WEEKLY)
+        assertEquals(millis("2026-12-12T09:00:00Z"), firstOccurrence(weekly, "2026-12-11T20:00:00Z"))
+    }
+
+    @Test
+    fun itemRepeat_weekdays_fridayEvening_isWrittenAndArmedForMonday() = runTest {
+        val task = ChecklistFillItem(text = "Stand-up", checked = false)
+        val monday = millis("2026-12-14T09:00:00Z")
+
+        val written = ReminderCoordinator(
+            repository, scheduler, now = { Instant.parse("2026-12-11T20:00:00Z") }, timeZone = { TimeZone.UTC },
+        ).setItemReminder(
+            7L, fillOf(task), task,
+            reminderAt = null, repeatRule = weekdays, repeatTimeOfDayMinutes = 9 * 60, fullScreen = false,
+        )
+
+        assertEquals(monday, written.repeatNextAt)
+        assertEquals("alarm.scheduleItemRepeat(7,70,${task.id},$monday)", log.last())
     }
 
     // ── Checklist level ────────────────────────────────────────────────────
