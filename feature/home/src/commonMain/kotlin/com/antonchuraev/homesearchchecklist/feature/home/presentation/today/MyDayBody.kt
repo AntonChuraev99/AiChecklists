@@ -79,6 +79,7 @@ import org.jetbrains.compose.resources.stringResource
  *
  * @param onAddTask opens the capture dock from the empty day's first row; null where the shell's own
  *   "+" is the door or the dock is already up.
+ * @param onAddTomorrow opens the dock with tomorrow set, from the finished day; null like [onAddTask].
  */
 @Composable
 internal fun MyDayBody(
@@ -89,6 +90,8 @@ internal fun MyDayBody(
     dockReservePx: () -> Int,
     modifier: Modifier = Modifier,
     evening: EveningState = EveningState(),
+    tomorrow: TomorrowRow? = null,
+    onAddTomorrow: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     // The same clock rule as the Inbox: the card never swaps under a finger that is scrolling.
@@ -145,10 +148,13 @@ internal fun MyDayBody(
                 }
             }
             content.allDone -> {
-                item(key = "all_done") { AllDoneCard(
+                item(key = "all_done") {
+                    AllDoneCard(
                         caption = pluralStringResource(Res.plurals.my_day_done_today, content.doneToday, content.doneToday),
                         modifier = RowInset.testTag("my_day_all_done"),
-                    ) }
+                        footer = { TomorrowRowPlace(tomorrow, onShown = { onIntent(TodayIntent.OnTomorrowShown) }, onAdd = onAddTomorrow) },
+                    )
+                }
                 dayGroup("tomorrow", content.tomorrow, now, onIntent, isToday = false) {
                     MyDayHeading(stringResource(Res.string.due_preset_tomorrow))
                 }

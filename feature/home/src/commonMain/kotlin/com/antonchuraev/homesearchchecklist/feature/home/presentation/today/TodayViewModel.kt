@@ -352,6 +352,13 @@ class TodayViewModel(
     /** The end of the day: the card on "My day", "Move what's left" and "Good night". */
     val evening: StateFlow<EveningState> = eveningController.state
 
+    private val tomorrowQuestion = TomorrowQuestion(viewModelScope, datastore, analytics, logger)
+
+    /** The row on the card of a finished day. */
+    val tomorrow: StateFlow<TomorrowRow?> =
+        tomorrowQuestion.row(myDay, evening, busy = captureQuestion?.state?.map { it.busy } ?: flowOf(false))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), null)
+
     // ─── Capture target and day ──────────────────────────────────────────────
 
     /** Lists a capture can go to, the Inbox first. Empty until the Inbox exists: the chip then names it anyway. */
@@ -438,6 +445,7 @@ class TodayViewModel(
 
     init {
         observePremium()
+        captureQuestion?.let { holder -> viewModelScope.launch { holder.tabChanges.collect { tomorrowQuestion.onLeft() } } }
         // Declared after [_draft] and read by nothing above it — see the property's own note on
         // initialisation order. Both capture hosts call the SAME helper; see its KDoc.
         viewModelScope.observeDraftTextForSmartAdd(_draft, smartDateParser)
@@ -516,6 +524,12 @@ class TodayViewModel(
                 sheet.close()
                 if (target == null) logger.warning(TAG, "open list: no sheet is open")
                 else appNavigator.navigateToChecklistDetail(target.checklistId, focusItemId = target.itemId)
+            }
+            TodayIntent.OnTomorrowShown -> (myDay.value as? MyDayState.Content)?.let { tomorrowQuestion.onShown(it.nowMillis) }
+            // The host raises the dock; the page has named the day. "Add more" answers no question.
+            TodayIntent.OnTomorrowTap -> if (tomorrow.value == TomorrowRow.Ask) {
+                onIntent(TodayIntent.OnTomorrowShown)
+                tomorrowQuestion.onAnswered()
             }
             is TodayIntent.OnEvening -> eveningController.onIntent(intent.evening)
             is TodayIntent.OnCaptureDayChanged -> changeCaptureDay(intent.epochDay?.let(LocalDate::fromEpochDays))
@@ -1164,6 +1178,12 @@ sealed interface TodayIntent : Intent {
 
     /** The project row of that sheet. */
     data object OnItemSheetOpenList : TodayIntent
+
+    /** "What about tomorrow?" has been seen. */
+    data object OnTomorrowShown : TodayIntent
+
+    /** The row on the card of a finished day was tapped. */
+    data object OnTomorrowTap : TodayIntent
 
     /** Anything done at the end of the day. */
     data class OnEvening(val evening: EveningIntent) : TodayIntent

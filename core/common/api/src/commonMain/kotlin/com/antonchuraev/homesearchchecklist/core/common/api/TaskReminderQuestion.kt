@@ -13,4 +13,7 @@ interface TaskReminderQuestion {
      * @param repeats [dueAt] is the first occurrence of a repeat.
      */
     fun onTaskSaved(target: ReminderTarget.Item, dueAt: Long?, repeats: Boolean)
+
+    /** "Send your plan at 8:00?" has been asked elsewhere (onboarding): Home never asks it. [declined] = "No need". */
+    fun onPlanAsked(declined: Boolean) = Unit
 }

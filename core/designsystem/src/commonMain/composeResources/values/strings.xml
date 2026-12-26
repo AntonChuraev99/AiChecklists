@@ -3052,4 +3052,15 @@
         <item quantity="one">Ends after %1$d time</item>
         <item quantity="other">Ends after %1$d times</item>
     </plurals>
+    <!-- Onboarding 2026-12-26, part 4: "What about tomorrow?", the "Send your plan" card, "Good night". Times are "08:00". -->
+    <string name="tomorrow_question">What about tomorrow?</string>
+    <plurals name="tomorrow_count">
+        <item quantity="one">Tomorrow: %1$d task</item>
+        <item quantity="other">Tomorrow: %1$d tasks</item>
+    </plurals>
+    <string name="tomorrow_add_more">Add more</string>
+    <string name="plan_question_title">Send your plan at %1$s?</string>
+    <string name="plan_question_line">One notification in the morning. No tasks, no message.</string>
+    <string name="plan_question_yes">Yes, at %1$s</string>
+    <string name="plan_question_on">I'll send your plan at %1$s</string>
 </resources>

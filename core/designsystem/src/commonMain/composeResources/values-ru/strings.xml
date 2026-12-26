@@ -3014,4 +3014,17 @@
         <item quantity="many">Закончится после %1$d раз</item>
         <item quantity="other">Закончится после %1$d раз</item>
     </plurals>
+    <!-- Onboarding 2026-12-26, part 4: "What about tomorrow?", the "Send your plan" card, "Good night". Times are "08:00". -->
+    <string name="tomorrow_question">Что на завтра?</string>
+    <plurals name="tomorrow_count">
+        <item quantity="one">Завтра: %1$d задача</item>
+        <item quantity="few">Завтра: %1$d задачи</item>
+        <item quantity="many">Завтра: %1$d задач</item>
+        <item quantity="other">Завтра: %1$d задачи</item>
+    </plurals>
+    <string name="tomorrow_add_more">Добавить ещё</string>
+    <string name="plan_question_title">Присылать план в %1$s?</string>
+    <string name="plan_question_line">Одно уведомление утром. Задач нет, не пишу.</string>
+    <string name="plan_question_yes">Да, в %1$s</string>
+    <string name="plan_question_on">Пришлю план в %1$s</string>
 </resources>

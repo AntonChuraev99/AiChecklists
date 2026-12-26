@@ -2898,4 +2898,15 @@
         <item quantity="one">%1$d बार के बाद खत्म होगा</item>
         <item quantity="other">%1$d बार के बाद खत्म होगा</item>
     </plurals>
+    <!-- Onboarding 2026-12-26, part 4: "What about tomorrow?", the "Send your plan" card, "Good night". Times are "08:00". -->
+    <string name="tomorrow_question">कल क्या करना है?</string>
+    <plurals name="tomorrow_count">
+        <item quantity="one">कल: %1$d टास्क</item>
+        <item quantity="other">कल: %1$d टास्क</item>
+    </plurals>
+    <string name="tomorrow_add_more">और जोड़ें</string>
+    <string name="plan_question_title">%1$s बजे दिन का प्लान भेजूँ?</string>
+    <string name="plan_question_line">सुबह एक सूचना। टास्क न हों तो कुछ नहीं आएगा।</string>
+    <string name="plan_question_yes">हाँ, %1$s बजे</string>
+    <string name="plan_question_on">%1$s बजे दिन का प्लान भेजूँगा</string>
 </resources>

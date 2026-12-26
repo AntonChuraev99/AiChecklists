@@ -46,6 +46,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import org.koin.dsl.bind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.MorningPlanOffer
 import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeHintGroup
@@ -116,6 +117,15 @@ val homeFeatureModule = module {
                 .filterNotNull().distinctUntilChanged().drop(1).map { true },
             firstDay = get<HintsRepository>().homeHints.map { it.isFirstDay() },
             exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
+            plan = MorningPlanOffer(
+                summary = get(),
+                repository = get(),
+                datastore = get(),
+                allowed = {
+                    get<ChecklistReminderScheduler>().areNotificationsEnabled() &&
+                        get<ExactAlarmAsk>().phase.value == ExactAlarmAsk.Phase.Idle
+                },
+            ),
         )
     } bind TaskReminderQuestion::class
     // One per process: a time is set on many screens, the person is asked once. App.kt creates it at start, while

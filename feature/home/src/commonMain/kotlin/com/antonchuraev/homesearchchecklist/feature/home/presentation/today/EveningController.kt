@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.MorningPlanOffer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +102,7 @@ internal class EveningController(
     ) { stored, here -> maxOf(stored, here) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val left: StateFlow<List<EveningTask>> = combine(minutes, closedDay) { at, closed ->
+    private val left: StateFlow<List<EveningTask>?> = combine(minutes, closedDay) { at, closed ->
         if (eveningOpen(at, closed, zone())) epochDayAt(at, zone()) else null
     }.distinctUntilChanged().flatMapLatest { day ->
         val carryOver = deps.carryOver
@@ -116,7 +117,7 @@ internal class EveningController(
     }.catch { e ->
         logger.error(TAG, "what is left today failed to load: ${e.message}", e)
         emit(emptyList())
-    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_MILLIS), emptyList())
+    }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_MILLIS), null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val nightUi: Flow<NightState?> = night.map { it?.day }.distinctUntilChanged().flatMapLatest { day ->
@@ -133,15 +134,16 @@ internal class EveningController(
     }
 
     val state: StateFlow<EveningState> = combine(left, open, nightUi) { tasks, wrapUp, night ->
-        EveningState(leftCount = tasks.size, wrapUp = wrapUp?.ui, night = night)
+        EveningState(leftCount = tasks.orEmpty().size, wrapUp = wrapUp?.ui, night = night, loaded = tasks != null)
     }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_MILLIS), EveningState())
 
     fun onIntent(intent: EveningIntent) {
         when (intent) {
             // A snapshot: rows must not move under the finger. A task changed meanwhile is skipped on save.
             EveningIntent.OpenWrapUp -> {
-                if (left.value.isEmpty()) logger.warning(TAG, "nothing left to move")
-                open.value = Open(epochDayAt(now(), zone()), WrapUpState(left.value))
+                val tasks = left.value.orEmpty()
+                if (tasks.isEmpty()) logger.warning(TAG, "nothing left to move")
+                open.value = Open(epochDayAt(now(), zone()), WrapUpState(tasks))
             }
             EveningIntent.CloseWrapUp -> if (open.value?.ui?.saving != true) open.value = null
             is EveningIntent.Choose -> updateOpen { ui ->
@@ -259,12 +261,19 @@ internal class EveningController(
             deps.completedItems?.observeItemsCompletedSince(start(date))?.map { it.size } ?: flowOf(0),
             repository.observeRemindersInRange(start(tomorrow), start(tomorrow.plus(1, DateTimeUnit.DAY)) - 1),
             summary,
-        ) { done, next, morning -> NightState(doneToday = done, tomorrow = firstTaskOf(next), summary = morning) }
+            asksSummary(day),
+        ) { done, next, morning, asks ->
+            NightState(doneToday = done, tomorrow = firstTaskOf(next), summary = morning, asksSummary = asks)
+        }
             .catch { e ->
                 logger.error(TAG, "the day's result failed to load: ${e.message}", e)
                 emit(NightState())
             }
     }
+
+    private fun asksSummary(day: Long): Flow<Boolean> = deps.datastore?.let { store ->
+        combine(TomorrowQuestion.askedDay(store), MorningPlanOffer.declined(store)) { asked, declined -> asked != day && !declined }
+    } ?: flowOf(true)
 
     private fun updateOpen(change: (WrapUpState) -> WrapUpState) = open.update { it?.copy(ui = change(it.ui)) }
 

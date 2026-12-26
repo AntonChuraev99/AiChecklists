@@ -23,6 +23,8 @@ import aichecklists.core.designsystem.generated.resources.night_tomorrow
 import aichecklists.core.designsystem.generated.resources.night_tomorrow_empty
 import aichecklists.core.designsystem.generated.resources.night_undo_failed
 import aichecklists.core.designsystem.generated.resources.night_undone
+import aichecklists.core.designsystem.generated.resources.plan_question_line
+import aichecklists.core.designsystem.generated.resources.plan_question_on
 import aichecklists.core.designsystem.generated.resources.undo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,6 +98,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.clockOf
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -345,16 +348,20 @@ internal fun NightContent(
                 style = MaterialTheme.typography.displaySmall,
                 modifier = Modifier.padding(top = AppDimens.SpacingXl).semantics { heading() },
             )
-            Text(
-                text = nightSummaryText(state),
-                style = MaterialTheme.typography.titleMedium,
-                color = GistiColors.onSolid.copy(alpha = SOFT_ALPHA),
-                modifier = Modifier.padding(top = AppDimens.SpacingSm),
-            )
+            nightSummaryText(state)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = GistiColors.onSolid.copy(alpha = SOFT_ALPHA),
+                    modifier = Modifier.padding(top = AppDimens.SpacingSm),
+                )
+            }
             AppliedRow(state) { onIntent(EveningIntent.Undo) }
             Spacer(Modifier.size(AppDimens.SpacingLg))
         }
-        state.summary?.let { SummaryCard(it, onSummaryToggle) }
+        state.summary?.let {
+            if (it.enabled) TomorrowCard(state.tomorrow, it.timeMinutes) else if (state.asksSummary) SummaryCard(it, onSummaryToggle)
+        }
         PillButton(
             text = stringResource(Res.string.evening_close),
             container = GistiColors.onSolid,
@@ -365,13 +372,48 @@ internal fun NightContent(
     }
 }
 
+/** With the plan on, how tomorrow starts stands on its own card below. */
 @Composable
-private fun nightSummaryText(state: NightState): String {
+private fun nightSummaryText(state: NightState): String? {
     val done = if (state.doneToday > 0) pluralStringResource(Res.plurals.night_done_today, state.doneToday, state.doneToday) else null
-    val next = state.tomorrow
-        ?.let { stringResource(Res.string.night_tomorrow, TodayViewModel.formatTime(it.at), it.title) }
+    val next = if (state.summary?.enabled == true) null else tomorrowText(state.tomorrow)
+    return listOfNotNull(done, next).takeIf { it.isNotEmpty() }?.joinToString(" ")
+}
+
+@Composable
+private fun tomorrowText(tomorrow: TomorrowStart?): String =
+    tomorrow?.let { stringResource(Res.string.night_tomorrow, TodayViewModel.formatTime(it.at), it.title) }
         ?: stringResource(Res.string.night_tomorrow_empty)
-    return listOfNotNull(done, next).joinToString(" ")
+
+/** The plan is on: how tomorrow starts and when the plan comes, instead of the switch. Nothing to answer. */
+@Composable
+private fun TomorrowCard(tomorrow: TomorrowStart?, planMinutes: Int) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = GistiColors.onSolid.copy(alpha = CARD_ALPHA),
+        contentColor = GistiColors.onSolid,
+        modifier = Modifier.fillMaxWidth().testTag(NightTomorrowTag),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+            // It takes the place of the switch the moment that is turned on: the answer has to be heard.
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = AppDimens.SpacingLg)
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        ) {
+            Text(tomorrowText(tomorrow), style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(
+                // An empty morning is silent, so there is no plan to promise yet.
+                text = if (tomorrow != null) {
+                    stringResource(Res.string.plan_question_on, clockOf(planMinutes))
+                } else {
+                    stringResource(Res.string.plan_question_line)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = GistiColors.onSolid.copy(alpha = SOFT_ALPHA),
+            )
+        }
+    }
 }
 
 /** What was just moved and deleted, with "Undo" beside it: it stays until the screen is closed. */
@@ -414,12 +456,12 @@ private fun AppliedRow(state: NightState, onUndo: () -> Unit) {
 
 @Composable
 private fun SummaryCard(summary: NightSummary, onToggle: (Boolean) -> Unit) {
-    val time = "${(summary.timeMinutes / 60).toString().padStart(2, '0')}:${(summary.timeMinutes % 60).toString().padStart(2, '0')}"
+    val time = clockOf(summary.timeMinutes)
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = GistiColors.onSolid.copy(alpha = CARD_ALPHA),
         contentColor = GistiColors.onSolid,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag(NightSwitchTag),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -485,6 +527,8 @@ private fun PillButton(
 }
 
 internal const val EveningCardTag = "my_day_evening_card"
+internal const val NightTomorrowTag = "night_tomorrow"
+internal const val NightSwitchTag = "night_switch"
 internal const val WrapUpListTag = "wrap_up_list"
 internal const val WrapUpCloseTag = "wrap_up_close"
 internal const val WrapUpDoneTag = "wrap_up_done"

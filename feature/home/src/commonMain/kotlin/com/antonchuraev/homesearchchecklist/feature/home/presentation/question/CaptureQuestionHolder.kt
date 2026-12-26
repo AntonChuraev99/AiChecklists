@@ -77,6 +77,8 @@ class CaptureQuestionHolder(
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
     /** After a time that will ring, before its confirmation: [ExactAlarmAsk.afterReminderSaved]. */
     private val exactAlarm: suspend () -> Unit = {},
+    /** "Send your plan at 8:00?"; null = never asked. It lives here because only one question may be on screen. */
+    private val plan: MorningPlanOffer? = null,
 ) : TaskReminderQuestion {
 
     private val writer = ItemReminderWriter(coordinator, analytics)
@@ -88,6 +90,11 @@ class CaptureQuestionHolder(
     private val _messages = Channel<CaptureQuestionMessage>(Channel.CONFLATED)
     val messages: Flow<CaptureQuestionMessage> = _messages.receiveAsFlow()
 
+    private val _tabChanges = MutableStateFlow(0)
+
+    /** Grows with every change of tab: what a tab asked goes with it. */
+    val tabChanges: StateFlow<Int> = _tabChanges.asStateFlow()
+
     private var lastId = 0L
     private var shownId = 0L
 
@@ -96,6 +103,10 @@ class CaptureQuestionHolder(
     private var announcesGrant = false
     private var raising: Job? = null
     private var watching: Job? = null
+
+    /** The plan was asked about in this process; the store may not have taken it. */
+    private var planAsked = false
+    private var offering: Job? = null
 
     init {
         scope.launch {
@@ -243,11 +254,107 @@ class CaptureQuestionHolder(
     /** True once after a grant this question asked for: its confirmation has said enough. */
     fun takesGrantMessage(): Boolean = announcesGrant.also { announcesGrant = false }
 
+    // ── "Send your plan at 8:00?" ────────────────────────────────────────────
+
+    /** Home has been on screen for a moment and it is quiet: the only time the plan is offered. */
+    fun onHomeSettled() {
+        val plan = plan ?: return
+        if (!supported || planAsked || _state.value.busy || offering?.isActive == true) return
+        offering = scope.launch {
+            try {
+                val minutes = plan.dueMinutes() ?: return@launch
+                // A task may have been written while the conditions were read: its own question wins.
+                _state.update { if (it.busy) it else it.copy(morning = MorningQuestionUi(minutes)) }
+                plan.isOn.first { on -> on || _state.value.morning == null }
+                // Turned on elsewhere. Our own write is on its way through the same flow.
+                if (_state.value.morning?.saving == false) clearMorning()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "the plan is not offered: ${e.message}", e)
+            }
+        }
+    }
+
+    /** @param surface where it is seen now; reported once. */
+    fun onMorningShown(surface: CaptureQuestionSurface) {
+        if (planAsked || _state.value.morning == null) return
+        planAsked = true
+        analytics.event(AnalyticsEvents.CaptureQuestion.SHOWN, params(surface, AnalyticsEvents.CaptureQuestion.KIND_MORNING))
+        rememberPlan(declined = false)
+    }
+
+    fun onMorningAnswer(answer: MorningAnswer, surface: CaptureQuestionSurface) {
+        val morning = _state.value.morning?.takeUnless { it.saving } ?: return
+        when (answer) {
+            MorningAnswer.Yes -> turnOnPlan(morning.minutes, ANSWER_YES, surface)
+            MorningAnswer.OtherTime -> _state.update { it.copy(morning = morning.copy(picking = true)) }
+            MorningAnswer.NoNeed -> {
+                answered(ANSWER_NO_NEED, surface, AnalyticsEvents.CaptureQuestion.KIND_MORNING)
+                clearMorning()
+                rememberPlan(declined = true)
+            }
+        }
+    }
+
+    fun onMorningPicked(minutes: Int, surface: CaptureQuestionSurface) {
+        if (_state.value.morning?.picking == true) turnOnPlan(minutes, ANSWER_OTHER_TIME, surface)
+    }
+
+    fun onMorningPickerClosed(surface: CaptureQuestionSurface) {
+        val morning = _state.value.morning?.takeIf { it.picking } ?: return
+        _state.update { it.copy(morning = morning.copy(picking = false)) }
+        answered(ANSWER_PICKER_CLOSED, surface, AnalyticsEvents.CaptureQuestion.KIND_MORNING)
+    }
+
+    override fun onPlanAsked(declined: Boolean) {
+        planAsked = true
+        dropMorning()
+        rememberPlan(declined)
+    }
+
+    /** A failed write leaves the card, with the chosen time on it. */
+    private fun turnOnPlan(minutes: Int, answer: String, surface: CaptureQuestionSurface) {
+        val plan = plan ?: return
+        answered(answer, surface, AnalyticsEvents.CaptureQuestion.KIND_MORNING)
+        _state.update { it.copy(morning = MorningQuestionUi(minutes, saving = true)) }
+        scope.launch {
+            try {
+                plan.turnOn(minutes)
+                clearMorning()
+                _messages.trySend(CaptureQuestionMessage.PlanOn(minutes))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "the morning plan was not turned on: ${e.message}", e)
+                _state.update { it.copy(morning = it.morning?.copy(saving = false)) }
+                _messages.trySend(CaptureQuestionMessage.PlanFailed)
+            }
+        }
+    }
+
+    private fun rememberPlan(declined: Boolean) {
+        val plan = plan ?: return
+        scope.launch { count { plan.remember(declined) } }
+    }
+
+    private fun clearMorning() {
+        offering?.cancel()
+        _state.update { it.copy(morning = null) }
+    }
+
+    /** Something else has the person's attention. A write under way ends by itself. */
+    private fun dropMorning() {
+        offering?.cancel()
+        _state.update { it.copy(morning = it.morning?.takeIf(MorningQuestionUi::saving)) }
+    }
+
     // ── inside ───────────────────────────────────────────────────────────────
 
     private fun raise(task: ReminderTarget.Item) {
         val (first, second) = reminderChoices(now(), zone())
         _messages.trySend(CaptureQuestionMessage.Clear)
+        dropMorning()
         _state.update { it.copy(question = CaptureQuestionUi(++lastId, task, first, second)) }
         watching?.cancel()
         watching = scope.launch {
@@ -373,6 +480,7 @@ class CaptureQuestionHolder(
 
     /** The question goes without an answer. Counts only if it was seen. */
     private fun dropUnanswered() {
+        dropMorning()
         raising?.cancel()
         raising = null
         val question = _state.value.question ?: return
@@ -394,6 +502,7 @@ class CaptureQuestionHolder(
     private fun leave() {
         dropUnanswered()
         _state.update { it.copy(picker = null) }
+        _tabChanges.update { it + 1 }
     }
 
     private fun clearQuestion() {
@@ -415,11 +524,11 @@ class CaptureQuestionHolder(
         logger.error(TAG, "question count was not stored: ${e.message}", e)
     }
 
-    private fun answered(answer: String, surface: CaptureQuestionSurface) =
-        analytics.event(AnalyticsEvents.CaptureQuestion.ANSWERED, params(surface) + (AnalyticsEvents.CaptureQuestion.PARAM_ANSWER to answer))
+    private fun answered(answer: String, surface: CaptureQuestionSurface, kind: String = AnalyticsEvents.CaptureQuestion.KIND_WHEN) =
+        analytics.event(AnalyticsEvents.CaptureQuestion.ANSWERED, params(surface, kind) + (AnalyticsEvents.CaptureQuestion.PARAM_ANSWER to answer))
 
-    private fun params(surface: CaptureQuestionSurface) =
-        mapOf(AnalyticsParams.KIND to AnalyticsEvents.CaptureQuestion.KIND_WHEN, AnalyticsParams.SURFACE to surface.wire)
+    private fun params(surface: CaptureQuestionSurface, kind: String = AnalyticsEvents.CaptureQuestion.KIND_WHEN) =
+        mapOf(AnalyticsParams.KIND to kind, AnalyticsParams.SURFACE to surface.wire)
 
     internal companion object {
         const val TAG = "CaptureQuestion"
@@ -432,6 +541,7 @@ class CaptureQuestionHolder(
         const val ANSWER_SECOND = "second"
         const val ANSWER_OTHER_TIME = "other_time"
         const val ANSWER_NO_NEED = "no_need"
+        const val ANSWER_YES = "yes"
         const val ANSWER_PICKER_CLOSED = "picker_closed"
         private const val MINUTE = 60_000L
         private const val LIMITS_TIMEOUT = 1_000L

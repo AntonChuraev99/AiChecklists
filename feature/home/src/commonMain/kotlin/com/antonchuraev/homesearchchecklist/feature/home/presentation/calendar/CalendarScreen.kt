@@ -142,6 +142,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDa
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayBody
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TomorrowRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.hostsAddTaskAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.toMyDayTask
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
@@ -295,6 +296,8 @@ fun CalendarScreen(
     /** Hands the dock's text to the chat; null hides "Ask Gisti". */
     onAskGisti: (() -> Unit)? = null,
     evening: EveningState = EveningState(),
+    /** The row on the card of a finished day; null = none. */
+    tomorrow: TomorrowRow? = null,
     /** Dictation into the dock's empty field; null = no microphone. */
     captureVoice: CaptureVoice? = null,
     /** "When should I remind you?" about the last task; null = nothing to ask with (classic layout, previews). */
@@ -305,6 +308,8 @@ fun CalendarScreen(
     var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var datePickerOpen by rememberSaveable { mutableStateOf(false) }
     var projectPickerOpen by rememberSaveable { mutableStateOf(false) }
+    // The dock was opened from "What about tomorrow?": until it closes My day captures for tomorrow.
+    var forTomorrow by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -407,6 +412,7 @@ fun CalendarScreen(
         } else if (dockWasOpen) {
             dockWasOpen = false
             projectPickerOpen = false
+            forTomorrow = false
             if (v2) onMyDayIntent(TodayIntent.OnCaptureDockClosed)
             onDueIntent(DraftDueIntent.OnPlannerCollapse)
         }
@@ -426,7 +432,11 @@ fun CalendarScreen(
         val shownWeek = weekStart(selectedDay, firstDay).toEpochDays()
         LaunchedEffect(shownWeek) { currentOnCalendarIntent(CalendarIntent.OnWeekShown(shownWeek)) }
         // Only a later day has something to say: today is the draft's own default, a past day takes nothing.
-        val captureDay = selectedDay.takeIf { captureVisible && pagerState.currentPage == 1 && it > today }?.toEpochDays()
+        val captureDay = when {
+            !captureVisible -> null
+            pagerState.currentPage == 1 -> selectedDay.takeIf { it > today }
+            else -> today.plus(1, DateTimeUnit.DAY).takeIf { forTomorrow }
+        }?.toEpochDays()
         LaunchedEffect(captureDay) { currentOnMyDayIntent(TodayIntent.OnCaptureDayChanged(captureDay)) }
     }
 
@@ -579,6 +589,16 @@ fun CalendarScreen(
                             onIntent = onMyDayIntent,
                             onAddTask = if (captureEnabled && !captureVisible) onAddTaskRowClick else null,
                             evening = evening,
+                            tomorrow = tomorrow,
+                            onAddTomorrow = if (captureEnabled && !captureVisible) {
+                                {
+                                    onMyDayIntent(TodayIntent.OnTomorrowTap)
+                                    forTomorrow = true
+                                    onAddTaskRowClick()
+                                }
+                            } else {
+                                null
+                            },
                             contentBottomPadding = bodyBottomPadding,
                             dockReservePx = bodyDockReserve,
                         ) else if (myDay == MyDayState.Loading) ListSkeleton(Modifier.plateContentWidth()) else TodayBody(

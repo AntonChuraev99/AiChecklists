@@ -33,17 +33,29 @@ data class SavedReminder(
     val asking: Boolean = false,
 )
 
+/**
+ * "Send your plan at 8:00?"
+ *
+ * @property minutes the time it offers, from midnight.
+ * @property picking "Other time": the time dialog is over the page.
+ */
+@Immutable
+data class MorningQuestionUi(val minutes: Int, val picking: Boolean = false, val saving: Boolean = false)
+
 @Immutable
 data class CaptureQuestionState(
     val question: CaptureQuestionUi? = null,
     val picker: ReminderPicker? = null,
     val saved: SavedReminder? = null,
+    val morning: MorningQuestionUi? = null,
 ) {
     /** Gisti says one thing at a time: no strip, no hint and no offer while this is true. */
-    val busy: Boolean get() = question != null || picker != null || saved != null
+    val busy: Boolean get() = question != null || picker != null || saved != null || morning != null
 }
 
 enum class CaptureQuestionAnswer { First, Second, OtherTime, NoNeed }
+
+enum class MorningAnswer { Yes, OtherTime, NoNeed }
 
 /** Where the question stood. */
 enum class CaptureQuestionSurface(val wire: String) { Dock("dock"), List("list"), Desk("desk") }
@@ -57,6 +69,11 @@ sealed interface CaptureQuestionMessage {
     data class WithoutNotification(val at: Long) : CaptureQuestionMessage
 
     data object Failed : CaptureQuestionMessage
+
+    /** The morning plan is on, at [minutes] from midnight. */
+    data class PlanOn(val minutes: Int) : CaptureQuestionMessage
+
+    data object PlanFailed : CaptureQuestionMessage
 
     /** The task called [text] was ticked meanwhile: there is nothing to remind of. */
     data class AlreadyDone(val text: String) : CaptureQuestionMessage

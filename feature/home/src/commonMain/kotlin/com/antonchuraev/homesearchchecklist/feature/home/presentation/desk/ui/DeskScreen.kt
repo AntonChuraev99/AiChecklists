@@ -610,8 +610,10 @@ fun DeskContent(
                 }
                 if (question != null) {
                     val message = anySnackbar || header?.messageShown == true
+                    val taken = message || editing || studio?.showsBar == true
                     CaptureQuestionPlace(
-                        question = settledQuestion?.takeUnless { message || editing || studio?.showsBar == true },
+                        question = settledQuestion?.takeUnless { taken },
+                        morning = question.morning?.takeUnless { taken },
                         slot = question,
                         surface = CaptureQuestionSurface.Desk,
                         reservePx = questionReservePx,

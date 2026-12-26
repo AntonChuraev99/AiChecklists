@@ -248,7 +248,7 @@ fun DeskRoute(
     }
 
     WhilePageShown {
-        viewModel.captureQuestion?.let { CaptureQuestionHost(it, CaptureQuestionSurface.Desk, snackbarHostState) }
+        viewModel.captureQuestion?.let { CaptureQuestionHost(it, CaptureQuestionSurface.Desk, snackbarHostState, offersPlan = true) }
         val content = state as? DeskScreenState.Content
         content?.listPicker?.let { picker ->
             DeskListPickerSheet(

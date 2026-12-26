@@ -265,7 +265,7 @@ fun InboxRoute(
     viewModel.captureQuestion?.let { holder ->
         WhilePageShown {
             val surface = if (dockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List
-            CaptureQuestionHost(holder, surface, snackbarHostState)
+            CaptureQuestionHost(holder, surface, snackbarHostState, offersPlan = true)
         }
     }
 }

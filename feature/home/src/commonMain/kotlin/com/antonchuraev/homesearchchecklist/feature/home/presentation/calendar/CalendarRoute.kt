@@ -129,6 +129,7 @@ fun CalendarRoute(
     val captureTargets = if (captureEnabled) todayViewModel.captureTargets.collectAsStateWithLifecycle().value else emptyList()
     val captureTargetId by todayViewModel.captureTargetId.collectAsStateWithLifecycle()
     val evening = if (captureEnabled) todayViewModel.evening.collectAsStateWithLifecycle().value else EveningState()
+    val tomorrow = if (captureEnabled) todayViewModel.tomorrow.collectAsStateWithLifecycle().value else null
     val itemSheet = if (captureEnabled) todayViewModel.itemSheet.collectAsStateWithLifecycle().value else null
     val itemSheetProject = if (captureEnabled) todayViewModel.itemSheetProject.collectAsStateWithLifecycle().value else null
     val attachmentOpener: AttachmentOpener = koinInject()
@@ -235,6 +236,7 @@ fun CalendarRoute(
             }
         },
         evening = evening,
+        tomorrow = tomorrow,
         captureVoice = voice,
         question = question?.let { rememberQuestionSlot(it) },
     )

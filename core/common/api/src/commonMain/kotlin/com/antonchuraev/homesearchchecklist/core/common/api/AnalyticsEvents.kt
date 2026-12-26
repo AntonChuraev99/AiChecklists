@@ -608,16 +608,27 @@ object AnalyticsEvents {
 
     /**
      * The question cards above the capture field or the bottom plate (SPEC first-minutes-2026-12-25, section 16).
-     * Both carry [AnalyticsParams.KIND] = "when" and [AnalyticsParams.SURFACE] = dock | list | desk. Never the task's text.
+     * Both carry [AnalyticsParams.KIND] = when | morning | tomorrow and [AnalyticsParams.SURFACE] = dock | list | desk |
+     * my_day. Never the task's text.
      */
     object CaptureQuestion {
         /** Once per question, however many surfaces it moves over. */
         const val SHOWN = "question_shown"
         const val ANSWERED = "question_answered"
 
-        /** first | second | other_time (sent when that time is saved) | picker_closed | no_need */
+        /**
+         * when: first | second | other_time (sent when that time is saved) | picker_closed | no_need.
+         * morning: yes | other_time | picker_closed | no_need. tomorrow: add.
+         */
         const val PARAM_ANSWER = "answer"
         const val KIND_WHEN = "when"
+
+        /** "Send your plan at 8:00?" */
+        const val KIND_MORNING = "morning"
+
+        /** "What about tomorrow?" */
+        const val KIND_TOMORROW = "tomorrow"
+        const val SURFACE_MY_DAY = "my_day"
     }
 
     /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */

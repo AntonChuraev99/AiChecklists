@@ -52,7 +52,8 @@ class QuestionOption(val label: String, val detail: String?, val description: St
  * With large text ([STACK_FONT_SCALE]) every answer is a row of its own, its time at the end, and the way out
  * becomes the last of them: columns break the words, and the wrapped tiles grow taller than the rows.
  *
- * @param caption the subject, one line; the user's own words are cut with an ellipsis.
+ * @param caption the subject, one line; the user's own words are cut with an ellipsis. Gisti's own words are not:
+ *   they pass a larger [captionMaxLines].
  * @param enabled false while an answer is being written.
  * @param floating it lies over the list, whose rows are cards of the same tone.
  */
@@ -66,6 +67,7 @@ internal fun CaptureQuestionCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     floating: Boolean = false,
+    captionMaxLines: Int = 1,
 ) {
     val scheme = MaterialTheme.colorScheme
     val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
@@ -94,7 +96,7 @@ internal fun CaptureQuestionCard(
                         caption,
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = captionMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

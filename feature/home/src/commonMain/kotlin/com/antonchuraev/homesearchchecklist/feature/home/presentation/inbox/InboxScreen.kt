@@ -589,6 +589,7 @@ fun InboxScreen(
             }
             CaptureQuestionPlace(
                 question = settledQuestion?.takeUnless { message },
+                morning = question.morning?.takeUnless { message },
                 slot = question,
                 surface = CaptureQuestionSurface.List,
                 reservePx = questionReservePx,
