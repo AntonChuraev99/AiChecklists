@@ -514,7 +514,7 @@ private fun SheetRow(
     // A struck row keeps the words of its date, so it keeps the height it had before the tick and the
     // sheet does not shrink under the finger.
     val dated = if (done) {
-        item.withChecked(false, minute).taskWhen(minute, lateWord = false, compact = true)?.let { TaskWhen(it.time, it.note) }
+        item.withChecked(false, minute).taskWhen(minute, lateWord = false, compact = true)?.let { TaskWhen(it.time, it.note, clock = it.clock) }
     } else {
         item.taskWhen(minute, lateWord = false, compact = true)
     }

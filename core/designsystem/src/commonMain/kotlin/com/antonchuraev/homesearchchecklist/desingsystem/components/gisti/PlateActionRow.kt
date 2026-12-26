@@ -37,6 +37,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.PlateContentMaxWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
@@ -220,7 +221,7 @@ object PlateRowDefaults {
     val PaddingBottom: Dp = 12.dp
 
     /** The row never spans a tablet: a label with its controls a screen away from it is hard to aim at. */
-    val MaxWidth: Dp = 640.dp
+    val MaxWidth: Dp = PlateContentMaxWidth
 
     val CloudWidth: Dp = 40.dp
 

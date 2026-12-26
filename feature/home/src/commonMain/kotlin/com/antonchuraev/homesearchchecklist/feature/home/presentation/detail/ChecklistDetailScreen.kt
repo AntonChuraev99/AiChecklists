@@ -5,6 +5,7 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
+import aichecklists.core.designsystem.generated.resources.project_done_count
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -214,6 +215,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDock
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
@@ -235,16 +237,20 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.formatReminderDateTime
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatWithTimeLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AllDoneCard
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InlineStar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InlineStarRoom
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
@@ -1653,7 +1659,7 @@ private fun ChecklistDetailContent(
                     // the plate body (platePageReservePx) — an imePadding here would count the
                     // keyboard a second time.
                     .then(if (v2Standard) Modifier else Modifier.imePadding())
-                    .adaptiveContentWidth()
+                    .then(if (v2Standard) Modifier.plateContentWidth() else Modifier.adaptiveContentWidth())
                     .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
                 // v2 Standard: rows of one group touch (the group draws its own dividers); the gaps
                 // between blocks are explicit paddings.
@@ -1737,7 +1743,14 @@ private fun ChecklistDetailContent(
                                 enter = fadeIn() + expandVertically(),
                                 exit = fadeOut() + shrinkVertically(),
                             ) {
-                                CompletionBanner()
+                                if (v2Standard) {
+                                    AllDoneCard(
+                                        caption = stringResource(Res.string.project_done_count, checkedCount),
+                                        modifier = Modifier.testTag("detail_all_done"),
+                                    )
+                                } else {
+                                    CompletionBanner()
+                                }
                             }
                             if (isLevelEmpty && v2Standard) {
                                 ProjectEmptyStart(
@@ -3040,37 +3053,31 @@ internal fun ChecklistItemCard(
                             modifier = textStartPadding,
                         )
                     } else {
-                        val itemText: @Composable (Modifier) -> Unit = { textModifier ->
-                            Text(
-                                text = rememberLinkifiedText(
-                                    raw = item.text,
-                                    linkColor = MaterialTheme.colorScheme.primary,
-                                ),
-                                style = if (grouped) AppTextStyles.taskTitle else MaterialTheme.typography.bodyLarge,
-                                color = if (item.checked) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                                onTextLayout = textAnchor.onTitleLayout,
-                                modifier = textModifier.then(textStartPadding)
-                            )
-                        }
+                        val itemText = rememberLinkifiedText(raw = item.text, linkColor = MaterialTheme.colorScheme.primary)
+                        val itemColor =
+                            if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        val itemDecoration = if (item.checked) TextDecoration.LineThrough else null
                         if (grouped && item.priority > 0) {
-                            // Inline, READ-ONLY star after the text (no clickable — rule
-                            // ui-card-patterns); described with the sheet's own "Important" label.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                itemText(Modifier.weight(1f, fill = false))
-                                Icon(
-                                    imageVector = Icons.Filled.Star,
-                                    contentDescription = stringResource(Res.string.item_priority_action),
-                                    tint = GistiColors.star,
-                                    modifier = textAnchor.titleMark.padding(start = 6.dp).size(16.dp),
-                                )
-                            }
+                            // Read-only star right after the last word (no clickable — rule ui-card-patterns).
+                            WordCutText(
+                                text = itemText,
+                                style = AppTextStyles.taskTitle.copy(textDecoration = itemDecoration),
+                                color = itemColor,
+                                maxLines = Int.MAX_VALUE,
+                                mark = { InlineStar() },
+                                markSize = InlineStarRoom,
+                                onTextLayout = textAnchor.onTitleLayout,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         } else {
-                            itemText(Modifier.fillMaxWidth())
+                            Text(
+                                text = itemText,
+                                style = if (grouped) AppTextStyles.taskTitle else MaterialTheme.typography.bodyLarge,
+                                color = itemColor,
+                                textDecoration = itemDecoration,
+                                onTextLayout = textAnchor.onTitleLayout,
+                                modifier = Modifier.fillMaxWidth().then(textStartPadding),
+                            )
                         }
                     }
 
@@ -4388,7 +4395,7 @@ private fun DetailCaptureChips(
     )
     CaptureStar(state.itemCreateImportant) { onIntent(ChecklistDetailIntent.OnItemCreateImportantToggled) }
     CaptureChip(
-        label = repeat?.let { resolveRepeatSummaryLabel(it) } ?: stringResource(Res.string.item_create_chip_repeat),
+        label = repeat?.let { resolveRepeatWithTimeLabel(it) } ?: stringResource(Res.string.item_create_chip_repeat),
         icon = Icons.Outlined.Repeat,
         active = repeat != null,
         onClick = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested) },

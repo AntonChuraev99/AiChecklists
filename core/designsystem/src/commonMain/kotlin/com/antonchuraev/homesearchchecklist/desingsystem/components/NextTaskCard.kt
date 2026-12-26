@@ -107,7 +107,9 @@ fun NextTaskCardCompact(
 
 /**
  * The next timed task as the hero of "My day": when and how soon, the task itself, "Done" and
- * "1 hour later". An overdue task says so in [timeText]; the colour does not change.
+ * "Move to 09:40". An overdue task says so in [timeText]; the colour does not change.
+ *
+ * @param laterTime the time [onLater] moves the task to: the button promises the result, not a shift.
  */
 @Composable
 fun NextTaskCardFull(
@@ -116,6 +118,7 @@ fun NextTaskCardFull(
     containerColor: Color,
     onClick: () -> Unit,
     onDone: () -> Unit,
+    laterTime: String,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -138,7 +141,7 @@ fun NextTaskCardFull(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
-            NextTaskActions(containerColor, onDone, onLater)
+            NextTaskActions(containerColor, laterTime, onDone, onLater)
         }
     }
 }
@@ -149,7 +152,7 @@ private fun TimeLine(text: String) = Text(text = text, style = MaterialTheme.typ
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NextTaskActions(containerColor: Color, onDone: () -> Unit, onLater: () -> Unit) {
+private fun NextTaskActions(containerColor: Color, laterTime: String, onDone: () -> Unit, onLater: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -187,7 +190,7 @@ private fun NextTaskActions(containerColor: Color, onDone: () -> Unit, onLater: 
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(stringResource(Res.string.next_task_later), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.next_task_later, laterTime), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

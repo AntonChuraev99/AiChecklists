@@ -13,12 +13,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,9 +96,16 @@ fun AppTextField(
         spanBackgroundTransformation(highlightRange, highlightColor)
     }
 
+    val editing = remember { CaretKeeper(value) }
+    val shown = editing.show(value)
+    SideEffect { editing.settle(value, shown) }
+
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = shown,
+        onValueChange = { edited ->
+            editing.edit(edited, host = value)
+            if (edited.text != value) onValueChange(edited.text)
+        },
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         label = label?.let { { Text(it) } },
@@ -144,6 +158,43 @@ fun AppTextField(
             )
         }
     )
+}
+
+/**
+ * The caret of a field whose host keeps the text as a plain String. Material's own String field leaves the caret
+ * where it was when the host puts another text in, which is the START of an empty field: the person's next words
+ * then landed before an example they had tapped.
+ *
+ * A text the person did not type puts the caret at its end. An edit the host has not answered yet, or refused
+ * (a length limit), keeps the caret by the edit.
+ */
+@Stable
+private class CaretKeeper(text: String) {
+    private var field by mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+
+    /** What the host may still say because of the person's own edits, not instead of them. */
+    private val ofEdits = mutableSetOf<String>()
+
+    fun show(host: String): TextFieldValue = when (host) {
+        field.text -> field
+        in ofEdits -> field.copy(text = host)
+        else -> TextFieldValue(host, TextRange(host.length))
+    }
+
+    fun edit(edited: TextFieldValue, host: String) {
+        ofEdits += host
+        ofEdits += edited.text
+        field = edited
+    }
+
+    fun settle(host: String, shown: TextFieldValue) {
+        if (host == field.text) {
+            ofEdits.clear()
+        } else if (host !in ofEdits) {
+            ofEdits.clear()
+            field = shown
+        }
+    }
 }
 
 /**

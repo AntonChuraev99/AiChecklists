@@ -30,13 +30,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -76,9 +84,10 @@ internal enum class DueTone {
  * When a task is due, in the words a grouped row shows ([GroupedRowText]).
  *
  * @property time the end of the row: the clock time today, the day on any other day.
- * @property note the second line: "In 40 minutes", "Overdue", "Daily", the time of another day; null = one line.
+ * @property note the second line: "In 40 minutes", "Overdue", "Daily"; null = one line.
  * @property alarmOff the task has a date, but nothing will ring. The exception is what gets an icon; a
  *   working reminder shows none.
+ * @property clock the hour of another day, under [time] at the end of the row: "Mon" / "06:09".
  */
 @Immutable
 internal data class TaskWhen(
@@ -86,6 +95,7 @@ internal data class TaskWhen(
     val note: String?,
     val tone: DueTone = DueTone.Quiet,
     val alarmOff: Boolean = false,
+    val clock: String? = null,
 )
 
 /**
@@ -115,7 +125,7 @@ internal fun ChecklistFillItem.taskWhen(
 /**
  * The words for one date. The end of the row answers "when" by itself: the clock time today, the DAY on
  * any other day ("Tomorrow", "Sun", "Dec 28"). An hour alone there reads as today's, so on another day it
- * goes below the title.
+ * goes under the day, in the same column.
  *
  * @param dueAt the moment, for a repeat its next one; null for a repeat whose next one is not known.
  * @param nearest the page's next task: blue time and how long is left. The caller picks it (`pickNextTask`).
@@ -162,8 +172,6 @@ internal fun taskWhen(
             if (nearest && dueAt != null && !compact) relativeDueLongText(dueAt, nowMillis) else null,
             if (late && lateWord) stringResource(Res.string.inbox_section_overdue) else null,
             rule?.dayPart(),
-            // The hour of a day that has passed is no longer news.
-            if (!today && !dayWithTime && (!late || rule != null)) clock else null,
         ).joinToString(NoteSeparator).takeIf { it.isNotEmpty() },
         tone = when {
             nearest -> DueTone.Next
@@ -171,6 +179,8 @@ internal fun taskWhen(
             else -> DueTone.Quiet
         },
         alarmOff = !alarmEnabled,
+        // The hour of a day that has passed is no longer news.
+        clock = clock.takeIf { it.isNotEmpty() && !today && !dayWithTime && (!late || rule != null) },
     )
 }
 
@@ -180,38 +190,29 @@ private fun clockTime(at: Long): String {
 }
 
 /**
- * Where a grouped row's checkbox and time stand: in the middle of the row, but on the first line of a title
- * that wraps, where the middle is not the line a reader starts with.
+ * Where a grouped row's checkbox stands: in the middle of the row, but on the title's first line when the title
+ * wraps, or when it is one line beside a date of two. There the middle is not the line a reader starts with.
  *
  * Written while the text is measured, read while the row is placed, so both are right in the same frame.
  */
 @Stable
 internal class RowTextAnchor {
-    private var wrappedFirstLineCentre: Float? = null
+    /** Middle of the title's first line; null until measured, or for a title that is not text (a link's tag). */
+    internal var firstLineCentre: Float? = null
+        private set
+    internal var wraps: Boolean = false
+        private set
 
-    /** From the middle of the row up to the first line; 0 for a title of one line. */
-    private var shift by mutableIntStateOf(0)
-
-    /** The same, but from the middle of the title alone. */
-    private var markShift by mutableIntStateOf(0)
+    /** From the middle of the row up to the first line; 0 = stay in the middle. */
+    internal var shift by mutableIntStateOf(0)
 
     val onTitleLayout: (TextLayoutResult) -> Unit = {
-        wrappedFirstLineCentre = if (it.lineCount > 1) (it.getLineTop(0) + it.getLineBottom(0)) / 2f else null
-        markShift = wrappedFirstLineCentre?.let { centre -> (centre - it.size.height / 2f).roundToInt() } ?: 0
+        firstLineCentre = (it.getLineTop(0) + it.getLineBottom(0)) / 2f
+        wraps = it.lineCount > 1
     }
 
-    /** On the column that starts with the title. */
-    val text: Modifier = Modifier.layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        shift = wrappedFirstLineCentre?.let { (it - placeable.height / 2f).roundToInt() } ?: 0
-        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-
-    /** On whatever follows it: centred by the row, moved here. */
+    /** On the checkbox: centred by the row, moved here. */
     val follower: Modifier = Modifier.offset { IntOffset(0, shift) }
-
-    /** On a mark in one row with the title itself (the star). */
-    val titleMark: Modifier = Modifier.offset { IntOffset(0, markShift) }
 }
 
 @Composable
@@ -227,13 +228,15 @@ internal fun relativeDueLongText(dueAt: Long, nowMillis: Long): String = when (v
 }
 
 /**
- * Everything of a grouped row to the right of its checkbox: the [title], a second line, the time at the
+ * Everything of a grouped row to the right of its checkbox: the [title], a second line, the date at the
  * end. One anatomy for the Inbox, My day, the Calendar and the project screen.
+ *
+ * Another day's date is a column of two lines, the day and under it the hour, that starts on the title's first line.
  *
  * ⛔ Nothing here is clickable: the rows lay their 30/70 zones over it.
  *
- * From font scale [StackedFontScale] the time moves to the start of the second line, where it wraps instead of taking a
- * third of the title's width.
+ * From font scale [StackedFontScale] the date moves to the start of the second line ("Mon, 06:09"), where it wraps
+ * instead of taking a third of the title's width.
  *
  * @param anchor shared with the row's checkbox; the title reports its layout to it.
  * @param extras read-only marks after the second line's text (attachments, source).
@@ -247,7 +250,22 @@ internal fun RowScope.GroupedRowText(
     title: @Composable () -> Unit,
 ) {
     val stacked = LocalDensity.current.fontScale >= StackedFontScale
-    Column(modifier.weight(1f).then(anchor.text)) {
+    val titleLine = AppTextStyles.taskTitle.lineHeight
+    val twoLineDate = !stacked && due?.clock != null
+    val policy = remember(anchor, titleLine, twoLineDate) { RowTextPolicy(anchor, { titleLine.toPx() / 2f }, twoLineDate) }
+    Layout(
+        content = {
+            RowWords(due, stacked, extras, title)
+            if (due != null && !stacked && (due.time.isNotEmpty() || due.alarmOff)) RowDate(due)
+        },
+        measurePolicy = policy,
+        modifier = modifier.weight(1f),
+    )
+}
+
+@Composable
+private fun RowWords(due: TaskWhen?, stacked: Boolean, extras: (@Composable RowScope.() -> Unit)?, title: @Composable () -> Unit) {
+    Column {
         title()
         // An empty time is a row that only has a second line to say (a task without a date in its list).
         val timeBelow = due != null && stacked && due.time.isNotEmpty()
@@ -263,7 +281,7 @@ internal fun RowScope.GroupedRowText(
                     Text(
                         text = buildAnnotatedString {
                             if (timeBelow) {
-                                withStyle(SpanStyle(color = timeColor, fontWeight = due.tone.timeWeight())) { append(due.time) }
+                                withStyle(SpanStyle(color = timeColor, fontWeight = due.tone.timeWeight())) { append(due.dateInLine()) }
                                 if (due.note != null) append(NoteSeparator)
                             }
                             due.note?.let(::append)
@@ -277,23 +295,100 @@ internal fun RowScope.GroupedRowText(
             }
         }
     }
-    if (due != null && !stacked && (due.time.isNotEmpty() || due.alarmOff)) {
+}
+
+/** The end of the row: the hour today; another day is the day and, under it, the hour. */
+@Composable
+private fun RowDate(due: TaskWhen) {
+    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = AppDimens.SpacingMd)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-            modifier = anchor.follower.padding(start = AppDimens.SpacingMd),
         ) {
             if (due.alarmOff) AlarmOffIcon()
-            Text(
-                text = due.time,
-                style = AppTextStyles.rowTime,
-                fontWeight = due.tone.timeWeight(),
-                color = due.tone.timeColor(),
-                maxLines = 1,
-                softWrap = false,
-            )
+            DateLine(due.time, due.tone)
+        }
+        if (due.clock != null) DateLine(due.clock, due.tone)
+    }
+}
+
+@Composable
+private fun DateLine(text: String, tone: DueTone) = Text(
+    text = text,
+    style = AppTextStyles.rowTime,
+    fontWeight = tone.timeWeight(),
+    color = tone.timeColor(),
+    maxLines = 1,
+    softWrap = false,
+)
+
+/** "Mon, 06:09", or the one part there is. */
+private fun TaskWhen.dateInLine(): String = if (clock == null) time else "$time, $clock"
+
+/**
+ * The words and the date of a row. The date is measured first, the words take the rest.
+ *
+ * @param firstLineCentre where the middle of a title's first line is when the title has not said so itself.
+ * @param twoLineDate the date is a day over an hour: its first line stands on the title's first line, and the
+ *   words start at the top. Otherwise both stand in the middle, or on the first line of a title that wraps.
+ */
+private class RowTextPolicy(
+    private val anchor: RowTextAnchor,
+    private val firstLineCentre: Density.() -> Float,
+    private val twoLineDate: Boolean,
+) : MeasurePolicy {
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val date = measurables.getOrNull(1)?.measure(loose)
+        val dateWidth = date?.width ?: 0
+        val dateHeight = date?.height ?: 0
+        val wordsWidth = if (constraints.hasBoundedWidth) (constraints.maxWidth - dateWidth).coerceAtLeast(0) else Constraints.Infinity
+        val words = measurables[0].measure(loose.copy(maxWidth = wordsWidth))
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else words.width + dateWidth
+
+        val line = anchor.firstLineCentre ?: firstLineCentre()
+        val content = contentHeight(words.height, dateHeight, line)
+        val height = content.coerceIn(constraints.minHeight, constraints.maxHeight)
+        val top = (height - content) / 2
+        val wordsY = if (twoLineDate) top else top + (content - words.height) / 2
+        val dateY = when {
+            twoLineDate -> top + dateTop(dateHeight, line)
+            anchor.wraps -> (wordsY + line - dateHeight / 2f).roundToInt()
+            else -> top + (content - dateHeight) / 2
+        }
+        val toFirstLine = anchor.wraps || (twoLineDate && words.height < dateY - top + dateHeight)
+        anchor.shift = if (toFirstLine) (wordsY + line - height / 2f).roundToInt() else 0
+        return layout(width, height) {
+            words.placeRelative(0, wordsY)
+            date?.placeRelative(width - dateWidth, dateY)
         }
     }
+
+    private fun dateTop(dateHeight: Int, line: Float): Int = (line - dateHeight / 4f).roundToInt().coerceAtLeast(0)
+
+    private fun contentHeight(words: Int, date: Int, line: Float): Int =
+        maxOf(words, if (twoLineDate) dateTop(date, line) + date else date)
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val date = measurables.getOrNull(1)
+        val dateWidth = date?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
+        val wordsWidth = if (width == Constraints.Infinity) width else (width - dateWidth).coerceAtLeast(0)
+        return contentHeight(
+            words = measurables[0].minIntrinsicHeight(wordsWidth),
+            date = date?.minIntrinsicHeight(dateWidth) ?: 0,
+            line = anchor.firstLineCentre ?: firstLineCentre(),
+        )
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        minIntrinsicHeight(measurables, width)
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables[0].minIntrinsicWidth(height) + (measurables.getOrNull(1)?.maxIntrinsicWidth(height) ?: 0)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.sumOf { it.maxIntrinsicWidth(height) }
 }
 
 /** How many files a task holds, as quiet as the rest of the second line. */

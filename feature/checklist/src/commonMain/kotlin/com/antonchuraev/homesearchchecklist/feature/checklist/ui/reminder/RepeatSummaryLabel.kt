@@ -19,6 +19,23 @@ import aichecklists.core.designsystem.generated.resources.reminder_weekday_abbr_
 import aichecklists.core.designsystem.generated.resources.reminder_weekday_abbr_thu
 import aichecklists.core.designsystem.generated.resources.reminder_weekday_abbr_tue
 import aichecklists.core.designsystem.generated.resources.reminder_weekday_abbr_wed
+import aichecklists.core.designsystem.generated.resources.repeat_at_time
+import aichecklists.core.designsystem.generated.resources.repeat_day_fri
+import aichecklists.core.designsystem.generated.resources.repeat_day_mon
+import aichecklists.core.designsystem.generated.resources.repeat_day_sat
+import aichecklists.core.designsystem.generated.resources.repeat_day_sun
+import aichecklists.core.designsystem.generated.resources.repeat_day_thu
+import aichecklists.core.designsystem.generated.resources.repeat_day_tue
+import aichecklists.core.designsystem.generated.resources.repeat_day_wed
+import aichecklists.core.designsystem.generated.resources.repeat_on_day
+import aichecklists.core.designsystem.generated.resources.repeat_on_days
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_friday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_monday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_saturday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_sunday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_thursday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_tuesday
+import aichecklists.core.designsystem.generated.resources.smart_add_chip_weekday_wednesday
 import androidx.compose.runtime.Composable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import org.jetbrains.compose.resources.StringResource
@@ -78,6 +95,23 @@ fun resolveRepeatSummaryLabel(summary: RepeatSummary): String = when (summary) {
 @Composable
 fun resolveRepeatSummaryLabel(config: PendingRepeatConfig): String =
     resolveRepeatSummaryLabel(config.toRepeatSummary())
+
+/**
+ * The rule AND its hour: "Saturdays 10:00", "Every Mon, Wed 10:00", "Every day 09:00". For a chip that is the only
+ * place the repeat shows: a bare "Sat" there reads as one Saturday.
+ */
+@Composable
+fun resolveRepeatWithTimeLabel(config: PendingRepeatConfig): String {
+    val summary = config.toRepeatSummary()
+    val time = "${config.timeHour.toString().padStart(2, '0')}:${config.timeMinute.toString().padStart(2, '0')}"
+    if (summary !is RepeatSummary.OnWeekDays) {
+        return stringResource(Res.string.repeat_at_time, resolveRepeatSummaryLabel(summary), time)
+    }
+    val days = RepeatDays.map { stringResource(it) }
+    val single = summary.isoDays.singleOrNull()
+        ?: return stringResource(Res.string.repeat_on_days, summary.isoDays.joinToString(WeekDaySeparator) { days[it - 1] }, time)
+    return stringResource(Res.string.repeat_on_day, stringResource(WeekDayNames[single - 1]), days[single - 1], time)
+}
 
 /** Convenience overload for a persisted rule (checklist-level or per-item). */
 @Composable
@@ -146,6 +180,26 @@ private fun weekDayAbbreviationResource(isoDay: Int): StringResource = when (iso
     6 -> Res.string.reminder_weekday_abbr_sat
     else -> Res.string.reminder_weekday_abbr_sun
 }
+
+private val RepeatDays: List<StringResource> = listOf(
+    Res.string.repeat_day_mon,
+    Res.string.repeat_day_tue,
+    Res.string.repeat_day_wed,
+    Res.string.repeat_day_thu,
+    Res.string.repeat_day_fri,
+    Res.string.repeat_day_sat,
+    Res.string.repeat_day_sun,
+)
+
+private val WeekDayNames: List<StringResource> = listOf(
+    Res.string.smart_add_chip_weekday_monday,
+    Res.string.smart_add_chip_weekday_tuesday,
+    Res.string.smart_add_chip_weekday_wednesday,
+    Res.string.smart_add_chip_weekday_thursday,
+    Res.string.smart_add_chip_weekday_friday,
+    Res.string.smart_add_chip_weekday_saturday,
+    Res.string.smart_add_chip_weekday_sunday,
+)
 
 @Composable
 private fun weekDayAbbreviations(): List<String> = listOf(

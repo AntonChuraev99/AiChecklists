@@ -817,6 +817,20 @@
     <string name="reminder_weekday_abbr_fri">Fri</string>
     <string name="reminder_weekday_abbr_sat">Sat</string>
     <string name="reminder_weekday_abbr_sun">Sun</string>
+    <!-- The repeat on a capture chip: the rule AND its hour ("Saturdays 10:00", "Every Mon, Wed 10:00").
+         repeat_day_*: a weekday inside that phrase. repeat_on_day: %1$s = full weekday name,
+         %2$s = repeat_day_*, %3$s = time; a language takes the form it needs. -->
+    <string name="repeat_day_mon">Mon</string>
+    <string name="repeat_day_tue">Tue</string>
+    <string name="repeat_day_wed">Wed</string>
+    <string name="repeat_day_thu">Thu</string>
+    <string name="repeat_day_fri">Fri</string>
+    <string name="repeat_day_sat">Sat</string>
+    <string name="repeat_day_sun">Sun</string>
+    <string name="repeat_on_day">%1$ss %3$s</string>
+    <string name="repeat_on_days">Every %1$s %2$s</string>
+    <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
+    <string name="repeat_at_time">%1$s %2$s</string>
 
     <!-- Reminder sheet tabs -->
     <string name="reminder_tab_once">Once</string>
@@ -1739,6 +1753,8 @@
     </plurals>
     <string name="projects_empty_title">No projects yet</string>
     <string name="projects_empty_description">Create one, or capture tasks in your Inbox and sort them into projects later.</string>
+    <string name="projects_error_title">Couldn't load projects</string>
+    <string name="projects_error_description">Your projects are safe. Try again.</string>
 
     <!-- Debug-only: force the nav A/B arm on device. Writes the persisted arm the resolver reads
          FIRST, so an override survives a restart and does not need a Remote Config parameter. -->
@@ -2611,12 +2627,12 @@
         <item quantity="other">%1$d tasks done today</item>
     </plurals>
     <string name="next_task_done">Done</string>
-    <string name="next_task_later">In 1 hour</string>
+    <string name="next_task_later">Move to %1$s</string>
     <string name="next_task_mark_done">Mark "%1$s" as done</string>
     <string name="next_task_moved">Moved to %1$s</string>
     <string name="empty_first_row">What do you want to remember?</string>
     <string name="empty_first_item">Add the first task</string>
-    <string name="empty_first_today">Add something for today</string>
+    <string name="empty_first_today">Add for today</string>
     <string name="empty_try_1">Call mom tonight</string>
     <string name="empty_try_2">Buy milk and eggs</string>
     <string name="empty_try_3">Gym tomorrow at 18:00</string>
@@ -2647,6 +2663,8 @@
     <string name="empty_or_pick_undated">Or pick one without a date</string>
     <string name="next_task_now">Now</string>
     <string name="my_day_finished">You finished everything</string>
+    <!-- Under the line above in a finished project: how many tasks were done. -->
+    <string name="project_done_count">Done: %1$d</string>
     <string name="my_day_marked_done">Marked as done</string>
     <!-- refresh2: call -->
     <string name="voice_call_timer_of">%1$s of %2$s</string>
@@ -2895,7 +2913,7 @@
     <string name="strip_details">Details</string>
     <string name="empty_start_body">Write it down and I'll remind you.</string>
     <string name="empty_project_body">One line is enough to start.</string>
-    <string name="empty_have_link_row">The list is already in a photo or a file</string>
+    <string name="empty_have_link_row">Add a list from a photo or file</string>
     <string name="home_hint_cloud">The cloud below opens the chat. Hold it to speak.</string>
     <string name="home_hint_cloud_action">Open chat</string>
     <string name="task_sheet_other_date">Other date</string>

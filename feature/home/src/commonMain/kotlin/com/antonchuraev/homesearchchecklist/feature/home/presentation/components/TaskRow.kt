@@ -38,6 +38,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
@@ -262,7 +263,6 @@ internal fun TaskRow(
                             strong = nearest,
                             maxLines = if (singleLine) TaskTitleMaxLines else GroupedTaskTitleMaxLines,
                             onTextLayout = anchor.onTitleLayout,
-                            starModifier = anchor.titleMark,
                         )
                     }
                 } else if (singleLine) {
@@ -374,30 +374,7 @@ private fun TaskTitle(
     strong: Boolean = false,
     maxLines: Int = TaskTitleMaxLines,
     onTextLayout: (TextLayoutResult) -> Unit = {},
-    starModifier: Modifier = Modifier,
 ) {
-    if (showStar && item.priority > 0) {
-        // Grouped rows: an inline, READ-ONLY star after the title (no clickable - rule
-        // ui-card-patterns: per-item actions live in ItemDetailsSheet). Its description is the
-        // sheet's own "Important" label, so the row reads "..., Important".
-        Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TaskTitleText(item = item, strong = strong, maxLines = maxLines, onTextLayout = onTextLayout, modifier = Modifier.weight(1f, fill = false))
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = stringResource(Res.string.item_priority_action),
-                tint = GistiColors.star,
-                modifier = starModifier
-                    .padding(start = InlineStarGap)
-                    .size(InlineStarSize),
-            )
-        }
-    } else {
-        TaskTitleText(item = item, strong = strong, maxLines = maxLines, onTextLayout = onTextLayout, modifier = modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun TaskTitleText(item: ChecklistFillItem, strong: Boolean, maxLines: Int, onTextLayout: (TextLayoutResult) -> Unit, modifier: Modifier) {
     WordCutText(
         text = item.text,
         // Done state is carried by the strike-through and the dimmer text, never by a tinted
@@ -415,15 +392,29 @@ private fun TaskTitleText(item: ChecklistFillItem, strong: Boolean, maxLines: In
             MaterialTheme.colorScheme.onSurface
         },
         maxLines = maxLines,
+        mark = if (showStar && item.priority > 0) ({ InlineStar() }) else null,
+        markSize = InlineStarRoom,
         onTextLayout = onTextLayout,
-        // Width-bounded by the caller: fillMaxWidth on the plain path (mandatory inside a
-        // HorizontalPager, rule ui-card-patterns), a non-filling weight beside the star.
-        modifier = modifier,
+        // fillMaxWidth is mandatory inside a HorizontalPager (rule ui-card-patterns).
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
-private val InlineStarSize: Dp = 16.dp
-private val InlineStarGap: Dp = 6.dp
+/**
+ * The star right after the last word of an important task. READ-ONLY (no clickable - rule ui-card-patterns:
+ * per-item actions live in ItemDetailsSheet). Its description is the sheet's own "Important" label, so the
+ * row reads "..., Important". Give [WordCutText] the room [InlineStarRoom].
+ */
+@Composable
+internal fun InlineStar() = Icon(
+    imageVector = Icons.Filled.Star,
+    contentDescription = stringResource(Res.string.item_priority_action),
+    tint = GistiColors.star,
+    modifier = Modifier.size(InlineStarRoom.height),
+)
+
+/** The star and the gap before it. */
+internal val InlineStarRoom = DpSize(width = 22.dp, height = 16.dp)
 
 /**
  * The second line: everything about the task that is not its text.

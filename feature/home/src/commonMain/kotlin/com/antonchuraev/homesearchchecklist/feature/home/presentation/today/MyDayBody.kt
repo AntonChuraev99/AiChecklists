@@ -1,11 +1,11 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.empty_first_today
 import aichecklists.core.designsystem.generated.resources.empty_or_pick_undated
 import aichecklists.core.designsystem.generated.resources.my_day_done_today
-import aichecklists.core.designsystem.generated.resources.my_day_finished
 import aichecklists.core.designsystem.generated.resources.my_day_more
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
 import aichecklists.core.designsystem.generated.resources.today_empty_state_title
@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,29 +45,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
-import com.antonchuraev.homesearchchecklist.desingsystem.components.FirstRowCard
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardCompact
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardFull
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
+import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
-import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AllDoneCard
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.rememberSettledNow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nextTaskLaterTime
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.timeWithRelativeText
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -96,11 +97,9 @@ internal fun MyDayBody(
 
     LazyColumn(
         state = listState,
-        // wrapContentWidth between the fill and the cap is what lets the cap bind; see TodayBody.
         modifier = modifier
             .fillMaxSize()
-            .wrapContentWidth(Alignment.CenterHorizontally)
-            .adaptiveContentWidth(),
+            .plateContentWidth(),
         contentPadding = rememberDockReservePadding(
             top = AppDimens.SpacingSm,
             // With the shell's 8dp band: 16dp above the plate.
@@ -121,8 +120,16 @@ internal fun MyDayBody(
             content.today.isNotEmpty() -> {
                 plan.next?.let { next ->
                     item(key = "next_task", contentType = "next_task") {
-                        NextCard(next, now, headingFollows = plan.pastDue.isNotEmpty() || plan.later.isNotEmpty(), onIntent = onIntent)
+                        NextCard(next, now, headingFollows = content.today.size > 1, onIntent = onIntent)
                     }
+                }
+                // Earlier days lie on the page, as in the Calendar: each row says its own day.
+                dayGroup("earlier", plan.earlierDays, now, onIntent, isToday = false, dayInHeading = false, lateWord = false) {
+                    MyDayHeading(
+                        text = stringResource(Res.string.calendar_section_past_due),
+                        opensPage = plan.next == null && evening.leftCount == 0,
+                        color = GistiSchedule.overdueContent,
+                    )
                 }
                 // One card for the day: what is late first, then what is ahead.
                 val rest = plan.pastDue + plan.later
@@ -133,12 +140,15 @@ internal fun MyDayBody(
                         } else {
                             stringResource(Res.string.today_section_today)
                         },
-                        opensPage = plan.next == null && evening.leftCount == 0,
+                        opensPage = plan.next == null && plan.earlierDays.isEmpty() && evening.leftCount == 0,
                     )
                 }
             }
             content.allDone -> {
-                item(key = "all_done") { AllDoneCard(content.doneToday) }
+                item(key = "all_done") { AllDoneCard(
+                        caption = pluralStringResource(Res.plurals.my_day_done_today, content.doneToday, content.doneToday),
+                        modifier = RowInset.testTag("my_day_all_done"),
+                    ) }
                 dayGroup("tomorrow", content.tomorrow, now, onIntent, isToday = false) {
                     MyDayHeading(stringResource(Res.string.due_preset_tomorrow))
                 }
@@ -146,10 +156,12 @@ internal fun MyDayBody(
             else -> {
                 if (onAddTask != null) {
                     item(key = "first_row") {
-                        FirstRowCard(
-                            placeholder = stringResource(Res.string.empty_first_today),
+                        StartActionRow(
+                            icon = Icons.Filled.Add,
+                            text = stringResource(Res.string.empty_first_today),
                             onClick = onAddTask,
-                            modifier = RowInset,
+                            position = GroupPosition.Single,
+                            modifier = RowInset.testTag("empty_first_row"),
                         )
                     }
                 }
@@ -174,8 +186,9 @@ internal fun MyDayBody(
 private val RowInset = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizontal)
 
 @Composable
-private fun MyDayHeading(text: String, opensPage: Boolean = false) = AppSectionHeader(
+private fun MyDayHeading(text: String, opensPage: Boolean = false, color: Color = Color.Unspecified) = AppSectionHeader(
     label = text,
+    labelColor = color,
     topPadding = if (opensPage) AppDensity.PlainSectionHeaderFirstTop else Dp.Unspecified,
     modifier = RowInset,
 )
@@ -197,7 +210,7 @@ private fun LazyItemScope.NextCard(
         // A heading brings its own air.
         .padding(bottom = if (headingFollows) 0.dp else AppDimens.SpacingMd)
     if (next.isRecurring) {
-        // Moving one occurrence would move the whole series, so a repeating task has no "1 hour later".
+        // Moving one occurrence would move the whole series, so a repeating task is not moved from here.
         NextTaskCardCompact(
             title = title,
             timeText = timeWithRelativeText(next.dueAt, now),
@@ -214,18 +227,25 @@ private fun LazyItemScope.NextCard(
             containerColor = color,
             onClick = open,
             onDone = done,
+            laterTime = nextTaskLaterTime(next.dueAt, now),
             onLater = { onIntent(TodayIntent.OnTaskLater(next)) },
             modifier = placed,
         )
     }
 }
 
+/**
+ * @param dayInHeading false where the heading gathers several days: the row says its own.
+ * @param lateWord false when the heading already says "Overdue".
+ */
 private fun LazyListScope.dayGroup(
     key: String,
     tasks: List<MyDayTask>,
     now: Long,
     onIntent: (TodayIntent) -> Unit,
     isToday: Boolean = true,
+    dayInHeading: Boolean = !isToday,
+    lateWord: Boolean = true,
     header: @Composable () -> Unit,
 ) {
     if (tasks.isEmpty()) return
@@ -233,7 +253,7 @@ private fun LazyListScope.dayGroup(
     itemsIndexed(tasks, key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
         DayTaskRow(
             task = task,
-            due = task.taskWhen(now, dayInHeading = !isToday),
+            due = task.taskWhen(now, lateWord = lateWord, dayInHeading = dayInHeading),
             position = groupPositionOf(index, tasks.size),
             // The light card is for today.
             onCard = isToday,
@@ -311,35 +331,5 @@ private fun TaskName(title: String) = WordCutText(
     color = MaterialTheme.colorScheme.onSurface,
     maxLines = GroupedTaskTitleMaxLines,
 )
-
-@Composable
-private fun AllDoneCard(doneToday: Int) {
-    Surface(
-        shape = AppShapeTokens.Group,
-        color = AppSurface.card(),
-        modifier = RowInset.fillMaxWidth().testTag("my_day_all_done"),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-            modifier = Modifier.fillMaxWidth().padding(AppDimens.SpacingXl),
-        ) {
-            GistiCloud(width = 104.dp, mood = GistiCloudMood.Happy, animated = true)
-            Text(
-                text = stringResource(Res.string.my_day_finished),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = AppDimens.SpacingSm),
-            )
-            Text(
-                text = pluralStringResource(Res.plurals.my_day_done_today, doneToday, doneToday),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
 
 private val UndatedRowMinHeight = 60.dp

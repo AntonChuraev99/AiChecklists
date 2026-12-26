@@ -17,3 +17,6 @@ internal fun timeWithRelativeText(dueAt: Long, nowMillis: Long): String {
 /** The card wears its list's colour; the system Inbox has the brand blue. */
 internal fun nextTaskColor(checklistId: Long, isInbox: Boolean, colorIndex: Int?): Color =
     if (isInbox) GistiColors.inboxSolid else GistiColors.projectSolid(checklistId, colorIndex)
+
+/** Where "Move to 09:40" moves the task: the very [oneHourLater] the button then runs. */
+internal fun nextTaskLaterTime(dueAt: Long, nowMillis: Long): String = TodayViewModel.formatTime(oneHourLater(dueAt, nowMillis))

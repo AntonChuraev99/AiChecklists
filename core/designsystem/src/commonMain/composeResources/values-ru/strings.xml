@@ -802,6 +802,20 @@
     <string name="reminder_weekday_abbr_fri">Пт</string>
     <string name="reminder_weekday_abbr_sat">Сб</string>
     <string name="reminder_weekday_abbr_sun">Вс</string>
+    <!-- The repeat on a capture chip: the rule AND its hour ("Saturdays 10:00", "Every Mon, Wed 10:00").
+         repeat_day_*: a weekday inside that phrase. repeat_on_day: %1$s = full weekday name,
+         %2$s = repeat_day_*, %3$s = time; a language takes the form it needs. -->
+    <string name="repeat_day_mon">пн</string>
+    <string name="repeat_day_tue">вт</string>
+    <string name="repeat_day_wed">ср</string>
+    <string name="repeat_day_thu">чт</string>
+    <string name="repeat_day_fri">пт</string>
+    <string name="repeat_day_sat">сб</string>
+    <string name="repeat_day_sun">вс</string>
+    <string name="repeat_on_day">По %2$s, %3$s</string>
+    <string name="repeat_on_days">По %1$s, %2$s</string>
+    <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
+    <string name="repeat_at_time">%1$s, %2$s</string>
 
     <!-- Вкладки шторки напоминания -->
     <string name="reminder_tab_once">Один раз</string>
@@ -1663,6 +1677,8 @@
     </plurals>
     <string name="projects_empty_title">Проектов пока нет</string>
     <string name="projects_empty_description">Создайте проект или собирайте задачи во Входящих, а потом разложите их по проектам.</string>
+    <string name="projects_error_title">Не удалось загрузить проекты</string>
+    <string name="projects_error_description">Проекты на месте, попробуйте ещё раз.</string>
 
     <!-- Экран «Обзор» (таб v2, в котором живёт содержимое drawer-навигации control-арма) -->
     <string name="overview_title">Обзор</string>
@@ -2516,12 +2532,12 @@
         <item quantity="other">Сегодня сделано %1$d задачи</item>
     </plurals>
     <string name="next_task_done">Готово</string>
-    <string name="next_task_later">Через час</string>
+    <string name="next_task_later">Перенести на %1$s</string>
     <string name="next_task_mark_done">Отметить выполненным: %1$s</string>
     <string name="next_task_moved">Перенесено на %1$s</string>
     <string name="empty_first_row">О чём не хочется забыть?</string>
     <string name="empty_first_item">Добавьте первую задачу</string>
-    <string name="empty_first_today">Добавьте что-нибудь на сегодня</string>
+    <string name="empty_first_today">Добавить на сегодня</string>
     <string name="empty_try_1">Позвонить маме вечером</string>
     <string name="empty_try_2">Купить молоко и яйца</string>
     <string name="empty_try_3">Зал завтра в 18:00</string>
@@ -2556,6 +2572,8 @@
     <string name="empty_or_pick_undated">Или возьмите задачу без даты</string>
     <string name="next_task_now">Сейчас</string>
     <string name="my_day_finished">Вы всё сделали</string>
+    <!-- Under the line above in a finished project: how many tasks were done. -->
+    <string name="project_done_count">Сделано: %1$d</string>
     <string name="my_day_marked_done">Отмечено выполненным</string>
     <!-- refresh2: call -->
     <string name="voice_call_timer_of">%1$s из %2$s</string>
@@ -2835,7 +2853,7 @@
     <string name="strip_details">Подробнее</string>
     <string name="empty_start_body">Запишите, а я напомню.</string>
     <string name="empty_project_body">Для начала хватит одной строки.</string>
-    <string name="empty_have_link_row">Список уже есть на фото или в файле</string>
+    <string name="empty_have_link_row">Добавить список из фото или файла</string>
     <string name="home_hint_cloud">Облако внизу открывает чат. Удерживайте его, чтобы говорить.</string>
     <string name="home_hint_cloud_action">Открыть чат</string>
     <string name="task_sheet_other_date">Другая дата</string>

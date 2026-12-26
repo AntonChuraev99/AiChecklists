@@ -1,13 +1,13 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.projects
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.main_error_description
 import aichecklists.core.designsystem.generated.resources.main_error_retry
-import aichecklists.core.designsystem.generated.resources.main_error_title
 import aichecklists.core.designsystem.generated.resources.project_look_title
 import aichecklists.core.designsystem.generated.resources.projects_add_checklist
 import aichecklists.core.designsystem.generated.resources.projects_complete
 import aichecklists.core.designsystem.generated.resources.projects_empty_description
+import aichecklists.core.designsystem.generated.resources.projects_error_description
+import aichecklists.core.designsystem.generated.resources.projects_error_title
 import aichecklists.core.designsystem.generated.resources.projects_next
 import aichecklists.core.designsystem.generated.resources.projects_no_items
 import aichecklists.core.designsystem.generated.resources.projects_progress
@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.ChecklistRtl
+import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -125,8 +125,10 @@ fun ProjectsScreen(
                 // The read failed: never an empty list, which would claim the user has no projects.
                 state is ProjectsScreenState.Error -> EmptyState(
                     icon = Icons.Outlined.ErrorOutline,
-                    title = stringResource(Res.string.main_error_title),
-                    description = stringResource(Res.string.main_error_description),
+                    title = stringResource(Res.string.projects_error_title),
+                    description = stringResource(Res.string.projects_error_description),
+                    // At a large font the button is below the fold.
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = contentBottomPadding),
                     action = {
                         AppButton(
                             text = stringResource(Res.string.main_error_retry),
@@ -206,7 +208,8 @@ private fun EmptyProjects(contentBottomPadding: Dp, onIntent: (ProjectsIntent) -
 @Composable
 private fun TemplatesRow(onIntent: (ProjectsIntent) -> Unit, modifier: Modifier = Modifier) {
     StartActionRow(
-        icon = Icons.Outlined.ChecklistRtl,
+        // A stack of sheets: the tab bar's own "Projects" glyph would promise more projects.
+        icon = Icons.Outlined.AutoAwesomeMotion,
         text = stringResource(Res.string.templates_title),
         onClick = { onIntent(ProjectsIntent.OnTemplatesClick) },
         position = GroupPosition.Single,

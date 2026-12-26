@@ -5,6 +5,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.pickNextTask
 import kotlinx.datetime.TimeZone
 
@@ -74,21 +75,34 @@ data class UndatedTask(
     val emoji: String? = null,
 )
 
-/** The day as the page draws it. */
-internal data class MyDayPlan(val next: MyDayTask?, val pastDue: List<MyDayTask>, val later: List<MyDayTask>)
+/**
+ * The day as the page draws it.
+ *
+ * @property earlierDays missed before today: a group of its own under "Overdue", never counted as today's.
+ * @property pastDue missed earlier today.
+ * @property later still ahead today.
+ */
+internal data class MyDayPlan(
+    val next: MyDayTask?,
+    val earlierDays: List<MyDayTask>,
+    val pastDue: List<MyDayTask>,
+    val later: List<MyDayTask>,
+)
 
-/** The next task apart, the rest split at [nowMillis]; starred first, then by time, as on Today. */
+/** The next task apart, then the days before today, then today split at [nowMillis]; starred first, then by time. */
 internal fun planMyDay(
     today: List<MyDayTask>,
     nowMillis: Long,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): MyDayPlan {
     val next = pickNextTask(today, nowMillis, timeZone) { task -> task.dueAt.takeIf { task.itemId != null } }
-    val (pastDue, later) = today
+    val day = epochDayOf(nowMillis, timeZone)
+    val (earlierDays, ofToday) = today
         .filterNot { it.id == next?.id }
         .sortedWith(compareByDescending<MyDayTask> { it.priority }.thenBy { it.dueAt })
-        .partition { it.dueAt < nowMillis }
-    return MyDayPlan(next, pastDue, later)
+        .partition { epochDayOf(it.dueAt, timeZone) < day }
+    val (pastDue, later) = ofToday.partition { it.dueAt < nowMillis }
+    return MyDayPlan(next, earlierDays, pastDue, later)
 }
 
 internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {

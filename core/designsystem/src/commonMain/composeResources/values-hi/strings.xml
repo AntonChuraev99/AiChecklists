@@ -799,6 +799,20 @@
     <string name="reminder_weekday_abbr_fri">शुक्र</string>
     <string name="reminder_weekday_abbr_sat">शनि</string>
     <string name="reminder_weekday_abbr_sun">रवि</string>
+    <!-- The repeat on a capture chip: the rule AND its hour ("Saturdays 10:00", "Every Mon, Wed 10:00").
+         repeat_day_*: a weekday inside that phrase. repeat_on_day: %1$s = full weekday name,
+         %2$s = repeat_day_*, %3$s = time; a language takes the form it needs. -->
+    <string name="repeat_day_mon">सोम</string>
+    <string name="repeat_day_tue">मंगल</string>
+    <string name="repeat_day_wed">बुध</string>
+    <string name="repeat_day_thu">गुरु</string>
+    <string name="repeat_day_fri">शुक्र</string>
+    <string name="repeat_day_sat">शनि</string>
+    <string name="repeat_day_sun">रवि</string>
+    <string name="repeat_on_day">हर %2$s %3$s</string>
+    <string name="repeat_on_days">हर %1$s %2$s</string>
+    <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
+    <string name="repeat_at_time">%1$s %2$s</string>
 
     <!-- Reminder sheet tabs -->
     <string name="reminder_tab_once">एक बार</string>
@@ -1670,6 +1684,8 @@
     </plurals>
     <string name="projects_empty_title">अभी कोई प्रोजेक्ट नहीं</string>
     <string name="projects_empty_description">एक प्रोजेक्ट बनाएं, या इनबॉक्स में टास्क जोड़ें और बाद में प्रोजेक्ट में बांट दें।</string>
+    <string name="projects_error_title">प्रोजेक्ट लोड नहीं हुए</string>
+    <string name="projects_error_description">आपके प्रोजेक्ट सुरक्षित हैं। फिर से कोशिश करें।</string>
 
     <!-- Overview screen (v2 tab hosting what the navigation drawer holds in control) -->
     <string name="overview_title">ओवरव्यू</string>
@@ -2447,12 +2463,12 @@
         <item quantity="other">आज %1$d टास्क पूरे हुए</item>
     </plurals>
     <string name="next_task_done">हो गया</string>
-    <string name="next_task_later">1 घंटे में</string>
+    <string name="next_task_later">%1$s पर ले जाएँ</string>
     <string name="next_task_mark_done">"%1$s" को पूरा मार्क करें</string>
     <string name="next_task_moved">%1$s पर ले जाया गया</string>
     <string name="empty_first_row">क्या याद रखना है?</string>
     <string name="empty_first_item">पहला टास्क जोड़ें</string>
-    <string name="empty_first_today">आज के लिए कुछ जोड़ें</string>
+    <string name="empty_first_today">आज के लिए जोड़ें</string>
     <string name="empty_try_1">शाम को माँ को कॉल करना</string>
     <string name="empty_try_2">दूध और अंडे खरीदना</string>
     <string name="empty_try_3">कल 18:00 बजे जिम</string>
@@ -2483,6 +2499,8 @@
     <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
     <string name="next_task_now">अभी</string>
     <string name="my_day_finished">आपने सब पूरा कर लिया</string>
+    <!-- Under the line above in a finished project: how many tasks were done. -->
+    <string name="project_done_count">पूरे हुए: %1$d</string>
     <string name="my_day_marked_done">पूरा हुआ मार्क किया</string>
     <!-- refresh2: call -->
     <string name="voice_call_timer_of">%2$s में से %1$s</string>
@@ -2730,7 +2748,7 @@
     <string name="strip_details">विवरण</string>
     <string name="empty_start_body">लिख दीजिए, Gisti याद दिलाएगा।</string>
     <string name="empty_project_body">शुरू करने के लिए एक लाइन काफ़ी है।</string>
-    <string name="empty_have_link_row">सूची पहले से फ़ोटो या फ़ाइल में है</string>
+    <string name="empty_have_link_row">फ़ोटो या फ़ाइल से सूची जोड़ें</string>
     <string name="home_hint_cloud">नीचे वाला बादल चैट खोलता है। बोलने के लिए उसे दबाकर रखें।</string>
     <string name="home_hint_cloud_action">चैट खोलें</string>
     <string name="detail_progress_content_description">प्रगति: %2$d में से %1$d पूरे</string>

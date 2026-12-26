@@ -18,11 +18,14 @@ import aichecklists.core.designsystem.generated.resources.calendar_month_6
 import aichecklists.core.designsystem.generated.resources.calendar_month_7
 import aichecklists.core.designsystem.generated.resources.calendar_month_8
 import aichecklists.core.designsystem.generated.resources.calendar_month_9
+import aichecklists.core.designsystem.generated.resources.calendar_next_week
 import aichecklists.core.designsystem.generated.resources.calendar_pick_date
+import aichecklists.core.designsystem.generated.resources.calendar_prev_week
 import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
 import aichecklists.core.designsystem.generated.resources.cancel
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.main_error_description
+import aichecklists.core.designsystem.generated.resources.my_day_finished
 import aichecklists.core.designsystem.generated.resources.ok
 import aichecklists.core.designsystem.generated.resources.today_section_today
 import androidx.compose.foundation.background
@@ -50,12 +53,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,6 +88,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
@@ -88,6 +97,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
@@ -106,6 +116,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import org.jetbrains.compose.resources.StringResource
@@ -119,7 +130,7 @@ internal class CalendarEntryActions(
 )
 
 /**
- * The v2 Calendar page of a phone: a week that turns by swiping, and the chosen day under it.
+ * The v2 Calendar page: a week that turns by swiping, on a wide window by arrows too, and the chosen day under it.
  *
  * The day is the only state: a swipe moves it to the same weekday of the next week, so the month, the week
  * and the list can never disagree.
@@ -144,7 +155,7 @@ internal fun CalendarWeekPage(
     dockReservePx: () -> Int,
 ) {
     val days = (state as? CalendarWeekState.Content)?.days
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().plateContentWidth()) {
         MonthRow(selected, today, onPickDate, onToday = { onSelect(today) })
         WeekPager(days, today, selected, firstDay, onSelect)
         when (state) {
@@ -254,19 +265,48 @@ private fun WeekPager(
         }
     }
 
-    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().testTag(CalendarWeekPagerTag)) { index ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingSm)) {
-            weekDays(weekOfPage(index, firstDay)).forEach { day ->
-                DayCell(
-                    day = day,
-                    entries = days?.byDay?.get(day).orEmpty(),
-                    isToday = day == today,
-                    isSelected = day == selected,
-                    onClick = { onSelect(day) },
-                    modifier = Modifier.weight(1f),
-                )
+    // A mouse has no swipe, so a wide window keeps the arrows.
+    val arrows = rememberAppWindowSizeClass() != AppWindowSizeClass.Compact
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        if (arrows) {
+            WeekArrow(
+                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                description = stringResource(Res.string.calendar_prev_week),
+                enabled = page > 0,
+                onClick = { onSelect(selected.minus(DAYS_PER_WEEK, DateTimeUnit.DAY)) },
+                tag = "calendar_prev_week",
+            )
+        }
+        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).testTag(CalendarWeekPagerTag)) { index ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (arrows) 0.dp else AppDimens.SpacingSm)) {
+                weekDays(weekOfPage(index, firstDay)).forEach { day ->
+                    DayCell(
+                        day = day,
+                        entries = days?.byDay?.get(day).orEmpty(),
+                        isToday = day == today,
+                        isSelected = day == selected,
+                        onClick = { onSelect(day) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
+        if (arrows) {
+            WeekArrow(
+                icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                description = stringResource(Res.string.calendar_next_week),
+                enabled = page < weekPageCount(firstDay) - 1,
+                onClick = { onSelect(selected.plus(DAYS_PER_WEEK, DateTimeUnit.DAY)) },
+                tag = "calendar_next_week",
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekArrow(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit, tag: String) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.testTag(tag)) {
+        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -357,8 +397,10 @@ private fun DayList(
         // pickNextTask looks at today only, so another day has none.
         pickNextTask(plan.open, nowMillis) { entry -> entry.reminderAt.takeIf { entry is TodayReminderInfo.ItemLevel } }
     }
-    // Done rows stay folded while something is open; a day already finished shows them.
-    var doneExpanded by rememberSaveable(selected.toEpochDays()) { mutableStateOf(plan.open.isEmpty()) }
+    // "You finished everything", in words only: the cloud with them is on My day, one tab away.
+    val allDone = selected == today && plan.overdue.isEmpty() && plan.open.isEmpty() && plan.done.isNotEmpty()
+    // Done rows stay folded while something is open or a line says it all; another finished day shows them.
+    var doneExpanded by rememberSaveable(selected.toEpochDays()) { mutableStateOf(plan.open.isEmpty() && !allDone) }
     val listState = rememberLazyListState()
     val shownDay = remember { intArrayOf(selected.toEpochDays().toInt()) }
     LaunchedEffect(selected) {
@@ -401,6 +443,11 @@ private fun DayList(
                 EmptyDay(onAddForDay.takeIf { days.hasOwnAdd(selected, today) })
             }
         }
+        if (allDone) {
+            item(key = "all_done") {
+                DayLine(stringResource(Res.string.my_day_finished), EntryInset.animateItem().testTag("calendar_all_done"))
+            }
+        }
         entryRows(plan.open, nowMillis, entryActions, nearest = nearest)
         if (plan.done.isNotEmpty()) {
             item(key = "done") {
@@ -422,21 +469,26 @@ private fun DayList(
     }
 }
 
+/** The day in one quiet sentence, on the line of the task titles. */
+@Composable
+private fun DayLine(text: String, modifier: Modifier = Modifier) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodyLarge,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier.padding(horizontal = AppDensity.GroupRowPaddingHorizontal),
+)
+
 @Composable
 private fun EmptyDay(onAdd: (() -> Unit)?) {
-    Column(EntryInset.fillMaxWidth().padding(horizontal = AppDensity.GroupRowPaddingHorizontal)) {
-        Text(
-            text = stringResource(Res.string.calendar_day_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(EntryInset.fillMaxWidth()) {
+        DayLine(stringResource(Res.string.calendar_day_empty))
         if (onAdd != null) {
             Surface(
                 onClick = onAdd,
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(top = AppDimens.SpacingMd),
+                modifier = Modifier.padding(start = AppDensity.GroupRowPaddingHorizontal, top = AppDimens.SpacingMd),
             ) {
                 Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(Res.string.calendar_add_for_day), style = MaterialTheme.typography.labelLarge)
@@ -471,12 +523,12 @@ private fun LazyListScope.entryRows(
 }
 
 /**
- * The common task row with its project named. Shared with the wide agenda.
+ * The common task row with its project named.
  *
  * @param dayInHeading false under "Overdue", which gathers several days: the row says its own.
  */
 @Composable
-internal fun CalendarEntryRow(
+private fun CalendarEntryRow(
     entry: TodayReminderInfo,
     nowMillis: Long,
     position: GroupPosition,

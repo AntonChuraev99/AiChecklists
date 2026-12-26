@@ -305,7 +305,8 @@ private fun FirstTaskContent(
 
 /**
  * The question, the examples and the link, one under another. As many examples as fit into [freePx], at
- * least one and at most [most]: the link has to stay in sight. What does not fit even then scrolls.
+ * least one and at most [most]: the link has to stay in sight. When even one example leaves no room for it, the
+ * [header] goes: an example reads as one without the word. What does not fit even then scrolls.
  *
  * @param linkGivesWay with a text in the field the chips take height, and it is the link that goes, not the
  *   example just tapped: the text would not go with the person through that link anyway.
@@ -340,14 +341,17 @@ private fun ExamplesColumn(
         val lines = rows.map { it.measure(loose) }
         val way = links.first().measure(loose)
         val gap = if (top.height > 0) HeadGap.roundToPx() else 0
-        val above = top.height + gap + title.height
+        val cardEnd = AppDensity.GroupEdgePadding.roundToPx()
         val free = freePx()
+        // The link counts even when it gives way: the word must not come back with the first letter typed.
+        val showTitle = top.height + gap + title.height + lines.first().height + cardEnd + way.height <= free
+        val above = top.height + gap + if (showTitle) title.height else 0
         val forRows = free - above - if (linkGivesWay) 0 else way.height
         var shown = 1
         while (shown < most && lines.take(shown + 1).sumOf { it.height } <= forRows) shown++
         // The last row brings the air under itself; without it the card adds the same.
         val card = lines.take(shown).sumOf { it.height } +
-            if (shown < lines.size) AppDensity.GroupEdgePadding.roundToPx() else 0
+            if (shown < lines.size) cardEnd else 0
         val showWay = !linkGivesWay || above + card + way.height <= free
         val used = above + card + if (showWay) way.height else 0
         val back = cards.first().measure(Constraints.fixed(constraints.maxWidth, card))
@@ -356,8 +360,10 @@ private fun ExamplesColumn(
             var y = (height - used) / 2
             top.placeRelative(0, y)
             y += top.height + gap
-            title.placeRelative(0, y)
-            y += title.height
+            if (showTitle) {
+                title.placeRelative(0, y)
+                y += title.height
+            }
             back.placeRelative(0, y)
             var line = y
             lines.take(shown).forEach {

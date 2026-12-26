@@ -18,6 +18,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatWithTimeLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -89,7 +90,7 @@ fun dueLeadLabel(
     nowMillis: Long,
     timeZone: TimeZone,
 ): String? {
-    draft.repeat?.let { return resolveRepeatSummaryLabel(it) }
+    draft.repeat?.let { return resolveRepeatWithTimeLabel(it) }
     if (resolvedDueAt != null) {
         return resolveDueLabel(
             reminderAt = resolvedDueAt,
