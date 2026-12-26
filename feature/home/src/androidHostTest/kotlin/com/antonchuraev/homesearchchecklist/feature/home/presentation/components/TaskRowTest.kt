@@ -12,7 +12,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -282,6 +284,32 @@ class TaskRowTest {
 
         composeTestRule.onNodeWithContentDescription(important, useUnmergedTree = true)
             .assertDoesNotExist()
+    }
+
+    // ── Both zones say what they are (they cover the words under them) ───────
+
+    @Test
+    fun groupedRow_bothZonesAreNamed() = bothZonesAreNamed(grouped = true)
+
+    @Test
+    fun cardRow_bothZonesAreNamed() = bothZonesAreNamed(grouped = false)
+
+    private fun bothZonesAreNamed(grouped: Boolean) {
+        var important = ""
+        composeTestRule.setContent {
+            important = stringResource(Res.string.item_priority_action)
+            RowUnderTest(item = task(priority = 1, reminderAt = tomorrowMorning), compact = false, grouped = grouped)
+        }
+        composeTestRule.waitForIdle()
+
+        val zones = composeTestRule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            .sortedBy { it.boundsInRoot.left }
+            .map { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty() }
+        assertEquals(2, zones.size)
+        assertEquals("Call the dentist", zones[0])
+        assertTrue(zones[1].startsWith("Call the dentist, "), zones[1])
+        assertTrue("09:00" in zones[1], zones[1])
+        assertTrue(zones[1].endsWith(", $important"), zones[1])
     }
 
     @Composable

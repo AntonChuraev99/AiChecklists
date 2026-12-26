@@ -290,7 +290,7 @@ class DeskWidgetNewDayTest {
 
     private companion object {
         val THE_DAY = arrayOf(
-            DeskTileKind.Today to "1 left", DeskTileKind.NextReminder to "today",
+            DeskTileKind.Today to "1 task left", DeskTileKind.NextReminder to "today",
             DeskTileKind.Checklist to "0 of 1 done", DeskTileKind.WeekAhead to "1 task",
         )
         val THE_NEXT_DAY = arrayOf(

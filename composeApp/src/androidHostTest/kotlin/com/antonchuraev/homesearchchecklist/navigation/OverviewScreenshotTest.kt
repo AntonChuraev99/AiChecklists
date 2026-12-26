@@ -176,7 +176,7 @@ class OverviewScreenshotTest {
                         bottomPadding = if ("w1280" in qualifiers) 0.dp else V2ShellMetrics.FabBandPadding,
                         onAction = {},
                         retryingSync = retrying,
-                        headerActions = { CreditsToolbarAction(source = CreditsChipSource.V2_OVERVIEW) },
+                        headerActions = { CreditsToolbarAction(source = CreditsChipSource.V2_OVERVIEW, quiet = true) },
                     )
                 }
             }

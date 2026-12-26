@@ -75,6 +75,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         ReminderLong(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 18, LONG_LIST)))),
         ReminderLongMissed(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 6, LONG_LIST, 17)))),
         ChecklistLong(DeskTileKind.Checklist, DeskWidgetTarget.List(6L, null), DeskWidgetData.OneList(list(2, 7, name = LONG_LIST).let { it.copy(items = it.items + task(LONG_TASK, -20, LONG_LIST).item) })),
+        TodayUndated(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf("Buy batteries", "Milk").map { DeskTask(ChecklistFillItem(text = it, checked = false), checklistId = 1L, listTitle = "Inbox") })),
         Loading(DeskTileKind.Today, null, null),
         Removed(DeskTileKind.Checklist, DeskWidgetTarget.Removed("gone"), DeskWidgetData.Static),
         Choose(DeskTileKind.Checklist, DeskWidgetTarget.NeedsChoice, DeskWidgetData.Static),

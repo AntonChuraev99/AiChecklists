@@ -300,7 +300,8 @@ class MorningSummaryTest {
             putInInbox(task("Buy batteries", null), task("Milk", null), task("Eggs", null))
             summary.onAlarm()
             assertEquals("Buy batteries, and 2 more" to "3 tasks without a time", shown().title() to shown().text(), time)
-            assertEquals(listOf("Open today"), shown().actions.map { it.title.toString() })
+            assertEquals(listOf("Open Inbox"), shown().actions.map { it.title.toString() })
+            assertEquals("MorningSummaryInbox", destinationOfTap(), "the plan says tasks without a date, Today shows none")
         }
     }
 
@@ -506,7 +507,11 @@ class MorningSummaryTest {
         assertTrue(intent.isImmutable)
         assertTrue(PushAnalytics.isPushIntent(intent.savedIntent))
         assertEquals(MainActivity::class.java.name, intent.savedIntent.component?.className)
+        assertEquals("MorningSummary", destinationOfTap())
     }
+
+    private fun destinationOfTap(): String? =
+        Shadows.shadowOf(shown().contentIntent).savedIntent.getStringExtra("desk_widget_destination")
 
     // ─── The free reminder limit ───
 

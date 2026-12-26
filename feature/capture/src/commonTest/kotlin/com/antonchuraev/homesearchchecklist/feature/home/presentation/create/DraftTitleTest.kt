@@ -47,6 +47,31 @@ class DraftTitleTest {
         "Dinner tonight at 8" to "Dinner",
     )
 
+    /** The chip a screen put there gives way to the words; a chip the person tapped does not. */
+    @Test
+    fun aDateTypedOverTheScreensOwnChipWins() {
+        val text = "Выпить таблетку сегодня в 17:36"
+        val token = parser.parse(text, now.toEpochMilliseconds(), TimeZone.UTC)
+        val typedAt = Instant.parse("2026-12-25T17:36:00Z").toEpochMilliseconds()
+
+        val screens = dayScreenDraft(now, TimeZone.UTC).copy(text = text, parsedToken = token)
+        assertEquals(typedAt, screens.resolveReminderAtNow(now, TimeZone.UTC))
+        assertEquals("Выпить таблетку", screens.title())
+        // The words erased: the screen's chip is back.
+        assertEquals(
+            dayScreenDraft(now, TimeZone.UTC).reminderAt,
+            screens.copy(text = "Выпить таблетку", parsedToken = null).resolveReminderAtNow(now, TimeZone.UTC),
+        )
+
+        val seeded = TaskDraft(text = text, parsedToken = token).seededFor(CaptureDay.Tomorrow, now, TimeZone.UTC)
+        assertEquals(typedAt, seeded.resolveReminderAtNow(now, TimeZone.UTC))
+
+        val tapped = TaskDraft(text = text, parsedToken = token)
+            .withPreset(ItemCreateReminderPreset.TOMORROW_MORNING, now, TimeZone.UTC)
+        assertEquals(tapped.reminderAt, tapped.resolveReminderAtNow(now, TimeZone.UTC))
+        assertEquals(text, tapped.title())
+    }
+
     /** A date said twice is a small flaw, a lost word is not. */
     @Test
     fun aWordThatMeansMoreThanTheDateStays() = check(

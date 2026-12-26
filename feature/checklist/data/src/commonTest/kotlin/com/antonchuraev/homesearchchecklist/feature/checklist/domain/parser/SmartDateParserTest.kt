@@ -45,6 +45,31 @@ class SmartDateParserTest {
         LocalDateTime(year, month, day, hour, minute)
             .toInstant(timeZone).toEpochMilliseconds()
 
+    // ─── One due is never glued from two tasks ────────────────────────────────
+
+    private fun due(input: String): Long? = parser.parse(input, now, timeZone)?.reminderAt
+
+    @Test
+    fun severalTasks_theFirstWholeDueStays() {
+        assertEquals(
+            localMillis(2026, 5, 14, 15),
+            due("купить билеты завтра в 15:00, забрать паспорт во вторник, молоко, хлеб"),
+        )
+        assertEquals(localMillis(2026, 5, 14, 9), due("позвонить завтра; отчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("позвонить завтра\nотчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("завтра купить хлеб, отчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("call Mum tomorrow, report at 15:00"))
+    }
+
+    @Test
+    fun aCommaBetweenADayAndItsOwnTime_keepsThemTogether() {
+        assertEquals(localMillis(2026, 5, 14, 15), due("завтра, в 15:00"))
+        assertEquals(localMillis(2026, 5, 19, 15), due("во вторник, 15:00"))
+        assertEquals(localMillis(2026, 5, 19, 15), due("позвонить во вторник, в 15:00, не забыть"))
+        assertEquals(localMillis(2026, 5, 14, 15), due("в 15:00, завтра"))
+        assertEquals(localMillis(2026, 5, 14, 17), due("tomorrow, at 5pm"))
+    }
+
     // ─── RU Happy Path (10 tests) ─────────────────────────────────────────────
 
     @Test
