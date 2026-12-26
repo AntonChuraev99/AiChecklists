@@ -195,6 +195,16 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, onboarding, first look at the pictures by the main agent -> one question, three ready examples, one field. Sent back: a
   broken line at the edge of the plate, a stray spinner beside "Skip", "Mum" against "Mom" elsewhere. Next, in this order: merge the
   repeat fix and the onboarding, a fresh critic on the onboarding, then the weak screens starting with the reminder.
+- 2026-12-26, compose-expert, step 5 (projects, my day, calendar, project) -> `2a8d0a4d`, `6ea794a8`. Looked at by the main agent on
+  360 and 320 dp: calmer, nothing is cut. "N more today" counts the rows under it, so the removed check of the old counter is right.
+- 2026-12-26, repeat on chosen days -> the bug was real, ten new checks failed before the fix. `f754fcaa`, `75f59593`; the text parser had
+  its own copy of the mistake. Repeats saved earlier may ring once more on a wrong day. Next: smart add may set a one-time reminder
+  and a repeat for the same minute (by the code, not reproduced).
+- 2026-12-26, fresh critic of step 5 and the onboarding -> 12 findings, all accepted. The worst three tell a wrong time: "In an hour"
+  counts from the due time, tasks of past days are counted as today's, a weekly example turns into a chip that reads as one day.
+  Weakest screen now: my day with overdue tasks.
+- 2026-12-26, onboarding merged into the branch by hand, eight conflicts; the store of dictated words moved to `:feature:capture`
+  together with the dictation. Five modules, the Inbox and the shell checks are green, the debug APK builds. Not seen on an emulator.
 
 ## Machine
 
