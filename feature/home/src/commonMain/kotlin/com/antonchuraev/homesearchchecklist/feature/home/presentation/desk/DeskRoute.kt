@@ -78,6 +78,8 @@ fun DeskRoute(
     modifier: Modifier = Modifier,
     header: HomeHeaderHost? = null,
     viewModel: DeskViewModel = koinViewModel(),
+    /** Analytics `source` of the credits chip on the desk's line; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     val screenState = viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     val state by screenState
@@ -228,6 +230,7 @@ fun DeskRoute(
             local = local,
             scroll = scroll,
             header = header,
+            creditsSource = creditsSource,
             question = question,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },

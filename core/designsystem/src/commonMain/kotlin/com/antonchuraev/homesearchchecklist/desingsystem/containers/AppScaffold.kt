@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +49,7 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -120,6 +122,12 @@ fun AppScaffold(
      * labels stacked on top of each other.
      */
     startAlignedTitle: Boolean = false,
+    /**
+     * For a page whose content stands in the [plateContentWidth] column: on Medium/Expanded the bar's
+     * title starts on the same line as that column's cards. The bar stays full width. Compact is the same
+     * either way.
+     */
+    titleOnPlate: Boolean = false,
     /**
      * The bar title is a scroll-revealed copy of an in-content heading (the checklist detail's header
      * card): the screen passes [title] only while that heading is scrolled under the bar, and null
@@ -325,18 +333,31 @@ fun AppScaffold(
                         )
                     }
                 } else {
-                    MediumTopAppBar(
-                        title = { titleSlot(MaterialTheme.typography.headlineSmall) },
-                        navigationIcon = resolvedNavigationIcon,
-                        colors = TopAppBarDefaults.mediumTopAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                            titleContentColor = MaterialTheme.colorScheme.onBackground
-                        ),
-                        actions = { actions() },
-                        scrollBehavior = scrollBehavior,
-                        expandedHeight = TopAppBarDefaults.MediumAppBarExpandedHeight + extraBarHeight,
-                    )
+                    val mediumBar: @Composable (WindowInsets) -> Unit = { barInsets ->
+                        MediumTopAppBar(
+                            title = { titleSlot(MaterialTheme.typography.headlineSmall) },
+                            navigationIcon = resolvedNavigationIcon,
+                            colors = TopAppBarDefaults.mediumTopAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background,
+                                scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                                titleContentColor = MaterialTheme.colorScheme.onBackground
+                            ),
+                            actions = { actions() },
+                            scrollBehavior = scrollBehavior,
+                            expandedHeight = TopAppBarDefaults.MediumAppBarExpandedHeight + extraBarHeight,
+                            windowInsets = barInsets,
+                        )
+                    }
+                    if (titleOnPlate) {
+                        BoxWithConstraints {
+                            // The bar pads its title by ScreenPaddingHorizontal itself, as the column pads its cards.
+                            val margin = ((maxWidth - PlateContentMaxWidth - AppDimens.ScreenPaddingHorizontal * 2) / 2)
+                                .coerceAtLeast(0.dp)
+                            mediumBar(TopAppBarDefaults.windowInsets.union(WindowInsets(left = margin, right = margin)))
+                        }
+                    } else {
+                        mediumBar(TopAppBarDefaults.windowInsets)
+                    }
                 }
             }
         },

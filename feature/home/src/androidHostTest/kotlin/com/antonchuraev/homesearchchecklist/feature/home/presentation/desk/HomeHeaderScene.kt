@@ -40,6 +40,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.context.startKoin
@@ -156,6 +157,7 @@ class HomeHeaderScene {
             skeletonDelayMillis = 0L,
             scroll = scroll,
             header = host,
+            creditsSource = CreditsChipSource.V2_DESK,
         )
     }
 
@@ -173,6 +175,7 @@ class HomeHeaderScene {
         createDockOpen = dockOpen,
         onCreateDockDismiss = { dockOpen = false },
         sharedHeader = shared,
+        creditsSource = CreditsChipSource.V2_INBOX,
     )
 
     private object NoLogger : AppLogger {

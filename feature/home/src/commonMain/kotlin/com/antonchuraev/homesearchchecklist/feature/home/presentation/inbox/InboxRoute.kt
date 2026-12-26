@@ -131,6 +131,8 @@ fun InboxRoute(
     /** Opens the "add a widget" flow from the "Notifications are off" card; null = no such button. */
     onAddWidget: (() -> Unit)? = null,
     viewModel: InboxViewModel = koinViewModel(),
+    /** Analytics `source` of the credits chip on the tab row; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     // A state, not an event: re-sending the same request is a no-op in the ViewModel, so a remount of
@@ -253,6 +255,7 @@ fun InboxRoute(
         projectStart = projectStart,
         onAddWidget = onAddWidget,
         captureVoice = voice,
+        creditsSource = creditsSource,
         question = rememberQuestionSlot(viewModel.captureQuestion),
     )
     viewModel.captureQuestion?.let { holder ->

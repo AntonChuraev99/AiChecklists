@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.repository.PaywallRepository
+import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +66,7 @@ class CreditsBadgeProviderImpl(
         CreditsBadge(
             credits = userData.aiCredits,
             isPremium = isPremiumUser(status, userData.isPremium),
+            isBalanceKnown = userData.isBalanceKnown(),
         )
     }.retryWhen { cause, attempt ->
         // Cancellation is not a failure — retrying it would resurrect a stream whose screen is gone.
@@ -90,8 +92,11 @@ class CreditsBadgeProviderImpl(
      */
     override fun currentBadge(): CreditsBadge {
         val userData = userDataRepository.getUserDataFlow().value
-        return CreditsBadge(credits = userData.aiCredits, isPremium = userData.isPremium)
+        return CreditsBadge(credits = userData.aiCredits, isPremium = userData.isPremium, isBalanceKnown = userData.isBalanceKnown())
     }
+
+    /** The rule of the Analyze screen and the chat: an unregistered install has no wallet to read yet. */
+    private fun UserData.isBalanceKnown(): Boolean = userId.isNotBlank() || aiCredits > 0
 }
 
 /**

@@ -259,6 +259,7 @@ fun AnalyzeScreenContent(
         title = stringResource(if (screenState.isFillMode) Res.string.analyze_fill_title else Res.string.analyze_title),
         subtitle = screenState.targetChecklist?.name?.takeIf { screenState.isFillMode && it.isNotBlank() },
         startAlignedTitle = true,
+        titleOnPlate = true,
         onBackButtonClick = { onIntent(AnalyzeScreenIntent.OnBackClick) },
         scrollBehavior = scrollBehavior,
         bottomBar = {

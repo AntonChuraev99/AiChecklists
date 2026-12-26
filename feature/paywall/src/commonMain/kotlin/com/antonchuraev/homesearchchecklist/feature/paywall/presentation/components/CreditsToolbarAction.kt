@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCreditsChip
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
@@ -40,9 +43,11 @@ object CreditsChipSource {
  * даже не могу найти где пейвол открыть с главного экрана"); a component that costs a host one line
  * is the shape that keeps that from happening again the next time a tab is added.
  *
- * ## Always visible, never a silent no-op
- * The chip renders in every state: a count when the user has credits, the "Get More" CTA at zero, a
- * "PRO" badge for subscribers. It is never hidden, and its tap always lands somewhere real — free
+ * ## Always visible once the wallet is read, never a silent no-op
+ * The chip renders in every known state: a count when the user has credits, the "Get More" CTA at zero, a
+ * "PRO" badge for subscribers. While the balance is unknown ([CreditsBadge.isBalanceKnown]) nothing is
+ * drawn, so a newcomer never reads "no credits" before the server answers; the room is kept, so the row
+ * does not jump. Once drawn, its tap always lands somewhere real — free
  * users on the paywall (carrying [source]), subscribers on the subscription-status screen. Hiding it
  * at zero credits, or leaving it inert, would re-create exactly the defect it is here to fix.
  *
@@ -57,11 +62,13 @@ object CreditsChipSource {
  * got forgotten would be invisible (a missing chip looks like a design choice, not a bug).
  *
  * @param source which surface is reporting this tap — one of [CreditsChipSource].
+ * @param quiet see [AppCreditsChip].
  */
 @Composable
 fun CreditsToolbarAction(
     source: String,
     modifier: Modifier = Modifier,
+    quiet: Boolean = false,
 ) {
     val badgeProvider: CreditsBadgeProvider = koinInject()
     val entryPoint: PremiumEntryPoint = koinInject()
@@ -72,10 +79,23 @@ fun CreditsToolbarAction(
     val badgeFlow = remember(badgeProvider) { badgeProvider.badge() }
     val badge by badgeFlow.collectAsState(initial = seed)
 
+    if (!badge.isBalanceKnown) {
+        AppCreditsChip(
+            credits = PlaceholderCredits,
+            modifier = modifier.alpha(0f).clearAndSetSemantics {},
+            quiet = quiet,
+        )
+        return
+    }
+
     AppCreditsChip(
         credits = badge.credits,
         isPremium = badge.isPremium,
         onClick = { entryPoint.open(isPremium = badge.isPremium, source = source) },
         modifier = modifier,
+        quiet = quiet,
     )
 }
+
+/** Sizes the room kept for the chip: two digits, the usual balance. Never seen. */
+private const val PlaceholderCredits = 88

@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,6 +60,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeD
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeListHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxIntent
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -200,9 +202,16 @@ private fun homeDateForms(day: LocalDate): List<String> {
  * desk's ⋮.
  *
  * @param onOpenList null = there is no list to go to; the ⋮ stands alone.
+ * @param creditsSource see [HomeCreditsChip]; null draws no chip.
  */
 @Composable
-internal fun DeskListLine(onOpenList: (() -> Unit)?, onEditHome: (() -> Unit)?, onAddWidget: () -> Unit, onHomeSettings: () -> Unit) {
+internal fun DeskListLine(
+    onOpenList: (() -> Unit)?,
+    onEditHome: (() -> Unit)?,
+    onAddWidget: () -> Unit,
+    onHomeSettings: () -> Unit,
+    creditsSource: String? = null,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = DeskListLineHeight).padding(horizontal = AppDimens.SpacingSm),
         verticalAlignment = Alignment.CenterVertically,
@@ -226,6 +235,8 @@ internal fun DeskListLine(onOpenList: (() -> Unit)?, onEditHome: (() -> Unit)?, 
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
+                            // Wraps beside the chip on a narrow phone; the arrow keeps its place.
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                     Icon(
@@ -237,12 +248,39 @@ internal fun DeskListLine(onOpenList: (() -> Unit)?, onEditHome: (() -> Unit)?, 
                 }
             }
         }
+        creditsSource?.let { HomeCreditsChip(it) }
         DeskOverflowMenu(onEditHome = onEditHome, onAddWidget = onAddWidget, onHomeSettings = onHomeSettings)
     }
 }
 
 internal const val DESK_OPEN_LIST_TAG = "desk_open_list"
 private val DeskListLineHeight = 48.dp
+
+/**
+ * The credit balance on the line under the header, before the ⋮: the Home tab's door to the paywall. Quiet
+ * and capped in size like the header's date, so it takes little from the tabs; 48dp to the finger.
+ */
+@Composable
+internal fun HomeCreditsChip(source: String) {
+    CappedFontScale(DATE_FONT_SCALE_CAP) {
+        CreditsToolbarAction(
+            source = source,
+            modifier = Modifier.testTag(HOME_CREDITS_CHIP_TAG).minimumInteractiveComponentSize(),
+            quiet = true,
+        )
+    }
+}
+
+/** The end of the list's tab row: the credits chip and the ⋮. */
+@Composable
+internal fun ListTabTrailing(list: HomeListHeader?, creditsSource: String?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        creditsSource?.let { HomeCreditsChip(it) }
+        ListMenu(list, Modifier.padding(end = AppDimens.SpacingXs))
+    }
+}
+
+internal const val HOME_CREDITS_CHIP_TAG = "home_credits_chip"
 
 /**
  * The list's ⋮, at the end of its tab row: display options on the Inbox; on a project page the screen

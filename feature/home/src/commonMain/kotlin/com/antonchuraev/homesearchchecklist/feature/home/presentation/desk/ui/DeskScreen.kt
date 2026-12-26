@@ -207,6 +207,8 @@ fun DeskScreen(
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
     question: CaptureQuestionSlot? = null,
+    /** Analytics `source` of the credits chip on the line under the header; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     var local by local
     // Back on a draft folds its Change panel, then puts the bar away; the draft stays on the desk.
@@ -249,6 +251,7 @@ fun DeskScreen(
         wallClock = ::currentTimeMillis,
         scroll = scroll,
         header = header,
+        creditsSource = creditsSource,
         question = question,
     )
 }
@@ -287,6 +290,7 @@ fun DeskContent(
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
     question: CaptureQuestionSlot? = null,
+    creditsSource: String? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
@@ -491,6 +495,7 @@ fun DeskContent(
                     onEditHome = if (content != null) ({ onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) }) else null,
                     onAddWidget = openGallery,
                     onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                    creditsSource = creditsSource,
                 )
             }
             when (state) {

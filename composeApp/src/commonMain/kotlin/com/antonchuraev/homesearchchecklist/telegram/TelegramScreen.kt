@@ -197,6 +197,7 @@ internal fun TelegramScreenLayout(
     AppScaffold(
         title = stringResource(Res.string.telegram_title),
         startAlignedTitle = true,
+        titleOnPlate = true,
         onBackButtonClick = onBack,
         bottomBar = { PinnedActions(state, onAction) },
         snackbarHost = {

@@ -2823,11 +2823,13 @@ fun App() {
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
                         onOpenChat = openChatFromCloud,
                         onTop = v2InboxOnTop,
+                        deskCreditsSource = CreditsChipSource.V2_DESK,
                         inbox = { sharedHeader, backReturnsToDesk, captureRequest ->
                         val shellLaunches: ShellLaunchRequests = koinInject()
                         val shellLaunch by shellLaunches.pending.collectAsState()
                         val captureHandoff: CaptureHandoffRepository = koinInject()
                         InboxRoute(
+                            creditsSource = CreditsChipSource.V2_INBOX,
                             handedDraft = (shellLaunch as? ShellLaunch.OpenCapture)?.takeIf { it.text.isNotEmpty() },
                             // The dock shows the text: only now may the kept copy go.
                             onHandedDraftShown = { launch ->

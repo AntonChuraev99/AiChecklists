@@ -12,7 +12,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,6 +29,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskListLine
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HOME_CREDITS_CHIP_TAG
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
@@ -40,6 +45,7 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.Credi
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 import org.junit.After
@@ -47,6 +53,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -71,7 +78,7 @@ import kotlin.test.assertTrue
  *     the paywall under a shared or wrong source would be invisible in Amplitude in exactly the same
  *     way an absent chip is, which is the failure mode that let this ship.
  *
- * The Inbox gave its chip up on 2026-12-26 (SPEC lighter-screens): it keeps one row for the date and the switch.
+ * The Home tab draws its chip on the line under the header (the list's tab row, the desk's line), before ⋮.
  *
  * The fourth tab (Overview) lives in `composeApp` and is pinned by `OverviewCreditsChipTest` there.
  *
@@ -112,10 +119,7 @@ class V2CreditsChipTest {
 
     // ── Inbox ────────────────────────────────────────────────────────────────
 
-    /**
-     * The Inbox has no chip since the lighter screens of 2026-12-26 (SPEC: credits live on Overview and in
-     * the chat). Its other action must survive that: ⋮ is there, it opens, and display options work.
-     */
+    /** The chip stands beside ⋮, which must keep working: it is there, it opens, and display options work. */
     @Test
     fun inboxTab_keepsItsMenu() {
         var displayOptions = ""
@@ -152,6 +156,111 @@ class V2CreditsChipTest {
         assertTrue(InboxIntent.OnDisplayOptionsClick in intents, "display options must open; sent: $intents")
     }
 
+    @Test
+    fun inboxTab_drawsTheCreditsChip_andTapsOpenThePaywallAsTheInboxSurface() {
+        var chipLabel = ""
+        composeTestRule.setContent {
+            chipLabel = stringResource(Res.string.credits_display, 5)
+            AppTheme(darkTheme = false) {
+                InboxScreen(
+                    state = inboxContent(),
+                    contentBottomPadding = 0.dp,
+                    onIntent = {},
+                    snackbarHostState = SnackbarHostState(),
+                    swallowRootBack = false,
+                    createDockOpen = false,
+                    onCreateDockDismiss = {},
+                    creditsSource = CreditsChipSource.V2_INBOX,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // The pill is drawn 28dp high; the finger gets 48dp both ways.
+        val touch = composeTestRule.onNodeWithTag(HOME_CREDITS_CHIP_TAG).fetchSemanticsNode().touchBoundsInRoot
+        val min = with(composeTestRule.density) { 48.dp.toPx() } - 1f
+        assertTrue(touch.width >= min && touch.height >= min, "touch target: " + touch)
+        composeTestRule.onNodeWithContentDescription(chipLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(chipLabel).performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(false to "v2_inbox_credits_chip"), entryPoint.opened)
+    }
+
+    @Test
+    fun deskLine_atZeroCredits_drawsAQuietChip_namedGetMore_thatOpensThePaywallAsTheDeskSurface() {
+        badge = CreditsBadge(credits = 0, isPremium = false)
+        var getMore = ""
+        composeTestRule.setContent {
+            getMore = stringResource(Res.string.credits_get_more)
+            AppTheme(darkTheme = false) {
+                DeskListLine(
+                    onOpenList = {},
+                    onEditHome = {},
+                    onAddWidget = {},
+                    onHomeSettings = {},
+                    creditsSource = CreditsChipSource.V2_DESK,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // The number, not the sentence: the chip is quiet on the Home tab. A screen reader still gets the words.
+        composeTestRule.onNodeWithText("0", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(getMore).performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(false to "v2_desk_credits_chip"), entryPoint.opened)
+    }
+
+    @Test
+    fun inboxTab_withAnUnreadWallet_drawsNoChip_thenShowsZeroAndEighty() {
+        val wallet = MutableStateFlow(CreditsBadge(credits = 0, isPremium = false, isBalanceKnown = false))
+        loadKoinModules(
+            module {
+                single<CreditsBadgeProvider> {
+                    object : CreditsBadgeProvider {
+                        override fun badge(): Flow<CreditsBadge> = wallet
+                        override fun currentBadge(): CreditsBadge = wallet.value
+                    }
+                }
+            },
+        )
+        var getMore = ""
+        var eighty = ""
+        composeTestRule.setContent {
+            getMore = stringResource(Res.string.credits_get_more)
+            eighty = stringResource(Res.string.credits_display, 80)
+            AppTheme(darkTheme = false) {
+                InboxScreen(
+                    state = inboxContent(),
+                    contentBottomPadding = 0.dp,
+                    onIntent = {},
+                    snackbarHostState = SnackbarHostState(),
+                    swallowRootBack = false,
+                    createDockOpen = false,
+                    onCreateDockDismiss = {},
+                    creditsSource = CreditsChipSource.V2_INBOX,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        // Unknown: no number, no words, nothing to tap; only the room is kept.
+        composeTestRule.onAllNodesWithText("0").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("88").assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription(getMore).assertCountEquals(0)
+
+        wallet.value = CreditsBadge(credits = 0, isPremium = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("0", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(getMore).assertIsDisplayed()
+
+        wallet.value = CreditsBadge(credits = 80, isPremium = false)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription(eighty).assertIsDisplayed()
+    }
+
+    /** A host that names no source (a preview, a two-pane copy) draws no chip. */
     @Test
     fun inboxTab_drawsNoChip() {
         var chipLabel = ""

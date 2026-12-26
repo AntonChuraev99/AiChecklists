@@ -85,6 +85,7 @@ fun McpScreen(onBack: () -> Unit) {
     AppScaffold(
         title = stringResource(Res.string.mcp_title),
         startAlignedTitle = true,
+        titleOnPlate = true,
         onBackButtonClick = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) {

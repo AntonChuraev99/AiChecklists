@@ -98,6 +98,8 @@ fun HomeTabRoute(
     appSnackbar: SnackbarHostState? = null,
     holder: HomeViewHolder = koinInject(),
     onTop: Boolean = true,
+    /** Analytics `source` of the credits chip in the widgets view; the list view's is the host's own. */
+    deskCreditsSource: String? = null,
 ) {
     val viewState = holder.view.collectAsStateWithLifecycle()
     val view by viewState
@@ -166,6 +168,7 @@ fun HomeTabRoute(
                     },
                     onOpenProjects = onOpenProjects,
                     header = header,
+                    creditsSource = deskCreditsSource,
                 )
             },
             list = { shown ->

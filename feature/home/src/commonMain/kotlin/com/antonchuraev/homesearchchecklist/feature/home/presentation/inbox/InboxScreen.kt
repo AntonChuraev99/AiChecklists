@@ -156,7 +156,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.While
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeHeaderHeight
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeViewMotion
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ListMenu
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ListTabTrailing
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
@@ -253,6 +253,8 @@ fun InboxScreen(
     question: CaptureQuestionSlot? = null,
     /** Dictation into the dock's empty field; null = no microphone. */
     captureVoice: CaptureVoice? = null,
+    /** Analytics `source` of the credits chip on the tab row; **null draws no chip**. */
+    creditsSource: String? = null,
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
     WhilePageShown { LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.INBOX) } }
@@ -515,7 +517,7 @@ fun InboxScreen(
                             pages = listOf(PageTab(stringResource(Res.string.inbox_checklist_name))),
                             selectedIndex = 0,
                             onSelect = {},
-                            trailing = { ListMenu(header, Modifier.padding(end = AppDimens.SpacingXs)) },
+                            trailing = { ListTabTrailing(header, creditsSource) },
                             modifier = InboxTabRowModifier,
                         )
                     }
@@ -553,7 +555,7 @@ fun InboxScreen(
                             onAddWidget = onAddWidget,
                             questionOnScreen = asking,
                             quietStart = question?.quietStart == true,
-                            menu = { ListMenu(header, Modifier.padding(end = AppDimens.SpacingXs)) },
+                            menu = { ListTabTrailing(header, creditsSource) },
                         )
                     }
                 }
