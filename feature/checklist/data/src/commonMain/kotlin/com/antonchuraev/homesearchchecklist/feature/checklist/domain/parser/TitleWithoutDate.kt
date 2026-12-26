@@ -67,11 +67,11 @@ private fun String.closesAt(last: Int): Boolean {
 private fun String.goesOnAfter(last: Int): Boolean = GoesOn.containsMatchIn(substring(last + 1))
 
 /**
- * A date the task opens with can be followed by the task itself: "Tomorrow call Mum", "В пятницу сдать отчёт".
+ * A date the task opens with can be followed by the task itself: "Tomorrow call Mum", "1 января ёлка", "В пятницу сдать отчёт".
  * A bare day of the week or a repeat can not: "Friday concert", "Weekly report".
  */
 private fun String.opensWith(day: IntRange, display: ChipDisplay): Boolean =
-    display is ChipDisplay.RelativeDay || display is ChipDisplay.RelativeOffset ||
+    display is ChipDisplay.RelativeDay || display is ChipDisplay.RelativeOffset || display is ChipDisplay.DayAndMonth ||
         substring(day).substringBefore(' ').lowercase() in OpeningPrepositions
 
 /** The day word with the preposition before it; null when the words around it change what it means. */
@@ -118,7 +118,7 @@ private fun String.without(ranges: List<IntRange>): String? {
         .replace(Regex("([,;:])(?=[,.;:!?])"), "")
         .trim(' ', ',', ';', ':', '-', '–', '—')
         .takeIf { left -> left.any(Char::isLetterOrDigit) }
-        ?.let { left -> if (first().isUpperCase()) left.replaceFirstChar(Char::uppercaseChar) else left }
+        ?.let { left -> if (first().isUpperCase() || first().isDigit()) left.replaceFirstChar(Char::uppercaseChar) else left }
 }
 
 private val Spaces = Regex("\\s+")

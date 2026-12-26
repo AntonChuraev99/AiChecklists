@@ -222,7 +222,7 @@ class TodayViewModel(
     // "N tasks done today" of the My day page. Null (hand-built test VMs) = a finished day reads as empty.
     private val completedItems: CompletedItemsRepository? = null,
     // The end of the day on "My day". Null (hand-built test VMs) = no evening card.
-    carryOver: CarryOverUseCase? = null,
+    private val carryOver: CarryOverUseCase? = null,
     morningSummary: MorningSummaryRepository? = null,
     datastore: AppDatastore? = null,
     // The shared item sheet over the Calendar page.
@@ -800,11 +800,16 @@ class TodayViewModel(
             }
     }
 
-    /** One local day. Tomorrow and the undated tasks are read only once nothing is left today. */
+    /**
+     * One local day, with what stayed from the days before it: the same tasks the morning notification counts
+     * ([CarryOverUseCase]). Tomorrow and the undated tasks are read only once nothing of it all is left.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> =
-        repository.observeRemindersInRange(range.first, range.second).flatMapLatest { infos ->
-            val today = infos.map { it.toMyDayTask() }
+        combine(
+            carryOver?.observeStayedFromYesterday(Instant.fromEpochMilliseconds(range.first)) ?: flowOf(emptyList()),
+            repository.observeRemindersInRange(range.first, range.second),
+        ) { stayed, ofToday -> (stayed + ofToday).map { it.toMyDayTask() } }.flatMapLatest { today ->
             if (today.isNotEmpty()) {
                 flowOf(MyDayState.Content(nowMillis = range.first, today = today))
             } else {

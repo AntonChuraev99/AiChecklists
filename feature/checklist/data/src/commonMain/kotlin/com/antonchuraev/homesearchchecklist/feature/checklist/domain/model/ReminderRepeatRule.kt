@@ -126,7 +126,8 @@ fun ReminderRepeatRule.computeNextOccurrence(
  * single scheduled next occurrence stored in the DB.
  *
  * @param startTriggerMillis the currently scheduled next-fire time (from DB)
- * @param startOccurrenceCount how many times the rule has already fired (from DB)
+ * @param startOccurrenceCount how many times the rule has already fired (from DB). The walk back lists no more than
+ *   that: a repeat that has not rung yet has no past, one that rang three times has three days of it
  * @param fromMs range start (inclusive)
  * @param toMs range end (inclusive)
  * @param maxOccurrences hard cap to defend against runaway iteration (default 200)
@@ -149,8 +150,12 @@ fun ReminderRepeatRule.expandInRange(
     val pastOccurrences = mutableListOf<Long>()
     var prev: Long? = previousOccurrence(startTriggerMillis)
     var backIterations = 0
-    while (prev != null && prev >= fromMs && backIterations < maxOccurrences) {
-        if (nowMillis == null || prev <= nowMillis) pastOccurrences += prev
+    var rung = startOccurrenceCount
+    while (prev != null && prev >= fromMs && rung > 0 && backIterations < maxOccurrences) {
+        if (nowMillis == null || prev <= nowMillis) {
+            if (prev <= toMs) pastOccurrences += prev
+            rung--
+        }
         val nextPrev = previousOccurrence(prev)
         if (nextPrev == null || nextPrev >= prev) break // safety
         prev = nextPrev

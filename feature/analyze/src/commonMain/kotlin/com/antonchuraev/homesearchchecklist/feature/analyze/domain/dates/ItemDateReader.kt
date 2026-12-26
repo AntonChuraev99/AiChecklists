@@ -1,8 +1,13 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates
 
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.AnyMonth
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.DateDashes
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.DateJoins
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.DeadlineWords
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.keepsDateInTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.monthOf
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.titleWithoutDate
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -49,6 +54,8 @@ class ItemDateReader(
         val dueAt = token.reminderAt?.takeIf { it > at.toEpochMilliseconds() } ?: return null
         if (whole.endsRange(token.startIndex, at, zone)) return null
         if (token.repeatRule != null || token.display is ChipDisplay.AbsoluteTime) return null
+        // A day with its month is [dayAndMonth]'s to take or to leave, unless its weekday is said too.
+        if (token.display is ChipDisplay.DayAndMonth && token.originalSubstring.startsWithDayOrMonth()) return null
 
         val title = titleWithoutDate(whole, token, parser, at, zone)
         return when {
@@ -66,7 +73,7 @@ class ItemDateReader(
         return found(text, match, dueAt)
     }
 
-    /** "Оплатить до 15 января", "Pay by Jan 15", "Dentist 15 Jan": the parser reads no month names. */
+    /** "Оплатить до 15 января", "Pay by Jan 15", "Dentist 15 Jan", closing the text and not far ahead: stricter than the parser. */
     private fun dayAndMonth(text: String, at: Instant, zone: TimeZone): FoundItemDate? {
         val match = DayAndMonth.find(text) ?: return null
         val (preposition, dayFirst, monthLast, monthFirst, dayLast) = match.destructured
@@ -76,13 +83,13 @@ class ItemDateReader(
             // "The report for 15 January" and "5, 15 January" are not about when the task is due.
             val before = text.take(match.range.first).trimEnd()
             val word = before.substringAfterLast(' ')
-            if (keepsDateInTask(word) || word.lowercase() in Joins || before.trimEnd(',').lastOrNull()?.isDigit() == true) return null
+            if (keepsDateInTask(word) || word.lowercase() in DateJoins || before.trimEnd(',').lastOrNull()?.isDigit() == true) return null
         }
         return found(text, match, nextDate(day, month, at, zone) ?: return null)
     }
 
     private fun found(text: String, match: MatchResult, dueAt: Long): FoundItemDate? {
-        val title = text.take(match.range.first).trimEnd(' ', ',', ';', ':', *Dashes)
+        val title = text.take(match.range.first).trimEnd(' ', ',', ';', ':', *DateDashes)
         if (title.none(Char::isLetterOrDigit)) return null
         // "before the 15th" says more than the date does, so those words stay.
         return FoundItemDate(if (match.groupValues[1].lowercase() in DeadlineWords) text else title, dueAt)
@@ -98,9 +105,6 @@ class ItemDateReader(
             date.atTime(DefaultTime).toInstant(zone).takeIf { it > at }?.toEpochMilliseconds()
         }
     }
-
-    private fun monthOf(word: String): Int? =
-        word.lowercase().let { said -> Months.indexOfFirst { names -> said in names } }.takeIf { it >= 0 }?.plus(1)
 
     private fun nextDayOfMonth(day: Int, at: Instant, zone: TimeZone): Long? {
         val today = at.toLocalDateTime(zone).date
@@ -119,11 +123,13 @@ class ItemDateReader(
     /** "Vacation 5 – 10 January", "Mon – Fri": a dash right after a number or a date, and the text goes on at [start]. */
     private fun String.endsRange(start: Int, at: Instant, zone: TimeZone): Boolean {
         val before = take(start).trimEnd()
-        if (before.lastOrNull()?.let { it in Dashes } != true) return false
-        val head = before.trimEnd(' ', '.', *Dashes)
+        if (before.lastOrNull()?.let { it in DateDashes } != true) return false
+        val head = before.trimEnd(' ', '.', *DateDashes)
         return NumberAtEnd.containsMatchIn(head) || monthOf(head.substringAfterLast(' ')) != null ||
             parser.parse(head, at.toEpochMilliseconds(), zone)?.endIndex == head.length
     }
+
+    private fun String.startsWithDayOrMonth(): Boolean = first().isDigit() || monthOf(takeWhile(Char::isLetter)) != null
 
     /** The day closes the text and the word before it says "not later than". */
     private fun String.isDeadline(start: Int, end: Int): Boolean =
@@ -135,29 +141,10 @@ class ItemDateReader(
 
         /** The same time the parser gives a day without one. */
         val DefaultTime = LocalTime(9, 0)
-        val DeadlineWords = setOf("before", "до")
-        val Dashes = charArrayOf('-', '–', '—')
         val NumberAtEnd = Regex("\\d(?:st|nd|rd|th|-?го)?$", RegexOption.IGNORE_CASE)
-        val Joins = setOf("and", "и", "or", "или")
 
         /** Half a year: beyond it the same date behind us is the nearer one. */
         const val MONTHS_AHEAD = 6
-
-        val Months = listOf(
-            setOf("january", "jan", "января", "янв"),
-            setOf("february", "feb", "февраля", "фев", "февр"),
-            setOf("march", "mar", "марта", "мар"),
-            setOf("april", "apr", "апреля", "апр"),
-            setOf("may", "мая"),
-            setOf("june", "jun", "июня", "июн"),
-            setOf("july", "jul", "июля", "июл"),
-            setOf("august", "aug", "августа", "авг"),
-            setOf("september", "sep", "sept", "сентября", "сен", "сент"),
-            setOf("october", "oct", "октября", "окт"),
-            setOf("november", "nov", "ноября", "ноя", "нояб"),
-            setOf("december", "dec", "декабря", "дек"),
-        )
-        val AnyMonth = Months.flatten().sortedByDescending(String::length).joinToString("|")
 
         val DayOfMonth = Regex(
             "(?<![\\p{L}\\d])(by|before|on|due|до|к|на)(?: the)? " +

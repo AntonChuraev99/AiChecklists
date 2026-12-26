@@ -55,6 +55,9 @@ sealed class ChipDisplay {
     /** e.g. "Пн 09:00" */
     data class Weekday(val dayKey: WeekdayKey, val timeMinutes: Int?) : ChipDisplay()
 
+    /** e.g. "1 янв.", "Jan 1 at 10:00" */
+    data class DayAndMonth(val day: Int, val month: Int, val timeMinutes: Int?) : ChipDisplay()
+
     /** e.g. "Через 2 ч" */
     data class RelativeOffset(val amount: Int, val unit: OffsetUnit) : ChipDisplay()
 

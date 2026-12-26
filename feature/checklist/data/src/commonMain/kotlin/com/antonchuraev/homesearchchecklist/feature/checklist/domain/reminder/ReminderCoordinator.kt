@@ -111,7 +111,8 @@ class ReminderCoordinator(
      * A done task becomes undone: asking to be reminded of it means it is to be done again, now and
      * not on the next day of its old repeat.
      *
-     * @param repeatStartAt see `startAt` of [firstRepeatTriggerAt].
+     * @param repeatStartAt see `startAt` of [firstRepeatTriggerAt]. A start put off later than the rule would ring by
+     *   itself begins the series anew: what the task rang before is not a past of the new one.
      * @return the task as written.
      */
     suspend fun setItemReminder(
@@ -136,8 +137,10 @@ class ReminderCoordinator(
             timeZone = timeZone(),
             startAt = repeatStartAt?.let(Instant::fromEpochMilliseconds),
         )
+        val putOff = nextAt > firstRepeatTriggerAt(repeatRule, repeatTimeOfDayMinutes, now(), timeZone())
         val updatedItem = item
             .withRepeatRule(repeatRule, repeatTimeOfDayMinutes, nextAt)
+            .withRepeatAdvanced(nextAt, newCount = if (putOff) 0 else item.repeatOccurrenceCount)
             .withReminderAt(reminderAt)
             .withReminderFullScreen(fullScreen)
             .withChecked(false, atMillis = null)

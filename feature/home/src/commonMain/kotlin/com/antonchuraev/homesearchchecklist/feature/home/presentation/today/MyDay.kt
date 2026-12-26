@@ -21,8 +21,9 @@ sealed interface MyDayState {
 
     /**
      * @property nowMillis ticks once a minute; the page settles it before it moves a row.
-     * @property today every reminder of the local day that is still open, items and lists.
-     * @property tomorrow the next day's reminders; read only when nothing is left today.
+     * @property today every reminder of the local day that is still open, items and lists, after the tasks that
+     *   stayed from the days before: the very ones the morning notification counts.
+     * @property tomorrow the next day's reminders; read only when nothing is left.
      * @property undated open tasks without a date; read only when the day is empty.
      */
     @Immutable

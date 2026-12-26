@@ -32,16 +32,17 @@ import kotlin.time.Instant
  * 1. Repeat phrases ("каждый день", "every monday at 7")
  * 2. Weekday + optional time ("в понедельник", "monday 9am")
  * 3. Relative day + optional time ("завтра 7 утра", "tomorrow 3pm")
- * 4. Time-of-day word only ("утром", "morning")
- * 5. Relative offset ("через 2 часа", "in 30 minutes")
- * 6. Bare clock time ("9:00", "в 15:30", "at 9am")
+ * 4. A day with its month + optional time ("1 января в 10:00", "Jan 1"); with a weekday right beside it, before 2
+ * 5. Time-of-day word only ("утром", "morning")
+ * 6. Relative offset ("через 2 часа", "in 30 minutes")
+ * 7. Bare clock time ("9:00", "в 15:30", "at 9am")
  *
  * Correctness rules enforced:
  * - Locale-explicit lowercase (EN: Locale.ENGLISH, RU: Locale("ru"))
  * - Word-boundary matching — "завтрак" does NOT match "завтра"
  * - Double-space tolerance
  * - AM/PM heuristic from time-of-day words
- * - Past-time-today → schedule tomorrow
+ * - Past-time-today → schedule tomorrow; a day with its month that has passed → next year
  */
 class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
 
@@ -138,33 +139,51 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         val nowInstant = Instant.fromEpochMilliseconds(now)
         val nowLocal = nowInstant.toLocalDateTime(timeZone)
 
-        // Priorities 1-3: a day and the time that belongs to it, read clause by clause. The first clause that
+        // Priorities 1-4: a day and the time that belongs to it, read clause by clause. The first clause that
         // names a day answers, so one task's day never takes another task's hour.
-        dueClauses(normalized, nowLocal, timeZone, nowInstant).forEach { clause ->
-            parseDay(normalized.substring(clause), nowLocal, timeZone, nowInstant)?.let { token ->
+        val dates = monthDates(normalized).filter { it.dateFrom(LocalDate(1, 1, 1)) != null }
+        dueClauses(normalized, dates, nowLocal, timeZone, nowInstant).forEach { clause ->
+            parseDay(normalized, clause, dates, nowLocal, timeZone, nowInstant)?.let { token ->
                 return token.copy(startIndex = token.startIndex + clause.first, endIndex = token.endIndex + clause.first)
             }
         }
 
-        // Priority 4: Time-of-day word only
+        // The day is said and it is behind: its hour alone would ring on a day nobody named.
+        if (dates.isNotEmpty()) return null
+
+        // Priority 5: Time-of-day word only
         tryParseTimeOfDayWord(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
 
-        // Priority 5: Relative offset
+        // Priority 6: Relative offset
         tryParseRelativeOffset(normalized, lowerRu, lowerEn, now)?.let { return it }
 
-        // Priority 6: Bare clock time
+        // Priority 7: Bare clock time
         tryParseBareTime(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
 
         return null
     }
 
-    private fun parseDay(text: String, nowLocal: LocalDateTime, timeZone: TimeZone, nowInstant: Instant): ParsedDateToken? {
+    /** The day named in [clause] of [line]; places in the token count from the start of the clause. */
+    private fun parseDay(
+        line: String,
+        clause: IntRange,
+        dates: List<MonthDate>,
+        nowLocal: LocalDateTime,
+        timeZone: TimeZone,
+        nowInstant: Instant,
+    ): ParsedDateToken? {
+        val text = line.substring(clause)
+        val date = dates.firstOrNull { it.range.first >= clause.first && it.range.last <= clause.last }
+            ?.let { it.copy(range = it.range.first - clause.first..it.range.last - clause.first) }
         val lowerRu = normalizeToLowerRu(text)
         val lowerEn = normalizeToLowerEn(text)
         return tryParseRepeat(text, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)
             ?: tryParseWeekday(text, lowerRu, lowerEn, nowLocal, timeZone)
+                // "Friday, January 1" is one day said twice, and the date says which Friday.
+                ?.takeIf { date == null || it.startIndex !in date.range }
             ?: tryParseTonight(text, lowerEn, nowLocal, timeZone)
             ?: tryParseRelativeDay(text, lowerRu, lowerEn, nowLocal, timeZone)
+            ?: date?.let { parseMonthDate(text, it, nowLocal, timeZone) }
     }
 
     /**
@@ -174,15 +193,22 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
      * and a part that says only a day takes the next one's hour ("tomorrow, call mum at 7pm"). The hour of
      * another task with a day of its own, or after words of a task, is never taken.
      */
-    private fun dueClauses(text: String, nowLocal: LocalDateTime, timeZone: TimeZone, nowInstant: Instant): List<IntRange> {
-        val breaks = CLAUSE_BREAK.findAll(text).map { it.range.first }.toList()
+    private fun dueClauses(
+        text: String,
+        dates: List<MonthDate>,
+        nowLocal: LocalDateTime,
+        timeZone: TimeZone,
+        nowInstant: Instant,
+    ): List<IntRange> {
+        val breaks = CLAUSE_BREAK.findAll(text).map { it.range.first }.filter { at -> dates.none { at in it.range } }.toList()
         if (breaks.isEmpty()) return listOf(text.indices)
-        fun day(range: IntRange) = parseDay(text.substring(range), nowLocal, timeZone, nowInstant)
+        fun day(range: IntRange) = parseDay(text, range, dates, nowLocal, timeZone, nowInstant)
         fun isDayOnly(range: IntRange): Boolean {
             val part = text.substring(range)
             val token = day(range) ?: return false
-            return part.none(Char::isDigit) &&
-                normalizeToLowerRu(part.removeRange(token.startIndex, token.endIndex))
+            val rest = part.removeRange(token.startIndex, token.endIndex)
+            return rest.none(Char::isDigit) &&
+                normalizeToLowerRu(rest)
                     .split(' ')
                     .map { it.trim('.', '!', '?', '(', ')') }
                     .all { it.isEmpty() || it in DAY_ONLY_WORDS || it in TIME_ONLY_WORDS }
@@ -463,7 +489,29 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         DayKey.DAY_AFTER_TOMORROW -> 2
     }
 
-    // ─── Priority 4: Time-of-day word only ───────────────────────────────────
+    // ─── Priority 4: A day with its month ────────────────────────────────────
+
+    /** Null once that moment has passed: today's date an hour later means neither tomorrow nor the next year. */
+    private fun parseMonthDate(text: String, date: MonthDate, nowLocal: LocalDateTime, timeZone: TimeZone): ParsedDateToken? {
+        // The number of the day is not an hour: "в 1 января".
+        val around = text.replaceRange(date.range, " ".repeat(date.range.count()))
+        val timeMinutes = extractTimeMinutes(around, normalizeToLowerRu(around), isRu = date.isRu)
+            ?: extractTimeMinutes(around, normalizeToLowerRu(around), isRu = !date.isRu)
+        val minutes = timeMinutes ?: DEFAULT_TIME_MINUTES
+        val day = date.dateFrom(nowLocal.date) ?: return null
+        if (day == nowLocal.date && minutes <= nowLocal.hour * 60 + nowLocal.minute) return null
+        return ParsedDateToken(
+            originalSubstring = text.substring(date.range),
+            startIndex = date.range.first,
+            endIndex = date.range.last + 1,
+            display = ChipDisplay.DayAndMonth(date.day, date.month, timeMinutes),
+            reminderAt = dateTimeToMillis(day, minutes, timeZone),
+            repeatRule = null,
+            timeOfDayMinutes = timeMinutes,
+        )
+    }
+
+    // ─── Priority 5: Time-of-day word only ───────────────────────────────────
 
     private fun tryParseTimeOfDayWord(
         original: String,
@@ -504,7 +552,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         return null
     }
 
-    // ─── Priority 5: Relative offset ─────────────────────────────────────────
+    // ─── Priority 6: Relative offset ─────────────────────────────────────────
 
     private fun tryParseRelativeOffset(
         original: String,
@@ -572,7 +620,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         OffsetUnit.WEEKS -> amount * 7 * 86_400_000L
     }
 
-    // ─── Priority 6: Bare clock time ─────────────────────────────────────────
+    // ─── Priority 7: Bare clock time ─────────────────────────────────────────
 
     private fun tryParseBareTime(
         original: String,
