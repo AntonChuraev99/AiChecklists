@@ -251,6 +251,10 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, the owner asked for a build on the phone: installed over the old one, data kept.
 - 2026-12-26, repeats, decision 1 corrected: not "more than 14 days ago" but a fixed date. A sliding limit would silence a live daily task
   again as soon as an old tick came back by sync. Ticks made before 2026-12-26 stay done, any later tick always returns.
+- **Dec 26, afternoon.** The owner asked to finish what is started and take nothing new; the hourly run is off. Store screenshots and vertical videos stay as plans.
+- **Web build repaired** (`866059fe`): an English string skipped a placeholder number and the projects page used a removed string, so a merge would have failed the web deploy. A full web check is now part of the final run.
+- **Chat merged** (`a31503a3`, `6afd558f`): start, answer, settings, credits, list picker, and the word "Chat" under the cloud. Checked: debug build, chat, design system and navigation tests, web types and tests. Not yet checked live. Golden images of `feature/home` that show the plate still need a new shot.
+- **Added as must-do:** reminders up to an hour late (the exact-alarm request is shown only on the project screen), tails of "When to remind?", small defects from the live pass.
 
 ## Machine
 
