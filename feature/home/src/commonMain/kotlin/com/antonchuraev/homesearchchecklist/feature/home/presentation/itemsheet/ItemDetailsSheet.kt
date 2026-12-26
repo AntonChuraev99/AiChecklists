@@ -15,6 +15,9 @@ import aichecklists.core.designsystem.generated.resources.item_create_chip_impor
 import aichecklists.core.designsystem.generated.resources.item_create_chip_repeat
 import aichecklists.core.designsystem.generated.resources.item_priority_mark
 import aichecklists.core.designsystem.generated.resources.item_priority_unmark
+import aichecklists.core.designsystem.generated.resources.notif_banner_cta
+import aichecklists.core.designsystem.generated.resources.notif_banner_title_reminder
+import aichecklists.core.designsystem.generated.resources.notif_cta_settings
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
 import aichecklists.core.designsystem.generated.resources.onboarding_showcase_attach_title
 import aichecklists.core.designsystem.generated.resources.save
@@ -46,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -79,9 +83,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
 import com.antonchuraev.homesearchchecklist.core.common.api.PlatformCapabilities
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
+import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
@@ -106,10 +115,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveD
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentThumbnail
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.AttachmentsThumbnailRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -195,6 +207,29 @@ internal fun ItemDetailsSheet(
     // Read again whenever the task changes, so a tile never offers a time that passed meanwhile.
     val openedAt = remember(item) { currentTimeMillis() }
 
+    // The same platform check the Inbox strip asks, read here so that every host's card is truthful.
+    val analytics = getKoin().getOrNull<AnalyticsTracker>()
+    var answered by remember { mutableStateOf<NotificationPermissionAction?>(null) }
+    val permission = rememberNotificationPermissionController { result ->
+        analytics?.notificationPermissionResult(
+            source = NotificationPermissionSource.ITEM_REMINDER,
+            granted = result.granted,
+            permanentlyDenied = result.permanentlyDenied,
+        )
+        answered = when {
+            result.granted -> NotificationPermissionAction.AlreadyEnabled
+            result.permanentlyDenied -> NotificationPermissionAction.Settings
+            else -> NotificationPermissionAction.SystemDialog
+        }
+    }
+    var notifications by remember { mutableStateOf(permission.nextAction()) }
+    // Back from the system settings (or the dialog): the card must not keep the old warning.
+    LifecycleResumeEffect(permission) {
+        notifications = permission.nextAction()
+        answered = null
+        onPauseOrDispose {}
+    }
+
     AdaptiveSheetOrDialog(onDismiss = onDismiss) {
         ItemDetailsSheetContent(
             item = item,
@@ -225,6 +260,12 @@ internal fun ItemDetailsSheet(
             project = project,
             onProjectClick = onProjectClick,
             pausedSeries = pausedSeries?.takeIf { it.id == item.id && !item.hasActiveReminder && !item.checked },
+            notifications = answered ?: notifications,
+            onAllowNotifications = {
+                if (permission.request() == NotificationPermissionAction.SystemDialog) {
+                    analytics?.notificationPermissionRequested(NotificationPermissionSource.ITEM_REMINDER)
+                }
+            },
             modifier = Modifier
                 .padding(horizontal = if (isDialog) 0.dp else SheetPadding)
                 .padding(bottom = if (isDialog) 0.dp else AppDimens.SpacingXl),
@@ -260,6 +301,8 @@ internal fun ItemDetailsSheetContent(
     onProjectClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     pausedSeries: ChecklistFillItem? = null,
+    notifications: NotificationPermissionAction = NotificationPermissionAction.AlreadyEnabled,
+    onAllowNotifications: () -> Unit = {},
 ) {
     val links = remember(item.text, item.note) { (extractUrls(item.text) + extractUrls(item.note)).distinct() }
 
@@ -326,6 +369,7 @@ internal fun ItemDetailsSheetContent(
         } else {
             ReminderRow(item, nowMillis, dueActions, onReminderClick)
         }
+        blockedReminderFix(item, notifications, nowMillis)?.let { BlockedReminderLine(it, onAllowNotifications) }
 
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingSm),
@@ -558,6 +602,43 @@ private fun ReminderRow(item: ChecklistFillItem, nowMillis: Long, due: ItemSheet
         } ?: { SheetChevron() },
         modifier = Modifier.heightIn(min = 56.dp).testTag("task_sheet_reminder"),
     )
+}
+
+/**
+ * Under a reminder that will not arrive: says so and offers the way out [fix] names. The time and the switch
+ * above stay, so allowing notifications is all it takes.
+ */
+@Composable
+private fun BlockedReminderLine(fix: NotificationPermissionAction, onAllow: () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().testTag("task_sheet_reminder_blocked"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.align(Alignment.CenterVertically).heightIn(min = AppDimens.MinTouchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.NotificationsOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = stringResource(Res.string.notif_banner_title_reminder),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        AppButtonText(
+            text = stringResource(
+                if (fix == NotificationPermissionAction.Settings) Res.string.notif_cta_settings else Res.string.notif_banner_cta,
+            ),
+            onClick = onAllow,
+            modifier = Modifier.align(Alignment.CenterVertically).testTag("task_sheet_reminder_allow"),
+        )
+    }
 }
 
 private fun timeOfDay(minutes: Int): String =

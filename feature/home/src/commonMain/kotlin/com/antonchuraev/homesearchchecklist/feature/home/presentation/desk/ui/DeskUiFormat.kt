@@ -13,6 +13,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskO
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nearestHours
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
@@ -162,7 +163,7 @@ internal fun deskReminderWhen(dueAtMillis: Long, nowMillis: Long, timeZone: Time
         dueDay == today && minutes < MINUTES_PER_HOUR ->
             pluralStringResource(Res.plurals.desk_reminder_in_min, minutes, minutes)
         dueDay == today -> {
-            val hours = minutes / MINUTES_PER_HOUR
+            val hours = nearestHours(minutes)
             pluralStringResource(Res.plurals.desk_reminder_in_hours, hours, hours)
         }
         dueDay == today + 1 -> stringResource(Res.string.desk_reminder_tomorrow)

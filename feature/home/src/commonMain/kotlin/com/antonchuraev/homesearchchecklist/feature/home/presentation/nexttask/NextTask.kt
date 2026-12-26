@@ -88,7 +88,10 @@ internal sealed interface RelativeDue {
     data class MinutesAgo(val minutes: Int) : RelativeDue
 }
 
-/** Rounded UP while ahead ("in 1 min", never "in 0"), DOWN once passed. */
+/**
+ * Minutes are rounded UP while ahead ("in 1 min", never "in 0") and DOWN once passed; from an hour on, the
+ * hours are the nearest whole number ([nearestHours]).
+ */
 internal fun relativeDue(dueAt: Long, nowMillis: Long): RelativeDue {
     val delta = dueAt - nowMillis
     if (delta < 0) {
@@ -99,6 +102,9 @@ internal fun relativeDue(dueAt: Long, nowMillis: Long): RelativeDue {
     return when {
         minutes == 0 -> RelativeDue.Now
         minutes < MINUTES_PER_HOUR -> RelativeDue.InMinutes(minutes)
-        else -> RelativeDue.InHours(minutes / MINUTES_PER_HOUR)
+        else -> RelativeDue.InHours(nearestHours(minutes))
     }
 }
+
+/** An hour or more ahead as whole hours: 1:29 is one, 1:30 is two. */
+internal fun nearestHours(minutes: Int): Int = (minutes + MINUTES_PER_HOUR / 2) / MINUTES_PER_HOUR

@@ -34,11 +34,12 @@ import aichecklists.core.designsystem.generated.resources.chat_features_help_act
 import aichecklists.core.designsystem.generated.resources.chat_pricing_sheet_title
 import aichecklists.core.designsystem.generated.resources.chat_settings_balance
 import aichecklists.core.designsystem.generated.resources.chat_settings_clear_chat
+import aichecklists.core.designsystem.generated.resources.chat_settings_data_note
 import aichecklists.core.designsystem.generated.resources.chat_settings_deep_thinking_subtitle
 import aichecklists.core.designsystem.generated.resources.chat_settings_deep_thinking_title
 import aichecklists.core.designsystem.generated.resources.chat_settings_default_list_reset
 import aichecklists.core.designsystem.generated.resources.chat_settings_default_list_subtitle
-import aichecklists.core.designsystem.generated.resources.chat_settings_get_more
+import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_auto
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_subtitle_auto
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_subtitle_fixed
@@ -59,7 +60,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The chat's settings, behind the balance in [ChatHeader]: the balance on top, then plain rows.
  *
- * What Deep thinking sends to the server stands whole under its switch; do not shorten that text.
+ * What goes to the server is said at the foot, whatever the Deep thinking switch is set to: list names
+ * travel with every message. The switch speaks only of answers and their price.
  *
  * @param creditBalance null while it is not known: the row then shows a skeleton, not a zero.
  * @param onGetMoreClick Leads to the paywall; offered on Free only.
@@ -182,6 +184,16 @@ fun ChatSettingsSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+
+            Text(
+                text = stringResource(Res.string.chat_settings_data_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = AppDimens.SpacingLg)
+                    .padding(top = AppDimens.SpacingSm)
+                    .testTag("chat_settings_data_note"),
+            )
         }
     }
 }
@@ -194,7 +206,7 @@ private fun BalanceRow(creditBalance: Int?, onClick: () -> Unit, onGetMoreClick:
     val getMore: @Composable (Modifier) -> Unit = { modifier ->
         if (onGetMoreClick != null) {
             AppButtonText(
-                text = stringResource(Res.string.chat_settings_get_more),
+                text = stringResource(Res.string.credits_get_more),
                 onClick = onGetMoreClick,
                 modifier = modifier.heightIn(min = 48.dp).testTag("chat_settings_get_more"),
             )

@@ -1467,9 +1467,9 @@
     </plurals>
     <!-- The chat's header button while the balance is not known yet. -->
     <string name="chat_header_credits">Credits</string>
-    <string name="chat_settings_get_more">Get more</string>
     <string name="chat_settings_deep_thinking_title">Deep thinking</string>
-    <string name="chat_settings_deep_thinking_subtitle">Smarter answers. Each reply costs 3 credits. To answer questions about your lists, it also sends your checklist names and the text of a few recently added items.</string>
+    <string name="chat_settings_deep_thinking_subtitle">Smarter answers. Each reply costs 3 credits.</string>
+    <string name="chat_settings_data_note">Each message is sent to the server together with the names of your lists. When the assistant answers, the recent chat and some of your tasks are sent too.</string>
     <string name="chat_settings_response_language_title">Response language</string>
     <string name="chat_settings_response_language_auto">Auto</string>
     <string name="chat_settings_response_language_subtitle_auto">Automatically matches your message</string>
@@ -1542,7 +1542,7 @@
     <string name="chat_feedback_cancel">Cancel</string>
     <string name="chat_feedback_submitted">Thanks for the feedback</string>
     <string name="chat_feedback_blank_hint">Write your feedback first</string>
-    <string name="chat_open_checklist">Open checklist</string>
+    <string name="chat_open_checklist">Open list</string>
 
     <!-- AI Chat — attachment flow strings (Phase 1) -->
     <string name="chat_attach_no_files">Choose a file first.</string>

@@ -1432,9 +1432,9 @@
     </plurals>
     <!-- The chat's header button while the balance is not known yet. -->
     <string name="chat_header_credits">क्रेडिट</string>
-    <string name="chat_settings_get_more">और पाएं</string>
     <string name="chat_settings_deep_thinking_title">डीप थिंकिंग</string>
-    <string name="chat_settings_deep_thinking_subtitle">ज़्यादा समझदार जवाब। हर जवाब के 3 क्रेडिट। आपकी सूचियों के बारे में सवालों के जवाब देने के लिए, यह आपकी चेकलिस्ट के नाम और हाल ही में जोड़े गए कुछ आइटम का टेक्स्ट भी भेजता है।</string>
+    <string name="chat_settings_deep_thinking_subtitle">ज़्यादा समझदार जवाब। हर जवाब के 3 क्रेडिट।</string>
+    <string name="chat_settings_data_note">हर संदेश के साथ आपकी सूचियों के नाम सर्वर पर भेजे जाते हैं। जब असिस्टेंट जवाब देता है, तो हाल की बातचीत और आपके कुछ टास्क भी भेजे जाते हैं।</string>
     <string name="chat_settings_response_language_title">जवाब की भाषा</string>
     <string name="chat_settings_response_language_auto">ऑटो</string>
     <string name="chat_settings_response_language_subtitle_auto">अपने आप आपके मैसेज से मेल खाती है</string>
@@ -1505,7 +1505,7 @@
     <string name="chat_feedback_cancel">रद्द करें</string>
     <string name="chat_feedback_submitted">फ़ीडबैक के लिए धन्यवाद</string>
     <string name="chat_feedback_blank_hint">पहले फ़ीडबैक लिखें</string>
-    <string name="chat_open_checklist">चेकलिस्ट खोलें</string>
+    <string name="chat_open_checklist">सूची खोलें</string>
 
     <!-- AI Chat — attachment flow strings (Phase 1) -->
     <string name="chat_attach_no_files">पहले एक फ़ाइल चुनें।</string>
