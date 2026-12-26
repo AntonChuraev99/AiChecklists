@@ -286,6 +286,10 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **One splash instead of two** (`b8d5fcdf`): the system splash of Android 12+ shows the same cloud at the same place. Seen on Android 16 only. The first start after the update is light even when the app's theme is dark.
 - **Defects of the live pass fixed** (`5d9400ce`): the plan about tasks without a date opens the Inbox; a typed date outranks the suggested day of the Calendar; the day of one task no longer takes the hour of another; task rows speak to a screen reader; the credits counter keeps its inset.
 - **One name:** "Plan for the day" in Overview, in the question and in the deal. The question keeps the owner's words, "Send your plan at 8:00?".
+- **Second review** (two independent readers, the whole diff since the first one): six findings, all fixed. Not read again: `themes.xml`, `OnboardingOverlays.kt`, two files of sample data.
+- **Fixed after it** (`04f821ee`, `0c7bbd1c`, `4c0e3dfd`): "Tomorrow, call mum at 19:00" keeps its hour; a task with a time asks for the notification permission on Home when the plan question was skipped or the process died; the first task loses the date words from its name; the plan notification and the Today widget open "My day" of the real day after a night in the background.
+- **Checked live again on Android 16:** all of these hold, no crash. Three more found and fixed after that pass: "My day" was empty while the notification spoke of tasks left from yesterday; a daily task showed as overdue before its first day; "January 1 at 10:00" was set for today.
+- **Left as it is:** BACK on the Inbox does nothing (a decision of the summer, the owner is asked); a task on the Today widget opens its list; a light splash when only the app's theme is dark.
 
 ## Machine
 
