@@ -73,6 +73,7 @@ class ItemSheetDueTest {
         userLimits = { limits },
         rows = { id -> fill.items.find { it.id == id }?.let { ItemSheetRow(checklistId = 1L, fillId = 11L, item = it) } },
         onMessage = { error("unexpected message $it") },
+        onAttachmentLimit = { error("unexpected attachment limit $it") },
         onOpenAttachment = { _, _ -> },
         onUpgradeClick = {},
     )

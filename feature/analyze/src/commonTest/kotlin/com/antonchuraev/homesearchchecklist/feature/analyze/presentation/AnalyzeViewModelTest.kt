@@ -182,6 +182,16 @@ class AnalyzeViewModelTest {
 
     // ── Background analysis (FEATURE_SPEC analyze-reliability-background-2026-11-20 §6) ─────────
 
+    @Test
+    fun fillMode_noSourceChosen_doesNotAskToMakeAList() = runTest {
+        val vm = createViewModel(checklistId = 1L)
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnAnalyzeClick)
+        advanceUntilIdle()
+
+        assertEquals("analyze_select_source_short", vm.screenState.value.error)
+    }
+
     /** Red-repro 1: the Activity-scoped VM reopened on an endless "Analyzing" loader. */
     @Test
     fun reEntryAfterSuccessfulCreate_showsTheForm_notTheLoader() = runTest {

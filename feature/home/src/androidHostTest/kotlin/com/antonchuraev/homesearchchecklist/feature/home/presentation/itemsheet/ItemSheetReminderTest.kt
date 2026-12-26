@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
@@ -28,6 +29,7 @@ class ItemSheetReminderTest {
     private var repeatingLists = 0
     private var permitted = true
     private var exactAsks = 0
+    private val attachmentLimits = mutableListOf<Int>()
 
     private val sheet = ItemSheetController(
         scope = CoroutineScope(Dispatchers.Unconfined),
@@ -50,6 +52,7 @@ class ItemSheetReminderTest {
         userLimits = { limits },
         rows = { id -> fill.items.find { it.id == id }?.let { ItemSheetRow(checklistId = 1L, fillId = 11L, item = it) } },
         onMessage = { messages += it },
+        onAttachmentLimit = { attachmentLimits += it },
         onOpenAttachment = { _, _ -> },
         onUpgradeClick = {},
         exactAlarm = { exactAsks++ },
@@ -161,6 +164,20 @@ class ItemSheetReminderTest {
         assertEquals(1, exactAsks)
         sheet.onAction(ItemSheetAction.ReminderPresetSelected(at + 1L))
         assertEquals(2, exactAsks)
+    }
+
+    /** Two served values: the message must state the quota that refused, not a number written in the text. */
+    @Test
+    fun theAttachmentRefusalStatesTheServedQuota() {
+        for (limit in listOf(2, 7)) {
+            attachmentLimits.clear()
+            limits = freeLimits(5).copy(maxAttachmentsPerItem = limit)
+            val files = List(limit) { Attachment("a$it", "/local/a$it", "a.jpg", "image/jpeg", 1L, 0L) }
+            fill = fill.copy(items = listOf(task.withAttachments(files)))
+            sheet.open(task.id)
+            sheet.onAction(ItemSheetAction.AddImageAttachment)
+            assertEquals(listOf(limit), attachmentLimits)
+        }
     }
 
     private fun freeLimits(maxReminders: Int) = UserLimits(
