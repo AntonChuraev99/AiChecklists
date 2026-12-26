@@ -272,6 +272,13 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **Dec 26, evening: new work from the owner.** Onboarding on the level of the best apps, with an agreement with the person; "Send your plan at 8:00?" in it; "What about tomorrow?" after the last task of the day; a widget for those who refused notifications. The path was planned by Fable, the spec is `docs/designs/onboarding-best-2026-12-26/SPEC.md`.
 - **Decisions on the path:** the morning plan counts tasks without a time, or the agreement would be broken on the first morning; the agreement and the plan ship in one release; one tap, no holding and no signature; the example saves nothing; after an AI list the agreement speaks only about tasks with a date; the terms are one quiet line on the first screen; no paywall.
 - **Code of the path started** in three parts: first screen with the example, morning plan, "What about tomorrow?" with the plan card. The questions, the agreement and the widget follow the first part.
+- **Update from 1.27.0 checked on the emulator** (minified build over real data): tasks, lists, notes, ticks, language and the widget survive, onboarding does not return, no crash. Known and kept: a repeat ticked in 1.27.0 stays ticked, the old version stored no time of the tick.
+- **Repeat in the task card.** "Remind me" off in the Inbox erased the repeat (the Inbox rebuilt the sheet state by hand and lost `pausedSeries`); it now takes `ItemSheetState.toUi` like the other hosts. A new repeat starts on the task's own date and time instead of tomorrow 09:00, and the calendar lists nothing before its first day. The "I will remind you" line leaves with the tick.
+- **Still open:** a monthly repeat of the 31st becomes the 28th after February, and so does February 29 (as before; the rule needs a field for its day). The repeat of a whole list and the repeat set while creating a task start the old way.
+- **Morning plan** counts Inbox tasks without a date, replaces the nudge of the same day, stays silent when the day's only task rings within two hours. Its sample for the onboarding is written by the same function.
+- **"What about tomorrow?"** on the card of a finished day, once a day. **"Send your plan at 08:00?"** as a card on Home, once per install, when tomorrow has two tasks.
+- After an AI list without a single date the onboarding asks neither about the plan nor for a deal: the plan would have nothing to say about that list.
+- The grouped run of `feature/home` tests had missed 38 test files; the groups now cover them.
 
 ## Machine
 
