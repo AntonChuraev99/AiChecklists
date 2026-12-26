@@ -21,13 +21,11 @@ internal object OverviewIcons {
             "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0 -17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17",
         )
     }
-    val Theme by lazy { line("Theme", "M20 14.2A8.3 8.3 0 1 1 9.8 4A7.6 7.6 0 0 0 20 14.2z") }
     val Plug by lazy { line("Plug", "M9 3.5v5M15 3.5v5M6.5 8.5h11V12a5.5 5.5 0 01-11 0zM12 17.5v3") }
     val Message by lazy { line("Message", "M4 5.5h16v11h-8l-4.5 3.5v-3.5H4z") }
     val Star by lazy { line("Star", "M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z") }
     val SignOut by lazy { line("SignOut", "M10 4.5H5.5v15H10M14 8l4 4-4 4M18 12H9.5") }
     val News by lazy { line("News", "M4 10v4h3l8 4.5V5.5L7 10zM18.5 9.5a4 4 0 010 5M7.5 14l1.2 5h2.5l-1-4") }
-    val Chat by lazy { line("Chat", "M12 4.5c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L4.5 20l1.3-3.6c-1.4-1.3-2.3-3-2.3-4.9 0-3.9 3.8-7 8.5-7z") }
     val Mail by lazy { line("Mail", "M3.5 6h17v12.5h-17zM3.5 7l8.5 6.5L20.5 7") }
     val Settings by lazy { line("Settings", "M4 8h9M18 8h2M4 16h2M11 16h9M15.5 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0 -5zM8.5 13.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0 -5z") }
     val Lock by lazy { line("Lock", "M5.5 10.5h13V20h-13zM8 10.5V8a4 4 0 018 0v2.5") }

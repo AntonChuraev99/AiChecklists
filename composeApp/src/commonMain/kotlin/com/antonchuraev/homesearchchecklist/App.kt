@@ -46,7 +46,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.persistAppLocale
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
-import com.antonchuraev.homesearchchecklist.settings.presentation.SettingsScreen
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.presentation.components.WidgetInstructionOverlay
 import com.antonchuraev.homesearchchecklist.navigation.AdaptiveNavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.DrawerDestination
@@ -75,6 +74,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.Home
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
+import com.antonchuraev.homesearchchecklist.navigation.SettingsEntry
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
 import com.antonchuraev.homesearchchecklist.navigation.chatDockKeepExpanded
 import com.antonchuraev.homesearchchecklist.navigation.rememberShellHostedNav
@@ -2668,7 +2668,7 @@ fun App() {
                     }
 
                     entry<AppNavRoute.Settings> {
-                        SettingsScreen(
+                        SettingsEntry(
                             onBackClick = { navigator.onBack() },
                             // The user switched shells. Re-root immediately rather than waiting for
                             // a restart: the two shells own DIFFERENT stacks (v2 roots at Inbox, v1

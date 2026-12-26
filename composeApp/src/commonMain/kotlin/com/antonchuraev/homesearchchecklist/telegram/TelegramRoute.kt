@@ -20,7 +20,10 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +60,10 @@ fun TelegramRoute(
     val uriHandler = LocalUriHandler.current
     val logger: AppLogger = koinInject()
     val snackbarHostState = remember { SnackbarHostState() }
+    var notYet by rememberSaveable { mutableStateOf(false) }
+    // A new waiting starts without the answer of the previous one.
+    val waiting = state is TelegramScreenState.Pending
+    LaunchedEffect(waiting) { if (!waiting) notYet = false }
 
     val openNow: (String, TelegramUrlPurpose) -> Unit = { url, purpose ->
         val opened = safeOpenUriResult(uriHandler, logger, url, TAG)
@@ -77,7 +84,10 @@ fun TelegramRoute(
         viewModel.sideEffect.collect { effect ->
             when (effect) {
                 is TelegramSideEffect.OpenUrl -> openNow(effect.url, effect.purpose)
-                is TelegramSideEffect.ShowSnackbar -> launch {
+                is TelegramSideEffect.ShowSnackbar -> if (effect.message == TelegramSnackbar.NotYet) {
+                    // Said on the page, under the steps it is about.
+                    notYet = true
+                } else launch {
                     val resolved = resolveTelegramSnackbar(effect.message)
                     val result = snackbarHostState.showSnackbar(
                         message = resolved.text,
@@ -103,6 +113,7 @@ fun TelegramRoute(
         state = state,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        notYet = notYet,
         onAction = { action ->
             when (action) {
                 TelegramAction.SignInClick -> onSignInClick()
@@ -113,7 +124,11 @@ fun TelegramRoute(
                     if (link != null) openNow(link, TelegramUrlPurpose.Reopen)
                 }
                 TelegramAction.OpenBotClick -> openNow(TelegramConfig.BOT_URL, TelegramUrlPurpose.Bot)
-                TelegramAction.CheckAgainClick -> viewModel.sendIntent(TelegramIntent.CheckAgainClicked)
+                TelegramAction.CheckAgainClick -> {
+                    // Gone while checking, so that the same answer is seen and spoken as a new one.
+                    notYet = false
+                    viewModel.sendIntent(TelegramIntent.CheckAgainClicked)
+                }
                 TelegramAction.DisconnectConfirm -> viewModel.sendIntent(TelegramIntent.DisconnectConfirmed)
                 TelegramAction.RetryClick -> viewModel.sendIntent(TelegramIntent.RetryClicked)
                 is TelegramAction.ReminderChannelClick ->

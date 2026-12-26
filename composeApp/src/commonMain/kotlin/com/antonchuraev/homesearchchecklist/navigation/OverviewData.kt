@@ -9,12 +9,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramReminderLink
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
-import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
-import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.supportsDynamicColor
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncRepository
@@ -36,7 +31,7 @@ private const val TAG = "Overview"
 
 /**
  * The call's speech speed kept between calls. Bound only together with the call that reads it: the
- * Overview row is hidden without a binding, because a setting that nothing obeys is a lie.
+ * Settings row is hidden without a binding, because a setting that nothing obeys is a lie.
  */
 class VoiceSpeedSetting(private val store: AppDatastore) {
     val slower: Flow<Boolean> = store.observeBoolean(KEY, defaultValue = false)
@@ -58,7 +53,7 @@ internal class OverviewSources(koin: Koin) {
 
     val morning: MorningSummaryRepository? = koin.getOrNull<MorningSummaryRepository>()?.takeIf { it.isSupported }
     val pinner: DeskWidgetPinner? = koin.getOrNull<DeskWidgetPinner>()?.takeIf { isWidgetSupported() }
-    val voiceSpeed: VoiceSpeedSetting? = koin.getOrNull()
+    val syncRepository: SyncRepository? = koin.getOrNull()
 
     val firstBadge = badges.currentBadge()
     val badge = badges.badge().logged("credits")
@@ -66,18 +61,11 @@ internal class OverviewSources(koin: Koin) {
 
     /** The number the reminder limit is checked against. Any change of a task touches its list, so it is read again. */
     val activeReminders: Flow<Int> = lists?.checklists?.map { lists.countRemindersUnderFreeLimit() }.logged("reminders")
-    val sync: Flow<SyncState> = koin.getOrNull<SyncRepository>()?.syncState.logged("sync state")
+    val sync: Flow<SyncState> = syncRepository?.syncState.logged("sync state")
     val telegram: Flow<TelegramLinkKnowledge> = koin.getOrNull<TelegramReminderLink>()?.telegramLink.logged("telegram link")
-    val language: Flow<AppLanguage> = koin.getOrNull<LanguageRepository>()?.language.logged("language")
-
-    private val themes: ThemeRepository? = koin.getOrNull()
-    val theme: Flow<AppThemeMode> = themes?.themeMode.logged("theme")
-    val dynamicColor: Flow<Boolean> = themes?.dynamicColor.logged("dynamic colour")
-
     val morningState: Flow<OverviewMorning> = morning
         ?.let { combine(it.timeMinutes, it.chosenTimeMinutes, ::OverviewMorning) }
         .logged("morning summary")
-    val voiceSlower: Flow<Boolean> = voiceSpeed?.slower.logged("voice speed")
 
     private fun <T> Flow<T>?.logged(what: String): Flow<T> =
         (this ?: emptyFlow()).catch { e -> logger.error(TAG, "reading $what failed: ${e.message}", e) }
@@ -102,11 +90,7 @@ internal fun rememberOverviewState(
     val reminders by sources.activeReminders.latest()
     val sync by sources.sync.latest()
     val telegram by sources.telegram.latest()
-    val language by sources.language.latest()
-    val theme by sources.theme.latest()
-    val dynamicColor by sources.dynamicColor.latest()
     val morning by sources.morningState.latest()
-    val voiceSlower by sources.voiceSlower.latest()
 
     return OverviewState(
         sync = overviewSync(isGoogleLinked, sync),
@@ -114,10 +98,6 @@ internal fun rememberOverviewState(
         plan = overviewPlan(badge.isPremium, limits, reminders, badge.credits),
         morning = morning,
         widgets = sources.pinner != null,
-        voiceSlower = voiceSlower,
-        language = language,
-        theme = theme,
-        dynamicColor = dynamicColor == true && supportsDynamicColor(),
         telegramConnected = telegram.isConnected(),
         versionName = versionName,
     )

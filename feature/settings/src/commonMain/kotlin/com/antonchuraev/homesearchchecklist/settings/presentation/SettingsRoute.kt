@@ -37,12 +37,15 @@ fun SettingsScreen(
     onNavigationVariantChanged: () -> Unit = {},
     drawerState: DrawerState? = null,
     modifier: Modifier = Modifier,
+    /** The speech speed of a voice call; null draws no row. The host keeps the setting and asks for the choice. */
+    voiceSlower: Boolean? = null,
+    onVoiceSpeedClick: () -> Unit = {},
+    // Outside the content composable, so the collector below, the caller and the host share one
+    // instance — a host recreated on state change drops the message that is already in flight.
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val viewModel = koinViewModel<SettingsViewModel>()
     val state by viewModel.screenState.collectAsStateWithLifecycle()
-    // Owned here, not in the content composable, so the collector below and the host share one
-    // instance — a host recreated on state change drops the message that is already in flight.
-    val snackbarHostState = remember { SnackbarHostState() }
     // Resolved out here because stringResource is @Composable and the collector is not.
     val navVariantSaveFailedMessage = stringResource(Res.string.error_save_failed)
 
@@ -70,6 +73,8 @@ fun SettingsScreen(
         onClassicNavigationChange = {
             viewModel.sendIntent(SettingsIntent.ToggleClassicNavigation(it))
         },
+        voiceSlower = voiceSlower,
+        onVoiceSpeedClick = onVoiceSpeedClick,
         snackbarHostState = snackbarHostState,
         drawerState = drawerState,
         modifier = modifier,

@@ -98,16 +98,27 @@ fun AppLargeHeader(
 /**
  * The header of a tab in one line: the [title], then its [actions] at the end. Where the two do not fit
  * (a narrow window, large letters) the actions take a line of their own.
+ *
+ * @param navigationIcon the way back of a page that is not a tab, before the title.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AppTitleHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+fun AppTitleHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    navigationIcon: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     FlowRow(
         modifier = modifier.fillMaxWidth().padding(top = AppDimens.SpacingSm, end = AppDimens.SpacingXs),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.heightIn(min = HeaderRowHeight).padding(start = HeaderStartPadding), contentAlignment = Alignment.CenterStart) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.heightIn(min = HeaderRowHeight).padding(start = if (navigationIcon == null) HeaderStartPadding else AppDimens.SpacingXs),
+        ) {
+            navigationIcon?.invoke()
             LargeTitle(title, Modifier)
         }
         Row(verticalAlignment = Alignment.CenterVertically, content = actions)

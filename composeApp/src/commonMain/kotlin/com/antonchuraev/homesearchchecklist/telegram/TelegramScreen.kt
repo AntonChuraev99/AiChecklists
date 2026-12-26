@@ -15,9 +15,9 @@ import aichecklists.core.designsystem.generated.resources.month_may
 import aichecklists.core.designsystem.generated.resources.month_november
 import aichecklists.core.designsystem.generated.resources.month_october
 import aichecklists.core.designsystem.generated.resources.month_september
-import aichecklists.core.designsystem.generated.resources.telegram_benefit_capture
+import aichecklists.core.designsystem.generated.resources.reminder_channel_title
 import aichecklists.core.designsystem.generated.resources.telegram_benefit_lists
-import aichecklists.core.designsystem.generated.resources.telegram_benefit_sync
+import aichecklists.core.designsystem.generated.resources.telegram_benefit_reminders
 import aichecklists.core.designsystem.generated.resources.telegram_connect_cta
 import aichecklists.core.designsystem.generated.resources.telegram_connect_hint
 import aichecklists.core.designsystem.generated.resources.telegram_disconnect_confirm
@@ -33,18 +33,17 @@ import aichecklists.core.designsystem.generated.resources.telegram_linked_since
 import aichecklists.core.designsystem.generated.resources.telegram_open_bot_cta
 import aichecklists.core.designsystem.generated.resources.telegram_pending_body
 import aichecklists.core.designsystem.generated.resources.telegram_pending_check_cta
+import aichecklists.core.designsystem.generated.resources.telegram_pending_not_yet
 import aichecklists.core.designsystem.generated.resources.telegram_pending_open_cta
 import aichecklists.core.designsystem.generated.resources.telegram_pending_step_open
 import aichecklists.core.designsystem.generated.resources.telegram_pending_step_start
 import aichecklists.core.designsystem.generated.resources.telegram_pending_title
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_benefit
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_disconnect_note
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_both
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_push
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram_body
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_saving_cd
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_title
 import aichecklists.core.designsystem.generated.resources.telegram_retry
 import aichecklists.core.designsystem.generated.resources.telegram_signin_body
 import aichecklists.core.designsystem.generated.resources.telegram_signin_cta
@@ -57,7 +56,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,29 +71,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LinkOff
-import androidx.compose.material.icons.outlined.Login
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,6 +94,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -114,30 +107,27 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonDestructive
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
-import com.antonchuraev.homesearchchecklist.core.datastore.api.ReminderChannel
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
-import com.antonchuraev.homesearchchecklist.desingsystem.components.TelegramLogo
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.TelegramLogo
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
-import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.integrations.IntegrationNoteRow
-import com.antonchuraev.homesearchchecklist.integrations.IntegrationRowTileSize
-import com.antonchuraev.homesearchchecklist.integrations.ValuePropRow
+import com.antonchuraev.homesearchchecklist.integrations.NumberedStep
 import com.antonchuraev.homesearchchecklist.integrations.firstLineCentring
 import com.antonchuraev.homesearchchecklist.integrations.lineHeightDp
 import kotlinx.datetime.Instant
@@ -147,30 +137,28 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-// Component-local sizes (spec §3) — the same dimensions McpScreen uses.
-private val HeroTileSize = 56.dp
-private val StepDotSize = 24.dp
+private val LogoSize = 56.dp
+private val AccountLogoSize = 40.dp
+private val IconSize = 24.dp
 private val SpinnerSize = 20.dp
 private val SpinnerStroke = 2.dp
-private val ErrorIconSize = 24.dp
-private val AccountCardMinHeight = 72.dp
 
-/** Control slot of a reminder row: the 24dp radio, or the spinner while saving (addendum §3). */
-private val ChannelControlBox = 24.dp
-
-/** M3 disabled content alpha for the reminder row text while disconnecting (no DS alpha token). */
+/** M3 disabled content alpha of the reminder rows and "Disconnect" while disconnecting (no DS alpha token). */
 private const val DisabledContentAlpha = 0.38f
 
+/** From this font scale only the main button stays pinned: the rest scrolls with the page. */
+private const val LargeTextScale = 1.5f
+
 /**
- * Stateless Telegram account-link screen (`docs/designs/telegram-screen-2026-11-19/spec.md`).
+ * Stateless Telegram account-link screen (`docs/designs/weak-screens-2026-12-26/SPEC.md` §7).
  *
- * Fixed hero, then a state slot that cross-fades between state KINDS (flag changes inside one kind —
- * a button going `loading` — update in place, they do not fade). The main action always sits
- * directly under the hero; benefit rows come after it, so a tall state never pushes the CTA below
- * the fold.
+ * Three different pages: why to connect, what to do while Gisti waits, the settings of a connected
+ * account. The one main button of each stands pinned at the bottom.
  *
  * UI-local state: the Disconnect dialog visibility (`rememberSaveable`) — a background refresh of
  * [state] must not close it.
+ *
+ * @param notYet the last "Check again" found no connection: said under the steps.
  */
 @Composable
 fun TelegramScreen(
@@ -178,6 +166,7 @@ fun TelegramScreen(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onAction: (TelegramAction) -> Unit,
+    notYet: Boolean = false,
 ) {
     var showDisconnectDialog by rememberSaveable { mutableStateOf(false) }
     TelegramScreenLayout(
@@ -187,6 +176,7 @@ fun TelegramScreen(
         onAction = onAction,
         showDisconnectDialog = showDisconnectDialog,
         onDisconnectDialogChange = { showDisconnectDialog = it },
+        notYet = notYet,
     )
 }
 
@@ -202,10 +192,13 @@ internal fun TelegramScreenLayout(
     onAction: (TelegramAction) -> Unit,
     showDisconnectDialog: Boolean,
     onDisconnectDialogChange: (Boolean) -> Unit,
+    notYet: Boolean = false,
 ) {
     AppScaffold(
         title = stringResource(Res.string.telegram_title),
+        startAlignedTitle = true,
         onBackButtonClick = onBack,
+        bottomBar = { PinnedActions(state, onAction) },
         snackbarHost = {
             // Action on its own line: the "Try again" snackbars carry 2-line texts, and side by side
             // with the action they wrapped mid-word at 320dp × fontScale 2.0 (RU / HI).
@@ -214,27 +207,16 @@ internal fun TelegramScreenLayout(
             }
         },
     ) {
-        // Outer Column centres the capped content column on wide (tablet) viewports.
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            StatePage(
+                state = state,
+                notYet = notYet,
+                onAction = onAction,
+                onDisconnectClick = { onDisconnectDialogChange(true) },
                 modifier = Modifier
-                    .adaptiveContentWidth(600)
-                    .fillMaxWidth()
-                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
-            ) {
-                Spacer(Modifier.height(AppDimens.SpacingLg))
-                TelegramHero()
-                Spacer(Modifier.height(AppDimens.SpacingXl))
-                StateSlot(
-                    state = state,
-                    onAction = onAction,
-                    onDisconnectClick = { onDisconnectDialogChange(true) },
-                )
-                Spacer(Modifier.height(AppDimens.SpacingXl))
-            }
+                    .plateContentWidth()
+                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal, vertical = AppDimens.SpacingSm),
+            )
         }
     }
 
@@ -261,29 +243,12 @@ internal fun TelegramScreenLayout(
 }
 
 @Composable
-private fun TelegramHero() {
-    // The brand logo is its own disc: no primary tile behind it (blue on blue) and no theme tint.
-    TelegramLogo(size = HeroTileSize)
-    Spacer(Modifier.height(AppDimens.SpacingMd))
-    Text(
-        text = stringResource(Res.string.telegram_hero_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.semantics { heading() },
-    )
-    Spacer(Modifier.height(AppDimens.SpacingSm))
-    Text(
-        text = stringResource(Res.string.telegram_hero_body),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-private fun StateSlot(
+private fun StatePage(
     state: TelegramScreenState,
+    notYet: Boolean,
     onAction: (TelegramAction) -> Unit,
     onDisconnectClick: () -> Unit,
+    modifier: Modifier,
 ) {
     val reduced = LocalReducedMotion.current
     val enterMillis = if (reduced) AppMotion.ReducedMotionMillis else AppMotion.EffectsDefaultMillis
@@ -297,200 +262,231 @@ private fun StateSlot(
                 SizeTransform(clip = false)
         },
         contentAlignment = Alignment.TopCenter,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        label = "TelegramStateSlot",
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        label = "TelegramStatePage",
     ) { target ->
         Column(Modifier.fillMaxWidth()) {
             when (target) {
-                TelegramScreenState.Loading -> LoadingCard()
-                is TelegramScreenState.SignedOut -> SignedOutContent(target, onAction)
-                is TelegramScreenState.NotLinked -> NotLinkedContent(target, onAction)
-                is TelegramScreenState.Pending -> PendingCard(target, onAction)
-                is TelegramScreenState.Linked -> LinkedContent(target, onAction, onDisconnectClick)
-                is TelegramScreenState.Error -> ErrorCard(target, onAction)
+                TelegramScreenState.Loading -> LoadingPage()
+                is TelegramScreenState.SignedOut -> Pitch(Res.string.telegram_signin_title, Res.string.telegram_signin_body)
+                is TelegramScreenState.NotLinked -> {
+                    Pitch(Res.string.telegram_hero_title, Res.string.telegram_hero_body)
+                    PageText(stringResource(Res.string.telegram_connect_hint), Modifier.padding(top = AppDimens.SpacingLg))
+                }
+                is TelegramScreenState.Pending -> PendingPage(target, notYet, onAction)
+                is TelegramScreenState.Linked -> LinkedPage(target, onAction, onDisconnectClick)
+                is TelegramScreenState.Error -> {
+                    Pitch(Res.string.telegram_hero_title, Res.string.telegram_hero_body)
+                    ErrorNote(target.reason)
+                }
             }
         }
     }
 }
 
-// ── States ──────────────────────────────────────────────────────────────────────────────────────
-
+/** The main button of the state; "Check again" stands with it while the letters are not large. */
 @Composable
-private fun LoadingCard() {
-    // Decorative placeholder: nothing for a screen reader to read.
-    Box(Modifier.clearAndSetSemantics { }) {
-        AppCard {
-            Column {
-                AppSkeletonLine(0.72f)
-                Spacer(Modifier.height(AppDimens.SpacingMd))
-                AppSkeletonLine(0.55f)
-                Spacer(Modifier.height(AppDimens.SpacingMd))
-                AppSkeletonLine(0.84f)
-                Spacer(Modifier.height(AppDimens.SpacingLg))
-                AppSkeletonLine(1f, height = AppDimens.ButtonHeight)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SignedOutContent(state: TelegramScreenState.SignedOut, onAction: (TelegramAction) -> Unit) {
-    AppCard {
-        Column {
-            Text(
-                text = stringResource(Res.string.telegram_signin_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(AppDimens.SpacingSm))
-            Text(
-                text = stringResource(Res.string.telegram_signin_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(AppDimens.SpacingLg))
-            AppButton(
+private fun PinnedActions(state: TelegramScreenState, onAction: (TelegramAction) -> Unit) {
+    if (state == TelegramScreenState.Loading) return
+    val wide = Modifier.fillMaxWidth()
+    Column(
+        Modifier
+            .plateContentWidth()
+            .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+            .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingLg),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+    ) {
+        when (state) {
+            TelegramScreenState.Loading -> Unit
+            is TelegramScreenState.SignedOut -> AppButton(
                 text = stringResource(Res.string.telegram_signin_cta),
                 onClick = { onAction(TelegramAction.SignInClick) },
-                icon = Icons.Outlined.Login,
                 loading = state.isSigningIn,
-                modifier = Modifier.fillMaxWidth().testTag("telegram_signin"),
+                modifier = wide.testTag("telegram_signin"),
             )
-        }
-    }
-    Spacer(Modifier.height(AppDimens.SpacingXl))
-    Benefits()
-}
-
-@Composable
-private fun NotLinkedContent(state: TelegramScreenState.NotLinked, onAction: (TelegramAction) -> Unit) {
-    AppButton(
-        text = stringResource(Res.string.telegram_connect_cta),
-        onClick = { onAction(TelegramAction.ConnectClick) },
-        icon = Icons.AutoMirrored.Outlined.Send,
-        loading = state.isConnecting,
-        modifier = Modifier.fillMaxWidth().testTag("telegram_connect"),
-    )
-    Spacer(Modifier.height(AppDimens.SpacingMd))
-    IntegrationNoteRow(
-        icon = Icons.Outlined.Info,
-        text = stringResource(Res.string.telegram_connect_hint),
-        verticalAlignment = Alignment.Top,
-    )
-    Spacer(Modifier.height(AppDimens.SpacingXl))
-    Benefits()
-}
-
-@Composable
-private fun PendingCard(state: TelegramScreenState.Pending, onAction: (TelegramAction) -> Unit) {
-    AppCard {
-        Column {
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(top = AppDimens.SpacingXxs).size(SpinnerSize),
-                    strokeWidth = SpinnerStroke,
-                    color = MaterialTheme.colorScheme.primary,
+            is TelegramScreenState.NotLinked -> AppButton(
+                text = stringResource(Res.string.telegram_connect_cta),
+                onClick = { onAction(TelegramAction.ConnectClick) },
+                loading = state.isConnecting,
+                modifier = wide.testTag("telegram_connect"),
+            )
+            is TelegramScreenState.Pending -> {
+                AppButton(
+                    text = stringResource(Res.string.telegram_pending_open_cta),
+                    onClick = { onAction(TelegramAction.OpenTelegramClick) },
+                    loading = state.isOpening,
+                    modifier = wide.testTag("telegram_open_telegram"),
                 )
-                Text(
-                    text = stringResource(Res.string.telegram_pending_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
+                if (!isLargeText()) CheckAgain(state, onAction)
             }
-            Spacer(Modifier.height(AppDimens.SpacingMd))
-            StepRow(number = 1, text = stringResource(Res.string.telegram_pending_step_open))
-            Spacer(Modifier.height(AppDimens.SpacingSm))
-            StepRow(number = 2, text = stringResource(Res.string.telegram_pending_step_start))
-            Spacer(Modifier.height(AppDimens.SpacingMd))
-            Text(
-                text = stringResource(Res.string.telegram_pending_body),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            is TelegramScreenState.Linked -> AppButton(
+                text = stringResource(Res.string.telegram_open_bot_cta),
+                onClick = { onAction(TelegramAction.OpenBotClick) },
+                enabled = !state.isDisconnecting,
+                modifier = wide.testTag("telegram_open_bot"),
             )
-            Spacer(Modifier.height(AppDimens.SpacingLg))
-            AppButton(
-                text = stringResource(Res.string.telegram_pending_open_cta),
-                onClick = { onAction(TelegramAction.OpenTelegramClick) },
-                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                loading = state.isOpening,
-                modifier = Modifier.fillMaxWidth().testTag("telegram_open_telegram"),
-            )
-            Spacer(Modifier.height(AppDimens.SpacingSm))
-            AppButtonSecondary(
-                text = stringResource(Res.string.telegram_pending_check_cta),
-                onClick = { onAction(TelegramAction.CheckAgainClick) },
-                enabled = !state.isChecking,
-                modifier = Modifier.fillMaxWidth().testTag("telegram_check_again"),
+            is TelegramScreenState.Error -> AppButton(
+                text = stringResource(Res.string.telegram_retry),
+                onClick = { onAction(TelegramAction.RetryClick) },
+                modifier = wide.testTag("telegram_retry"),
             )
         }
     }
 }
 
 @Composable
-private fun StepRow(number: Int, text: String) {
+private fun isLargeText(): Boolean = LocalDensity.current.fontScale >= LargeTextScale
+
+// ── Not connected ───────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun LoadingPage() {
+    // Decorative placeholder: nothing for a screen reader to read.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .groupSegment(GroupPosition.Single)
+            .padding(AppDimens.SpacingLg)
+            .clearAndSetSemantics { },
+        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+    ) {
+        AppSkeletonLine(0.72f)
+        AppSkeletonLine(0.55f)
+        AppSkeletonLine(0.84f)
+    }
+}
+
+/** Logo, what it is, what it gives: only while there is no connection. */
+@Composable
+private fun Pitch(title: StringResource, body: StringResource) {
+    // The brand logo is its own disc: no tile behind it and no theme tint.
+    TelegramLogo(size = LogoSize, modifier = Modifier.padding(start = AppDimens.SpacingXs, top = AppDimens.SpacingSm))
+    PageTitle(stringResource(title), Modifier.padding(top = AppDimens.SpacingLg))
+    Text(
+        text = stringResource(body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = AppDimens.SpacingXs, end = AppDimens.SpacingXs, top = AppDimens.SpacingXs, bottom = AppDimens.SpacingMd),
+    )
+    BenefitRow(Icons.Outlined.TaskAlt, stringResource(Res.string.telegram_benefit_lists))
+    BenefitRow(Icons.Outlined.Notifications, stringResource(Res.string.telegram_benefit_reminders))
+}
+
+@Composable
+private fun PageTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = modifier.padding(horizontal = AppDimens.SpacingXs).semantics { heading() },
+    )
+}
+
+@Composable
+private fun PageText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = AppDimens.SpacingXs),
+    )
+}
+
+@Composable
+private fun BenefitRow(icon: ImageVector, text: String) {
+    val style = MaterialTheme.typography.bodyLarge
+    val (iconPad, textPad) = firstLineCentring(IconSize, lineHeightDp(style))
     Row(
-        modifier = Modifier.semantics(mergeDescendants = true) { },
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingXs, vertical = AppDensity.GroupRowPaddingVertical),
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
     ) {
-        Box(
-            modifier = Modifier
-                .size(StepDotSize)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = number.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = iconPad).size(IconSize),
+        )
+        Text(text, style = style, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(top = textPad))
+    }
+}
+
+@Composable
+private fun ErrorNote(reason: TelegramErrorReason) {
+    val style = MaterialTheme.typography.bodyMedium
+    val (iconPad, textPad) = firstLineCentring(IconSize, lineHeightDp(style))
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = AppDimens.SpacingXs).padding(top = AppDimens.SpacingLg),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+    ) {
+        Icon(
+            Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = iconPad).size(IconSize),
+        )
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            text = stringResource(reason.messageRes()),
+            style = style,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f).padding(top = textPad),
         )
     }
 }
 
+// ── Waiting ─────────────────────────────────────────────────────────────────────────────────────
+
 @Composable
-private fun LinkedContent(
+private fun PendingPage(state: TelegramScreenState.Pending, notYet: Boolean, onAction: (TelegramAction) -> Unit) {
+    PageTitle(stringResource(Res.string.telegram_pending_title), Modifier.padding(top = AppDimens.SpacingSm))
+    PageText(stringResource(Res.string.telegram_pending_body), Modifier.padding(top = AppDimens.SpacingXs, bottom = AppDimens.SpacingLg))
+    Column(Modifier.fillMaxWidth().groupSegment(GroupPosition.Single).groupEdgePadding(GroupPosition.Single)) {
+        NumberedStep(1, stringResource(Res.string.telegram_pending_step_open), Modifier.semantics(mergeDescendants = true) { })
+        NumberedStep(2, stringResource(Res.string.telegram_pending_step_start), Modifier.semantics(mergeDescendants = true) { })
+    }
+    // Always here: a live region announces a text that appears inside it, not one that comes with it.
+    Box(Modifier.fillMaxWidth().padding(top = AppDimens.SpacingMd).semantics { liveRegion = LiveRegionMode.Polite }) {
+        if (notYet) PageText(stringResource(Res.string.telegram_pending_not_yet))
+    }
+    if (isLargeText()) CheckAgain(state, onAction)
+}
+
+@Composable
+private fun CheckAgain(state: TelegramScreenState.Pending, onAction: (TelegramAction) -> Unit) {
+    AppButtonText(
+        text = stringResource(Res.string.telegram_pending_check_cta),
+        onClick = { onAction(TelegramAction.CheckAgainClick) },
+        enabled = !state.isChecking,
+        modifier = Modifier.fillMaxWidth().heightIn(min = AppDimens.ButtonHeight).testTag("telegram_check_again"),
+    )
+}
+
+// ── Connected ───────────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun LinkedPage(
     state: TelegramScreenState.Linked,
     onAction: (TelegramAction) -> Unit,
     onDisconnectClick: () -> Unit,
 ) {
-    AccountCard(state)
-    Spacer(Modifier.height(AppDimens.SpacingLg))
-    AppButton(
-        text = stringResource(Res.string.telegram_open_bot_cta),
-        onClick = { onAction(TelegramAction.OpenBotClick) },
-        icon = Icons.AutoMirrored.Filled.OpenInNew,
-        enabled = !state.isDisconnecting,
-        modifier = Modifier.fillMaxWidth().testTag("telegram_open_bot"),
-    )
-    if (state.showsReminderSection) {
-        // SpacingLg + the header's own 12dp top = a 28dp section break (addendum §1).
-        Spacer(Modifier.height(AppDimens.SpacingLg))
-        ReminderChannelSection(state, onAction)
+    AccountRow(state)
+    if (state.showsReminderSection) ReminderChannelSection(state, onAction)
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = AppDimens.SpacingMd)
+            .groupSegment(GroupPosition.Single, Color.Transparent)
+            .clickable(enabled = !state.isDisconnecting, role = Role.Button, onClick = onDisconnectClick)
+            .heightIn(min = AppDensity.GroupRowMinHeight)
+            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal, vertical = AppDensity.GroupRowPaddingVertical)
+            .testTag("telegram_disconnect"),
+    ) {
+        Text(
+            text = stringResource(Res.string.telegram_disconnect_cta),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error.copy(alpha = if (state.isDisconnecting) DisabledContentAlpha else 1f),
+        )
     }
-    Spacer(Modifier.height(AppDimens.SpacingXl))
-    Benefits(showReminders = state.showsReminderSection)
-    Spacer(Modifier.height(AppDimens.SpacingXl))
-    AppButtonSecondary(
-        text = stringResource(Res.string.telegram_disconnect_cta),
-        onClick = onDisconnectClick,
-        icon = Icons.Outlined.LinkOff,
-        enabled = !state.isDisconnecting,
-        accentColor = MaterialTheme.colorScheme.error,
-        modifier = Modifier.fillMaxWidth().testTag("telegram_disconnect"),
-    )
 }
 
 /**
@@ -499,7 +495,7 @@ private fun LinkedContent(
  * `contentDescription`.
  */
 @Composable
-private fun AccountCard(state: TelegramScreenState.Linked) {
+private fun AccountRow(state: TelegramScreenState.Linked) {
     val label = state.username?.let { "@$it" }
         ?: state.firstName
         ?: stringResource(Res.string.telegram_linked_no_username)
@@ -513,15 +509,12 @@ private fun AccountCard(state: TelegramScreenState.Linked) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = AccountCardMinHeight)
-            .groupSegment(GroupPosition.Single)
-            .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd)
+            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal, vertical = AppDensity.GroupRowPaddingVertical)
             .semantics(mergeDescendants = true) { contentDescription = cd },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+        horizontalArrangement = Arrangement.spacedBy(AppDensity.GroupRowGap),
     ) {
-        // Brand logo in the tile's 40dp footprint; "linked" is told by the "Linked since" line.
-        TelegramLogo(size = IntegrationRowTileSize)
+        TelegramLogo(size = AccountLogoSize)
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -531,53 +524,14 @@ private fun AccountCard(state: TelegramScreenState.Linked) {
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-@Composable
-private fun ErrorCard(state: TelegramScreenState.Error, onAction: (TelegramAction) -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(AppDimens.SpacingLg),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.ErrorOutline,
-                contentDescription = null,
-                modifier = Modifier.size(ErrorIconSize),
-            )
-            Text(
-                text = stringResource(state.reason.messageRes()),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            AppButtonSecondary(
-                text = stringResource(Res.string.telegram_retry),
-                onClick = { onAction(TelegramAction.RetryClick) },
-                accentColor = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.testTag("telegram_retry"),
-            )
-        }
-    }
-}
-
 /**
- * Reminder channel picker (`reminders-addendum.md` §2): one grouped radio group of 3 rows
- * (push · telegram · both).
+ * Where every reminder goes: one choice of three, saved at a tap.
  *
  * While [TelegramScreenState.Linked.channelSaving] is set, the target row shows the spinner in its
  * control slot and no row is selected. The whole group is disabled while disconnecting.
@@ -589,13 +543,7 @@ private fun ReminderChannelSection(
 ) {
     val confirmed = state.reminderChannel ?: return
     val saving = state.channelSaving
-    val enabled = !state.isDisconnecting
-    AppSectionHeader(
-        label = stringResource(Res.string.telegram_reminders_title),
-        icon = Icons.Outlined.NotificationsActive,
-        iconContainer = MaterialTheme.colorScheme.primaryContainer,
-        iconContent = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
+    AppSectionHeader(label = stringResource(Res.string.reminder_channel_title))
     Column(Modifier.fillMaxWidth().selectableGroup()) {
         ReminderChannelOptions.forEachIndexed { index, option ->
             ChannelRow(
@@ -603,7 +551,7 @@ private fun ReminderChannelSection(
                 supporting = option.supportingRes()?.let { stringResource(it) },
                 selected = saving == null && confirmed == option,
                 saving = saving == option,
-                enabled = enabled,
+                enabled = !state.isDisconnecting,
                 position = groupPositionOf(index, ReminderChannelOptions.size),
                 onClick = { onAction(TelegramAction.ReminderChannelClick(option)) },
                 modifier = Modifier.testTag("telegram_reminders_${option.name.lowercase()}"),
@@ -612,7 +560,7 @@ private fun ReminderChannelSection(
     }
 }
 
-/** Row order, as the owner gave it (addendum §2.1). */
+/** Row order, as the owner gave it. */
 private val ReminderChannelOptions = listOf(ReminderChannel.Push, ReminderChannel.Telegram, ReminderChannel.Both)
 
 private fun ReminderChannel.titleRes(): StringResource = when (this) {
@@ -628,10 +576,9 @@ private fun ReminderChannel.supportingRes(): StringResource? = when (this) {
 }
 
 /**
- * One radio row of the reminder group: the whole row is the click target (≥ 48dp), the RadioButton
- * itself is not clickable. The 24dp control slot is centred on the FIRST title line, so at
- * fontScale 2.0 the radio sits next to the first line, not the middle of the block. [saving] swaps
- * the radio for a spinner in the same box (no reflow) and announces "Saving" as the row state.
+ * The whole row is the click target and the radio; the circle at its end only draws the choice, on
+ * the first line of a wrapped title. [saving] swaps the circle for a spinner in the same box (no
+ * reflow) and announces "Saving" as the row state.
  */
 @Composable
 private fun ChannelRow(
@@ -645,27 +592,28 @@ private fun ChannelRow(
     modifier: Modifier = Modifier,
 ) {
     val titleStyle = MaterialTheme.typography.bodyLarge
-    val (controlPad, textPad) = firstLineCentring(ChannelControlBox, lineHeightDp(titleStyle))
+    val (controlPad, textPad) = firstLineCentring(AppDensity.RoundCheckboxBox, lineHeightDp(titleStyle))
     val savingCd = stringResource(Res.string.telegram_reminders_saving_cd)
-    val contentAlpha = if (enabled) 1f else DisabledContentAlpha
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = AppDimens.MinTouchTarget)
             .groupSegment(position)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .then(if (saving) Modifier.semantics { stateDescription = savingCd } else Modifier)
-            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal, vertical = AppDimens.SpacingMd),
-        verticalAlignment = Alignment.Top,
+            .groupEdgePadding(position)
+            .heightIn(min = AppDensity.GroupRowMinHeight)
+            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal, vertical = AppDensity.GroupRowPaddingVertical)
+            .alpha(if (enabled) 1f else DisabledContentAlpha),
         horizontalArrangement = Arrangement.spacedBy(AppDensity.GroupRowGap),
     ) {
+        Column(Modifier.weight(1f).padding(top = textPad)) {
+            Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Box(
-            modifier = Modifier.padding(top = controlPad).size(ChannelControlBox),
+            modifier = Modifier.padding(top = controlPad).size(AppDensity.RoundCheckboxBox),
             contentAlignment = Alignment.Center,
         ) {
             if (saving) {
@@ -675,61 +623,9 @@ private fun ChannelRow(
                     color = MaterialTheme.colorScheme.primary,
                 )
             } else {
-                RadioButton(selected = selected, onClick = null, enabled = enabled)
+                AppRoundCheckbox(checked = selected)
             }
         }
-        Column(Modifier.weight(1f).padding(top = textPad)) {
-            Text(
-                text = title,
-                style = titleStyle,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-            )
-            if (supporting != null) {
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The phase-1 benefits, identical in every state that shows them. [showReminders] adds the
- * Telegram-reminders row (addendum §5.1) — gated like the section, on the server reporting a channel.
- */
-@Composable
-private fun Benefits(showReminders: Boolean = false) {
-    val style = MaterialTheme.typography.bodyLarge
-    ValuePropRow(
-        icon = Icons.Outlined.EditNote,
-        label = stringResource(Res.string.telegram_benefit_capture),
-        textStyle = style,
-        alignToTileTop = true,
-    )
-    Spacer(Modifier.height(AppDimens.SpacingLg))
-    ValuePropRow(
-        icon = Icons.Outlined.TaskAlt,
-        label = stringResource(Res.string.telegram_benefit_lists),
-        textStyle = style,
-        alignToTileTop = true,
-    )
-    Spacer(Modifier.height(AppDimens.SpacingLg))
-    ValuePropRow(
-        icon = Icons.Outlined.Sync,
-        label = stringResource(Res.string.telegram_benefit_sync),
-        textStyle = style,
-        alignToTileTop = true,
-    )
-    if (showReminders) {
-        Spacer(Modifier.height(AppDimens.SpacingLg))
-        ValuePropRow(
-            icon = Icons.Outlined.NotificationsActive,
-            label = stringResource(Res.string.telegram_reminders_benefit),
-            textStyle = style,
-            alignToTileTop = true,
-        )
     }
 }
 
