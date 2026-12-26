@@ -2954,4 +2954,34 @@
     <string name="onboarding_first_task_save_error">Couldn't save. Try again.</string>
     <string name="empty_inbox_title">Your tasks will be here</string>
     <string name="empty_inbox_body">Write the first one with the button below.</string>
+    <!-- Reminder sheet (docs/designs/weak-screens-2026-12-26/SPEC.md, section 3) -->
+    <string name="reminder_now">Now: %1$s</string>
+    <string name="reminder_tonight">Tonight</string>
+    <string name="reminder_repeat_other">Other</string>
+    <string name="reminder_more">More</string>
+    <string name="reminder_more_summary_never">Never ends</string>
+    <string name="reminder_more_summary_keep">Ticks stay as they are</string>
+    <string name="reminder_more_summary_reset">Ticks are cleared each time</string>
+    <string name="reminder_ends_after_times">After a number of times</string>
+    <string name="reminder_first_one">First one: %1$s</string>
+    <string name="reminder_arrives_phone">Arrives on this phone</string>
+    <string name="reminder_arrives_telegram">Arrives in Telegram</string>
+    <string name="reminder_arrives_both">Arrives here and in Telegram</string>
+    <string name="reminder_change">Change</string>
+    <string name="reminder_limit_hint">Finish or remove one to make room. Pro has no limit.</string>
+    <string name="reminder_when_today">today at %1$s</string>
+    <string name="reminder_when_tomorrow">tomorrow at %1$s</string>
+    <string name="reminder_when_date">%1$s at %2$s</string>
+    <string name="reminder_more_summary">%1$s. %2$s</string>
+    <string name="reminder_more_summary_date">Ends %1$s</string>
+    <string name="reminder_every_less">One less</string>
+    <string name="reminder_every_more">One more</string>
+    <plurals name="reminder_limit_message">
+        <item quantity="one">You have %1$d active reminder. That is the most on the free plan.</item>
+        <item quantity="other">You have %1$d active reminders. That is the most on the free plan.</item>
+    </plurals>
+    <plurals name="reminder_more_summary_count">
+        <item quantity="one">Ends after %1$d time</item>
+        <item quantity="other">Ends after %1$d times</item>
+    </plurals>
 </resources>

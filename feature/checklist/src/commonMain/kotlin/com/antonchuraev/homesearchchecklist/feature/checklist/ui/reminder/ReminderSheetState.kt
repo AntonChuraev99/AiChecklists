@@ -41,31 +41,22 @@ data class ReminderSheetState(
     val activeTab: ReminderTab = ReminderTab.ONCE,
     val currentReminder: Long? = null,
     val currentRepeatRule: ReminderRepeatRule? = null,
-    /**
-     * Whether the "current repeat" card is shown — null hides it (no repeat configured, or the
-     * free-tier reminder limit was hit and the caller deliberately suppresses the card).
-     *
-     * The **content** of the card is no longer taken from here: the sheet renders
-     * `resolveRepeatSummaryLabel(currentRepeatRule)` so the phrasing follows the app locale. Callers
-     * still building this string with the deprecated `buildRepeatSummary` are passing an
-     * English-only value that is never displayed; once they migrate, this can become a `Boolean`.
-     */
+    /** Not read any more: the "Now: …" line is built from [currentRepeatRule]. Callers still pass it. */
     val repeatRuleSummary: String? = null,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
     val showEndConditionPicker: Boolean = false,
-    /** The free reminder limit the user has reached, named in the locked banner. Null = not locked. */
+    /** The free reminder limit the user has reached, named on the sheet. Null = not locked. */
     val lockedAtLimit: Int? = null,
     /**
-     * When true, renders the "full-screen reminder" toggle row inside the tab content (alarm-style
-     * delivery over the lock screen). Only enabled by the per-item reminder call-site; default false
-     * keeps it hidden for the checklist-level, item-create, and onboarding sheets.
+     * When true, renders the "full-screen reminder" switch (alarm-style delivery over the lock screen):
+     * on Once, and on the "More" page of Repeat. False where there is no stored row to keep it yet.
      */
     val showFullScreenOption: Boolean = false,
     /** Current value of the full-screen-reminder toggle (only meaningful when [showFullScreenOption]). */
     val fullScreenEnabled: Boolean = false,
     /**
-     * "Where all reminders go" row above "Add to Google Calendar", in both tabs (not in the locked
-     * branch). Null = no row — the default, so every caller that does not wire it is unchanged.
+     * "Arrives on this phone" row: on Once, and on the "More" page of Repeat. Null = no row, the
+     * default for a caller that does not wire it.
      */
     val delivery: ReminderDeliveryRowUi? = null,
 ) {
@@ -97,10 +88,9 @@ data class ReminderSheetCallbacks(
     val onDismissEndCondition: () -> Unit,
     val onSaveRepeat: () -> Unit,
     val onRemoveRepeat: () -> Unit,
-    // Export the current reminder/repeat to the device calendar (one-way). Defaults to no-op so
-    // existing call-sites (e.g. onboarding) don't need to change. The row is only shown when a
-    // reminder/repeat is already configured (there is something to export).
-    val onAddToCalendar: () -> Unit = {},
+    // One-way export to the device calendar. Null = no row: a task that is still being written has
+    // nothing to export, and a row that does nothing reads as broken.
+    val onAddToCalendar: (() -> Unit)? = null,
     // Full-screen reminder toggle (per-item only). Defaults to no-op so other call-sites
     // (checklist-level, item-create, onboarding) don't need to change.
     val onFullScreenToggled: (Boolean) -> Unit = {},

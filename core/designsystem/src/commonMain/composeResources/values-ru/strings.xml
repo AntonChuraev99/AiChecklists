@@ -2894,4 +2894,38 @@
     <string name="onboarding_first_task_save_error">Не удалось сохранить. Попробуйте ещё раз.</string>
     <string name="empty_inbox_title">Здесь будут ваши задачи</string>
     <string name="empty_inbox_body">Запишите первую кнопкой внизу.</string>
+    <!-- Reminder sheet (docs/designs/weak-screens-2026-12-26/SPEC.md, section 3) -->
+    <string name="reminder_now">Сейчас: %1$s</string>
+    <string name="reminder_tonight">Сегодня вечером</string>
+    <string name="reminder_repeat_other">Другое</string>
+    <string name="reminder_more">Ещё</string>
+    <string name="reminder_more_summary_never">Не заканчивается</string>
+    <string name="reminder_more_summary_keep">Отметки остаются</string>
+    <string name="reminder_more_summary_reset">Отметки снимаются каждый раз</string>
+    <string name="reminder_ends_after_times">После нескольких раз</string>
+    <string name="reminder_first_one">Первое: %1$s</string>
+    <string name="reminder_arrives_phone">Придёт на этот телефон</string>
+    <string name="reminder_arrives_telegram">Придёт в Telegram</string>
+    <string name="reminder_arrives_both">Придёт сюда и в Telegram</string>
+    <string name="reminder_change">Изменить</string>
+    <string name="reminder_limit_hint">Завершите или удалите одно, чтобы освободить место. В Pro ограничения нет.</string>
+    <string name="reminder_when_today">сегодня в\u00A0%1$s</string>
+    <string name="reminder_when_tomorrow">завтра в\u00A0%1$s</string>
+    <string name="reminder_when_date">%1$s в\u00A0%2$s</string>
+    <string name="reminder_more_summary">%1$s. %2$s</string>
+    <string name="reminder_more_summary_date">Закончится %1$s</string>
+    <string name="reminder_every_less">На один меньше</string>
+    <string name="reminder_every_more">На один больше</string>
+    <plurals name="reminder_limit_message">
+        <item quantity="one">У вас %1$d активное напоминание. Это максимум на бесплатном плане.</item>
+        <item quantity="few">У вас %1$d активных напоминания. Это максимум на бесплатном плане.</item>
+        <item quantity="many">У вас %1$d активных напоминаний. Это максимум на бесплатном плане.</item>
+        <item quantity="other">У вас %1$d активных напоминаний. Это максимум на бесплатном плане.</item>
+    </plurals>
+    <plurals name="reminder_more_summary_count">
+        <item quantity="one">Закончится после %1$d раза</item>
+        <item quantity="few">Закончится после %1$d раз</item>
+        <item quantity="many">Закончится после %1$d раз</item>
+        <item quantity="other">Закончится после %1$d раз</item>
+    </plurals>
 </resources>

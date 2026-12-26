@@ -2799,4 +2799,34 @@
     <string name="onboarding_first_task_save_error">सेव नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="empty_inbox_title">आपके टास्क यहाँ होंगे</string>
     <string name="empty_inbox_body">नीचे के बटन से पहला टास्क लिखें।</string>
+    <!-- Reminder sheet (docs/designs/weak-screens-2026-12-26/SPEC.md, section 3) -->
+    <string name="reminder_now">अभी: %1$s</string>
+    <string name="reminder_tonight">आज शाम</string>
+    <string name="reminder_repeat_other">अन्य</string>
+    <string name="reminder_more">और</string>
+    <string name="reminder_more_summary_never">कभी खत्म नहीं</string>
+    <string name="reminder_more_summary_keep">टिक वैसे ही रहेंगे</string>
+    <string name="reminder_more_summary_reset">हर बार टिक हटेंगे</string>
+    <string name="reminder_ends_after_times">कुछ बार के बाद</string>
+    <string name="reminder_first_one">पहला: %1$s</string>
+    <string name="reminder_arrives_phone">इस फ़ोन पर आएगा</string>
+    <string name="reminder_arrives_telegram">Telegram में आएगा</string>
+    <string name="reminder_arrives_both">यहां और Telegram में आएगा</string>
+    <string name="reminder_change">बदलें</string>
+    <string name="reminder_limit_hint">जगह बनाने के लिए एक पूरा करें या हटाएं। Pro में कोई सीमा नहीं।</string>
+    <string name="reminder_when_today">आज %1$s बजे</string>
+    <string name="reminder_when_tomorrow">कल %1$s बजे</string>
+    <string name="reminder_when_date">%1$s को %2$s बजे</string>
+    <string name="reminder_more_summary">%1$s। %2$s</string>
+    <string name="reminder_more_summary_date">%1$s को खत्म होगा</string>
+    <string name="reminder_every_less">एक कम</string>
+    <string name="reminder_every_more">एक ज़्यादा</string>
+    <plurals name="reminder_limit_message">
+        <item quantity="one">आपका %1$d एक्टिव रिमाइंडर है। फ्री प्लान में इतने ही हो सकते हैं।</item>
+        <item quantity="other">आपके %1$d एक्टिव रिमाइंडर हैं। फ्री प्लान में इतने ही हो सकते हैं।</item>
+    </plurals>
+    <plurals name="reminder_more_summary_count">
+        <item quantity="one">%1$d बार के बाद खत्म होगा</item>
+        <item quantity="other">%1$d बार के बाद खत्म होगा</item>
+    </plurals>
 </resources>
