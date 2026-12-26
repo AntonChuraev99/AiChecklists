@@ -219,6 +219,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   in the system settings is erased on launch; reminders set in the Inbox may come up to an hour late, because the exact alarm permission is
   asked for only on a project screen. The first two went to android-platform-expert, the third waits for the question slot. The tester
   removed a Gisti build with another signature from the emulator, its local data is gone.
+- 2026-12-26, compose-expert, the second critic's twelve points and two finds of the live pass -> merged (`2c2b4458`, `79bf5de4`). Times
+  stand in one column, overdue tasks are apart, the caret stands after a text put in for the person. On a wide window the calendar shows
+  the chosen day instead of a 30-day ribbon. Left: Projects and Inbox are still 720 dp wide, the plate is 640.
+- 2026-12-26, reminder sheet -> merged (`5701a280`), its tests and the ones around it are green, the app builds. Not seen on a device.
+- 2026-12-26, started: "Make a list" (feature/analyze) and Overview, Telegram, Claude, morning and evening (composeApp), compose-expert,
+  one worktree each.
 
 ## Machine
 
