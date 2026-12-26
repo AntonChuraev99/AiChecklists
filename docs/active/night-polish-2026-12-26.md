@@ -241,6 +241,14 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   wide window the titles of Telegram and Claude stand left of their content (`AppScaffold`), `AppLargeHeader` is used by tests only.
 - 2026-12-26, build trap: `--max-workers=2` compiled `feature:home` and `composeApp` in one Kotlin daemon and it ran out of heap ("GC
   overhead limit"). One heavy module per call, and read the log for BUILD FAILED: a command that ends with `tail` exits with 0.
+- 2026-12-26, "Make a list" -> merged (`054bacf5`, `13f5470d`). Left: the title stands left of the content on a wide window (`AppScaffold`,
+  the same on Telegram and Claude), the old `AnalyzeSourcePicker` has no user but its tests.
+- 2026-12-26, feature-expert, slices 3 and 4: "When should I remind you?", evening at 19:00, no second alarm from smart add -> merged.
+  Tests of six modules green. Left: My day does not ask, leaving the tab before the permission window loses the request, on the web a
+  repeat set by hand may keep the old date.
+- 2026-12-26, merge trap: slices 3 and 4 removed a string that the new Telegram screen uses; each branch was green alone. After every merge
+  build the app before the tests.
+- 2026-12-26, the owner asked for a build on the phone: installed over the old one, data kept.
 
 ## Machine
 
