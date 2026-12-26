@@ -1,6 +1,6 @@
 # Lighter screens — design spec
 
-Status: the owner picked plate A and approved the mocks on 2026-12-25. Steps 1-3 are in the code of the branch, 4-6 are not.
+Status: the owner picked plate A and approved the mocks on 2026-12-25. All six steps are in the code of the branch, not merged yet.
 Progress and critic rounds: [night polish](../../active/night-polish-2026-12-26.md). Task: [backlog entry](../../backlog/2026-12-25-lighter-screens.md).
 
 Mock: page "Проще: посмотреть и выбрать" on <https://claude.ai/artifact/XosPfvfCTG5gbrXr41np38>, 17 boards "now → lighter".

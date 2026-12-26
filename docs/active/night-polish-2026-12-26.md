@@ -261,6 +261,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **Reminder tails merged** (`b2d1e34d`, `be7ba4ed`): one exact-time request for the whole app, the honest "up to an hour late", My day asks when to remind, a tab change keeps the answer, the date leaves the title, "Move to" can create a project, done tasks stay under their day, a repeat set on the web replaces the date. The new project form and reminders set through chat do not ask for exact time.
 - **Checks of the merged branch:** debug build; home 676 selected tests, onboarding 269, capture 146, checklist 67, paywall data 137, shared 163, app 844 selected, shared for the web, web types and 202 web tests, all green. The full run comes after the review fixes.
 - **Memory:** builds of several agents at once stopped each other. A queue script now lets one build of this branch run at a time; a build that waited for memory for hours took two minutes alone.
+- **Dec 26, evening: live pass and full review of the diff.** No crash and no lost feature. The confirmed defects were split into five parts, each fixed with a failing test first.
+- **Chat fixes merged** (`f82ad8c5`, `683020cd`): a reply never costs more than 3 credits on the normal path, a phrase with two tasks goes to the assistant, the app sends the names of its lists. Needs the new functions deployed before the app; with the old server the chat answers "list not found".
+- **Launch fixes merged** (`34c8ffcb`, `e949d044`): a tap on a notification survives a cold start, a rotation and an unfinished first run; the text typed on the first screen waits in the Inbox field; "Create with AI" on the templates screen opens the chat.
+- **Task fixes merged** (`7fd69fdf`, `22314470`): a repeat keeps its day when the reminder is switched off and on, a title keeps a date that belongs to it, "Delete completed" counts only what it removes.
+- **Test trap:** all `feature/home` tests in one JVM run out of heap in the screenshot classes and more than half of the classes never start. Run them in groups and compare the list of classes with the reports, a green tail proves nothing.
+- **Second opinion on the whole branch (Fable).** Close to ready, not ready. Taken now: a promise to remind while notifications are off, "in 1 hour" at 1:59, a wrong claim about what the chat sends to the server, mixed words in the chat. Still to check: a minified build and an update over the published version with data.
 
 ## Machine
 

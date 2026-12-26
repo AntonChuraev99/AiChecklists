@@ -82,7 +82,7 @@ shared/      sharedDataModule = the one data Koin graph (appMain: ToolCallDispat
              iosMain (built, not released)
 web/         React SPA (app.gisti-ai.com) — imports `:shared` jsMain as `gisti-shared`
 core/        common(api|impl|mvi) · designsystem · datastore(api|impl) · navigation(api|impl) · remoteconfig(api|impl) · auth(api|impl) · filepicker(api)
-feature/     aichat(api|impl|data) · analyze(+data) · checklist(+data: Compose-free Room/repos/sync) · create(+data) · debug · home · onboarding · paywall(+data) · settings · sharing · splash · updatefeed(+data) · user
+feature/     aichat(api|impl|data) · analyze(+data) · capture (quick-add dock) · checklist(+data: Compose-free Room/repos/sync) · create(+data) · debug · home · onboarding · paywall(+data) · settings · sharing · splash · updatefeed(+data) · user
 ```
 Outside Gradle: `firebase-functions/` (Python CFs) · `mcp-server/` (TS Cloudflare Worker) · `landing/` + `landing-src/` (SEO site) · `data/checklists/` (81 gallery JSONs) · `hosting/` · `web/` (React web app, own `web/e2e` Playwright tests) · `sqlite-wasm-worker/` (SQLite worker the web app loads).
 
