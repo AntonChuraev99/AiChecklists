@@ -93,6 +93,20 @@ fun deskPinPreviewSize(kind: DeskTileKind): DpSize {
     return DESK_WIDGET_SIZES.filter { it.width <= width && it.height <= height }.maxBy { it.width.value * it.height.value }
 }
 
+/** "4 left today" and the day's arc over the Today widget's rows. */
+const val TODAY_HEAD_DP = 44f
+
+/**
+ * How tall the app draws the Today widget with [rows] things on it: no taller than they need, up to [maxDp]. A widget
+ * with nothing to tick shows its arc in full height. For three columns and wider.
+ */
+fun deskTodayPictureDp(rows: Int, fontScale: Float, maxDp: Float): Float {
+    if (rows == 0) return maxDp
+    val row = if (fontScale <= 1.05f) deskTwoLineRowDp(fontScale, ROW_TITLE_LARGE_SP, ROW_META_LARGE_SP) else deskTwoLineRowDp(fontScale)
+    // Under the head, inside the tile's 8dp sides; a dp of rounding keeps the last row whole.
+    return (16f + TODAY_HEAD_DP + rows * row + 1f).coerceIn(DeskWidgetHeight.Short.minDp, maxDp)
+}
+
 /**
  * Whole rows in a panel.
  *

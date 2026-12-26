@@ -3014,4 +3014,26 @@
         <item quantity="many">%1$d сроков остаются в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
         <item quantity="other">%1$d срока остаются в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
     </plurals>
+    <!-- Onboarding: the plan, the agreement, the widget (onboarding-best-2026-12-26). -->
+    <string name="question_saved_no_reminder">Сохранено без напоминания</string>
+    <string name="onboarding_sample_notification_a11y">Образец уведомления: %1$s. %2$s</string>
+    <string name="onboarding_pact_title">Договорились?</string>
+    <string name="onboarding_pact_done">Договорились!</string>
+    <string name="onboarding_pact_you">Вы записываете: словом, фото или голосом.</string>
+    <string name="onboarding_pact_task">Я напоминаю: %1$s.</string>
+    <string name="onboarding_pact_task_value">«%1$s», %2$s</string>
+    <string name="onboarding_pact_list">Я напоминаю о задачах со сроком: в списке %2$s их %1$s.</string>
+    <string name="onboarding_pact_name">«%1$s»</string>
+    <string name="onboarding_pact_plan">И присылаю план на день, %1$s.</string>
+    <string name="onboarding_pact_plan_alone">Я присылаю план на день, %1$s.</string>
+    <string name="onboarding_pact_every_morning">каждое утро в\u00A0%1$s</string>
+    <string name="onboarding_pact_promise">Если задач нет, не пишу. Передумаете, выключите в «Обзоре».</string>
+    <string name="onboarding_pact_promise_both">Если задач нет, не пишу. Передумаете, выключите план в «Обзоре», а время измените в задаче.</string>
+    <string name="onboarding_pact_promise_task">Передумаете, измените время в задаче.</string>
+    <string name="onboarding_pact_next">Сейчас Android спросит разрешение на уведомления.</string>
+    <string name="onboarding_pact_yes">Договорились</string>
+    <string name="onboarding_pact_no">Без уведомлений</string>
+    <string name="onboarding_widget_title">Тогда положу задачи на экран телефона</string>
+    <string name="onboarding_widget_body">Без уведомлений. Задачи видно, когда берёте телефон.</string>
+    <string name="onboarding_widget_add">Добавить виджет</string>
 </resources>

@@ -3048,4 +3048,26 @@
         <item quantity="one">%1$d date stays in the text. Active reminders on the free plan: %2$d.</item>
         <item quantity="other">%1$d dates stay in the text. Active reminders on the free plan: %2$d.</item>
     </plurals>
+    <!-- Onboarding: the plan, the agreement, the widget (onboarding-best-2026-12-26). -->
+    <string name="question_saved_no_reminder">Saved without a reminder</string>
+    <string name="onboarding_sample_notification_a11y">Sample notification: %1$s. %2$s</string>
+    <string name="onboarding_pact_title">Do we have a deal?</string>
+    <string name="onboarding_pact_done">Deal!</string>
+    <string name="onboarding_pact_you">You write it down: in words, a photo or by voice.</string>
+    <string name="onboarding_pact_task">I remind you: %1$s.</string>
+    <string name="onboarding_pact_task_value">"%1$s", %2$s</string>
+    <string name="onboarding_pact_list">I remind you of the tasks with a date: %1$s in the list %2$s.</string>
+    <string name="onboarding_pact_name">"%1$s"</string>
+    <string name="onboarding_pact_plan">And I send your plan for the day, %1$s.</string>
+    <string name="onboarding_pact_plan_alone">I send your plan for the day, %1$s.</string>
+    <string name="onboarding_pact_every_morning">every morning at %1$s</string>
+    <string name="onboarding_pact_promise">No tasks, no message. Change your mind, turn it off in Overview.</string>
+    <string name="onboarding_pact_promise_both">No tasks, no message. If you change your mind, turn the plan off in Overview and change the time in the task.</string>
+    <string name="onboarding_pact_promise_task">If you change your mind, change the time in the task.</string>
+    <string name="onboarding_pact_next">Next, Android will ask to allow notifications.</string>
+    <string name="onboarding_pact_yes">Deal</string>
+    <string name="onboarding_pact_no">Without notifications</string>
+    <string name="onboarding_widget_title">Then I'll put your tasks on your home screen</string>
+    <string name="onboarding_widget_body">No notifications. You see your tasks whenever you pick up your phone.</string>
+    <string name="onboarding_widget_add">Add widget</string>
 </resources>

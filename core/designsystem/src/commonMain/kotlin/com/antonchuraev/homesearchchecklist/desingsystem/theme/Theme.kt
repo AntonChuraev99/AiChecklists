@@ -36,12 +36,7 @@ fun AppTheme(
     val colorScheme = dynamicScheme
         ?: if (darkTheme) DarkColorScheme else LightColorScheme
 
-    // TODO(ux-overhaul): resolve from the platform once `isReducedMotionEnabled()` exists — Android
-    //  reads Settings.Global.ANIMATOR_DURATION_SCALE, iOS reads
-    //  `UIAccessibility.isReduceMotionEnabled`. The expect/actual is owned by @kmp-expert and
-    //  the platform specialists; `false` here preserves today's behaviour exactly. See
-    //  [LocalReducedMotion] for the contract call sites must honour.
-    val reducedMotion = false
+    val reducedMotion = rememberSystemReducedMotion()
 
     CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
         MaterialTheme(

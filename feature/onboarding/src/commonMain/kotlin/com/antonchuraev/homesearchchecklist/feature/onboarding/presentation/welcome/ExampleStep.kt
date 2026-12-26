@@ -102,7 +102,8 @@ internal fun ExampleStep(
     nowMillis: Long? = null,
 ) {
     val now = nowMillis ?: remember { currentTimeMillis() }
-    val rows = remember(now) { exampleRows(Instant.fromEpochMilliseconds(now), TimeZone.currentSystemDefault()) }
+    val language = Locale.current.language
+    val rows = remember(now, language) { exampleRows(Instant.fromEpochMilliseconds(now), TimeZone.currentSystemDefault(), language) }
     val reduced = LocalReducedMotion.current
     AnimatedContent(
         targetState = state.isExampleRead,

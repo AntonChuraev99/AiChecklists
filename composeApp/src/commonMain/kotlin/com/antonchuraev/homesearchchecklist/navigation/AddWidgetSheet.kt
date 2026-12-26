@@ -64,7 +64,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal expect fun TodayWidgetPreview(modifier: Modifier = Modifier)
 
-private val TodayWidget = DeskExportSpec(DeskTileKind.Today, DeskTileKind.Today.defaultSize, DeskTileBinding.None, sourceTileId = null)
+internal val TodayWidget = DeskExportSpec(DeskTileKind.Today, DeskTileKind.Today.defaultSize, DeskTileBinding.None, sourceTileId = null)
 
 /**
  * "Today, without opening the app": the widget and the button that puts it on the phone screen. A

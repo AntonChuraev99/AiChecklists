@@ -1,8 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.onboarding.di
 
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.AiBreakdowns
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.OnboardingAccount
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.OnboardingPathPorts
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.SessionOnboardingAccount
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.WelcomeOnboardingViewModel
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.aiBreakdownsOf
@@ -55,6 +57,16 @@ val onboardingFeatureModule = module {
             account = get(),
             reminderQuestion = getOrNull(),
             itemDates = get(),
+            pathPorts = get<ChecklistReminderScheduler>().let { scheduler ->
+                if (!scheduler.supportsSystemNotifications) return@let null
+                OnboardingPathPorts(
+                    summary = get(),
+                    sample = getOrNull(),
+                    widget = get(),
+                    widgetGate = get(),
+                    areNotificationsEnabled = scheduler::areNotificationsEnabled,
+                )
+            },
             aiBreakdowns = aiBreakdowns(badges = get(), costs = get()),
             isCallAvailable = params.getOrNull<Boolean>() ?: false,
             isDebugBuild = get(named("isDebugBuild")),

@@ -2879,19 +2879,41 @@
     <string name="onboarding_split_ai">AI से</string>
     <string name="onboarding_split_left">AI से। मुफ़्त बचे: %1$d</string>
     <string name="onboarding_split_none">मुफ़्त AI बँटवारा नहीं बचा</string>
-    <string name="onboarding_note_result">नोट से 8 टास्क बने, तीन में तारीख है</string>
+    <string name="onboarding_note_result">नोट से 8 टास्क बने</string>
     <string name="onboarding_note_own">अपनी फ़ोटो से करें</string>
     <string name="onboarding_note_write">टास्क लिखें</string>
     <string name="onboarding_note_call">रविवार के बारे में माँ को फ़ोन</string>
     <string name="onboarding_note_milk">दूध</string>
     <string name="onboarding_note_eggs">दही</string>
     <string name="onboarding_note_bread">ब्रेड</string>
-    <string name="onboarding_note_dentist">दाँतों के डॉक्टर</string>
-    <string name="onboarding_note_electricity">बिजली का बिल भरना</string>
+    <string name="onboarding_note_dentist">दाँतों के डॉक्टर, मंगलवार 3 बजे</string>
+    <string name="onboarding_note_electricity">15 तारीख से पहले बिजली का बिल भरना</string>
     <string name="onboarding_note_library">लाइब्रेरी की किताबें लौटाना</string>
-    <string name="onboarding_note_yoga">योग</string>
+    <string name="onboarding_note_yoga">योग, गुरुवार</string>
     <plurals name="analyze_dates_left_in_text">
         <item quantity="one">%1$d तारीख टेक्स्ट में ही रहेगी। फ्री प्लान में एक्टिव रिमाइंडर: %2$d।</item>
         <item quantity="other">%1$d तारीखें टेक्स्ट में ही रहेंगी। फ्री प्लान में एक्टिव रिमाइंडर: %2$d।</item>
     </plurals>
+    <!-- Onboarding: the plan, the agreement, the widget (onboarding-best-2026-12-26). -->
+    <string name="question_saved_no_reminder">बिना रिमाइंडर के सेव हुआ</string>
+    <string name="onboarding_sample_notification_a11y">नमूना सूचना: %1$s। %2$s</string>
+    <string name="onboarding_pact_title">पक्का?</string>
+    <string name="onboarding_pact_done">पक्का!</string>
+    <string name="onboarding_pact_you">आप लिखेंगे: शब्दों में, फ़ोटो से या बोलकर।</string>
+    <string name="onboarding_pact_task">मैं याद दिलाऊँगा: %1$s।</string>
+    <string name="onboarding_pact_task_value">“%1$s”, %2$s</string>
+    <string name="onboarding_pact_list">मैं तारीख वाले टास्क याद दिलाऊँगा: सूची %2$s में %1$s।</string>
+    <string name="onboarding_pact_name">“%1$s”</string>
+    <string name="onboarding_pact_plan">और दिन का प्लान भेजूँगा, %1$s।</string>
+    <string name="onboarding_pact_plan_alone">मैं दिन का प्लान भेजूँगा, %1$s।</string>
+    <string name="onboarding_pact_every_morning">हर सुबह %1$s बजे</string>
+    <string name="onboarding_pact_promise">अगर टास्क नहीं हैं, तो कुछ नहीं भेजूँगा। मन बदले तो “ओवरव्यू” में बंद कर दें।</string>
+    <string name="onboarding_pact_promise_both">अगर टास्क नहीं हैं, तो कुछ नहीं भेजूँगा। मन बदले तो प्लान “ओवरव्यू” में बंद करें और समय टास्क में बदलें।</string>
+    <string name="onboarding_pact_promise_task">मन बदले तो टास्क में समय बदल दें।</string>
+    <string name="onboarding_pact_next">अब Android सूचनाओं की अनुमति माँगेगा।</string>
+    <string name="onboarding_pact_yes">पक्का</string>
+    <string name="onboarding_pact_no">सूचनाओं के बिना</string>
+    <string name="onboarding_widget_title">तो टास्क आपकी होम स्क्रीन पर रख दूँगा</string>
+    <string name="onboarding_widget_body">सूचनाएँ नहीं। फ़ोन उठाते ही टास्क दिखेंगे।</string>
+    <string name="onboarding_widget_add">विजेट जोड़ें</string>
 </resources>

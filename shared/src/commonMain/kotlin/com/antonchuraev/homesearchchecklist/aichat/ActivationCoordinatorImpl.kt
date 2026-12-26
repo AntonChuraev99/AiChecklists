@@ -137,6 +137,17 @@ class ActivationCoordinatorImpl(
         _pending.value = null
     }
 
+    override suspend fun onReminderAsked() {
+        runCatching {
+            val uid = userDataRepository.getUserData().userId
+            if (uid.isBlank()) {
+                logger.warning(TAG, "reminders were agreed on without a user id: the opt-in sheet may still come")
+                return
+            }
+            activationPrefs.markReminderOptInShown(uid)
+        }.onFailure { e -> logger.error(TAG, "onReminderAsked failed: ${e.message}", e) }
+    }
+
     override suspend fun reportReminderOptInOutcome(granted: Boolean) {
         runCatching {
             analytics.event(

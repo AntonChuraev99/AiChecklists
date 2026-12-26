@@ -98,8 +98,14 @@ internal data class ExampleRow(
 /**
  * The tasks of the example's note, in its order; the struck-out word is not one of them. The dates are the
  * nearest ones the note can mean at [now], so the picture is never late.
+ *
+ * In Hindi they carry none: the app does not read dates out of Hindi words (ItemDateReader), so the example keeps
+ * them in the task's text, as the real list would.
  */
-internal fun exampleRows(now: Instant, timeZone: TimeZone): List<ExampleRow> {
+internal fun exampleRows(now: Instant, timeZone: TimeZone, language: String): List<ExampleRow> =
+    datedRows(now, timeZone).map { if (language == HINDI) it.copy(dueAt = null, hasTime = false) else it }
+
+private fun datedRows(now: Instant, timeZone: TimeZone): List<ExampleRow> {
     val today = now.toLocalDateTime(timeZone).date
     fun at(day: LocalDate, hour: Int) = LocalDateTime(day, LocalTime(hour, 0)).toInstant(timeZone).toEpochMilliseconds()
     // From tomorrow on: a row says "Tue", not "Today".
@@ -122,6 +128,7 @@ internal fun exampleRows(now: Instant, timeZone: TimeZone): List<ExampleRow> {
     )
 }
 
+private const val HINDI = "hi"
 private const val DENTIST_HOUR = 15
 private const val DAY_HOUR = 9
 private const val BILL_DAY = 15

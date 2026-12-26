@@ -11,11 +11,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.di.homeFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnsupportedDeskWidgetPinner
 import com.antonchuraev.homesearchchecklist.feature.onboarding.di.onboardingFeatureModule
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.OnboardingWidget
 import com.antonchuraev.homesearchchecklist.feature.splash.di.splashFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.analyze.di.analyzeFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.paywall.di.paywallFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.sharing.di.sharingFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.di.updateFeedFeatureModule
+import com.antonchuraev.homesearchchecklist.navigation.PinnedOnboardingWidget
 import com.antonchuraev.homesearchchecklist.settings.di.settingsModule
 import com.antonchuraev.homesearchchecklist.core.voice.impl.di.voiceModule
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.di.aiChatFeatureModule
@@ -92,6 +94,7 @@ val appModule = module {
     // Desk → launcher pin port (FEATURE_SPEC §10). Default for platforms without launcher widgets;
     // Android overrides it in androidAppModule (loaded after appModule).
     single<DeskWidgetPinner> { UnsupportedDeskWidgetPinner }
+    single<OnboardingWidget> { PinnedOnboardingWidget(get()) }
     // Milestone review prompts (first item / AI answer / voice call) — observed by CsatViewModel.
     single { MilestoneReviewTrigger(get()) }
     viewModelOf(::AppViewModel)

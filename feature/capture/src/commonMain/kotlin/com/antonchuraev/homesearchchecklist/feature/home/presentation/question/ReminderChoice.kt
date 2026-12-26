@@ -21,7 +21,7 @@ enum class ReminderChoiceDay { Today, Tomorrow, InOneHour }
 data class ReminderChoice(val day: ReminderChoiceDay, val at: Long)
 
 /** The two times to offer at [now]: always ahead of it, and never "today" late in the evening. */
-internal fun reminderChoices(now: Instant, zone: TimeZone): Pair<ReminderChoice, ReminderChoice> {
+fun reminderChoices(now: Instant, zone: TimeZone): Pair<ReminderChoice, ReminderChoice> {
     val local = now.toLocalDateTime(zone)
     val today = local.date
     val tomorrow = today.plus(1, DateTimeUnit.DAY)

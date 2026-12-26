@@ -68,6 +68,9 @@ sealed interface CaptureQuestionMessage {
 
     data class WithoutNotification(val at: Long) : CaptureQuestionMessage
 
+    /** Onboarding asked, and the task stays without a time. */
+    data object SavedWithoutReminder : CaptureQuestionMessage
+
     data object Failed : CaptureQuestionMessage
 
     /** The morning plan is on, at [minutes] from midnight. */

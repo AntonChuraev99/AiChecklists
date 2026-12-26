@@ -42,6 +42,7 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepositor
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
 import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.navigation.onboardingPathSlots
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -2467,7 +2468,7 @@ fun App() {
                     }
 
                     entry<AppNavRoute.WelcomeOnboarding> {
-                        WelcomeOnboardingScreen(isCallAvailable = voiceCallAvailable)
+                        WelcomeOnboardingScreen(isCallAvailable = voiceCallAvailable, slots = onboardingPathSlots())
                     }
 
                     entry<AppNavRoute.Main>(

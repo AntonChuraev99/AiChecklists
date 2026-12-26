@@ -73,6 +73,8 @@ data class OnboardingUiState(
     val phase: OnboardingPhase = OnboardingPhase.Idle,
     /** AI-failure box under the composer (only on Write, only while [phase] is Idle). */
     val aiError: OnboardingAiError? = null,
+    /** The questions after the first task; null until it is stored. */
+    val path: OnboardingPath? = null,
 ) : State {
     /** Every control is disabled and back is swallowed while this is true. */
     val isBusy: Boolean get() = phase != OnboardingPhase.Idle
@@ -102,7 +104,7 @@ sealed interface AiBreakdowns {
 
 /**
  * The screens. The example belongs to the first step, Write / Attach / Talk are three branches of the SAME
- * step 2: [index] is the 1-based `step_index` analytics value, [count] stays 2, [wire] is the `step` param.
+ * step 2, and the questions after the first task are the other way on ([isPath]): [index] is the 1-based `step_index` analytics value, [count] stays 2, [wire] is the `step` param.
  */
 enum class OnboardingStep(val index: Int, val wire: String) {
     FirstTask(index = 1, wire = "first_task"),
@@ -110,14 +112,26 @@ enum class OnboardingStep(val index: Int, val wire: String) {
     Write(index = 2, wire = "write"),
     Attach(index = 2, wire = "attach"),
     Talk(index = 2, wire = "talk"),
+
+    // After the first task: SPEC onboarding-best-2026-12-26 §3, screens 2-5.
+    When(index = 2, wire = "when"),
+    Morning(index = 3, wire = "morning"),
+    Pact(index = 4, wire = "pact"),
+    Widget(index = 5, wire = "widget"),
     ;
 
+    /** One of the questions after the first task. */
+    val isPath: Boolean get() = this >= When
+
     /** A screen with the composer (and therefore the mic). */
-    val hasComposer: Boolean get() = this != Attach && this != Example
+    val hasComposer: Boolean get() = this != Attach && this != Example && !isPath
 
     companion object {
         /** Steps in the progress bar — NOT [entries].size: several screens are one step. */
         const val count: Int = 2
+
+        /** The way with the questions: the first task, When, Morning, Pact, Widget. */
+        const val PATH_COUNT: Int = 5
     }
 }
 
@@ -365,6 +379,9 @@ sealed interface OnboardingIntent : Intent {
 
     /** AI-error box "Save as a plain list". */
     data object OnSavePlainListClick : OnboardingIntent
+
+    // ── The questions after the first task ───────────────────────────────────
+    data class OnPath(val intent: PathIntent) : OnboardingIntent
 }
 
 sealed interface OnboardingSideEffect : SideEffect {

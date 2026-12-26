@@ -275,7 +275,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         else -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
             val dayDp = if (tomorrow && day != null) frame.line(12.5f) else 0f
             val arcDp = if (chip != null) frame.line(12f) + 10f else 48f + dayDp
-            val headDp = if (narrow) frame.line(26f) + arcDp else 44f
+            val headDp = if (narrow) frame.line(26f) + arcDp else TODAY_HEAD_DP
             if (narrow) {
                 val head = GlanceModifier.padding(horizontal = 6.dp)
                 Phrase(frame, phrase, frame.widthDp - 28f, 26f, head)
@@ -286,7 +286,8 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
                     arc(frame.widthDp - 24f, 42f, GlanceModifier.fillMaxWidth().height(48.dp).padding(bottom = 6.dp))
                 }
             } else {
-                TodayHeader(frame, colors, phrase, day, chip, arc, dayMatters = tomorrow)
+                // Things without a date have no place on the arc: it gives way to the words that say so.
+                TodayHeader(frame, colors, phrase, day, chip, arc, dayMatters = tomorrow || model.word == DeskTodayWord.NoDate)
             }
             // On two columns a title needs its second line.
             val rowDp = (if (large) deskTwoLineRowDp(frame.fontScale, ROW_TITLE_LARGE_SP, ROW_META_LARGE_SP) else deskTwoLineRowDp(frame.fontScale)) + if (narrow) frame.line(ROW_TITLE_SP) * 0.75f else 0f
@@ -350,12 +351,12 @@ private fun TodayHeader(
     val textWidth = inner - arcWidth - 8f
     val sp = frame.phraseSp(phrase, textWidth, phraseMax)
     val rest = textWidth - frame.width(phrase, sp) - 6f
-    Row(modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = GlanceModifier.fillMaxWidth().height(TODAY_HEAD_DP.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
-            // A word that does not fit whole is dropped, not cut.
+            // A word that does not fit whole stands in the smaller letters or is dropped, not cut.
             val beside = chip?.let { frame.chip(it, rest) }
-            val said = day?.takeIf { chip == null }?.let { if (dayMatters) frame.fitSp(it, rest, daySp) else daySp.takeIf { sp -> frame.fits(it, sp, rest) } }
+            val said = day?.takeIf { chip == null }?.let { if (dayMatters) frame.fitSp(it, rest, daySp) else listOf(daySp, 12.5f).firstOrNull { sp -> frame.fits(it, sp, rest) } }
             when {
                 beside != null -> {
                     Spacer(GlanceModifier.width(6.dp))

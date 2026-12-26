@@ -99,6 +99,13 @@ object AnalyticsEvents {
         /** "How do you want to start?" opened: where the first screen has no room for its tiles. */
         const val START_SHEET_OPENED = "onboarding_start_sheet_opened"
 
+        /** "Do we have a deal?" is on screen. Params: HAS_TASK_TIME, HAS_MORNING, SEED. */
+        const val PACT_SHOWN = "onboarding_pact_shown"
+        const val PACT_ACCEPTED = "onboarding_pact_accepted"
+
+        /** Params: HOW (button = "Without notifications" / skip). */
+        const val PACT_DECLINED = "onboarding_pact_declined"
+
         /** "I have an account" ended. Params: RESULT (lists / no_lists / cancelled / offline / failed). */
         const val SIGNIN_RESULT = "onboarding_signin_result"
         const val FIRST_CHECKLIST_AUTO_CREATED = "first_checklist_auto_created"
@@ -510,6 +517,9 @@ object AnalyticsEvents {
         const val VARIANT_SECOND_CHECKLIST = "second_checklist"
         const val VARIANT_DESK_FIRST_TICK = "desk_first_tick"
 
+        /** Onboarding, after "Without notifications" or "Don't allow". */
+        const val VARIANT_ONBOARDING_REFUSED = "onboarding_refused"
+
         /** `widget_added.source`: where a placed desk widget came from (FEATURE_SPEC §12). */
         const val SOURCE_DESK_EXPORT = "desk_export"
         const val SOURCE_LAUNCHER_PICKER = "launcher_picker"
@@ -636,6 +646,9 @@ object AnalyticsEvents {
         /** "What about tomorrow?" */
         const val KIND_TOMORROW = "tomorrow"
         const val SURFACE_MY_DAY = "my_day"
+
+        /** The steps after the first task: the same questions, asked before Home. */
+        const val SURFACE_ONBOARDING = "onboarding"
     }
 
     /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */
@@ -1385,6 +1398,9 @@ object NotificationPermissionSource {
 
     /** "When should I remind you?", or a task written with its time. */
     const val QUESTION = "question"
+
+    /** "Deal" at the end of onboarding. */
+    const val ONBOARDING_PACT = "onboarding_pact"
     const val CHECKLIST_REMINDER = "checklist_reminder"
     const val ITEM_REMINDER = "item_reminder"
     const val INBOX = "inbox"
@@ -1460,6 +1476,15 @@ object AnalyticsParams {
 
     /** The first task went in with a time or a repeat. */
     const val HAS_TIME = "has_time"
+
+    /** "true" when the morning plan is part of what was agreed on in onboarding. */
+    const val HAS_MORNING = "has_morning"
+
+    /** "true" when the onboarding agreement names a task that will ring. */
+    const val HAS_TASK_TIME = "has_task_time"
+
+    /** How something was declined: "button" | "skip". */
+    const val HOW = "how"
 
     /** How an action ended, as a stable word. */
     const val RESULT = "result"

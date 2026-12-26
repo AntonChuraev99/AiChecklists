@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.question
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.next_task_later
 import aichecklists.core.designsystem.generated.resources.plan_question_line
 import aichecklists.core.designsystem.generated.resources.plan_question_title
 import aichecklists.core.designsystem.generated.resources.plan_question_yes
@@ -10,6 +9,7 @@ import aichecklists.core.designsystem.generated.resources.question_no_need
 import aichecklists.core.designsystem.generated.resources.question_other_time
 import aichecklists.core.designsystem.generated.resources.question_other_time_a11y
 import aichecklists.core.designsystem.generated.resources.question_when_title
+import aichecklists.core.designsystem.generated.resources.reminder_in_one_hour
 import aichecklists.core.designsystem.generated.resources.reminder_when_today
 import aichecklists.core.designsystem.generated.resources.reminder_when_tomorrow
 import aichecklists.core.designsystem.generated.resources.smart_add_chip_today
@@ -200,14 +200,14 @@ private fun ReminderChoice.option(task: String, tag: String, onClick: () -> Unit
     val spoken = when (day) {
         ReminderChoiceDay.Today -> stringResource(Res.string.reminder_when_today, time)
         ReminderChoiceDay.Tomorrow -> stringResource(Res.string.reminder_when_tomorrow, time)
-        ReminderChoiceDay.InOneHour -> "${stringResource(Res.string.next_task_later)}, $time"
+        ReminderChoiceDay.InOneHour -> "${stringResource(Res.string.reminder_in_one_hour)}, $time"
     }
     return QuestionOption(
         label = stringResource(
             when (day) {
                 ReminderChoiceDay.Today -> Res.string.smart_add_chip_today
                 ReminderChoiceDay.Tomorrow -> Res.string.smart_add_chip_tomorrow
-                ReminderChoiceDay.InOneHour -> Res.string.next_task_later
+                ReminderChoiceDay.InOneHour -> Res.string.reminder_in_one_hour
             },
         ),
         detail = time,

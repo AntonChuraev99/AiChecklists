@@ -7,6 +7,7 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
@@ -184,11 +185,13 @@ object AppMotion {
  * - no `rememberInfiniteTransition` is **created at all**. The gate goes *before* the call, not
  *   inside the animation: a transition that exists still drives frames even if its output is ignored.
  *
- * Sources are platform-specific — Android `Settings.Global.ANIMATOR_DURATION_SCALE == 0f`, iOS
- * `UIAccessibility.isReduceMotionEnabled`. Neither is read yet (see the TODO below).
- *
- * TODO(ux-overhaul): wire this to the platform. `expect fun isReducedMotionEnabled(): Boolean` is
- *  owned by @kmp-expert, its `actual`s by @android-platform-expert; [AppTheme]
- *  provides `false` until that lands, which keeps today's behaviour byte-for-byte.
+ * [AppTheme] provides [rememberSystemReducedMotion]; a test or a preview may provide its own value inside the theme.
  */
 val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/**
+ * The platform's own setting: Android "Remove animations" (animator duration scale 0), iOS "Reduce Motion".
+ * Follows a change made while the app is open.
+ */
+@Composable
+internal expect fun rememberSystemReducedMotion(): Boolean

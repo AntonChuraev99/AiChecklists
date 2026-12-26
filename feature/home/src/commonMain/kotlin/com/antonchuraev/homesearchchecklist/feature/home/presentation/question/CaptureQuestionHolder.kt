@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.question
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AnsweredTask
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
@@ -103,6 +104,7 @@ class CaptureQuestionHolder(
     /** "No need" was said: not again until the app is started anew. */
     private var quiet = false
     private var announcesGrant = false
+    private var holds = false
     private var raising: Job? = null
     private var watching: Job? = null
     private var confirmed: Job? = null
@@ -119,14 +121,78 @@ class CaptureQuestionHolder(
         }
     }
 
+    /** The question of a task held in an earlier life of the app. What onboarding holds now comes after it. */
+    private val restoring: Job? = if (supported) scope.launch { askAboutHeld() } else null
+
     override fun onTaskSaved(target: ReminderTarget.Item, dueAt: Long?, repeats: Boolean) {
         dropUnanswered()
         if (!supported) return
+        release()
         if (dueAt != null) {
             remember(target, dueAt, repeats, ownTime = true)
             return
         }
         raising = scope.launch { if (mayAsk()) raise(target) }
+    }
+
+    override suspend fun onTaskHeld(target: ReminderTarget.Item?) {
+        if (!supported) return
+        restoring?.join()
+        holds = target != null
+        count { hold(target) }
+    }
+
+    /** The question of the held task is this process's business now. */
+    private fun release() {
+        if (!holds) return
+        holds = false
+        scope.launch { count { hold(null) } }
+    }
+
+    override fun onTaskAnswered(answer: AnsweredTask) {
+        dropUnanswered()
+        if (!supported) return
+        if (answer.refused) session.suppressForSession()
+        release()
+        if (answer.timeDeclined) {
+            quiet = true
+            scope.launch { count { declined() } }
+        }
+        val at = answer.dueAt
+        val plan = answer.planMinutes
+        _messages.trySend(
+            when {
+                at != null && answer.notified -> CaptureQuestionMessage.Reminding(
+                    answer.target, at, CaptureQuestionMessage.Action.Change.takeUnless { answer.repeats },
+                )
+                at != null -> CaptureQuestionMessage.WithoutNotification(at)
+                plan != null -> CaptureQuestionMessage.PlanOn(plan)
+                else -> CaptureQuestionMessage.SavedWithoutReminder
+            },
+        )
+        clearWhenDone(answer.target)
+    }
+
+    private suspend fun hold(target: ReminderTarget.Item?) = datastore.saveString(
+        PREF_HELD, target?.run { listOf(checklistId, fillId, itemId).joinToString(HELD_SEPARATOR) }.orEmpty(),
+    )
+
+    /** The app died while onboarding was asking: the task is stored, its question is still open. */
+    private suspend fun askAboutHeld() = count {
+        val held = datastore.observeString(PREF_HELD, "").first().takeIf { it.isNotEmpty() } ?: return@count
+        hold(null)
+        val ids = held.split(HELD_SEPARATOR, limit = HELD_PARTS)
+        val listId = ids.getOrNull(0)?.toLongOrNull()
+        val fillId = ids.getOrNull(1)?.toLongOrNull()
+        val itemId = ids.getOrNull(2)
+        if (listId == null || fillId == null || itemId == null) {
+            logger.warning(TAG, "the held task is unreadable, its question is dropped")
+            return@count
+        }
+        val item = repository.getFillById(fillId)?.items?.firstOrNull { it.id == itemId } ?: return@count
+        val open = !item.checked && item.reminderAt == null && item.repeatRule == null
+        // Something newer may be on screen by now.
+        if (open && mayAsk() && !_state.value.busy) raise(ReminderTarget.Item(listId, fillId, itemId, item.text))
     }
 
     /** A letter in the field: the person has gone on to the next task. */
@@ -551,6 +617,11 @@ class CaptureQuestionHolder(
         const val TAG = "CaptureQuestion"
         const val PREF_DECLINES = "capture_question_declines"
         const val PREF_IGNORED = "capture_question_ignored"
+
+        /** The task onboarding is asking about: "checklist|fill|item". */
+        const val PREF_HELD = "capture_question_held"
+        private const val HELD_SEPARATOR = "|"
+        private const val HELD_PARTS = 3
 
         /** `source` of `item_reminder_set` / `item_reminder_removed`. */
         const val SOURCE = "capture_question"

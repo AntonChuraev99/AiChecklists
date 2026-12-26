@@ -287,10 +287,15 @@ private fun FirstTaskContent(
                     verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
                 ) {
                     head(FirstTaskLook(cloud = null, promise = true, ways = WaysLook.None))
-                    terms()
+                    if (!state.offersSplit) terms()
                 }
                 Column(Modifier.weight(1f)) {
-                    if (!state.offersSplit) ways(if (tiles) WaysLook.Tiles else WaysLook.Row)
+                    if (state.offersSplit) {
+                        // The band has made the dock higher: under the promise it would cut the line in half.
+                        Box(Modifier.padding(top = AppDimens.SpacingLg)) { terms() }
+                    } else {
+                        ways(if (tiles) WaysLook.Tiles else WaysLook.Row)
+                    }
                 }
             }
         } else {

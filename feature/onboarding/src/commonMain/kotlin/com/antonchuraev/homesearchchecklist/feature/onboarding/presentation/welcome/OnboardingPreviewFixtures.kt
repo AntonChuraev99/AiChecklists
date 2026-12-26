@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome
 
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.reminderChoices
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -75,6 +76,19 @@ internal object OnboardingPreviewFixtures {
     val aiGenerating = writeTyped.copy(phase = OnboardingPhase.AiGenerating(prompt = TYPED))
     val aiGeneratingSlowLongPrompt =
         writeTypedLong.copy(phase = OnboardingPhase.AiGenerating(prompt = TYPED_LONG, isSlow = true))
+
+    // ── The questions after the first task ──
+    private val evening = LocalDateTime(2026, 12, 25, 19, 0).toInstant(TimeZone.currentSystemDefault())
+
+    /** @param list an AI list instead of the one task. */
+    fun path(step: OnboardingStep, task: String, hasTime: Boolean = false, hasPlan: Boolean = false, list: PathList? = null) = OnboardingUiState(
+        step = step,
+        path = OnboardingPath(
+            task = PathTask(task, evening.toEpochMilliseconds().takeIf { hasTime }, list = list),
+            choices = reminderChoices(now, TimeZone.currentSystemDefault()).toList(),
+            morning = if (hasPlan) MorningDecision.Yes else MorningDecision.No,
+        ),
+    )
 
     /** Every fixture with its name — for a parameterised preview / screenshot test. */
     val all: List<Pair<String, OnboardingUiState>> = listOf(

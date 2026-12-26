@@ -148,6 +148,9 @@ private val KeepsDate = setOf(
     "black", "good",
 )
 
+/** Whether a date right after [word] belongs to the task itself and says nothing about when it is due. */
+fun keepsDateInTask(word: String): Boolean = word.lowercase() in KeepsDate
+
 /** Names of days that are words too: "Buy sun cream", "Окружающая среда". */
 private val PlainWords = setOf("sun", "sat", "wed", "среда")
 

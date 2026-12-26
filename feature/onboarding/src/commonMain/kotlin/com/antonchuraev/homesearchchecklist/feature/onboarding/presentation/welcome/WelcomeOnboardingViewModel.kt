@@ -123,6 +123,8 @@ class WelcomeOnboardingViewModel(
     private val reminderQuestion: TaskReminderQuestion? = null,
     // Dates named by the items of a list the AI makes here. Null = they stay in the text.
     private val itemDates: ItemDates? = null,
+    // What the questions after the first task need. Null = the platform has no notifications: the Inbox opens at once.
+    pathPorts: OnboardingPathPorts? = null,
     aiBreakdowns: Flow<AiBreakdowns> = flowOf(AiBreakdowns.Unknown),
     // Same expression as the Ask-pill call button, computed in App.kt (§5.4).
     isCallAvailable: Boolean = false,
@@ -173,12 +175,46 @@ class WelcomeOnboardingViewModel(
     val sideEffect: Flow<OnboardingSideEffect> = _sideEffect.asSharedFlow()
 
     private var slowGenerationJob: Job? = null
+    private var isCompleted = false
+
+    /** The questions after the first task. */
+    private val path: OnboardingPathController? = pathPorts?.let { ports ->
+        OnboardingPathController(
+            scope = viewModelScope,
+            saved = savedStateHandle,
+            state = _screenState,
+            host = object : PathHost {
+                override fun showStep(step: OnboardingStep, completed: OnboardingStep?) {
+                    if (completed != null) trackStepCompleted(completed, hasTime = pathHasTime.takeIf { completed == OnboardingStep.FirstTask })
+                    setStep(step)
+                }
+                override fun showMessage(text: StringResource) = this@WelcomeOnboardingViewModel.showMessage(text)
+                override fun track(name: String, params: Map<String, Any>) = this@WelcomeOnboardingViewModel.track(name, params)
+                override suspend fun onPathEnd(end: PathEnd) = leavePath(end)
+            },
+            ports = ports,
+            repository = checklistRepository,
+            coordinator = reminderCoordinator,
+            question = reminderQuestion,
+            activation = activationCoordinator,
+            analytics = if (isDebugBuild) SilentTracker(analyticsTracker) else analyticsTracker,
+            logger = logger,
+            now = now,
+            zone = timeZone,
+        )
+    }
+
+    private val pathHasTime: Boolean get() = _screenState.value.path?.task?.dueAt != null
+
+    /** The account signed in to while the questions were on screen brought this many lists. */
+    private var listsOnTheWay: Int? = null
 
     /** The app was opened by a link meanwhile: the list on screen is that one, and it has ended onboarding. */
     private val isEndedElsewhere: Boolean
         get() = navigator.backStack.isNotEmpty() && navigator.backStack.none { it is AppNavRoute.WelcomeOnboarding }
 
     init {
+        if (_screenState.value.step.isPath) restorePath()
         viewModelScope.launch { _draft.collect(::publishDraft) }
         viewModelScope.launch { dueController.state.collect { due -> _screenState.update { it.copy(due = due) } } }
         viewModelScope.launch { aiBreakdowns.collect { left -> _screenState.update { it.copy(aiBreakdowns = left) } } }
@@ -243,6 +279,7 @@ class WelcomeOnboardingViewModel(
             OnboardingIntent.OnCallClick -> handleCall()
             is OnboardingIntent.OnTalkStarterClick -> handleTalkStarter(intent.starter)
             OnboardingIntent.OnVoiceRecordingStarted -> handleVoiceStarted()
+            is OnboardingIntent.OnPath -> path?.onIntent(intent.intent)
             is OnboardingIntent.OnInputChanged,
             OnboardingIntent.OnVoicePressReleasedBeforeStart,
             is OnboardingIntent.OnVoiceRecordingStopped,
@@ -326,6 +363,10 @@ class WelcomeOnboardingViewModel(
     private fun handleBack() {
         if (_screenState.value.step == OnboardingStep.FirstTask) {
             logger.info(TAG, "back on the first screen is not handled by the screen")
+            return
+        }
+        if (_screenState.value.step.isPath) {
+            path?.onBack()
             return
         }
         setStep(OnboardingStep.FirstTask)
@@ -441,13 +482,13 @@ class WelcomeOnboardingViewModel(
             // ensureResolved, not currentArm(): the latter reports the v2 default before the stored choice is read.
             val showsInbox = navExperimentResolver.ensureResolved() == NavVariant.V2
             val createdKey = "$CREATED_KEY_FIRST_TASK_PREFIX${draft.text}"
+            var saved: SavedFirstTask? = null
             val listId = try {
-                createdIdFor(createdKey) ?: insertFirstTask(draft, due, showsInbox).let { saved ->
-                    rememberCreated(createdKey, saved.listId)
+                createdIdFor(createdKey) ?: insertFirstTask(draft, due, showsInbox).let {
+                    rememberCreated(createdKey, it.listId)
                     trackTaskCreated(draft, due, at)
-                    // The Inbox this leads to shows the question. The classic shell has no place for it.
-                    if (showsInbox) askWhenToRemind(saved)
-                    saved.listId
+                    saved = it
+                    it.listId
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -456,6 +497,11 @@ class WelcomeOnboardingViewModel(
                 _screenState.update { it.copy(phase = OnboardingPhase.Idle) }
                 _sideEffect.emit(OnboardingSideEffect.ShowMessage(Res.string.onboarding_first_task_save_error))
                 return@launch
+            }
+            // The Inbox shows the questions that were not asked here. The classic shell has no place for them.
+            saved?.takeIf { showsInbox }?.let { task ->
+                if (asksHere() && startPath(task)) return@launch
+                askWhenToRemind(task)
             }
             finish(OnboardingSeed.FirstTask, checklistCreated = false, hasTime = due.dueAtMillis != null) {
                 if (showsInbox) {
@@ -532,6 +578,79 @@ class WelcomeOnboardingViewModel(
         reminderQuestion?.onTaskSaved(saved.target, dueAt = saved.dueAt, repeats = saved.repeats)
     }
 
+    // ── The questions after the first task (OnboardingPathController) ─────────
+
+    /** Someone who has signed in knows the app, and a link has taken the person elsewhere: Home asks them. */
+    private fun asksHere(): Boolean = path != null && !_screenState.value.isSignedIn && !isEndedElsewhere
+
+    private suspend fun startPath(saved: SavedFirstTask): Boolean {
+        // Whatever happens from here on, the task is there and its question is not lost.
+        if (saved.dueAt == null) reminderQuestion?.onTaskHeld(saved.target)
+        val canAskTime = saved.dueAt == null && hasReminderRoom()
+        return startPath(PathTask(saved.target.text, saved.dueAt, saved.repeats), saved.target, canAskTime)
+    }
+
+    /** The list is written with its dates; only when it has any is there something to agree on. */
+    private suspend fun startListPath(listId: Long, name: String): Boolean {
+        if (!asksHere() || navExperimentResolver.ensureResolved() != NavVariant.V2) return false
+        val dated = checklistRepository.getDefaultFillByChecklistId(listId).first()?.items.orEmpty()
+            .filter { it.reminderAt != null }
+            .sortedBy { it.reminderAt }
+        val first = dated.firstOrNull() ?: return false
+        val task = PathTask(first.text, first.reminderAt, list = PathList(listId, name, dated.size))
+        return startPath(task, item = null, canAskTime = false)
+    }
+
+    private suspend fun startPath(task: PathTask, item: ReminderTarget.Item?, canAskTime: Boolean): Boolean = try {
+        val started = path?.start(task, item, canAskTime) == true
+        if (started) {
+            // From now on a killed app opens on Home: the first task is what onboarding is for.
+            completeOnboarding()
+            _screenState.update { it.copy(phase = OnboardingPhase.Idle) }
+        }
+        started
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error(TAG, "the questions after the first task did not start: ${e.message}", e)
+        _screenState.update { it.copy(path = null) }
+        false
+    }
+
+    /** Unreadable limits do not take the question away. */
+    private suspend fun hasReminderRoom(): Boolean = try {
+        itemDates?.room()?.left != 0
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.warning(TAG, "the reminder limit was not read, the question is asked: ${e.message}")
+        true
+    }
+
+    private fun restorePath() {
+        val restored = path?.restore()
+        _screenState.update { if (restored == null) it.copy(step = OnboardingStep.FirstTask) else it.copy(path = restored) }
+        if (restored == null) logger.warning(TAG, "the questions were not restored: back to the first screen")
+    }
+
+    private suspend fun leavePath(end: PathEnd) {
+        val list = end.task.list
+        finish(
+            seed = end.task.seed,
+            checklistCreated = list != null,
+            hasTime = end.task.dueAt != null,
+            hasMorning = end.hasMorning,
+            isStepDone = end.isStepDone,
+        ) {
+            if (list != null) {
+                navigator.navigateToChecklistDetail(list.id, clearBackStack = true)
+            } else {
+                shellLaunchRequests.request(ShellLaunch.OpenInbox(signedInLists = listsOnTheWay))
+                navigator.navigateToMainScreen(clearBackStack = true)
+            }
+        }
+    }
+
     // ── "I have an account" ──────────────────────────────────────────────────
 
     private fun handleSignIn() {
@@ -569,6 +688,12 @@ class WelcomeOnboardingViewModel(
         val free = _screenState.first { !it.isBusy || it.phase is OnboardingPhase.Leaving }
         if (free.isBusy) {
             logger.info(TAG, "signed in with $lists lists after onboarding was finished another way")
+            return
+        }
+        if (free.step.isPath) {
+            // In the middle of a question: the lists are there when it ends.
+            listsOnTheWay = lists
+            _screenState.update { it.copy(isSignedIn = true) }
             return
         }
         leaveToMain(OnboardingSeed.SignIn) { kept ->
@@ -757,6 +882,10 @@ class WelcomeOnboardingViewModel(
             trackChecklistCreated(ChecklistSource.ONBOARDING_AI, checklist.items.size)
             // Before the list opens: the dates are there to be seen, and taken off, on its first frame.
             itemDates?.apply(checklist.id)
+            if (startListPath(checklist.id, name)) {
+                slowGenerationJob?.cancel()
+                return
+            }
             // We skip the Analyze preview, so reproduce its activation side effect (FIRST_AI_CHECKLIST_CREATED
             // + reminder opt-in soft-ask). The coordinator owns its own gating.
             activationCoordinator.onAiChecklistCreated(checklist.id)
@@ -920,6 +1049,10 @@ class WelcomeOnboardingViewModel(
                 AnalyticsParams.HAS_TEXT to hasText.toString(),
             ),
         )
+        if (step.isPath) {
+            path?.onSkip()
+            return
+        }
         leaveToMain(OnboardingSeed.Skip) { kept ->
             when {
                 kept != null -> ShellLaunch.OpenCapture(kept.text, kept.due)
@@ -982,6 +1115,11 @@ class WelcomeOnboardingViewModel(
         // without its screen.
         val phase = _screenState.first { !it.isBusy || it.isRecording || it.phase is OnboardingPhase.Leaving }.phase
         if (phase is OnboardingPhase.Leaving) return
+        if (_screenState.value.step.isPath) {
+            // The text is a stored task by now.
+            path?.onEndedElsewhere()
+            return
+        }
         val kept = keepText() ?: return
         // Handed over: a sign-in that ends later must not bring it once more.
         setText("")
@@ -1028,6 +1166,8 @@ class WelcomeOnboardingViewModel(
         checklistCreated: Boolean,
         hasTime: Boolean? = null,
         kept: KeptDraft? = null,
+        hasMorning: Boolean? = null,
+        isStepDone: Boolean = seed != OnboardingSeed.Skip,
         navigate: () -> Unit,
     ) {
         slowGenerationJob?.cancel()
@@ -1043,7 +1183,7 @@ class WelcomeOnboardingViewModel(
         val exitStep = _screenState.value.step
         if (savedStateHandle.get<Boolean>(KEY_COMPLETED_TRACKED) != true) {
             savedStateHandle[KEY_COMPLETED_TRACKED] = true
-            if (seed != OnboardingSeed.Skip) trackStepCompleted(exitStep, hasTime)
+            if (isStepDone) trackStepCompleted(exitStep, hasTime.takeUnless { exitStep.isPath })
             track(
                 AnalyticsEvents.Onboarding.COMPLETED,
                 buildMap {
@@ -1051,18 +1191,26 @@ class WelcomeOnboardingViewModel(
                     put(AnalyticsParams.SEED, seed.wire)
                     put(AnalyticsParams.STEP_INDEX, exitStep.index)
                     hasTime?.let { put(AnalyticsParams.HAS_TIME, it.toString()) }
+                    hasMorning?.let { put(AnalyticsParams.HAS_MORNING, it.toString()) }
                 },
             )
         }
+        completeOnboarding()
+        navigate()
+        kept?.let { handToInbox(it) }
+    }
+
+    /** Written once; a write that failed is tried again by the next call. */
+    private suspend fun completeOnboarding() {
+        if (isCompleted) return
         try {
             completeOnboardingUseCase()
+            isCompleted = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.error(TAG, "completing onboarding failed, going on: ${e.message}", e)
         }
-        navigate()
-        kept?.let { handToInbox(it) }
     }
 
     private suspend fun failToIdle(context: String, e: Throwable, restoreAiError: OnboardingAiError? = null) {
@@ -1139,7 +1287,7 @@ class WelcomeOnboardingViewModel(
     private fun stepParams(step: OnboardingStep): Map<String, Any> = mapOf(
         AnalyticsParams.STEP to step.wire,
         AnalyticsParams.STEP_INDEX to step.index,
-        AnalyticsParams.STEP_COUNT to OnboardingStep.count,
+        AnalyticsParams.STEP_COUNT to if (step.isPath) OnboardingStep.PATH_COUNT else OnboardingStep.count,
     )
 
     private fun trackStepViewed(step: OnboardingStep) = track(AnalyticsEvents.Onboarding.STEP_VIEWED, stepParams(step))
@@ -1196,4 +1344,9 @@ class WelcomeOnboardingViewModel(
         /** Resolved to `onboarding_welcome_create_error` in the Screen (the VM never resolves snackbar text). */
         const val ERROR_KEY = OnboardingSnackbar.CREATE_ERROR
     }
+}
+
+/** Debug builds send nothing. */
+private class SilentTracker(real: AnalyticsTracker) : AnalyticsTracker by real {
+    override fun event(name: String, params: Map<String, Any>) = Unit
 }

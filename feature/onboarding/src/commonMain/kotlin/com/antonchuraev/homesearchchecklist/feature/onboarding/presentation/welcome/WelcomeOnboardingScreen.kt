@@ -92,6 +92,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.VoicePressTerminalGate
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.endVoicePress
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioRecorderLauncher
@@ -113,6 +114,7 @@ import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welc
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.StarterBubble
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.TalkComposerPlate
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.awaitFrameMillis
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.steps.PathSteps
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -130,10 +132,12 @@ import org.koin.core.parameter.parametersOf
  *
  * @param isCallAvailable the Ask-pill call button's availability, computed once in App.kt
  *   (platform supports calls && RC `voice_call_enabled`) — FEATURE_SPEC §5.4 of 2026-11-04.
+ * @param slots the notification permission and the widget, for the questions after the first task.
  */
 @Composable
 fun WelcomeOnboardingScreen(
     isCallAvailable: Boolean = false,
+    slots: OnboardingPathSlots = OnboardingPathSlots.None,
     viewModel: WelcomeOnboardingViewModel = koinViewModel { parametersOf(isCallAvailable) },
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
@@ -219,6 +223,7 @@ fun WelcomeOnboardingScreen(
             }
         },
         voiceLevel = recorder.level,
+        slots = slots,
         onOpenLink = { url ->
             try {
                 uriHandler.openUri(url)
@@ -261,6 +266,7 @@ fun OnboardingContent(
     voiceLevel: (() -> Float)? = null,
     onOpenLink: (url: String) -> Unit = {},
     nowMillis: Long? = null,
+    slots: OnboardingPathSlots = OnboardingPathSlots.None,
 ) {
     PlatformBackHandler(enabled = state.step != OnboardingStep.FirstTask || state.isBusy) {
         if (!state.isBusy) onIntent(OnboardingIntent.OnBack)
@@ -271,7 +277,7 @@ fun OnboardingContent(
         // height check — which AppWindowSizeClass does not model — is local.
         val window = OnboardingWindow.of(rememberAppWindowSizeClass(), maxHeight)
         val phase = state.phase
-        val showsAi = phase is OnboardingPhase.AiGenerating || phase == OnboardingPhase.Leaving(OnboardingSeed.Typed)
+        val showsAi = phase is OnboardingPhase.AiGenerating || (phase == OnboardingPhase.Leaving(OnboardingSeed.Typed) && !state.step.isPath)
         when {
             showsAi ->
                 AiGeneratingLoader(
@@ -296,6 +302,8 @@ fun OnboardingContent(
                         onOpenLink = onOpenLink,
                         nowMillis = nowMillis,
                     )
+                } else if (step.isPath) {
+                    PathSteps(state, onIntent, window, slots, nowMillis ?: currentTimeMillis())
                 } else {
                     BranchChrome(state, step, settled, onIntent, window, onVoicePressStart, onVoicePressEnd, nowMillis)
                 }
@@ -350,6 +358,8 @@ private fun OnboardingSteps(
     AnimatedContent(
         targetState = state.step,
         modifier = Modifier.fillMaxSize(),
+        // The questions are one place: their bar and cloud stay while the object changes (PathSteps).
+        contentKey = { if (it.isPath) OnboardingStep.When else it },
         transitionSpec = {
             if (reduced) {
                 fadeIn(tween(AppMotion.ReducedMotionMillis)) togetherWith fadeOut(tween(AppMotion.ReducedMotionMillis))
@@ -411,6 +421,7 @@ private fun BranchChrome(
                 )
                 OnboardingStep.Attach -> AttachStep(state, onIntent, window)
                 OnboardingStep.Talk -> TalkStep(state, onIntent, window, onVoicePressStart, onVoicePressEnd)
+                OnboardingStep.When, OnboardingStep.Morning, OnboardingStep.Pact, OnboardingStep.Widget -> Unit // PathSteps
             }
         }
     }
