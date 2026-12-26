@@ -230,6 +230,32 @@ class ReminderSheetLogicTest {
         assertEquals(LocalDateTime(2026, 12, 25, 20, 0), first(seed(ReminderRepeatRule(RepeatType.MONTHLY)), RepeatChoice.Daily))
     }
 
+    /** 2026-12-25 is a Friday, 2027-01-01 the next one. */
+    @Test
+    fun aSeriesThatStartsLaterThanItsRuleWould_keepsItsStartForAnotherTime() {
+        val next = at(2027, 1, 1, 9)
+        for (rule in listOf(ReminderRepeatRule(RepeatType.DAILY), ReminderRepeatRule(RepeatType.WEEKLY, weekDays = setOf(1, 2, 3, 4, 5)))) {
+            val config = repeatSeedOf(task.withRepeatRule(rule, 9 * 60, next), fridayAfternoon, berlin)
+
+            assertEquals(next, config.firstTriggerAt(fridayAfternoon, berlin), "$rule")
+            assertEquals(LocalDateTime(2027, 1, 1, 10, 0), local(config.copy(timeHour = 10).firstTriggerAt(fridayAfternoon, berlin)), "$rule")
+        }
+    }
+
+    @Test
+    fun aRunningSeries_ringsTodayAtALaterHour_unlessTickedToday() {
+        val daily = ReminderRepeatRule(RepeatType.DAILY)
+        val running = repeatSeedOf(task.withRepeatRule(daily, 9 * 60, at(2026, 12, 26, 9)), fridayAfternoon, berlin)
+        assertEquals(LocalDateTime(2026, 12, 25, 20, 0), local(running.copy(timeHour = 20).firstTriggerAt(fridayAfternoon, berlin)))
+
+        // A tick counts from 2026-12-26 on, and its day is read in the zone of the device.
+        val zone = TimeZone.currentSystemDefault()
+        val monday = at(2026, 12, 28, 14, 20, zone)
+        val ticked = task.withRepeatRule(daily, 20 * 60, at(2026, 12, 28, 20, zone = zone)).withChecked(true, monday - 60_000L)
+        val config = repeatSeedOf(ticked, monday, zone)
+        assertEquals(LocalDateTime(2026, 12, 29, 21, 0), local(config.copy(timeHour = 21).firstTriggerAt(monday, zone), zone))
+    }
+
     // ── "Ends on date" ────────────────────────────────────────────
 
     /** The picker speaks UTC midnights; the day chosen must still ring, west and east of Greenwich. */

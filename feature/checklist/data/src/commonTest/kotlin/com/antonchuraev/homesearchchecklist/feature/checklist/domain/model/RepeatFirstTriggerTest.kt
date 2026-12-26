@@ -80,6 +80,19 @@ class RepeatFirstTriggerTest {
     }
 
     @Test
+    fun whenTheHourOfTheStartDayHasPassed_theStepIsTheRulesInterval() {
+        fun next(type: RepeatType, interval: Int, days: Set<Int>? = null) =
+            from(at(19, 18), ReminderRepeatRule(type, interval = interval, weekDays = days), minutes = 9 * 60)
+
+        assertEquals(moment(2026, 9, 18, 9), next(RepeatType.DAILY, 30))
+        assertEquals(moment(2026, 9, 2, 9), next(RepeatType.WEEKLY, 2))
+        assertEquals(moment(2026, 11, 19, 9), next(RepeatType.MONTHLY, 3))
+        assertEquals(moment(2028, 8, 19, 9), next(RepeatType.YEARLY, 2))
+        assertEquals(moment(2026, 9, 2, 9), next(RepeatType.WEEKLY, 2, setOf(3)))
+        assertEquals(moment(2026, 8, 21, 9), next(RepeatType.WEEKLY, 2, setOf(3, 5)), "the same week still has its Friday")
+    }
+
+    @Test
     fun aDateThatHasPassed_isNoStart() {
         assertEquals(moment(2026, 8, 19, 17, 36), from(at(18, 9), ReminderRepeatRule(RepeatType.MONTHLY)))
     }

@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * Tests for [SmartDateParserImpl].
@@ -68,6 +69,34 @@ class SmartDateParserTest {
         assertEquals(localMillis(2026, 5, 19, 15), due("позвонить во вторник, в 15:00, не забыть"))
         assertEquals(localMillis(2026, 5, 14, 15), due("в 15:00, завтра"))
         assertEquals(localMillis(2026, 5, 14, 17), due("tomorrow, at 5pm"))
+    }
+
+    @Test
+    fun aDayWithNothingElse_takesTheHourOfTheWordsAfterTheComma() {
+        assertEquals(localMillis(2026, 5, 14, 19), due("Завтра, позвонить маме в 19:00"))
+        assertEquals(localMillis(2026, 5, 13, 21), due("Каждый день, пить таблетки в 21:00"))
+        assertEquals(localMillis(2026, 5, 14, 19), due("Tomorrow, call mum at 7pm"))
+        assertEquals(localMillis(2026, 5, 15, 19), due("В пятницу, позвонить в 19:00"))
+        assertEquals(localMillis(2026, 5, 15, 15), due("Встреча в пятницу, кафе, в 15:00"))
+    }
+
+    @Test
+    fun aDayOfATask_keepsItsOwnHour() {
+        assertEquals(localMillis(2026, 5, 19, 9), due("Забрать паспорт во вторник, купить билеты в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("Завтра; позвонить маме в 19:00"))
+    }
+
+    /** The token stays the day word: the field tints it alone, and the title keeps every word of the task. */
+    @Test
+    fun aDayApartFromItsHour_leavesTheTaskInTheTitle() {
+        fun title(input: String): Pair<String, String> {
+            val token = assertNotNull(parser.parse(input, now, timeZone))
+            return token.originalSubstring to titleWithoutDate(input, token, parser, Instant.fromEpochMilliseconds(now), timeZone)
+        }
+        assertEquals("Завтра" to "Позвонить маме", title("Завтра, позвонить маме в 19:00"))
+        assertEquals("Каждый день" to "Пить таблетки", title("Каждый день, пить таблетки в 21:00"))
+        assertEquals("Tomorrow" to "Call mum", title("Tomorrow, call mum at 7pm"))
+        assertEquals("пятницу" to "Встреча, кафе", title("Встреча в пятницу, кафе, в 15:00"))
     }
 
     // ─── RU Happy Path (10 tests) ─────────────────────────────────────────────
