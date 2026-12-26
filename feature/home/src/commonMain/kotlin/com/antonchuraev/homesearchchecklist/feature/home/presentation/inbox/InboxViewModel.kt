@@ -62,8 +62,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.cle
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.reseed
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dateInputMethod
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.dueDateOffsetDays
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.joinDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.observeDraftTextForSmartAdd
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.resolveDueOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withChipsFromWire
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withImportantToggled
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
@@ -894,6 +896,7 @@ class InboxViewModel(
             InboxIntent.OnCaptureDockClosed -> _capture.value = CaptureState()
             InboxIntent.OnAskGistiClick -> Unit // the route's: the chat belongs to the host
             is InboxIntent.OnDraftHandedToChat -> onDraftHandedToChat(intent.text)
+            is InboxIntent.OnDraftHandedOver -> onDraftHandedOver(intent.text, intent.chips)
 
             is InboxIntent.OnProjectLookClick -> openProjectLook(intent.checklistId)
             is InboxIntent.OnProjectColorSelected -> changeProjectLook { it.copy(colorIndex = intent.colorIndex) }
@@ -1592,6 +1595,20 @@ class InboxViewModel(
 
     private fun closeSheets() {
         sheet.close()
+    }
+
+    /** Goes after what the dock already holds. The same text again (the host asks until it is shown) is a no-op. */
+    private fun onDraftHandedOver(text: String, chips: String?) {
+        val current = _draft.value
+        if (text in current.text) return
+        if (current.text.isNotBlank()) {
+            _draft.value = current.copy(text = joinDictation(current.text, text))
+            return
+        }
+        val draft = TaskDraft(text = text)
+        val withChips = chips?.let { draft.withChipsFromWire(it, Clock.System.now(), TimeZone.currentSystemDefault()) }
+        if (chips != null && withChips == null) logger.warning(TAG, "chips of the handed over task are unreadable, only its text is used")
+        _draft.value = withChips ?: draft
     }
 
     /** The chat took the draft. Text typed since then is the user's next thought and stays. */

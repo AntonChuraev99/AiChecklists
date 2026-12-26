@@ -80,7 +80,7 @@ internal enum class SampleCrop(val left: Float, val top: Float, val right: Float
     /** Photo card media above fontScale 1.3 — keeps the CTA on the first screen (aspect 1024 : 700). */
     BandTight(0f, 0.124f, 1f, 0.580f),
 
-    /** The handwriting only: ResultCard thumbnail, Showcase Attach stage. */
+    /** The handwriting only: ResultCard thumbnail. */
     Text(0.078f, 0.117f, 0.703f, 0.612f),
 
     /** The whole print: the overlay's "Reading" frame. */

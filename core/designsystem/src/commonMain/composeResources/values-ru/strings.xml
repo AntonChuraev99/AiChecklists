@@ -50,10 +50,6 @@
     <string name="onboarding_welcome_items_todo_3">Спланировать день</string>
     <string name="onboarding_welcome_items_todo_4">Короткий перерыв</string>
     <string name="onboarding_welcome_items_todo_5">Посмотреть планы на завтра</string>
-    <string name="onboarding_welcome_default_item_1">Нажмите +, чтобы добавить свой пункт</string>
-    <string name="onboarding_welcome_default_item_2">Отмечайте пункты галочкой</string>
-    <string name="onboarding_welcome_default_item_3">Поставьте напоминание, чтобы не забыть</string>
-    <string name="onboarding_welcome_default_item_4">Попросите ИИ составить список за вас</string>
     <!-- Страница 1 — AI Чат -->
 
     <!-- Страница 2 — Создание из любого контента -->
@@ -90,23 +86,7 @@
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">Шаг %1$d из %2$d</string>
-    <string name="onboarding_showcase_title_lead">Превратите что угодно</string>
-    <string name="onboarding_showcase_title_accent">в чек-лист</string>
-    <string name="onboarding_showcase_subtitle">Напишите, сфотографируйте или просто скажите. Gisti разложит всё по пунктам.</string>
-    <string name="onboarding_showcase_write_title">Напишите цель</string>
-    <string name="onboarding_showcase_write_caption">Получите план по шагам</string>
     <string name="onboarding_showcase_attach_title">Фото или файл</string>
-    <string name="onboarding_showcase_attach_caption">Фото, PDF, ссылка или голос станут списком</string>
-    <string name="onboarding_showcase_talk_title">Обсудите с Gisti</string>
-    <string name="onboarding_showcase_talk_caption_call">Обсудите планы в чате или по звонку</string>
-    <string name="onboarding_showcase_talk_caption_chat">Обсудите планы с Gisti в чате</string>
-    <string name="onboarding_showcase_cta">Попробовать</string>
-    <string name="onboarding_demo_write_prompt">Пляж</string>
-    <string name="onboarding_demo_write_item_1">SPF-крем</string>
-    <string name="onboarding_demo_write_item_2">Полотенца</string>
-    <string name="onboarding_demo_write_item_3">Перекус</string>
-    <string name="onboarding_demo_talk_user">Стоматолога на пт?</string>
-    <string name="onboarding_demo_talk_reply">Готово</string>
     <string name="onboarding_sample_title">Нет файла под рукой?</string>
     <string name="onboarding_sample_body">Посмотрите, как Gisti превратит эту записку в список.</string>
     <string name="onboarding_sample_cta">Попробовать на записке</string>
@@ -145,7 +125,6 @@
     <string name="onboarding_ai_slow_longer">Бывает, нужно чуть больше времени</string>
     <string name="onboarding_ai_slow_thanks">Спасибо, что ждёте</string>
     <!-- Onboarding step 2, one screen per choice (docs/designs/onboarding-steps-2026-11-17) -->
-    <string name="onboarding_showcase_example">Показать на примере</string>
     <string name="onboarding_write_title">Что нужно сделать?</string>
     <string name="onboarding_write_subtitle">Напишите цель или зажмите микрофон. Gisti разложит её по шагам.</string>
     <string name="onboarding_write_ideas_title">Или начните с идеи</string>
@@ -2871,4 +2850,30 @@
     <string name="task_sheet_next_time">Следующий раз: %1$s</string>
     <string name="task_sheet_repeat_off">Повтор выключен</string>
     <string name="capture_words_wait">Ваши слова ждут в новой задаче списка «%1$s»</string>
+    <!-- first minutes: the first task on the first screen, the start sheet, the empty Inbox -->
+    <string name="onboarding_have_account">Уже есть аккаунт</string>
+    <string name="onboarding_first_task_placeholder">Новая задача</string>
+    <string name="onboarding_examples_title">Например</string>
+    <string name="onboarding_example_call">Позвонить маме</string>
+    <string name="onboarding_example_bill">Оплатить интернет</string>
+    <string name="onboarding_example_plants">Полить цветы</string>
+    <string name="onboarding_example_plants_time">По субботам</string>
+    <string name="onboarding_example_a11y">%1$s, %2$s. Подставит в поле</string>
+    <string name="onboarding_start_link">Начать с фото, файла или разговора</string>
+    <string name="onboarding_start_title">С чего начать?</string>
+    <string name="onboarding_start_source">Фото, файл или ссылка</string>
+    <string name="onboarding_start_source_caption">Превращу в список</string>
+    <string name="onboarding_start_goal">Большая цель</string>
+    <string name="onboarding_start_goal_caption">Разобью на шаги</string>
+    <string name="onboarding_start_talk">Поговорить с Gisti</string>
+    <string name="onboarding_start_talk_caption">Текстом или голосом</string>
+    <string name="onboarding_start_sample">Показать пример</string>
+    <string name="onboarding_start_sample_caption">Как записка становится списком</string>
+    <string name="onboarding_signed_in_lists">Вы вошли. Списков: %1$d</string>
+    <string name="onboarding_signed_in_no_lists">Вы вошли. Списков пока нет.</string>
+    <string name="onboarding_signed_in_lists_coming">Вы вошли. Списки скоро загрузятся.</string>
+    <string name="onboarding_sign_in_offline">Нет сети. Войти можно позже.</string>
+    <string name="onboarding_first_task_save_error">Не удалось сохранить. Попробуйте ещё раз.</string>
+    <string name="empty_inbox_title">Здесь будут ваши задачи</string>
+    <string name="empty_inbox_body">Запишите первую кнопкой внизу.</string>
 </resources>

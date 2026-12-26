@@ -329,7 +329,6 @@ private fun OnboardingSeedScaffold(
             OnboardingTopBar(
                 stepIndex = stepIndex,
                 stepCount = stepCount,
-                showBack = true,
                 enabled = true,
                 onBack = onBack,
                 onSkip = onSkip,

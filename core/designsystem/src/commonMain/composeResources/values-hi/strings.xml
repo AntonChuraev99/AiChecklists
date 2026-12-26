@@ -95,30 +95,10 @@
     <string name="onboarding_welcome_items_todo_4">थोड़ा ब्रेक</string>
     <string name="onboarding_welcome_items_todo_5">कल की समीक्षा करें</string>
     <!-- Default starter items (empty input, no chip): getting-started tips. -->
-    <string name="onboarding_welcome_default_item_1">अपना आइटम जोड़ने के लिए + पर टैप करें</string>
-    <string name="onboarding_welcome_default_item_2">आइटम पूरा करने के लिए गोले पर टैप करें</string>
-    <string name="onboarding_welcome_default_item_3">रिमाइंडर सेट करें ताकि आप न भूलें</string>
-    <string name="onboarding_welcome_default_item_4">AI से अपने लिए सूची बनवाएं</string>
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">%2$d में से चरण %1$d</string>
-    <string name="onboarding_showcase_title_lead">किसी भी चीज़ को</string>
-    <string name="onboarding_showcase_title_accent">चेकलिस्ट में बदलें</string>
-    <string name="onboarding_showcase_subtitle">लिखें, फ़ोटो लें या बस बोलें। Gisti उसे सूची में बदल देगा।</string>
-    <string name="onboarding_showcase_write_title">लक्ष्य लिखें</string>
-    <string name="onboarding_showcase_write_caption">क़दम-दर-क़दम सूची पाएँ</string>
     <string name="onboarding_showcase_attach_title">फ़ोटो या फ़ाइल</string>
-    <string name="onboarding_showcase_attach_caption">फ़ोटो, PDF, लिंक या आवाज़ से सूची</string>
-    <string name="onboarding_showcase_talk_title">Gisti से बात करें</string>
-    <string name="onboarding_showcase_talk_caption_call">चैट या कॉल — अपने कामों के बारे में</string>
-    <string name="onboarding_showcase_talk_caption_chat">चैट में अपने कामों के बारे में बात करें</string>
-    <string name="onboarding_showcase_cta">आज़माएँ</string>
-    <string name="onboarding_demo_write_prompt">बीच ट्रिप</string>
-    <string name="onboarding_demo_write_item_1">सनस्क्रीन</string>
-    <string name="onboarding_demo_write_item_2">तौलिए</string>
-    <string name="onboarding_demo_write_item_3">स्नैक्स</string>
-    <string name="onboarding_demo_talk_user">डेंटिस्ट शुक्र को?</string>
-    <string name="onboarding_demo_talk_reply">हो गया</string>
     <string name="onboarding_sample_title">पास में कोई फ़ाइल नहीं?</string>
     <string name="onboarding_sample_body">देखें, Gisti इस नोट को सूची में कैसे बदलता है।</string>
     <string name="onboarding_sample_cta">इस नोट से आज़माएँ</string>
@@ -157,7 +137,6 @@
     <string name="onboarding_ai_slow_longer">कुछ सूचियों में थोड़ा ज़्यादा समय लगता है</string>
     <string name="onboarding_ai_slow_thanks">इंतज़ार के लिए शुक्रिया</string>
     <!-- Onboarding step 2, one screen per choice (docs/designs/onboarding-steps-2026-11-17) -->
-    <string name="onboarding_showcase_example">उदाहरण देखें</string>
     <string name="onboarding_write_title">आपको क्या करना है?</string>
     <string name="onboarding_write_subtitle">लक्ष्य लिखें या माइक दबाकर रखें। Gisti उसे क़दमों में बाँट देगा।</string>
     <string name="onboarding_write_ideas_title">या किसी आइडिया से शुरू करें</string>
@@ -2776,4 +2755,30 @@
     <string name="task_sheet_next_time">अगली बार: %1$s</string>
     <string name="task_sheet_repeat_off">दोहराना बंद है</string>
     <string name="capture_words_wait">आपके शब्द %1$s के नए टास्क में मिलेंगे</string>
+    <!-- first minutes: the first task on the first screen, the start sheet, the empty Inbox -->
+    <string name="onboarding_have_account">मेरा अकाउंट है</string>
+    <string name="onboarding_first_task_placeholder">नया टास्क</string>
+    <string name="onboarding_examples_title">जैसे</string>
+    <string name="onboarding_example_call">माँ को फ़ोन करना</string>
+    <string name="onboarding_example_bill">इंटरनेट का बिल भरना</string>
+    <string name="onboarding_example_plants">पौधों को पानी देना</string>
+    <string name="onboarding_example_plants_time">हर शनिवार</string>
+    <string name="onboarding_example_a11y">%1$s, %2$s. इसे फ़ील्ड में डालता है</string>
+    <string name="onboarding_start_link">फ़ोटो, फ़ाइल या बातचीत से शुरू करें</string>
+    <string name="onboarding_start_title">कैसे शुरू करें?</string>
+    <string name="onboarding_start_source">फ़ोटो, फ़ाइल या लिंक</string>
+    <string name="onboarding_start_source_caption">सूची बन जाएगी</string>
+    <string name="onboarding_start_goal">बड़ा लक्ष्य</string>
+    <string name="onboarding_start_goal_caption">छोटे कदमों में बँटेगा</string>
+    <string name="onboarding_start_talk">Gisti से बात करें</string>
+    <string name="onboarding_start_talk_caption">लिखकर या बोलकर</string>
+    <string name="onboarding_start_sample">उदाहरण देखें</string>
+    <string name="onboarding_start_sample_caption">नोट से सूची कैसे बनती है</string>
+    <string name="onboarding_signed_in_lists">साइन इन हो गया। सूचियाँ: %1$d</string>
+    <string name="onboarding_signed_in_no_lists">साइन इन हो गया। अभी कोई सूची नहीं है।</string>
+    <string name="onboarding_signed_in_lists_coming">साइन इन हो गया। सूचियाँ थोड़ी देर में आ जाएँगी।</string>
+    <string name="onboarding_sign_in_offline">इंटरनेट नहीं है। बाद में साइन इन करें।</string>
+    <string name="onboarding_first_task_save_error">सेव नहीं हुआ। फिर से कोशिश करें।</string>
+    <string name="empty_inbox_title">आपके टास्क यहाँ होंगे</string>
+    <string name="empty_inbox_body">नीचे के बटन से पहला टास्क लिखें।</string>
 </resources>

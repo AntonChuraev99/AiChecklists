@@ -38,6 +38,8 @@ kotlin {
             implementation(projects.core.auth.api)
             implementation(projects.core.filepicker.api)
 
+            // The capture dock's draft, chips and dictation; api: the public UI of this module speaks its types.
+            api(projects.feature.capture)
             implementation(projects.feature.aichat.api)
             implementation(projects.feature.checklist)
             implementation(projects.feature.paywall)

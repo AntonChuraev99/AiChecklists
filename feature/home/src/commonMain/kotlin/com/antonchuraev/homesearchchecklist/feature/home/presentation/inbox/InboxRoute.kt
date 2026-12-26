@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
@@ -114,6 +115,9 @@ fun InboxRoute(
      * touch is taken back then.
      */
     captureRequest: CaptureRequest? = null,
+    /** Text left on another screen for this dock; the host drops it after [onHandedDraftShown]. */
+    handedDraft: ShellLaunch.OpenCapture? = null,
+    onHandedDraftShown: (ShellLaunch.OpenCapture) -> Unit = {},
     /** The host's faster ways to fill an empty project page; null (or a null action) = not drawn. */
     projectStart: ProjectStartActions? = null,
     /**
@@ -131,6 +135,9 @@ fun InboxRoute(
     // each new flow start carries a new id, so a repeat "+ Add for today" seeds again.
     LaunchedEffect(viewModel, captureRequest) {
         viewModel.sendIntent(InboxIntent.OnCaptureRequestChanged(captureRequest))
+    }
+    LaunchedEffect(viewModel, handedDraft) {
+        if (handedDraft != null) viewModel.sendIntent(InboxIntent.OnDraftHandedOver(handedDraft.text, handedDraft.due))
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -213,6 +220,10 @@ fun InboxRoute(
     //  today the affordance is simply absent instead of being a button that swallows its own tap.
     val dockOpen = createDockOpen && LocalHomePageShown.current
     val content = state as? InboxScreenState.Content
+    val handedDraftShown = handedDraft != null && dockOpen && content != null && handedDraft.text in content.draft.text
+    LaunchedEffect(handedDraftShown) {
+        if (handedDraftShown && handedDraft != null) onHandedDraftShown(handedDraft)
+    }
     val capturePage = content?.capturePage
     val voice = rememberCaptureDictation(
         surface = CaptureDictationSurface.INBOX,

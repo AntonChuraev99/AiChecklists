@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.wel
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.back
+import aichecklists.core.designsystem.generated.resources.onboarding_have_account
 import aichecklists.core.designsystem.generated.resources.onboarding_progress_a11y
 import aichecklists.core.designsystem.generated.resources.onboarding_skip
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +28,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,15 +42,106 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Shared chrome of both onboarding steps (DESIGN_SPEC §1.1): ← (step 2 only) · 2-segment progress ·
- * Skip. The progress sits in a WEIGHTED centre slot, not absolutely centred: at RU × fontScale 2.0
- * "Пропустить" is wide enough that an absolutely centred bar would touch it.
+ * The corners of the first screen: the way in for someone who already has lists, and the way past.
+ *
+ * @param skipEnabled apart from [enabled]: Skip answers while words are being recognised.
+ */
+@Composable
+internal fun FirstTaskTopBar(
+    canSignIn: Boolean,
+    isSigningIn: Boolean,
+    isSkipPending: Boolean,
+    enabled: Boolean,
+    skipEnabled: Boolean,
+    onSignIn: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppDimens.MinTouchTarget)
+            .padding(horizontal = AppDimens.SpacingSm),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canSignIn) {
+            CornerButton(
+                text = stringResource(Res.string.onboarding_have_account),
+                busy = isSigningIn,
+                enabled = enabled && !isSigningIn,
+                onClick = onSignIn,
+                modifier = Modifier.weight(1f, fill = false).testTag("onboarding_have_account"),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        CornerButton(
+            text = stringResource(Res.string.onboarding_skip),
+            busy = isSkipPending,
+            spinnerFirst = true,
+            enabled = skipEnabled,
+            onClick = onSkip,
+            modifier = Modifier.testTag("onboarding_skip"),
+        )
+    }
+}
+
+/** @param spinnerFirst the spinner stands on the side away from the window's edge, so that the words stay put. */
+@Composable
+private fun CornerButton(
+    text: String,
+    busy: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    spinnerFirst: Boolean = false,
+) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled || busy) 1f else DISABLED_ALPHA)
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(SKIP_FONT_SCALE_CAP)),
+    ) {
+        Row(
+            modifier = modifier
+                .heightIn(min = AppDimens.MinTouchTarget)
+                .clip(AppShapeTokens.Pill)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = AppDimens.SpacingMd),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (busy && spinnerFirst) CornerSpinner(color)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+                maxLines = 2,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (busy && !spinnerFirst) CornerSpinner(color)
+        }
+    }
+}
+
+/** With a track: a ring at any moment of the turn, not a speck. */
+@Composable
+private fun CornerSpinner(color: Color) = CircularProgressIndicator(
+    color = color,
+    trackColor = color.copy(alpha = 0.25f),
+    strokeWidth = 2.dp,
+    modifier = Modifier.size(16.dp),
+)
+
+/**
+ * The bar of Write / Attach / Talk (DESIGN_SPEC §1.1): ← · 2-segment progress · Skip. The progress sits
+ * in a WEIGHTED centre slot, not absolutely centred: at RU × fontScale 2.0 "Пропустить" is wide enough
+ * that an absolutely centred bar would touch it.
  */
 @Composable
 internal fun OnboardingTopBar(
     stepIndex: Int,
     stepCount: Int,
-    showBack: Boolean,
     enabled: Boolean,
     onBack: () -> Unit,
     onSkip: () -> Unit,
@@ -59,18 +154,14 @@ internal fun OnboardingTopBar(
             .padding(horizontal = AppDimens.SpacingXs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showBack) {
-            IconButton(onClick = onBack, enabled = enabled) {
-                // Explicit tint: the onboarding root is a plain Box, not a Surface, so the inherited
-                // content colour would be black on the dark page.
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.back),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
-                )
-            }
-        } else {
-            Spacer(Modifier.size(AppDimens.MinTouchTarget))
+        IconButton(onClick = onBack, enabled = enabled) {
+            // Explicit tint: the onboarding root is a plain Box, not a Surface, so the inherited
+            // content colour would be black on the dark page.
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(Res.string.back),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA),
+            )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             StepProgress(current = stepIndex, count = stepCount)

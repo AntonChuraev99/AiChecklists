@@ -30,6 +30,7 @@ fun firstRepeatTriggerAt(
     timeOfDayMinutes: Int,
     now: Instant,
     timeZone: TimeZone,
+    weekDays: Set<Int>? = null,
 ): Long {
     val today = now.toLocalDateTime(timeZone).date
     val triggerTime = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)

@@ -1,5 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome
 
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+
 /**
  * One [OnboardingUiState] per state the onboarding UI must render (FEATURE_SPEC 2026-11-17 §3,
  * DESIGN_SPEC §4). State only — the previews and the screenshot matrix over them belong to the layout.
@@ -13,8 +18,32 @@ internal object OnboardingPreviewFixtures {
         "Plan the move to the new flat: book the van for Saturday morning, pack the kitchen and the books, " +
             "cancel the old internet contract, change the address at the bank and tell the landlord the date"
 
-    val showcaseDefault = OnboardingUiState(isCallAvailable = true)
-    val showcaseCallOff = OnboardingUiState(isCallAvailable = false)
+    /** The moment every first-screen fixture is drawn at: a Friday, 14:20 where the test runs. */
+    val now = LocalDateTime(2026, 12, 25, 14, 20).toInstant(TimeZone.currentSystemDefault())
+
+    // ── First task ──
+    val firstTaskEmpty = OnboardingUiState(isCallAvailable = true)
+    val firstTaskTyped = firstTask("Book a dentist appointment")
+    val firstTaskExample = firstTaskExample("Call Mom")
+    val firstTaskSheet = firstTaskEmpty.copy(isStartSheetOpen = true)
+    val firstTaskSigningIn = firstTaskEmpty.copy(isSigningIn = true)
+    val firstTaskSignedIn = firstTaskEmpty.copy(isSignedIn = true)
+    val firstTaskSaving = firstTaskExample.copy(phase = OnboardingPhase.Creating(OnboardingSeed.FirstTask))
+    val firstTaskRecording = firstTaskEmpty.copy(phase = OnboardingPhase.Recording(OnboardingStep.FirstTask))
+    val firstTaskSkipPending = firstTaskEmpty.copy(
+        phase = OnboardingPhase.Transcribing(OnboardingStep.FirstTask),
+        isSkipPending = true,
+    )
+
+    /** The person's own text; no time on it yet. */
+    fun firstTask(text: String): OnboardingUiState = firstTaskEmpty.copy(inputText = text, draft = TaskDraft(text = text))
+
+    /** The first example as it stands in the field after its tap. */
+    fun firstTaskExample(text: String): OnboardingUiState = firstTaskEmpty.copy(
+        inputText = text,
+        draft = OnboardingExample.CallMum.toDraft(text, now, TimeZone.currentSystemDefault()),
+        example = OnboardingExample.CallMum,
+    )
 
     // ── Write ──
     val writeDefault = OnboardingUiState(step = OnboardingStep.Write, isCallAvailable = true)
@@ -41,7 +70,7 @@ internal object OnboardingPreviewFixtures {
     // ── Overlays ──
     val sampleReading = attachDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
     val sampleReady = attachDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Ready))
-    val sampleFromShowcase = showcaseDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
+    val sampleFromStartSheet = firstTaskEmpty.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
 
     val aiGenerating = writeTyped.copy(phase = OnboardingPhase.AiGenerating(prompt = TYPED))
     val aiGeneratingSlowLongPrompt =
@@ -49,8 +78,15 @@ internal object OnboardingPreviewFixtures {
 
     /** Every fixture with its name — for a parameterised preview / screenshot test. */
     val all: List<Pair<String, OnboardingUiState>> = listOf(
-        "showcaseDefault" to showcaseDefault,
-        "showcaseCallOff" to showcaseCallOff,
+        "firstTaskEmpty" to firstTaskEmpty,
+        "firstTaskTyped" to firstTaskTyped,
+        "firstTaskExample" to firstTaskExample,
+        "firstTaskSheet" to firstTaskSheet,
+        "firstTaskSigningIn" to firstTaskSigningIn,
+        "firstTaskSignedIn" to firstTaskSignedIn,
+        "firstTaskSaving" to firstTaskSaving,
+        "firstTaskRecording" to firstTaskRecording,
+        "firstTaskSkipPending" to firstTaskSkipPending,
         "writeDefault" to writeDefault,
         "writeTyped" to writeTyped,
         "writeTypedLong" to writeTypedLong,
@@ -69,7 +105,7 @@ internal object OnboardingPreviewFixtures {
         "talkLeaving" to talkLeaving,
         "sampleReading" to sampleReading,
         "sampleReady" to sampleReady,
-        "sampleFromShowcase" to sampleFromShowcase,
+        "sampleFromStartSheet" to sampleFromStartSheet,
         "aiGenerating" to aiGenerating,
         "aiGeneratingSlowLongPrompt" to aiGeneratingSlowLongPrompt,
     )

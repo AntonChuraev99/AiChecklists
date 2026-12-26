@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -149,7 +151,11 @@ fun StartActionRow(
     )
 }
 
-/** [StartActionRow] with a free [leading] mark, e.g. a 28dp `GistiCloud`; it may reach a little past its 24dp slot. */
+/**
+ * [StartActionRow] with a free [leading] mark, e.g. a 28dp `GistiCloud`; it may reach a little past its 24dp slot.
+ *
+ * @param chevron for a row that opens a screen of its own.
+ */
 @Composable
 fun StartActionRow(
     leading: @Composable () -> Unit,
@@ -159,6 +165,7 @@ fun StartActionRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     color: Color = Color.Unspecified,
+    chevron: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -189,6 +196,14 @@ fun StartActionRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (chevron) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

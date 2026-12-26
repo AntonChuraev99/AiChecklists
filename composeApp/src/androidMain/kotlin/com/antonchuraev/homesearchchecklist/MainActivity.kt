@@ -41,6 +41,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsUtm
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedBySharedText
+import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private val pendingGalleryDeepLink: PendingGalleryDeepLink by inject()
     private val pendingTelegramLink: PendingTelegramLink by inject()
     private val homeLaunchSession: HomeLaunchSession by inject()
+    private val completeOnboarding: CompleteOnboardingUseCase by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
@@ -156,6 +159,20 @@ class MainActivity : ComponentActivity() {
         return ProcessTextRequest(text, mode)
     }
 
+    /**
+     * The splash and onboarding end by replacing the stack, so the screen for the text opens after them:
+     * the splash is waited for, and onboarding gives way to what the person came with.
+     */
+    private suspend fun openProcessText(request: ProcessTextRequest) {
+        appNavigator.awaitShellOrOnboarding()
+        appNavigator.leaveOnboarding(
+            report = analyticsTracker::onboardingCompletedBySharedText,
+            complete = { completeOnboarding() },
+            logger = logger,
+        )
+        routeProcessText(request)
+    }
+
     private fun routeProcessText(request: ProcessTextRequest) {
         analyticsTracker.event(
             "process_text_entry",
@@ -220,9 +237,8 @@ class MainActivity : ComponentActivity() {
 
         // Check for an ACTION_PROCESS_TEXT request (cold start from the selection toolbar).
         // Navigation can't run until the NavController is ready, so stash and consume below.
-        extractProcessTextRequest(intent)?.let { request ->
-            pendingProcessText = request
-        }
+        // A recreated activity gets the same intent again, and that text already has its screen.
+        if (savedInstanceState == null) pendingProcessText = extractProcessTextRequest(intent)
 
         // Cold start from a gallery App Link (app.gisti-ai.com/?g=create&template={slug}). The slug
         // is stashed in the retained StateFlow; App.kt's LaunchedEffect consumes it once mounted.
@@ -338,6 +354,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar). On its own:
+            // it waits for the splash.
+            LaunchedEffect(Unit) {
+                pendingProcessText?.let { request ->
+                    pendingProcessText = null
+                    openProcessText(request)
+                }
+            }
+
             // Consume pending deep link after NavController is ready (cold start from notification)
             LaunchedEffect(Unit) {
                 consumePendingChecklistId()?.let { id ->
@@ -345,12 +370,6 @@ class MainActivity : ComponentActivity() {
                     analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
                         "checklist_id" to id.toString()
                     ))
-                }
-
-                // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar)
-                pendingProcessText?.let { request ->
-                    pendingProcessText = null
-                    routeProcessText(request)
                 }
 
                 // Consume a pending analysis-ready notification tap (cold start).
@@ -553,9 +572,9 @@ class MainActivity : ComponentActivity() {
         }
         // Warm start from a launcher widget: a screen or a list.
         widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent), DeskWidgetIntents.fillIdOf(intent))
-        // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
+        // Warm start from the ACTION_PROCESS_TEXT selection toolbar.
         extractProcessTextRequest(intent)?.let { request ->
-            routeProcessText(request)
+            lifecycleScope.launch { openProcessText(request) }
         }
         // Warm start from a gallery App Link — submit the slug; App.kt's collector re-fires on the
         // distinct value and invokes the create-from-template UseCase.

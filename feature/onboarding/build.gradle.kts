@@ -50,6 +50,12 @@ kotlin {
             // over TranscribeAudioApiService). Both are api-only modules with no feature deps — no cycle.
             implementation(projects.core.filepicker.api)
             implementation(projects.feature.aichat.api)
+            // The app's own task field (draft, "when" chips, dictation, hand-off): the first screen writes
+            // a task with it. Below both :feature:home and this module.
+            implementation(projects.feature.capture)
+            implementation(projects.core.datastore.api)
+            // Google sign-in from the first screen (SessionCoordinator).
+            implementation(projects.feature.paywall)
 
             implementation(compose.runtime)
             implementation(compose.foundation)
@@ -61,6 +67,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.bundles.koin.feature)
+            implementation(libs.kotlinx.datetime)
         }
 
         // androidHostTest: JVM/Robolectric screenshot matrix (Roborazzi) of the onboarding,

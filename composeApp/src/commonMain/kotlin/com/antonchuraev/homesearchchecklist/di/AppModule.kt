@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.AppViewModel
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
 import com.antonchuraev.homesearchchecklist.csat.MilestoneReviewTrigger
 import com.antonchuraev.homesearchchecklist.core.navigation.impl.di.navigationCoreModule
+import com.antonchuraev.homesearchchecklist.feature.capture.di.captureFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.create.di.createFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.debug.di.debugFeatureModule
 import com.antonchuraev.homesearchchecklist.feature.home.di.homeFeatureModule
@@ -53,6 +54,7 @@ val appModule = module {
         createFeatureModule,
         onboardingFeatureModule,
         debugFeatureModule,
+        captureFeatureModule,
         homeFeatureModule,
         splashFeatureModule,
         analyzeFeatureModule,

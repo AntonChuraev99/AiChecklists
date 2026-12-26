@@ -30,6 +30,7 @@ import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
+import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
@@ -343,6 +344,7 @@ import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import com.antonchuraev.homesearchchecklist.navigation.handOverToChat
 import aichecklists.core.designsystem.generated.resources.desk_msg_pinned
+import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_lists
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.GlobalContext
 
@@ -578,17 +580,11 @@ fun App() {
                     pending = pendingGalleryDeepLink,
                     awaitScreen = { navigator.awaitShellOrOnboarding() },
                     leaveOnboarding = {
-                        if (navigator.backStack.any { it is AppNavRoute.WelcomeOnboarding }) {
-                            analyticsTracker.onboardingCompletedByLink()
-                            try {
-                                completeOnboardingUseCase()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logger.error("GalleryDeepLink", "completing onboarding failed: ${e.message}", e)
-                            }
-                            navigator.navigateToMainScreen(clearBackStack = true)
-                        }
+                        navigator.leaveOnboarding(
+                            report = analyticsTracker::onboardingCompletedByLink,
+                            complete = { completeOnboardingUseCase() },
+                            logger = logger,
+                        )
                     },
                     openList = { navigator.navigateToChecklistDetail(it, clearBackStack = true) },
                 )
@@ -2833,7 +2829,21 @@ fun App() {
                         onOpenChat = openChatFromCloud,
                         onTop = v2InboxOnTop,
                         inbox = { sharedHeader, backReturnsToDesk, captureRequest ->
+                        val shellLaunches: ShellLaunchRequests = koinInject()
+                        val shellLaunch by shellLaunches.pending.collectAsState()
+                        val captureHandoff: CaptureHandoffRepository = koinInject()
                         InboxRoute(
+                            handedDraft = (shellLaunch as? ShellLaunch.OpenCapture)?.takeIf { it.text.isNotEmpty() },
+                            // The dock shows the text: only now may the kept copy go.
+                            onHandedDraftShown = { launch ->
+                                shellLaunches.consume(launch)
+                                launch.signedInLists?.let { lists ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(getString(Res.string.onboarding_signed_in_lists, lists))
+                                    }
+                                }
+                                scope.launch { captureHandoff.dropShown(logger) }
+                            },
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the plate's "+ Add task", cleared on dismiss. Owned by App so the shell can hide its
                             // remaining chrome while the dock is up (see the shell's captureOpen).
@@ -2945,6 +2955,10 @@ fun App() {
             // the request is made in the frame that navigates to main, before this subtree exists.
             val shellLaunchRequests: ShellLaunchRequests = koinInject()
             val pendingShellLaunch by shellLaunchRequests.pending.collectAsState()
+            val captureHandoff: CaptureHandoffRepository = koinInject()
+            val showSignedIn: (Int) -> Unit = { lists ->
+                scope.launch { snackbarHostState.showSnackbar(getString(Res.string.onboarding_signed_in_lists, lists)) }
+            }
             val v2InboxRootedState = remember(navigator) {
                 derivedStateOf { navigator.backStack.any { it is AppNavRoute.Inbox } }
             }
@@ -3005,6 +3019,39 @@ fun App() {
                         } else {
                             logger.warning("ShellLaunch", "voice call requested while unavailable: ignored")
                         }
+                    is ShellLaunch.OpenInbox -> {
+                        if (showV2Shell) {
+                            homeViewHolder.ensureLoaded()
+                            homeViewHolder.openTransientList()
+                        }
+                        request.signedInLists?.let(showSignedIn)
+                    }
+                    is ShellLaunch.OpenCapture -> {
+                        when (captureLaunchStep(request, showV2Shell, onInbox = launchTopRoute is AppNavRoute.Inbox)) {
+                            CaptureLaunchStep.Wait -> return@LaunchedEffect
+                            CaptureLaunchStep.Drop -> logger.info("ShellLaunch", "the task field stays closed: another screen is open")
+                            CaptureLaunchStep.ToChat -> {
+                                // The classic layout has no task field of its own: the chat's one takes the text, unsent.
+                                navigator.navigateToAiChat()
+                                chatViewModel.sendIntent(ChatScreenIntent.OnPrefillInput(request.text))
+                                scope.launch { captureHandoff.dropShown(logger) }
+                            }
+                            CaptureLaunchStep.Open -> {
+                                homeViewHolder.ensureLoaded()
+                                v2ChatDockOpen = false
+                                v2DockLaunchRoute = launchTopRoute
+                                if (request.overDesk) {
+                                    homeViewHolder.openTransientCapture(dockAlreadyOpen = v2CreateDockOpen)
+                                } else {
+                                    homeViewHolder.openTransientList()
+                                }
+                                v2CreateDockOpen = true
+                                // With a text it stays pending until the Inbox says the dock shows it.
+                                if (request.text.isNotEmpty()) return@LaunchedEffect
+                            }
+                        }
+                        request.signedInLists?.let(showSignedIn)
+                    }
                 }
                 shellLaunchRequests.consume(request)
             }
@@ -3389,6 +3436,27 @@ internal fun isShellStableForLaunch(
     else -> showShell
 }
 
+internal enum class CaptureLaunchStep { Open, Wait, Drop, ToChat }
+
+/** What to do with a request for the task field: a text is never dropped, a field that opens by itself never waits. */
+internal fun captureLaunchStep(request: ShellLaunch.OpenCapture, showV2Shell: Boolean, onInbox: Boolean): CaptureLaunchStep = when {
+    !showV2Shell -> if (request.text.isEmpty()) CaptureLaunchStep.Drop else CaptureLaunchStep.ToChat
+    onInbox -> CaptureLaunchStep.Open
+    request.text.isEmpty() -> CaptureLaunchStep.Drop
+    else -> CaptureLaunchStep.Wait
+}
+
+/** Left on disk the text comes back once more on the next launch, which is better than losing it. */
+private suspend fun CaptureHandoffRepository.dropShown(logger: AppLogger) {
+    try {
+        drop()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error("ShellLaunch", "dropping the shown text failed: ${e.message}", e)
+    }
+}
+
 /**
  * The chat intent a [ShellLaunch.OpenChat] hand-off maps to: an unsent prefill, a send through the
  * chat's REGULAR send path ([ChatScreenIntent.OnPrefillAndSend] → `handleSend`: credits, the
@@ -3422,9 +3490,26 @@ internal suspend fun AppNavigator.awaitAppShell() {
     snapshotFlow { backStack.any(::isV2TabRoute) }.first { it }
 }
 
-/** [awaitAppShell] for what may also end onboarding: a list from a link. */
-private suspend fun AppNavigator.awaitShellOrOnboarding() {
+/** [awaitAppShell] for what may also end onboarding: a list from a link, a text from another app. */
+internal suspend fun AppNavigator.awaitShellOrOnboarding() {
     snapshotFlow { backStack.any { isV2TabRoute(it) || it is AppNavRoute.WelcomeOnboarding } }.first { it }
+}
+
+/**
+ * Ends onboarding, if it is on screen, for what the person came with from outside. A failed [complete] is
+ * logged and does not hold them: the worst of it is the first screen once more on the next launch.
+ */
+internal suspend fun AppNavigator.leaveOnboarding(report: () -> Unit, complete: suspend () -> Unit, logger: AppLogger) {
+    if (backStack.none { it is AppNavRoute.WelcomeOnboarding }) return
+    report()
+    try {
+        complete()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error("Onboarding", "completing it for an arrival from outside failed: ${e.message}", e)
+    }
+    navigateToMainScreen(clearBackStack = true)
 }
 
 /**

@@ -37,19 +37,29 @@ object AnalyticsEvents {
         // Since 2026-11-17 step 2 is one screen per choice (Write / Attach / Talk); spec:
         // docs/designs/onboarding-steps-2026-11-17/FEATURE_SPEC.md §7.
 
+        // Since 2026-12-26 step 1 is the person's own first task, and every event carries FLOW_VERSION = 2.
+        // Spec: docs/designs/first-minutes-2026-12-25/SPEC.md §16.
+
         /**
-         * A step became visible. Params: STEP (showcase/write/attach/talk; `try_it` before 2026-11-17),
+         * A step became visible. Params: STEP (first_task/write/attach/talk; `showcase` before 2026-12-26,
+         * `try_it` before 2026-11-17),
          * STEP_INDEX (1/2/2/2), STEP_COUNT (2).
          */
         const val STEP_VIEWED = "onboarding_step_viewed"
 
-        /** A Showcase tile. Params: MODE (write/attach/talk; `default` = the removed CTA, before 2026-11-17). */
+        /**
+         * A row of the start sheet, a Showcase tile before 2026-12-26. Params: MODE (write/attach/talk;
+         * `default` = the removed CTA, before 2026-11-17).
+         */
         const val MODE_SELECTED = "onboarding_mode_selected"
 
-        /** The bundled sample was started. Params: ORIGIN (card/ai_error/showcase). No AI, no credits. */
+        /** The bundled sample was started. Params: ORIGIN (card/ai_error/start_sheet, once showcase). No AI, no credits. */
         const val SAMPLE_USED = "onboarding_sample_used"
 
-        /** A starter chip created its preset list. Params: KEY (WelcomeStarterTemplate.key). */
+        /**
+         * A starter chip created its preset list (KEY = WelcomeStarterTemplate.key), or an example of the
+         * first screen went into the field (KEY = OnboardingExample.key, `example_…`).
+         */
         const val CHIP_TAPPED = "onboarding_chip_tapped"
 
         /**
@@ -65,7 +75,7 @@ object AnalyticsEvents {
         const val STARTER_TAPPED = "onboarding_starter_tapped"
 
         /**
-         * One mic press on the Write / Talk composer ended. Params: SCREEN (write/talk), OUTCOME
+         * One mic press beside a field ended. Params: SCREEN (first_task/write/talk), OUTCOME
          * (transcribed / cancelled / too_short / permission_denied / permission_just_granted /
          * recorder_error / empty / insufficient_credits / network_error / service_error /
          * not_registered / file_missing). A transcription (1 credit) ran for every outcome after
@@ -78,6 +88,12 @@ object AnalyticsEvents {
 
         /** An action of the AI-failure box. Params: ACTION (sample/plain_list). */
         const val FALLBACK_ACTION = "onboarding_fallback_action"
+
+        /** "Start with a photo, file or chat" on the first screen opened its sheet. */
+        const val START_SHEET_OPENED = "onboarding_start_sheet_opened"
+
+        /** "I have an account" ended. Params: RESULT (lists / no_lists / cancelled / offline / failed). */
+        const val SIGNIN_RESULT = "onboarding_signin_result"
         const val FIRST_CHECKLIST_AUTO_CREATED = "first_checklist_auto_created"
 
         /**
@@ -1364,7 +1380,7 @@ object AnalyticsParams {
     const val INPUT_TYPE = "input_type"
 
     // ── onboarding (ai_welcome) dimensions ────────────────────────────────────────────────────
-    /** Onboarding step wire name: showcase | try_it (pre-2026-11-04 builds sent the old enum names). */
+    /** Onboarding step wire name, see [AnalyticsEvents.Onboarding.STEP_VIEWED]. */
     const val STEP = "step"
 
     /** 1-based onboarding step number, an Int — funnels by position without parsing [STEP]. */
@@ -1390,6 +1406,18 @@ object AnalyticsParams {
 
     /** How onboarding was finished (OnboardingSeed.wire) on onboarding_completed. */
     const val SEED = "seed"
+
+    /** Which layout of the first run sent an `onboarding_*` event: 2 = the first screen takes a task; absent = the showcase. */
+    const val FLOW_VERSION = "flow_version"
+
+    /** Something was typed on the screen that was left. The text itself is never sent. */
+    const val HAS_TEXT = "has_text"
+
+    /** The first task went in with a time or a repeat. */
+    const val HAS_TIME = "has_time"
+
+    /** How an action ended, as a stable word. */
+    const val RESULT = "result"
 
     /** Whether onboarding left the user with starter content ("true"/"false"). */
     const val CHECKLIST_CREATED = "checklist_created"
@@ -1821,7 +1849,7 @@ enum class ChecklistSource(val wire: String) {
      */
     ONBOARDING_AI("onboarding_ai"),
 
-    /** Onboarding AI-failure box "Save as a plain list": the typed text as a name, tips as items. */
+    /** Onboarding AI-failure box "Save as a plain list": the typed lines as items, a single line as the name. */
     ONBOARDING_PLAIN("onboarding_plain"),
 
     /** Keep of an AI widget that proposed a list of its own: an empty list with the proposed name. */

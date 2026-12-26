@@ -3,15 +3,15 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.component
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.empty_ask_gisti_list
 import aichecklists.core.designsystem.generated.resources.empty_first_item
-import aichecklists.core.designsystem.generated.resources.empty_first_row
 import aichecklists.core.designsystem.generated.resources.empty_have_file
 import aichecklists.core.designsystem.generated.resources.empty_have_link
 import aichecklists.core.designsystem.generated.resources.empty_have_link_row
 import aichecklists.core.designsystem.generated.resources.empty_have_photo
 import aichecklists.core.designsystem.generated.resources.empty_have_title
 import aichecklists.core.designsystem.generated.resources.empty_have_voice
+import aichecklists.core.designsystem.generated.resources.empty_inbox_body
+import aichecklists.core.designsystem.generated.resources.empty_inbox_title
 import aichecklists.core.designsystem.generated.resources.empty_project_body
-import aichecklists.core.designsystem.generated.resources.empty_start_body
 import aichecklists.core.designsystem.generated.resources.empty_try_1
 import aichecklists.core.designsystem.generated.resources.empty_try_2
 import androidx.compose.foundation.clickable
@@ -125,9 +125,9 @@ internal fun ProjectStartActions.reporting(report: (AnalyzeInputKind?) -> Unit) 
 )
 
 /**
- * The start of an empty page (SPEC lighter-screens-2026-12-25, "Empty Inbox"): Gisti, one question, a
- * promise, up to two pills and at most one link. The question answers a tap by opening the capture dock,
- * like the plate's "Add task", but is not drawn as a second add button.
+ * The start of an empty page (SPEC lighter-screens-2026-12-25, "Empty Inbox"): Gisti, one line, a second
+ * under it, up to two pills and at most one link. The words answer a tap by opening the capture dock,
+ * like the plate's "Add task", but are not drawn as a second add button.
  *
  * The block stands in the middle of [minHeight]. On a short window the cloud gives its room to the words
  * first; what is still too tall scrolls with the page.
@@ -141,11 +141,13 @@ private fun EmptyStart(
     onAdd: (() -> Unit)?,
     modifier: Modifier,
     minHeight: () -> Int,
+    cloudWidth: Dp = CloudWidth,
+    mood: GistiCloudMood = GistiCloudMood.Happy,
     ways: @Composable ColumnScope.() -> Unit,
 ) {
     Layout(
         contents = listOf(
-            { GistiCloud(width = CloudWidth, mood = GistiCloudMood.Happy) },
+            { GistiCloud(width = cloudWidth, mood = mood) },
             {
                 Column {
                     Column(
@@ -245,8 +247,9 @@ private fun PillIcon(icon: ImageVector) =
     Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
 
 /**
- * The empty Inbox: the question, two tasks to try, and one link for a list that already exists somewhere;
- * its four sources wait in a sheet.
+ * The empty Inbox: what will be here, two tasks to try, and one link for a list that already exists
+ * somewhere; its four sources wait in a sheet. It does not ask again what the first screen has just asked
+ * (SPEC first-minutes-2026-12-25 §8).
  *
  * @param onAddTask opens the capture dock.
  * @param onExample puts the example's text into the capture dock. Nothing is saved until "Add".
@@ -260,11 +263,13 @@ internal fun InboxEmptyStart(
     minHeight: () -> Int = { 0 },
 ) {
     EmptyStart(
-        question = stringResource(Res.string.empty_first_row),
-        promise = stringResource(Res.string.empty_start_body),
+        question = stringResource(Res.string.empty_inbox_title),
+        promise = stringResource(Res.string.empty_inbox_body),
         onAdd = onAddTask,
         modifier = modifier,
         minHeight = minHeight,
+        cloudWidth = InboxCloudWidth,
+        mood = GistiCloudMood.Idle,
     ) {
         Examples.forEachIndexed { index, example ->
             val text = stringResource(example)
@@ -394,6 +399,7 @@ private val TextInset = 8.dp
 /** Fully round on one line; a two-line text keeps the corners of one line. */
 private val PillShape = RoundedCornerShape(26.dp)
 private val CloudWidth = 136.dp
+private val InboxCloudWidth = 112.dp
 private val CloudGap = 8.dp
 
 /** With the pill's own top gap and the promise's bottom one: 24dp from the promise to the first pill. */

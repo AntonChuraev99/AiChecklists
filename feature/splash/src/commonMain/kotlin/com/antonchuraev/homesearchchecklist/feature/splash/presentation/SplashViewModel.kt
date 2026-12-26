@@ -12,6 +12,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
+import com.antonchuraev.homesearchchecklist.core.common.api.FirstInputStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.LinkedListArrival
 import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
@@ -49,6 +50,7 @@ class SplashViewModel(
     private val navExperimentResolver: NavExperimentResolver,
     private val homeViewStartup: HomeViewStartup,
     private val linkedListArrival: LinkedListArrival,
+    private val firstInput: FirstInputStartup,
 ) : ViewModel() {
 
     init {
@@ -133,7 +135,7 @@ class SplashViewModel(
         }
     }
 
-    private fun navigateTo(
+    private suspend fun navigateTo(
         isOnboardingPassed: Boolean,
         cameForList: Boolean,
         rcActivated: Boolean? = null,
@@ -145,6 +147,7 @@ class SplashViewModel(
         try {
             with(appNavigator) {
                 if (isOnboardingPassed) {
+                    firstInput.beforeHome(onboardingOff = false)
                     navigateToMainScreen(clearBackStack = true)
                 } else {
                     val variant = getOnboardingVariant()
@@ -183,6 +186,8 @@ class SplashViewModel(
                             // Skip onboarding entirely; persist as passed so future launches
                             // bypass the variant check even if RC flips back to ai_welcome.
                             completeOnboarding()
+                            // Someone who came for a list gets the list, not a field over it.
+                            if (!cameForList) firstInput.beforeHome(onboardingOff = true)
                             navigateToMainScreen(clearBackStack = true)
                         }
                     }

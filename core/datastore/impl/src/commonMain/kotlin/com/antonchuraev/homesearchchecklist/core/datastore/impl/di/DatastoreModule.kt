@@ -2,10 +2,12 @@ package com.antonchuraev.homesearchchecklist.core.datastore.impl.di
 
 import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingPicksStore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskAiDraftStore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.CaptureHandoffRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskAiDraftStoreImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskOnboardingPicksStoreImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskPrefsRepositoryImpl
@@ -67,6 +69,8 @@ val datastoreModule = module {
     single<MorningSummaryRepository> {
         MorningSummaryRepositoryImpl(dataStore = get(), logger = get(), alarm = { getOrNull<MorningSummaryAlarm>() })
     }
+    // The first screen's text on its way to the task field.
+    single<CaptureHandoffRepository> { CaptureHandoffRepositoryImpl(dataStore = get(), logger = get()) }
     // Home Deck per-device flags (FEATURE_SPEC §5.2).
     single<HomeViewPrefsRepository> { HomeViewPrefsRepositoryImpl(dataStore = get(), logger = get()) }
     single<DeskPrefsRepository> { DeskPrefsRepositoryImpl(dataStore = get(), logger = get()) }

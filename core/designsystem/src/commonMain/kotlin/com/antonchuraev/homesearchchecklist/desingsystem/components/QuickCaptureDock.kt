@@ -498,6 +498,18 @@ fun QuickCaptureDock(
     chips: (@Composable () -> Unit)? = null,
     /** Dictation into the empty field of the light dock; null = no microphone. */
     voice: CaptureVoice? = null,
+    /**
+     * False: the field waits for a tap instead of raising the keyboard as the dock appears. For a host that
+     * is a screen of its own, where a short window or a screen reader wants the page first.
+     */
+    autofocus: Boolean = true,
+    /** How long the page stands still before the keyboard comes up by itself. */
+    autofocusDelayMillis: Long = 0,
+    /**
+     * The hairline along the top edge. False for a host with no scrim behind the dock: on the bare page the
+     * line shows its ends, cut where the corners begin.
+     */
+    seam: Boolean = true,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -516,7 +528,10 @@ fun QuickCaptureDock(
                 keyboard?.hide()
             }
             // First appearance: raise the keyboard, as the dock always has.
-            previous == null -> focusRequester.requestFocus()
+            previous == null -> if (autofocus) {
+                delay(autofocusDelayMillis)
+                focusRequester.requestFocus()
+            }
             // The planner closed (Done, or the lead chip): hand the field back with its keyboard.
             previous == true -> {
                 focusRequester.requestFocus()
@@ -573,10 +588,12 @@ fun QuickCaptureDock(
                 // The 2′ group's token, NOT `dockedSeam()`: the two bodies agree today, but re-tuning
                 // the bottom chrome must not repaint the share-sheet / preview CTAs, and re-tuning
                 // those must not repaint this edge. See AppSurface.bottomChromeSeam.
-                HorizontalDivider(
-                    thickness = AppDimens.DividerThickness,
-                    color = AppSurface.bottomChromeSeam(),
-                )
+                if (seam) {
+                    HorizontalDivider(
+                        thickness = AppDimens.DividerThickness,
+                        color = AppSurface.bottomChromeSeam(),
+                    )
+                }
                 // Legacy: a row ABOVE the card, on the chrome. None of the three hosts passes it since
                 // the composer card (they pass [attributes]); it stays for API compatibility.
                 if (aboveInput != null) {

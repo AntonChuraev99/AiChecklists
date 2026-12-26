@@ -358,6 +358,9 @@ sealed interface InboxIntent : Intent {
     /** The chat holds [text] as a message now, so the draft may go, unless it was edited since. */
     data class OnDraftHandedToChat(val text: String) : InboxIntent
 
+    /** Text left on another screen for this dock, with its chips ([chips] = `TaskDraft.chipsToWire`). */
+    data class OnDraftHandedOver(val text: String, val chips: String?) : InboxIntent
+
     // ─── Project colour and emoji ─────────────────────────────────────────────
     /** @param checklistId null = the page on screen (the menu row); the tab's long press names its own. */
     data class OnProjectLookClick(val checklistId: Long? = null) : InboxIntent

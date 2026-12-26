@@ -9,10 +9,7 @@ import aichecklists.core.designsystem.generated.resources.onboarding_welcome_chi
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_chip_todo
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_chip_trip
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_chip_workout
-import aichecklists.core.designsystem.generated.resources.onboarding_welcome_default_item_1
-import aichecklists.core.designsystem.generated.resources.onboarding_welcome_default_item_2
-import aichecklists.core.designsystem.generated.resources.onboarding_welcome_default_item_3
-import aichecklists.core.designsystem.generated.resources.onboarding_welcome_default_item_4
+
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_items_groceries_1
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_items_groceries_2
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_items_groceries_3
@@ -45,7 +42,7 @@ import org.jetbrains.compose.resources.StringResource
  * self-contained — these are onboarding-only starters, intentionally NOT the full template catalog
  * (which would re-introduce the heavy interactive flow this lightweight onboarding replaces).
  *
- * The ViewModel resolves [itemRes]/[DEFAULT_STARTER_ITEMS] to text via the suspend `getString`
+ * The ViewModel resolves [itemRes] to text via the suspend `getString`
  * (Compose Resources must never be touched in the domain/ViewModel-as-non-Composable other than via
  * `getString`); this enum only holds the resource keys.
  */
@@ -110,16 +107,6 @@ enum class WelcomeStarterTemplate(
     companion object {
         fun fromKey(key: String?): WelcomeStarterTemplate? = entries.firstOrNull { it.key == key }
 
-        /**
-         * Getting-started tips: appended to the v2 Inbox on the Skip / Chat / Call exits (so the
-         * user never lands on an empty Inbox) and used as the items of "Save as a plain list".
-         */
-        val DEFAULT_STARTER_ITEMS: List<StringResource> = listOf(
-            Res.string.onboarding_welcome_default_item_1,
-            Res.string.onboarding_welcome_default_item_2,
-            Res.string.onboarding_welcome_default_item_3,
-            Res.string.onboarding_welcome_default_item_4,
-        )
     }
 }
 
