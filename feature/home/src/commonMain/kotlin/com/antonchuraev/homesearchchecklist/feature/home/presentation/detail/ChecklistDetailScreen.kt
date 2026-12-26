@@ -267,6 +267,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.InstructionStep
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalExactAlarmAskShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
@@ -378,7 +380,6 @@ fun ChecklistDetailScreen(
     val analyticsTracker: AnalyticsTracker = koinInject()
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.CHECKLIST_DETAIL) }
 
-    // Detect return from exact alarm settings
     // Notifications state is re-read on every resume (the user may come back from settings, or the
     // system dialog just closed) — never cached. This controller only answers nextAction().
     val statusPermission = rememberNotificationPermissionController { }
@@ -772,9 +773,7 @@ private fun ChecklistDetailContent(
     // (whitespace-only edits don't dismiss — they haven't changed the parser-visible content).
     val smartAddHintTriggerInput = remember { mutableStateOf<String?>(null) }
 
-    // Snackbar message from ViewModel (exact alarm, Smart Add hints, and attachment feedback)
-    val exactGrantedMessage = stringResource(Res.string.reminder_exact_alarm_granted)
-    val exactDeniedMessage = stringResource(Res.string.reminder_exact_alarm_denied)
+    // Snackbar message from ViewModel (Smart Add hints, and attachment feedback)
     val smartAddHintAddText = stringResource(Res.string.smart_add_hint_add_item_text)
     val smartAddHintAddTime = stringResource(Res.string.smart_add_hint_add_time)
     val attachmentPremiumLimitMsg = stringResource(Res.string.attachment_premium_limit_reached_snackbar)
@@ -795,8 +794,6 @@ private fun ChecklistDetailContent(
         val isSmartAddHint = message == ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TEXT ||
             message == ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TIME
         val text = when (message) {
-            ChecklistDetailViewModel.SNACKBAR_EXACT_GRANTED -> exactGrantedMessage
-            ChecklistDetailViewModel.SNACKBAR_EXACT_DENIED -> exactDeniedMessage
             ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TEXT -> smartAddHintAddText
             ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TIME -> smartAddHintAddTime
             ChecklistDetailViewModel.SNACKBAR_ATTACHMENT_PREMIUM_LIMIT -> attachmentPremiumLimitMsg
@@ -2191,7 +2188,7 @@ private fun ChecklistDetailContent(
         state.defaultFill?.items?.firstOrNull { it.id == id }
     }
     // A surface raised from the task sheet replaces it, so two sheets never stack; closing it returns here.
-    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || state.showExactAlarmSheet
+    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || LocalExactAlarmAskShown.current
     if (detailsItem != null && !coveredByOwnSurface) {
         val isEditingThisItem = state.editingItemTextFor == detailsItem.id
         ItemDetailsSheet(
@@ -2535,17 +2532,6 @@ private fun ChecklistDetailContent(
             onTimeChanged = { hour, minute -> onIntent(ChecklistDetailIntent.OnCustomTimeChanged(hour, minute)) },
             onTimeSelected = { hour, minute -> onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute)) },
             onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) }
-        )
-    }
-
-    // Exact alarm permission instruction sheet
-    if (state.showExactAlarmSheet) {
-        ExactAlarmInstructionSheet(
-            dontShowAgain = state.exactAlarmDontShowAgain,
-            onDontShowAgainChanged = { onIntent(ChecklistDetailIntent.OnExactAlarmDontShowChanged(it)) },
-            onOpenSettings = { onIntent(ChecklistDetailIntent.OnExactAlarmOpenSettings) },
-            onSkip = { onIntent(ChecklistDetailIntent.OnExactAlarmSkip) },
-            onDismiss = { onIntent(ChecklistDetailIntent.OnDismissExactAlarmSheet) }
         )
     }
 
@@ -3925,9 +3911,9 @@ private fun FullScreenIntentInstructionSheet(
             Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
 
             // Steps
-            StepRow(number = 1, text = stringResource(Res.string.reminder_fsi_step1))
-            StepRow(number = 2, text = stringResource(Res.string.reminder_fsi_step2))
-            StepRow(number = 3, text = stringResource(Res.string.reminder_fsi_step3))
+            InstructionStep(number = 1, text = stringResource(Res.string.reminder_fsi_step1))
+            InstructionStep(number = 2, text = stringResource(Res.string.reminder_fsi_step2))
+            InstructionStep(number = 3, text = stringResource(Res.string.reminder_fsi_step3))
 
             // Description
             Text(
@@ -3965,101 +3951,6 @@ private fun FullScreenIntentInstructionSheet(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-}
-
-@Composable
-private fun ExactAlarmInstructionSheet(
-    dontShowAgain: Boolean,
-    onDontShowAgainChanged: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSkip: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_exact_alarm_title)) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                .padding(bottom = AppDimens.SpacingXxl),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-        ) {
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-
-            // Steps
-            StepRow(number = 1, text = stringResource(Res.string.reminder_exact_alarm_step1))
-            StepRow(number = 2, text = stringResource(Res.string.reminder_exact_alarm_step2))
-            StepRow(number = 3, text = stringResource(Res.string.reminder_exact_alarm_step3))
-
-            // Description
-            Text(
-                text = stringResource(Res.string.reminder_exact_alarm_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AppDimens.SpacingXs)
-            )
-
-            // Don't show again checkbox
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = dontShowAgain,
-                    onCheckedChange = onDontShowAgainChanged
-                )
-                Text(
-                    text = stringResource(Res.string.reminder_exact_alarm_dont_show),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // Buttons
-            AppButton(
-                text = stringResource(Res.string.reminder_exact_alarm_open_settings),
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButtonText(
-                text = stringResource(Res.string.reminder_exact_alarm_skip),
-                onClick = onSkip,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepRow(number: Int, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = number.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
     }
 }
 

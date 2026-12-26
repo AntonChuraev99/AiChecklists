@@ -41,6 +41,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.com
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.putSeriesBack
@@ -112,6 +113,8 @@ class ChecklistDetailViewModel(
     // through it; [reminderScheduler] keeps only the permission / settings queries. Defaulted from its
     // two collaborators so hand-built test VMs keep asserting on their fake scheduler.
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
+    // "Turn on precise reminders", one for the whole app. Null (tests) = never asked.
+    private val exactAlarmAsk: ExactAlarmAsk? = null,
 ) : AppViewModel<ChecklistDetailState, ChecklistDetailIntent, Nothing>() {
 
     /** First content emission evaluates the banner once; later emissions only re-check the nudge. */
@@ -161,9 +164,6 @@ class ChecklistDetailViewModel(
     private var isAddingItem = false
 
     private var loadDataJob: Job? = null
-
-    /** True when user navigated to exact alarm settings; used to detect return. */
-    private var wentToExactAlarmSettings = false
 
     /** True when user navigated to full-screen-intent settings; used to detect return. */
     private var wentToFsiSettings = false
@@ -724,14 +724,6 @@ class ChecklistDetailViewModel(
                 updateContentState { it.copy(showEndConditionPicker = false) }
             }
             ChecklistDetailIntent.OnDismissEndConditionPicker -> updateContentState { it.copy(showEndConditionPicker = false) }
-
-            // Exact alarm permission
-            ChecklistDetailIntent.OnExactAlarmOpenSettings -> handleExactAlarmOpenSettings()
-            ChecklistDetailIntent.OnExactAlarmSkip -> handleExactAlarmSkip()
-            is ChecklistDetailIntent.OnExactAlarmDontShowChanged -> {
-                updateContentState { it.copy(exactAlarmDontShowAgain = intent.checked) }
-            }
-            ChecklistDetailIntent.OnDismissExactAlarmSheet -> handleExactAlarmSkip()
 
             // Full-screen-intent (alarm-style) permission
             is ChecklistDetailIntent.OnItemReminderFullScreenToggled ->
@@ -2426,7 +2418,8 @@ class ChecklistDetailViewModel(
         val content = _screenState.value as? ChecklistDetailState.Content ?: return
         if (content.itemDetailsSheetFor == null) return
         if (granted) {
-            viewModelScope.launch { maybeShowExactAlarmInstruction() }
+            // From the reminder sheet nothing is saved yet: that save asks.
+            if (content.itemReminderSheetFor == null) reminderSaved()
         } else {
             logger.warning(TAG_REMINDER, "notification permission denied: the task's reminder will not be shown")
             updateContentState { it.copy(snackbarMessage = SNACKBAR_REMINDER_PERMISSION_DENIED) }
@@ -2476,7 +2469,7 @@ class ChecklistDetailViewModel(
                 AnalyticsParams.CHECKLIST_ID to state.checklist.id.toString()
             ))
 
-            maybeShowExactAlarmInstruction()
+            reminderSaved()
         }
     }
 
@@ -2538,7 +2531,7 @@ class ChecklistDetailViewModel(
                     put("week_days", days.sorted().joinToString(","))
                 }
             })
-            maybeShowExactAlarmInstruction()
+            reminderSaved()
         }
     }
 
@@ -2642,43 +2635,17 @@ class ChecklistDetailViewModel(
         }
     }
 
-    private suspend fun maybeShowExactAlarmInstruction() {
-        if (reminderScheduler.canScheduleExactAlarms()) return
-
-        val suppressed = datastore.observeBoolean(PREF_EXACT_ALARM_DONT_SHOW, false).first()
-        if (suppressed) return
-
-        updateContentState { it.copy(showExactAlarmSheet = true, exactAlarmDontShowAgain = false) }
+    /** Not awaited: the write that calls it must not wait for an answer. */
+    private fun reminderSaved() {
+        viewModelScope.launch { exactAlarmAsk?.afterReminderSaved() }
     }
 
-    private fun handleExactAlarmOpenSettings() {
-        viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            if (state.exactAlarmDontShowAgain) {
-                datastore.saveBoolean(PREF_EXACT_ALARM_DONT_SHOW, true)
-            }
-            wentToExactAlarmSettings = true
-            updateContentState { it.copy(showExactAlarmSheet = false) }
-            reminderScheduler.openExactAlarmSettings()
-        }
-    }
-
-    private fun handleExactAlarmSkip() {
-        viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            if (state.exactAlarmDontShowAgain) {
-                datastore.saveBoolean(PREF_EXACT_ALARM_DONT_SHOW, true)
-            }
-            updateContentState { it.copy(showExactAlarmSheet = false) }
-        }
-    }
-
-    // ─── Full-screen-intent (alarm-style) permission — clone of the exact-alarm flow ───
+    // ─── Full-screen-intent (alarm-style) permission ───
 
     /**
      * Called when the user toggles the per-item "full-screen reminder" switch. Records the choice on
      * the sheet state (applied to the item on save). When turning it ON without the OS FSI permission
-     * (API 34+), surfaces the instruction sheet — mirrors [maybeShowExactAlarmInstruction].
+     * (API 34+), surfaces the instruction sheet.
      */
     private fun handleItemReminderFullScreenToggled(enabled: Boolean) {
         viewModelScope.launch {
@@ -2738,18 +2705,6 @@ class ChecklistDetailViewModel(
         // alarm schedule) — just clear the navigation flag so it doesn't linger.
         if (wentToFsiSettings) {
             wentToFsiSettings = false
-        }
-
-        if (!wentToExactAlarmSettings) return
-        wentToExactAlarmSettings = false
-
-        viewModelScope.launch {
-            if (reminderScheduler.canScheduleExactAlarms()) {
-                reminderCoordinator.rearmAllActive()
-                updateContentState { it.copy(snackbarMessage = SNACKBAR_EXACT_GRANTED) }
-            } else {
-                updateContentState { it.copy(snackbarMessage = SNACKBAR_EXACT_DENIED) }
-            }
         }
     }
 
@@ -3176,7 +3131,7 @@ class ChecklistDetailViewModel(
 
     private suspend fun askToRing() {
         if (reminderScheduler.hasNotificationPermission()) {
-            maybeShowExactAlarmInstruction()
+            reminderSaved()
         } else {
             updateContentState { it.copy(showNotificationPermissionSheet = true) }
         }
@@ -3255,7 +3210,7 @@ class ChecklistDetailViewModel(
                     repeatRuleSummary = null
                 )
             }
-            maybeShowExactAlarmInstruction()
+            reminderSaved()
         }
     }
 
@@ -3669,12 +3624,9 @@ class ChecklistDetailViewModel(
         const val SNACKBAR_REMINDER_PERMISSION_DENIED = "reminder_permission_denied"
         const val SNACKBAR_REMINDER_IN_PAST = "reminder_in_past"
 
-        const val PREF_EXACT_ALARM_DONT_SHOW = "exact_alarm_dont_show"
-        const val SNACKBAR_EXACT_GRANTED = "exact_alarm_granted"
         /** The chosen colour or emoji was not written; the header is back to the previous one. */
         const val SNACKBAR_PROJECT_LOOK_FAILED = "project_look_failed"
         const val SNACKBAR_NOTIFICATIONS_ON = "notifications_on"
-        const val SNACKBAR_EXACT_DENIED = "exact_alarm_denied"
         /** Device-global suppress flag for the full-screen-intent instruction sheet ("don't show again"). */
         const val PREF_FSI_DONT_SHOW = "fsi_dont_show"
         /**

@@ -27,6 +27,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Not
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
@@ -172,6 +175,8 @@ fun CalendarRoute(
         onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
         snackbars = snackbarHostState,
     )
+    // Where nothing can be captured there is nothing to ask about.
+    val question = todayViewModel.captureQuestion?.takeIf { captureEnabled }
     CalendarScreen(
         todayState = todayState,
         calendarState = calendarState,
@@ -231,7 +236,11 @@ fun CalendarRoute(
         },
         evening = evening,
         captureVoice = voice,
+        question = question?.let { rememberQuestionSlot(it) },
     )
+    question?.let {
+        CaptureQuestionHost(it, if (captureDockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List, snackbarHostState)
+    }
 
     if (itemSheet != null) {
         ItemSheetHost(

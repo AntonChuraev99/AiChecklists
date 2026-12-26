@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -38,6 +39,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -413,7 +415,13 @@ private fun ChosenTick() = Icon(
 
 // ─── Rows of both tabs ────────────────────────────────────────────
 
-/** Full screen, Google Calendar, where it arrives. */
+/**
+ * Opens the system page of precise alarms. Null (nearly always) = reminders ring on time, or the person has not been
+ * asked yet: the sheet has no such row.
+ */
+val LocalLateReminderSettings = compositionLocalOf<(() -> Unit)?> { null }
+
+/** Full screen, Google Calendar, where it arrives, "may be late". */
 @Composable
 internal fun ExtraRows(extras: ReminderExtras, glyphs: Boolean) {
     if (extras.fullScreen != null) {
@@ -436,6 +444,15 @@ internal fun ExtraRows(extras: ReminderExtras, glyphs: Boolean) {
         )
     }
     extras.delivery(glyphs)
+    LocalLateReminderSettings.current?.let { openSettings ->
+        ReminderRow(
+            title = stringResource(Res.string.reminder_may_be_late),
+            titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            icon = Icons.Outlined.Schedule.takeIf { glyphs },
+            modifier = Modifier.testTag("reminder_sheet_may_be_late").clickable(role = Role.Button, onClick = openSettings),
+            trailing = { FirstLine { RowChevron() } },
+        )
+    }
 }
 
 /** The whole row is the switch: the control itself has no handler, or a tap on it would toggle twice. */

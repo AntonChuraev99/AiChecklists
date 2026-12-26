@@ -125,7 +125,7 @@ internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
         notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
         (notificationsBanner != null && hasTimedTask()) || telegramPromoVisible ||
-        capturePickerOpen || projectLook != null || carryOver != null || reminderAsk != null
+        capturePickerOpen || projectLook != null || carryOver != null
 
 /** An open task on any page has a time, so a silent reminder would be a loss: the one rule for the "off" banner. */
 internal fun List<InboxPage>.hasTimedTask(): Boolean = any { page -> page.tasks.any { !it.checked && !it.isUndated() } }
@@ -196,6 +196,8 @@ sealed interface InboxScreenState : State {
         val sheetForTaskId: String? = null,
         val movePickerOpen: Boolean = false,
         val moveTargets: List<InboxPage> = emptyList(),
+        /** The name of the project being created for the open task; null = not being created. */
+        val moveNewProjectName: String? = null,
 
         // ── Item sheet sub-surfaces ──────────────────────────────────────────────────────────
         /** Inline rename inside the item sheet (the sheet's headline turns into a text field). */
@@ -304,8 +306,6 @@ sealed interface InboxScreenState : State {
         val projectLook: ProjectLookUi? = null,
         /** The "stayed from yesterday" card of the Inbox page; null = not shown. */
         val carryOver: CarryOverUi? = null,
-        /** The task Gisti offers to remind about; null = no question. */
-        val reminderAsk: ReminderAsk? = null,
     ) : InboxScreenState {
 
         /** Where the capture dock puts the next task. */
@@ -376,15 +376,6 @@ sealed interface InboxIntent : Intent {
     data class OnCarryOverUndo(val moves: List<CarryOverMove>) : InboxIntent
 
     data class OnUndoDeleteCompleted(val removed: RemovedTasks) : InboxIntent
-
-    // ─── "Remind you at …?" ───────────────────────────────────────────────────
-    data class OnReminderAskYes(
-        val action: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction,
-    ) : InboxIntent
-    data class OnReminderAskResult(
-        val result: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionResult,
-    ) : InboxIntent
-    data object OnReminderAskNotNow : InboxIntent
 
     /**
      * One of the "Try one of these" rows of the empty Inbox. The host raises the capture dock, the
@@ -459,6 +450,12 @@ sealed interface InboxIntent : Intent {
     data object OnMovePickerOpen : InboxIntent
     data object OnMovePickerDismiss : InboxIntent
     data class OnMoveToProject(val targetChecklistId: Long) : InboxIntent
+
+    // There is no project to move the task to yet: name one, and the task goes into it.
+    data object OnMoveNewProjectOpen : InboxIntent
+    data class OnMoveNewProjectNameChanged(val name: String) : InboxIntent
+    data object OnMoveNewProjectConfirm : InboxIntent
+    data object OnMoveNewProjectDismiss : InboxIntent
 
     data object OnToggleImportant : InboxIntent
     data object OnDeleteTask : InboxIntent

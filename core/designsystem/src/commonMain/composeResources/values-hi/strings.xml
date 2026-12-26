@@ -711,12 +711,12 @@
     <string name="reminder_exact_alarm_step1">नीचे "सेटिंग्स खोलें" पर टैप करें</string>
     <string name="reminder_exact_alarm_step2">"अलार्म और रिमाइंडर" ढूंढें</string>
     <string name="reminder_exact_alarm_step3">Gisti के लिए इसे चालू करें</string>
-    <string name="reminder_exact_alarm_description">इसके बिना, रिमाइंडर कुछ मिनट देरी से आ सकते हैं।</string>
-    <string name="reminder_exact_alarm_dont_show">फिर न दिखाएं</string>
+    <string name="reminder_exact_alarm_description">इसके बिना, रिमाइंडर एक घंटे तक देरी से आ सकते हैं।</string>
     <string name="reminder_exact_alarm_open_settings">सेटिंग्स खोलें</string>
     <string name="reminder_exact_alarm_skip">छोड़ें</string>
     <string name="reminder_exact_alarm_granted">सटीक रिमाइंडर चालू हो गए</string>
-    <string name="reminder_exact_alarm_denied">रिमाइंडर कुछ मिनट देरी से आ सकते हैं</string>
+    <string name="reminder_exact_alarm_denied">रिमाइंडर एक घंटे तक देरी से आ सकते हैं</string>
+    <string name="reminder_may_be_late">थोड़ी देर से आ सकता है</string>
 
     <!-- Full-screen (alarm-style) reminder -->
     <string name="reminder_fullscreen_toggle">फ़ुल-स्क्रीन रिमाइंडर</string>
@@ -2676,12 +2676,6 @@
     <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
     <string name="question_answer_a11y">%1$s याद दिलाएँ, %2$s</string>
     <string name="question_other_time_a11y">दूसरा समय, %1$s</string>
-    <string name="remind_ask_today">%1$s बजे याद दिलाएँ?</string>
-    <string name="remind_ask_tomorrow">कल %1$s बजे याद दिलाएँ?</string>
-    <string name="remind_ask_date">%1$s को %2$s बजे याद दिलाएँ?</string>
-    <string name="remind_ask_body">सिर्फ़ एक सूचना, और कुछ नहीं।</string>
-    <string name="remind_ask_yes">हाँ, याद दिलाएँ</string>
-    <string name="remind_ask_not_now">अभी नहीं</string>
     <string name="remind_denied_body">मैं आपको टास्क याद नहीं दिला सकता। सेटिंग में अनुमति दें, या आज के टास्क वाला विजेट जोड़ें।</string>
     <string name="remind_denied_add_widget">विजेट जोड़ें</string>
 
@@ -2812,7 +2806,6 @@
         <item quantity="other">कल के %1$d टास्क</item>
     </plurals>
     <string name="carry_over_strip_action">आज करें</string>
-    <string name="remind_ask_strip_action">याद दिलाएँ</string>
     <string name="remind_strip_tomorrow">कल %1$s</string>
     <string name="remind_strip_date">%1$s, %2$s</string>
     <string name="notif_strip_cannot_remind">याद नहीं दिला सकता</string>

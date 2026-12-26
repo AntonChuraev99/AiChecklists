@@ -62,6 +62,7 @@ class DeskItemSheetDeps(
     val attachmentStorage: AttachmentStoragePort? = null,
     val calendarEventLauncher: CalendarEventLauncher? = null,
     val userLimits: Flow<UserLimits>? = null,
+    val exactAlarm: suspend () -> Unit = {},
 )
 
 /** No storage wired: every store "fails", which the sheet reports as `attachment_load_error`. */

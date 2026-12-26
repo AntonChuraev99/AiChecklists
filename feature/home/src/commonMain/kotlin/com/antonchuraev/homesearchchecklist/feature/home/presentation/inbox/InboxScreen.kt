@@ -5,6 +5,9 @@ import aichecklists.core.designsystem.generated.resources.cancel
 import aichecklists.core.designsystem.generated.resources.checklist_delete_message
 import aichecklists.core.designsystem.generated.resources.checklist_delete_title
 import aichecklists.core.designsystem.generated.resources.checklist_name_placeholder
+import aichecklists.core.designsystem.generated.resources.create_project_name_placeholder
+import aichecklists.core.designsystem.generated.resources.create_project_title
+import aichecklists.core.designsystem.generated.resources.create_submit
 import aichecklists.core.designsystem.generated.resources.delete
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_empty_description
@@ -670,7 +673,10 @@ fun InboxScreen(
         }
 
         content.renameDraft?.let { draft ->
-            RenameChecklistDialog(
+            ProjectNameDialog(
+                title = stringResource(Res.string.inbox_project_rename_title),
+                placeholder = stringResource(Res.string.checklist_name_placeholder),
+                confirm = stringResource(Res.string.save),
                 draft = draft,
                 onDraftChange = { onIntent(InboxIntent.OnRenameDraftChanged(it)) },
                 onConfirm = { onIntent(InboxIntent.OnConfirmRenameChecklist) },
@@ -755,14 +761,30 @@ private fun InboxItemSheetHost(
         onOpenProject = page?.takeUnless { it.isInbox }?.let { { onIntent(InboxIntent.OnOpenProject(it.checklistId)) } },
         hostSurface = { surface ->
             if (surface == InboxItemSheetSurface.MOVE_PICKER) {
-                InboxMoveProjectPicker(moveTargets = content.moveTargets, onIntent = onIntent)
+                val newProject = content.moveNewProjectName
+                if (newProject == null) {
+                    InboxMoveProjectPicker(moveTargets = content.moveTargets, onIntent = onIntent)
+                } else {
+                    ProjectNameDialog(
+                        title = stringResource(Res.string.create_project_title),
+                        placeholder = stringResource(Res.string.create_project_name_placeholder),
+                        confirm = stringResource(Res.string.create_submit),
+                        draft = newProject,
+                        onDraftChange = { onIntent(InboxIntent.OnMoveNewProjectNameChanged(it)) },
+                        onConfirm = { onIntent(InboxIntent.OnMoveNewProjectConfirm) },
+                        onDismiss = { onIntent(InboxIntent.OnMoveNewProjectDismiss) },
+                    )
+                }
             }
         },
     )
 }
 
 @Composable
-private fun RenameChecklistDialog(
+internal fun ProjectNameDialog(
+    title: String,
+    placeholder: String,
+    confirm: String,
     draft: String,
     onDraftChange: (String) -> Unit,
     onConfirm: () -> Unit,
@@ -774,12 +796,12 @@ private fun RenameChecklistDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.inbox_project_rename_title)) },
+        title = { Text(title) },
         text = {
             AppTextField(
                 value = draft,
                 onValueChange = onDraftChange,
-                placeholder = stringResource(Res.string.checklist_name_placeholder),
+                placeholder = placeholder,
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -792,7 +814,7 @@ private fun RenameChecklistDialog(
             // isBlank() catches and this button (isNotBlank) would too — they agree, so a rename can
             // never be silently dropped.
             TextButton(onClick = onConfirm, enabled = draft.isNotBlank()) {
-                Text(stringResource(Res.string.save))
+                Text(confirm)
             }
         },
         dismissButton = {
@@ -852,9 +874,6 @@ private fun InboxContent(
     // only (plus OnPageSelected); InboxRoute sends the lifecycle check straight to the ViewModel.
     val bannerPermission = rememberNotificationPermissionController { result ->
         onIntent(InboxIntent.OnNotificationsBannerPermissionResult(result))
-    }
-    val askPermission = rememberNotificationPermissionController { result ->
-        onIntent(InboxIntent.OnReminderAskResult(result))
     }
     // pageCount is a lambda, not a snapshot: rememberPagerState re-reads it every composition, so a
     // project created or deleted while the tab is open resizes the pager without a state reset.
@@ -995,17 +1014,14 @@ private fun InboxContent(
             // recompose with it. Captured fields keep the same identity across a page change.
             val banner = content.notificationsBanner
             val timedTask = remember(content.pages) { content.hasTimedTask() }
-            val reminderAsk = content.reminderAsk
             val carryOverCount = content.carryOver?.tasks?.size ?: 0
             val telegram = content.telegramPromoVisible
-            val inboxPageStrip = inboxStrip(questionOnScreen, true, banner, timedTask, reminderAsk, carryOverCount, telegram)
-            val projectPageStrip = inboxStrip(questionOnScreen, false, banner, timedTask, reminderAsk, carryOverCount, telegram)
+            val inboxPageStrip = inboxStrip(questionOnScreen, true, banner, timedTask, carryOverCount, telegram)
+            val projectPageStrip = inboxStrip(questionOnScreen, false, banner, timedTask, carryOverCount, telegram)
             var detailsOpen by rememberSaveable { mutableStateOf(false) }
             val stripActions = InboxStripActions(
                 onAllowNotifications = { onIntent(InboxIntent.OnNotificationsBannerCta(bannerPermission.request())) },
                 onHideNotifications = { onIntent(InboxIntent.OnNotificationsBannerDismiss) },
-                onRemind = { onIntent(InboxIntent.OnReminderAskYes(askPermission.request())) },
-                onDoNotRemind = { onIntent(InboxIntent.OnReminderAskNotNow) },
                 onMoveToToday = { onIntent(InboxIntent.OnCarryOverMoveAll) },
                 onChooseCarried = { onIntent(InboxIntent.OnCarryOverChoose) },
                 onHideCarried = { onIntent(InboxIntent.OnCarryOverHide) },
@@ -1018,7 +1034,6 @@ private fun InboxContent(
             // LazyColumn item, so it is composed only while (near) visible, and the effect reports pause and
             // disposal (scrolled away, page gone, app backgrounded) as off. Not while another strip has it.
             val promoTracksSlot = content.telegramPromoTracksSlot && (inboxPageStrip == null || inboxPageStrip == InboxStrip.Telegram)
-            val stripClock = content.nowMillis
             val strip: @Composable (InboxStrip?, Boolean) -> Unit = { shown, inboxPage ->
                 if (inboxPage && promoTracksSlot && !questionOnScreen) {
                     LifecycleResumeEffect(Unit) {
@@ -1028,7 +1043,6 @@ private fun InboxContent(
                 }
                 AnimatedInboxStrip(
                     strip = shown,
-                    nowMillis = stripClock,
                     actions = stripActions,
                     modifier = Modifier
                         .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
@@ -1041,7 +1055,7 @@ private fun InboxContent(
                     // Its reason went away while the sheet was up.
                     SideEffect { detailsOpen = false }
                 } else {
-                    WhilePageShown { InboxStripSheet(shown, stripClock, stripActions, onDismiss = { detailsOpen = false }) }
+                    WhilePageShown { InboxStripSheet(shown, stripActions, onDismiss = { detailsOpen = false }) }
                 }
             }
 
@@ -1202,9 +1216,10 @@ private fun InboxPageList(
 
     // The nearest task of today stays in its place in the list and is marked there, by the same settled clock.
     val nearestId = remember(page.tasks, settledNow) { splitNextTask(page.tasks, settledNow).next?.fillItemId }
-    // A project's done tasks fold under one line, so that the page shows what is left.
-    val (done, open) = remember(page.tasks, page.isInbox) {
-        if (page.isInbox) emptyList<InboxTask>() to page.tasks else page.tasks.partition { it.checked }
+    // Done tasks fold under one line, so that the page shows what is left: all of a project's, and the Inbox's
+    // done on a day that has passed.
+    val (done, open) = remember(page.tasks, page.isInbox, groupByDate, settledNow) {
+        if (page.isInbox) splitCompleted(page.tasks, groupByDate, settledNow) else page.tasks.partition { it.checked }
     }
     var doneShown by rememberSaveable { mutableStateOf(open.isEmpty()) }
     val sections = remember(open, groupByDate, settledNow) {

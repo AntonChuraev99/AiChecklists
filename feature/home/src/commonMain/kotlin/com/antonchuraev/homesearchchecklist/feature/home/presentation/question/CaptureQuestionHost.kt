@@ -27,8 +27,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.monthAbbrRes
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ReminderAskDay
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.reminderAskDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -127,9 +125,9 @@ private fun QuestionTimePicker(holder: CaptureQuestionHolder, surface: CaptureQu
 private suspend fun spokenWhen(at: Long): String {
     val time = TodayViewModel.formatTime(at)
     return when (val day = dayOf(at)) {
-        ReminderAskDay.Today -> getString(Res.string.reminder_when_today, time)
-        ReminderAskDay.Tomorrow -> getString(Res.string.reminder_when_tomorrow, time)
-        is ReminderAskDay.On -> getString(Res.string.reminder_when_date, day.text(), time)
+        ReminderDay.Today -> getString(Res.string.reminder_when_today, time)
+        ReminderDay.Tomorrow -> getString(Res.string.reminder_when_tomorrow, time)
+        is ReminderDay.On -> getString(Res.string.reminder_when_date, day.text(), time)
     }
 }
 
@@ -137,15 +135,15 @@ private suspend fun spokenWhen(at: Long): String {
 private suspend fun shortWhen(at: Long): String {
     val time = TodayViewModel.formatTime(at)
     return when (val day = dayOf(at)) {
-        ReminderAskDay.Today -> time
-        ReminderAskDay.Tomorrow -> getString(Res.string.remind_strip_tomorrow, time)
-        is ReminderAskDay.On -> getString(Res.string.remind_strip_date, day.text(), time)
+        ReminderDay.Today -> time
+        ReminderDay.Tomorrow -> getString(Res.string.remind_strip_tomorrow, time)
+        is ReminderDay.On -> getString(Res.string.remind_strip_date, day.text(), time)
     }
 }
 
-private fun dayOf(at: Long): ReminderAskDay = reminderAskDay(at, Clock.System.now().toEpochMilliseconds())
+private fun dayOf(at: Long): ReminderDay = reminderDay(at, Clock.System.now().toEpochMilliseconds())
 
-private suspend fun ReminderAskDay.On.text(): String =
+private suspend fun ReminderDay.On.text(): String =
     getString(Res.string.due_date, getString(monthAbbrRes(date.month.number)), date.day.toString())
 
 /** Between a task saved with its own time and the Android dialog. */

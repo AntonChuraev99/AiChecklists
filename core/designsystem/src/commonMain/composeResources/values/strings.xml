@@ -727,12 +727,12 @@
     <string name="reminder_exact_alarm_step1">Tap "Open settings" below</string>
     <string name="reminder_exact_alarm_step2">Find "Alarms &amp; reminders"</string>
     <string name="reminder_exact_alarm_step3">Turn it on for Gisti</string>
-    <string name="reminder_exact_alarm_description">Without this, reminders may be delayed by a few minutes.</string>
-    <string name="reminder_exact_alarm_dont_show">Don't show again</string>
+    <string name="reminder_exact_alarm_description">Without this, reminders may come up to an hour late.</string>
     <string name="reminder_exact_alarm_open_settings">Open settings</string>
     <string name="reminder_exact_alarm_skip">Skip</string>
     <string name="reminder_exact_alarm_granted">Precise reminders are on</string>
-    <string name="reminder_exact_alarm_denied">Reminders may be delayed by a few minutes</string>
+    <string name="reminder_exact_alarm_denied">Reminders may come up to an hour late</string>
+    <string name="reminder_may_be_late">May arrive later</string>
 
     <!-- Full-screen (alarm-style) reminder -->
     <string name="reminder_fullscreen_toggle">Full-screen reminder</string>
@@ -2839,12 +2839,6 @@
     <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
     <string name="question_answer_a11y">Remind %1$s, %2$s</string>
     <string name="question_other_time_a11y">Other time, %1$s</string>
-    <string name="remind_ask_today">Remind you at %1$s?</string>
-    <string name="remind_ask_tomorrow">Remind you tomorrow at %1$s?</string>
-    <string name="remind_ask_date">Remind you on %1$s at %2$s?</string>
-    <string name="remind_ask_body">One notification, nothing else.</string>
-    <string name="remind_ask_yes">Yes, remind me</string>
-    <string name="remind_ask_not_now">Not now</string>
     <string name="remind_denied_body">I can't remind you about tasks. Allow it in settings, or add a widget with today's tasks.</string>
     <string name="remind_denied_add_widget">Add widget</string>
 
@@ -2975,8 +2969,7 @@
         <item quantity="other">%1$d from yesterday</item>
     </plurals>
     <string name="carry_over_strip_action">Move to today</string>
-    <string name="remind_ask_strip_action">Remind me</string>
-    <!-- When, after the task's name in the strip: "Buy a gift, tomorrow 09:00" -->
+    <!-- When, inside question_saved_silent: "Saved for tomorrow 09:00" -->
     <string name="remind_strip_tomorrow">tomorrow %1$s</string>
     <string name="remind_strip_date">%1$s, %2$s</string>
     <string name="notif_strip_cannot_remind">I can't remind you</string>

@@ -31,6 +31,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueController
@@ -225,6 +228,9 @@ class TodayViewModel(
     // Shared write/arm sequence (feature:checklist:data). Defaulted from the two collaborators it is
     // built from so hand-built test VMs keep asserting on their fake scheduler.
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
+    private val exactAlarmAsk: ExactAlarmAsk? = null,
+    /** "When should I remind you?" about the task just captured: the question the Inbox and the desk show too. */
+    val captureQuestion: CaptureQuestionHolder? = null,
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
 
     /** Stable snapshot of "now" at VM creation (epoch millis). */
@@ -391,6 +397,7 @@ class TodayViewModel(
         onMessage = { text -> viewModelScope.launch { showMessage(text) } },
         onOpenAttachment = { path, mimeType -> emitSideEffect(TodaySideEffect.OpenAttachment(path, mimeType)) },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_SHEET) },
+        exactAlarm = { exactAlarmAsk?.afterReminderSaved() },
     )
 
     /** The task of the Calendar page the shared sheet is open over; null = shut, or the row is not read yet. */
@@ -454,8 +461,10 @@ class TodayViewModel(
                 focusItemId = intent.focusItemId,
             )
             TodayIntent.OnRefresh -> _retryTrigger.update { it + 1 }
-            is TodayIntent.OnQuickAddTextChanged ->
+            is TodayIntent.OnQuickAddTextChanged -> {
+                if (intent.text.isNotBlank()) captureQuestion?.onTyping()
                 _draft.value = _draft.value.copy(text = intent.text)
+            }
             TodayIntent.OnQuickAddSubmit -> captureTask()
 
             // Analytics ONLY — raising the dock is the host's job (see CalendarRoute). Same EVENT
@@ -592,6 +601,7 @@ class TodayViewModel(
             }
         }
 
+        val title = if (dueOutcome.dueAtMillis == null) text else draft.titleWithoutDate(smartDateParser, now, timeZone)
         val pickedTarget = _captureTargetId.value
         viewModelScope.launch {
             runCatching {
@@ -609,9 +619,9 @@ class TodayViewModel(
                 // Priority on BOTH halves of the pair — the template feeds the edit screen, the fill
                 // feeds every list (rule `checklist-domain`).
                 val weekday = checklist.weekdayForNewTask()
-                val templateItem = ChecklistItem(text = text, weekday = weekday, priority = priority)
+                val templateItem = ChecklistItem(text = title, weekday = weekday, priority = priority)
                 val fillItem = ChecklistFillItem(
-                    text = text,
+                    text = title,
                     checked = false,
                     note = null,
                     weekday = weekday,
@@ -638,12 +648,11 @@ class TodayViewModel(
                     reminderAt = dueOutcome.reminderAt,
                     repeatAt = dueOutcome.repeatFirstTriggerAt,
                 )
-                // Same rule as the Inbox quick-add: no time staged -> the task may open the sheet.
-                if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
-                    activationCoordinator.onUserTaskCreated(ReminderTarget.Item(inboxId, fill.id, fillItem.id, text))
-                }
-                checklist
-            }.onSuccess { checklist ->
+                // Same rule as the Inbox quick-add: without the question, a task with no time may open the sheet.
+                val task = ReminderTarget.Item(inboxId, fill.id, fillItem.id, title)
+                if (captureQuestion == null && dueOutcome.dueAtMillis == null) activationCoordinator.onUserTaskCreated(task)
+                checklist to task
+            }.onSuccess { (checklist, task) ->
                 // Reset to a FRESH day draft, not an empty one: the next capture on this screen wants
                 // the same default chip, recomputed against the clock as it stands now.
                 _draft.value = freshDraft()
@@ -651,6 +660,7 @@ class TodayViewModel(
                 // left expanded would sit over a fresh draft with the AI source row still hidden.
                 dueController.reset()
                 lastCapturedChecklistId = checklist.id
+                captureQuestion?.onTaskSaved(task, dueOutcome.dueAtMillis, repeats = dueOutcome.repeatFirstTriggerAt != null)
                 // Same event and param shape as `InboxViewModel.addTask`, with this tab's own SOURCE
                 // value: the create-FAB funnel counts `inbox_quick_added`, so a capture made here and
                 // not emitted is a capture the funnel never sees. A third wire value rather than
@@ -675,6 +685,8 @@ class TodayViewModel(
                         }
                     },
                 )
+                // Its confirmation names the time and offers "Change": one message about one task.
+                if (captureQuestion?.state?.value?.saved?.task == task) return@onSuccess
                 emitSideEffect(
                     TodaySideEffect.ShowCaptureMessage(
                         text = if (checklist.isInbox || pickedTarget == null) {
@@ -908,6 +920,7 @@ class TodayViewModel(
         }
         val movedTo = oneHourLater(task.dueAt, now)
         reminderWriter.write(task.checklistId, fill, item, movedTo, source = SOURCE_MY_DAY_LATER)
+        exactAlarmAsk?.afterReminderSaved()
         showMovedTo(movedTo)
     }
 
@@ -921,6 +934,7 @@ class TodayViewModel(
         // The button says "Today", so the time never slides into tomorrow.
         val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), currentTimeMillis())
         reminderWriter.write(task.checklistId, fill, item, at, source = SOURCE_MY_DAY_UNDATED)
+        exactAlarmAsk?.afterReminderSaved()
         showMovedTo(at)
     }
 

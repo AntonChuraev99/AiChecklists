@@ -16,6 +16,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionResult
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -73,6 +74,8 @@ class CaptureQuestionHolder(
     val firstDay: Flow<Boolean> = flowOf(false),
     private val now: () -> Instant = { Clock.System.now() },
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
+    /** After a time that will ring, before its confirmation: [ExactAlarmAsk.afterReminderSaved]. */
+    private val exactAlarm: suspend () -> Unit = {},
 ) : TaskReminderQuestion {
 
     private val writer = ItemReminderWriter(coordinator, analytics)
@@ -197,6 +200,11 @@ class CaptureQuestionHolder(
      */
     fun needsPermission(id: Long, action: NotificationPermissionAction, refusedBefore: Boolean): Boolean {
         val saved = _state.value.saved?.takeIf { it.id == id && !it.asking } ?: return false
+        // It waited for a page to come back to, and its time has passed: nothing is left to ask about or confirm.
+        if (!saved.repeats && saved.at <= now().toEpochMilliseconds()) {
+            _state.update { it.copy(saved = null) }
+            return false
+        }
         if (action == NotificationPermissionAction.SystemDialog && !refusedBefore) {
             _state.update { it.copy(saved = saved.copy(asking = true)) }
             announcesGrant = true
@@ -303,18 +311,19 @@ class CaptureQuestionHolder(
 
     private fun confirm(saved: SavedReminder, notified: Boolean) {
         _state.update { it.copy(saved = null) }
-        _messages.trySend(
-            if (notified) {
-                val action = when {
-                    saved.repeats -> null
-                    saved.ownTime -> CaptureQuestionMessage.Action.Change
-                    else -> CaptureQuestionMessage.Action.Undo
-                }
-                CaptureQuestionMessage.Reminding(saved.task, saved.at, action)
-            } else {
-                CaptureQuestionMessage.WithoutNotification(saved.at)
-            },
-        )
+        if (!notified) {
+            _messages.trySend(CaptureQuestionMessage.WithoutNotification(saved.at))
+            return
+        }
+        val action = when {
+            saved.repeats -> null
+            saved.ownTime -> CaptureQuestionMessage.Action.Change
+            else -> CaptureQuestionMessage.Action.Undo
+        }
+        scope.launch {
+            exactAlarm()
+            _messages.trySend(CaptureQuestionMessage.Reminding(saved.task, saved.at, action))
+        }
     }
 
     private suspend fun mayAsk(): Boolean = try {
@@ -348,9 +357,10 @@ class CaptureQuestionHolder(
         }
     }
 
+    /** A stored time stays: the next page to open asks for the permission and confirms it. */
     private fun leave() {
         dropUnanswered()
-        _state.update { it.copy(picker = null, saved = it.saved?.takeIf(SavedReminder::asking)) }
+        _state.update { it.copy(picker = null) }
     }
 
     private fun clearQuestion() {

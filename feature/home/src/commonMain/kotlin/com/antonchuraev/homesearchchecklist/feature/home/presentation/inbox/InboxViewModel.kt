@@ -30,6 +30,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
+import com.antonchuraev.homesearchchecklist.core.common.api.ChecklistSource
+import com.antonchuraev.homesearchchecklist.core.common.api.CreatedListKind
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
@@ -43,6 +45,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
@@ -65,10 +68,12 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.due
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.joinDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.observeDraftTextForSmartAdd
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.resolveDueOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withChipsFromWire
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withImportantToggled
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
@@ -204,6 +209,7 @@ class InboxViewModel(
     private val carryOver: CarryOverSource? = null,
     /** "When should I remind you?" about the last task. Null (tests) = the activation sheet and the strip ask, as before. */
     val captureQuestion: CaptureQuestionHolder? = null,
+    private val exactAlarmAsk: ExactAlarmAsk? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -255,6 +261,7 @@ class InboxViewModel(
         onOpenAttachment = { path, mimeType -> _sideEffect.emit(InboxSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_ITEM_REMINDER) },
         onPermissionGranted = { notificationsBanner?.onGrantedElsewhere() },
+        exactAlarm = { exactAlarmAsk?.afterReminderSaved() },
     )
 
     /**
@@ -394,17 +401,6 @@ class InboxViewModel(
             onReminderLimit = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_CARRY_OVER) },
             onMoved = ::emitMoved,
             onFailed = { emitMessage(Res.string.carry_over_failed) },
-        )
-    }
-
-    private val reminderAsk: ReminderAskController? = datastore?.let { store ->
-        ReminderAskController(
-            scope = viewModelScope,
-            datastore = store,
-            clock = _now,
-            supported = reminderScheduler.supportsSystemNotifications,
-            enabled = { reminderScheduler.areNotificationsEnabled() },
-            logger = logger,
         )
     }
 
@@ -623,7 +619,6 @@ class InboxViewModel(
         val banner: NotificationsBannerUi?,
         val promo: TelegramPromoDecision?,
         val carryOver: CarryOverUi?,
-        val reminderAsk: ReminderAsk?,
     )
 
     override val screenState: StateFlow<InboxScreenState> = combine(
@@ -653,10 +648,9 @@ class InboxViewModel(
             notificationsBannerFlow,
             telegramPromoEval,
             carryOverCard?.ui ?: CarryOverController.None,
-            reminderAsk?.ask ?: flowOf(null),
-        ) { (menu, step), banner, promo, carried, ask -> Notices(menu, step, banner, promo?.decision, carried, ask) },
+        ) { (menu, step), banner, promo, carried -> Notices(menu, step, banner, promo?.decision, carried) },
     ) { list, selected, (draft, due, capture), (itemSheet, userLimits), notices ->
-        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried, ask) = notices
+        val (listMenu, projectMenuStep, notificationsBanner, telegramPromoDecision, carried) = notices
         val (pages, display, loadError, nowMillis) = list
         val displayOptions = display.options
         val displayOptionsOpen = display.sheetOpen
@@ -680,6 +674,7 @@ class InboxViewModel(
                 due = due,
                 sheetForTaskId = itemSheet.taskId,
                 movePickerOpen = itemSheet.movePickerOpen,
+                moveNewProjectName = itemSheet.newProjectName,
                 moveTargets = pages.filter { !it.isInbox && it.checklistId != current?.checklistId },
                 sheetTextEditing = itemSheet.textEditing,
                 sheetTextDraft = itemSheet.textDraft,
@@ -715,7 +710,6 @@ class InboxViewModel(
                 capturePickerOpen = capture.pickerOpen,
                 projectLook = listMenu.look,
                 carryOver = carried,
-                reminderAsk = ask,
                 planNudgeDismissed = display.planNudgeDismissedAt > 0L &&
                     nowMillis - display.planNudgeDismissedAt < PLAN_NUDGE_SNOOZE_MILLIS,
             )
@@ -925,11 +919,6 @@ class InboxViewModel(
             is InboxIntent.OnCarryOverUndo -> carryOverCard?.undo(intent.moves)
             is InboxIntent.OnUndoDeleteCompleted -> projectMenu.undoDeleteCompleted(intent.removed)
 
-            is InboxIntent.OnReminderAskYes -> if (intent.action == NotificationPermissionAction.SystemDialog) {
-                analytics.notificationPermissionRequested(NotificationPermissionSource.INBOX)
-            }
-            is InboxIntent.OnReminderAskResult -> onReminderAskResult(intent.result)
-            InboxIntent.OnReminderAskNotNow -> declineReminderAsk()
             is InboxIntent.OnExampleClick -> onExampleClick(intent.text)
             is InboxIntent.OnProjectStartTapped -> analytics.projectStartTapped(intent.kind, SOURCE_PROJECT_EMPTY)
             // Report BEFORE navigating, and unconditionally. The tap is the fact being measured:
@@ -958,7 +947,11 @@ class InboxViewModel(
             InboxIntent.OnTaskSheetDismiss -> sheet.onAction(ItemSheetAction.Dismiss)
             InboxIntent.OnMovePickerOpen -> sheet.setMovePickerOpen(true)
             InboxIntent.OnMovePickerDismiss -> sheet.setMovePickerOpen(false)
-            is InboxIntent.OnMoveToProject -> moveTask(intent.targetChecklistId)
+            is InboxIntent.OnMoveToProject -> moveOpenTask(intent.targetChecklistId)
+            InboxIntent.OnMoveNewProjectOpen -> sheet.setNewProjectName("")
+            is InboxIntent.OnMoveNewProjectNameChanged -> sheet.setNewProjectName(intent.name)
+            InboxIntent.OnMoveNewProjectConfirm -> createProjectAndMove()
+            InboxIntent.OnMoveNewProjectDismiss -> sheet.setNewProjectName(null)
             InboxIntent.OnToggleImportant -> sheet.onAction(ItemSheetAction.TogglePriority)
             InboxIntent.OnDeleteTask -> sheet.onAction(ItemSheetAction.Delete)
 
@@ -1002,10 +995,7 @@ class InboxViewModel(
             InboxIntent.OnCustomPickerDismiss -> sheet.onAction(ItemSheetAction.CustomPickerDismiss)
 
             // ── Notifications-off banner ─────────────────────────────────────────────────
-            is InboxIntent.OnNotificationsStatusCheck -> {
-                reminderAsk?.onStatusCheck(intent.settingsRequired)
-                notificationsBanner?.onStatusCheck(intent.settingsRequired)
-            }
+            is InboxIntent.OnNotificationsStatusCheck -> notificationsBanner?.onStatusCheck(intent.settingsRequired)
             is InboxIntent.OnNotificationsBannerCta -> notificationsBanner?.onCta(intent.action)
             is InboxIntent.OnNotificationsBannerPermissionResult -> notificationsBanner?.onPermissionResult(intent.result)
             InboxIntent.OnNotificationsBannerDismiss -> notificationsBanner?.onDismiss()
@@ -1265,6 +1255,7 @@ class InboxViewModel(
             logger.warning(TAG, "picked due time expired before send — task created without a date")
             emitMessage(Res.string.inbox_reminder_time_in_past)
         }
+        val title = if (dueOutcome.dueAtMillis == null) text else draft.titleWithoutDate(smartDateParser, now, timeZone)
 
         viewModelScope.launch {
             runCatching {
@@ -1280,13 +1271,13 @@ class InboxViewModel(
                 // Priority rides BOTH halves of the pair: the template feeds the edit screen and the
                 // fill feeds every list, and a star on only one of them is the template↔fill desync
                 // this domain keeps re-learning (rule `checklist-domain`).
-                val templateItem = ChecklistItem(text = text, weekday = weekday, priority = priority)
+                val templateItem = ChecklistItem(text = title, weekday = weekday, priority = priority)
                 // The due fields go through withRepeatRule / withReminderAt, not the constructor:
                 // ChecklistFillItem's full parameter list is a PRIVATE constructor (the public one
                 // deliberately exposes only the birth fields), so they are applied as explicit
                 // transitions — the same two the detail screen's create path applies.
                 val fillItem = ChecklistFillItem(
-                    text = text,
+                    text = title,
                     checked = false,
                     note = null,
                     weekday = weekday,
@@ -1316,7 +1307,7 @@ class InboxViewModel(
                 )
                 // Without the question card, a new user's first capture opens the once-per-install "remind me"
                 // sheet for THIS task, unless the dock already gave it a time (the user answered that question).
-                val task = ReminderTarget.Item(page.checklistId, fill.id, fillItem.id, text)
+                val task = ReminderTarget.Item(page.checklistId, fill.id, fillItem.id, title)
                 if (captureQuestion == null && dueOutcome.dueAtMillis == null) activationCoordinator.onUserTaskCreated(task)
                 task
             }.onSuccess { task ->
@@ -1328,11 +1319,7 @@ class InboxViewModel(
                 // with it — a planner left expanded would sit over a fresh draft claiming a date it
                 // does not have, and would keep the AI source row hidden while it did.
                 dueController.reset()
-                if (captureQuestion != null) {
-                    captureQuestion.onTaskSaved(task, dueOutcome.dueAtMillis, repeats = dueOutcome.repeatFirstTriggerAt != null)
-                } else {
-                    dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(text, it, currentTimeMillis()) }
-                }
+                captureQuestion?.onTaskSaved(task, dueOutcome.dueAtMillis, repeats = dueOutcome.repeatFirstTriggerAt != null)
                 analytics.event(
                     AnalyticsEvents.Inbox.QUICK_ADDED,
                     buildMap {
@@ -1413,6 +1400,65 @@ class InboxViewModel(
         }
     }
 
+    /** The task of the open sheet with its own page: the page on screen may be another one after a sync. */
+    private fun openTaskToMove(): Pair<String, InboxPage>? {
+        val taskId = sheet.state.value.taskId
+        val page = taskId?.let { _pages.value?.pageOf(it) }
+        if (taskId != null && page != null) return taskId to page
+        logger.warning(TAG, "move skipped: taskId=$taskId page=${page?.checklistId}")
+        emitMessage(Res.string.inbox_task_move_failed)
+        return null
+    }
+
+    private fun moveOpenTask(targetChecklistId: Long) {
+        val (taskId, page) = openTaskToMove() ?: return
+        moveTask(taskId, page, targetChecklistId)
+    }
+
+    /** "Move to" with no project to move to: the named one is created and takes the task. */
+    private fun createProjectAndMove() {
+        val name = sheet.state.value.newProjectName?.trim() ?: return
+        if (name.isEmpty()) {
+            emitMessage(Res.string.inbox_project_name_required)
+            return
+        }
+        if (creatingProject?.isActive == true) {
+            logger.info(TAG, "project for a move is already being created")
+            return
+        }
+        val (taskId, page) = openTaskToMove() ?: return
+        creatingProject = viewModelScope.launch {
+            try {
+                if (!getUserLimitsUseCase().first().canCreateChecklist) {
+                    sheet.setNewProjectName(null)
+                    navigator.navigateToPaywall(source = PAYWALL_SOURCE_MOVE_NEW_PROJECT)
+                    return@launch
+                }
+                val id = repository.addChecklist(
+                    Checklist(name = name, items = emptyList(), separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED),
+                )
+                analytics.event(
+                    AnalyticsEvents.Checklist.CREATED,
+                    mapOf(
+                        AnalyticsParams.SOURCE to ChecklistSource.MANUAL.wire,
+                        AnalyticsParams.ITEM_COUNT to 0,
+                        AnalyticsParams.LIST_KIND to CreatedListKind.STANDARD.wire,
+                    ),
+                )
+                // Should the move fail, the picker is back and has the new project in it.
+                sheet.setNewProjectName(null)
+                moveTask(taskId, page, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "project for a move was not created: ${e.message}", e)
+                emitMessage(Res.string.inbox_task_move_failed)
+            }
+        }
+    }
+
+    private var creatingProject: Job? = null
+
     /**
      * Triage: pull the task out of the source checklist and append it to [targetChecklistId].
      *
@@ -1427,15 +1473,7 @@ class InboxViewModel(
      * Unlike [deleteTask], which tolerates the same case: there the user has no other way to get rid
      * of the row, whereas a half-moved task silently ends up in two projects.
      */
-    private fun moveTask(targetChecklistId: Long) {
-        val content = screenState.value as? InboxScreenState.Content ?: return
-        val taskId = content.sheetForTaskId
-        val sourcePage = content.pages.getOrNull(content.selectedPage)
-        if (taskId == null || sourcePage == null) {
-            logger.warning(TAG, "move skipped: taskId=$taskId page=${sourcePage?.checklistId}")
-            return
-        }
-
+    private fun moveTask(taskId: String, sourcePage: InboxPage, targetChecklistId: Long) {
         viewModelScope.launch {
             runCatching {
                 val source = repository.getChecklistById(sourcePage.checklistId)
@@ -1662,39 +1700,6 @@ class InboxViewModel(
         }
     }
 
-    private fun onReminderAskResult(result: NotificationPermissionResult) {
-        // Settings were opened instead of a dialog: nothing was asked, ON_RESUME reads the answer.
-        if (result.openedSettings) return
-        analytics.notificationPermissionResult(
-            source = NotificationPermissionSource.INBOX,
-            granted = result.granted,
-            permanentlyDenied = result.permanentlyDenied,
-        )
-        if (!result.granted) {
-            // The banner follows with "Open settings" once the dialog cannot come up again.
-            if (result.permanentlyDenied) {
-                reminderAsk?.onDeclined(currentTimeMillis())
-                notificationsBanner?.onStatusCheck(settingsRequired = true)
-            } else {
-                declineReminderAsk()
-            }
-            return
-        }
-        reminderAsk?.onGranted()
-        if (notificationsBannerFlow.value != null) {
-            notificationsBanner?.onGrantedElsewhere() // says it itself
-        } else {
-            emitMessage(Res.string.notif_granted_snackbar)
-        }
-    }
-
-    /** The general banner would ask the same thing again right away, so it rests for this session too. */
-    private fun declineReminderAsk() {
-        reminderAsk?.onDeclined(currentTimeMillis())
-        notificationsBannerSession.suppressForSession()
-        viewModelScope.launch { notificationsBanner?.refresh() }
-    }
-
     private fun emitMoved(target: CarryOverTarget, moves: List<CarryOverMove>) {
         viewModelScope.launch {
             val text = getString(
@@ -1783,6 +1788,7 @@ class InboxViewModel(
         const val TELEGRAM_PROMO_SESSION_KEY = "telegram_promo_inbox"
 
         /** Paywall attribution for the locked banner inside the item reminder sheet. */
+        const val PAYWALL_SOURCE_MOVE_NEW_PROJECT = "inbox_move_checklist_limit"
         const val PAYWALL_SOURCE_ITEM_REMINDER = "inbox_item_reminder_limit"
 
         /**

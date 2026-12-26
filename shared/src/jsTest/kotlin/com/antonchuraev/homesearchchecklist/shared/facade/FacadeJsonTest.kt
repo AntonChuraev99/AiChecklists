@@ -17,7 +17,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -95,6 +97,28 @@ class FacadeJsonTest {
         assertEquals(ReminderPatch.Set(weekly, 9_000L), reminderPatchOf(patchOf("""{"reminderAt":9000}"""), weekly, 5_000L))
         assertEquals(ReminderPatch.Set(null, 9_000L), reminderPatchOf(patchOf("""{"reminderAt":9000,"repeatRule":null}"""), weekly, 5_000L))
         assertNull(reminderPatchOf(patchOf("""{"text":"x"}"""), weekly, 5_000L))
+    }
+
+    /** The date becomes the first occurrence of the repeat: left beside it, the task would remind twice. */
+    @Test
+    fun aRepeatPutOnADatedTaskReplacesItsDate() {
+        val patch = reminderPatchOf(patchOf("""{"repeatRule":{"type":"WEEKLY","interval":1}}"""), null, 5_000L)
+
+        val set = assertIs<ReminderPatch.Set>(patch)
+        assertEquals(RepeatType.WEEKLY, set.rule?.type)
+        assertNull(set.reminderAt)
+    }
+
+    @Test
+    fun aRepeatBeginsOnTheDateItReplaces() {
+        val friday = 1_767_348_000_000L // 2026-01-02T10:00Z
+        val tomorrow = friday - 3 * 86_400_000L
+        val dated = ChecklistFillItem(text = "x", checked = false).withReminderAt(friday)
+        fun written(rule: ReminderRepeatRule) = dated.withReminderAt(null).withRepeatRule(rule, 600, tomorrow)
+        assertEquals(friday, repeatStartOf(dated, written(weekly), TimeZone.UTC))
+        assertEquals(friday, repeatStartOf(dated, written(weekly.copy(weekDays = setOf(5))), TimeZone.UTC))
+        assertNull(repeatStartOf(dated, written(weekly.copy(weekDays = setOf(1))), TimeZone.UTC), "a Friday is no Monday")
+        assertNull(repeatStartOf(dated.withReminderAt(tomorrow - 1), written(weekly), TimeZone.UTC), "the date has passed")
     }
 
     @Test

@@ -18,8 +18,12 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiWidgetApiImpl
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.deskAiLanguage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,10 +55,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epoc
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetDeps
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 
-/** A tab beside Home. A list opened over Home is not one: the person is on the way back. */
-private fun AppNavRoute?.isOtherTab(): Boolean =
-    this is AppNavRoute.Projects || this is AppNavRoute.Calendar || this is AppNavRoute.Today || this is AppNavRoute.Overview
+/** Which tab this is; null = no tab. A list opened over Home is not one: the person is on the way back. */
+private fun AppNavRoute?.tab(): AppNavRoute? = when (this) {
+    AppNavRoute.Inbox, AppNavRoute.Projects, AppNavRoute.Calendar, AppNavRoute.Today, AppNavRoute.Overview -> this
+    else -> null
+}
 
 /** Not known yet counts too: the group is written on the first visit to Home. */
 private fun HomeHintRecord.isFirstDay(): Boolean = group == null ||
@@ -85,6 +92,7 @@ val homeFeatureModule = module {
             homeHints = get(),
             carryOver = get<CarryOverUseCase>().asSource(),
             captureQuestion = get(),
+            exactAlarmAsk = get(),
         )
     }
     // One per process: onboarding raises the question before Home exists, and the list, the desk and the capture dock
@@ -102,10 +110,27 @@ val homeFeatureModule = module {
             analytics = get(),
             logger = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            otherTab = snapshotFlow { (navigator.backStack.lastOrNull() as? AppNavRoute).isOtherTab() },
+            // Home and My day both ask, each about its own capture: any change of tab ends the question. The first tab is
+            // no change, the question of the onboarding is waiting for it.
+            otherTab = snapshotFlow { (navigator.backStack.lastOrNull() as? AppNavRoute).tab() }
+                .filterNotNull().distinctUntilChanged().drop(1).map { true },
             firstDay = get<HintsRepository>().homeHints.map { it.isFirstDay() },
+            exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
         )
     } bind TaskReminderQuestion::class
+    // One per process: a time is set on many screens, the person is asked once. App.kt creates it at start, while
+    // "onboarding is not passed" still tells the first launch.
+    single {
+        val users = get<UserDataRepository>()
+        ExactAlarmAsk(
+            scheduler = get(),
+            coordinator = get(),
+            datastore = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            firstLaunch = { !users.getUserData().isOnboardingPassed },
+        )
+    }
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
     // is always present in App.kt's entryProvider, and it simply never resolves on the classic layout.
     viewModelOf(::ProjectsViewModel)
@@ -149,6 +174,7 @@ val homeFeatureModule = module {
                     attachmentStorage = get(),
                     calendarEventLauncher = get(),
                     userLimits = get<GetUserLimitsUseCase>().invoke(),
+                    exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
                 ),
                 waitsForVisit = true,
                 ai = get<LanguageRepository>().let { languages ->
@@ -188,6 +214,7 @@ val homeFeatureModule = module {
             notificationsBannerSession = get(),
             activationCoordinator = get(),
             reminderCoordinator = get(),
+            exactAlarmAsk = get(),
         )
     }
     // One per process: session flags of the notifications-off banner. App.kt drives its

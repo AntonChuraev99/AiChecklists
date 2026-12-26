@@ -218,6 +218,7 @@ class DeskViewModel(
         reminderCoordinator = reminderCoordinator,
         onOpenAttachment = { path, mimeType -> emit(DeskSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_ITEM_REMINDER)) },
+        exactAlarm = deps.itemSheet.exactAlarm,
     )
 
     private val itemSheetUiFlow: Flow<Pair<DeskItemSheetTarget?, ItemSheetUi?>> =

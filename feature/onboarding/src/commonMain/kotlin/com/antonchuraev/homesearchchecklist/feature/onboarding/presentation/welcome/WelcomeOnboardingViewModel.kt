@@ -663,7 +663,10 @@ class WelcomeOnboardingViewModel(
         if (phase != OnboardingPhase.SampleRunning(SampleStage.Ready) || !sampleAnimationFinished || id == null) return
         _screenState.update { it.copy(phase = OnboardingPhase.Leaving(OnboardingSeed.Sample)) }
         viewModelScope.launch {
-            finish(OnboardingSeed.Sample, checklistCreated = true) {
+            // What was typed is not part of the example: it waits for the task field of the Inbox.
+            val kept = keepText()
+            finish(OnboardingSeed.Sample, checklistCreated = true, inputSettled = kept != null) {
+                kept?.let { shellLaunchRequests.request(ShellLaunch.OpenCapture(it.text, it.due)) }
                 navigator.navigateToChecklistDetail(id, clearBackStack = true)
             }
         }
@@ -996,13 +999,14 @@ class WelcomeOnboardingViewModel(
         seed: OnboardingSeed,
         checklistCreated: Boolean,
         hasTime: Boolean? = null,
+        inputSettled: Boolean = seed in SEEDS_THAT_SETTLE_THE_INPUT,
         navigate: () -> Unit,
     ) {
         slowGenerationJob?.cancel()
         _screenState.update { it.copy(phase = OnboardingPhase.Leaving(seed)) }
-        // These three have settled it themselves. After the rest the Inbox may well be empty: the splash
+        // Some have settled it themselves. After the rest the Inbox may well be empty: the splash
         // of the next launch looks, and opens the task field over it once.
-        if (seed !in SEEDS_THAT_SETTLE_THE_INPUT) setInputPrompt(FirstInputPrompt.Armed)
+        if (!inputSettled) setInputPrompt(FirstInputPrompt.Armed)
         if (isEndedElsewhere) {
             logger.info(TAG, "${seed.wire} is ready, but the app was opened by a link: staying there")
             return

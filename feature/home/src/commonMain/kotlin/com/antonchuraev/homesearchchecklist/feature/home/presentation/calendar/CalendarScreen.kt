@@ -14,6 +14,7 @@ import aichecklists.core.designsystem.generated.resources.my_day_tab
 import aichecklists.core.designsystem.generated.resources.today_open_menu
 import aichecklists.core.designsystem.generated.resources.today_quick_add_placeholder
 import aichecklists.core.designsystem.generated.resources.today_title
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -82,6 +83,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -119,6 +121,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Today
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AddTaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.STACK_FONT_SCALE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
@@ -127,6 +130,12 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Dra
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.questionMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberSettledQuestion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayBody
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
@@ -288,6 +297,8 @@ fun CalendarScreen(
     evening: EveningState = EveningState(),
     /** Dictation into the dock's empty field; null = no microphone. */
     captureVoice: CaptureVoice? = null,
+    /** "When should I remind you?" about the last task; null = nothing to ask with (classic layout, previews). */
+    question: CaptureQuestionSlot? = null,
 ) {
     val v2 = myDay != null
     // The chosen day of the week view; null follows today, so midnight moves it by itself.
@@ -312,6 +323,11 @@ fun CalendarScreen(
     // TodayViewModel.captureTask) — never on the page under it, not even on Today — so the visible
     // page carries no ambiguity to resolve, and the snackbar names where the task went either way.
     val captureVisible = captureDockOpen
+    // As on the Inbox: above the dock's field, or above the plate when the dock is closed or the text is large.
+    val settledQuestion = rememberSettledQuestion(question?.question)
+    val dockQuestion = settledQuestion?.takeIf { captureVisible && LocalDensity.current.fontScale < STACK_FONT_SCALE }
+    val questionReservePx = remember { mutableIntStateOf(0) }
+    val readQuestionReserve: () -> Int = { questionReservePx.intValue }
 
     // Whether the pinned add-task ROW is drawn this frame. Three gates, in this order and
     // deliberately:
@@ -366,7 +382,11 @@ fun CalendarScreen(
     // the nav bar (AppScaffold), so [dockReservePx] — which includes that band — would count it twice.
     val dockPageReservePx = remember { mutableIntStateOf(0) }
     val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
-    val bodyDockReserve: () -> Int = if (captureVisible) readDockPageReserve else NoDockReserve
+    val bodyDockReserve: () -> Int = when {
+        captureVisible -> readDockPageReserve
+        question != null -> readQuestionReserve
+        else -> NoDockReserve
+    }
 
     // BACK closes the innermost thing first: the planner, then the dock.
     PlatformBackHandler(enabled = captureVisible) {
@@ -429,20 +449,36 @@ fun CalendarScreen(
                     highlightRange = draft.smartAddHighlightRange(),
                     // Same as the Inbox tab (owner decision O3): keyboard down while the planner
                     // is open, back on Done.
-                    inputSuspended = due.plannerExpanded || projectPickerOpen,
+                    inputSuspended = due.plannerExpanded || projectPickerOpen || question?.pickerOpen == true,
                     voice = captureVoice,
+                    aboveInput = question?.let { slot ->
+                        {
+                            CaptureQuestionPlace(
+                                question = dockQuestion,
+                                slot = slot,
+                                surface = CaptureQuestionSurface.Dock,
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = AppDimens.SpacingMd),
+                            )
+                        }
+                    },
                     chips = {
-                        CaptureChips(
-                            draft = draft,
-                            due = due,
-                            onDue = onDueIntent,
-                            onImportant = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
-                            target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
-                                ?: captureTargets.firstOrNull { it.isInbox },
-                            onTarget = { projectPickerOpen = true },
-                            onAskGisti = onAskGisti,
-                            onSource = onAiSourceTapped,
-                        )
+                        // The question is about the last task, the chips about the next one: one at a time.
+                        val (enter, exit) = questionMotion()
+                        AnimatedVisibility(visible = dockQuestion == null, enter = enter, exit = exit) {
+                            Column {
+                                CaptureChips(
+                                    draft = draft,
+                                    due = due,
+                                    onDue = onDueIntent,
+                                    onImportant = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
+                                    target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
+                                        ?: captureTargets.firstOrNull { it.isInbox },
+                                    onTarget = { projectPickerOpen = true },
+                                    onAskGisti = onAskGisti,
+                                    onSource = onAiSourceTapped,
+                                )
+                            }
+                        }
                     },
                 )
             }
@@ -669,6 +705,22 @@ fun CalendarScreen(
                     )
                 }
             }
+        }
+
+        // A message takes this place for as long as it stays, the question comes back after it.
+        if (question != null && !captureVisible) {
+            val message by remember(snackbarHostState) { derivedStateOf { snackbarHostState?.currentSnackbarData != null } }
+            CaptureQuestionPlace(
+                question = settledQuestion?.takeUnless { message },
+                slot = question,
+                surface = CaptureQuestionSurface.List,
+                reservePx = questionReservePx,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .aboveCaptureDock(NoDockReserve)
+                    .padding(horizontal = AppDimens.SpacingMd)
+                    .padding(bottom = CaptureQuestionGap),
+            )
         }
 
         // The dim: ONE full-window tile (status bar, app bar, tab row, pager) under the snackbar and

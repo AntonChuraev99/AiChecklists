@@ -10,6 +10,7 @@ import aichecklists.core.designsystem.generated.resources.capture_ask_gisti_a11y
 import aichecklists.core.designsystem.generated.resources.capture_picker_title
 import aichecklists.core.designsystem.generated.resources.capture_project_a11y
 import aichecklists.core.designsystem.generated.resources.capture_sources_inline
+import aichecklists.core.designsystem.generated.resources.create_project_title
 import aichecklists.core.designsystem.generated.resources.due_planner_pick_date
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.due_preset_tonight
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Inbox
@@ -40,6 +42,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -282,6 +286,7 @@ private fun CaptureTargetMark(target: CaptureTarget, size: Dp = 24.dp) {
  *
  * @param selectedId the current target, ticked; null for a move, where nothing is chosen yet.
  * @param empty what to say when there is nothing to choose from.
+ * @param onCreate the "New project" row at the end; null = no such row.
  */
 @Composable
 fun CaptureProjectPicker(
@@ -291,6 +296,7 @@ fun CaptureProjectPicker(
     title: String = stringResource(Res.string.capture_picker_title),
     selectedId: Long? = null,
     empty: String? = null,
+    onCreate: (() -> Unit)? = null,
 ) {
     AdaptiveSheetOrDialog(onDismiss = onDismiss) {
         Column(
@@ -350,6 +356,30 @@ fun CaptureProjectPicker(
                     }
                 }
             }
+            if (onCreate != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(PickerCreateProjectTag)
+                        .heightIn(min = AppDimens.MinTouchTarget)
+                        .clickable(role = Role.Button, onClick = onCreate)
+                        .padding(vertical = AppDimens.SpacingMd),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.create_project_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }
@@ -374,5 +404,6 @@ private fun CaptureSources(onSelect: (AnalyzeInputKind) -> Unit) {
 private fun SourceChip(icon: ImageVector, label: String, kind: AnalyzeInputKind, onSelect: (AnalyzeInputKind) -> Unit) =
     CaptureChip(label = label, icon = icon, onClick = { onSelect(kind) }, tag = "capture_source_${kind.name.lowercase()}")
 
+const val PickerCreateProjectTag = "picker_create_project"
 const val CaptureProjectChipTag = "capture_project_chip"
 const val CaptureAskGistiTag = "capture_ask_gisti"

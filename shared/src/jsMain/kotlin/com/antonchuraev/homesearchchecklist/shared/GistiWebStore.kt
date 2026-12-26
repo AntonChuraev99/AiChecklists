@@ -88,6 +88,7 @@ import com.antonchuraev.homesearchchecklist.shared.facade.limitJson
 import com.antonchuraev.homesearchchecklist.shared.facade.okJson
 import com.antonchuraev.homesearchchecklist.shared.facade.openGalleryArrival
 import com.antonchuraev.homesearchchecklist.shared.facade.AnalysisStep
+import com.antonchuraev.homesearchchecklist.shared.facade.repeatStartOf
 import com.antonchuraev.homesearchchecklist.shared.facade.runTrackedAnalysis
 import com.antonchuraev.homesearchchecklist.shared.facade.parseRepeatRule
 import com.antonchuraev.homesearchchecklist.shared.facade.storeErrorJson
@@ -559,8 +560,16 @@ class GistiWebStore(
                 if (reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = item.isReminderActive(currentTimeMillis()))) {
                     return@mutation limitJson("free_reminder_limit", reminderGate.freeLimit())
                 }
-                val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
-                reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
+                val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: item.reminderAt ?: currentTimeMillis()) }
+                val written = reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
+                val startAt = repeatStartOf(item, written)
+                if (rule != null && timeOfDay != null && startAt != null) {
+                    val stored = fillOf(ref.checklistId, ref.fillId)
+                    repository.updateFill(
+                        stored.copy(items = stored.items.map { if (it.id == item.id) it.withRepeatRule(rule, timeOfDay, startAt) else it }),
+                    )
+                    reminders.armItem(checklist.id, fill.id, item.id, reminderAt = null, repeatAt = startAt)
+                }
             }
             fill = fillOf(ref.checklistId, ref.fillId)
             item = itemOf(fill, ref.itemId)

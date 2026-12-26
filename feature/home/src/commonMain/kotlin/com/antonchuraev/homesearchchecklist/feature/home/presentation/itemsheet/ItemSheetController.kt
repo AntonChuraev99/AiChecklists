@@ -36,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Pendin
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
@@ -96,6 +97,8 @@ internal class ItemSheetHostConfig(
 internal data class ItemSheetState(
     val taskId: String? = null,
     val movePickerOpen: Boolean = false,
+    /** The name being typed for a project the task will move into; null = nobody is creating one. */
+    val newProjectName: String? = null,
     val textEditing: Boolean = false,
     val textDraft: String = "",
     val noteDraft: String? = null,
@@ -155,6 +158,8 @@ internal class ItemSheetController(
     private val onPermissionGranted: () -> Unit = {},
     // Every reminder write + alarm goes through it; [reminderScheduler] is left with the permission query.
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
+    /** After a time that will ring is stored: [ExactAlarmAsk.afterReminderSaved]. */
+    private val exactAlarm: suspend () -> Unit = {},
 ) {
     private val tag get() = config.tag
 
@@ -179,7 +184,12 @@ internal class ItemSheetController(
     }
 
     fun setMovePickerOpen(open: Boolean) {
-        _state.update { it.copy(movePickerOpen = open) }
+        _state.update { it.copy(movePickerOpen = open, newProjectName = null) }
+    }
+
+    /** Asked for from the open picker, which waits under it. */
+    fun setNewProjectName(name: String?) {
+        _state.update { it.copy(newProjectName = name) }
     }
 
     fun onAction(action: ItemSheetAction) {
@@ -263,6 +273,8 @@ internal class ItemSheetController(
                 }
                 if (action.granted) onPermissionGranted()
                 _state.update { it.copy(notificationPermissionOpen = false) }
+                // Over an open reminder sheet nothing is stored yet: its Save asks.
+                if (action.granted && _state.value.reminder == null) scope.launch { exactAlarm() }
                 if (!action.granted) {
                     // Without the permission every alarm is posted and dropped: say the bell will not ring.
                     logger.warning(tag, "notification permission denied — item reminders will not be shown")
@@ -622,7 +634,7 @@ internal class ItemSheetController(
         withOpenItem("set date") { target ->
             if (lockedAtReminderLimit(target.item)) return@withOpenItem
             reminderWriter.moveDate(target.checklistId, target.fill, target.item, at, config.analyticsSource)
-            if (target.item.alarmEnabled) askPermissionIfMissing()
+            if (target.item.alarmEnabled) askWhatIsMissing()
         }
     }
 
@@ -643,7 +655,7 @@ internal class ItemSheetController(
                 if (lockedAtReminderLimit(target.item)) return@withOpenItem
                 reminderWriter.putSeriesBack(target.checklistId, target.fill, target.item, paused, config.analyticsSource)
                 _state.update { it.copy(pausedSeries = null) }
-                askPermissionIfMissing()
+                askWhatIsMissing()
                 return@withOpenItem
             }
             val written = reminderWriter.switchAlarm(
@@ -659,13 +671,16 @@ internal class ItemSheetController(
                 onMessage(Res.string.inbox_task_update_failed)
                 return@withOpenItem
             }
-            if (enabled) askPermissionIfMissing()
+            if (enabled) askWhatIsMissing()
         }
     }
 
-    private fun askPermissionIfMissing() {
+    /** After the write. Notifications first: without them there is nothing to be late. */
+    private fun askWhatIsMissing() {
         if (!reminderScheduler.hasNotificationPermission()) {
             _state.update { it.copy(notificationPermissionOpen = true) }
+        } else {
+            scope.launch { exactAlarm() }
         }
     }
 
@@ -689,6 +704,7 @@ internal class ItemSheetController(
                 fullScreen = fullScreen,
             )
             _state.update { it.copy(reminder = null, customPicker = null) }
+            scope.launch { exactAlarm() }
         }
     }
 

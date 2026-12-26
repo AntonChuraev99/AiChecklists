@@ -709,12 +709,12 @@
     <string name="reminder_exact_alarm_step1">Нажмите «Открыть настройки» ниже</string>
     <string name="reminder_exact_alarm_step2">Найдите «Будильники и напоминания»</string>
     <string name="reminder_exact_alarm_step3">Включите для Gisti</string>
-    <string name="reminder_exact_alarm_description">Без этого напоминания могут приходить с небольшой задержкой.</string>
-    <string name="reminder_exact_alarm_dont_show">Больше не показывать</string>
+    <string name="reminder_exact_alarm_description">Без этого напоминания могут опаздывать до часа.</string>
     <string name="reminder_exact_alarm_open_settings">Открыть настройки</string>
     <string name="reminder_exact_alarm_skip">Пропустить</string>
     <string name="reminder_exact_alarm_granted">Точные напоминания включены</string>
-    <string name="reminder_exact_alarm_denied">Напоминания могут приходить с небольшой задержкой</string>
+    <string name="reminder_exact_alarm_denied">Напоминания могут опаздывать до часа</string>
+    <string name="reminder_may_be_late">Может прийти позже</string>
 
     <!-- Full-screen (alarm-style) reminder -->
     <string name="reminder_fullscreen_toggle">Напоминание на весь экран</string>
@@ -2780,12 +2780,6 @@
     <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
     <string name="question_answer_a11y">Напомнить %1$s, %2$s</string>
     <string name="question_other_time_a11y">Другое время, %1$s</string>
-    <string name="remind_ask_today">Напомнить в %1$s?</string>
-    <string name="remind_ask_tomorrow">Напомнить завтра в %1$s?</string>
-    <string name="remind_ask_date">Напомнить %1$s в %2$s?</string>
-    <string name="remind_ask_body">Одно уведомление, и больше ничего.</string>
-    <string name="remind_ask_yes">Да, напомнить</string>
-    <string name="remind_ask_not_now">Не сейчас</string>
     <string name="remind_denied_body">Я не могу напоминать о задачах. Разрешите это в настройках или добавьте виджет с задачами на сегодня.</string>
     <string name="remind_denied_add_widget">Добавить виджет</string>
 
@@ -2932,7 +2926,6 @@
         <item quantity="other">%1$d задачи со вчера</item>
     </plurals>
     <string name="carry_over_strip_action">На сегодня</string>
-    <string name="remind_ask_strip_action">Напомнить</string>
     <string name="remind_strip_tomorrow">завтра %1$s</string>
     <string name="remind_strip_date">%1$s, %2$s</string>
     <string name="notif_strip_cannot_remind">Не могу напомнить</string>
