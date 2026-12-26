@@ -321,7 +321,6 @@
     <string name="analyze_error_no_file">Сначала выберите файл</string>
     <string name="analyze_error_empty_name">Дайте чек-листу название</string>
     <string name="analyze_cost_info">Спишется кредитов: %1$d</string>
-    <string name="analyze_not_enough_credits">Не хватает кредитов на новый список.</string>
 
     <!-- Запись голоса -->
     <string name="analyze_voice_tap_to_record">Нажмите для записи</string>
@@ -341,6 +340,30 @@
     <string name="analyze_voice_playback_failed">Не удалось воспроизвести запись. Попробуйте ещё раз.</string>
     <string name="analyze_voice_open_settings">Открыть настройки</string>
     <string name="analyze_error_no_recording">Сначала запишите голос</string>
+
+    <!-- Make a list: what each source is good for, the price in one sentence, what is being read -->
+    <string name="analyze_source_photo_hint">Записка или рецепт</string>
+    <string name="analyze_source_file_hint">PDF или текст</string>
+    <string name="analyze_source_link_hint">Статья или рецепт</string>
+    <string name="analyze_source_text_hint">Напишите или вставьте</string>
+    <string name="analyze_source_voice_hint">Скажите всё, что нужно</string>
+    <plurals name="analyze_cost_and_balance">
+        <item quantity="one">Стоит %1$d кредит. У вас %2$d.</item>
+        <item quantity="few">Стоит %1$d кредита. У вас %2$d.</item>
+        <item quantity="many">Стоит %1$d кредитов. У вас %2$d.</item>
+        <item quantity="other">Стоит %1$d кредита. У вас %2$d.</item>
+    </plurals>
+    <plurals name="analyze_cost_too_high">
+        <item quantity="one">Новый список стоит %1$d кредит. У вас %2$d.</item>
+        <item quantity="few">Новый список стоит %1$d кредита. У вас %2$d.</item>
+        <item quantity="many">Новый список стоит %1$d кредитов. У вас %2$d.</item>
+        <item quantity="other">Новый список стоит %1$d кредита. У вас %2$d.</item>
+    </plurals>
+    <string name="analyze_reading_photo">Читаем ваше фото</string>
+    <string name="analyze_reading_file">Читаем ваш файл</string>
+    <string name="analyze_reading_page">Читаем страницу</string>
+    <string name="analyze_reading_text">Читаем ваш текст</string>
+    <string name="analyze_reading_voice">Слушаем вашу запись</string>
 
     <!-- Выбор цели заполнения -->
     <string name="fill_target_title">Куда заполнить?</string>
@@ -2020,7 +2043,6 @@
     <string name="analyze_error_server">У нас что-то пошло не так. Попробуйте ещё раз чуть позже.</string>
     <string name="analyze_change_input">Выбрать другое</string>
     <string name="analyze_try_again">Попробовать снова</string>
-    <string name="analyze_failed_get_pro">Оформить Pro</string>
     <string name="analyze_too_many_jobs">Уже составляем списки: %1$d. Дождитесь, пока один будет готов.</string>
     <string name="analyze_loading_slow">Большие файлы могут обрабатываться до минуты</string>
     <string name="analyze_waiting_leave_hint">Можно уйти с экрана, мы сообщим, когда будет готово</string>

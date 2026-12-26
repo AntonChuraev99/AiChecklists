@@ -350,7 +350,6 @@
     <string name="analyze_error_no_file">Choose a file first</string>
     <string name="analyze_error_empty_name">Give your checklist a name</string>
     <string name="analyze_cost_info">Costs %1$d credits</string>
-    <string name="analyze_not_enough_credits">Not enough credits for a new list.</string>
 
     <!-- Voice recording -->
     <string name="analyze_voice_tap_to_record">Tap to record</string>
@@ -370,6 +369,26 @@
     <string name="analyze_voice_playback_failed">Couldn't play the recording. Try again.</string>
     <string name="analyze_voice_open_settings">Open settings</string>
     <string name="analyze_error_no_recording">Record something first</string>
+
+    <!-- Make a list: what each source is good for, the price in one sentence, what is being read -->
+    <string name="analyze_source_photo_hint">A note, a recipe, a whiteboard</string>
+    <string name="analyze_source_file_hint">PDF or text</string>
+    <string name="analyze_source_link_hint">An article or a recipe</string>
+    <string name="analyze_source_text_hint">Type or paste it</string>
+    <string name="analyze_source_voice_hint">Say everything you need</string>
+    <plurals name="analyze_cost_and_balance">
+        <item quantity="one">Costs %1$d credit. You have %2$d.</item>
+        <item quantity="other">Costs %1$d credits. You have %2$d.</item>
+    </plurals>
+    <plurals name="analyze_cost_too_high">
+        <item quantity="one">A new list costs %1$d credit. You have %2$d.</item>
+        <item quantity="other">A new list costs %1$d credits. You have %2$d.</item>
+    </plurals>
+    <string name="analyze_reading_photo">Reading your photo</string>
+    <string name="analyze_reading_file">Reading your file</string>
+    <string name="analyze_reading_page">Reading the page</string>
+    <string name="analyze_reading_text">Reading your text</string>
+    <string name="analyze_reading_voice">Listening to your recording</string>
 
     <!-- Fill target selector -->
     <string name="fill_target_title">Where to fill?</string>
@@ -2162,8 +2181,6 @@
     <string name="analyze_error_server">Something went wrong on our side. Try again in a moment.</string>
     <string name="analyze_change_input">Choose something else</string>
     <string name="analyze_try_again">Try again</string>
-    <!-- Analyze Failed phase, Free user refused for credits (402) → paywall. -->
-    <string name="analyze_failed_get_pro">Get Pro</string>
     <string name="analyze_too_many_jobs">%1$d lists are already on the way. Wait for one to finish.</string>
     <string name="analyze_loading_slow">Large files can take up to a minute</string>
     <string name="analyze_waiting_leave_hint">You can leave, we'll let you know when it's ready</string>

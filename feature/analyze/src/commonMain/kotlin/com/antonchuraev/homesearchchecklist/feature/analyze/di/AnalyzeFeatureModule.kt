@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJob
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisReadySignalImpl
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisJobStore
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisNotificationAskLatch
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadPickedPhoto
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadReviewPhoto
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.saveListAsIs
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobHandoff
@@ -133,6 +134,8 @@ val analyzeFeatureModule = module {
             readyNotifier = get(),
             jobHandoff = get(),
             notificationAskLatch = get(),
+            loadPhoto = { path -> loadPickedPhoto(path, FileReader::readBytes, downscaler = get(), logger = get()) },
+            logger = get(),
         )
     }
 

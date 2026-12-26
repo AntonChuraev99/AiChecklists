@@ -22,7 +22,7 @@ sealed interface AnalyzeJobPhase {
 
     /**
      * The job failed while this screen watched it. [message] is localized (the body under the
-     * `analyze_failed_title` title). [cta] picks the buttons — see [FailedCta].
+     * "Couldn't make a list" title). [cta] picks the buttons — see [FailedCta].
      */
     data class Failed(val message: String, val cta: FailedCta) : AnalyzeJobPhase
 }
@@ -31,11 +31,11 @@ sealed interface AnalyzeJobPhase {
 enum class FailedCta {
     /**
      * "Try again" ([AnalyzeJobIntent.OnRetryClick], same input as a NEW job) with a secondary
-     * "Change input" ([AnalyzeJobIntent.OnBackToEditingClick]). Network / timeout / 5xx / 403.
+     * "Choose something else" ([AnalyzeScreenIntent.OnChooseOtherClick]). Network / timeout / 5xx / 403.
      */
     Retry,
 
-    /** Only "Change input" ([AnalyzeJobIntent.OnBackToEditingClick]): the input itself was the problem. */
+    /** Only "Choose something else" ([AnalyzeScreenIntent.OnChooseOtherClick]): the input itself was the problem. */
     ChangeInput,
 
     /**
@@ -45,7 +45,7 @@ enum class FailedCta {
     Dismiss,
 
     /**
-     * Free user refused for credits (402): primary "Get Pro" ([AnalyzeJobIntent.OnUpgradeClick] →
+     * Free user refused for credits (402): primary "Get more credits" ([AnalyzeJobIntent.OnUpgradeClick] →
      * paywall, source `analyze_insufficient_credits`), secondary "OK"
      * ([AnalyzeJobIntent.OnBackToEditingClick]).
      */
@@ -78,11 +78,17 @@ sealed interface AnalyzeJobIntent : AnalyzeScreenIntent {
     /** "Try again" on [AnalyzeJobPhase.Failed] with `canRetrySameInput`. */
     data object OnRetryClick : AnalyzeJobIntent
 
-    /** "Change input" on [AnalyzeJobPhase.Failed] without `canRetrySameInput`, or error dismissal. */
+    /** "OK" on [AnalyzeJobPhase.Failed], or error dismissal: back to the form as it was. */
     data object OnBackToEditingClick : AnalyzeJobIntent
 
-    /** "Get Pro" on [AnalyzeJobPhase.Failed] with [FailedCta.Upgrade] → paywall. */
+    /**
+     * "Get more credits" → paywall: on [AnalyzeJobPhase.Failed] with [FailedCta.Upgrade], and on the
+     * form while its [AnalyzeScreenState.creditsWayOut] is [CreditsWayOut.GetMore].
+     */
     data object OnUpgradeClick : AnalyzeJobIntent
+
+    /** "1 list on the way": watch that job here, the way the screen that started it did. */
+    data object OnRunningJobClick : AnalyzeJobIntent
 
     /** Result of the POST_NOTIFICATIONS request the screen ran because `askNotificationPermission` was true. */
     data class OnNotificationPermissionResult(val granted: Boolean) : AnalyzeJobIntent

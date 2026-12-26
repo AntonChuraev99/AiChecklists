@@ -18,6 +18,9 @@ enum class FilePickerType {
     TEXT,
     AUDIO,
 
+    /** A PDF or a plain text file in one dialog; which one it is, the caller reads from the result. */
+    DOCUMENT,
+
     /** Any file (no MIME restriction) — the document picker accepts every type, images included. */
     ANY,
 }

@@ -2565,6 +2565,7 @@ fun App() {
                             // every analysis as source-less.
                             initialInputKind = route.initialInputKind,
                             entrySource = route.entrySource,
+                            onRequestSignIn = handleSignIn,
                         )
                     }
 

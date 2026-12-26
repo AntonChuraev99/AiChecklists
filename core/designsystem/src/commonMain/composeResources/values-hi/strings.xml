@@ -334,7 +334,6 @@
     <string name="analyze_error_no_file">पहले फ़ाइल चुनें</string>
     <string name="analyze_error_empty_name">अपनी चेकलिस्ट को एक नाम दें</string>
     <string name="analyze_cost_info">%1$d क्रेडिट लगेंगे</string>
-    <string name="analyze_not_enough_credits">नई सूची के लिए क्रेडिट कम हैं।</string>
 
     <!-- Voice recording -->
     <string name="analyze_voice_tap_to_record">रिकॉर्ड करने के लिए टैप करें</string>
@@ -354,6 +353,26 @@
     <string name="analyze_voice_playback_failed">रिकॉर्डिंग चलाई नहीं जा सकी। फिर से आज़माएं।</string>
     <string name="analyze_voice_open_settings">सेटिंग्स खोलें</string>
     <string name="analyze_error_no_recording">पहले कुछ रिकॉर्ड करें</string>
+
+    <!-- Make a list: what each source is good for, the price in one sentence, what is being read -->
+    <string name="analyze_source_photo_hint">नोट, रेसिपी या बोर्ड</string>
+    <string name="analyze_source_file_hint">PDF या टेक्स्ट</string>
+    <string name="analyze_source_link_hint">आर्टिकल या रेसिपी</string>
+    <string name="analyze_source_text_hint">लिखें या पेस्ट करें</string>
+    <string name="analyze_source_voice_hint">जो चाहिए, सब बोल दें</string>
+    <plurals name="analyze_cost_and_balance">
+        <item quantity="one">%1$d क्रेडिट लगेगा। आपके पास %2$d हैं।</item>
+        <item quantity="other">%1$d क्रेडिट लगेंगे। आपके पास %2$d हैं।</item>
+    </plurals>
+    <plurals name="analyze_cost_too_high">
+        <item quantity="one">नई सूची का %1$d क्रेडिट लगता है। आपके पास %2$d हैं।</item>
+        <item quantity="other">नई सूची के %1$d क्रेडिट लगते हैं। आपके पास %2$d हैं।</item>
+    </plurals>
+    <string name="analyze_reading_photo">आपकी फ़ोटो पढ़ रहे हैं</string>
+    <string name="analyze_reading_file">आपकी फ़ाइल पढ़ रहे हैं</string>
+    <string name="analyze_reading_page">पेज पढ़ रहे हैं</string>
+    <string name="analyze_reading_text">आपका टेक्स्ट पढ़ रहे हैं</string>
+    <string name="analyze_reading_voice">आपकी रिकॉर्डिंग सुन रहे हैं</string>
 
     <!-- Fill target selector -->
     <string name="fill_target_title">कहाँ फ़िल करें?</string>
@@ -1999,7 +2018,6 @@
     <string name="analyze_error_server">हमारी तरफ़ कुछ गड़बड़ हुई। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="analyze_change_input">कुछ और चुनें</string>
     <string name="analyze_try_again">फिर कोशिश करें</string>
-    <string name="analyze_failed_get_pro">Pro लें</string>
     <string name="analyze_too_many_jobs">%1$d सूचियाँ पहले से बन रही हैं। किसी एक के पूरा होने तक रुकें।</string>
     <string name="analyze_loading_slow">बड़ी फ़ाइलों में एक मिनट तक लग सकता है</string>
     <string name="analyze_waiting_leave_hint">आप यहाँ से जा सकते हैं, तैयार होने पर हम बताएँगे</string>

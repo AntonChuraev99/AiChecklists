@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
@@ -7,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AiModelExperimentTra
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AppViewModel
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AlwaysForegroundMonitor
@@ -42,7 +44,10 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.normali
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetSubscriptionStatusUseCase
+import com.antonchuraev.homesearchchecklist.feature.user.data.device.getPlatformName
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.*
@@ -103,6 +108,10 @@ class AnalyzeViewModel(
     private val jobHandoff: AnalysisJobHandoff = AnalysisJobHandoff(),
     /** "Notification permission asked once ever" — persisted in production. */
     private val notificationAskLatch: AnalysisNotificationAskLatch = InMemoryAnalysisNotificationAskLatch(),
+    /** The picked photo at screen size; null when it cannot be drawn. */
+    private val loadPhoto: suspend (filePath: String) -> ImageBitmap? = { null },
+    private val platformName: String = getPlatformName(),
+    private val logger: AppLogger? = null,
 ) : AppViewModel<AnalyzeScreenState, AnalyzeScreenIntent, Nothing>() {
 
     private val scheduler: AnalysisJobScheduler = jobScheduler ?: inProcessAnalysisJobScheduler(
@@ -128,6 +137,12 @@ class AnalyzeViewModel(
 
     /** Latch between the Analyze tap and the enqueue result: a double tap must not start two jobs. */
     private var enqueueInFlight = false
+
+    /** From the paywall tap until this screen leaves: a double tap must not stack two paywalls. */
+    private var paywallOpening = false
+
+    private var photoJob: Job? = null
+    private var subscription: SubscriptionStatus = SubscriptionStatus.FREE
 
     init {
         if (checklistId != null) {
@@ -194,12 +209,21 @@ class AnalyzeViewModel(
     private fun observeUserData() {
         viewModelScope.launch {
             userDataRepository.getUserDataFlow().collect { userData ->
-                _screenState.update { it.copy(aiCredits = userData.aiCredits) }
+                _screenState.update {
+                    it.copy(
+                        aiCredits = userData.aiCredits,
+                        isBalanceKnown = userData.userId.isNotBlank() || userData.aiCredits > 0,
+                        isWebGuest = platformName == PLATFORM_WEB && !userData.isGoogleLinked,
+                        isPremium = isPremiumUser(subscription, userData.isPremium),
+                    )
+                }
             }
         }
         viewModelScope.launch {
             getSubscriptionStatusUseCase().collect { status ->
-                _screenState.update { it.copy(isPremium = status.isActive) }
+                subscription = status
+                val firestorePremium = userDataRepository.getUserDataFlow().value.isPremium
+                _screenState.update { it.copy(isPremium = isPremiumUser(status, firestorePremium)) }
             }
         }
     }
@@ -236,7 +260,7 @@ class AnalyzeViewModel(
 
     override fun onIntent(intent: AnalyzeScreenIntent) {
         when (intent) {
-            AnalyzeScreenIntent.OnBackClick -> appNavigator.onBack()
+            AnalyzeScreenIntent.OnBackClick -> onBack()
 
             is AnalyzeScreenIntent.OnInputTypeSelected -> {
                 _screenState.update { state ->
@@ -246,21 +270,21 @@ class AnalyzeViewModel(
                     // material only — clearing it would destroy typed text or a recording on a mis-tap.
                     if (state.selectedInputType == intent.type) {
                         // Re-selecting the material you are already on is a no-op, NOT a reset.
-                        state.copy(error = null, analyzeResult = null)
+                        state.copy(error = null, analyzeResult = null, isChoosingSource = false)
                     } else {
                         state.copy(
                             selectedInputType = intent.type,
                             error = null,
                             analyzeResult = null,
-                            selectedFilePath = null,
-                            selectedFileName = null
-                        )
+                            inputError = null,
+                            isChoosingSource = false,
+                        ).withoutFile()
                     }
                 }
             }
 
             is AnalyzeScreenIntent.OnTextInputChanged -> {
-                _screenState.update { it.copy(inputText = intent.text) }
+                _screenState.update { it.copy(inputText = intent.text, inputError = null) }
             }
 
             is AnalyzeScreenIntent.OnUrlInputChanged -> {
@@ -268,12 +292,29 @@ class AnalyzeViewModel(
             }
 
             is AnalyzeScreenIntent.OnFileSelected -> {
+                onFilePicked(_screenState.value.selectedInputType, intent.filePath, intent.fileName)
+            }
+
+            is AnalyzeScreenIntent.OnPhotoPicked ->
+                onFilePicked(InputDataType.PHOTO, intent.filePath, intent.fileName)
+
+            is AnalyzeScreenIntent.OnDocumentPicked -> onDocumentPicked(intent)
+
+            is AnalyzeScreenIntent.OnPickerCancelled -> {
+                // Nothing was chosen, so nothing changes, except that a file already given of that
+                // kind is shown again: from the list there is no other way back to it.
                 _screenState.update {
-                    it.copy(
-                        selectedFilePath = intent.filePath,
-                        selectedFileName = intent.fileName
-                    )
+                    if (it.selectedInputType in intent.types && it.selectedFilePath != null) {
+                        it.copy(isChoosingSource = false)
+                    } else {
+                        it
+                    }
                 }
+            }
+
+            AnalyzeScreenIntent.OnChooseOtherClick -> {
+                if (_screenState.value.jobPhase is AnalyzeJobPhase.Failed) backToEditing()
+                showSources()
             }
 
             is AnalyzeScreenIntent.OnChecklistSelected -> {
@@ -311,14 +352,12 @@ class AnalyzeViewModel(
                     it.copy(
                         inputText = "",
                         inputUrl = "",
-                        selectedFilePath = null,
-                        selectedFileName = null,
                         analyzeResult = null,
                         error = null,
                         inputError = null,
                         recordedAudioPath = null,
                         recordedAudioDuration = 0L
-                    )
+                    ).withoutFile()
                 }
             }
 
@@ -369,6 +408,7 @@ class AnalyzeViewModel(
 
             AnalyzeJobIntent.OnScreenLeft -> {
                 attached.value = false
+                paywallOpening = false
                 currentJobId?.let { attachments.detach(it) }
             }
 
@@ -394,14 +434,25 @@ class AnalyzeViewModel(
             AnalyzeJobIntent.OnBackToEditingClick -> backToEditing()
 
             AnalyzeJobIntent.OnUpgradeClick -> {
-                // Only from the Upgrade CTA of a Failed phase: a second tap lands on Editing and is
-                // ignored, so a double tap cannot push two paywalls. The form is restored first so
-                // the user returns from the paywall to their input, not to a stale failure.
-                val phase = _screenState.value.jobPhase
-                if (phase is AnalyzeJobPhase.Failed && phase.cta == FailedCta.Upgrade) {
-                    backToEditing()
-                    appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_INSUFFICIENT_CREDITS)
+                val state = _screenState.value
+                val phase = state.jobPhase
+                val refused = phase is AnalyzeJobPhase.Failed && phase.cta == FailedCta.Upgrade
+                val short = phase == AnalyzeJobPhase.Editing && state.creditsWayOut == CreditsWayOut.GetMore
+                if (paywallOpening || !(refused || short)) return
+                paywallOpening = true
+                // The user returns from the paywall to their input, not to a stale failure.
+                if (refused) backToEditing()
+                appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_INSUFFICIENT_CREDITS)
+            }
+
+            AnalyzeJobIntent.OnRunningJobClick -> {
+                if (_screenState.value.jobPhase != AnalyzeJobPhase.Editing || enqueueInFlight) return
+                val job = scheduler.jobs.value.firstOrNull { !it.status.isTerminal } ?: return
+                _screenState.update {
+                    it.withPhase(AnalyzeJobPhase.Waiting(waitingForNetwork = false, canCancel = false))
+                        .copy(jobInputType = job.inputType())
                 }
+                watch(job.id)
             }
 
             is AnalyzeJobIntent.OnNotificationPermissionResult -> {
@@ -414,8 +465,71 @@ class AnalyzeViewModel(
         val previous = visitToken
         visitToken = token
         attached.value = true
+        paywallOpening = false
         currentJobId?.let { attachments.attach(it) }
         if (previous != null && previous != token) startNewVisit()
+    }
+
+    /** Back goes one step: a failure → the form, a given input → the list of sources, else out. */
+    private fun onBack() {
+        val state = _screenState.value
+        when {
+            state.jobPhase is AnalyzeJobPhase.Failed -> backToEditing()
+            state.jobPhase == AnalyzeJobPhase.Editing && state.shownInput != null -> showSources()
+            else -> appNavigator.onBack()
+        }
+    }
+
+    /** The recorder goes away with its page, so an unfinished recording ends here. */
+    private fun showSources() {
+        _screenState.update { it.copy(isChoosingSource = true, isRecording = false, inputError = null, error = null) }
+    }
+
+    private fun onFilePicked(type: InputDataType?, filePath: String, fileName: String) {
+        photoJob?.cancel()
+        _screenState.update {
+            it.withoutFile().copy(
+                selectedInputType = type,
+                selectedFilePath = filePath,
+                selectedFileName = fileName,
+                isChoosingSource = false,
+                error = null,
+                inputError = null,
+                analyzeResult = null,
+            )
+        }
+        if (type != InputDataType.PHOTO) return
+        photoJob = viewModelScope.launch {
+            val photo = loadPhoto(filePath)
+            _screenState.update {
+                if (it.selectedFilePath == filePath) it.copy(photoPreview = photo, photoPreviewFailed = photo == null) else it
+            }
+        }
+    }
+
+    private fun onDocumentPicked(intent: AnalyzeScreenIntent.OnDocumentPicked) {
+        val type = documentTypeOf(intent.mimeType, intent.fileName)
+        if (type != null) {
+            onFilePicked(type, intent.filePath, intent.fileName)
+            return
+        }
+        logger?.warning(TAG, "a picked file is neither PDF nor text: ${intent.mimeType}")
+        showHint(Res.string.analyze_error_invalid_input)
+    }
+
+    /** Guidance, not a failure: the dialog has no "Error" title. */
+    private fun showHint(text: StringResource) {
+        viewModelScope.launch {
+            val message = resolveString(text)
+            _screenState.update { it.copy(error = message, hintError = message) }
+        }
+    }
+
+    private fun showInputError(text: StringResource) {
+        viewModelScope.launch {
+            val message = resolveString(text)
+            _screenState.update { it.copy(inputError = message) }
+        }
     }
 
     /**
@@ -426,12 +540,15 @@ class AnalyzeViewModel(
     private fun startNewVisit() {
         val previousJob = currentJobId
         detachFromJob()
+        photoJob?.cancel()
         enqueueInFlight = false
         val keep = _screenState.value
         _screenState.value = initialFormState().copy(
             targetChecklist = keep.targetChecklist,
             availableChecklists = keep.availableChecklists,
             aiCredits = keep.aiCredits,
+            isBalanceKnown = keep.isBalanceKnown,
+            isWebGuest = keep.isWebGuest,
             aiActionCost = keep.aiActionCost,
             isPremium = keep.isPremium,
             otherJobsInProgress = keep.otherJobsInProgress,
@@ -457,14 +574,16 @@ class AnalyzeViewModel(
             normalizeAnalyzeUrl(state.inputUrl) == null
         ) {
             // Never send what is not a link: it used to reach the server and cost credits.
-            viewModelScope.launch {
-                _screenState.update { it.copy(inputError = resolveString(Res.string.analyze_error_invalid_url)) }
-            }
+            showInputError(Res.string.analyze_error_invalid_url)
             return
         }
         val input = buildRequestInput(state) ?: run {
-            viewModelScope.launch {
-                _screenState.update { it.copy(error = resolveString(Res.string.analyze_error_no_input)) }
+            // Say what is missing where it is missing.
+            when (state.selectedInputType) {
+                InputDataType.WEB_LINK -> showInputError(Res.string.analyze_error_empty_url)
+                InputDataType.RAW_TEXT -> showInputError(Res.string.analyze_error_empty_text)
+                InputDataType.VOICE -> showHint(Res.string.analyze_error_no_recording)
+                else -> showHint(Res.string.analyze_error_no_input)
             }
             return
         }
@@ -508,7 +627,7 @@ class AnalyzeViewModel(
                     val askNow = notificationAskLatch.claimFirstAsk()
                     _screenState.update {
                         it.withPhase(AnalyzeJobPhase.Waiting(waitingForNetwork = false, canCancel = false))
-                            .copy(askNotificationPermission = askNow)
+                            .copy(askNotificationPermission = askNow, jobInputType = null)
                     }
                     watch(jobId)
                 }
@@ -526,7 +645,7 @@ class AnalyzeViewModel(
         _screenState.update {
             val cleared = if (error is AiAnalyzeError.InputUnreadable) {
                 // The picked file is gone (cache cleared): make the user pick it again.
-                it.copy(selectedFilePath = null, selectedFileName = null)
+                it.withoutFile()
             } else {
                 it
             }
@@ -730,7 +849,7 @@ class AnalyzeViewModel(
     private fun backToEditing() {
         val jobId = currentJobId
         detachFromJob()
-        _screenState.update { it.withPhase(AnalyzeJobPhase.Editing).copy(error = null) }
+        _screenState.update { it.withPhase(AnalyzeJobPhase.Editing).copy(error = null, jobInputType = null) }
         if (jobId != null) viewModelScope.launch { scheduler.acknowledge(jobId) }
     }
 
@@ -860,10 +979,42 @@ class AnalyzeViewModel(
 }
 
 /**
- * `paywall_shown.source` of the Analyze "Get Pro" CTA after a run was refused for credits (402).
+ * `paywall_shown.source` of the Analyze "Get more credits" button after a run was refused for credits (402).
  * A source of its own so the funnel can tell it from the chat's `chat_insufficient_credits`.
  */
 internal const val PAYWALL_SOURCE_INSUFFICIENT_CREDITS = "analyze_insufficient_credits"
+
+private const val TAG = "Analyze"
+
+/** The one platform whose guests get their first credits by signing in; phones register themselves. */
+private const val PLATFORM_WEB = "web"
+
+/** What the "File" row brought: the type the system reports, else the name. Null = neither PDF nor text. */
+internal fun documentTypeOf(mimeType: String?, fileName: String): InputDataType? {
+    val extension = fileName.substringAfterLast('.', "").lowercase()
+    return when {
+        mimeType == "application/pdf" -> InputDataType.PDF
+        mimeType?.startsWith("text/") == true -> InputDataType.TEXT_FILE
+        extension == "pdf" -> InputDataType.PDF
+        extension in TextFileExtensions -> InputDataType.TEXT_FILE
+        // iOS reports no type at all, and its picker offers only these two.
+        mimeType == null -> InputDataType.TEXT_FILE
+        else -> null
+    }
+}
+
+private val TextFileExtensions = setOf("txt", "text", "md", "markdown", "csv", "log")
+
+/** The source a job was started from; null for a value of another app version. */
+private fun AnalysisJob.inputType(): InputDataType? =
+    InputDataType.entries.firstOrNull { it.name.lowercase() == analytics.inputType }
+
+private fun AnalyzeScreenState.withoutFile(): AnalyzeScreenState = copy(
+    selectedFilePath = null,
+    selectedFileName = null,
+    photoPreview = null,
+    photoPreviewFailed = false,
+)
 
 /**
  * Which new lists are looked through before they are saved: the ones read from a source the user did
