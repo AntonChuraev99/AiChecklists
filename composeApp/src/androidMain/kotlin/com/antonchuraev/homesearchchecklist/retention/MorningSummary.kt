@@ -90,15 +90,20 @@ internal class MorningSummary(
         }
         // Yesterday's, if it is still there, is wrong today.
         notifications.cancel(NOTIFICATION_ID)
-        if (!prefs.canShowOn(today)) {
-            logger.debug(TAG, "summary: another notification of ours was already shown on $today")
+        val day = dayAt(now)
+        if (isCoveredByItsReminder(day.ahead, day.stayed.size, day.untimed.size, now)) {
+            logger.debug(TAG, "summary: the day's only task rings by itself soon, nothing sent")
+            // That reminder is this morning's message: a nudge must not come beside it.
+            prefs.markShown(today)
             return
         }
-        val text = textAt(now)
+        val text = textOf(day, now)
         if (text == null) {
-            logger.debug(TAG, "summary: nothing due and nothing left, nothing sent")
+            logger.debug(TAG, "summary: no tasks, nothing sent")
             return
         }
+        // The user asked for the summary and not for the nudge: a nudge already shown today gives way to it.
+        notifications.cancel(RetentionPushReceiver.RETENTION_NOTIFICATION_ID)
         show(text, now, quiet = false)
         prefs.markShown(today)
         reportShown()
@@ -162,7 +167,7 @@ internal class MorningSummary(
             return@answering
         }
         val now = clock()
-        val text = textAt(now)
+        val text = textOf(dayAt(now), now)
         if (text == null) notifications.cancel(NOTIFICATION_ID) else show(text, now, quiet = true)
         if (restored != null) DeskWidgetAlarm.redraw(appContext, DeskWidgetAlarm.DATED)
     }
@@ -181,13 +186,35 @@ internal class MorningSummary(
         post(context.getString(title), context.getString(R.string.morning_summary_failed_body), listOf(retry, openAction()))
     }
 
-    private suspend fun textAt(now: Instant): MorningSummaryText? {
+    /** The open tasks of a day; [untimed] = the texts of the Inbox tasks without a date, in the list's order. */
+    private class Day(
+        val ahead: List<TodayReminderInfo>,
+        val stayed: List<TodayReminderInfo.ItemLevel>,
+        val untimed: List<String>,
+    )
+
+    private suspend fun dayAt(now: Instant): Day {
         val zone = TimeZone.currentSystemDefault()
         val tomorrow = now.toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
         val ahead = repository.observeRemindersInRange(now.toEpochMilliseconds(), tomorrow.toEpochMilliseconds() - 1).first()
-        val stayed = carryOver.observeStayedFromYesterday(now, zone).first()
-        return morningSummaryText(localized(), ahead, stayed = stayed.size, canMove = hasRoomFor(stayed, now))
+        return Day(ahead, carryOver.observeStayedFromYesterday(now, zone).first(), untimedInInbox())
     }
+
+    private suspend fun untimedInInbox(): List<String> {
+        val inbox = repository.observeInbox().first() ?: return emptyList()
+        val folders = inbox.items.filter { it.isFolder }.map { it.id }.toSet()
+        return repository.getDefaultFillOneShot(inbox.id)?.items.orEmpty()
+            .filter { !it.checked && it.reminderAt == null && it.repeatRule == null && it.templateItemId !in folders }
+            .map { it.text }
+    }
+
+    private suspend fun textOf(day: Day, now: Instant): MorningSummaryText? = morningSummaryText(
+        context = localized(),
+        ahead = day.ahead,
+        stayed = day.stayed.size,
+        canMove = hasRoomFor(day.stayed, now),
+        untimed = day.untimed,
+    )
 
     /** Whether "Move all" fits under the free reminder limit; the limits are read only when it takes a place. */
     private suspend fun hasRoomFor(tasks: List<TodayReminderInfo.ItemLevel>, now: Instant): Boolean =

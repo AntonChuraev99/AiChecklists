@@ -21,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.csat.ObservableAnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.AndroidSystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummarySample
 import com.antonchuraev.homesearchchecklist.core.datastore.api.SystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.UserAppDatastoreProvider
 import com.antonchuraev.aichecklists.R
@@ -37,6 +38,7 @@ import com.antonchuraev.homesearchchecklist.notification.ReminderActions
 import com.antonchuraev.homesearchchecklist.notification.rescheduleAllReminders
 import com.antonchuraev.homesearchchecklist.push.PushTokenRepositoryAndroid
 import com.antonchuraev.homesearchchecklist.push.PushTokenRetryWorker
+import com.antonchuraev.homesearchchecklist.retention.AndroidMorningSummarySample
 import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.PushTimingResolver
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
@@ -141,6 +143,8 @@ actual fun platformModule(): Module = module {
     single<SystemAppLanguage> { AndroidSystemAppLanguage(AppContextHolder.context) }
     // Makes the morning summary setting work: MorningSummaryRepository looks it up on use.
     single<MorningSummaryAlarm> { get<RetentionPushScheduler>() }
+    // What the onboarding shows as a sample is written by the summary itself.
+    single<MorningSummarySample> { AndroidMorningSummarySample(AppContextHolder.context, languages = get()) }
     // ChecklistReminderScheduler comes from :androidApp, so this resolves only in the running app.
     single {
         MorningSummary(

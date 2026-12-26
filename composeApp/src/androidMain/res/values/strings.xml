@@ -215,8 +215,17 @@
     <string name="morning_summary_next_then">%1$s at %2$s, then %3$s</string>
     <string name="morning_summary_inbox">Inbox</string>
     <plurals name="morning_summary_today_count">
-        <item quantity="one">%1$d task today</item>
-        <item quantity="other">%1$d tasks today</item>
+        <item quantity="one">%1$d task for today</item>
+        <item quantity="other">%1$d tasks for today</item>
+    </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">%1$d task for today, and %2$d more without a time</item>
+        <item quantity="other">%1$d tasks for today, and %2$d more without a time</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s, and %2$d more</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d task without a time</item>
+        <item quantity="other">%1$d tasks without a time</item>
     </plurals>
     <plurals name="morning_summary_stayed">
         <item quantity="one">%1$d task left from yesterday</item>

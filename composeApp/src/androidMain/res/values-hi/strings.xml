@@ -209,6 +209,15 @@
         <item quantity="one">आज %1$d टास्क</item>
         <item quantity="other">आज %1$d टास्क</item>
     </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">आज %1$d टास्क, और %2$d बिना समय के</item>
+        <item quantity="other">आज %1$d टास्क, और %2$d बिना समय के</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s, और %2$d</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d टास्क, बिना समय के</item>
+        <item quantity="other">%1$d टास्क, बिना समय के</item>
+    </plurals>
     <plurals name="morning_summary_stayed">
         <item quantity="one">कल का %1$d टास्क बाकी है</item>
         <item quantity="other">कल के %1$d टास्क बाकी हैं</item>

@@ -240,6 +240,19 @@
         <item quantity="many">На сегодня %1$d задач</item>
         <item quantity="other">На сегодня %1$d задачи</item>
     </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">На сегодня %1$d задача, и ещё %2$d без времени</item>
+        <item quantity="few">На сегодня %1$d задачи, и ещё %2$d без времени</item>
+        <item quantity="many">На сегодня %1$d задач, и ещё %2$d без времени</item>
+        <item quantity="other">На сегодня %1$d задачи, и ещё %2$d без времени</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s и ещё %2$d</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d задача без времени</item>
+        <item quantity="few">%1$d задачи без времени</item>
+        <item quantity="many">%1$d задач без времени</item>
+        <item quantity="other">%1$d задачи без времени</item>
+    </plurals>
     <plurals name="morning_summary_stayed">
         <item quantity="one">%1$d задача осталась со вчера</item>
         <item quantity="few">%1$d задачи остались со вчера</item>
