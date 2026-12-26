@@ -118,12 +118,13 @@ Dates are computed from today and written with the app's formatter. A tap anywhe
 - The sample uses the same templates as the real summary and the person's own task:
   - with a time [08]: "Call Mum at 7:00 PM" / "1 task for today"
   - without a time [09]: "Buy batteries" / "1 task without a time"
-  - after an AI list: its first dated item, as in the timed sample; with no dates, its first item, as in the untimed one.
+  - after an AI list: its first dated item, as in the timed sample. With no dates the screen is skipped: the summary counts undated tasks from Inbox only, so it would stay silent about this list. A long list (packing, shopping) must not open every morning. The question comes later as the card of section 8.
 - It is a sample of the form, not a promise for tomorrow: a task set for today at 19:00 will be over by then. TalkBack says "Sample notification", and nothing on the screen says "tomorrow".
 - The notification drops in from above by 24 dp (`spatialDefault`), once.
 - "Yes, at 8:00" is primary; "Other time" opens the picker from `MorningSummarySheet` and changes the time in the title, the sky, the sample and the button; "No need" is text.
 - The answer is stored here. The summary is switched on only after "Deal" and permission.
 - If the summary is already on (a reinstall), skip the screen.
+- The sample comes from `MorningSummarySample` (`core:datastore:api`, bound on Android only: `getOrNull()`), the same function that writes the notification.
 
 ### 4. Do we have a deal? [10, 11, 12]
 
@@ -136,7 +137,7 @@ A short letter from the cloud, not a list of points. One sheet of paper (`surfac
 
 - Build each sentence as one string with a placeholder and style the placeholder's span. Never glue sentences from pieces: word order differs in Hindi.
 - A sentence whose answer was "No need" is not shown. The first and the last line are always shown.
-- After an AI list the second sentence speaks only about the tasks that have a date, because only they will ring. Frame [12] still shows the earlier wording ("8 tasks, three with a date"); the table in section 6 wins. With no dated items the sentence is not shown. If the list has no dates and the plan was refused, there is nothing to agree on: go to Inbox.
+- After an AI list the second sentence speaks only about the tasks that have a date, because only they will ring. Frame [12] still shows the earlier wording ("8 tasks, three with a date"); the table in section 6 wins. With no dated items the sentence is not shown. If the list has no dates, there is nothing to agree on: open the list.
 - A long task name: at most two lines, then an ellipsis inside the quotes.
 - Under the paper, right above the button: "Next, Android will ask to allow notifications." It is hidden when the dialog will not appear (permission granted, or Android 12 and older).
 
