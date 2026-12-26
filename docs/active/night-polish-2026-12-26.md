@@ -213,14 +213,12 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   a task looked chosen, and Save silently did nothing.
 - 2026-12-26, smart add "weekdays at 9" in a list -> by the code it arms two alarms for one minute. Goes with slices 3 and 4 (evening at
   19:00, "When should I remind you?"), feature-expert, a failing test first.
-- 2026-12-26, first live look at the new onboarding on an emulator -> an example, its time, Send, the list, a restart and Skip with a text all
-  work. Found: the cursor stands before a text that was put in for the person (sent to the author of the critic's fixes), "I can't remind
-  you" is the first thing said after the first task (the next slice replaces it), the photo and file link reads as a statement.
-- 2026-12-26, compose-expert, reminder sheet (weak screens, row 1) -> every one-time option shows its exact time before the tap, rare
-  settings are on a second page. Pictures accepted by the main agent. Patch not merged yet. Fixed on the way: "Every day" in the sheet of
-  a task looked chosen, and Save silently did nothing.
-- 2026-12-26, smart add "weekdays at 9" in a list -> by the code it arms two alarms for one minute. Goes with slices 3 and 4 (evening at
-  19:00, "When should I remind you?"), feature-expert, a failing test first.
+- 2026-12-26, mobile-tester, first full live pass on an Android 16 emulator -> onboarding, notification buttons (also after `am kill`),
+  weekday repeats, deleting done tasks with undo, the widget desk, rotation and font 2.0 work; no crash seen. Found: a template link opened
+  while the app is alive makes duplicates (one list per living Activity, `MainActivity` has the default launch mode); the language chosen
+  in the system settings is erased on launch; reminders set in the Inbox may come up to an hour late, because the exact alarm permission is
+  asked for only on a project screen. The first two went to android-platform-expert, the third waits for the question slot. The tester
+  removed a Gisti build with another signature from the emulator, its local data is gone.
 
 ## Machine
 
