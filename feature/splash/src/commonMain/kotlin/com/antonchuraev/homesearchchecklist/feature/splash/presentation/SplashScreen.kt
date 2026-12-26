@@ -4,9 +4,10 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.splash_loading
 import aichecklists.core.designsystem.generated.resources.splash_title
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,8 +18,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,12 +47,21 @@ fun SplashScreen(
 /** The cloud and the name. Only a [slow] start says that something is going on. */
 @Composable
 internal fun SplashContent(slow: Boolean) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Android 12+ draws the same cloud on the system splash screen, in the exact middle of the
+    // window (gisti_splash_icon.xml, same width). It is measured from the window, not from the
+    // parent: the shell's bottom bar can appear while this screen is still leaving, and the cloud
+    // must not jump then.
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    ) {
+        Spacer(Modifier.height(((windowHeight - CloudWidth * CLOUD_HEIGHT_RATIO) / 2).coerceAtLeast(0.dp)))
+        GistiCloud(width = CloudWidth, mood = if (slow) GistiCloudMood.Think else GistiCloudMood.Idle)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(BiasAlignment(0f, LITTLE_BELOW_MIDDLE)).padding(horizontal = AppDimens.ScreenPaddingHorizontal),
+            modifier = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizontal),
         ) {
-            GistiCloud(width = 168.dp, mood = if (slow) GistiCloudMood.Think else GistiCloudMood.Idle)
             Text(
                 text = stringResource(Res.string.splash_title),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
@@ -71,4 +82,7 @@ internal fun SplashContent(slow: Boolean) {
 }
 
 private const val SLOW_AFTER_MS = 1_500L
-private const val LITTLE_BELOW_MIDDLE = 0.15f
+private val CloudWidth = 168.dp
+
+/** GistiCloud lays itself out this much lower than it is wide. */
+private const val CLOUD_HEIGHT_RATIO = 0.75f

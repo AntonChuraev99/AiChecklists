@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Icon of the Android 12+ system splash screen: the same cloud, at the same size and place, as
+  SplashScreen.kt draws it, so that the hand-over between the two cannot be seen.
+
+  The system gives an icon without a background a 288dp square and shows a 192dp circle of it.
+  SplashScreen.kt draws the 168dp square picture 3.36dp (0.02 of its width, GistiCloud's FrameLift)
+  above the screen centre. The insets are fractions of 288dp: left/right 60dp, top 56.64dp,
+  bottom 63.36dp. The farthest opaque pixel then lies about 96dp from the centre, just inside the
+  circle: do not enlarge the cloud without checking the tick.
+-->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/gisti_splash_cloud"
+    android:insetLeft="20.833%"
+    android:insetRight="20.833%"
+    android:insetTop="19.667%"
+    android:insetBottom="22%" />

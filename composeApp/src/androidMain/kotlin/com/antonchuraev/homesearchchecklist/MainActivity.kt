@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -72,6 +73,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -141,6 +143,19 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        // Android 12+ by default takes the splash icon away before it reveals the window, so the
+        // cloud would blink on its way to the same cloud of SplashScreen.kt. A short dissolve of
+        // the whole splash view keeps it still, and only the words below it fade in.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { view ->
+                view.animate()
+                    .alpha(0f)
+                    .setDuration(SPLASH_DISSOLVE_MS)
+                    .withEndAction { view.remove() }
+                    .start()
+            }
+        }
+
         // Desk launcher widgets follow in-app edits. Started from the
         // first foreground only (idempotent per process), never from a background wake.
         startDeskWidgetSync()
@@ -191,6 +206,22 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.Light -> false
                 AppThemeMode.Dark -> true
                 AppThemeMode.System -> systemDark
+            }
+            // The next launch's system splash screen is drawn before the stored theme can be read,
+            // so the system has to be told ahead of time. Collected from the repository, not from
+            // themeMode above, whose initial Light is a placeholder.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                LaunchedEffect(themeRepository) {
+                    themeRepository.themeMode.distinctUntilChanged().collect { mode ->
+                        splashScreen.setSplashScreenTheme(
+                            when (mode) {
+                                AppThemeMode.Light -> R.style.Theme_Gisti_Splash_Light
+                                AppThemeMode.Dark -> R.style.Theme_Gisti_Splash_Dark
+                                AppThemeMode.System -> R.style.Theme_Gisti_Splash_System
+                            }
+                        )
+                    }
+                }
             }
             DisposableEffect(darkTheme) {
                 // The window background paints the cold-start frame and, under edge-to-edge,
@@ -446,6 +477,7 @@ class MainActivity : ComponentActivity() {
         const val RETENTION_TAG = "Retention"
         const val PUSH_TAG = "PushToken"
         const val ANALYSIS_TAG = "AnalysisJob"
+        const val SPLASH_DISSOLVE_MS = 150L
         const val WIDGET_TAG = "Widget"
         const val STATE_WIDGET_TAP = "desk_widget_tap"
         const val WIDGET_PARAM_DESTINATION = "destination"

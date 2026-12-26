@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Themes of the Android 12+ system splash screen, one per theme setting of the app.
+
+      The system draws the splash screen before the process exists, so it cannot read the setting.
+      MainActivity therefore hands one of these to SplashScreen.setSplashScreenTheme(), which the
+      system remembers for the following launches. Until it has done so once, the manifest theme
+      (@style/Theme.Gisti) applies: light, which is the app's default.
+
+      windowSplashScreenBehavior (API 33) keeps the icon when the app is started from a
+      notification, a widget or a link, not only from the launcher.
+    -->
+    <style name="Theme.Gisti.Splash.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/gisti_window_background_light</item>
+        <item name="android:windowSplashScreenBackground">@color/gisti_window_background_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gisti_splash_icon</item>
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
+    </style>
+
+    <style name="Theme.Gisti.Splash.Dark" parent="Theme.Gisti.Splash.Light">
+        <item name="android:windowBackground">@color/gisti_window_background_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/gisti_window_background_dark</item>
+    </style>
+
+    <!-- "As the system": the colour alias follows the system night setting. -->
+    <style name="Theme.Gisti.Splash.System" parent="Theme.Gisti.Splash.Light">
+        <item name="android:windowBackground">@color/gisti_window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/gisti_window_background</item>
+    </style>
+
+</resources>

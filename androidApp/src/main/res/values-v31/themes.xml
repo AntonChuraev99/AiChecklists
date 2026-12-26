@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Android 12+ variant of Theme.Gisti (see values/themes.xml for the window background).
+
+      The system splash screen shows the cloud of SplashScreen.kt on the app's background. It is
+      light here on purpose, night mode included: the app's theme defaults to Light, and once the
+      app has run, MainActivity replaces this with one of @style/Theme.Gisti.Splash.* to match
+      the chosen theme.
+    -->
+    <style name="Theme.Gisti" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/gisti_window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/gisti_window_background_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/gisti_splash_icon</item>
+        <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
+    </style>
+
+</resources>
