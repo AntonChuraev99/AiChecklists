@@ -350,7 +350,7 @@ class MainActivity : ComponentActivity() {
     /** Desk widget tap that opens a screen; `widget_opened` carries the destination instead of a list id. */
     private fun openWidgetDestination(destination: DeskWidgetIntents.Destination) {
         when (destination) {
-            DeskWidgetIntents.Destination.Today -> appNavigator.navigateToToday()
+            DeskWidgetIntents.Destination.Today -> openMyDay()
             DeskWidgetIntents.Destination.Calendar -> appNavigator.navigateToCalendar()
             DeskWidgetIntents.Destination.CapturePhoto -> openCapture(AnalyzeInputKind.PHOTO)
             DeskWidgetIntents.Destination.CapturePdf -> openCapture(AnalyzeInputKind.PDF)
@@ -358,7 +358,7 @@ class MainActivity : ComponentActivity() {
             // Not a widget tap: no widget_opened. A button of a notification does not dismiss it by itself.
             DeskWidgetIntents.Destination.MorningSummary -> {
                 dismissMorningSummary()
-                appNavigator.navigateToToday()
+                openMyDay()
                 return
             }
             DeskWidgetIntents.Destination.MorningSummaryInbox -> {
@@ -380,6 +380,11 @@ class MainActivity : ComponentActivity() {
     /** The shell opens it: which screen holds the Inbox depends on the layout, and on a cold start it is not up yet. */
     private fun openInbox() {
         shellLaunches.request(ShellLaunch.OpenInbox(fromOutside = true))
+    }
+
+    /** As [openInbox]: "My day" of the Calendar tab, or the Today screen of the classic layout. */
+    private fun openMyDay() {
+        shellLaunches.request(ShellLaunch.OpenMyDay)
     }
 
     /** When this cannot be found out, the list's own screen tells what is wrong. */

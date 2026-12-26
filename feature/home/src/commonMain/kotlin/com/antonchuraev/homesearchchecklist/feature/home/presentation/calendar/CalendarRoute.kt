@@ -26,6 +26,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
@@ -116,6 +117,9 @@ fun CalendarRoute(
     onPinnedAddClick: (() -> Unit)? = null,
     /** Hands the dock's text to the AI chat; null hides "Ask Gisti" (the classic layout). */
     onAskGisti: ((AskGistiRequest) -> Unit)? = null,
+    /** See [CalendarScreen]; the host drops the flag on [onMyDayOpened]. */
+    openMyDay: Boolean = false,
+    onMyDayOpened: () -> Unit = {},
     todayViewModel: TodayViewModel = koinViewModel(),
     calendarViewModel: CalendarViewModel = koinViewModel(),
 ) {
@@ -176,6 +180,14 @@ fun CalendarRoute(
         onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
         snackbars = snackbarHostState,
     )
+    // What lies over the tab since the evening would cover the day asked for.
+    LaunchedEffect(openMyDay) {
+        if (openMyDay) {
+            todayViewModel.sendIntent(TodayIntent.OnItemSheet(ItemSheetAction.Dismiss))
+            todayViewModel.sendIntent(TodayIntent.OnEvening(EveningIntent.CloseWrapUp))
+            todayViewModel.sendIntent(TodayIntent.OnEvening(EveningIntent.CloseNight))
+        }
+    }
     // Where nothing can be captured there is nothing to ask about.
     val question = todayViewModel.captureQuestion?.takeIf { captureEnabled }
     CalendarScreen(
@@ -239,6 +251,8 @@ fun CalendarRoute(
         tomorrow = tomorrow,
         captureVoice = voice,
         question = question?.let { rememberQuestionSlot(it) },
+        openMyDay = openMyDay,
+        onMyDayOpened = onMyDayOpened,
     )
     question?.let {
         CaptureQuestionHost(it, if (captureDockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List, snackbarHostState)

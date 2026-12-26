@@ -35,6 +35,12 @@ sealed interface ShellLaunch {
     ) : ShellLaunch
 
     /**
+     * The plan of the day, asked for outside the app (the morning notification, the Today widget): "My day" of the
+     * Calendar tab from whatever screen is open. The classic layout has its own Today screen.
+     */
+    data object OpenMyDay : ShellLaunch
+
+    /**
      * Open the task field over the Inbox with [text] and its time already in it. The request stays
      * pending until the field shows the text: until then it is the only place that text lives in.
      *

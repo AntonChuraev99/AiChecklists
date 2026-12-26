@@ -2569,12 +2569,13 @@ class ChecklistDetailViewModel(
     // ── Retention: recurring-list nudge ─────────────────────────────────────────
     /**
      * Surfaces the one-time recurring-list nudge when this checklist is a plausible candidate for a
-     * repeating routine: at the checklist root (not a folder level), with >= [RECURRING_NUDGE_MIN_ITEMS]
+     * repeating routine: not the system Inbox, at the checklist root (not a folder level), with >= [RECURRING_NUDGE_MIN_ITEMS]
      * items, and no repeat schedule yet. Shown at most ONCE ever (persisted device flag) so we never
      * nag. Fires [AnalyticsEvents.Retention.RECURRING_NUDGE_SHOWN] (source=detail) on first display.
      */
     private fun maybeShowRecurringNudge(checklist: Checklist, fill: ChecklistFill?) {
         if (recurringNudgeCheckStarted) return
+        if (checklist.isInbox) return                             // tasks land there, it is no routine
         if (currentFolderId != null) return                       // checklist-level nudge only at root
         if (checklist.repeatRule != null) return                  // already repeats — nothing to offer
         if ((fill?.items?.size ?: 0) < RECURRING_NUDGE_MIN_ITEMS) return  // skip trivial 0/1-item lists

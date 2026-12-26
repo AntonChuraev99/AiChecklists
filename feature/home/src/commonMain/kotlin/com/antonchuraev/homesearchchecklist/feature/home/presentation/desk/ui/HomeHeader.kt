@@ -191,11 +191,16 @@ internal fun fitDateForm(widths: List<Int>, available: Int): Int = widths.indexO
 private fun homeDateForms(day: LocalDate): List<String> {
     val short = deskShortDate(day)
     return listOf(
-        stringResource(Res.string.desk_header_date, stringResource(weekdayRes(day.dayOfWeek)), short),
+        homeFullDate(day),
         deskHeaderDate(day.toEpochDays().toLong()),
         short,
     )
 }
+
+/** "Wednesday, Dec 23" / "Среда, 23 дек." */
+@Composable
+internal fun homeFullDate(day: LocalDate): String =
+    stringResource(Res.string.desk_header_date, stringResource(weekdayRes(day.dayOfWeek)), deskShortDate(day))
 
 /**
  * The line under the desk's header, where the list has its tabs: the way to the whole list, and the

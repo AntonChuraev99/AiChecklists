@@ -304,17 +304,19 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     }
 }
 
-/** "2 tasks left" where it stands whole in large letters beside the arc, else the short "2 left". */
-private fun tasksLeft(context: Context, frame: DeskWidgetFrame, count: Int): String {
+/** "2 tasks left" where it stands whole in large letters next to what takes [beside] dp, else the short "2 left". */
+internal fun tasksLeft(context: Context, frame: DeskWidgetFrame, count: Int, beside: Float = frame.besideTodayDp()): String {
     val long = context.resources.getQuantityString(R.plurals.desk_widget_phrase_left_tasks, count, count)
-    val beside = when {
-        frame.height == DeskWidgetHeight.Line -> if (frame.width == DeskWidgetWidth.Wide) 200f else frame.widthDp
-        frame.width == DeskWidgetWidth.Wide -> 120f
-        frame.width == DeskWidgetWidth.Narrow -> 0f
-        else -> 80f
-    }
     return long.takeIf { frame.fits(it, TASKS_LEFT_SP, frame.widthDp - 28f - beside) }
         ?: context.getString(R.string.desk_widget_phrase_left, count)
+}
+
+/** The arc of the Today tile, or the rest of its only line. */
+private fun DeskWidgetFrame.besideTodayDp(): Float = when {
+    height == DeskWidgetHeight.Line -> if (width == DeskWidgetWidth.Wide) 200f else widthDp
+    width == DeskWidgetWidth.Wide -> 120f
+    width == DeskWidgetWidth.Narrow -> 0f
+    else -> 80f
 }
 
 private const val TASKS_LEFT_SP = 22f

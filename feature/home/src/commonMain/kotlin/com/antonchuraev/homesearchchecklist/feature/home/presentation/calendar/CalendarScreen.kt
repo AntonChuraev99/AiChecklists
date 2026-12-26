@@ -13,6 +13,7 @@ import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.my_day_tab
 import aichecklists.core.designsystem.generated.resources.today_open_menu
 import aichecklists.core.designsystem.generated.resources.today_quick_add_placeholder
+import aichecklists.core.designsystem.generated.resources.today_section_past_due
 import aichecklists.core.designsystem.generated.resources.today_title
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -131,6 +132,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Dra
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeCreditsChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskDateRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.homeFullDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
@@ -303,6 +306,9 @@ fun CalendarScreen(
     captureVoice: CaptureVoice? = null,
     /** "When should I remind you?" about the last task; null = nothing to ask with (classic layout, previews). */
     question: CaptureQuestionSlot? = null,
+    /** Asked from outside to stand on "My day", whichever page is open; [onMyDayOpened] = it does. */
+    openMyDay: Boolean = false,
+    onMyDayOpened: () -> Unit = {},
 ) {
     val v2 = myDay != null
     // The chosen day of the week view; null follows today, so midnight moves it by itself.
@@ -314,6 +320,17 @@ fun CalendarScreen(
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val currentOnMyDayOpened by rememberUpdatedState(onMyDayOpened)
+    // Spent, not counted: the pager comes back with its saved page when the tab does.
+    LaunchedEffect(openMyDay) {
+        if (openMyDay) {
+            pickedEpochDay = null
+            datePickerOpen = false
+            projectPickerOpen = false
+            pagerState.scrollToPage(0)
+            currentOnMyDayOpened()
+        }
+    }
 
     // Capture is offered on BOTH pages of this tab, deliberately.
     //
@@ -1134,7 +1151,11 @@ private fun CalendarDateHeader(
             )
         }
         Text(
-            text = header.label,
+            text = if (header.isPastDue) {
+                stringResource(Res.string.today_section_past_due)
+            } else {
+                homeFullDate(LocalDate.fromEpochDays(header.epochDay))
+            },
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = labelColor,
@@ -1302,11 +1323,7 @@ private fun WeekGridContent(
         }
         .toSet()
 
-    val weekLabel = buildString {
-        append(formatShortDate(monday))
-        append(" — ")
-        append(formatShortDate(sunday))
-    }
+    val weekLabel = deskDateRange(monday, sunday)
 
     Column(
         modifier = modifier
@@ -1546,12 +1563,6 @@ private fun WeekGridCell(
  * the cell carries no merged semantics, and its vertical origin cannot be derived from the texts.
  */
 internal const val WeekGridCellTestTag = "calendar_week_day_cell"
-
-/** Formats a LocalDate to "Mon D" short form, e.g. "May 12". KMP-safe, no locale. */
-private fun formatShortDate(date: LocalDate): String {
-    val monthAbbrev = date.month.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
-    return "$monthAbbrev ${date.dayOfMonth}"
-}
 
 // ---------------------------------------------------------------------------
 // Empty state

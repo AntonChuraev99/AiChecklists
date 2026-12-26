@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -62,6 +61,15 @@ class CalendarViewModel(
     internal val clock: () -> Long = { currentTimeMillis() },
 ) : AppViewModel<CalendarState, CalendarIntent, Nothing>() {
 
+    /** The local day: the next one comes at midnight, or when a screen is shown again after it. */
+    private val today: Flow<LocalDate> = flow {
+        while (true) {
+            val now = clock()
+            emit(KtInstant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date)
+            delay(MINUTE_MS - now % MINUTE_MS)
+        }
+    }.distinctUntilChanged()
+
     /** Incrementing this triggers a full re-fetch by flatMapLatest. */
     private val _retryTrigger = MutableStateFlow(0)
 
@@ -82,26 +90,17 @@ class CalendarViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(WEEK_STOP_MS), CalendarWeekState.Loading)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun buildWeekFlow(): Flow<CalendarWeekState> {
-        val today = flow {
-            while (true) {
-                val now = clock()
-                emit(KtInstant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date)
-                delay(MINUTE_MS - now % MINUTE_MS)
-            }
-        }.distinctUntilChanged()
-        return today.flatMapLatest { date ->
-            val window = windowRange(date)
-            val extra = shownWeek.map { week -> week?.let { extraRange(window, it) } }
-                .distinctUntilChanged()
-                .flatMapLatest { range -> if (range == null) flowOf(emptyList()) else observe(range) }
-            combine(observe(window), extra) { base, more ->
-                CalendarWeekState.Content(calendarDays(base + more, date, TimeZone.currentSystemDefault())) as CalendarWeekState
-            }
-        }.catch { e ->
-            logger.error(TAG, "calendar week failed to load: ${e.message}", e)
-            emit(CalendarWeekState.Failed)
+    private fun buildWeekFlow(): Flow<CalendarWeekState> = today.flatMapLatest { date ->
+        val window = windowRange(date)
+        val extra = shownWeek.map { week -> week?.let { extraRange(window, it) } }
+            .distinctUntilChanged()
+            .flatMapLatest { range -> if (range == null) flowOf(emptyList()) else observe(range) }
+        combine(observe(window), extra) { base, more ->
+            CalendarWeekState.Content(calendarDays(base + more, date, TimeZone.currentSystemDefault())) as CalendarWeekState
         }
+    }.catch { e ->
+        logger.error(TAG, "calendar week failed to load: ${e.message}", e)
+        emit(CalendarWeekState.Failed)
     }
 
     private fun observe(range: DayRange): Flow<List<TodayReminderInfo>> {
@@ -134,15 +133,18 @@ class CalendarViewModel(
     // ─── Flow assembly ───────────────────────────────────────────────────────
 
     /**
-     * Builds the reminders flow for the configured [-7d, +30d] range.
+     * Builds the reminders flow for the configured [-7d, +30d] range around the current local day.
      *
      * Called once per [_retryTrigger] emission. [catch] translates repository
      * exceptions into [CalendarState.Error] — no silent empty list.
      */
-    private fun buildRemindersFlow() = repository.observeRemindersInRange(
-        fromMs = rangeStart(clock()),
-        toMs = rangeEnd(clock()),
-    ).map { reminders -> mapToState(reminders) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun buildRemindersFlow(): Flow<CalendarState> = today
+        .flatMapLatest {
+            val now = clock()
+            repository.observeRemindersInRange(fromMs = rangeStart(now), toMs = rangeEnd(now))
+        }
+        .map { reminders -> mapToState(reminders) }
         .catch { e ->
             logger.error(TAG, "calendar_range_fetch_failed", e)
             emit(CalendarState.Error(e.message ?: "Unknown error"))
@@ -194,7 +196,6 @@ class CalendarViewModel(
         if (pastDue.isNotEmpty()) {
             result += AgendaItem.DateHeader(
                 epochDay = Long.MIN_VALUE,
-                label = PAST_DUE_LABEL,
                 isPastDue = true,
             )
             pastDue.forEach { result += AgendaItem.ReminderRow(it) }
@@ -214,7 +215,6 @@ class CalendarViewModel(
         for ((day, dayReminders) in byDay.entries.sortedBy { it.key }) {
             result += AgendaItem.DateHeader(
                 epochDay = day,
-                label = formatDayLabel(day, tz),
                 isPastDue = false,
             )
             dayReminders.forEach { result += AgendaItem.ReminderRow(it) }
@@ -247,18 +247,6 @@ class CalendarViewModel(
             .toEpochMilliseconds() / MS_PER_DAY
     }
 
-    /**
-     * Formats a day label like "Tuesday, May 13" from an epoch-day key.
-     * All formatting uses kotlinx-datetime (KMP-safe, no java.time).
-     */
-    internal fun formatDayLabel(epochDay: Long, tz: TimeZone): String {
-        val midnightUtc = Instant.fromEpochMilliseconds(epochDay * MS_PER_DAY)
-        val dt = midnightUtc.toLocalDateTime(tz)
-        val dayName = dt.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-        val monthName = dt.month.name.lowercase().replaceFirstChar { it.uppercase() }
-        return "$dayName, $monthName ${dt.day}"
-    }
-
     /** Range start: 7 days before start of today. */
     private fun rangeStart(nowMs: Long): Long {
         val tz = TimeZone.currentSystemDefault()
@@ -274,7 +262,6 @@ class CalendarViewModel(
     }
 
     companion object {
-        internal const val PAST_DUE_LABEL = "Past due"
         private const val MS_PER_DAY = 86_400_000L
         private const val DAY_MS = 86_400_000L
         private const val MINUTE_MS = 60_000L

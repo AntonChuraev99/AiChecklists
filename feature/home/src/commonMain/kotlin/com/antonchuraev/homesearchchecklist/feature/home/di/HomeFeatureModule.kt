@@ -71,7 +71,13 @@ private fun HomeHintRecord.isFirstDay(): Boolean = group == null ||
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
     viewModelOf(::MainScreenViewModel)
-    viewModelOf(::TodayViewModel)
+    // Explicit, not viewModelOf: that one would ask Koin for the clock too.
+    viewModel {
+        TodayViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(),
+        )
+    }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every
     // dependency (repository, use case, reminder scheduler, display prefs, navigator, analytics,
     // logger) from the aggregated appModule. Registered unconditionally: the entry is always present

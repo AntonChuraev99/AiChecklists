@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -183,12 +184,11 @@ private const val MY_DAY_STOP_MILLIS = 5_000L
  * restarting from scratch without recreating the ViewModel.
  *
  * Sorting contract:
- *   1. Past-due reminders first (reminderAt < nowMs), ascending by reminderAt.
- *   2. Future reminders for today (reminderAt >= nowMs), ascending by reminderAt.
+ *   1. Past-due reminders first (reminderAt before now), ascending by reminderAt.
+ *   2. Future reminders for today (reminderAt from now on), ascending by reminderAt.
  *
- * Date window is recalculated once at init and treated as stable for the session.
- * If the device clock crosses midnight, the user would need to reopen the app to
- * refresh — acceptable for a v1 Today view (same pattern as Todoist, TickTick).
+ * The day, its date and "past due" follow the clock ([minutes]) while a screen is shown and catch up
+ * when the user comes back to it: this ViewModel lives through the night, a morning notification opens it.
  */
 class TodayViewModel(
     private val repository: ChecklistRepository,
@@ -234,10 +234,9 @@ class TodayViewModel(
     private val exactAlarmAsk: ExactAlarmAsk? = null,
     /** "When should I remind you?" about the task just captured: the question the Inbox and the desk show too. */
     val captureQuestion: CaptureQuestionHolder? = null,
+    /** "Now"; tests move it. */
+    private val clock: () -> Long = { currentTimeMillis() },
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
-
-    /** Stable snapshot of "now" at VM creation (epoch millis). */
-    private val nowMs: Long = currentTimeMillis()
 
     /**
      * The task being composed, seeded with THIS screen's default reminder chip.
@@ -299,9 +298,6 @@ class TodayViewModel(
      */
     private var lastCapturedChecklistId: Long? = null
 
-    /** Start-of-today (midnight) and end-of-today (23:59:59.999) in epoch millis. */
-    private val todayRange: Pair<Long, Long> = computeTodayRange(nowMs)
-
     /** Incrementing this cancels the current subscription and re-fetches via flatMapLatest. */
     private val _retryTrigger = MutableStateFlow(0)
 
@@ -319,8 +315,8 @@ class TodayViewModel(
         .defaultStateIn(TodayScreenState.Loading)
 
     /**
-     * The "My day" page of the v2 Calendar tab. Apart from [screenState], which the classic hosts read:
-     * this one ticks every minute while it is on screen and follows the local day across midnight.
+     * The "My day" page of the v2 Calendar tab. Apart from [screenState], which the classic hosts read.
+     * Both tick every minute while on screen and follow the local day across midnight.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val myDay: StateFlow<MyDayState> = _retryTrigger
@@ -332,7 +328,7 @@ class TodayViewModel(
 
     private val minutes: Flow<Long> = flow {
         while (true) {
-            val now = currentTimeMillis()
+            val now = clock()
             emit(now)
             delay(MINUTE_MILLIS - now % MINUTE_MILLIS)
         }
@@ -345,7 +341,7 @@ class TodayViewModel(
         dropper = TaskDropper(repository, reminderScheduler, logger),
         logger = logger,
         minutes = minutes,
-        now = ::currentTimeMillis,
+        now = clock,
         canAddReminder = { _userLimits.value.canAddReminder(it) },
         onReminderLimit = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_EVENING) },
     )
@@ -765,13 +761,34 @@ class TodayViewModel(
      * Called once per [_retryTrigger] emission. [catch] translates repository
      * exceptions into a logged [TodayScreenState.Error] — never a silent stall.
      */
-    private fun buildRemindersFlow() = repository
-        .observeRemindersInRange(todayRange.first, todayRange.second)
-        .map { infos -> mapToState(infos) }
-        .catch { e ->
-            logger.error(TAG, "today_range_fetch_failed", e)
-            emit(TodayScreenState.Error)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun buildRemindersFlow(): Flow<TodayScreenState> {
+        val day = minutes.map { computeTodayRange(it) }.distinctUntilChanged().flatMapLatest { range ->
+            repository.observeRemindersInRange(range.first, range.second)
+                .map<List<TodayReminderInfo>, List<TodayReminderInfo>?> { it }
+                // Here, before combine hands the exception over to its own coroutine: Crashlytics gets the original.
+                .catch { e ->
+                    logRangeFailure(e)
+                    emit(null)
+                }
+                .map { infos -> range to infos }
         }
+        return combine(minutes, day) { now, (range, infos) ->
+            when {
+                infos == null -> TodayScreenState.Error
+                now in range.first..range.second -> mapToState(infos, now)
+                // At midnight the minute may come before the new day's rows: yesterday's are not today's overdue.
+                else -> null
+            }
+        }
+            .filterNotNull()
+            .catch { e ->
+                logRangeFailure(e)
+                emit(TodayScreenState.Error)
+            }
+    }
+
+    private fun logRangeFailure(e: Throwable) = logger.error(TAG, "today_range_fetch_failed", e)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildMyDayFlow(): Flow<MyDayState> {
@@ -937,7 +954,7 @@ class TodayViewModel(
             logger.debug(TAG, "move later: item $itemId is no longer at ${task.dueAt}")
             return@onMyDayTask
         }
-        val now = currentTimeMillis()
+        val now = clock()
         // A reminder that still rings has its place; a passed one needs a new one.
         if (!item.isReminderActive(now) && !_userLimits.value.canAddReminder(repository.countRemindersUnderFreeLimit())) {
             appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_LATER)
@@ -957,7 +974,7 @@ class TodayViewModel(
         }
         val (fill, item) = loadDefaultItem(task.checklistId, itemId)
         // The button says "Today", so the time never slides into tomorrow.
-        val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), currentTimeMillis())
+        val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), clock())
         reminderWriter.write(task.checklistId, fill, item, at, source = SOURCE_MY_DAY_UNDATED)
         exactAlarmAsk?.afterReminderSaved()
         showMovedTo(at)
@@ -992,7 +1009,7 @@ class TodayViewModel(
 
     // ─── Mapping ──────────────────────────────────────────────────────────────
 
-    private fun mapToState(infos: List<TodayReminderInfo>): TodayScreenState {
+    private fun mapToState(infos: List<TodayReminderInfo>, nowMs: Long): TodayScreenState {
         if (infos.isEmpty()) return TodayScreenState.Empty
 
         // Build display items, carrying reminderAt and priority for sorting alongside.
@@ -1006,7 +1023,7 @@ class TodayViewModel(
         val todayFutureTriples = mutableListOf<Triple<TodayReminderItem, Long, Int>>()
 
         for (info in infos) {
-            val item = info.toDisplayItem()
+            val item = info.toDisplayItem(nowMs)
             val triple = Triple(item, info.reminderAt, info.priority)
             if (item.isPastDue) pastDueTriples.add(triple) else todayFutureTriples.add(triple)
         }
@@ -1018,13 +1035,13 @@ class TodayViewModel(
         todayFutureTriples.sortWith(comparator)
 
         return TodayScreenState.Success(
-            dateLabel = buildDateLabel(nowMs),
+            epochDay = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(TimeZone.currentSystemDefault()).date.toEpochDays(),
             pastDue = pastDueTriples.map { it.first },
             today = todayFutureTriples.map { it.first },
         )
     }
 
-    private fun TodayReminderInfo.toDisplayItem(): TodayReminderItem {
+    private fun TodayReminderInfo.toDisplayItem(nowMs: Long): TodayReminderItem {
         return when (this) {
             is TodayReminderInfo.ChecklistLevel -> TodayReminderItem(
                 id = "cl_${checklistId}_${reminderAt}",
@@ -1087,18 +1104,6 @@ class TodayViewModel(
             val startMs = startOfDay.toInstant(tz).toEpochMilliseconds()
             val endMs = endOfDay.toInstant(tz).toEpochMilliseconds()
             return startMs to endMs
-        }
-
-        /**
-         * Formats "Tuesday, May 6" from epoch millis using the current system timezone.
-         * All formatting done with kotlinx-datetime (KMP-safe, no java.time).
-         */
-        internal fun buildDateLabel(nowMs: Long): String {
-            val tz = TimeZone.currentSystemDefault()
-            val dt = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(tz)
-            val dayName = dt.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-            val monthName = dt.month.name.lowercase().replaceFirstChar { it.uppercase() }
-            return "$dayName, $monthName ${dt.day}"
         }
 
         /**

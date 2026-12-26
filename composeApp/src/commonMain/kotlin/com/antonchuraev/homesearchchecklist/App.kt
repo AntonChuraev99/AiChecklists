@@ -85,6 +85,8 @@ import com.antonchuraev.homesearchchecklist.navigation.SettingsEntry
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
 import com.antonchuraev.homesearchchecklist.navigation.chatDockKeepExpanded
 import com.antonchuraev.homesearchchecklist.navigation.rememberShellHostedNav
+import com.antonchuraev.homesearchchecklist.navigation.showCalendarTab
+import com.antonchuraev.homesearchchecklist.navigation.trimToInboxRoot
 import com.antonchuraev.homesearchchecklist.navigation.V2Destination
 import com.antonchuraev.homesearchchecklist.navigation.V2NavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.V2ShellMetrics
@@ -1542,6 +1544,9 @@ fun App() {
             // and a second tap on the same tab would emit the same value and do nothing.
             var v2InboxHomeSignal by remember { mutableIntStateOf(0) }
 
+            // The Calendar tab must show its "My day" page, whichever one it was left on. The screen spends it.
+            var openMyDayPage by remember { mutableStateOf(false) }
+
             // The v2 Ask pill's mic: open the chat dock ALREADY RECORDING. Pass it to
             // V2NavigationShell as `onOpenChatVoice`.
             //
@@ -1794,23 +1799,7 @@ fun App() {
                 // the stack on each tap and Android BACK would walk the tab history instead of
                 // returning home. This is the Main branch's pop-to-existing idiom generalised to all
                 // four tabs, and it keeps each tab exactly one entry deep.
-                val inboxIdx = navigator.backStack.indexOfFirst { it is AppNavRoute.Inbox }
-                if (inboxIdx < 0) {
-                    // Recovery branch for a stack whose v2 root was displaced. popToRootThenPush now
-                    // collapses to whichever top-level route the stack already has, so the ordinary
-                    // create/deep-link paths keep Inbox — but a stack seeded before that (process
-                    // death restoring an older back stack, navigateToMainScreen(clearBackStack = true))
-                    // can still arrive here. Re-root in place rather than trimming to a foreign [0],
-                    // which would leave "Inbox" selected while Main is on screen.
-                    navigator.backStack[0] = AppNavRoute.Inbox
-                    while (navigator.backStack.size > 1) {
-                        navigator.backStack.removeAt(navigator.backStack.size - 1)
-                    }
-                } else {
-                    while (navigator.backStack.size > inboxIdx + 1) {
-                        navigator.backStack.removeAt(navigator.backStack.size - 1)
-                    }
-                }
+                navigator.backStack.trimToInboxRoot()
             }
 
             // The plate's "Add task" on Projects, Overview and the Home desk. The capture dock lives in the
@@ -2823,6 +2812,8 @@ fun App() {
                             captureDockOpen = v2CreateDockOpen,
                             onCaptureDockDismiss = { v2CreateDockOpen = false },
                             onAskGisti = askGistiFromCapture,
+                            openMyDay = openMyDayPage,
+                            onMyDayOpened = { openMyDayPage = false },
                             // The inline add-task row replaced the shell's "+" FAB here. Chat first:
                             // both are bottom docks and leaving the chat mounted would stack two of
                             // them on one screen — the mirror of what onOpenChat does to capture.
@@ -3105,6 +3096,16 @@ fun App() {
                         }
                         request.signedInLists?.let(showSignedIn)
                     }
+                    ShellLaunch.OpenMyDay ->
+                        if (showV2Shell) {
+                            // The route-change closer does not run when the Calendar tab is already open.
+                            v2ChatDockOpen = false
+                            v2CreateDockOpen = false
+                            openMyDayPage = true
+                            navigator.backStack.showCalendarTab()
+                        } else {
+                            navigator.navigateToToday()
+                        }
                     is ShellLaunch.OpenCapture -> {
                         val step = captureLaunchStep(
                             request = request,
