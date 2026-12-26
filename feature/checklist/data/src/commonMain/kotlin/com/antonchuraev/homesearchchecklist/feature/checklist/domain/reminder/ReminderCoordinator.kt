@@ -60,8 +60,8 @@ class ReminderCoordinator(
     }
 
     /**
-     * Writes a checklist-level repeat schedule whose first occurrence is today at
-     * [timeOfDayMinutes] if still ahead, otherwise tomorrow — then arms that occurrence.
+     * Writes a checklist-level repeat schedule whose first occurrence is [firstRepeatTriggerAt] —
+     * then arms that occurrence.
      *
      * @return the first trigger time that was written and armed (callers mirror it into UI state).
      */
@@ -70,7 +70,7 @@ class ReminderCoordinator(
         rule: ReminderRepeatRule,
         timeOfDayMinutes: Int,
     ): Long {
-        val firstTriggerAt = firstRepeatTriggerAt(timeOfDayMinutes, now(), timeZone())
+        val firstTriggerAt = firstRepeatTriggerAt(rule, timeOfDayMinutes, now(), timeZone())
         repository.setRepeatSchedule(checklistId, rule, timeOfDayMinutes, firstTriggerAt)
         scheduler.scheduleRepeat(checklistId, firstTriggerAt)
         return firstTriggerAt
@@ -126,7 +126,7 @@ class ReminderCoordinator(
         }
         disarmItemIfActive(checklistId, fill.id, item)
 
-        val nextAt = firstRepeatTriggerAt(repeatTimeOfDayMinutes, now(), timeZone())
+        val nextAt = firstRepeatTriggerAt(repeatRule, repeatTimeOfDayMinutes, now(), timeZone())
         val updatedItem = item
             .withRepeatRule(repeatRule, repeatTimeOfDayMinutes, nextAt)
             .withReminderAt(reminderAt)

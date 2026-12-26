@@ -256,14 +256,15 @@ fun TaskDraft.resolveDueOutcome(
         }
 
     val minutes = config.timeHour * MINUTES_PER_HOUR + config.timeMinute
+    val rule = config.toRule()
     return DraftDueOutcome(
         reminderAt = null,
-        repeatRule = config.toRule(),
+        repeatRule = rule,
         repeatTimeOfDayMinutes = minutes,
         // Shared with the item-scoped path rather than re-derived: handing AlarmManager a trigger in
         // the past makes it fire immediately, i.e. a daily reminder that rings the instant it is
         // created and then not again that day. The rule lives beside its tests in the Inbox package.
-        repeatFirstTriggerAt = firstRepeatTriggerAt(minutes, now, timeZone),
+        repeatFirstTriggerAt = firstRepeatTriggerAt(rule, minutes, now, timeZone),
     )
 }
 

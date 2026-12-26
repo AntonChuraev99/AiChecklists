@@ -549,7 +549,7 @@ class CreateChecklistViewModel(
             }
             if (repeat != null) {
                 val minutes = state.repeatTimeOfDayMinutes ?: DEFAULT_REPEAT_MINUTES
-                // Today at [minutes] if still ahead, otherwise tomorrow — written, then armed.
+                // The first occurrence of the rule at [minutes] — written, then armed.
                 reminderCoordinator.setChecklistRepeat(checklistId, repeat, minutes)
                 analyticsTracker.event(AnalyticsEvents.Reminder.REPEAT_SCHEDULE_SET, mapOf(
                     "type" to repeat.type.name,

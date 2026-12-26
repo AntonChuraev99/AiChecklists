@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.lexicon.EnDateLexicon
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.lexicon.RuDateLexicon
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
@@ -120,7 +121,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         val nowLocal = nowInstant.toLocalDateTime(timeZone)
 
         // Priority 1: Repeat phrases
-        tryParseRepeat(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
+        tryParseRepeat(normalized, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)?.let { return it }
 
         // Priority 2: Weekday + optional time
         tryParseWeekday(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
@@ -148,6 +149,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         lowerEn: String,
         nowLocal: LocalDateTime,
         timeZone: TimeZone,
+        nowInstant: Instant,
     ): ParsedDateToken? {
         // Fixed repeat keys (non-weekday-specific)
         data class RepeatEntry(val key: RepeatKey, val phrases: Set<String>, val isRu: Boolean)
@@ -175,7 +177,12 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
                 val repeatRule = toRepeatRule(entry.key)
                 // Compute first trigger: next occurrence from now using the repeat time
                 val timeMinutes = extractTimeMinutes(original, lower, entry.isRu)
-                val reminderAt = computeFirstRepeatTrigger(nowLocal, timeZone, timeMinutes)
+                val reminderAt = firstRepeatTriggerAt(
+                    rule = repeatRule,
+                    timeOfDayMinutes = timeMinutes ?: DEFAULT_TIME_MINUTES,
+                    now = nowInstant,
+                    timeZone = timeZone,
+                )
                 val chipDisplay = buildRepeatChipDisplay(entry.key, timeMinutes)
                 return ParsedDateToken(
                     originalSubstring = substring,
@@ -644,20 +651,6 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         val date = if (timeMinutes > nowMinutes) nowLocal.date
         else nowLocal.date.plus(1, DateTimeUnit.DAY)
         return dateTimeToMillis(date, timeMinutes, timeZone)
-    }
-
-    /**
-     * Computes the first trigger for a repeat rule starting from [nowLocal].
-     * Uses [timeMinutes] if given, otherwise [DEFAULT_TIME_MINUTES].
-     * The trigger is always in the future (>= now + 1 minute).
-     */
-    private fun computeFirstRepeatTrigger(
-        nowLocal: LocalDateTime,
-        timeZone: TimeZone,
-        timeMinutes: Int?,
-    ): Long {
-        val effectiveTime = timeMinutes ?: DEFAULT_TIME_MINUTES
-        return resolveTimeToday(nowLocal, timeZone, effectiveTime)
     }
 
     private fun dateTimeToMillis(date: LocalDate, totalMinutes: Int, timeZone: TimeZone): Long {

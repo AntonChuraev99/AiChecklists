@@ -1519,8 +1519,8 @@ class ChecklistDetailViewModel(
             templateItemId = newChecklistItem.id,
         )
         val withRepeat = if (finalRepeatRule != null && finalRepeatTimeOfDayMinutes != null) {
-            // First trigger: the shared rule (today if still ahead, else tomorrow).
             val firstTriggerAt = firstRepeatTriggerAt(
+                rule = finalRepeatRule,
                 timeOfDayMinutes = finalRepeatTimeOfDayMinutes,
                 now = Clock.System.now(),
                 timeZone = TimeZone.currentSystemDefault(),
@@ -2499,8 +2499,7 @@ class ChecklistDetailViewModel(
         val timeMinutes = config.timeHour * 60 + config.timeMinute
 
         viewModelScope.launch {
-            // Writes the schedule with its first occurrence (today if still ahead, else tomorrow),
-            // then arms exactly that occurrence.
+            // Writes the schedule with its first occurrence, then arms exactly that occurrence.
             val firstTriggerAt = reminderCoordinator.setChecklistRepeat(state.checklist.id, rule, timeMinutes)
 
             updateContentState {
