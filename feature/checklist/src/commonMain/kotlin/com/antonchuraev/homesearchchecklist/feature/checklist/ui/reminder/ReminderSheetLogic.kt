@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -22,7 +23,6 @@ internal const val MAX_REPEAT_INTERVAL = 99
 private const val MINUTE_MILLIS = 60_000L
 private const val HOUR_MILLIS = 60 * MINUTE_MILLIS
 private const val MORNING_HOUR = 9
-private const val EVENING_HOUR = 18
 private val WorkingWeek = setOf(1, 2, 3, 4, 5)
 
 // ─── Once ─────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@ internal fun onceChoices(nowMillis: Long, timeZone: TimeZone): List<OnceChoice> 
 }
 
 /**
- * The row the stored [reminderAt] belongs to; null = none of them, the date is the user's own. At 17:00
+ * The row the stored [reminderAt] belongs to; null = none of them, the date is the user's own. At 18:00
  * "In 1 hour" and "Tonight" are the same minute: the row with a fixed hour wins, it stays true later.
  */
 internal fun List<OnceChoice>.chosenFor(reminderAt: Long?): OnceOption? {

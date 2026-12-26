@@ -32,6 +32,7 @@ val onboardingFeatureModule = module {
             reminderCoordinator = get(),
             dateParser = get(),
             account = get(),
+            reminderQuestion = getOrNull(),
             isCallAvailable = params.getOrNull<Boolean>() ?: false,
             isDebugBuild = get(named("isDebugBuild")),
         )

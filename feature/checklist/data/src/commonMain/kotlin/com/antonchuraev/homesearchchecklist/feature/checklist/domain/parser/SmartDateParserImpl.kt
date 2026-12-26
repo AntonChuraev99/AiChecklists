@@ -51,6 +51,8 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         /** Default reminder time when user gave a day but no explicit time: 09:00 */
         const val DEFAULT_TIME_MINUTES = 9 * 60
 
+        const val NOON_MINUTES = 12 * 60
+
         /** Regex for a clock time: 9:00, 09:30, 9, 15 — captured in named groups. */
         val CLOCK_REGEX = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?!\d)""")
 
@@ -127,6 +129,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         tryParseWeekday(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
 
         // Priority 3: Relative day + optional time
+        tryParseTonight(normalized, lowerEn, nowLocal, timeZone)?.let { return it }
         tryParseRelativeDay(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
 
         // Priority 4: Time-of-day word only
@@ -340,6 +343,35 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             }
         }
         return null
+    }
+
+    /**
+     * "tonight" = this evening, "tonight at 8" = 20:00. Null once that moment has passed: the same words an
+     * hour later would mean tomorrow, which is not what was typed.
+     */
+    private fun tryParseTonight(
+        original: String,
+        lower: String,
+        nowLocal: LocalDateTime,
+        timeZone: TimeZone,
+    ): ParsedDateToken? {
+        val range = EnDateLexicon.tonight.firstNotNullOfOrNull { findPhraseRange(lower, it) } ?: return null
+        val named = extractTimeMinutes(original, lower, isRu = false)
+        val minutes = when {
+            named == null -> EnDateLexicon.eveningTime
+            named < NOON_MINUTES -> named + NOON_MINUTES
+            else -> named
+        }
+        if (minutes <= nowLocal.hour * 60 + nowLocal.minute) return null
+        return ParsedDateToken(
+            originalSubstring = original.substring(range),
+            startIndex = range.first,
+            endIndex = range.last + 1,
+            display = ChipDisplay.RelativeDay(DayKey.TODAY, minutes),
+            reminderAt = dateTimeToMillis(nowLocal.date, minutes, timeZone),
+            repeatRule = null,
+            timeOfDayMinutes = minutes,
+        )
     }
 
     private fun DayKey.daysOffset() = when (this) {

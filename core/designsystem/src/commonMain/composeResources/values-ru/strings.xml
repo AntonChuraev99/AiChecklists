@@ -753,11 +753,33 @@
     <string name="reminder_repeat_custom">Настроить…</string>
 
     <!-- Интервал повторения -->
-    <string name="reminder_repeat_every">Каждые</string>
-    <string name="reminder_repeat_days">дней</string>
-    <string name="reminder_repeat_weeks">недель</string>
-    <string name="reminder_repeat_months">месяцев</string>
-    <string name="reminder_repeat_years">лет</string>
+    <!-- Одна строка и плашки под ней: «Раз в 2» · «дня» «недели». Плашки согласуются с числом; «Раз в»
+         не зависит ни от числа, ни от рода, а «Каждые» при единице меняется: каждый день, каждую неделю. -->
+    <string name="reminder_repeat_every">Раз в</string>
+    <plurals name="reminder_repeat_days">
+        <item quantity="one">день</item>
+        <item quantity="few">дня</item>
+        <item quantity="many">дней</item>
+        <item quantity="other">дней</item>
+    </plurals>
+    <plurals name="reminder_repeat_weeks">
+        <item quantity="one">неделю</item>
+        <item quantity="few">недели</item>
+        <item quantity="many">недель</item>
+        <item quantity="other">недель</item>
+    </plurals>
+    <plurals name="reminder_repeat_months">
+        <item quantity="one">месяц</item>
+        <item quantity="few">месяца</item>
+        <item quantity="many">месяцев</item>
+        <item quantity="other">месяцев</item>
+    </plurals>
+    <plurals name="reminder_repeat_years">
+        <item quantity="one">год</item>
+        <item quantity="few">года</item>
+        <item quantity="many">лет</item>
+        <item quantity="other">лет</item>
+    </plurals>
 
     <string name="reminder_repeat_on">Повторять в</string>
     <!-- Дни недели (сокращённо) -->
@@ -2715,6 +2737,17 @@
     <string name="carry_over_moved_tomorrow">Перенесено на завтра</string>
     <string name="carry_over_moved_someday">Дата снята</string>
     <string name="carry_over_failed">Не получилось перенести. Попробуйте ещё раз.</string>
+    <!-- "When should I remind you?" (docs/designs/first-minutes-2026-12-25/SPEC.md, section 4) -->
+    <string name="question_when_title">Когда напомнить?</string>
+    <string name="question_other_time">Другое время</string>
+    <string name="question_no_need">Не надо</string>
+    <!-- %1$s = reminder_when_today / _tomorrow / _date -->
+    <string name="question_confirmed">Напомню %1$s</string>
+    <!-- %1$s = "19:00", remind_strip_tomorrow or remind_strip_date -->
+    <string name="question_saved_silent">Сохранено на %1$s, без уведомления</string>
+    <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
+    <string name="question_answer_a11y">Напомнить %1$s, %2$s</string>
+    <string name="question_other_time_a11y">Другое время, %1$s</string>
     <string name="remind_ask_today">Напомнить в %1$s?</string>
     <string name="remind_ask_tomorrow">Напомнить завтра в %1$s?</string>
     <string name="remind_ask_date">Напомнить %1$s в %2$s?</string>

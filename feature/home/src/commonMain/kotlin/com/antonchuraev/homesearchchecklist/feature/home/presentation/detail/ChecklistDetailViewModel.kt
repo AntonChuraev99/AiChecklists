@@ -1379,8 +1379,7 @@ class ChecklistDetailViewModel(
 
     // computePresetReminderAt used to live here as a private member. It moved to
     // `presentation.create.TaskDraft` verbatim when the create dock became shared: the Inbox and
-    // Today tabs resolve the same three presets, and a second copy of "tonight means 18:00, rolling
-    // to tomorrow past 18:00" is precisely the mirrored-constant drift this project keeps paying for.
+    // Today tabs resolve the same three presets, and a second copy of "what tonight means" is precisely the mirrored-constant drift this project keeps paying for.
 
     /**
      * Open the repeat-config sheet for the item-create Repeat chip. Reuses the existing repeat
@@ -1474,7 +1473,6 @@ class ChecklistDetailViewModel(
         val chipRepeatConfig = state.itemCreateRepeat
         val chipImportant = state.itemCreateImportant
 
-        val finalReminderAt: Long? = chipReminderAt ?: reminderAt
         val finalRepeatRule: ReminderRepeatRule?
         val finalRepeatTimeOfDayMinutes: Int?
         if (chipRepeatConfig != null) {
@@ -1484,6 +1482,9 @@ class ChecklistDetailViewModel(
             finalRepeatRule = repeatRule
             finalRepeatTimeOfDayMinutes = repeatTimeOfDayMinutes
         }
+        // "Every weekday at 9" is read as a date AND a repeat for the same minute: only the repeat rings, as in
+        // the capture dock. A date chip is the person's own choice and stays next to a repeat.
+        val finalReminderAt: Long? = chipReminderAt ?: reminderAt.takeIf { finalRepeatRule == null }
 
         // Clear input state immediately (optimistic UX). In item-create mode also reset the per-item
         // chip selections but STAY in item-create mode (itemCreateMode left as-is) so the keyboard

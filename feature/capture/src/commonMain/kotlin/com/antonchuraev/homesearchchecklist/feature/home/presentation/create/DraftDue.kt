@@ -223,7 +223,7 @@ data class DraftDueOutcome(
  * What to write on the new item for the due date staged on this draft.
  *
  * [resolveReminderAtNow] is re-run here rather than trusting [TaskDraft.reminderAt]: the dock stays
- * open while the user types, so a "Tonight" tapped at 17:50 and sent at 18:10 has to roll forward
+ * open while the user types, so a "Tonight" tapped at 18:50 and sent at 19:10 has to roll forward
  * instead of being filed into the past.
  *
  * A staged repeat and a one-shot are mutually exclusive on the draft (`withRepeat` and

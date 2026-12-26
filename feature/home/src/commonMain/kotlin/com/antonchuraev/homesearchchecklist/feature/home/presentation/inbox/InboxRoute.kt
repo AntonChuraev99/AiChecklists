@@ -26,6 +26,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.While
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.homePageStateOwner
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -250,5 +253,12 @@ fun InboxRoute(
         projectStart = projectStart,
         onAddWidget = onAddWidget,
         captureVoice = voice,
+        question = rememberQuestionSlot(viewModel.captureQuestion),
     )
+    viewModel.captureQuestion?.let { holder ->
+        WhilePageShown {
+            val surface = if (dockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List
+            CaptureQuestionHost(holder, surface, snackbarHostState)
+        }
+    }
 }

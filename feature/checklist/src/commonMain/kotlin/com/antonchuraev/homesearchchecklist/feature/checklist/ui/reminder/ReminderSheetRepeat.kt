@@ -248,13 +248,14 @@ private fun OtherRepeat(
                     contentAlignment = Alignment.Center,
                 ) {
                     Pill(
-                        text = stringResource(
+                        text = pluralStringResource(
                             when (unit) {
-                                RepeatType.DAILY -> Res.string.reminder_repeat_days
-                                RepeatType.WEEKLY -> Res.string.reminder_repeat_weeks
-                                RepeatType.MONTHLY -> Res.string.reminder_repeat_months
-                                RepeatType.YEARLY -> Res.string.reminder_repeat_years
+                                RepeatType.DAILY -> Res.plurals.reminder_repeat_days
+                                RepeatType.WEEKLY -> Res.plurals.reminder_repeat_weeks
+                                RepeatType.MONTHLY -> Res.plurals.reminder_repeat_months
+                                RepeatType.YEARLY -> Res.plurals.reminder_repeat_years
                             },
+                            config.interval,
                         ),
                         highlighted = selected,
                     )

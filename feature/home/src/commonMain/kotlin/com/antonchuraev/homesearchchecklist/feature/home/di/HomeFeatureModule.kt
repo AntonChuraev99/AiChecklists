@@ -40,7 +40,25 @@ import androidx.compose.runtime.snapshotFlow
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.bind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeHintGroup
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeHintRecord
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetDeps
+
+/** A tab beside Home. A list opened over Home is not one: the person is on the way back. */
+private fun AppNavRoute?.isOtherTab(): Boolean =
+    this is AppNavRoute.Projects || this is AppNavRoute.Calendar || this is AppNavRoute.Today || this is AppNavRoute.Overview
+
+/** Not known yet counts too: the group is written on the first visit to Home. */
+private fun HomeHintRecord.isFirstDay(): Boolean = group == null ||
+    group == HomeHintGroup.New && groupDay == epochDayOf(kotlin.time.Clock.System.now().toEpochMilliseconds(), TimeZone.currentSystemDefault())
 
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
@@ -66,8 +84,28 @@ val homeFeatureModule = module {
             reminderCoordinator = get(),
             homeHints = get(),
             carryOver = get<CarryOverUseCase>().asSource(),
+            captureQuestion = get(),
         )
     }
+    // One per process: onboarding raises the question before Home exists, and the list, the desk and the capture dock
+    // show the same one.
+    single {
+        val navigator = get<AppNavigator>()
+        val limits = get<GetUserLimitsUseCase>()
+        CaptureQuestionHolder(
+            repository = get(),
+            coordinator = get(),
+            datastore = get(),
+            supported = get<ChecklistReminderScheduler>().supportsSystemNotifications,
+            limits = { limits().first() },
+            session = get(),
+            analytics = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            otherTab = snapshotFlow { (navigator.backStack.lastOrNull() as? AppNavRoute).isOtherTab() },
+            firstDay = get<HintsRepository>().homeHints.map { it.isFirstDay() },
+        )
+    } bind TaskReminderQuestion::class
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
     // is always present in App.kt's entryProvider, and it simply never resolves on the classic layout.
     viewModelOf(::ProjectsViewModel)
@@ -123,6 +161,7 @@ val homeFeatureModule = module {
                     )
                 },
                 hints = get(),
+                captureQuestion = get(),
             ),
         )
     }

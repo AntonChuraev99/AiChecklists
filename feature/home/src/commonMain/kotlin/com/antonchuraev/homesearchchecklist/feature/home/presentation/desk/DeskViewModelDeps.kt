@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.Ca
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiDeps
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import kotlinx.coroutines.flow.Flow
 
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
  * @property waitsForVisit true = the ViewModel may be created before anyone opens the desk (the Home tab
  *   builds the page ahead): one-time news ([landing], `RestoredFromAccount`) is taken only while it is visible.
  * @property ai making AI widgets; null, or not [DeskAiDeps.available] = no entry shows. Kept ones are drawn either way.
+ * @property captureQuestion "When should I remind you?" about the last task: the same question the list shows.
  * @property hints told what the user did on the desk; also holds the one offer per day the pin offer obeys.
  */
 class DeskViewModelDeps(
@@ -46,6 +48,7 @@ class DeskViewModelDeps(
     val waitsForVisit: Boolean = false,
     val ai: DeskAiDeps? = null,
     val hints: HomeHintJournal? = null,
+    val captureQuestion: CaptureQuestionHolder? = null,
 )
 
 /**

@@ -771,11 +771,24 @@
     <string name="reminder_repeat_custom">Custom…</string>
 
     <!-- Repeat interval -->
+    <!-- One line and the chips under it: "Every 2" · "days" "weeks". The chips follow the number. -->
     <string name="reminder_repeat_every">Every</string>
-    <string name="reminder_repeat_days">days</string>
-    <string name="reminder_repeat_weeks">weeks</string>
-    <string name="reminder_repeat_months">months</string>
-    <string name="reminder_repeat_years">years</string>
+    <plurals name="reminder_repeat_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="reminder_repeat_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">weeks</item>
+    </plurals>
+    <plurals name="reminder_repeat_months">
+        <item quantity="one">month</item>
+        <item quantity="other">months</item>
+    </plurals>
+    <plurals name="reminder_repeat_years">
+        <item quantity="one">year</item>
+        <item quantity="other">years</item>
+    </plurals>
 
     <string name="reminder_repeat_on">Repeat on</string>
     <!-- Weekdays (short) -->
@@ -2785,6 +2798,17 @@
     <string name="carry_over_moved_tomorrow">Moved to tomorrow</string>
     <string name="carry_over_moved_someday">Date removed</string>
     <string name="carry_over_failed">Couldn't move. Try again.</string>
+    <!-- "When should I remind you?" (docs/designs/first-minutes-2026-12-25/SPEC.md, section 4) -->
+    <string name="question_when_title">When should I remind you?</string>
+    <string name="question_other_time">Other time</string>
+    <string name="question_no_need">No need</string>
+    <!-- %1$s = reminder_when_today / _tomorrow / _date -->
+    <string name="question_confirmed">I'll remind you %1$s</string>
+    <!-- %1$s = "19:00", remind_strip_tomorrow or remind_strip_date -->
+    <string name="question_saved_silent">Saved for %1$s, without a notification</string>
+    <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
+    <string name="question_answer_a11y">Remind %1$s, %2$s</string>
+    <string name="question_other_time_a11y">Other time, %1$s</string>
     <string name="remind_ask_today">Remind you at %1$s?</string>
     <string name="remind_ask_tomorrow">Remind you tomorrow at %1$s?</string>
     <string name="remind_ask_date">Remind you on %1$s at %2$s?</string>

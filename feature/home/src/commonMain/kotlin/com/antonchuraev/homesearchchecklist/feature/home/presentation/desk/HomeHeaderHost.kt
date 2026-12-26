@@ -92,8 +92,9 @@ internal class HomeDeskHeader(
     /** The sheets [DeskRoute] keeps to itself: Home settings and the manual export. */
     var ownSheetOpen: Boolean by mutableStateOf(false)
     var snackbar: SnackbarHostState? by mutableStateOf(null)
+    var questionShown: Boolean by mutableStateOf(false)
 
-    /** No place for a hint: [busy], another sheet, an offer, or a widget being built. */
-    val engaged: Boolean get() = busy || ownSheetOpen || content?.pinOffer == true ||
+    /** No place for a hint: [busy], another sheet, a question, an offer, or a widget being built. */
+    val engaged: Boolean get() = busy || ownSheetOpen || questionShown || content?.pinOffer == true ||
             content?.aiStudio?.let { it.open || it.onStage || it.notice != null } == true
 }

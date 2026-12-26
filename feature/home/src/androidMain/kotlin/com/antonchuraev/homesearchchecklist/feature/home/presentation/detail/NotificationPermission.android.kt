@@ -55,6 +55,7 @@ private class AskProbe {
 
 @Composable
 actual fun rememberNotificationPermissionController(
+    openSettingsWhenBlocked: Boolean,
     onResult: (NotificationPermissionResult) -> Unit,
 ): NotificationPermissionController {
     val context = LocalContext.current
@@ -86,7 +87,7 @@ actual fun rememberNotificationPermissionController(
         NotificationPermissionLedger.record(context, outcome)
         // Blocked with no dialog: the tap must still DO something visible — open the app's
         // notification settings right away, the only place this can be fixed.
-        val openedSettings = outcome == NotificationDialogOutcome.BlockedNoDialog
+        val openedSettings = openSettingsWhenBlocked && outcome == NotificationDialogOutcome.BlockedNoDialog
         if (openedSettings) openAppNotificationSettings(context, logger)
         currentOnResult.value(
             NotificationPermissionResult(
@@ -115,6 +116,7 @@ actual fun rememberNotificationPermissionController(
                 }
                 action
             },
+            refusedBefore = { rationale(context) },
         )
     }
 }

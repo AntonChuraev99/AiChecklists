@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
@@ -72,7 +71,6 @@ sealed interface ItemSheetAction {
     data class ReminderFullScreenToggled(val enabled: Boolean) : ItemSheetAction
     data object ReminderAddToCalendar : ItemSheetAction
     data object ReminderUpgradeClick : ItemSheetAction
-    data class RepeatTypeSelected(val type: RepeatType) : ItemSheetAction
     data class SmartPresetSelected(val config: PendingRepeatConfig) : ItemSheetAction
     data class RepeatIntervalChanged(val interval: Int) : ItemSheetAction
     data class WeekDayToggled(val dayNumber: Int) : ItemSheetAction

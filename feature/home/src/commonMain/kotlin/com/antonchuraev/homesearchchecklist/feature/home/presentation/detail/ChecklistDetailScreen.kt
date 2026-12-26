@@ -2386,7 +2386,6 @@ private fun ChecklistDetailContent(
                 activeTab = state.activeReminderTab,
                 currentReminder = state.checklist.reminderAt,
                 currentRepeatRule = state.checklist.repeatRule,
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.reminderSheetLocked },
@@ -2398,7 +2397,6 @@ private fun ChecklistDetailContent(
                 onPresetSelected = { onIntent(ChecklistDetailIntent.OnReminderPresetSelected(it)) },
                 onCustomDateRequested = { onIntent(ChecklistDetailIntent.OnCustomDateRequested) },
                 onRemoveReminder = { onIntent(ChecklistDetailIntent.OnRemoveReminder) },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },
@@ -2431,7 +2429,6 @@ private fun ChecklistDetailContent(
                 // Intentionally no fallback to raw enum name (e.g. "DAILY"):
                 // prefer hiding CurrentRepeatCard entirely over showing meaningless
                 // text. The card has a `summary != null` guard.
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.itemReminderSheetLocked },
@@ -2453,7 +2450,6 @@ private fun ChecklistDetailContent(
                         onIntent(ChecklistDetailIntent.OnRemoveItemReminder(itemReminderItem.id))
                     }
                 },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },
@@ -2500,7 +2496,6 @@ private fun ChecklistDetailContent(
                 activeTab = state.activeReminderTab,
                 currentReminder = state.itemCreateReminderAt,
                 currentRepeatRule = state.itemCreateRepeat?.toRule(),
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.itemCreateRepeatSheetLocked },
@@ -2510,7 +2505,6 @@ private fun ChecklistDetailContent(
                 onPresetSelected = { triggerAt -> onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(triggerAt)) },
                 onCustomDateRequested = { onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested) },
                 onRemoveReminder = { onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },

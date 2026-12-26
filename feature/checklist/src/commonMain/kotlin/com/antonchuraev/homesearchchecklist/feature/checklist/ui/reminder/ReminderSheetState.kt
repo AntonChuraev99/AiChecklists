@@ -41,8 +41,6 @@ data class ReminderSheetState(
     val activeTab: ReminderTab = ReminderTab.ONCE,
     val currentReminder: Long? = null,
     val currentRepeatRule: ReminderRepeatRule? = null,
-    /** Not read any more: the "Now: …" line is built from [currentRepeatRule]. Callers still pass it. */
-    val repeatRuleSummary: String? = null,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
     val showEndConditionPicker: Boolean = false,
     /** The free reminder limit the user has reached, named on the sheet. Null = not locked. */
@@ -77,7 +75,6 @@ data class ReminderSheetCallbacks(
     val onCustomDateRequested: () -> Unit,
     val onRemoveReminder: () -> Unit,
     // Repeat tab
-    val onRepeatTypeSelected: (RepeatType) -> Unit,
     val onSmartPresetSelected: (PendingRepeatConfig) -> Unit,
     val onRepeatIntervalChanged: (Int) -> Unit,
     val onWeekDayToggled: (Int) -> Unit,

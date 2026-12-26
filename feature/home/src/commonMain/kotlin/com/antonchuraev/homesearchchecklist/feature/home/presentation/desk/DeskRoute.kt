@@ -51,6 +51,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.rememberDeskLocalUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.stringRes
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -99,8 +102,10 @@ fun DeskRoute(
     var exportManualVisible by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val ownSheetOpen = settingsOpen || exportManualVisible
+    val question = rememberQuestionSlot(viewModel.captureQuestion)
     SideEffect {
         header?.desk?.ownSheetOpen = ownSheetOpen
+        header?.desk?.questionShown = question?.busy == true
         header?.desk?.snackbar = snackbarHostState
     }
     val latestOnAddItem by rememberUpdatedState(onAddItem)
@@ -223,6 +228,7 @@ fun DeskRoute(
             local = local,
             scroll = scroll,
             header = header,
+            question = question,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },
             itemSheet = { DeskItemSheet(state as? DeskScreenState.Content, viewModel::sendIntent) },
@@ -234,6 +240,7 @@ fun DeskRoute(
     }
 
     WhilePageShown {
+        viewModel.captureQuestion?.let { CaptureQuestionHost(it, CaptureQuestionSurface.Desk, snackbarHostState) }
         val content = state as? DeskScreenState.Content
         content?.listPicker?.let { picker ->
             DeskListPickerSheet(

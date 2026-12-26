@@ -27,7 +27,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
@@ -35,7 +34,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
@@ -221,7 +219,6 @@ internal class ItemSheetController(
                 close()
                 onUpgradeClick()
             }
-            is ItemSheetAction.RepeatTypeSelected -> selectRepeatType(action.type)
             is ItemSheetAction.SmartPresetSelected -> updateRepeatConfig { action.config }
             is ItemSheetAction.RepeatIntervalChanged -> updateRepeatConfig {
                 it.copy(interval = action.interval.coerceIn(1, 99), isCustom = true)
@@ -535,7 +532,6 @@ internal class ItemSheetController(
                         fullScreen = item.reminderFullScreen,
                         pendingRepeatConfig = repeatConfigOf(item)
                             ?: PendingRepeatConfig().takeIf { tab == ReminderTab.REPEAT && initialTab != null },
-                        repeatRuleSummary = repeatConfigOf(item)?.let(::buildRepeatSummary),
                     ),
                     // Android 13+: an alarm scheduled without the permission is posted and dropped.
                     notificationPermissionOpen = !reminderScheduler.hasNotificationPermission(),
@@ -583,11 +579,6 @@ internal class ItemSheetController(
                 ),
             )
         }
-    }
-
-    private fun selectRepeatType(type: RepeatType) = updateRepeatConfig {
-        // A type switch drops the interval and weekdays of the previous type (no invisible rule).
-        it.copy(type = type, isCustom = false, interval = 1, weekDays = emptySet())
     }
 
     private inline fun updateRepeatConfig(update: (PendingRepeatConfig) -> PendingRepeatConfig) {

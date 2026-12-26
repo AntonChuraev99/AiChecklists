@@ -21,6 +21,8 @@ import aichecklists.core.designsystem.generated.resources.inbox_task_sheet_move
 import aichecklists.core.designsystem.generated.resources.inbox_title
 import aichecklists.core.designsystem.generated.resources.save
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,6 +132,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.STACK_FONT_SCALE
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.questionMotion
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberSettledQuestion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
@@ -240,6 +249,8 @@ fun InboxScreen(
      * question passes it; nothing here draws one.
      */
     questionOnScreen: Boolean = false,
+    /** "When should I remind you?" and its answers: in the open dock above the field, otherwise above the plate. */
+    question: CaptureQuestionSlot? = null,
     /** Dictation into the dock's empty field; null = no microphone. */
     captureVoice: CaptureVoice? = null,
 ) {
@@ -269,11 +280,16 @@ fun InboxScreen(
     }
 
     val content = state as? InboxScreenState.Content
+    // The question also stands for its own aftermath: nothing else speaks up under the Android dialog.
+    val asking = questionOnScreen || question?.busy == true
 
     // Can the dock actually be drawn right now? Not the same question as [createDockOpen], because
     // the dock also needs a page to capture INTO — see the [CaptureDockOverlay] mount below, which is the one place
     // that used to ask this.
     val captureDockRenders = createDockOpen && !content?.pages.isNullOrEmpty()
+    val settledQuestion = rememberSettledQuestion(question?.question)
+    // With large text the dock, the keyboard and the question do not fit together: it waits until the dock closes.
+    val dockQuestion = settledQuestion?.takeIf { captureDockRenders && LocalDensity.current.fontScale < STACK_FONT_SCALE }
 
     // ── The flag must never outlive the dock it stands for ───────────────────────────────────────
     // The v2 shell takes the WHOLE bottom navigation off screen while `createDockOpen` is true (the
@@ -355,7 +371,7 @@ fun InboxScreen(
         menuOpen = content?.listMenuOpen == true,
         nowMillis = content?.nowMillis,
         onIntent = onIntent,
-        busy = questionOnScreen || content?.leavesNoRoomForHint() == true,
+        busy = asking || content?.leavesNoRoomForHint() == true,
         snackbar = snackbarHostState,
     )
     if (sharedHeader != null) SideEffect { sharedHeader.list = header }
@@ -380,9 +396,10 @@ fun InboxScreen(
     // nav bar (AppScaffold), so [dockReservePx] — which includes that band — would count it twice.
     val dockPageReservePx = remember { mutableIntStateOf(0) }
     val readDockPageReserve: () -> Int = { dockPageReservePx.intValue }
-    // The same for the hint above the plate. Never both: the dock ends the hint.
+    // The same for the hint and the question above the plate. Never both: the dock ends the hint.
     val hintReservePx = remember { mutableIntStateOf(0) }
-    val readHintReserve: () -> Int = { hintReservePx.intValue }
+    val questionReservePx = remember { mutableIntStateOf(0) }
+    val readHintReserve: () -> Int = { maxOf(hintReservePx.intValue, questionReservePx.intValue) }
 
     // Tap-outside-to-dismiss reads the latest callback without restarting its gesture detector.
     val dismissDock by rememberUpdatedState(onCreateDockDismiss)
@@ -412,21 +429,37 @@ fun InboxScreen(
                     // Owner decision O3: the keyboard goes down while the planner is open (it
                     // and the planner do not fit a 360×800 window together) and comes back on
                     // Done. UI-local — the dock owns focus, the draft is untouched.
-                    inputSuspended = content.due.plannerExpanded || content.capturePickerOpen,
+                    inputSuspended = content.due.plannerExpanded || content.capturePickerOpen || question?.pickerOpen == true,
                     voice = captureVoice,
+                    aboveInput = question?.let { slot ->
+                        {
+                            CaptureQuestionPlace(
+                                question = dockQuestion,
+                                slot = slot,
+                                surface = CaptureQuestionSurface.Dock,
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = AppDimens.SpacingMd),
+                            )
+                        }
+                    },
                     chips = {
-                        CaptureChips(
-                            draft = content.draft,
-                            due = content.due,
-                            onDue = { onIntent(InboxIntent.OnDue(it)) },
-                            onImportant = { onIntent(InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)) },
-                            target = content.capturePage?.toCaptureTarget(),
-                            onTarget = { onIntent(InboxIntent.OnCapturePickerOpen) },
-                            onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
-                            onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
-                            // The tab's own clock, so the chips cannot disagree with the list behind them.
-                            nowMillis = content.nowMillis,
-                        )
+                        // The question is about the last task, the chips about the next one: one at a time.
+                        val (enter, exit) = questionMotion()
+                        AnimatedVisibility(visible = dockQuestion == null, enter = enter, exit = exit) {
+                            Column {
+                                CaptureChips(
+                                    draft = content.draft,
+                                    due = content.due,
+                                    onDue = { onIntent(InboxIntent.OnDue(it)) },
+                                    onImportant = { onIntent(InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)) },
+                                    target = content.capturePage?.toCaptureTarget(),
+                                    onTarget = { onIntent(InboxIntent.OnCapturePickerOpen) },
+                                    onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
+                                    onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
+                                    // The tab's own clock, so the chips cannot disagree with the list behind them.
+                                    nowMillis = content.nowMillis,
+                                )
+                            }
+                        }
                     },
                 )
             }
@@ -518,7 +551,8 @@ fun InboxScreen(
                             onPlanDayClick = onPlanDayClick,
                             projectStart = projectStart,
                             onAddWidget = onAddWidget,
-                            questionOnScreen = questionOnScreen,
+                            questionOnScreen = asking,
+                            quietStart = question?.quietStart == true,
                             menu = { ListMenu(header, Modifier.padding(end = AppDimens.SpacingXs)) },
                         )
                     }
@@ -540,6 +574,24 @@ fun InboxScreen(
                     .fillMaxWidth()
                     .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
                     .padding(bottom = HomeHintGap),
+            )
+        }
+
+        // In the hint's place. A message takes it for as long as it stays, the question comes back after it.
+        if (question != null && !createDockOpen) WhilePageShown {
+            val message by remember(sharedHeader, snackbarHostState) {
+                derivedStateOf { sharedHeader?.messageShown ?: (snackbarHostState.currentSnackbarData != null) }
+            }
+            CaptureQuestionPlace(
+                question = settledQuestion?.takeUnless { message },
+                slot = question,
+                surface = CaptureQuestionSurface.List,
+                reservePx = questionReservePx,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .aboveCaptureDock(NoDockReserve)
+                    .padding(horizontal = AppDimens.SpacingMd)
+                    .padding(bottom = CaptureQuestionGap),
             )
         }
 
@@ -789,6 +841,7 @@ private fun InboxContent(
     projectStart: ProjectStartActions? = null,
     onAddWidget: (() -> Unit)? = null,
     questionOnScreen: Boolean = false,
+    quietStart: Boolean = false,
     menu: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -1027,6 +1080,7 @@ private fun InboxContent(
                         planNudgeSuppressed = planNudgeSuppressed,
                         onPlanDayClick = onPlanDayClick,
                         onIntent = onIntent,
+                        sparseLinkMin = if (questionOnScreen) Int.MAX_VALUE else if (quietStart) 2 else 1,
                         strip = strip,
                         shownStrip = if (page.isInbox) inboxPageStrip else projectPageStrip,
                         projectStart = projectStart,
@@ -1095,6 +1149,8 @@ private val InboxTabRowModifier: Modifier = Modifier
  * @param strip draws the page's strip; the first item of the list, composed always: it animates its own
  *   way in and out, so an empty one is a 0-height item.
  * @param shownStrip what it says on this page, null = nothing.
+ * @param sparseLinkMin from how many tasks a sparse Inbox offers to turn content into a list. Two on the first day:
+ *   a lone first task keeps the page to itself; and never next to a question.
  */
 @Composable
 private fun InboxPageList(
@@ -1112,6 +1168,7 @@ private fun InboxPageList(
     strip: @Composable (InboxStrip?, Boolean) -> Unit,
     shownStrip: InboxStrip?,
     projectStart: ProjectStartActions? = null,
+    sparseLinkMin: Int = 1,
 ) {
     // The screen's horizontal inset, applied PER ITEM instead of once on the list. It used to sit on
     // the LazyColumn's own modifier, and that broke the moment the empty state moved INSIDE the
@@ -1388,7 +1445,7 @@ private fun InboxPageList(
             // their tasks, and the dock's copy is always one tap away regardless.
             //
             // From ONE task up, never at zero: an empty Inbox carries the same link in its start block.
-            if (showAiSourceRow && page.isInbox && page.tasks.size in 1..SparseInboxTaskLimit) {
+            if (showAiSourceRow && page.isInbox && page.tasks.size in sparseLinkMin..SparseInboxTaskLimit) {
                 item(key = "ai_source_row", contentType = "ai_source_row") {
                     InboxSourcesLink(
                         // INBOX_SPARSE only: the empty page reports its own surface.

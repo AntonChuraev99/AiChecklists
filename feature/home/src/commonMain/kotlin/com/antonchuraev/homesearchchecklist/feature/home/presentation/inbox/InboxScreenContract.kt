@@ -12,7 +12,6 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
@@ -101,7 +100,6 @@ data class InboxItemReminderUi(
     val lockedAtLimit: Int? = null,
     val fullScreen: Boolean = false,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
-    val repeatRuleSummary: String? = null,
     val showEndConditionPicker: Boolean = false,
 ) {
     val locked: Boolean get() = lockedAtLimit != null
@@ -497,7 +495,6 @@ sealed interface InboxIntent : Intent {
     data object OnReminderAddToCalendar : InboxIntent
     data object OnReminderUpgradeClick : InboxIntent
 
-    data class OnRepeatTypeSelected(val type: RepeatType) : InboxIntent
     data class OnSmartPresetSelected(val config: PendingRepeatConfig) : InboxIntent
     data class OnRepeatIntervalChanged(val interval: Int) : InboxIntent
     data class OnWeekDayToggled(val dayNumber: Int) : InboxIntent

@@ -99,7 +99,7 @@ import org.jetbrains.compose.resources.stringResource
  * Resolving one of these to an instant is the host's job and deliberately not this module's: the
  * arithmetic needs a time zone and the current clock (`Instant.plus(1, DateTimeUnit.DAY, zone)`,
  * never a field-wise add on `LocalDateTime`, which breaks across a DST switch), and it has to be
- * re-run at SEND time so a "Tonight" picked at 17:50 and sent at 18:10 does not land in the past.
+ * re-run at SEND time so a "Tonight" picked at 18:50 and sent at 19:10 does not land in the past.
  * `core:designsystem` therefore names the offers and renders them; it never computes one.
  *
  * There is no `PICK_DATE` entry. Picking an arbitrary date is not a preset — it opens a picker the

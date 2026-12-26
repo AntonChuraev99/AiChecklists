@@ -594,10 +594,10 @@ fun QuickCaptureDock(
                         color = AppSurface.bottomChromeSeam(),
                     )
                 }
-                // Legacy: a row ABOVE the card, on the chrome. None of the three hosts passes it since
-                // the composer card (they pass [attributes]); it stays for API compatibility.
+                // Above the field, on the chrome: the question about the last task (Inbox). A slot that
+                // draws nothing right now costs no height.
                 if (aboveInput != null) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingMd)) { aboveInput() }
+                    Box(modifier = Modifier.fillMaxWidth().topGapIfAny(AppDimens.SpacingMd)) { aboveInput() }
                 }
                 if (chips != null) {
                     CaptureField(
@@ -730,6 +730,14 @@ private fun ComposerCard(
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
     }
+}
+
+/** [gap] above the content, but only while there is content. */
+private fun Modifier.topGapIfAny(gap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    // As tall as the content while it grows in, so that the gap does not come with a jump.
+    val top = minOf(gap.roundToPx(), placeable.height)
+    layout(placeable.width, placeable.height + top) { placeable.placeRelative(0, top) }
 }
 
 /** Width of the composer card's ring while its field has focus. */

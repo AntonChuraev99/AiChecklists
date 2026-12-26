@@ -8,7 +8,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatSummaryLabel
 
 /**
  * Mounts the v1 reminder surfaces for a task that does not exist yet.
@@ -44,10 +43,6 @@ fun DraftDueSheetHost(
                 activeTab = sheet.tab,
                 currentReminder = draft.reminderAt,
                 currentRepeatRule = draft.repeat?.toRule(),
-                // A visibility flag for the "current repeat" card, not its text — the sheet derives
-                // the words from `currentRepeatRule` so they follow the app locale. Resolved
-                // localised here anyway, so this can never leak an English literal onto the screen.
-                repeatRuleSummary = draft.repeat?.let { resolveRepeatSummaryLabel(it) },
                 pendingRepeatConfig = sheet.repeatConfig,
                 showEndConditionPicker = sheet.endConditionPickerOpen,
                 lockedAtLimit = sheet.lockedAtLimit,
@@ -57,7 +52,6 @@ fun DraftDueSheetHost(
                 onPresetSelected = { onIntent(DraftDueIntent.OnSheetPresetSelected(it)) },
                 onCustomDateRequested = { onIntent(DraftDueIntent.OnSheetCustomDateRequested) },
                 onRemoveReminder = { onIntent(DraftDueIntent.OnSheetRemoveReminder) },
-                onRepeatTypeSelected = { onIntent(DraftDueIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(DraftDueIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(DraftDueIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(DraftDueIntent.OnWeekDayToggled(it)) },

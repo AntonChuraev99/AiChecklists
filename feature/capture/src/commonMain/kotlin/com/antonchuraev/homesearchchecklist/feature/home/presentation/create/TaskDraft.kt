@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.create
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -244,8 +245,8 @@ fun TaskDraft.withoutAttachment(sourcePath: String): TaskDraft =
 fun TaskDraft.cleared(): TaskDraft = TaskDraft()
 
 /**
- * Resolves a quick-preset reminder time: +1h, tomorrow 09:00, "tonight" 18:00 (rolling to tomorrow
- * 18:00 once past 18:00 today), the coming weekend Saturday 10:00, and next week Monday 09:00.
+ * Resolves a quick-preset reminder time: +1h, tomorrow 09:00, "tonight" at [EVENING_HOUR] (rolling to
+ * tomorrow evening once past it today), the coming weekend Saturday 10:00, and next week Monday 09:00.
  *
  * EVERY branch is required to land strictly in the future for every possible [now] — that is the one
  * invariant this function carries, and [availablePresets] is its executable statement. A preset that
@@ -393,7 +394,7 @@ fun defaultDayScreenPreset(
  * A fresh draft for a DAY-shaped screen: empty text with the day's reminder chip already on.
  *
  * Used both when the capture dock first opens and after every Send, so the preset is recomputed
- * against the clock each time. Seeding it once at construction would leave a task typed at 19:00
+ * against the clock each time. Seeding it once at construction would leave a task typed at 20:00
  * carrying the "Tonight" the user saw at 17:00.
  */
 fun dayScreenDraft(
@@ -504,7 +505,7 @@ private fun reseeded(request: CaptureRequest, draft: TaskDraft, now: Instant, ti
  * as the user types — so by Send the captured value may be wrong in either direction, and the two
  * errors need opposite treatment:
  *
- * - it has gone into the PAST (tap "Tonight" at 17:50, send at 18:10) — write it and the reminder
+ * - it has gone into the PAST (tap "Tonight" at 18:50, send at 19:10) — write it and the reminder
  *   never fires. Every [ReminderAnchor.WALL_CLOCK] preset is therefore recomputed once its moment
  *   has passed.
  * - it is still perfectly good, but the calendar has moved under it (tap "Next week" on Sunday at
@@ -545,9 +546,6 @@ fun TaskDraft.resolveReminderAtNow(
  * pointed at different dates, and splitting them would let the app mean two different mornings.
  */
 private const val MORNING_HOUR = 9
-
-/** 18:00 — what "tonight" means, matching the reminder sheet. */
-private const val EVENING_HOUR = 18
 
 /**
  * 10:00 — what "weekend" means. Later than [MORNING_HOUR] on purpose: a Saturday reminder is not a

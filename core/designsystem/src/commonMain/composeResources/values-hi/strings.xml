@@ -755,11 +755,24 @@
     <string name="reminder_repeat_custom">कस्टम…</string>
 
     <!-- Repeat interval -->
+    <!-- हर के बाद संज्ञा का रूप एक और कई के लिए एक ही रहता है: हर 1 हफ्ते, हर 2 हफ्ते -->
     <string name="reminder_repeat_every">हर</string>
-    <string name="reminder_repeat_days">दिन</string>
-    <string name="reminder_repeat_weeks">हफ्ते</string>
-    <string name="reminder_repeat_months">महीने</string>
-    <string name="reminder_repeat_years">साल</string>
+    <plurals name="reminder_repeat_days">
+        <item quantity="one">दिन</item>
+        <item quantity="other">दिन</item>
+    </plurals>
+    <plurals name="reminder_repeat_weeks">
+        <item quantity="one">हफ्ते</item>
+        <item quantity="other">हफ्ते</item>
+    </plurals>
+    <plurals name="reminder_repeat_months">
+        <item quantity="one">महीने</item>
+        <item quantity="other">महीने</item>
+    </plurals>
+    <plurals name="reminder_repeat_years">
+        <item quantity="one">साल</item>
+        <item quantity="other">साल</item>
+    </plurals>
 
     <string name="reminder_repeat_on">इन दिनों दोहराएं</string>
     <!-- Weekdays (short) -->
@@ -2622,6 +2635,17 @@
     <string name="carry_over_moved_tomorrow">कल पर ले जाया गया</string>
     <string name="carry_over_moved_someday">तारीख हटा दी गई</string>
     <string name="carry_over_failed">ले जाया नहीं जा सका। फिर कोशिश करें।</string>
+    <!-- "When should I remind you?" (docs/designs/first-minutes-2026-12-25/SPEC.md, section 4) -->
+    <string name="question_when_title">कब याद दिलाऊँ?</string>
+    <string name="question_other_time">दूसरा समय</string>
+    <string name="question_no_need">ज़रूरत नहीं</string>
+    <!-- %1$s = reminder_when_today / _tomorrow / _date -->
+    <string name="question_confirmed">%1$s याद दिलाऊँगा</string>
+    <!-- %1$s = "19:00", remind_strip_tomorrow or remind_strip_date -->
+    <string name="question_saved_silent">%1$s के लिए सेव है, सूचना नहीं आएगी</string>
+    <!-- Screen reader: %1$s = reminder_when_*, %2$s = the task -->
+    <string name="question_answer_a11y">%1$s याद दिलाएँ, %2$s</string>
+    <string name="question_other_time_a11y">दूसरा समय, %1$s</string>
     <string name="remind_ask_today">%1$s बजे याद दिलाएँ?</string>
     <string name="remind_ask_tomorrow">कल %1$s बजे याद दिलाएँ?</string>
     <string name="remind_ask_date">%1$s को %2$s बजे याद दिलाएँ?</string>

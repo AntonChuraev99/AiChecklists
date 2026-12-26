@@ -30,6 +30,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ONBOARDING_FLOW_VERS
 import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstInputPrompt
 import com.antonchuraev.homesearchchecklist.core.datastore.api.KeptDraft
+import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
+import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
@@ -119,6 +121,8 @@ class WelcomeOnboardingViewModel(
     private val reminderCoordinator: ReminderCoordinator,
     dateParser: SmartDateParser,
     private val account: OnboardingAccount,
+    // "When should I remind you?" about the first task; the Inbox shows it. Null = nobody asks.
+    private val reminderQuestion: TaskReminderQuestion? = null,
     // Same expression as the Ask-pill call button, computed in App.kt (§5.4).
     isCallAvailable: Boolean = false,
     private val isDebugBuild: Boolean = false,
@@ -415,7 +419,7 @@ class WelcomeOnboardingViewModel(
      * Template item and fill item in ONE write (rule `checklist-domain`), then the alarm. The Inbox of the
      * v2 shell; the classic one never shows it, so there the task opens a list of its own.
      *
-     * The app's "when should I remind you?" question is not raised here: it has its own place, after this.
+     * "When should I remind you?" is raised here and shown by the Inbox this leads to. The classic shell has no place for it.
      */
     private suspend fun insertFirstTask(draft: TaskDraft, due: DraftDueOutcome, showsInbox: Boolean): Long {
         val listId = if (showsInbox) {
@@ -459,6 +463,13 @@ class WelcomeOnboardingViewModel(
             checklist = list.copy(items = list.items + templateItem),
         )
         reminderCoordinator.armItem(listId, fill.id, fillItem.id, reminderAt = reminderAt, repeatAt = firstAt)
+        if (showsInbox) {
+            reminderQuestion?.onTaskSaved(
+                ReminderTarget.Item(listId, fill.id, fillItem.id, draft.text),
+                dueAt = due.dueAtMillis,
+                repeats = firstAt != null,
+            )
+        }
         return listId
     }
 

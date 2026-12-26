@@ -78,6 +78,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmen
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
@@ -114,6 +115,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -199,6 +202,8 @@ class InboxViewModel(
     private val homeHints: HomeHintJournal? = null,
     // "Stayed from yesterday". Null (tests), or no datastore = no card.
     private val carryOver: CarryOverSource? = null,
+    /** "When should I remind you?" about the last task. Null (tests) = the activation sheet and the strip ask, as before. */
+    val captureQuestion: CaptureQuestionHolder? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -366,7 +371,7 @@ class InboxViewModel(
             session = notificationsBannerSession,
             activationCoordinator = activationCoordinator,
             analytics = analytics,
-            onTurnedOn = { emitMessage(Res.string.notif_granted_snackbar) },
+            onTurnedOn = { if (captureQuestion?.takesGrantMessage() != true) emitMessage(Res.string.notif_granted_snackbar) },
             // The Home tab builds this screen ahead of its first visit.
             countsBeforeStatusCheck = false,
             worthSaying = { _pages.value.orEmpty().hasTimedTask() },
@@ -718,6 +723,12 @@ class InboxViewModel(
     }.defaultStateIn(InboxScreenState.Loading)
 
     init {
+        // The question's own Android dialog has been answered, or was not needed: the banner reads what is true now.
+        viewModelScope.launch {
+            captureQuestion?.state?.map { it.saved == null }?.distinctUntilChanged()?.drop(1)?.collect { settled ->
+                if (settled) notificationsBanner?.refresh()
+            }
+        }
         bootstrap()
         viewModelScope.launch { notificationsBanner?.refresh() }
         viewModelScope.launch {
@@ -875,8 +886,10 @@ class InboxViewModel(
             InboxIntent.OnTelegramPromoClick -> openTelegramFromPromo()
             InboxIntent.OnTelegramPromoDismiss -> dismissTelegramPromo()
             is InboxIntent.OnTelegramPromoSlotOnScreen -> onTelegramPromoSlotOnScreen(intent.onScreen)
-            is InboxIntent.OnQuickAddTextChanged ->
+            is InboxIntent.OnQuickAddTextChanged -> {
                 _draft.value = _draft.value.copy(text = intent.text)
+                if (intent.text.isNotBlank()) captureQuestion?.onTyping()
+            }
             is InboxIntent.OnCreateChipAction -> applyCreateChip(intent.action)
             is InboxIntent.OnDue -> dueController.onIntent(intent.due)
             is InboxIntent.OnCaptureRequestChanged -> onCaptureRequestChanged(intent.request)
@@ -969,7 +982,6 @@ class InboxViewModel(
                 sheet.onAction(ItemSheetAction.ReminderFullScreenToggled(intent.enabled))
             InboxIntent.OnReminderAddToCalendar -> sheet.onAction(ItemSheetAction.ReminderAddToCalendar)
             InboxIntent.OnReminderUpgradeClick -> sheet.onAction(ItemSheetAction.ReminderUpgradeClick)
-            is InboxIntent.OnRepeatTypeSelected -> sheet.onAction(ItemSheetAction.RepeatTypeSelected(intent.type))
             is InboxIntent.OnSmartPresetSelected -> sheet.onAction(ItemSheetAction.SmartPresetSelected(intent.config))
             is InboxIntent.OnRepeatIntervalChanged ->
                 sheet.onAction(ItemSheetAction.RepeatIntervalChanged(intent.interval))
@@ -1241,7 +1253,7 @@ class InboxViewModel(
 
         // Resolved ONCE, here, and then both written and reported from the same value. Re-running it
         // for the analytics would let the two answers disagree across a minute boundary — and it is
-        // resolved at SEND rather than at the tap because a dock left open across 18:00 would
+        // resolved at SEND rather than at the tap because a dock left open across 19:00 would
         // otherwise file a "Tonight" that has already passed.
         val timeZone = TimeZone.currentSystemDefault()
         val now = Clock.System.now()
@@ -1302,14 +1314,12 @@ class InboxViewModel(
                     reminderAt = dueOutcome.reminderAt,
                     repeatAt = dueOutcome.repeatFirstTriggerAt,
                 )
-                // A new user's first capture opens the once-per-install "remind me" sheet for THIS
-                // task — unless the dock already gave it a time (the user answered that question).
-                if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
-                    activationCoordinator.onUserTaskCreated(
-                        ReminderTarget.Item(page.checklistId, fill.id, fillItem.id, text),
-                    )
-                }
-            }.onSuccess {
+                // Without the question card, a new user's first capture opens the once-per-install "remind me"
+                // sheet for THIS task, unless the dock already gave it a time (the user answered that question).
+                val task = ReminderTarget.Item(page.checklistId, fill.id, fillItem.id, text)
+                if (captureQuestion == null && dueOutcome.dueAtMillis == null) activationCoordinator.onUserTaskCreated(task)
+                task
+            }.onSuccess { task ->
                 _draft.value = _draft.value.cleared()
                 // A desk "+ Add for today" flow stays one: the next capture in the same open dock is
                 // for the same day, re-resolved against the clock now (as the Today tab does).
@@ -1318,7 +1328,11 @@ class InboxViewModel(
                 // with it — a planner left expanded would sit over a fresh draft claiming a date it
                 // does not have, and would keep the AI source row hidden while it did.
                 dueController.reset()
-                dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(text, it, currentTimeMillis()) }
+                if (captureQuestion != null) {
+                    captureQuestion.onTaskSaved(task, dueOutcome.dueAtMillis, repeats = dueOutcome.repeatFirstTriggerAt != null)
+                } else {
+                    dueOutcome.dueAtMillis?.let { reminderAsk?.onTimedTaskAdded(text, it, currentTimeMillis()) }
+                }
                 analytics.event(
                     AnalyticsEvents.Inbox.QUICK_ADDED,
                     buildMap {

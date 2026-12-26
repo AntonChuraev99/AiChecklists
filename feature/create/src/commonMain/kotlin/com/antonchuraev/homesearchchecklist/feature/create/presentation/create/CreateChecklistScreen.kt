@@ -669,10 +669,6 @@ private fun ReminderUi(
                 activeTab = state.activeReminderTab,
                 currentReminder = state.reminderAt,
                 currentRepeatRule = state.repeatRule,
-                // Read by the sheet as a VISIBILITY FLAG only (`ReminderSheetState` KDoc): the card's
-                // text comes from `currentRepeatRule` via `resolveRepeatSummaryLabel`, so passing a
-                // caller-built string here would only re-introduce the English-only phrasing.
-                repeatRuleSummary = if (state.repeatRule != null) "" else null,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.reminderSheetLocked },
@@ -682,7 +678,6 @@ private fun ReminderUi(
                 onPresetSelected = { onIntent(CreateChecklistIntent.OnReminderPresetSelected(it)) },
                 onCustomDateRequested = { onIntent(CreateChecklistIntent.OnCustomDateRequested) },
                 onRemoveReminder = { onIntent(CreateChecklistIntent.OnRemoveReminder) },
-                onRepeatTypeSelected = { onIntent(CreateChecklistIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(CreateChecklistIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(CreateChecklistIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(CreateChecklistIntent.OnWeekDayToggled(it)) },

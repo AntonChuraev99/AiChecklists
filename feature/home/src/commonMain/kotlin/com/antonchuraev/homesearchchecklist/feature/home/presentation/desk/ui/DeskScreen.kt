@@ -92,6 +92,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
@@ -144,6 +145,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.While
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.heightPx
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberSettledQuestion
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -200,6 +206,7 @@ fun DeskScreen(
     local: MutableState<DeskLocalUi> = rememberDeskLocalUi(),
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
+    question: CaptureQuestionSlot? = null,
 ) {
     var local by local
     // Back on a draft folds its Change panel, then puts the bar away; the draft stays on the desk.
@@ -242,6 +249,7 @@ fun DeskScreen(
         wallClock = ::currentTimeMillis,
         scroll = scroll,
         header = header,
+        question = question,
     )
 }
 
@@ -278,6 +286,7 @@ fun DeskContent(
     wallClock: (() -> Long)? = null,
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
+    question: CaptureQuestionSlot? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
@@ -313,6 +322,8 @@ fun DeskContent(
     var stageCalls by remember { mutableIntStateOf(0) }
     var snackbarHeightPx by remember { mutableStateOf(0) }
     val hintReservePx = remember { mutableIntStateOf(0) }
+    val questionReservePx = remember { mutableIntStateOf(0) }
+    val settledQuestion = rememberSettledQuestion(question?.question)
     val studio = content?.aiStudio
     val anySnackbar = content?.snackbar != null || studio?.notice != null
     val slotGap = if (!anySnackbar && content?.pinOffer == true) HomeHintGap else 8.dp
@@ -558,9 +569,9 @@ fun DeskContent(
                 }
             }
             Spacer(Modifier.height(DeskPagePadding + bottomExtra))
-            // The hint waits under a snackbar: the page keeps the room of the taller of the two.
+            // The hint, or the question, waits under a snackbar: the page keeps the room of the taller of the two.
             val takenPx = with(localDensity) { bottomExtra.roundToPx() }
-            Spacer(Modifier.heightPx { hintReservePx.intValue - takenPx })
+            Spacer(Modifier.heightPx { maxOf(hintReservePx.intValue, questionReservePx.intValue) - takenPx })
             if (!inlineBar) Spacer(Modifier.navigationBarsPadding())
         }
         }
@@ -592,6 +603,20 @@ fun DeskContent(
                             .padding(bottom = HomeHintGap),
                     )
                 }
+                if (question != null) {
+                    val message = anySnackbar || header?.messageShown == true
+                    CaptureQuestionPlace(
+                        question = settledQuestion?.takeUnless { message || editing || studio?.showsBar == true },
+                        slot = question,
+                        surface = CaptureQuestionSurface.Desk,
+                        reservePx = questionReservePx,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = AppDimens.SpacingMd)
+                            .padding(bottom = CaptureQuestionGap),
+                    )
+                }
                 // First of the two: it answers the last tap, and the desk's own line waits for it to go.
                 if (notice != null) {
                     DeskSnackbarRow(
@@ -609,7 +634,7 @@ fun DeskContent(
                         onDismissed = { onIntent(DeskIntent.SnackbarDismissed(it)) },
                         modifier = slotModifier,
                     )
-                } else if (content.pinOffer && !editing) {
+                } else if (content.pinOffer && !editing && question?.busy != true) {
                     DeskPinOffer(
                         onAccept = { onIntent(DeskIntent.PinOfferAccepted) },
                         onDismiss = { onIntent(DeskIntent.PinOfferDismissed) },

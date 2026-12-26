@@ -599,6 +599,20 @@ object AnalyticsEvents {
         const val TRIGGER_EXPORT = "export"
     }
 
+    /**
+     * The question cards above the capture field or the bottom plate (SPEC first-minutes-2026-12-25, section 16).
+     * Both carry [AnalyticsParams.KIND] = "when" and [AnalyticsParams.SURFACE] = dock | list | desk. Never the task's text.
+     */
+    object CaptureQuestion {
+        /** Once per question, however many surfaces it moves over. */
+        const val SHOWN = "question_shown"
+        const val ANSWERED = "question_answered"
+
+        /** first | second | other_time (sent when that time is saved) | picker_closed | no_need */
+        const val PARAM_ANSWER = "answer"
+        const val KIND_WHEN = "when"
+    }
+
     /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */
     object HomeHint {
         /** Three seconds on screen, or answered sooner. Once per appearance. */
@@ -1343,6 +1357,9 @@ object AnalyticsEvents {
 object NotificationPermissionSource {
     const val ACTIVATION_SHEET = "activation_sheet"
     const val BANNER = "banner"
+
+    /** "When should I remind you?", or a task written with its time. */
+    const val QUESTION = "question"
     const val CHECKLIST_REMINDER = "checklist_reminder"
     const val ITEM_REMINDER = "item_reminder"
     const val INBOX = "inbox"

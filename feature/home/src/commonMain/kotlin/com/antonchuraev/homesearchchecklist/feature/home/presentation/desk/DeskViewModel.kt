@@ -74,6 +74,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -107,6 +108,8 @@ class DeskViewModel(
 
     private val checkWriter = ItemCheckWriter(checklistRepository, reminderScheduler, analytics, logger, clock)
     private val reminderCoordinator = ReminderCoordinator(checklistRepository, reminderScheduler)
+
+    val captureQuestion: CaptureQuestionHolder? get() = deps.captureQuestion
 
     /** Desk-local UI the ViewModel owns (edit mode, snackbar, ghost, list picker). */
     private data class Ui(

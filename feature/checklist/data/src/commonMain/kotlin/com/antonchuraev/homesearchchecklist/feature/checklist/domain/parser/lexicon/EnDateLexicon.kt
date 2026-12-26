@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.lex
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.OffsetUnit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.WeekdayKey
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 
 /**
  * English lexicon for the smart-date parser.
@@ -16,6 +17,9 @@ internal object EnDateLexicon {
     val today = setOf("today")
     val tomorrow = setOf("tomorrow", "tmrw", "tmr")
     val dayAfterTomorrow = setOf("day after tomorrow", "the day after tomorrow")
+
+    /** Today, in the evening unless an hour is named. "Tonight" itself is no day: see the parser. */
+    val tonight = setOf("tonight")
 
     // ─── Weekday names (full + abbreviations) ────────────────────────────────
 
@@ -48,7 +52,7 @@ internal object EnDateLexicon {
     val noonTime = 12 * 60
 
     /** "evening" / "afternoon" → 19:00 */
-    val eveningTime = 19 * 60
+    val eveningTime = EVENING_HOUR * 60
 
     /** "night" → 22:00 */
     val nightTime = 22 * 60

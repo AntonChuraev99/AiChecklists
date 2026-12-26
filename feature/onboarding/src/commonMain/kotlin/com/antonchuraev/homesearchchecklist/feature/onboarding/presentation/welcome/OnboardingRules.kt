@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.AudioRe
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
@@ -75,8 +76,8 @@ internal fun OnboardingExample.toDraft(text: String, now: Instant, timeZone: Tim
     }
 }
 
-private val CALL_TIME = LocalTime(19, 0)
-private val LAST_CALL_TODAY = LocalTime(18, 30)
+private val CALL_TIME = LocalTime(EVENING_HOUR, 0)
+private val LAST_CALL_TODAY = LocalTime(EVENING_HOUR - 1, 30)
 private const val PLANTS_HOUR = 10
 
 /**
