@@ -13,6 +13,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
+import com.antonchuraev.homesearchchecklist.core.common.api.FirstInputStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
@@ -138,6 +139,7 @@ class SplashViewModelTest {
         navigator: AppNavigator = NoOpNavigator(),
         homeViewStartup: HomeViewStartup = HomeViewStartup { },
         linkedList: LinkedListArrival = PendingGalleryDeepLink(),
+        firstInput: FirstInputStartup = FirstInputStartup { },
     ): SplashViewModel {
         fakeUserData.currentUser = UserData(userId = userId, isOnboardingPassed = isOnboardingPassed)
         fakeUserData.paywallLinked = isPaywallLinked
@@ -178,6 +180,7 @@ class SplashViewModelTest {
             navExperimentResolver = ControlArmResolver(),
             homeViewStartup = homeViewStartup,
             linkedListArrival = linkedList,
+            firstInput = firstInput,
         )
     }
 
@@ -207,6 +210,47 @@ class SplashViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(true), seen)
+    }
+
+    // ============================================================
+    // The task field that opens by itself (first-minutes SPEC, part 8)
+    // ============================================================
+
+    @Test
+    fun firstInput_isAskedForBeforeTheAppOpens_onALaunchPastOnboarding() = testScope.runTest {
+        val nav = RecordingNavigator()
+        val asked = mutableListOf<Pair<Boolean, List<String>>>()
+        createViewModel(navigator = nav, firstInput = { off -> asked += off to nav.routes.toList() })
+        advanceUntilIdle()
+
+        assertEquals(listOf(false to emptyList()), asked)
+        assertEquals(listOf("main"), nav.routes)
+    }
+
+    @Test
+    fun firstInput_withoutOnboarding_isAskedForAtOnce() = testScope.runTest {
+        val asked = mutableListOf<Boolean>()
+        val rc = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "none", fetchDelayMillis = 0L)
+        createViewModel(isOnboardingPassed = false, remoteConfig = rc, firstInput = { asked += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), asked)
+    }
+
+    @Test
+    fun firstInput_staysClosed_whereSomethingElseOpens() = testScope.runTest {
+        val asked = mutableListOf<Boolean>()
+        val listReady = LinkedListArrival { true }
+        for (variant in listOf("none", "ai_welcome")) {
+            val rc = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = variant, fetchDelayMillis = 0L)
+            createViewModel(isOnboardingPassed = false, remoteConfig = rc, linkedList = listReady, firstInput = { asked += it })
+            advanceUntilIdle()
+        }
+        val onboarding = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "ai_welcome", fetchDelayMillis = 0L)
+        createViewModel(isOnboardingPassed = false, remoteConfig = onboarding, firstInput = { asked += it })
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), asked)
     }
 
     /**

@@ -4,10 +4,14 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.AudioRecorderErrorCodes
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.resolveDueOutcome
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** Pure rules of the onboarding (FEATURE_SPEC §11.1, first paragraph). */
 class OnboardingRulesTest {
@@ -57,9 +61,12 @@ class OnboardingRulesTest {
     fun steps_branchesShareStepIndex2_countStays2() {
         assertEquals(listOf(1, 2, 2, 2), OnboardingStep.entries.map { it.index })
         assertEquals(2, OnboardingStep.count)
-        assertEquals(listOf("showcase", "write", "attach", "talk"), OnboardingStep.entries.map { it.wire })
-        assertEquals(listOf(OnboardingStep.Write, OnboardingStep.Talk), OnboardingStep.entries.filter { it.hasComposer })
-        assertEquals(OnboardingMode.entries.map { it.step }, OnboardingStep.entries.drop(1), "one tile per branch")
+        assertEquals(listOf("first_task", "write", "attach", "talk"), OnboardingStep.entries.map { it.wire })
+        assertEquals(
+            listOf(OnboardingStep.FirstTask, OnboardingStep.Write, OnboardingStep.Talk),
+            OnboardingStep.entries.filter { it.hasComposer },
+        )
+        assertEquals(OnboardingMode.entries.map { it.step }, OnboardingStep.entries.drop(1), "one row of the start sheet per branch")
     }
 
     // ── plainListName ──────────────────────────────────────────────────────────
@@ -110,6 +117,51 @@ class OnboardingRulesTest {
 
         assertEquals(PLAIN_LIST_NAME_MAX, name.length)
         assertTrue(name.endsWith("…"))
+    }
+
+    // ── plainListOf ────────────────────────────────────────────────────────────
+
+    @Test
+    fun plainListOf_oneLine_isTheNameOfAnEmptyList() {
+        assertEquals(PlainList("Birthday party", emptyList()), plainListOf("  Birthday party \n\n"))
+    }
+
+    @Test
+    fun plainListOf_severalLines_areTheItems_blankOnesDropped() {
+        assertEquals(PlainList(null, listOf("Milk", "Bread", "Eggs")), plainListOf("Milk\n\n  Bread \r\nEggs\n"))
+    }
+
+    // ── examples ───────────────────────────────────────────────────────────────
+
+    private fun OnboardingExample.dueAt(now: String): Instant {
+        val at = Instant.parse(now)
+        val due = toDraft("text", at, TimeZone.UTC).resolveDueOutcome(at, TimeZone.UTC)
+        assertFalse(due.pickedTimeExpired)
+        return Instant.fromEpochMilliseconds(due.dueAtMillis!!)
+    }
+
+    @Test
+    fun callExample_isForThisEvening_fromHalfPastSixOnForTheNext() {
+        assertEquals(Instant.parse("2026-12-25T19:00:00Z"), OnboardingExample.CallMum.dueAt("2026-12-25T18:29:00Z"))
+        assertEquals(Instant.parse("2026-12-26T19:00:00Z"), OnboardingExample.CallMum.dueAt("2026-12-25T18:30:00Z"))
+        assertEquals(Instant.parse("2027-01-01T19:00:00Z"), OnboardingExample.CallMum.dueAt("2026-12-31T23:50:00Z"))
+    }
+
+    @Test
+    fun billExample_isForTomorrowMorning() {
+        val due = OnboardingExample.PayBill.dueAt("2026-12-25T14:20:00Z")
+        assertEquals("2026-12-26", due.toString().substringBefore('T'))
+        assertTrue(due < Instant.parse("2026-12-26T12:00:00Z"))
+    }
+
+    @Test
+    fun plantsExample_repeatsOnSaturdays_firstOnTheNearestOne() {
+        val draft = OnboardingExample.WaterPlants.toDraft("text", Instant.parse("2026-12-25T14:20:00Z"), TimeZone.UTC)
+        assertEquals(RepeatType.WEEKLY, draft.repeat?.type)
+        // Friday; Saturday before ten; Saturday after ten.
+        assertEquals(Instant.parse("2026-12-26T10:00:00Z"), OnboardingExample.WaterPlants.dueAt("2026-12-25T14:20:00Z"))
+        assertEquals(Instant.parse("2026-12-26T10:00:00Z"), OnboardingExample.WaterPlants.dueAt("2026-12-26T09:00:00Z"))
+        assertEquals(Instant.parse("2027-01-02T10:00:00Z"), OnboardingExample.WaterPlants.dueAt("2026-12-26T11:00:00Z"))
     }
 
     // ── resolveAiError ─────────────────────────────────────────────────────────

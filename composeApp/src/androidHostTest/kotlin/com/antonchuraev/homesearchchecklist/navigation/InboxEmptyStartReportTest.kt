@@ -1,7 +1,7 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.empty_first_row
+import aichecklists.core.designsystem.generated.resources.empty_inbox_title
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -168,7 +168,7 @@ class InboxEmptyStartReportTest {
             // An empty page adds through its first row, a page with tasks through the plate's button, whose
             // visible word may be the short "Add": its accessible name is always the full one.
             addTaskLabel = stringResource(
-                if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
+                if (tasks.isEmpty()) Res.string.empty_inbox_title else Res.string.inbox_add_task_row,
             )
             Themed(dark, fontScale) {
                 V2NavigationShell(

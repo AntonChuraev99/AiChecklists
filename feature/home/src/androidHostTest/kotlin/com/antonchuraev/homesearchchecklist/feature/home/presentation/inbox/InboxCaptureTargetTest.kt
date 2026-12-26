@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeDisplayPrefs
@@ -153,6 +154,36 @@ class InboxCaptureTargetTest {
 
         vm.sendIntent(InboxIntent.OnDraftHandedToChat("plan a trip to Rome"))
         assertEquals("", content().draft.text)
+    }
+
+    @Test
+    fun `a text left on the first screen arrives with its chips, and only once`() {
+        vm.sendIntent(InboxIntent.OnDraftHandedOver("Call mum", "!preset:TOMORROW_MORNING"))
+        // The host asks until the dock shows the text.
+        vm.sendIntent(InboxIntent.OnDraftHandedOver("Call mum", "!preset:TOMORROW_MORNING"))
+
+        val draft = content().draft
+        assertEquals("Call mum", draft.text)
+        assertEquals(ItemCreateReminderPreset.TOMORROW_MORNING, draft.reminderPreset)
+        assertTrue(draft.important)
+        assertTrue(written.isEmpty(), "nothing is saved until Add")
+    }
+
+    @Test
+    fun `a handed text goes after what the dock already holds`() {
+        vm.sendIntent(InboxIntent.OnQuickAddTextChanged("seeds"))
+        vm.sendIntent(InboxIntent.OnDraftHandedOver("soil", "preset:TOMORROW_MORNING"))
+
+        assertEquals("seeds soil", content().draft.text)
+        assertNull(content().draft.reminderPreset, "the time belonged to the other words")
+    }
+
+    @Test
+    fun `unreadable chips do not take the text with them`() {
+        vm.sendIntent(InboxIntent.OnDraftHandedOver("Call mum", "from a later build"))
+
+        assertEquals("Call mum", content().draft.text)
+        assertNull(content().draft.reminderPreset)
     }
 
     @Test

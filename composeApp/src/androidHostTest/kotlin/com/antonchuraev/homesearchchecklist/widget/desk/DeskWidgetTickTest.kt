@@ -118,6 +118,8 @@ class DeskWidgetTickTest {
     /** Every open row answers under the finger, on every size, and each sends its own tick. */
     @Test
     fun everyOpenRowOfTodayAndChecklistIsALiveCheckbox() = runBlocking {
+        // The cases are written in UTC; in another zone their night is a morning with other rows.
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
         val cases = listOf(
             DeskWidgetRenderTest.Case.Today, DeskWidgetRenderTest.Case.TodayOverdue, DeskWidgetRenderTest.Case.TodayNight,
             DeskWidgetRenderTest.Case.Checklist, DeskWidgetRenderTest.Case.ChecklistOverdue,
@@ -134,7 +136,9 @@ class DeskWidgetTickTest {
                 val rings = all.filter { it.contentDescription?.toString()?.startsWith(context.getString(R.string.desk_widget_mark_done, "")) == true }
                 assertEquals(emptyList(), rings, "$case $size: a row kept its still ring")
             }
-            assertTrue(most >= 2, "$case: at most $most live rows")
+            // At 22:35 one task of the day is still open.
+            val open = if (case == DeskWidgetRenderTest.Case.TodayNight) 1 else 2
+            assertTrue(most >= open, "$case: at most $most live rows")
         }
     }
 
