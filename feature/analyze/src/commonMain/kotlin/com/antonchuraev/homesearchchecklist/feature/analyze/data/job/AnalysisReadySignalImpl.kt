@@ -188,6 +188,6 @@ internal fun AnalysisJob.toReady(): ReadyAnalysis? = when (val status = status) 
         is AnalysisJobOutcome.FillReady ->
             ReadyAnalysis.FillReady(id, (target as? AnalysisJobTarget.Fill)?.checklistName.orEmpty())
     }
-    is AnalysisJobStatus.Failed -> ReadyAnalysis.Failed(id, status.failure)
+    is AnalysisJobStatus.Failed -> ReadyAnalysis.Failed(id, status.failure, isFill = target is AnalysisJobTarget.Fill)
     else -> null
 }

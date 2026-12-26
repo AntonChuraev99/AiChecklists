@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.analyze_change_input
 import aichecklists.core.designsystem.generated.resources.analyze_continue_in_background
-import aichecklists.core.designsystem.generated.resources.analyze_error_analysis_failed
 import aichecklists.core.designsystem.generated.resources.analyze_jobs_in_progress
 import aichecklists.core.designsystem.generated.resources.analyze_loading
 import aichecklists.core.designsystem.generated.resources.analyze_loading_description
@@ -117,7 +116,7 @@ internal fun JobStatusBody(
     val body: String?
     when {
         failed != null -> {
-            title = stringResource(Res.string.analyze_error_analysis_failed)
+            title = stringResource(analysisFailedText(state.isFillMode))
             body = failed.message.takeUnless { it == title }
         }
         networkWait -> {

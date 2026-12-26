@@ -567,7 +567,7 @@ private fun timeOfDay(minutes: Int): String =
 private fun TaskSheetChip(
     label: String,
     filled: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     tag: String,
     icon: ImageVector? = null,
     mark: (@Composable () -> Unit)? = null,
@@ -634,7 +634,7 @@ private fun FilesChip(count: Int, onAddImageClick: () -> Unit, onAddFileClick: (
 
 private class SheetChoice(val label: String, val icon: ImageVector, val tag: String, val onClick: () -> Unit)
 
-/** A chip with one action does it at once, with more it opens a menu of them. */
+/** A chip with one action does it at once, with more it opens a menu of them, with none it is not a button. */
 @Composable
 private fun ChoiceChip(
     label: String,
@@ -652,7 +652,11 @@ private fun ChoiceChip(
             mark = mark,
             filled = filled,
             clickLabel = choices.singleOrNull()?.label,
-            onClick = { choices.singleOrNull()?.onClick?.invoke() ?: run { open = choices.isNotEmpty() } },
+            onClick = if (choices.isEmpty()) {
+                null
+            } else {
+                { choices.singleOrNull()?.onClick?.invoke() ?: run { open = true } }
+            },
             tag = tag,
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

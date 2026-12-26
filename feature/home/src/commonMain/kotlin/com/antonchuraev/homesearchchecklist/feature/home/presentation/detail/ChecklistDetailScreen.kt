@@ -776,7 +776,9 @@ private fun ChecklistDetailContent(
     // Snackbar message from ViewModel (Smart Add hints, and attachment feedback)
     val smartAddHintAddText = stringResource(Res.string.smart_add_hint_add_item_text)
     val smartAddHintAddTime = stringResource(Res.string.smart_add_hint_add_time)
-    val attachmentPremiumLimitMsg = stringResource(Res.string.attachment_premium_limit_reached_snackbar)
+    val freeAttachmentLimit = state.userLimits?.maxAttachmentsPerItem ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT
+    val attachmentPremiumLimitMsg =
+        pluralStringResource(Res.plurals.attachment_premium_limit_reached_snackbar, freeAttachmentLimit, freeAttachmentLimit)
     val attachmentLoadErrorMsg = stringResource(Res.string.attachment_load_error)
     val attachmentTooLargeMsg = stringResource(Res.string.attachment_size_too_large_snackbar)
     val attachmentDeletedMsg = stringResource(Res.string.attachment_deleted_snackbar)

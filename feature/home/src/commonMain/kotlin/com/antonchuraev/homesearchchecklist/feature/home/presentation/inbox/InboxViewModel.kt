@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import aichecklists.core.designsystem.generated.resources.carry_over_failed
@@ -135,6 +136,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -259,6 +261,7 @@ class InboxViewModel(
             }
         },
         onMessage = { emitMessage(it) },
+        onAttachmentLimit = ::emitAttachmentLimit,
         onOpenAttachment = { path, mimeType -> _sideEffect.emit(InboxSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_ITEM_REMINDER) },
         onPermissionGranted = { notificationsBanner?.onGrantedElsewhere() },
@@ -1763,6 +1766,13 @@ class InboxViewModel(
 
     /** Resolves [resource] off the UI thread and pushes it to the screen's snackbar host. */
     private fun emitMessage(resource: StringResource) = emitFormatted(resource, emptyList())
+
+    private fun emitAttachmentLimit(freeLimit: Int) {
+        viewModelScope.launch {
+            val text = getPluralString(Res.plurals.attachment_premium_limit_reached_snackbar, freeLimit, freeLimit)
+            _sideEffect.emit(InboxSideEffect.ShowMessage(text))
+        }
+    }
 
     private fun emitFormatted(resource: StringResource, args: List<Any>) {
         viewModelScope.launch {

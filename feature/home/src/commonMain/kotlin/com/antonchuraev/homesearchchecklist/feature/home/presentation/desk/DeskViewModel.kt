@@ -215,6 +215,7 @@ class DeskViewModel(
             if (target != null && item != null && item.id == itemId) ItemSheetRow(target.checklistId, target.fillId, item) else null
         },
         onMessage = { emit(DeskSideEffect.ShowSheetMessage(it)) },
+        onAttachmentLimit = { emit(DeskSideEffect.ShowAttachmentLimit(it)) },
         reminderCoordinator = reminderCoordinator,
         onOpenAttachment = { path, mimeType -> emit(DeskSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_ITEM_REMINDER)) },

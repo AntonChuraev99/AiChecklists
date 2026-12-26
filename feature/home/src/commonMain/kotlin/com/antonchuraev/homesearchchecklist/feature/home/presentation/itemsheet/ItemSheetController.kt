@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.attachment_deleted_snackbar
 import aichecklists.core.designsystem.generated.resources.attachment_load_error
-import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
 import aichecklists.core.designsystem.generated.resources.attachment_size_too_large_snackbar
 import aichecklists.core.designsystem.generated.resources.calendar_app_not_found
 import aichecklists.core.designsystem.generated.resources.inbox_reminder_permission_denied
@@ -153,6 +152,8 @@ internal class ItemSheetController(
     private val userLimits: () -> UserLimits?,
     private val rows: (itemId: String) -> ItemSheetRow?,
     private val onMessage: (StringResource) -> Unit,
+    /** The free attachment quota is used up; [freeLimit] is the served number the message states. */
+    private val onAttachmentLimit: (freeLimit: Int) -> Unit,
     private val onOpenAttachment: suspend (path: String, mimeType: String?) -> Unit,
     private val onUpgradeClick: () -> Unit,
     private val onPermissionGranted: () -> Unit = {},
@@ -853,7 +854,7 @@ internal class ItemSheetController(
                 "attach blocked by quota (have=${row.item.attachments.size}, " +
                     "max=${limits?.maxAttachmentsPerItem}, premium=${limits?.isPremium})",
             )
-            onMessage(Res.string.attachment_premium_limit_reached_snackbar)
+            onAttachmentLimit(limits?.maxAttachmentsPerItem ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT)
             return
         }
         _state.update {

@@ -629,6 +629,9 @@ sealed interface DeskSideEffect : SideEffect {
     /** A message from the shared item sheet — the same strings the Inbox shows for the same action. */
     data class ShowSheetMessage(val text: StringResource) : DeskSideEffect
 
+    /** The item sheet refused one more attachment on Free. */
+    data class ShowAttachmentLimit(val freeLimit: Int) : DeskSideEffect
+
     /** "Open externally" in the attachment viewer: a path the platform viewer can read. */
     data class OpenAttachmentExternally(val path: String, val mimeType: String?) : DeskSideEffect
 

@@ -583,7 +583,7 @@ class AnalyzeViewModel(
                 InputDataType.WEB_LINK -> showInputError(Res.string.analyze_error_empty_url)
                 InputDataType.RAW_TEXT -> showInputError(Res.string.analyze_error_empty_text)
                 InputDataType.VOICE -> showHint(Res.string.analyze_error_no_recording)
-                else -> showHint(Res.string.analyze_error_no_input)
+                else -> showHint(if (state.isFillMode) Res.string.analyze_select_source_short else Res.string.analyze_error_no_input)
             }
             return
         }
@@ -640,7 +640,7 @@ class AnalyzeViewModel(
         val message = when (error) {
             is AnalysisJobLimitReached -> resolveString(Res.string.analyze_too_many_jobs).replace("%1\$d", error.max.toString())
             is AiAnalyzeError.InputUnreadable -> resolveString(Res.string.analyze_error_input_unreadable)
-            else -> resolveString(Res.string.analyze_error_analysis_failed)
+            else -> resolveString(analysisFailedText(_screenState.value.isFillMode))
         }
         _screenState.update {
             val cleared = if (error is AiAnalyzeError.InputUnreadable) {
@@ -807,7 +807,7 @@ class AnalyzeViewModel(
      * captured input). [AnalyzeScreenState.error] mirrors the message for the legacy error dialog.
      */
     private suspend fun deliverFailure(status: AnalysisJobStatus.Failed) {
-        val message = status.failure.userFacingMessage(resolveString)
+        val message = status.failure.userFacingMessage(resolveString, _screenState.value.isFillMode)
         // premium = revenueCat || firestore: state.isPremium is the store status, the user doc is
         // the Firestore half (a restore that failed client-side still leaves it true).
         val isPremium = _screenState.value.isPremium || userDataRepository.getUserDataFlow().value.isPremium

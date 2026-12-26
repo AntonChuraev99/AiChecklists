@@ -10,6 +10,7 @@ import aichecklists.core.designsystem.generated.resources.credits_display
 import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.credits_refill_info
 import aichecklists.core.designsystem.generated.resources.drawer_sign_in
+import aichecklists.core.designsystem.generated.resources.fill_via_ai_title
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +102,7 @@ internal fun EditingButton(
     val fill = Modifier.fillMaxWidth()
     when (state.creditsWayOut) {
         null -> AppButton(
-            text = stringResource(Res.string.analyze_button),
+            text = stringResource(if (state.isFillMode) Res.string.fill_via_ai_title else Res.string.analyze_button),
             onClick = { onIntent(AnalyzeScreenIntent.OnAnalyzeClick) },
             modifier = fill.testTag("analyze_analyze_button"),
         )

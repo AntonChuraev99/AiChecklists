@@ -518,7 +518,10 @@
     <string name="attachment_fullscreen_close_cd">बंद करें</string>
     <string name="attachment_fullscreen_delete_cd">अटैचमेंट हटाएं</string>
     <string name="attachment_fullscreen_counter">%2$d में से %1$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">फ्री प्लान: हर टास्क पर 3 अटैचमेंट। अनलिमिटेड के लिए प्रीमियम लें।</string>
+    <plurals name="attachment_premium_limit_reached_snackbar">
+        <item quantity="one">फ्री प्लान: हर टास्क पर %1$d अटैचमेंट। अनलिमिटेड के लिए प्रीमियम लें।</item>
+        <item quantity="other">फ्री प्लान: हर टास्क पर %1$d अटैचमेंट। अनलिमिटेड के लिए प्रीमियम लें।</item>
+    </plurals>
     <string name="attachment_load_error">अटैचमेंट लोड नहीं हो सका</string>
     <string name="attachment_size_too_large_snackbar">अटैचमेंट बहुत बड़ा है (अधिकतम 10 MB)</string>
     <string name="attachment_deleted_snackbar">अटैचमेंट हटा दिया गया</string>
@@ -629,6 +632,8 @@
     <string name="fill_error_name_required">नाम दर्ज करें</string>
     <string name="analyze_error_select_checklist">एक चेकलिस्ट चुनें</string>
     <string name="analyze_error_analysis_failed">सूची नहीं बन सकी</string>
+    <string name="analyze_error_fill_failed">सूची फ़िल नहीं हो सकी</string>
+    <string name="analyze_error_nothing_to_fill">सूची भरने लायक कुछ नहीं मिला। साफ़ फ़ोटो या दूसरा टेक्स्ट आज़माएँ।</string>
     <string name="analyze_error_user_not_ready">आपको साइन इन किया जा रहा है… थोड़ी देर में फिर से आज़माएं</string>
     <string name="analyze_error_network">कनेक्शन में समस्या। अपना इंटरनेट जांचें और फिर से आज़माएं</string>
     <!-- Default names (used in ViewModels via getString) -->
@@ -2877,7 +2882,7 @@
     <string name="reminder_arrives_telegram">Telegram में आएगा</string>
     <string name="reminder_arrives_both">यहां और Telegram में आएगा</string>
     <string name="reminder_change">बदलें</string>
-    <string name="reminder_limit_hint">जगह बनाने के लिए एक पूरा करें या हटाएं। Pro में कोई सीमा नहीं।</string>
+    <string name="reminder_limit_hint">जगह बनाने के लिए रिमाइंडर पूरे करें या हटाएं। Pro में कोई सीमा नहीं।</string>
     <string name="reminder_when_today">आज %1$s बजे</string>
     <string name="reminder_when_tomorrow">कल %1$s बजे</string>
     <string name="reminder_when_date">%1$s को %2$s बजे</string>
@@ -2886,8 +2891,8 @@
     <string name="reminder_every_less">एक कम</string>
     <string name="reminder_every_more">एक ज़्यादा</string>
     <plurals name="reminder_limit_message">
-        <item quantity="one">आपका %1$d एक्टिव रिमाइंडर है। फ्री प्लान में इतने ही हो सकते हैं।</item>
-        <item quantity="other">आपके %1$d एक्टिव रिमाइंडर हैं। फ्री प्लान में इतने ही हो सकते हैं।</item>
+        <item quantity="one">फ्री प्लान में %1$d एक्टिव रिमाइंडर रह सकता है। एक्टिव रिमाइंडर %1$d से कम होने पर नया लगा सकते हैं।</item>
+        <item quantity="other">फ्री प्लान में %1$d एक्टिव रिमाइंडर रह सकते हैं। एक्टिव रिमाइंडर %1$d से कम होने पर नया लगा सकते हैं।</item>
     </plurals>
     <plurals name="reminder_more_summary_count">
         <item quantity="one">%1$d बार के बाद खत्म होगा</item>

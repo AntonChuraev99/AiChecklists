@@ -78,7 +78,8 @@ fun CaptureChipStrip(
 @Composable
 fun CaptureChip(
     label: String?,
-    onClick: () -> Unit,
+    /** Null = the chip only states something: no tap, no ripple, no button role. */
+    onClick: (() -> Unit)?,
     tag: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
@@ -117,8 +118,14 @@ fun CaptureChip(
                 .testTag(tag)
                 .sizeIn(minWidth = AppDimens.MinTouchTarget, minHeight = AppDimens.MinTouchTarget)
                 .clip(CenteredBandShape(roundStart = true, roundEnd = onClear == null, visualHeight = ChipHeight))
-                .clickable(onClickLabel = clickLabel, role = if (toggled == null) Role.Button else Role.Checkbox, onClick = onClick)
-                .semantics {
+                .then(
+                    if (onClick == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(onClickLabel = clickLabel, role = if (toggled == null) Role.Button else Role.Checkbox, onClick = onClick)
+                    },
+                )
+                .semantics(mergeDescendants = onClick == null) {
                     if (description != null) contentDescription = description
                     if (state != null) stateDescription = state
                     if (toggled != null) toggleableState = if (toggled) ToggleableState.On else ToggleableState.Off

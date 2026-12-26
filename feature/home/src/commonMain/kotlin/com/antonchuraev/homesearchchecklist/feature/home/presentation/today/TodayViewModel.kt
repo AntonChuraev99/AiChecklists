@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import aichecklists.core.designsystem.generated.resources.inbox_task_add_failed
@@ -93,6 +94,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import aichecklists.core.designsystem.generated.resources.calendar_added_to
 import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -395,6 +397,12 @@ class TodayViewModel(
             sheetItem.value?.takeIf { target != null && it.id == itemId }?.let { ItemSheetRow(target!!.checklistId, target.fillId, it) }
         },
         onMessage = { text -> viewModelScope.launch { showMessage(text) } },
+        onAttachmentLimit = { limit ->
+            viewModelScope.launch {
+                val text = getPluralString(Res.plurals.attachment_premium_limit_reached_snackbar, limit, limit)
+                emitSideEffect(TodaySideEffect.ShowCaptureMessage(text, actionLabel = null))
+            }
+        },
         onOpenAttachment = { path, mimeType -> emitSideEffect(TodaySideEffect.OpenAttachment(path, mimeType)) },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_SHEET) },
         exactAlarm = { exactAlarmAsk?.afterReminderSaved() },

@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.analyze_details
+import aichecklists.core.designsystem.generated.resources.analyze_error_fill_failed
 import aichecklists.core.designsystem.generated.resources.analyze_failed_snackbar
 import aichecklists.core.designsystem.generated.resources.analyze_interrupted_snackbar
 import aichecklists.core.designsystem.generated.resources.analyze_ready_fill_snackbar
@@ -28,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisR
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.DeliveryClaimant
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.ReadyAnalysis
 import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
@@ -113,11 +115,13 @@ private suspend fun ReadySnackbar.toVisuals(fontScale: Float): AnalysisReadySnac
             is ReadyAnalysis.Failed -> when {
                 item.isInterrupted() ->
                     getString(Res.string.analyze_interrupted_snackbar) to getString(Res.string.analyze_details)
-                item.offersRetry() ->
-                    getString(Res.string.analyze_failed_snackbar) to getString(Res.string.analyze_try_again)
-                else -> getString(Res.string.analyze_failed_snackbar) to getString(Res.string.analyze_details)
+                item.offersRetry() -> getString(item.failedText()) to getString(Res.string.analyze_try_again)
+                else -> getString(item.failedText()) to getString(Res.string.analyze_details)
             }
         }
     }
     return AnalysisReadySnackbarVisuals(message, action, snackbarActionOnNewLine(message, fontScale))
 }
+
+private fun ReadyAnalysis.Failed.failedText(): StringResource =
+    if (isFill) Res.string.analyze_error_fill_failed else Res.string.analyze_failed_snackbar

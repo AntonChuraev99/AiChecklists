@@ -534,7 +534,10 @@
     <string name="attachment_fullscreen_close_cd">Close</string>
     <string name="attachment_fullscreen_delete_cd">Delete attachment</string>
     <string name="attachment_fullscreen_counter">%1$d of %2$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">Free plan: 3 attachments per task. Get Premium for unlimited.</string>
+    <plurals name="attachment_premium_limit_reached_snackbar">
+        <item quantity="one">Free plan: %1$d attachment per task. Get Premium for unlimited.</item>
+        <item quantity="other">Free plan: %1$d attachments per task. Get Premium for unlimited.</item>
+    </plurals>
     <string name="attachment_load_error">Couldn't load attachment</string>
     <string name="attachment_size_too_large_snackbar">Attachment too large (max 10 MB)</string>
     <string name="attachment_deleted_snackbar">Attachment deleted</string>
@@ -645,6 +648,8 @@
     <string name="fill_error_name_required">Enter a name</string>
     <string name="analyze_error_select_checklist">Select a checklist</string>
     <string name="analyze_error_analysis_failed">Couldn't make a list</string>
+    <string name="analyze_error_fill_failed">Couldn't fill the list</string>
+    <string name="analyze_error_nothing_to_fill">We found nothing to fill the list with. Try a clearer photo or different text.</string>
     <string name="analyze_error_user_not_ready">Signing you in… Try again in a moment</string>
     <string name="analyze_error_network">Connection problem. Check your internet and try again</string>
     <!-- Default names (used in ViewModels via getString) -->
@@ -3031,7 +3036,7 @@
     <string name="reminder_arrives_telegram">Arrives in Telegram</string>
     <string name="reminder_arrives_both">Arrives here and in Telegram</string>
     <string name="reminder_change">Change</string>
-    <string name="reminder_limit_hint">Finish or remove one to make room. Pro has no limit.</string>
+    <string name="reminder_limit_hint">Finish or remove reminders to make room. Pro has no limit.</string>
     <string name="reminder_when_today">today at %1$s</string>
     <string name="reminder_when_tomorrow">tomorrow at %1$s</string>
     <string name="reminder_when_date">%1$s at %2$s</string>
@@ -3040,8 +3045,8 @@
     <string name="reminder_every_less">One less</string>
     <string name="reminder_every_more">One more</string>
     <plurals name="reminder_limit_message">
-        <item quantity="one">You have %1$d active reminder. That is the most on the free plan.</item>
-        <item quantity="other">You have %1$d active reminders. That is the most on the free plan.</item>
+        <item quantity="one">The free plan allows %1$d active reminder. You can add a new one when fewer than %1$d are active.</item>
+        <item quantity="other">The free plan allows %1$d active reminders. You can add a new one when fewer than %1$d are active.</item>
     </plurals>
     <plurals name="reminder_more_summary_count">
         <item quantity="one">Ends after %1$d time</item>

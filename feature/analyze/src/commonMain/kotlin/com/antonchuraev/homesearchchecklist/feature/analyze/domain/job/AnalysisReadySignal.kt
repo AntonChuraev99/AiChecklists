@@ -58,7 +58,12 @@ sealed interface ReadyAnalysis {
      * Background job failed: "Couldn't create a checklist · Try again" (retryable) or
      * "· Details" (input problem → opens Analyze so the user can change the input).
      */
-    data class Failed(override val jobId: String, val failure: AnalysisJobFailure) : ReadyAnalysis
+    data class Failed(
+        override val jobId: String,
+        val failure: AnalysisJobFailure,
+        /** The job was filling a list that already exists, so the copy says "fill", not "create". */
+        val isFill: Boolean = false,
+    ) : ReadyAnalysis
 }
 
 /** Navigation decided by [AnalysisReadySignal.onOpen]; App.kt maps it onto `AppNavigator` calls. */

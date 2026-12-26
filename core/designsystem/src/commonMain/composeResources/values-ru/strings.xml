@@ -505,7 +505,12 @@
     <string name="attachment_fullscreen_close_cd">Закрыть</string>
     <string name="attachment_fullscreen_delete_cd">Удалить вложение</string>
     <string name="attachment_fullscreen_counter">%1$d из %2$d</string>
-    <string name="attachment_premium_limit_reached_snackbar">Бесплатно: 3 вложения на задачу. С Премиум без ограничений.</string>
+    <plurals name="attachment_premium_limit_reached_snackbar">
+        <item quantity="one">Бесплатно: %1$d вложение на задачу. С Премиум без ограничений.</item>
+        <item quantity="few">Бесплатно: %1$d вложения на задачу. С Премиум без ограничений.</item>
+        <item quantity="many">Бесплатно: %1$d вложений на задачу. С Премиум без ограничений.</item>
+        <item quantity="other">Бесплатно: %1$d вложений на задачу. С Премиум без ограничений.</item>
+    </plurals>
     <string name="attachment_load_error">Не удалось загрузить вложение</string>
     <string name="attachment_size_too_large_snackbar">Вложение слишком большое (максимум 10 МБ)</string>
     <string name="attachment_deleted_snackbar">Вложение удалено</string>
@@ -624,6 +629,8 @@
     <string name="fill_error_name_required">Введите название</string>
     <string name="analyze_error_select_checklist">Выберите чек-лист</string>
     <string name="analyze_error_analysis_failed">Не удалось составить список</string>
+    <string name="analyze_error_fill_failed">Не удалось заполнить список</string>
+    <string name="analyze_error_nothing_to_fill">Не нашли, чем заполнить список. Попробуйте более чёткое фото или другой текст.</string>
     <string name="analyze_error_network">Проблема с подключением. Проверьте интернет и попробуйте снова</string>
     <string name="analyze_error_user_not_ready">Входим в аккаунт… Попробуйте через минуту</string>
     <!-- Имена по умолчанию (используются во ViewModel) -->
@@ -2987,7 +2994,7 @@
     <string name="reminder_arrives_telegram">Придёт в Telegram</string>
     <string name="reminder_arrives_both">Придёт сюда и в Telegram</string>
     <string name="reminder_change">Изменить</string>
-    <string name="reminder_limit_hint">Завершите или удалите одно, чтобы освободить место. В Pro ограничения нет.</string>
+    <string name="reminder_limit_hint">Освободите место: завершите или удалите напоминания. В Pro ограничения нет.</string>
     <string name="reminder_when_today">сегодня в\u00A0%1$s</string>
     <string name="reminder_when_tomorrow">завтра в\u00A0%1$s</string>
     <string name="reminder_when_date">%1$s в\u00A0%2$s</string>
@@ -2996,10 +3003,10 @@
     <string name="reminder_every_less">На один меньше</string>
     <string name="reminder_every_more">На один больше</string>
     <plurals name="reminder_limit_message">
-        <item quantity="one">У вас %1$d активное напоминание. Это максимум на бесплатном плане.</item>
-        <item quantity="few">У вас %1$d активных напоминания. Это максимум на бесплатном плане.</item>
-        <item quantity="many">У вас %1$d активных напоминаний. Это максимум на бесплатном плане.</item>
-        <item quantity="other">У вас %1$d активных напоминаний. Это максимум на бесплатном плане.</item>
+        <item quantity="one">На бесплатном плане — не больше\u00A0%1$d активного напоминания. Новое можно добавить, когда активных станет меньше\u00A0%1$d.</item>
+        <item quantity="few">На бесплатном плане — не больше\u00A0%1$d активных напоминаний. Новое можно добавить, когда активных станет меньше\u00A0%1$d.</item>
+        <item quantity="many">На бесплатном плане — не больше\u00A0%1$d активных напоминаний. Новое можно добавить, когда активных станет меньше\u00A0%1$d.</item>
+        <item quantity="other">На бесплатном плане — не больше\u00A0%1$d активных напоминаний. Новое можно добавить, когда активных станет меньше\u00A0%1$d.</item>
     </plurals>
     <plurals name="reminder_more_summary_count">
         <item quantity="one">Закончится после %1$d раза</item>
