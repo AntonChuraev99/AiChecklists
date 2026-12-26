@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -21,6 +22,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -180,7 +182,7 @@ class ChecklistDetailRedesignScreenshotTest {
 
     /** Scrolled a little: the header title is still below the bar, so the bar carries no title. */
     @Test
-    fun detail_360_scrolledPartly_noBarTitle() = scrolledShot(groceries(), scrollDp = 24f)
+    fun detail_360_scrolledPartly_noBarTitle() = scrolledShot(groceries(MoreRows), scrollDp = 24f)
 
     /**
      * Just past the title's bottom (8dp slot top + 16dp card padding + a 32dp headline line = 56dp):
@@ -188,14 +190,14 @@ class ChecklistDetailRedesignScreenshotTest {
      * name at the heading's own edge, not when the whole card is gone.
      */
     @Test
-    fun detail_360_scrolledPastTitleOnly_barTitle() = scrolledShot(groceries(), scrollDp = 64f)
+    fun detail_360_scrolledPastTitleOnly_barTitle() = scrolledShot(groceries(MoreRows), scrollDp = 64f)
 
     /** Scrolled past the header: the long name sits in the bar on ONE line with an ellipsis. */
     @Test
-    fun detail_360_scrolled_barTitle_light() = scrolledShot(longGroceries(), scrollDp = 200f)
+    fun detail_360_scrolled_barTitle_light() = scrolledShot(longGroceries(MoreRows), scrollDp = 200f)
 
     @Test
-    fun detail_360_scrolled_barTitle_dark() = scrolledShot(longGroceries(), scrollDp = 200f, dark = true)
+    fun detail_360_scrolled_barTitle_dark() = scrolledShot(longGroceries(MoreRows), scrollDp = 200f, dark = true)
 
     @Test
     fun detail_360_scrolled_barTitle_ru_fontScale15() {
@@ -211,7 +213,7 @@ class ChecklistDetailRedesignScreenshotTest {
                     Row("Кофе в зёрнах", false),
                     Row("Яйца", true),
                     Row("Молоко", true),
-                ),
+                ) + MoreRows,
             ),
             scrollDp = 300f,
         )
@@ -239,6 +241,10 @@ class ChecklistDetailRedesignScreenshotTest {
         composeTestRule.onNode(hasScrollToIndexAction())
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
         composeTestRule.waitForIdle()
+        // Done rows are folded: a list that fits would leave the header in place and prove nothing.
+        val scrolled = composeTestRule.onNode(hasScrollToIndexAction()).fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("the list did not scroll", scrolled > 0f)
         composeTestRule.onRoot().captureRoboImage()
     }
 
@@ -280,7 +286,7 @@ class ChecklistDetailRedesignScreenshotTest {
         )
     }
 
-    private fun groceries() = checklist(
+    private fun groceries(more: List<Row> = emptyList()) = checklist(
         name = "Weekly groceries",
         rows = listOf(
             Row("Eggs", true),
@@ -289,10 +295,10 @@ class ChecklistDetailRedesignScreenshotTest {
             Row("Coffee beans", true),
             Row("Orange juice", false),
             Row("Olive oil", false, important = true),
-        ),
+        ) + more,
     )
 
-    private fun longGroceries() = checklist(
+    private fun longGroceries(more: List<Row> = emptyList()) = checklist(
         name = "Weekly groceries for the whole family and the neighbours",
         rows = listOf(
             Row("Eggs", true),
@@ -303,7 +309,7 @@ class ChecklistDetailRedesignScreenshotTest {
             Row("Olive oil", false, important = true),
             Row("Apples", false),
             Row("Rice", false),
-        ),
+        ) + more,
     )
 
     private fun morningRoutine() = checklist(
@@ -333,6 +339,11 @@ class ChecklistDetailRedesignScreenshotTest {
                 LevelNode.Leaf(leaves[1].id),
             ),
         )
+    }
+
+    private companion object {
+        /** Enough open rows for the list to scroll the header away. */
+        val MoreRows = List(12) { Row("Item ${it + 1}", false) }
     }
 
     private object NoopLogger : AppLogger {

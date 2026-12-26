@@ -14,9 +14,7 @@ import aichecklists.core.designsystem.generated.resources.my_day_tab
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_label
-import aichecklists.core.designsystem.generated.resources.next_task_in_minutes
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
-import aichecklists.core.designsystem.generated.resources.next_task_time_in_minutes
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -173,7 +171,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
         val long = "Pick up the dry cleaning before the shop closes on Saturday afternoon"
         NextTaskCardCompact(
             title = title,
-            timeText = stringResource(Res.string.next_task_time_in_minutes, "17:00", 40),
+            timeText = "17:00, in 40 minutes",
             containerColor = GistiColors.projectSolid(2L),
             onClick = {},
             onDone = {},
@@ -189,9 +187,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
         )
         NextTaskCardFull(
             title = title,
-            projectName = "Groceries",
-            relativeText = stringResource(Res.string.next_task_in_minutes, 40),
-            timeText = "17:00",
+            timeText = "17:00, in 40 minutes",
             containerColor = GistiColors.projectSolid(0L),
             onClick = {},
             onDone = {},
@@ -199,9 +195,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
         )
         NextTaskCardFull(
             title = long,
-            projectName = "Apartment renovation and moving plan",
-            relativeText = stringResource(Res.string.next_task_in_minutes, 40),
-            timeText = "11:45 PM",
+            timeText = "11:45 PM, in 40 minutes",
             containerColor = GistiColors.projectSolid(3L),
             onClick = {},
             onDone = {},
@@ -280,6 +274,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
             ProjectMark(colorIndex = 6, emoji = null, autoKey = 0L) { Text("12") }
             ProjectMark(colorIndex = 2, emoji = cart, autoKey = 0L)
             ProjectMark(colorIndex = null, emoji = cart, autoKey = 0L)
+            ProjectMark(colorIndex = null, emoji = null, autoKey = 0L, plainWhenUnset = true) { Text("G") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ProjectMark(colorIndex = 7, emoji = null, autoKey = 0L, size = 48.dp)

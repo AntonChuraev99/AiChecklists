@@ -49,7 +49,17 @@ import java.util.Locale
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class LighterProjectShotsTest(private val frame: HomeDesignRefreshShotsTest.Frame) {
+class LighterProjectShotsTest(private val frame: Frame) {
+
+    enum class Frame(val qualifiers: String, val locale: String, val dark: Boolean = false, val fontScale: Float = 1f) {
+        W360_LIGHT("w360dp-h780dp-port-xhdpi", "en"),
+        W360_RU("w360dp-h780dp-port-xhdpi", "ru"),
+        W360_DARK("w360dp-h780dp-port-night-xhdpi", "en", dark = true),
+        W320_RU_13("w320dp-h640dp-port-xhdpi", "ru", fontScale = 1.3f),
+        W320_RU_20("w320dp-h568dp-port-xhdpi", "ru", fontScale = 2f),
+        W412_HI("w412dp-h892dp-port-xhdpi", "hi"),
+        W800_LIGHT("w800dp-h1100dp-port-xhdpi", "en"),
+    }
 
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
@@ -82,6 +92,27 @@ class LighterProjectShotsTest(private val frame: HomeDesignRefreshShotsTest.Fram
 
     @Test
     fun dated() = shot("project_dated") { Detail(datedProject()) }
+
+    /** The mark, a reminder of the project itself, and everything the header can hold. */
+    @Test
+    fun marked() = shot("project_marked") {
+        val state = datedProject()
+        Detail(
+            state.copy(
+                checklist = state.checklist.copy(
+                    colorIndex = 5,
+                    emoji = "\uD83E\uDDF3",
+                    reminderAt = System.currentTimeMillis() + 24 * HOUR,
+                ),
+            ),
+        )
+    }
+
+    /** Nothing is left: the done rows are open. */
+    @Test
+    fun allDone() = shot("project_all_done") {
+        Detail(project(text("Groceries", "Продукты"), listOf(text("Oat milk", "Овсяное молоко") to true, text("Candles", "Свечи") to true)))
+    }
 
     @Test
     fun single() = shot("project_one") { Detail(project(text("Groceries", "Продукты"), listOf(text("Oat milk", "Овсяное молоко") to false))) }
@@ -197,6 +228,6 @@ class LighterProjectShotsTest(private val frame: HomeDesignRefreshShotsTest.Fram
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun frames(): List<Array<Any>> = HomeDesignRefreshShotsTest.Frame.entries.map { arrayOf(it) }
+        fun frames(): List<Array<Any>> = Frame.entries.map { arrayOf(it) }
     }
 }

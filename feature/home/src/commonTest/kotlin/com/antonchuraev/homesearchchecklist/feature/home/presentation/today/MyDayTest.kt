@@ -63,12 +63,6 @@ class MyDayTest {
     }
 
     @Test
-    fun left_countsTasksOnly() {
-        val day = MyDayState.Content(now, listOf(task("list", at(18), itemId = null), task("item", at(18))))
-        assertEquals(1, day.left)
-    }
-
-    @Test
     fun allDone_needsAnEmptyDay_andAtLeastOneTaskDone() {
         assertTrue(MyDayState.Content(now, emptyList(), doneToday = 1).allDone)
         assertFalse(MyDayState.Content(now, emptyList(), doneToday = 0).allDone)

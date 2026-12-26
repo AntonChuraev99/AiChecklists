@@ -124,13 +124,51 @@ class CalendarWeekTest {
     }
 
     @Test
-    fun time_isShownOncePerMinute() {
-        val rows = listOf(
-            task("a", at("2026-12-24T20:00")),
-            task("b", at("2026-12-24T20:00") + 30_000),
-            task("c", at("2026-12-24T20:01")),
+    fun plan_ofToday_startsWithTheMissedOnes_foldsTheDoneOnes_andLooksAtTomorrow() {
+        val days = calendarDays(
+            listOf(
+                task("missed", at("2026-12-22T10:00")),
+                task("open", at("2026-12-24T20:00")),
+                task("done", at("2026-12-24T09:00"), done = true),
+                task("next day", at("2026-12-25T10:00")),
+                task("next day done", at("2026-12-25T09:00"), done = true),
+            ),
+            today,
+            berlin,
         )
-        assertEquals(listOf(true, false, true), rows.indices.map { timeShownAt(rows, it) })
+        val plan = days.planOf(today)
+        assertEquals(listOf("missed"), plan.overdue.ids())
+        assertEquals(listOf("open"), plan.open.ids())
+        assertEquals(listOf("done"), plan.done.ids())
+        assertEquals(listOf("next day"), plan.tomorrow.ids())
+    }
+
+    @Test
+    fun plan_ofAnotherDay_hasOnlyItsOwnTasks() {
+        val days = calendarDays(
+            listOf(
+                task("missed", at("2026-12-22T10:00")),
+                task("a", at("2026-12-25T10:00")),
+                task("b", at("2026-12-26T10:00")),
+            ),
+            today,
+            berlin,
+        )
+        val plan = days.planOf(LocalDate(2026, 12, 25))
+        assertEquals(DayPlan(emptyList(), days.byDay.getValue(LocalDate(2026, 12, 25)), emptyList(), emptyList()), plan)
+    }
+
+    @Test
+    fun agendaSection_isTheRunOfRowsUnderOneHeader() {
+        fun row(id: String) = AgendaItem.ReminderRow(task(id, at("2026-12-24T10:00")))
+        val agenda = listOf(
+            AgendaItem.DateHeader(epochDay = Long.MIN_VALUE, label = ""), row("a"),
+            AgendaItem.DateHeader(epochDay = 5, label = ""), row("b"), row("c"), row("d"),
+        )
+        assertEquals(AgendaSection(day = Long.MIN_VALUE, firstIndex = 1, size = 1), agendaSection(agenda, 1))
+        val second = AgendaSection(day = 5, firstIndex = 3, size = 3)
+        assertEquals(listOf(second, second, second), (3..5).map { agendaSection(agenda, it) })
+        assertEquals(1, second.positionOf(4))
     }
 
     @Test

@@ -9,13 +9,13 @@ import aichecklists.core.designsystem.generated.resources.projects_add_checklist
 import aichecklists.core.designsystem.generated.resources.inbox_display_options
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -282,8 +282,8 @@ class V2CreditsChipTest {
         composeTestRule.onNodeWithContentDescription(chipLabel).assertIsDisplayed()
         assertEquals(
             0,
-            composeTestRule.onAllNodesWithContentDescription(addLabel).fetchSemanticsNodes().size,
-            "the toolbar \"+\" stays conditional on a non-empty list — the empty state has its own CTA",
+            composeTestRule.onAllNodesWithTag("projects_new").fetchSemanticsNodes().size,
+            "the header's \"New project\" stays conditional on a non-empty list — the empty state has its own CTA",
         )
     }
 
@@ -305,10 +305,10 @@ class V2CreditsChipTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(addLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithText(addLabel).assertIsDisplayed()
         val chipLeft = composeTestRule.onNodeWithContentDescription(chipLabel)
             .fetchSemanticsNode().boundsInRoot.left
-        val addLeft = composeTestRule.onNodeWithContentDescription(addLabel)
+        val addLeft = composeTestRule.onNodeWithText(addLabel)
             .fetchSemanticsNode().boundsInRoot.left
         assertTrue(chipLeft < addLeft, "the credits chip is the leading action")
     }
