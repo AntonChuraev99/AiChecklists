@@ -180,6 +180,7 @@ fun dueDateOffsetDays(dueAtMillis: Long, nowMillis: Long, timeZone: TimeZone): I
 fun TaskDraft.dateInputMethod(dueAtMillis: Long?): DateInputMethod = when {
     dueAtMillis == null -> DateInputMethod.NONE
     repeat != null -> DateInputMethod.PICKER
+    typedOverChip() != null -> DateInputMethod.PARSED_FROM_TEXT
     reminderPreset == ItemCreateReminderPreset.CUSTOM -> DateInputMethod.PICKER
     reminderPreset != null -> DateInputMethod.PRESET
     else -> DateInputMethod.PARSED_FROM_TEXT

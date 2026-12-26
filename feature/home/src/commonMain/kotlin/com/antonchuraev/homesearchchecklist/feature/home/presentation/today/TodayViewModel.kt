@@ -106,6 +106,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.I
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.captureTimeOn
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DueOrigin
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withCustomReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableAttachmentStorage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableCalendarLauncher
@@ -833,7 +834,9 @@ class TodayViewModel(
     }
 
     private fun freshDraft(): TaskDraft =
-        captureDay?.let { TaskDraft().withCustomReminder(captureTimeOn(it, TimeZone.currentSystemDefault())) } ?: dayScreenDraft()
+        captureDay?.let {
+            TaskDraft().withCustomReminder(captureTimeOn(it, TimeZone.currentSystemDefault())).copy(dueOrigin = DueOrigin.SuggestedDay)
+        } ?: dayScreenDraft()
 
     // ─── Item sheet ──────────────────────────────────────────────────────────
 

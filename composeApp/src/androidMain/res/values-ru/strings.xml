@@ -58,6 +58,12 @@
     <string name="desk_widget_choose_list">Выберите список</string>
     <string name="desk_widget_choose">Выбрать</string>
     <string name="desk_widget_phrase_left">Ещё %1$d</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">Ещё %1$d задача</item>
+        <item quantity="few">Ещё %1$d задачи</item>
+        <item quantity="many">Ещё %1$d задач</item>
+        <item quantity="other">Ещё %1$d задачи</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d открыто</string>
     <string name="desk_widget_word_today">сегодня</string>
     <string name="desk_widget_word_no_date">без даты</string>
@@ -274,6 +280,7 @@
     <string name="morning_summary_move_one">На сегодня</string>
     <string name="morning_summary_move_all">Перенести все %1$d</string>
     <string name="morning_summary_open_today">Открыть день</string>
+    <string name="morning_summary_open_inbox">Открыть Входящие</string>
     <string name="morning_summary_moved">Перенесено на сегодня</string>
     <plurals name="morning_summary_moved_count">
         <item quantity="one">%1$d задача теперь в списке на сегодня</item>

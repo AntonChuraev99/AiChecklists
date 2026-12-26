@@ -3014,6 +3014,7 @@ fun App() {
             val shellLaunchRequests: ShellLaunchRequests = koinInject()
             val pendingShellLaunch by shellLaunchRequests.pending.collectAsState()
             val captureHandoff: CaptureHandoffRepository = koinInject()
+            val inboxLists: ChecklistRepository = koinInject()
             val showSignedIn: (Int) -> Unit = { lists ->
                 scope.launch { snackbarHostState.showSnackbar(getString(Res.string.onboarding_signed_in_lists, lists)) }
             }
@@ -3083,7 +3084,24 @@ fun App() {
                     is ShellLaunch.OpenInbox -> {
                         if (showV2Shell) {
                             homeViewHolder.ensureLoaded()
+                            if (request.fromOutside) {
+                                v2ChatDockOpen = false
+                                v2CreateDockOpen = false
+                                v2InboxAnchorChecklistId = null
+                                while (navigator.backStack.size > 1 && navigator.backStack.last() !is AppNavRoute.Inbox) {
+                                    navigator.backStack.removeAt(navigator.backStack.lastIndex)
+                                }
+                                v2InboxHomeSignal++
+                            }
                             homeViewHolder.openTransientList()
+                        } else if (request.fromOutside) {
+                            // The classic layout has no Inbox screen: its list is the Inbox.
+                            val inbox = inboxLists.observeInbox().first()
+                            if (inbox != null) {
+                                navigator.navigateToChecklistDetail(inbox.id, clearBackStack = true)
+                            } else {
+                                logger.warning("ShellLaunch", "no Inbox to open: the home screen stays")
+                            }
                         }
                         request.signedInLists?.let(showSignedIn)
                     }

@@ -63,6 +63,10 @@
     <string name="desk_widget_choose">Choose</string>
     <!-- R6 colour tiles: phrases, captions and objects. Wording = the Home tiles (desk_* in core/designsystem). -->
     <string name="desk_widget_phrase_left">%1$d left</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">%1$d task left</item>
+        <item quantity="other">%1$d tasks left</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d open</string>
     <string name="desk_widget_word_today">today</string>
     <string name="desk_widget_word_no_date">no date</string>
@@ -242,6 +246,7 @@
     <string name="morning_summary_move_one">Move to today</string>
     <string name="morning_summary_move_all">Move all %1$d</string>
     <string name="morning_summary_open_today">Open today</string>
+    <string name="morning_summary_open_inbox">Open Inbox</string>
     <string name="morning_summary_moved">Moved to today</string>
     <plurals name="morning_summary_moved_count">
         <item quantity="one">%1$d task is in today\'s list</item>

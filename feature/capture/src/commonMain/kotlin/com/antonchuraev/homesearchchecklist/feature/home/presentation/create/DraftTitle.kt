@@ -17,6 +17,6 @@ fun TaskDraft.titleWithoutDate(
     now: Instant = Clock.System.now(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): String {
-    val staged = parsedToken?.takeIf { reminderPreset == null && repeat == null && !dueDismissed } ?: return text.trim()
+    val staged = parsedToken?.takeIf { (reminderPreset == null || typedOverChip() != null) && repeat == null && !dueDismissed } ?: return text.trim()
     return titleWithoutDate(text, staged, parser, now, timeZone)
 }

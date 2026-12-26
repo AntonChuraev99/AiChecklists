@@ -28,7 +28,11 @@ sealed interface ShellLaunch {
      * Show the Inbox list, over the desk too: Back returns to the desk, and the next launch opens the
      * person's own view. [signedInLists] != null also says how many lists the sign-in brought.
      */
-    data class OpenInbox(val signedInLists: Int? = null) : ShellLaunch
+    data class OpenInbox(
+        val signedInLists: Int? = null,
+        /** A tap outside the app (notification, widget): the list comes up from whatever screen is open. */
+        val fromOutside: Boolean = false,
+    ) : ShellLaunch
 
     /**
      * Open the task field over the Inbox with [text] and its time already in it. The request stays

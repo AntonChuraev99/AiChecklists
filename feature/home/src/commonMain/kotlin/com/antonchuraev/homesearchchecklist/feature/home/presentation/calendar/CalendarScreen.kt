@@ -130,6 +130,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Dra
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeCreditsChip
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
@@ -799,8 +800,14 @@ private fun CalendarTabs(v2: Boolean, selected: Int, onSelect: (Int) -> Unit, cr
             modifier = Modifier
                 .plateContentWidth()
                 .testTag("calendar_tabs"),
-            contentPadding = PaddingValues(horizontal = AppDimens.ScreenPaddingHorizontal),
-            trailing = creditsSource?.let { { CreditsToolbarAction(source = it) } },
+            // The counter takes over the row's end inset, so the tabs keep the room they had.
+            contentPadding = PaddingValues(
+                start = AppDimens.ScreenPaddingHorizontal,
+                end = if (creditsSource == null) AppDimens.ScreenPaddingHorizontal else 0.dp,
+            ),
+            trailing = creditsSource?.let {
+                { Box(Modifier.padding(end = AppDimens.ScreenPaddingHorizontal)) { HomeCreditsChip(it) } }
+            },
         )
         return
     }

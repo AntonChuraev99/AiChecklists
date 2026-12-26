@@ -2886,9 +2886,9 @@
     <string name="open_link_failed">Couldn't open it on this device.</string>
     <string name="overview_row_voice">Gisti's voice</string>
     <string name="overview_telegram_connected">Connected</string>
-    <string name="morning_summary">Morning summary</string>
+    <string name="morning_summary">Plan for the day</string>
     <string name="morning_summary_on">Send it</string>
-    <string name="morning_summary_hint">One notification with your tasks for the day. No tasks, no notification.</string>
+    <string name="morning_summary_hint">One notification with your tasks for the day. If there are no tasks, it will not come.</string>
     <string name="morning_summary_off">Off</string>
     <string name="morning_summary_other">Other</string>
     <string name="add_widget_title">Today, without opening the app</string>

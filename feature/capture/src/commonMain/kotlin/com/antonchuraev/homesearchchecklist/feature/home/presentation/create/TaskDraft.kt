@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.create
 
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
@@ -133,6 +134,8 @@ data class TaskDraft(
      * to reach the parsed date there is to clear that chip first.
      */
     val dueDismissed: Boolean = false,
+    /** Who put the chip there. A date the screen suggested gives way to a typed one, see [typedOverChip]. */
+    val dueOrigin: DueOrigin = DueOrigin.Chosen,
 ) {
     /** Send is refused on a blank text even when files are staged — an untitled item is unreadable. */
     val canSend: Boolean get() = text.isNotBlank()
@@ -140,6 +143,34 @@ data class TaskDraft(
     val hasAttachments: Boolean get() = attachments.isNotEmpty()
 }
 
+
+/**
+ * Who answered "when" with the chip of a draft.
+ *
+ * - [Chosen]: the person, with a chip or the pickers. It outranks the words.
+ * - [Suggested]: the screen's own default ("Tonight" on My day). The words outrank it.
+ * - [SuggestedDay]: the screen's day (a Calendar day, "+ Add for tomorrow"). The words outrank it too, but a
+ *   typed time alone ("at 17:36") keeps the day.
+ */
+enum class DueOrigin { Chosen, Suggested, SuggestedDay }
+
+/** The typed date, when it outranks the chip: the screen put the chip there, nobody chose it. */
+fun TaskDraft.typedOverChip(): ParsedDateToken? = parsedToken?.takeIf {
+    reminderPreset != null && dueOrigin != DueOrigin.Chosen && repeat == null && !dueDismissed && it.repeatRule == null
+}
+
+/** When [typed] is due over the screen's chip. */
+private fun TaskDraft.typedMoment(typed: ParsedDateToken, now: Instant, timeZone: TimeZone): Long? {
+    val minutes = typed.timeOfDayMinutes
+    val day = reminderAt
+    if (dueOrigin != DueOrigin.SuggestedDay || typed.display !is ChipDisplay.AbsoluteTime || minutes == null || day == null) {
+        return typed.reminderAt
+    }
+    val date = Instant.fromEpochMilliseconds(day).toLocalDateTime(timeZone).date
+    val onThatDay = LocalDateTime(date, LocalTime(minutes / 60, minutes % 60)).toInstant(timeZone).toEpochMilliseconds()
+    // That hour of the screen's day has passed: the words alone name the next one.
+    return onThatDay.takeIf { it > now.toEpochMilliseconds() } ?: typed.reminderAt
+}
 
 /**
  * The characters of [TaskDraft.text] the capture dock is allowed to tint as "this is the date I
@@ -185,15 +216,16 @@ fun TaskDraft.withPreset(
     preset: ItemCreateReminderPreset,
     now: Instant = Clock.System.now(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): TaskDraft = if (reminderPreset == preset) {
+): TaskDraft = if (reminderPreset == preset && typedOverChip() == null) {
     // Re-tap clears the CHIP, not the date question — [dueDismissed] deliberately stays where it is
     // so a recognised phrase can answer instead. See its KDoc.
-    copy(reminderPreset = null, reminderAt = null)
+    copy(reminderPreset = null, reminderAt = null, dueOrigin = DueOrigin.Chosen)
 } else {
     copy(
         reminderPreset = preset,
         reminderAt = computePresetReminderAt(preset, now, timeZone),
         dueDismissed = false,
+        dueOrigin = DueOrigin.Chosen,
     )
 }
 
@@ -208,6 +240,7 @@ fun TaskDraft.withCustomReminder(at: Long?): TaskDraft = copy(
     reminderAt = at,
     reminderPreset = if (at != null) ItemCreateReminderPreset.CUSTOM else null,
     repeat = null,
+    dueOrigin = DueOrigin.Chosen,
     // A null [at] is the ONE place the user says "no date" rather than "not this date" — the `x` on
     // the leading chip and Remove in the sheet both land here. See [TaskDraft.dueDismissed].
     //
@@ -225,6 +258,7 @@ fun TaskDraft.withRepeat(config: PendingRepeatConfig?): TaskDraft = copy(
     repeat = config,
     reminderAt = if (config != null) null else reminderAt,
     reminderPreset = if (config != null) null else reminderPreset,
+    dueOrigin = DueOrigin.Chosen,
     // Saving a rule is an answer; removing one is the same "no date" [withCustomReminder] hears.
     dueDismissed = config == null,
     parsedToken = if (config == null) null else parsedToken,
@@ -400,7 +434,9 @@ fun defaultDayScreenPreset(
 fun dayScreenDraft(
     now: Instant = Clock.System.now(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): TaskDraft = TaskDraft().withPreset(defaultDayScreenPreset(now, timeZone), now, timeZone)
+): TaskDraft = TaskDraft()
+    .withPreset(defaultDayScreenPreset(now, timeZone), now, timeZone)
+    .copy(dueOrigin = DueOrigin.Suggested)
 
 /** The day a capture was asked FOR — the Home desk's "+ Add for today" / "+ Add for tomorrow". */
 enum class CaptureDay { Today, Tomorrow }
@@ -429,7 +465,11 @@ fun TaskDraft.seededFor(
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): TaskDraft {
     val preset = captureDayPreset(day, now, timeZone)
-    return if (reminderPreset == preset) this else withPreset(preset, now, timeZone).copy(repeat = null)
+    return when {
+        reminderPreset != preset -> withPreset(preset, now, timeZone).copy(repeat = null, dueOrigin = DueOrigin.SuggestedDay)
+        dueOrigin == DueOrigin.Chosen -> this
+        else -> copy(dueOrigin = DueOrigin.SuggestedDay)
+    }
 }
 
 /**
@@ -437,7 +477,11 @@ fun TaskDraft.seededFor(
  * [seeded] and no text typed. A chip the user changed, or text they left in the dock, is theirs.
  */
 fun TaskDraft.withoutSeed(seeded: ItemCreateReminderPreset): TaskDraft =
-    if (reminderPreset == seeded && text.isBlank()) copy(reminderPreset = null, reminderAt = null) else this
+    if (reminderPreset == seeded && text.isBlank()) {
+        copy(reminderPreset = null, reminderAt = null, dueOrigin = DueOrigin.Chosen)
+    } else {
+        this
+    }
 
 /**
  * One START of a Home-desk add flow ("+ Add for today / tomorrow"): the [day] it is for, and a
@@ -531,6 +575,8 @@ fun TaskDraft.resolveReminderAtNow(
     // An explicit chip still wins — it is checked first, and that is the rule [TaskDraft.parsedToken]
     // states: a tap is a decision, a recognised phrase is a guess about one.
     val preset = reminderPreset ?: return parsedToken?.reminderAt
+    // A chip nobody tapped is no decision: what the person typed is.
+    typedOverChip()?.let { return typedMoment(it, now, timeZone) }
     return when (preset.anchor) {
         ReminderAnchor.PICKED -> reminderAt
         ReminderAnchor.OFFSET_FROM_SEND -> computePresetReminderAt(preset, now, timeZone)

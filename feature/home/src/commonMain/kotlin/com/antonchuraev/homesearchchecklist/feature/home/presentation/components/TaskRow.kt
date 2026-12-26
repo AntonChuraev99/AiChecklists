@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -184,6 +185,14 @@ internal fun TaskRow(
     // without depending on an exact float compare.
     val singleLine = compact && LocalDensity.current.fontScale <= CompactSingleLineFontScaleLimit
 
+    // What the details zone says: the words lie under it.
+    val spoken = rowSpeech(
+        title = item.text,
+        due = whenLabel ?: item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine),
+        important = item.priority > 0,
+        attachments = item.attachments.size,
+    )
+
     // One content block, two containers. Extracting the content into a local lambda keeps the 30/70
     // hit-zone split and the strike-through logic single-sourced — two copies would drift, and this
     // row's hit zones are load-bearing enough that a drift here is a silent UX regression.
@@ -305,19 +314,13 @@ internal fun TaskRow(
                             onLongClick = onDetailsClick,
                         )
                         .then(toggleModifier)
-                        // Grouped: the round checkbox has no semantics of its own, so the 30% zone
-                        // carries them - TalkBack reads "checkbox, checked / not checked" (spec
-                        // 2.2). The Card path keeps today's tree untouched.
-                        .then(
-                            if (grouped) {
-                                Modifier.semantics {
-                                    role = Role.Checkbox
-                                    toggleableState = ToggleableState(item.checked)
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        // The checkbox under the zone is covered, so the 30% zone is the checkbox: named by
+                        // the task, unless [toggleModifier] has named it already (the outer one wins).
+                        .semantics {
+                            role = Role.Checkbox
+                            toggleableState = ToggleableState(item.checked)
+                            contentDescription = item.text
+                        },
                 )
                 Box(
                     modifier = Modifier
@@ -328,7 +331,8 @@ internal fun TaskRow(
                             indication = null,
                             onClick = onDetailsClick,
                             onLongClick = onDetailsClick,
-                        ),
+                        )
+                        .semantics { contentDescription = spoken },
                 )
             }
         }

@@ -222,7 +222,7 @@ internal class MorningSummary(
 
     private suspend fun show(text: MorningSummaryText, now: Instant, quiet: Boolean) {
         val move = if (text.stayed > 0 && text.canMove) moveAction(now.toEpochMilliseconds(), text.stayed) else null
-        post(text.title, text.body, listOfNotNull(move, openAction()), quiet)
+        post(text.title, text.body, listOfNotNull(move, openAction(text.opensInbox)), quiet, text.opensInbox)
     }
 
     // ─── The notification ───
@@ -235,11 +235,14 @@ internal class MorningSummary(
     private fun undoAction(batch: Long) =
         Action({ it.getString(R.string.morning_summary_undo) }, button(RetentionPushReceiver.ACTION_MORNING_UNDO, batch))
 
-    private fun openAction() = Action({ it.getString(R.string.morning_summary_open_today) }, openToday())
+    private fun openAction(inbox: Boolean = false) = Action(
+        { it.getString(if (inbox) R.string.morning_summary_open_inbox else R.string.morning_summary_open_today) },
+        openPlan(inbox),
+    )
 
     private suspend fun localized(): Context = appContext.inLanguage(languages.language.first())
 
-    private suspend fun post(title: String, body: String, actions: List<Action>, quiet: Boolean = true) {
+    private suspend fun post(title: String, body: String, actions: List<Action>, quiet: Boolean = true, opensInbox: Boolean = false) {
         val context = localized()
         val builder = NotificationCompat.Builder(appContext, PushNotificationChannels.channelIdFor(CHANNEL))
             .setSmallIcon(R.drawable.ic_checkbox_checked)
@@ -251,7 +254,7 @@ internal class MorningSummary(
             .setAutoCancel(true)
             // An answer to a tap must not ring again.
             .setSilent(quiet)
-            .setContentIntent(openToday())
+            .setContentIntent(openPlan(opensInbox))
             .setDeleteIntent(broadcast(marked(Intent(appContext, PushDismissReceiver::class.java))))
         actions.forEach { builder.addAction(0, it.label(context), it.intent) }
         notifications.notify(NOTIFICATION_ID, builder.build())
@@ -261,10 +264,16 @@ internal class MorningSummary(
         Intent(appContext, RetentionPushReceiver::class.java).setAction(action).putExtra(RetentionPushReceiver.EXTRA_MORNING_BATCH, batch),
     )
 
-    private fun openToday(): PendingIntent = PendingIntent.getActivity(
+    /** Where the tap leads is fixed here, by what the notification says, not looked up when it is tapped. */
+    private fun openPlan(inbox: Boolean): PendingIntent = PendingIntent.getActivity(
         appContext,
         NOTIFICATION_ID,
-        marked(DeskWidgetIntents.open(appContext, DeskWidgetIntents.Destination.MorningSummary)),
+        marked(
+            DeskWidgetIntents.open(
+                appContext,
+                if (inbox) DeskWidgetIntents.Destination.MorningSummaryInbox else DeskWidgetIntents.Destination.MorningSummary,
+            ),
+        ),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

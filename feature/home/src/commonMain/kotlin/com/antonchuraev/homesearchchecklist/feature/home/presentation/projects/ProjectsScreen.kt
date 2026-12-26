@@ -79,8 +79,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeCreditsChip
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -167,7 +167,7 @@ private fun ProjectsHeader(
 ) {
     AppTitleHeader(stringResource(Res.string.projects_title)) {
         // Unconditional, unlike the button: a new user's small wallet runs out first.
-        if (creditsSource != null) CreditsToolbarAction(source = creditsSource)
+        if (creditsSource != null) HomeCreditsChip(creditsSource)
         // The empty state has its own create row.
         if (!content?.projects.isNullOrEmpty()) {
             AppButtonText(

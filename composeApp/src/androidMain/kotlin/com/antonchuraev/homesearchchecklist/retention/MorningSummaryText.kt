@@ -8,8 +8,18 @@ import java.util.Date
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-/** What the morning summary says; [canMove] = "Move all" is offered. */
-internal data class MorningSummaryText(val title: String, val body: String, val stayed: Int, val canMove: Boolean = true)
+/**
+ * What the morning summary says; [canMove] = "Move all" is offered.
+ *
+ * @param opensInbox the text is about tasks without a date: "Today" shows none of them, so a tap opens the Inbox.
+ */
+internal data class MorningSummaryText(
+    val title: String,
+    val body: String,
+    val stayed: Int,
+    val canMove: Boolean = true,
+    val opensInbox: Boolean = false,
+)
 
 /**
  * The nearest task with its time, the one after it, and how many tasks stayed from the days before. A day
@@ -69,6 +79,7 @@ private fun untimedText(context: Context, untimed: List<String>): MorningSummary
         title = if (untimed.size == 1) first else context.getString(R.string.morning_summary_untimed_more, first, untimed.size - 1),
         body = context.resources.getQuantityString(R.plurals.morning_summary_untimed_count, untimed.size, untimed.size),
         stayed = 0,
+        opensInbox = true,
     )
 }
 

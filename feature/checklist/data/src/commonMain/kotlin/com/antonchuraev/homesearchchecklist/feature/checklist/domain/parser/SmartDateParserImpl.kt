@@ -59,9 +59,22 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         /** Regex for bare hour with optional am/pm: "9am", "9 am", "9pm", "7 вечера" — handled via lexicon. */
         val BARE_HOUR_AMPM_REGEX = Regex("""(?<!\d)(\d{1,2})\s*(am|pm)(?!\w)""", RegexOption.IGNORE_CASE)
 
-        /** Normalizes multiple internal spaces to single space and trims. */
+        /** Trims; a run of whitespace becomes one space, or one line break when it holds one. */
         fun normalize(input: String): String =
-            input.trim().replace(Regex("""\s+"""), " ")
+            input.trim().replace(Regex("""\s+""")) { if ('\n' in it.value) "\n" else " " }
+
+        val CLAUSE_BREAK = Regex("""[,;\n]""")
+
+        /** Words that may stand beside an hour without naming anything to do. */
+        val TIME_ONLY_WORDS: Set<String> = buildSet {
+            addAll(RuDateLexicon.timePrepositions)
+            addAll(EnDateLexicon.timePrepositions)
+            listOf(
+                RuDateLexicon.morningWords, RuDateLexicon.noonWords, RuDateLexicon.eveningWords, RuDateLexicon.nightWords,
+                EnDateLexicon.morningWords, EnDateLexicon.noonWords, EnDateLexicon.eveningWords, EnDateLexicon.nightWords,
+            ).forEach { words -> words.forEach { addAll(it.split(' ')) } }
+            addAll(listOf("час", "часа", "часов", "ч", "ровно", "примерно", "около", "am", "pm", "around", "the", "in"))
+        }
 
         /** Returns true if [word] appears at a word boundary in [text] (lowercased by caller). */
         fun containsWordBoundary(text: String, word: String): Boolean {
@@ -122,15 +135,13 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         val nowInstant = Instant.fromEpochMilliseconds(now)
         val nowLocal = nowInstant.toLocalDateTime(timeZone)
 
-        // Priority 1: Repeat phrases
-        tryParseRepeat(normalized, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)?.let { return it }
-
-        // Priority 2: Weekday + optional time
-        tryParseWeekday(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
-
-        // Priority 3: Relative day + optional time
-        tryParseTonight(normalized, lowerEn, nowLocal, timeZone)?.let { return it }
-        tryParseRelativeDay(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
+        // Priorities 1-3: a day and the time that belongs to it, read clause by clause. The first clause that
+        // names a day answers, so one task's day never takes another task's hour.
+        dueClauses(normalized, nowLocal, timeZone, nowInstant).forEach { clause ->
+            parseDay(normalized.substring(clause), nowLocal, timeZone, nowInstant)?.let { token ->
+                return token.copy(startIndex = token.startIndex + clause.first, endIndex = token.endIndex + clause.first)
+            }
+        }
 
         // Priority 4: Time-of-day word only
         tryParseTimeOfDayWord(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
@@ -142,6 +153,47 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         tryParseBareTime(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
 
         return null
+    }
+
+    private fun parseDay(text: String, nowLocal: LocalDateTime, timeZone: TimeZone, nowInstant: Instant): ParsedDateToken? {
+        val lowerRu = normalizeToLowerRu(text)
+        val lowerEn = normalizeToLowerEn(text)
+        return tryParseRepeat(text, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)
+            ?: tryParseWeekday(text, lowerRu, lowerEn, nowLocal, timeZone)
+            ?: tryParseTonight(text, lowerEn, nowLocal, timeZone)
+            ?: tryParseRelativeDay(text, lowerRu, lowerEn, nowLocal, timeZone)
+    }
+
+    /**
+     * The parts of [text] one due can come from: split at commas, semicolons and line breaks. A comma alone
+     * does not part a day from its hour ("tomorrow, at 5pm", "в 15:00, завтра"): a part that says only a time
+     * stays with its neighbour.
+     */
+    private fun dueClauses(text: String, nowLocal: LocalDateTime, timeZone: TimeZone, nowInstant: Instant): List<IntRange> {
+        val breaks = CLAUSE_BREAK.findAll(text).map { it.range.first }.toList()
+        if (breaks.isEmpty()) return listOf(text.indices)
+        fun hasDay(range: IntRange) = parseDay(text.substring(range), nowLocal, timeZone, nowInstant) != null
+        val clauses = mutableListOf<IntRange>()
+        var from = 0
+        (breaks + text.length).forEach { to ->
+            val part = from until to
+            val last = clauses.lastOrNull()
+            val joins = last != null && text[from - 1] == ',' &&
+                (isTimeOnly(text.substring(part)) && hasDay(last) || isTimeOnly(text.substring(last)) && hasDay(part))
+            if (joins) clauses[clauses.lastIndex] = last!!.first until to else clauses += part
+            from = to + 1
+        }
+        return clauses
+    }
+
+    private fun isTimeOnly(part: String): Boolean {
+        val lower = normalizeToLowerRu(part)
+        if (extractTimeMinutes(part, lower, isRu = true) == null && extractTimeMinutes(part, lower, isRu = false) == null) return false
+        return lower.replace(CLOCK_REGEX, " ")
+            .replace(BARE_HOUR_AMPM_REGEX, " ")
+            .split(' ')
+            .map { it.trim('.', '!', '?', '(', ')') }
+            .all { it.isEmpty() || it.toIntOrNull() != null || it in TIME_ONLY_WORDS }
     }
 
     // ─── Priority 1: Repeat ───────────────────────────────────────────────────

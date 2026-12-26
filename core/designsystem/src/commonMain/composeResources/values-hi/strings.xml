@@ -2723,9 +2723,9 @@
     <string name="open_link_failed">इस डिवाइस पर इसे नहीं खोला जा सका।</string>
     <string name="overview_row_voice">Gisti की आवाज़</string>
     <string name="overview_telegram_connected">कनेक्ट है</string>
-    <string name="morning_summary">सुबह का सारांश</string>
+    <string name="morning_summary">दिन का प्लान</string>
     <string name="morning_summary_on">भेजें</string>
-    <string name="morning_summary_hint">दिन के टास्क की एक सूचना। कुछ न हो तो सूचना नहीं।</string>
+    <string name="morning_summary_hint">दिन के टास्क की एक सूचना। अगर कोई टास्क नहीं है, तो सूचना नहीं आएगी।</string>
     <string name="morning_summary_off">बंद</string>
     <string name="morning_summary_other">अन्य</string>
     <string name="add_widget_title">ऐप खोले बिना आज के टास्क</string>
@@ -2862,7 +2862,7 @@
     </plurals>
     <string name="tomorrow_add_more">और जोड़ें</string>
     <string name="plan_question_title">%1$s बजे दिन का प्लान भेजूँ?</string>
-    <string name="plan_question_line">सुबह एक सूचना। टास्क न हों तो कुछ नहीं आएगा।</string>
+    <string name="plan_question_line">सुबह एक सूचना। अगर कोई टास्क नहीं है, तो कुछ नहीं आएगा।</string>
     <string name="plan_question_yes">हाँ, %1$s बजे</string>
     <string name="plan_question_on">%1$s बजे दिन का प्लान भेजूँगा</string>
 

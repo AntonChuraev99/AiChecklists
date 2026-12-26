@@ -2835,10 +2835,10 @@
     <string name="open_link_failed">Не удалось открыть на этом устройстве.</string>
     <string name="overview_row_voice">Голос Gisti</string>
     <string name="overview_telegram_connected">Подключён</string>
-    <string name="morning_summary">Утренняя сводка</string>
+    <string name="morning_summary">План на день</string>
     <string name="morning_summary_on">Присылать</string>
-    <string name="morning_summary_hint">Одно уведомление с задачами на день. Задач нет, уведомления нет.</string>
-    <string name="morning_summary_off">Выкл.</string>
+    <string name="morning_summary_hint">Одно уведомление с задачами на день. Если задач нет, оно не придёт.</string>
+    <string name="morning_summary_off">Выключен</string>
     <string name="morning_summary_other">Другое</string>
     <string name="add_widget_title">Сегодня, не открывая приложение</string>
     <string name="add_widget_button">Добавить на экран телефона</string>
@@ -2980,7 +2980,7 @@
     </plurals>
     <string name="tomorrow_add_more">Добавить ещё</string>
     <string name="plan_question_title">Присылать план в %1$s?</string>
-    <string name="plan_question_line">Одно уведомление утром. Задач нет, не пишу.</string>
+    <string name="plan_question_line">Одно уведомление утром. Если задач нет, не пишу.</string>
     <string name="plan_question_yes">Да, в %1$s</string>
     <string name="plan_question_on">Пришлю план в %1$s</string>
 

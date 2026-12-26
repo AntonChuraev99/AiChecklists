@@ -1688,6 +1688,7 @@ class InboxViewModel(
         return joined.copy(
             reminderPreset = handed.reminderPreset,
             reminderAt = handed.reminderAt,
+            dueOrigin = handed.dueOrigin,
             repeat = handed.repeat,
             dueDismissed = handed.dueDismissed,
         )

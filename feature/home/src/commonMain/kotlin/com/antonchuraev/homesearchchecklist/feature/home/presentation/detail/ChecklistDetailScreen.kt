@@ -255,6 +255,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rowSpeech
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskChip
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
@@ -3124,6 +3125,13 @@ internal fun ChecklistItemCard(
             if (!isEditMode) {
                 val checkInteractionSource = remember { MutableInteractionSource() }
                 val tapInteractionSource = remember { MutableInteractionSource() }
+                // The zones cover the words under them, so they say them.
+                val spoken = rowSpeech(
+                    title = item.text,
+                    due = item.taskWhen(currentTimeMillis()),
+                    important = item.priority > 0,
+                    attachments = item.attachments.size,
+                )
                 Row(modifier = Modifier.matchParentSize()) {
                     Box(
                         modifier = Modifier
@@ -3135,16 +3143,11 @@ internal fun ChecklistItemCard(
                                 onClick = { onCheckedChange(!item.checked) },
                                 onLongClick = onLongClick
                             )
-                            .then(
-                                if (grouped) {
-                                    Modifier.semantics {
-                                        role = Role.Checkbox
-                                        toggleableState = ToggleableState(item.checked)
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .semantics {
+                                role = Role.Checkbox
+                                toggleableState = ToggleableState(item.checked)
+                                contentDescription = item.text
+                            }
                     )
                     Box(
                         modifier = Modifier
@@ -3156,6 +3159,7 @@ internal fun ChecklistItemCard(
                                 onClick = onItemTap,
                                 onLongClick = onLongClick
                             )
+                            .semantics { contentDescription = spoken }
                     )
                 }
             }

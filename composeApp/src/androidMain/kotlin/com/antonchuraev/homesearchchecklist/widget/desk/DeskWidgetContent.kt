@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.drawscope.inset
@@ -153,7 +154,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val phrase = when {
         tomorrow -> context.resources.getQuantityString(R.plurals.desk_widget_things, model.pendingCount, model.pendingCount)
         onlyOverdue -> overdueText
-        model.pendingCount > 0 -> context.getString(R.string.desk_widget_phrase_left, model.pendingCount)
+        model.pendingCount > 0 -> tasksLeft(context, frame, model.pendingCount)
         model.empty == DeskTodayEmpty.AllClear -> context.getString(R.string.desk_widget_all_clear)
         else -> context.getString(R.string.desk_widget_free_day)
     }
@@ -182,7 +183,9 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, time?.takeIf { narrow }?.let { frame.rowDateSp(it, large) }, liveTick(context, task, DeskTileKind.Today, fillId = null))
     }
     val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
-    val open = openDestination(context, DeskWidgetIntents.Destination.Today)
+    // Only tasks without a date are left: "Today" would show none of them.
+    val destination = if (model.word == DeskTodayWord.NoDate) DeskWidgetIntents.Destination.Inbox else DeskWidgetIntents.Destination.Today
+    val open = openDestination(context, destination)
     val arc: @Composable (Float, Float, GlanceModifier) -> Unit = { w, h, modifier ->
         Drawn(w, h, listOf(sky, model.dayMarks, model.tomorrowMarks, model.closed, zone, now), modifier, description = ahead) {
             // An overdue ring sits on the horizon and reaches under it.
@@ -300,6 +303,21 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         }
     }
 }
+
+/** "2 tasks left" where it stands whole in large letters beside the arc, else the short "2 left". */
+private fun tasksLeft(context: Context, frame: DeskWidgetFrame, count: Int): String {
+    val long = context.resources.getQuantityString(R.plurals.desk_widget_phrase_left_tasks, count, count)
+    val beside = when {
+        frame.height == DeskWidgetHeight.Line -> if (frame.width == DeskWidgetWidth.Wide) 200f else frame.widthDp
+        frame.width == DeskWidgetWidth.Wide -> 120f
+        frame.width == DeskWidgetWidth.Narrow -> 0f
+        else -> 80f
+    }
+    return long.takeIf { frame.fits(it, TASKS_LEFT_SP, frame.widthDp - 28f - beside) }
+        ?: context.getString(R.string.desk_widget_phrase_left, count)
+}
+
+private const val TASKS_LEFT_SP = 22f
 
 /** Two lines of one text in lines: the font padding between them is not there. */
 private const val TWO_LINES = 1.88f

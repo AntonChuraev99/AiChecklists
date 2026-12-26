@@ -62,6 +62,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.Home
 import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchRequests
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
     private val pendingTelegramLink: PendingTelegramLink by inject()
     private val homeLaunchSession: HomeLaunchSession by inject()
     private val completeOnboarding: CompleteOnboardingUseCase by inject()
+    private val shellLaunches: ShellLaunchRequests by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
@@ -354,14 +357,29 @@ class MainActivity : ComponentActivity() {
             DeskWidgetIntents.Destination.CaptureLink -> openCapture(AnalyzeInputKind.WEB_LINK)
             // Not a widget tap: no widget_opened. A button of a notification does not dismiss it by itself.
             DeskWidgetIntents.Destination.MorningSummary -> {
-                androidx.core.app.NotificationManagerCompat.from(this).cancel(MorningSummary.NOTIFICATION_ID)
+                dismissMorningSummary()
                 appNavigator.navigateToToday()
                 return
             }
+            DeskWidgetIntents.Destination.MorningSummaryInbox -> {
+                dismissMorningSummary()
+                openInbox()
+                return
+            }
+            DeskWidgetIntents.Destination.Inbox -> openInbox()
         }
         runCatching {
             analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
         }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
+    }
+
+    private fun dismissMorningSummary() {
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(MorningSummary.NOTIFICATION_ID)
+    }
+
+    /** The shell opens it: which screen holds the Inbox depends on the layout, and on a cold start it is not up yet. */
+    private fun openInbox() {
+        shellLaunches.request(ShellLaunch.OpenInbox(fromOutside = true))
     }
 
     /** When this cannot be found out, the list's own screen tells what is wrong. */

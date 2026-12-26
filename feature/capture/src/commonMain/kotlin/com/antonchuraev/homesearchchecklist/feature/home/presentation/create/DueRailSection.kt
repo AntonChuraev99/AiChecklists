@@ -38,7 +38,7 @@ fun DraftDuePlanner(
     val resolvedDueAt = draft.resolveReminderAtNow(now, timeZone)
     val labels = duePresetLabels()
     val available = availablePresets(now, timeZone)
-    val appliedId = draft.reminderPreset?.toDuePresetId()
+    val appliedId = draft.reminderPreset?.takeIf { draft.typedOverChip() == null }?.toDuePresetId()
     val cells = available.mapNotNull { preset ->
         val id = preset.toDuePresetId() ?: return@mapNotNull null
         DuePresetCell(

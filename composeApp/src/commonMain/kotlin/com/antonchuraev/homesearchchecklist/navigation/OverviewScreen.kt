@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -155,7 +156,11 @@ fun OverviewScreen(
             bottomPadding = contentBottomPadding,
             onAction = ::onAction,
             retryingSync = retryingSync,
-            headerActions = { if (creditsSource != null) CreditsToolbarAction(source = creditsSource) },
+            headerActions = {
+                if (creditsSource != null) {
+                    CreditsToolbarAction(source = creditsSource, modifier = Modifier.minimumInteractiveComponentSize(), quiet = true)
+                }
+            },
         )
     }
 

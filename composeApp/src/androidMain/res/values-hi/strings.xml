@@ -58,6 +58,10 @@
     <string name="desk_widget_choose_list">सूची चुनें</string>
     <string name="desk_widget_choose">चुनें</string>
     <string name="desk_widget_phrase_left">%1$d बाकी</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">%1$d टास्क बाकी</item>
+        <item quantity="other">%1$d टास्क बाकी</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d खुले</string>
     <string name="desk_widget_word_today">आज</string>
     <string name="desk_widget_word_no_date">बिना तारीख</string>
@@ -233,6 +237,7 @@
     <string name="morning_summary_move_one">आज पर ले जाएँ</string>
     <string name="morning_summary_move_all">सभी %1$d ले जाएँ</string>
     <string name="morning_summary_open_today">आज का दिन खोलें</string>
+    <string name="morning_summary_open_inbox">इनबॉक्स खोलें</string>
     <string name="morning_summary_moved">आज पर ले जाया गया</string>
     <plurals name="morning_summary_moved_count">
         <item quantity="one">%1$d टास्क अब आज की सूची में है</item>
