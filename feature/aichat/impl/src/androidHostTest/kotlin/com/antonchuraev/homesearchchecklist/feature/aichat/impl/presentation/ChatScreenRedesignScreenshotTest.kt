@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.isQuestion
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.tilesShareRow
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.usesOptionRows
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
@@ -416,9 +417,7 @@ class ChatScreenRedesignScreenshotTest {
     }
 
     private fun typed(text: String, dated: Boolean = false): ChatScreenState {
-        val phrase = "tomorrow at 10:00"
-        val at = java.time.LocalDate.now().plusDays(1).atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val start = text.indexOf(phrase)
+        val capture = ChatTaskCapture(ensureInbox = { null }, dateParser = SmartDateParserImpl(HarnessNoOpLogger))
         return ChatScreenState(
             messages = listOf(
                 ChatMessage(id = "a1", role = ChatRole.Assistant, content = "Three things are still open.", timestamp = 0L),
@@ -426,7 +425,7 @@ class ChatScreenRedesignScreenshotTest {
             creditBalance = 80,
             inputText = text,
             taskSuggestion = text.takeIf { it.isNotEmpty() }?.let {
-                chatTaskSuggestion(it, if (dated) ChatTaskDate(phrase, start, start + phrase.length, at) else null)
+                chatTaskSuggestion(it, if (dated) checkNotNull(capture.dateIn(it)) else null)
             },
         )
     }

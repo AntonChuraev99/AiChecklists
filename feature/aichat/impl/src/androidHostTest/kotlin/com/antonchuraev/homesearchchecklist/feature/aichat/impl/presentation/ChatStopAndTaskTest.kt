@@ -30,7 +30,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -236,10 +238,39 @@ class ChatStopAndTaskTest {
         assertEquals("tomorrow at 10:00" to "Dentist", split("Dentist tomorrow at 10:00"))
         assertEquals("tomorrow at 10 am" to "Dentist", split("Dentist tomorrow at 10 am"))
         assertEquals("завтра в 10 утра" to "Стоматолог", split("Стоматолог завтра в 10 утра"))
-        assertEquals("завтра в 7 вечера" to "Ужин у Лены", split("Ужин завтра в 7 вечера у Лены"))
+        assertEquals("завтра в 7 вечера" to "Ужин завтра в 7 вечера у Лены", split("Ужин завтра в 7 вечера у Лены"))
         assertEquals("evening" to "Plan my evening", split("Plan my evening"))
-        assertEquals("tomorrow" to "Buy milk and eggs", split("Buy tomorrow milk and eggs"))
+        assertEquals("tomorrow" to "Buy tomorrow milk and eggs", split("Buy tomorrow milk and eggs"))
         assertEquals("tomorrow at 10:00" to "Dentist, bring X-ray", split("Dentist tomorrow at 10:00, bring X-ray"))
+    }
+
+    /** The same rule as in the other fields: no stray preposition, no lost word. The date is on the card either way. */
+    @Test
+    fun theDateLeavesNoTrace_orStaysWhole() {
+        val capture = wednesdayMorning
+        fun card(input: String) = chatTaskSuggestion(input, capture.dateIn(input)).also { assertNotNull(input, it.date) }
+        assertEquals("Позвонить маме", card("Позвонить маме завтра в 10:00").text)
+        val umbrella = card("Зонт в 17:36")
+        assertEquals("Зонт", umbrella.text)
+        assertEquals(wednesdayAt(17, 36), umbrella.date!!.at)
+        assertEquals("only a date: the words are the task", "tomorrow", card("tomorrow").text)
+    }
+
+    @Test
+    fun aDateBeforeAnotherWord_staysInTheTask() {
+        val capture = wednesdayMorning
+        val input = "Buy tickets for Friday concert"
+        val shown = chatTaskSuggestion(input, capture.dateIn(input))
+        assertEquals(input, shown.text)
+        assertNotNull("the date is still offered", shown.date)
+    }
+
+    /** The date found before the pause is kept while the person types on: the title must follow the text, not the date. */
+    @Test
+    fun typedOnBeforeThePause_theTitleFollowsTheText() {
+        val date = wednesdayMorning.dateIn("Dentist tomorrow")
+        assertEquals("Dentist, bring X-ray", chatTaskSuggestion("Dentist tomorrow, bring X-ray", date).text)
+        assertEquals("Dentist tomorrow visit", chatTaskSuggestion("Dentist tomorrow visit", date).text)
     }
 
     @Test
@@ -254,11 +285,12 @@ class ChatStopAndTaskTest {
     }
 
     @Test
-    fun suggestion_dropsOnlyTheDateWords() {
-        val input = "Call tomorrow Lena"
-        assertEquals("Call Lena", chatTaskSuggestion(input, ChatTaskDate("tomorrow", 5, 13, 1L)).text)
-        assertEquals("only a date: the words are the task", "tomorrow", chatTaskSuggestion("tomorrow", ChatTaskDate("tomorrow", 0, 8, 1L)).text)
-        assertNull("a date of another text", chatTaskSuggestion("Call Lena", ChatTaskDate("tomorrow", 5, 13, 1L)).date)
+    fun aDateOfAnotherText_isDropped() {
+        val date = wednesdayMorning.dateIn("Call tomorrow Lena")
+        assertNotNull(date)
+        val shown = chatTaskSuggestion("Call Lena", date)
+        assertNull(shown.date)
+        assertEquals("Call Lena", shown.text)
     }
 
     @Test
@@ -270,6 +302,15 @@ class ChatStopAndTaskTest {
         assertEquals(ChatStartAsk.Wait, main(0, 3, triage = false))
         assertEquals(ChatStartAsk.List, main(0, 0, triage = true))
     }
+
+    private fun wednesdayAt(hour: Int, minute: Int): Long =
+        LocalDateTime(2026, 12, 23, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+    private val wednesdayMorning = ChatTaskCapture(
+        ensureInbox = { INBOX_ID },
+        dateParser = SmartDateParserImpl(HarnessNoOpLogger),
+        now = { wednesdayAt(8, 0) },
+    )
 
     // ── Rig ──────────────────────────────────────────────────────────────────
 
