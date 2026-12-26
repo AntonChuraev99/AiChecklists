@@ -249,6 +249,8 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, merge trap: slices 3 and 4 removed a string that the new Telegram screen uses; each branch was green alone. After every merge
   build the app before the tests.
 - 2026-12-26, the owner asked for a build on the phone: installed over the old one, data kept.
+- 2026-12-26, repeats, decision 1 corrected: not "more than 14 days ago" but a fixed date. A sliding limit would silence a live daily task
+  again as soon as an old tick came back by sync. Ticks made before 2026-12-26 stay done, any later tick always returns.
 
 ## Machine
 
