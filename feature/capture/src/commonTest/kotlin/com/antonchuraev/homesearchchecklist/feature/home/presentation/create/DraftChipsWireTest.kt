@@ -50,7 +50,7 @@ class DraftChipsWireTest {
         val wire = text.withPreset(ItemCreateReminderPreset.TONIGHT, now, tz).chipsToWire()!!
         val late = LocalDateTime(2026, 8, 19, 20, 0).toInstant(tz)
         assertEquals(
-            LocalDateTime(2026, 8, 20, 18, 0).toInstant(tz).toEpochMilliseconds(),
+            LocalDateTime(2026, 8, 20, 19, 0).toInstant(tz).toEpochMilliseconds(),
             text.withChipsFromWire(wire, late, tz)?.reminderAt,
         )
     }

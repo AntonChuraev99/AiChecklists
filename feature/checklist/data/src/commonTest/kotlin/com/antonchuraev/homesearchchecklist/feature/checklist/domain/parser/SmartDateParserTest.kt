@@ -82,6 +82,23 @@ class SmartDateParserTest {
         assertEquals(localMillis(2026, 5, 13, 15, 30), result.reminderAt)
     }
 
+    /** "Tonight" is the evening of the date rail and the reminder sheet; an hour of its own wins. */
+    @Test
+    fun en_tonight_isTodayEvening_orItsOwnHour() {
+        fun tonight(text: String) = assertNotNull(parser.parse(text, now, timeZone), text)
+
+        assertEquals(localMillis(2026, 5, 13, 19), tonight("call mum tonight").reminderAt)
+        assertEquals("tonight", tonight("call mum tonight").originalSubstring)
+        assertEquals(localMillis(2026, 5, 13, 20), tonight("call mum tonight at 8").reminderAt)
+        assertNull(tonight("call mum tonight").repeatRule)
+    }
+
+    @Test
+    fun en_tonight_onceTheEveningIsHere_saysNothing() {
+        assertNull(parser.parse("call mum tonight", localMillis(2026, 5, 13, 19), timeZone))
+        assertNotNull(parser.parse("call mum tonight at 11", localMillis(2026, 5, 13, 21), timeZone))
+    }
+
     @Test
     fun ru_weekday_monday_parsesNextMonday() {
         // Now is Wednesday 2026-05-13. Next Monday is 2026-05-18.

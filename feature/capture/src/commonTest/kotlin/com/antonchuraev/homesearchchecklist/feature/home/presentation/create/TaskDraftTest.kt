@@ -16,7 +16,7 @@ import kotlinx.datetime.toLocalDateTime
 /**
  * Covers the day-screen capture rules that the emulator cannot reach.
  *
- * The evening branch of [defaultDayScreenPreset] only fires after 18:00 local, and the emulator image
+ * The evening branch of [defaultDayScreenPreset] only fires after 19:00 local, and the emulator image
  * refuses `adb root`, so its clock cannot be moved to prove it live. Both functions therefore take an
  * injectable clock precisely so the boundary is testable — a rule that can only be observed by waiting
  * until evening is a rule nobody checks.
@@ -37,27 +37,27 @@ class TaskDraftTest {
     }
 
     /**
-     * 17:59 still gets "Tonight" even though it leaves one minute. The alternative — switching early
+     * 18:59 still gets "Tonight" even though it leaves one minute. The alternative — switching early
      * to keep the gap comfortable — would mean the chip changes under a user who opened the dock at
-     * 17:58 and typed for two minutes, and a chip that renames itself mid-capture is worse than a
+     * 18:58 and typed for two minutes, and a chip that renames itself mid-capture is worse than a
      * reminder that fires soon.
      */
     @Test
     fun oneMinuteBeforeEvening_stillPreselectsTonight() {
-        assertEquals(ItemCreateReminderPreset.TONIGHT, defaultDayScreenPreset(at(17, 59), tz))
+        assertEquals(ItemCreateReminderPreset.TONIGHT, defaultDayScreenPreset(at(18, 59), tz))
     }
 
     /**
      * The whole reason this function exists rather than a constant `TONIGHT`.
      *
-     * [computePresetReminderAt] rolls TONIGHT to TOMORROW 18:00 once today's has passed — correct in
+     * [computePresetReminderAt] rolls TONIGHT to TOMORROW 19:00 once today's has passed — correct in
      * itself (a reminder must never be in the past), but on a screen that draws TODAY it would file
-     * the task out of sight. Past 18:00 the day screen therefore picks a different CHIP, not a
+     * the task out of sight. Past 19:00 the day screen therefore picks a different CHIP, not a
      * different time for the same chip.
      */
     @Test
     fun atEvening_preselectsOneHour_notTonight() {
-        assertEquals(ItemCreateReminderPreset.ONE_HOUR, defaultDayScreenPreset(at(18, 0), tz))
+        assertEquals(ItemCreateReminderPreset.ONE_HOUR, defaultDayScreenPreset(at(19, 0), tz))
     }
 
     @Test
@@ -70,7 +70,7 @@ class TaskDraftTest {
         val draft = dayScreenDraft(at(9, 0), tz)
 
         assertEquals(ItemCreateReminderPreset.TONIGHT, draft.reminderPreset)
-        assertEquals(at(18, 0).toEpochMilliseconds(), draft.reminderAt)
+        assertEquals(at(19, 0).toEpochMilliseconds(), draft.reminderAt)
         assertEquals("", draft.text)
         assertTrue(!draft.canSend, "an empty draft must not be sendable just because a chip is on")
     }
@@ -78,17 +78,17 @@ class TaskDraftTest {
     // ── computePresetReminderAt ─────────────────────────────────────────────────
 
     @Test
-    fun tonight_beforeSix_isTodayAtSix() {
+    fun tonight_beforeSeven_isTodayAtSeven() {
         val at = computePresetReminderAt(ItemCreateReminderPreset.TONIGHT, at(9, 0), tz)
-        assertEquals(LocalTime(18, 0), Instant.fromEpochMilliseconds(at).toLocalDateTime(tz).time)
+        assertEquals(LocalTime(19, 0), Instant.fromEpochMilliseconds(at).toLocalDateTime(tz).time)
         assertEquals(today, Instant.fromEpochMilliseconds(at).toLocalDateTime(tz).date)
     }
 
     @Test
-    fun tonight_afterSix_rollsToTomorrow() {
+    fun tonight_afterSeven_rollsToTomorrow() {
         val at = computePresetReminderAt(ItemCreateReminderPreset.TONIGHT, at(20, 0), tz)
         val resolved = Instant.fromEpochMilliseconds(at).toLocalDateTime(tz)
-        assertEquals(LocalTime(18, 0), resolved.time)
+        assertEquals(LocalTime(19, 0), resolved.time)
         assertEquals(LocalDate(2026, 8, 8), resolved.date)
     }
 
@@ -132,13 +132,13 @@ class TaskDraftTest {
      * open across the preset's own boundary would write a moment that has already gone.
      */
     @Test
-    fun aDockLeftOpenAcrossSix_doesNotWriteAPastReminder() {
-        val armedAtFivePastFive = TaskDraft().withPreset(ItemCreateReminderPreset.TONIGHT, at(17, 55), tz)
-        assertEquals(at(18, 0).toEpochMilliseconds(), armedAtFivePastFive.reminderAt)
+    fun aDockLeftOpenAcrossSeven_doesNotWriteAPastReminder() {
+        val armedAtFiveToSeven = TaskDraft().withPreset(ItemCreateReminderPreset.TONIGHT, at(18, 55), tz)
+        assertEquals(at(19, 0).toEpochMilliseconds(), armedAtFiveToSeven.reminderAt)
 
-        // Sent fifteen minutes later — after 18:00 has passed.
-        val sentAt = at(18, 10)
-        val resolved = armedAtFivePastFive.resolveReminderAtNow(sentAt, tz)
+        // Sent fifteen minutes later — after 19:00 has passed.
+        val sentAt = at(19, 10)
+        val resolved = armedAtFiveToSeven.resolveReminderAtNow(sentAt, tz)
 
         assertTrue(
             resolved!! > sentAt.toEpochMilliseconds(),
@@ -437,7 +437,7 @@ class TaskDraftTest {
 
     /**
      * A dock armed with "Weekend" at 09:55 on a Saturday and sent at 10:05 must not write the 10:00
-     * it captured — that moment has gone. Same defect as the shipped 18:00 case, on a different
+     * it captured — that moment has gone. Same defect as the shipped "Tonight" case, on a different
      * boundary.
      */
     @Test
@@ -577,13 +577,13 @@ class TaskDraftTest {
     @Test
     fun aStoredMomentThatIsExactlyNow_countsAsGoneAndIsRecomputed() {
         val armed = TaskDraft().withPreset(ItemCreateReminderPreset.TONIGHT, mskAt(wed, 9, 0), msk)
-        val storedEvening = mskAt(wed, 18, 0)
+        val storedEvening = mskAt(wed, 19, 0)
         assertEquals(storedEvening.toEpochMilliseconds(), armed.reminderAt)
 
-        // Sent at exactly 18:00:00.000 — the stored moment has arrived, not passed.
+        // Sent at exactly 19:00:00.000 — the stored moment has arrived, not passed.
         val resolved = armed.resolveReminderAtNow(storedEvening, msk)!!
 
-        assertEquals(mskAt(thu, 18, 0).toEpochMilliseconds(), resolved)
+        assertEquals(mskAt(thu, 19, 0).toEpochMilliseconds(), resolved)
         assertTrue(
             resolved > storedEvening.toEpochMilliseconds(),
             "a reminder due at the very instant of Send must be rolled on, not written as-is",

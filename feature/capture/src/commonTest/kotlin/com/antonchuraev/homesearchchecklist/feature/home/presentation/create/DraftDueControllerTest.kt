@@ -512,7 +512,7 @@ class DraftDueControllerTest {
             draft = TaskDraft(
                 text = "gym",
                 reminderPreset = ItemCreateReminderPreset.TONIGHT,
-                reminderAt = ms(2026, 8, 19, 18, 0),
+                reminderAt = ms(2026, 8, 19, 19, 0),
             ),
             countActiveReminders = { 0 },
         )
@@ -704,7 +704,7 @@ class DraftDueControllerTest {
         f.send(DraftDueIntent.OnPresetClick(DuePresetId.TONIGHT))
 
         assertEquals(ItemCreateReminderPreset.TONIGHT, f.draft.value.reminderPreset)
-        assertEquals(ms(2026, 8, 19, 18, 0), f.draft.value.reminderAt)
+        assertEquals(ms(2026, 8, 19, 19, 0), f.draft.value.reminderAt)
     }
 
     /** "Pick date" and "Time" are two labels for one destination: the v1 sheet's ONCE tab. */
@@ -727,7 +727,7 @@ class DraftDueControllerTest {
             draft = TaskDraft(
                 text = "milk",
                 reminderPreset = ItemCreateReminderPreset.TONIGHT,
-                reminderAt = ms(2026, 8, 19, 18, 0),
+                reminderAt = ms(2026, 8, 19, 19, 0),
             ),
         )
         f.send(DraftDueIntent.OnPickDateClick)

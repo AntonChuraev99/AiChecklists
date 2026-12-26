@@ -375,7 +375,7 @@ class CaptureDockDueRailReportTest {
 
         /**
          * 2025-08-19, 10:00 UTC — a TUESDAY morning, chosen so all five offers resolve to five
-         * distinct, readable labels: 18:00 / 09:00 / Sat 10:00 / 11:00 / Mon 09:00.
+         * distinct, readable labels: 19:00 / 09:00 / Sat 10:00 / 11:00 / Mon 09:00.
          *
          * A Monday would push "Next week" a full seven days out, where the formatter stops naming the
          * weekday and prints a bare date — a true label, but not the one the mock is judged against.

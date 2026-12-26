@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
@@ -53,6 +56,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ReminderAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoice
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoiceDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
@@ -293,6 +300,48 @@ class LighterScreensShotsTest(private val frame: Frame) {
         openSheet("inbox_strip_details", "strip_remind_details")
     }
 
+    // "When should I remind you?": above the plate, in the open dock, and what is left once it is answered.
+
+    private fun question(text: String = idea, late: Boolean = false, saving: Boolean = false) = CaptureQuestionSlot(
+        question = CaptureQuestionUi(
+            id = 1L,
+            task = ReminderTarget.Item(1L, 1L, "a", text),
+            first = if (late) ReminderChoice(ReminderChoiceDay.InOneHour, NOW + 12 * HOUR) else ReminderChoice(ReminderChoiceDay.Today, NOW + 11 * HOUR),
+            second = ReminderChoice(ReminderChoiceDay.Tomorrow, NOW + DAY + HOUR),
+            saving = saving,
+        ),
+        busy = true,
+        pickerOpen = false,
+        quietStart = true,
+        onAnswer = { _, _ -> },
+        onShown = { _, _ -> },
+    )
+
+    @Test
+    fun questionOne() = shell("question_one", V2Destination.Inbox) { Inbox(inbox(listOf(task(idea))), question = question()) }
+
+    @Test
+    fun questionLong() = shell("question_long", V2Destination.Inbox) { Inbox(inbox(dated), question = question(long, late = true)) }
+
+    @Test
+    fun questionDock() = shell("question_dock", V2Destination.Inbox, dock = true) { Inbox(inbox(dated), question = question(), dock = true) }
+
+    /** The next task is being typed: the question is gone, the chips are back. */
+    @Test
+    fun questionDockTyping() = shell("question_dock_typing", V2Destination.Inbox, dock = true) {
+        Inbox(inbox(dated).let { it.copy(draft = it.draft.copy(text = gift)) }, question = question().copy(question = null, busy = false), dock = true)
+    }
+
+    @Test
+    fun questionAnswered() = shell("question_answered", V2Destination.Inbox, dock = true) {
+        Inbox(
+            inbox(dated),
+            question = question().copy(question = null, busy = false),
+            dock = true,
+            message = t("I'll remind you today at 19:00", "Напомню сегодня в 19:00") to t("Undo", "Отменить"),
+        )
+    }
+
     @Test
     fun oneSources() {
         shell("inbox_one_before", V2Destination.Inbox) { Inbox(inbox(listOf(task(idea)))) }
@@ -395,28 +444,33 @@ class LighterScreensShotsTest(private val frame: Frame) {
 
     /** Through the Home tab, as App.kt mounts it: the tab draws the header with the switch. */
     @Composable
-    private fun Inbox(state: InboxScreenState.Content, layout: InboxLayout = InboxLayout.CARDS, anchor: Long = 1L) = HomeTabRoute(
-        inbox = { sharedHeader, _, _ -> InboxPages(state, layout, anchor, sharedHeader) },
+    private fun Inbox(state: InboxScreenState.Content, layout: InboxLayout = InboxLayout.CARDS, anchor: Long = 1L, question: CaptureQuestionSlot? = null, dock: Boolean = false, message: Pair<String, String>? = null) = HomeTabRoute(
+        inbox = { sharedHeader, _, _ -> InboxPages(state, layout, anchor, sharedHeader, question, dock, message) },
         onAddItem = {},
-        captureDockOpen = false,
+        captureDockOpen = dock,
         onOpenProjects = {},
         onOpenChat = {},
     )
 
     @Composable
-    private fun InboxPages(state: InboxScreenState.Content, layout: InboxLayout, anchor: Long, header: HomeHeaderHost?) = InboxScreen(
-        state = state.copy(displayOptions = InboxDisplayOptions(layout = layout)),
-        contentBottomPadding = V2ShellMetrics.FabBandPadding,
-        onIntent = {},
-        snackbarHostState = remember { SnackbarHostState() },
-        swallowRootBack = false,
-        createDockOpen = false,
-        onCreateDockDismiss = {},
-        anchorChecklistId = anchor,
-        onAddWidget = {},
-        sharedHeader = header,
-        projectStart = ProjectStartActions(onAskGisti = { _, _ -> }, onVoice = { _, _ -> }),
-    )
+    private fun InboxPages(state: InboxScreenState.Content, layout: InboxLayout, anchor: Long, header: HomeHeaderHost?, question: CaptureQuestionSlot?, dock: Boolean, message: Pair<String, String>?) {
+        val snackbars = remember { SnackbarHostState() }
+        InboxScreen(
+            state = state.copy(displayOptions = InboxDisplayOptions(layout = layout)),
+            contentBottomPadding = V2ShellMetrics.FabBandPadding,
+            onIntent = {},
+            snackbarHostState = snackbars,
+            swallowRootBack = false,
+            createDockOpen = dock,
+            onCreateDockDismiss = {},
+            anchorChecklistId = anchor,
+            onAddWidget = {},
+            sharedHeader = header,
+            projectStart = ProjectStartActions(onAskGisti = { _, _ -> }, onVoice = { _, _ -> }),
+            question = question,
+        )
+        if (message != null) LaunchedEffect(Unit) { snackbars.showSnackbar(message.first, message.second, duration = SnackbarDuration.Indefinite) }
+    }
 
     @Composable
     private fun MyDay(today: List<MyDayTask>, done: Int = 0) = CalendarScreen(
@@ -432,7 +486,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
         myDay = MyDayState.Content(nowMillis = NOW, today = today, doneToday = done),
     )
 
-    private fun shell(name: String, tab: String, screen: @Composable () -> Unit) {
+    private fun shell(name: String, tab: String, dock: Boolean = false, screen: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             AppTheme(darkTheme = frame.dark) {
@@ -445,6 +499,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
                     onOpenChatVoice = {},
                     onStartVoiceCall = {},
                     onAddTask = {},
+                    captureOpen = dock,
                     content = { Box(Modifier.fillMaxSize()) { screen() } },
                 )
             }

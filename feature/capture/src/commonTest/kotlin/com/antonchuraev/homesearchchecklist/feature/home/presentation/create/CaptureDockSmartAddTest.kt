@@ -213,7 +213,7 @@ class CaptureDockSmartAddTest {
         val outcome = draft.resolveDueOutcome(now, tz)
 
         assertEquals(
-            at(2026, 8, 19, 18, 0).toEpochMilliseconds(),
+            at(2026, 8, 19, 19, 0).toEpochMilliseconds(),
             outcome.reminderAt,
             "Tonight was TAPPED; the parsed tomorrow must not overwrite it",
         )

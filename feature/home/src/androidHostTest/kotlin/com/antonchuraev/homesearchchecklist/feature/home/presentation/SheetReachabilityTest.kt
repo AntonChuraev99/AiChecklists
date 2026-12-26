@@ -146,7 +146,6 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
             onPresetSelected = {},
             onCustomDateRequested = {},
             onRemoveReminder = {},
-            onRepeatTypeSelected = {},
             onSmartPresetSelected = {},
             onRepeatIntervalChanged = {},
             onWeekDayToggled = {},

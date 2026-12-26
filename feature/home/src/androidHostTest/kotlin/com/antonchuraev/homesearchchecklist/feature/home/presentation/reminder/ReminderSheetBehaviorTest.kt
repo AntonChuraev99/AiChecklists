@@ -70,7 +70,6 @@ class ReminderSheetBehaviorTest {
         onPresetSelected = { savedAt += it },
         onCustomDateRequested = {},
         onRemoveReminder = {},
-        onRepeatTypeSelected = { type -> edit { it.copy(type = type, interval = 1, weekDays = emptySet(), isCustom = false) } },
         onSmartPresetSelected = { config -> edit { config } },
         onRepeatIntervalChanged = { n -> edit { it.copy(interval = n.coerceIn(1, 99), isCustom = true) } },
         onWeekDayToggled = { day ->
@@ -104,7 +103,7 @@ class ReminderSheetBehaviorTest {
         tap("reminder_sheet_once_inonehour")
         tap("reminder_sheet_once_tonight")
 
-        assertEquals(listOf(at(25, 15, 20), at(25, 18)), savedAt)
+        assertEquals(listOf(at(25, 15, 20), at(25, 19)), savedAt)
     }
 
     /** A list's task sheet opens Repeat without a config when there is no series; Save used to do nothing. */

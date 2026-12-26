@@ -76,7 +76,7 @@ class ReminderSheetScreenshotTest(private val window: Window, private val fixtur
 
     enum class Fixture(val state: ReminderSheetState, val hour: Int = 14, val more: Boolean = false) {
         OnceEmpty(ReminderSheetState(showFullScreenOption = true, delivery = phone)),
-        OnceSet(ReminderSheetState(currentReminder = on(25, 18), showFullScreenOption = true, delivery = phone)),
+        OnceSet(ReminderSheetState(currentReminder = on(25, 19), showFullScreenOption = true, delivery = phone)),
         OnceOwnDate(ReminderSheetState(currentReminder = on(29, 10), showFullScreenOption = true, delivery = ReminderDeliveryRowUi.Connect)),
         OnceLate(ReminderSheetState(showFullScreenOption = true, delivery = phone), hour = 21),
         RepeatDaily(repeat(PendingRepeatConfig())),
@@ -154,7 +154,6 @@ class ReminderSheetScreenshotTest(private val window: Window, private val fixtur
             onPresetSelected = {},
             onCustomDateRequested = {},
             onRemoveReminder = {},
-            onRepeatTypeSelected = {},
             onSmartPresetSelected = {},
             onRepeatIntervalChanged = {},
             onWeekDayToggled = {},

@@ -162,14 +162,14 @@ class DraftDueTest {
     fun method_aStagedChipWithNoResolvedDateIsStillNone() {
         val draft = TaskDraft(
             reminderPreset = ItemCreateReminderPreset.TONIGHT,
-            reminderAt = ms(2026, 8, 19, 18, 0),
+            reminderAt = ms(2026, 8, 19, 19, 0),
         )
         assertEquals(DateInputMethod.NONE, draft.dateInputMethod(dueAtMillis = null))
     }
 
     @Test
     fun method_aPresetChipIsPreset() {
-        val due = ms(2026, 8, 19, 18, 0)
+        val due = ms(2026, 8, 19, 19, 0)
         val draft = TaskDraft(reminderPreset = ItemCreateReminderPreset.TONIGHT, reminderAt = due)
         assertEquals(DateInputMethod.PRESET, draft.dateInputMethod(due))
     }
@@ -235,7 +235,7 @@ class DraftDueTest {
     /**
      * The one-shot branch is resolved AT SEND, not read off the draft.
      *
-     * "Tonight" tapped at 17:50 stored 18:00 today; twenty minutes of typing later that moment has
+     * "Tonight" tapped at 18:50 stored 19:00 today; twenty minutes of typing later that moment has
      * gone, and writing it would hand AlarmManager a past trigger — a reminder that fires the instant
      * the task is created and never again. The stale value must roll to tomorrow evening.
      */
@@ -244,12 +244,12 @@ class DraftDueTest {
         val draft = TaskDraft(
             text = "call mom",
             reminderPreset = ItemCreateReminderPreset.TONIGHT,
-            reminderAt = ms(2026, 8, 19, 18, 0),
+            reminderAt = ms(2026, 8, 19, 19, 0),
         )
 
-        val outcome = draft.resolveDueOutcome(at(2026, 8, 19, 18, 10), tz)
+        val outcome = draft.resolveDueOutcome(at(2026, 8, 19, 19, 10), tz)
 
-        assertEquals(ms(2026, 8, 20, 18, 0), outcome.reminderAt)
+        assertEquals(ms(2026, 8, 20, 19, 0), outcome.reminderAt)
         assertEquals(outcome.reminderAt, outcome.dueAtMillis)
         assertNull(outcome.repeatRule)
     }

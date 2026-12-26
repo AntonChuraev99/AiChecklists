@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ActivityScenario
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
@@ -35,6 +36,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.build
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.pendingTasks
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.readyWaitingTiles
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.seedLayout
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoice
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoiceDay
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -105,6 +110,24 @@ class DeskDayTwoShotsTest {
         listOf(task(lang, 0, hour = 18), task(lang, 1, hour = 12), task(lang, 2, hour = 20), task(lang, 3, hour = 21))
     }
 
+    /** The question of the capture dock, over a desk with a tile behind it. */
+    @Test fun question() = shoot(
+        "question",
+        CaptureQuestionSlot(
+            question = CaptureQuestionUi(
+                id = 1L,
+                task = ReminderTarget.Item(1L, 11L, "a", "Call mum"),
+                first = ReminderChoice(ReminderChoiceDay.Today, DeskFixtures.NowMorning),
+                second = ReminderChoice(ReminderChoiceDay.Tomorrow, DeskFixtures.NowMorning),
+            ),
+            busy = true,
+            pickerOpen = false,
+            quietStart = false,
+            onAnswer = { _, _ -> },
+            onShown = { _, _ -> },
+        ),
+    ) { lang -> listOf(task(lang, 0, hour = 18), task(lang, 1, hour = 12), task(lang, 2, hour = 20)) }
+
     @Test fun undated() = shoot("undated") { lang -> listOf(task(lang, 0, hour = null)) }
 
     @Test fun mixed() = shoot("mixed") { lang -> listOf(task(lang, 0, hour = null), task(lang, 1, hour = 12), task(lang, 2, hour = 20)) }
@@ -161,7 +184,7 @@ class DeskDayTwoShotsTest {
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shoot(name: String, items: (lang: String) -> List<ChecklistFillItem>) {
+    private fun shoot(name: String, question: CaptureQuestionSlot? = null, items: (lang: String) -> List<ChecklistFillItem>) {
         for (look in looks) {
             Locale.setDefault(Locale.forLanguageTag(look.lang))
             val night = if (look.dark) "night" else "notnight"
@@ -193,6 +216,7 @@ class DeskDayTwoShotsTest {
                                         skeletonDelayMillis = 0L,
                                         scroll = scroll,
                                         header = host,
+                                        question = question,
                                     )
                                     HomeSharedHeader(
                                         host = host,
@@ -206,6 +230,8 @@ class DeskDayTwoShotsTest {
                     }
                 }
                 composeRule.waitForIdle()
+                // The question waits a moment for its task.
+                if (question != null) composeRule.mainClock.advanceTimeBy(1_000)
                 composeRule.onRoot().captureRoboImage(
                     filePath = "build/reports/desk-day-two/${name}_${look.name}.png",
                     roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record),

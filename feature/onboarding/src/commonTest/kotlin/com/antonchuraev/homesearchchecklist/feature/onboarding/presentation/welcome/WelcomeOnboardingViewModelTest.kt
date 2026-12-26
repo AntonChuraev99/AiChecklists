@@ -27,6 +27,8 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstInputPrompt
 import com.antonchuraev.homesearchchecklist.core.datastore.api.KeptDraft
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
+import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
+import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
@@ -117,6 +119,12 @@ class WelcomeOnboardingViewModelTest {
     private lateinit var fakeAccount: FakeAccount
     private var now: Instant = NOW
 
+    private val asked = mutableListOf<Triple<ReminderTarget.Item, Long?, Boolean>>()
+    private val fakeQuestion = object : TaskReminderQuestion {
+        override fun onTaskSaved(target: ReminderTarget.Item, dueAt: Long?, repeats: Boolean) {
+            asked += Triple(target, dueAt, repeats)
+        }
+    }
     private val fakeStringResolver = WelcomeStringResolver { "resolved_text" }
 
     @BeforeTest
@@ -168,6 +176,7 @@ class WelcomeOnboardingViewModelTest {
         reminderCoordinator = ReminderCoordinator(fakeChecklistRepository, fakeAlarms, { now }, { TimeZone.UTC }),
         dateParser = SmartDateParserImpl(NoOpLogger()),
         account = fakeAccount,
+        reminderQuestion = fakeQuestion,
         isCallAvailable = isCallAvailable,
         isDebugBuild = false,
         stringResolver = fakeStringResolver,
@@ -519,6 +528,39 @@ class WelcomeOnboardingViewModelTest {
         assertEquals(AiEntrySource.ONBOARDING.wire, added[AnalyticsParams.SOURCE])
         assertEquals("false", added[AnalyticsParams.HAS_DUE_DATE])
         assertTrue(fakeAnalyticsTracker.events.none { (_, params) -> params.values.any { it == "Call mum" } }, "never the text")
+    }
+
+    /** "When should I remind you?" stands over the Inbox this leads to; the classic shell has no place for it. */
+    @Test
+    fun firstTask_isHandedToTheReminderQuestion_whereTheInboxOpens() = runTest(testDispatcher) {
+        createViewModel(NavVariant.V2).run {
+            type("Call mum")
+            onIntent(OnboardingIntent.OnFirstTaskSend)
+        }
+        advanceUntilIdle()
+        val task = assertNotNull(fakeChecklistRepository.inboxFill).items.single()
+        val target = ReminderTarget.Item(FakeChecklistRepository.INBOX_ID, FakeChecklistRepository.INBOX_FILL_ID, task.id, "Call mum")
+        assertEquals(listOf(Triple(target, null as Long?, false)), asked.toList())
+
+        resetFakes()
+        asked.clear()
+        createViewModel(NavVariant.V2).run {
+            onIntent(OnboardingIntent.OnExampleClick(OnboardingExample.WaterPlants))
+            advanceUntilIdle()
+            onIntent(OnboardingIntent.OnFirstTaskSend)
+        }
+        advanceUntilIdle()
+        val saturday = Instant.parse("2026-12-26T10:00:00Z").toEpochMilliseconds()
+        assertEquals(listOf<Pair<Long?, Boolean>>(saturday to true), asked.map { it.second to it.third })
+
+        resetFakes()
+        asked.clear()
+        createViewModel(NavVariant.CONTROL).run {
+            type("Call mum")
+            onIntent(OnboardingIntent.OnFirstTaskSend)
+        }
+        advanceUntilIdle()
+        assertTrue(asked.isEmpty())
     }
 
     @Test

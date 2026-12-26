@@ -38,21 +38,21 @@ class ReminderSheetLogicTest {
         assertEquals(
             listOf(
                 OnceOption.InOneHour to LocalDateTime(2026, 12, 25, 15, 20),
-                OnceOption.Tonight to LocalDateTime(2026, 12, 25, 18, 0),
+                OnceOption.Tonight to LocalDateTime(2026, 12, 25, 19, 0),
                 OnceOption.TomorrowMorning to LocalDateTime(2026, 12, 26, 9, 0),
-                OnceOption.TomorrowEvening to LocalDateTime(2026, 12, 26, 18, 0),
+                OnceOption.TomorrowEvening to LocalDateTime(2026, 12, 26, 19, 0),
             ),
             choices.map { it.option to local(it.at) },
         )
-        assertEquals(listOf("15:20", "18:00", "09:00", "18:00"), choices.map { clockTime(it.at, berlin) })
+        assertEquals(listOf("15:20", "19:00", "09:00", "19:00"), choices.map { clockTime(it.at, berlin) })
     }
 
     @Test
-    fun tonight_isGoneFromSixOnTheDot() {
+    fun tonight_isGoneFromSevenOnTheDot() {
         fun options(hour: Int, minute: Int) = onceChoices(at(2026, 12, 25, hour, minute), berlin).map { it.option }
 
-        assertTrue(OnceOption.Tonight in options(17, 59))
-        assertFalse(OnceOption.Tonight in options(18, 0))
+        assertTrue(OnceOption.Tonight in options(18, 59))
+        assertFalse(OnceOption.Tonight in options(19, 0))
         assertFalse(OnceOption.Tonight in options(23, 30))
     }
 
@@ -76,17 +76,17 @@ class ReminderSheetLogicTest {
     fun storedDate_ticksItsRow_andAnOwnDateTicksNone() {
         val choices = onceChoices(fridayAfternoon, berlin)
 
-        assertEquals(OnceOption.Tonight, choices.chosenFor(at(2026, 12, 25, 18)))
+        assertEquals(OnceOption.Tonight, choices.chosenFor(at(2026, 12, 25, 19)))
         assertEquals(OnceOption.TomorrowMorning, choices.chosenFor(at(2026, 12, 26, 9)))
         assertNull(choices.chosenFor(at(2026, 12, 29, 10)))
         assertNull(choices.chosenFor(null))
     }
 
     @Test
-    fun atFive_theStoredEvening_isTonight_notInOneHour() {
-        val choices = onceChoices(at(2026, 12, 25, 17), berlin)
+    fun atSix_theStoredEvening_isTonight_notInOneHour() {
+        val choices = onceChoices(at(2026, 12, 25, 18), berlin)
 
-        assertEquals(OnceOption.Tonight, choices.chosenFor(at(2026, 12, 25, 18)))
+        assertEquals(OnceOption.Tonight, choices.chosenFor(at(2026, 12, 25, 19)))
     }
 
     // ── Repeat: which row ─────────────────────────────────────────

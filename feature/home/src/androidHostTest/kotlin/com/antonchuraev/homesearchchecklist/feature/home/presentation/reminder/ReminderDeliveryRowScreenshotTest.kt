@@ -145,7 +145,6 @@ class ReminderDeliveryRowScreenshotTest(
             onPresetSelected = {},
             onCustomDateRequested = {},
             onRemoveReminder = {},
-            onRepeatTypeSelected = {},
             onSmartPresetSelected = {},
             onRepeatIntervalChanged = {},
             onWeekDayToggled = {},

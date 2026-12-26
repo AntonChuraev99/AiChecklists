@@ -84,7 +84,6 @@ class LockedReminderSheetRemoveTest {
         onPresetSelected = {},
         onCustomDateRequested = {},
         onRemoveReminder = { calls += "reminder" },
-        onRepeatTypeSelected = {},
         onSmartPresetSelected = {},
         onRepeatIntervalChanged = {},
         onWeekDayToggled = {},

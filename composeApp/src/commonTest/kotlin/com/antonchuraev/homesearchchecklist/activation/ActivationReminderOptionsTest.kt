@@ -14,20 +14,20 @@ class ActivationReminderOptionsTest {
         LocalDateTime(y, mo, d, h, mi).toInstant(zone).toEpochMilliseconds()
 
     @Test
-    fun beforeEvening_defaultsToTodayEight_thenTomorrowNine() {
-        val options = activationReminderOptions(at(2026, 10, 14, 19, 59), zone)
+    fun beforeEvening_defaultsToTodaySeven_thenTomorrowNine() {
+        val options = activationReminderOptions(at(2026, 10, 14, 18, 59), zone)
 
         assertEquals(listOf(ReminderOptionDay.Today, ReminderOptionDay.Tomorrow), options.map { it.day })
-        assertEquals(listOf(20, 9), options.map { it.hour })
-        assertEquals(listOf(at(2026, 10, 14, 20), at(2026, 10, 15, 9)), options.map { it.triggerAtMs })
+        assertEquals(listOf(19, 9), options.map { it.hour })
+        assertEquals(listOf(at(2026, 10, 14, 19), at(2026, 10, 15, 9)), options.map { it.triggerAtMs })
     }
 
     @Test
-    fun fromEvening_defaultsToTomorrowNine_thenTomorrowEight() {
-        val options = activationReminderOptions(at(2026, 10, 14, 20, 0), zone)
+    fun fromEvening_defaultsToTomorrowNine_thenTomorrowSeven() {
+        val options = activationReminderOptions(at(2026, 10, 14, 19, 0), zone)
 
         assertEquals(listOf(ReminderOptionDay.Tomorrow, ReminderOptionDay.Tomorrow), options.map { it.day })
-        assertEquals(listOf(at(2026, 10, 15, 9), at(2026, 10, 15, 20)), options.map { it.triggerAtMs })
+        assertEquals(listOf(at(2026, 10, 15, 9), at(2026, 10, 15, 19)), options.map { it.triggerAtMs })
     }
 
     @Test
