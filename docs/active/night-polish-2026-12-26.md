@@ -225,6 +225,17 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - 2026-12-26, reminder sheet -> merged (`5701a280`), its tests and the ones around it are green, the app builds. Not seen on a device.
 - 2026-12-26, started: "Make a list" (feature/analyze) and Overview, Telegram, Claude, morning and evening (composeApp), compose-expert,
   one worktree each.
+- 2026-12-26, the owner saw the screenshot report and left the six open questions to me ("decide yourself"). Decided:
+  1. A ticked repeating task comes back on its next day (the ready patch goes in). A repeat whose next day passed more than 14 days ago
+     stays done, so the update does not wake up everything ever ticked. One rule for the phone, the web, the bot, MCP and the server.
+  2. The classifier's credit is returned when the assistant answers or the phrase was not understood, so a chat reply costs 0 to 3, as the
+     app says. The answer carries `credits_charged`. Written and tested offline, not deployed.
+  3. A new install starts on the list, not on the widget desk: the desk does not show a task due tomorrow, and a newcomer could lose the
+     first one. The switch and a stored choice work as before.
+  4. The cloud in the bottom plate has to say that it is the chat. Goes with the chat screens, chosen by pictures.
+  5. A template link respects the Free list limit through `ChecklistLimitGate`; a list already made from that link still opens.
+  6. The credits counter returns to the Inbox header in a compact form: without it the tab has no way to the subscription screen.
+  Deploys, push and merge still wait for the owner's word.
 
 ## Machine
 
