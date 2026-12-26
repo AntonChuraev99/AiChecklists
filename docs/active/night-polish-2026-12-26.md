@@ -290,6 +290,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **Fixed after it** (`04f821ee`, `0c7bbd1c`, `4c0e3dfd`): "Tomorrow, call mum at 19:00" keeps its hour; a task with a time asks for the notification permission on Home when the plan question was skipped or the process died; the first task loses the date words from its name; the plan notification and the Today widget open "My day" of the real day after a night in the background.
 - **Checked live again on Android 16:** all of these hold, no crash. Three more found and fixed after that pass: "My day" was empty while the notification spoke of tasks left from yesterday; a daily task showed as overdue before its first day; "January 1 at 10:00" was set for today.
 - **Left as it is:** BACK on the Inbox does nothing (a decision of the summer, the owner is asked); a task on the Today widget opens its list; a light splash when only the app's theme is dark.
+- **Closed on December 27** (`d55b5318`): the last three defects are fixed and seen live, on the debug and on the minified build, Android 16, no crash and no ANR. Every module's tests are green on the final code, the web's too. Nothing is pushed, merged or deployed: the owner decides.
 
 ## Machine
 
