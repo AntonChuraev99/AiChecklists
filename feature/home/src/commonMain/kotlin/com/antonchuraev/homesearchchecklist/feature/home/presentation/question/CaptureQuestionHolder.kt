@@ -31,9 +31,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -103,6 +105,7 @@ class CaptureQuestionHolder(
     private var announcesGrant = false
     private var raising: Job? = null
     private var watching: Job? = null
+    private var confirmed: Job? = null
 
     /** The plan was asked about in this process; the store may not have taken it. */
     private var planAsked = false
@@ -453,6 +456,7 @@ class CaptureQuestionHolder(
         _state.update { it.copy(saved = null) }
         if (!notified) {
             _messages.trySend(CaptureQuestionMessage.WithoutNotification(saved.at))
+            clearWhenDone(saved.task)
             return
         }
         val action = when {
@@ -463,6 +467,19 @@ class CaptureQuestionHolder(
         scope.launch {
             exactAlarm()
             _messages.trySend(CaptureQuestionMessage.Reminding(saved.task, saved.at, action))
+            clearWhenDone(saved.task)
+        }
+    }
+
+    /** A done or deleted task does not ring, so what the confirmation promised goes with the tick. */
+    private fun clearWhenDone(task: ReminderTarget.Item) {
+        confirmed?.cancel()
+        confirmed = scope.launch {
+            repository.getDefaultFillByChecklistId(task.checklistId)
+                .catch { logger.error(TAG, "the confirmed task is not watched: ${it.message}", it) }
+                .filter { fill -> fill?.items?.firstOrNull { it.id == task.itemId }?.checked != false }
+                .take(1)
+                .collect { _messages.trySend(CaptureQuestionMessage.Clear) }
         }
     }
 

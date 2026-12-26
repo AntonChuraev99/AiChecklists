@@ -22,12 +22,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Cap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
 
 /**
  * One task row of the v2 Inbox pager.
@@ -121,8 +120,9 @@ data class InboxCustomPickerUi(
 
 /** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
 internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
-    sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
-        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
+    sheetForTaskId != null || itemSheet.movePickerOpen || itemSheet.noteDraft != null || itemSheet.reminder != null ||
+        itemSheet.customPicker != null || itemSheet.notificationPermissionOpen || itemSheet.attachmentViewerFor != null ||
+        listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
         (notificationsBanner != null && hasTimedTask()) || telegramPromoVisible ||
         capturePickerOpen || projectLook != null || carryOver != null
@@ -194,44 +194,15 @@ sealed interface InboxScreenState : State {
          */
         val due: DraftDueUiState = DraftDueUiState(),
         val sheetForTaskId: String? = null,
-        val movePickerOpen: Boolean = false,
         val moveTargets: List<InboxPage> = emptyList(),
         /** The name of the project being created for the open task; null = not being created. */
         val moveNewProjectName: String? = null,
 
-        // ── Item sheet sub-surfaces ──────────────────────────────────────────────────────────
-        /** Inline rename inside the item sheet (the sheet's headline turns into a text field). */
-        val sheetTextEditing: Boolean = false,
-        val sheetTextDraft: String = "",
-        /** Non-null while the note dialog is up; holds the draft, seeded with the current note. */
-        val noteDraft: String? = null,
-        /** Non-null while the reminder/repeat sheet is up over the open task. */
-        val reminderSheet: InboxItemReminderUi? = null,
-        /** Non-null while the custom date+time picker is up. */
-        val customPicker: InboxCustomPickerUi? = null,
-        val notificationPermissionOpen: Boolean = false,
-        /** Attachment id the fullscreen viewer opened on; null = viewer closed. */
-        val attachmentViewerFor: String? = null,
         /**
-         * One-shot flags the screen turns into a picker launch, cleared straight back through
-         * [InboxIntent.OnImagePickerLaunched] / [InboxIntent.OnFilePickerLaunched] so a recomposition
-         * cannot re-open the picker. Same contract as the detail screen's.
+         * The open task and everything raised over its sheet, exactly as the sheet draws it. Built only by
+         * `ItemSheetState.toUi`, as on every other host: a copy of its fields here once lost one of them.
          */
-        val triggerImagePicker: Boolean = false,
-        val triggerFilePicker: Boolean = false,
-        /**
-         * The row the picker was launched FOR. Separate from [sheetForTaskId] because the picker is
-         * another app: the result arrives after this process has been backgrounded, and the sheet may
-         * be gone by then.
-         */
-        val pendingAttachmentTaskId: String? = null,
-        /**
-         * Drives the attachment quota shown in the sheet. Held as the resolved boolean rather than the
-         * whole `UserLimits` so the screen never re-derives a limit — see the CLAUDE.md rule about
-         * stale local mirrors of RC limits.
-         */
-        val isPremium: Boolean = false,
-        val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
+        val itemSheet: ItemSheetUi = ItemSheetUi(),
 
         /** The ⋮ of the system Inbox page: display options alone. A project page opens [projectMenu]. */
         val listMenuOpen: Boolean = false,
@@ -317,10 +288,6 @@ sealed interface InboxScreenState : State {
         /** The project the rename and delete dialogs are about. */
         val dialogPage: InboxPage?
             get() = if (dialogTargetId == null) pages.getOrNull(selectedPage) else pages.firstOrNull { it.checklistId == dialogTargetId }
-
-        /** Whether one more attachment fits on an item that already has [currentCount] of them. */
-        fun canAddAttachment(currentCount: Int): Boolean =
-            isWithinFreeLimit(isPremium, currentCount, maxAttachmentsPerItem)
     }
 }
 

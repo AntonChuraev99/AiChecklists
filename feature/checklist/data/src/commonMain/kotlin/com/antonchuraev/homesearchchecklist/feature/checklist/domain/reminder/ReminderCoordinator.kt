@@ -111,6 +111,7 @@ class ReminderCoordinator(
      * A done task becomes undone: asking to be reminded of it means it is to be done again, now and
      * not on the next day of its old repeat.
      *
+     * @param repeatStartAt see `startAt` of [firstRepeatTriggerAt].
      * @return the task as written.
      */
     suspend fun setItemReminder(
@@ -121,13 +122,20 @@ class ReminderCoordinator(
         repeatRule: ReminderRepeatRule?,
         repeatTimeOfDayMinutes: Int?,
         fullScreen: Boolean,
+        repeatStartAt: Long? = null,
     ): ChecklistFillItem {
         if (repeatRule == null || repeatTimeOfDayMinutes == null) {
             return setItemReminders(checklistId, fill, listOf(ItemReminderChange(item, reminderAt, fullScreen))).single()
         }
         disarmItemIfActive(checklistId, fill.id, item)
 
-        val nextAt = firstRepeatTriggerAt(repeatRule, repeatTimeOfDayMinutes, now(), timeZone())
+        val nextAt = firstRepeatTriggerAt(
+            rule = repeatRule,
+            timeOfDayMinutes = repeatTimeOfDayMinutes,
+            now = now(),
+            timeZone = timeZone(),
+            startAt = repeatStartAt?.let(Instant::fromEpochMilliseconds),
+        )
         val updatedItem = item
             .withRepeatRule(repeatRule, repeatTimeOfDayMinutes, nextAt)
             .withReminderAt(reminderAt)

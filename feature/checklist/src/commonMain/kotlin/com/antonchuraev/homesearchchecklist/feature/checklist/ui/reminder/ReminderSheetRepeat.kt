@@ -114,7 +114,7 @@ internal fun RepeatPage(
     var otherOpen by rememberSaveable { mutableStateOf(false) }
     val choice = if (otherOpen) RepeatChoice.Other else config.choice()
     val canSave = config.canSave(choice, saved)
-    val today = isoDay(nowMillis, timeZone)
+    val today = config.weekSeedDay(nowMillis, timeZone)
 
     SheetPage(
         pinned = {

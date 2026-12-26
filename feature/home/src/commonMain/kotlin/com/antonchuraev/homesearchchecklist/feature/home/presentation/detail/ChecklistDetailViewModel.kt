@@ -36,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.a
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.tree.ChecklistTree
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.repeatSeedOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.computePresetReminderAt
@@ -917,7 +918,7 @@ class ChecklistDetailViewModel(
             is ChecklistDetailIntent.OnItemReminderClick -> handleItemReminderClick(intent.itemId)
             is ChecklistDetailIntent.OnSaveItemReminder -> saveItemReminder(
                 intent.itemId, intent.reminderAt, intent.repeatRule, intent.repeatTimeOfDayMinutes,
-                intent.fullScreen
+                intent.fullScreen, intent.repeatStartAt,
             )
             is ChecklistDetailIntent.OnRemoveItemReminder -> removeItemReminder(intent.itemId)
             is ChecklistDetailIntent.OnItemDateSet -> setItemDate(intent.itemId, intent.atMillis)
@@ -3022,7 +3023,7 @@ class ChecklistDetailViewModel(
                         itemReminderFullScreen = item.reminderFullScreen,
                     )
                 }
-                if (initialTab == ReminderTab.REPEAT) seedItemRepeat(itemId)
+                if (initialTab == ReminderTab.REPEAT) initItemRepeatTabIfNeeded(itemId)
             } else {
                 val defaultTab = initialTab ?: if (item.repeatRule != null && item.reminderAt == null) {
                     ReminderTab.REPEAT
@@ -3037,11 +3038,7 @@ class ChecklistDetailViewModel(
                         itemReminderFullScreen = item.reminderFullScreen,
                     )
                 }
-                if (initialTab == ReminderTab.REPEAT) {
-                    seedItemRepeat(itemId)
-                } else if (defaultTab == ReminderTab.REPEAT) {
-                    initItemRepeatTabIfNeeded(itemId)
-                }
+                if (defaultTab == ReminderTab.REPEAT) initItemRepeatTabIfNeeded(itemId)
             }
         }
     }
@@ -3065,14 +3062,6 @@ class ChecklistDetailViewModel(
             )
         }
         return true
-    }
-
-    /** The Repeat tab opened on purpose: a task without a series starts from the default one. */
-    private fun seedItemRepeat(itemId: String) {
-        initItemRepeatTabIfNeeded(itemId)
-        updateContentState {
-            if (it.pendingRepeatConfig != null) it else it.copy(pendingRepeatConfig = PendingRepeatConfig())
-        }
     }
 
     // ─── Task sheet: date, picker, alarm ──────────────────────────────────
@@ -3154,6 +3143,8 @@ class ChecklistDetailViewModel(
             it.copy(
                 customPickerItemId = itemId,
                 itemReminderSheetFor = null,
+                // It belongs to the sheet that has just closed and may start on that task's date.
+                pendingRepeatConfig = null,
                 showReminderSheet = false,
                 showCustomPicker = true,
                 customPickerDateMillis = null,
@@ -3170,18 +3161,7 @@ class ChecklistDetailViewModel(
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
         if (state.pendingRepeatConfig != null) return
         val item = state.defaultFill?.items?.firstOrNull { it.id == itemId } ?: return
-        val existingRule = item.repeatRule ?: return
-        val existingTimeMinutes = item.repeatTimeOfDayMinutes ?: (9 * 60)
-        val config = PendingRepeatConfig(
-            type = existingRule.type,
-            interval = existingRule.interval,
-            weekDays = existingRule.weekDays ?: emptySet(),
-            endCondition = existingRule.endCondition,
-            resetChecks = existingRule.resetChecks,
-            isCustom = existingRule.interval > 1 || !existingRule.weekDays.isNullOrEmpty(),
-            timeHour = existingTimeMinutes / 60,
-            timeMinute = existingTimeMinutes % 60
-        )
+        val config = repeatSeedOf(item)
         updateContentState {
             it.copy(
                 pendingRepeatConfig = config,
@@ -3195,7 +3175,8 @@ class ChecklistDetailViewModel(
         reminderAt: Long?,
         repeatRule: ReminderRepeatRule?,
         repeatTimeOfDayMinutes: Int?,
-        fullScreen: Boolean
+        fullScreen: Boolean,
+        repeatStartAt: Long? = null,
     ) {
         withItem("save reminder", itemId) { fill, item ->
             reminderWriter.write(
@@ -3208,6 +3189,7 @@ class ChecklistDetailViewModel(
                 repeatRule = repeatRule,
                 repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
                 fullScreen = fullScreen,
+                repeatStartAt = repeatStartAt,
             )
             updateContentState {
                 it.copy(

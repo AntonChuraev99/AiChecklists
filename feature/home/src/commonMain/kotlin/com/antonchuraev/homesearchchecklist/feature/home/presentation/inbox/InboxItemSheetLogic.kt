@@ -1,7 +1,5 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 
 /**
@@ -38,11 +36,11 @@ internal fun resolveItemSheetSurface(
     taskFound: Boolean,
 ): InboxItemSheetSurface = resolveItemSheetSurface(
     open = content.sheetForTaskId != null && taskFound,
-    notificationPermissionOpen = content.notificationPermissionOpen,
-    customPickerOpen = content.customPicker != null,
-    reminderOpen = content.reminderSheet != null,
-    noteOpen = content.noteDraft != null,
-    movePickerOpen = content.movePickerOpen,
+    notificationPermissionOpen = content.itemSheet.notificationPermissionOpen,
+    customPickerOpen = content.itemSheet.customPicker != null,
+    reminderOpen = content.itemSheet.reminder != null,
+    noteOpen = content.itemSheet.noteDraft != null,
+    movePickerOpen = content.itemSheet.movePickerOpen,
 )
 
 /** The same arbitration for any host of the shared sheet (Inbox, Home desk) — ONE precedence order. */
@@ -78,32 +76,3 @@ private fun resolveItemSheetSurface(
  */
 internal fun List<InboxPage>.pageOf(taskId: String): InboxPage? =
     firstOrNull { page -> page.tasks.any { it.fillItemId == taskId } }
-
-/**
- * Seeds the repeat editor from the rule already stored on [item], or null when it carries none.
- *
- * Reading the stored rule back is what makes the repeat tab an EDITOR rather than a fresh form:
- * without it, opening "every 2 weeks on Tue" and saving turns it into the default "every day".
- */
-internal fun repeatConfigOf(
-    item: ChecklistFillItem,
-    defaultTimeOfDayMinutes: Int = DEFAULT_REPEAT_TIME_MINUTES,
-): PendingRepeatConfig? {
-    val rule = item.repeatRule ?: return null
-    val minutes = item.repeatTimeOfDayMinutes ?: defaultTimeOfDayMinutes
-    return PendingRepeatConfig(
-        type = rule.type,
-        interval = rule.interval,
-        weekDays = rule.weekDays ?: emptySet(),
-        endCondition = rule.endCondition,
-        resetChecks = rule.resetChecks,
-        // "Custom" is what makes the interval / weekday controls visible again, so a rule that only a
-        // custom setup could have produced must reopen in that mode.
-        isCustom = rule.interval > 1 || !rule.weekDays.isNullOrEmpty(),
-        timeHour = minutes / 60,
-        timeMinute = minutes % 60,
-    )
-}
-
-/** 09:00 — the repeat editor's default time when the stored rule carries none. */
-internal const val DEFAULT_REPEAT_TIME_MINUTES = 9 * 60

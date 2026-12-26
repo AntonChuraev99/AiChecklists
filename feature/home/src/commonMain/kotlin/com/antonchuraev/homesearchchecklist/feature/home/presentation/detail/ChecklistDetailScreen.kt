@@ -2466,7 +2466,7 @@ private fun ChecklistDetailContent(
                         val rule = config.toRule()
                         val timeMinutes = config.timeHour * 60 + config.timeMinute
                         onIntent(ChecklistDetailIntent.OnSaveItemReminder(
-                            itemReminderItem.id, null, rule, timeMinutes, state.itemReminderFullScreen
+                            itemReminderItem.id, null, rule, timeMinutes, state.itemReminderFullScreen, config.startAt
                         ))
                     }
                 },

@@ -43,7 +43,10 @@ class ItemReminderWriter(
         analytics: AnalyticsTracker,
     ) : this(ReminderCoordinator(repository, reminderScheduler), analytics)
 
-    /** @param source `AnalyticsParams.SOURCE` of the emitted event. */
+    /**
+     * @param source `AnalyticsParams.SOURCE` of the emitted event.
+     * @param repeatStartAt see [ReminderCoordinator.setItemReminder].
+     */
     suspend fun write(
         checklistId: Long,
         fill: ChecklistFill,
@@ -53,9 +56,10 @@ class ItemReminderWriter(
         repeatRule: ReminderRepeatRule? = null,
         repeatTimeOfDayMinutes: Int? = null,
         fullScreen: Boolean = target.reminderFullScreen,
+        repeatStartAt: Long? = null,
     ) {
         val written = coordinator.setItemReminder(
-            checklistId, fill, target, reminderAt, repeatRule, repeatTimeOfDayMinutes, fullScreen,
+            checklistId, fill, target, reminderAt, repeatRule, repeatTimeOfDayMinutes, fullScreen, repeatStartAt,
         )
         report(checklistId, written, source)
     }

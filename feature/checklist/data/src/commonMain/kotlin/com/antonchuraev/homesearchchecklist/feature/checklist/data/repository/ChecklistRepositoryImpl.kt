@@ -869,6 +869,7 @@ class ChecklistRepositoryImpl(
         includeDone: Boolean,
     ): List<TodayReminderInfo> {
         val result = mutableListOf<TodayReminderInfo>()
+        val nowMillis = currentTimeMillis()
 
         // Build the parent lookup once. The Inbox flag rides along so the screens can print the
         // localized Inbox name — the stored one is frozen in the language that created the row.
@@ -886,6 +887,7 @@ class ChecklistRepositoryImpl(
                     startOccurrenceCount = entity.repeatOccurrenceCount,
                     fromMs = fromMs,
                     toMs = toMs,
+                    nowMillis = nowMillis,
                 )
             } else {
                 emptyList()
@@ -944,6 +946,7 @@ class ChecklistRepositoryImpl(
                         startOccurrenceCount = item.repeatOccurrenceCount + if (itemRepeatNextAt == item.repeatNextAt) 0 else 1,
                         fromMs = if (item.checked) maxOf(fromMs, itemRepeatNextAt) else fromMs,
                         toMs = toMs,
+                        nowMillis = nowMillis,
                     )
                 } else {
                     emptyList()

@@ -33,12 +33,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.repeatSeedOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.repeatConfigOf
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -543,8 +543,7 @@ internal class ItemSheetController(
                     reminder = InboxItemReminderUi(
                         tab = tab,
                         fullScreen = item.reminderFullScreen,
-                        pendingRepeatConfig = repeatConfigOf(item)
-                            ?: PendingRepeatConfig().takeIf { tab == ReminderTab.REPEAT && initialTab != null },
+                        pendingRepeatConfig = repeatSeedOf(item).takeIf { tab == ReminderTab.REPEAT || item.repeatRule != null },
                     ),
                     // Android 13+: an alarm scheduled without the permission is posted and dropped.
                     notificationPermissionOpen = !reminderScheduler.hasNotificationPermission(),
@@ -585,7 +584,7 @@ internal class ItemSheetController(
                     tab = tab,
                     // Seed the repeat editor from the stored rule once; an edited config is kept.
                     pendingRepeatConfig = if (tab == ReminderTab.REPEAT) {
-                        reminder.pendingRepeatConfig ?: item?.let(::repeatConfigOf) ?: PendingRepeatConfig()
+                        reminder.pendingRepeatConfig ?: repeatSeedOf(item)
                     } else {
                         reminder.pendingRepeatConfig
                     },
@@ -595,11 +594,12 @@ internal class ItemSheetController(
     }
 
     private inline fun updateRepeatConfig(update: (PendingRepeatConfig) -> PendingRepeatConfig) {
+        val item = openRow()?.item
         _state.update { sheet ->
             val reminder = sheet.reminder ?: return@update sheet
             sheet.copy(
                 reminder = reminder.copy(
-                    pendingRepeatConfig = update(reminder.pendingRepeatConfig ?: PendingRepeatConfig()),
+                    pendingRepeatConfig = update(reminder.pendingRepeatConfig ?: repeatSeedOf(item)),
                 ),
             )
         }
@@ -616,6 +616,7 @@ internal class ItemSheetController(
             reminderAt = null,
             repeatRule = config.toRule(),
             repeatTimeOfDayMinutes = config.timeHour * 60 + config.timeMinute,
+            repeatStartAt = config.startAt,
         )
     }
 
@@ -690,6 +691,7 @@ internal class ItemSheetController(
         reminderAt: Long?,
         repeatRule: ReminderRepeatRule?,
         repeatTimeOfDayMinutes: Int?,
+        repeatStartAt: Long? = null,
     ) {
         val fullScreen = _state.value.reminder?.fullScreen == true
         withOpenItem("save reminder") { target ->
@@ -703,6 +705,7 @@ internal class ItemSheetController(
                 repeatRule = repeatRule,
                 repeatTimeOfDayMinutes = repeatTimeOfDayMinutes,
                 fullScreen = fullScreen,
+                repeatStartAt = repeatStartAt,
             )
             _state.update { it.copy(reminder = null, customPicker = null) }
             scope.launch { exactAlarm() }

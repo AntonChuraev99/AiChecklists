@@ -82,7 +82,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.Car
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
@@ -682,22 +681,13 @@ class InboxViewModel(
                 draft = draft,
                 due = due,
                 sheetForTaskId = itemSheet.taskId,
-                movePickerOpen = itemSheet.movePickerOpen,
                 moveNewProjectName = itemSheet.newProjectName,
                 moveTargets = pages.filter { !it.isInbox && it.checklistId != current?.checklistId },
-                sheetTextEditing = itemSheet.textEditing,
-                sheetTextDraft = itemSheet.textDraft,
-                noteDraft = itemSheet.noteDraft,
-                reminderSheet = itemSheet.reminder,
-                customPicker = itemSheet.customPicker,
-                notificationPermissionOpen = itemSheet.notificationPermissionOpen,
-                attachmentViewerFor = itemSheet.attachmentViewerFor,
-                triggerImagePicker = itemSheet.triggerImagePicker,
-                triggerFilePicker = itemSheet.triggerFilePicker,
-                pendingAttachmentTaskId = itemSheet.pendingAttachmentTaskId,
-                isPremium = userLimits?.isPremium == true,
-                maxAttachmentsPerItem = userLimits?.maxAttachmentsPerItem
-                    ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT,
+                itemSheet = itemSheet.toUi(
+                    // Across ALL pages: a sync can shift the pager under an open sheet.
+                    item = itemSheet.taskId?.let { id -> pages.firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == id } } }?.item,
+                    limits = userLimits,
+                ),
                 listMenuOpen = listMenu.menuOpen,
                 projectMenu = projectMenuStep?.takeIf { step -> pages.any { it.checklistId == step.checklistId } },
                 dialogTargetId = listMenu.targetId,

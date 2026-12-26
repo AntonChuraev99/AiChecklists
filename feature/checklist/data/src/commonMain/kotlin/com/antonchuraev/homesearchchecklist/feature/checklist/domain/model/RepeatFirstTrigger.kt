@@ -24,13 +24,17 @@ import kotlinx.datetime.toLocalDateTime
  *
  * The boundary is strict: saving a 09:00 daily repeat AT 09:00 schedules the next day — a trigger
  * equal to "now" would be handed to AlarmManager as already past and fire immediately.
+ *
+ * @param startAt a moment ahead of [now] whose DAY the repeat grows out of ("every month" from the task's
+ *   own 1st of January); the time is still [timeOfDayMinutes]. The first allowed day on or after it is
+ *   taken, and when the time on that day has passed, the rule's next one. Null or past = as above.
  */
 fun firstRepeatTriggerAt(
     rule: ReminderRepeatRule,
     timeOfDayMinutes: Int,
     now: Instant,
     timeZone: TimeZone,
-    weekDays: Set<Int>? = null,
+    startAt: Instant? = null,
 ): Long {
     val today = now.toLocalDateTime(timeZone).date
     val triggerTime = LocalTime(timeOfDayMinutes / 60, timeOfDayMinutes % 60)
@@ -38,6 +42,19 @@ fun firstRepeatTriggerAt(
         LocalDateTime(date, triggerTime).toInstant(timeZone).toEpochMilliseconds()
 
     val weekDays = rule.weekDays?.takeIf { rule.type == RepeatType.WEEKLY }.orEmpty()
+    if (startAt != null && startAt > now) {
+        val start = startAt.toLocalDateTime(timeZone).date
+        val allowed = weekDays.isEmpty() || start.dayOfWeek.isoDayNumber in weekDays
+        val firstDate = if (allowed) start else findNextWeekday(start, weekDays, intervalWeeks = 1)
+        val firstTrigger = triggerOn(firstDate)
+        if (firstTrigger > now.toEpochMilliseconds()) return firstTrigger
+        val afterIt = when {
+            weekDays.isNotEmpty() -> findNextWeekday(firstDate, weekDays, intervalWeeks = 1)
+            else -> firstDate.plus(1, rule.type.unit)
+        }
+        return triggerOn(afterIt)
+    }
+
     val todayAllowed = weekDays.isEmpty() || today.dayOfWeek.isoDayNumber in weekDays
     val todayTrigger = triggerOn(today)
     if (todayAllowed && todayTrigger > now.toEpochMilliseconds()) return todayTrigger
@@ -49,3 +66,11 @@ fun firstRepeatTriggerAt(
     }
     return triggerOn(nextDate)
 }
+
+private val RepeatType.unit: DateTimeUnit.DateBased
+    get() = when (this) {
+        RepeatType.DAILY -> DateTimeUnit.DAY
+        RepeatType.WEEKLY -> DateTimeUnit.WEEK
+        RepeatType.MONTHLY -> DateTimeUnit.MONTH
+        RepeatType.YEARLY -> DateTimeUnit.YEAR
+    }

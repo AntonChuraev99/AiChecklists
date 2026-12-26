@@ -86,7 +86,7 @@ internal fun PendingRepeatConfig.withChoice(choice: RepeatChoice, todayIsoDay: I
     }
 }
 
-/** Another unit inside "Other". Weeks start with today's day chosen, so Save does not go dead by itself. */
+/** Another unit inside "Other". Weeks open with [todayIsoDay] chosen, so Save does not go dead by itself. */
 internal fun PendingRepeatConfig.withUnit(unit: RepeatType, todayIsoDay: Int): PendingRepeatConfig = copy(
     type = unit,
     isCustom = true,
@@ -108,7 +108,12 @@ internal fun PendingRepeatConfig.firstTriggerAt(nowMillis: Long, timeZone: TimeZ
     timeOfDayMinutes = timeHour * 60 + timeMinute,
     now = Instant.fromEpochMilliseconds(nowMillis),
     timeZone = timeZone,
+    startAt = startAt?.let(Instant::fromEpochMilliseconds),
 )
+
+/** The day "Other" in weeks opens with: that of the task's own date, else today. */
+internal fun PendingRepeatConfig.weekSeedDay(nowMillis: Long, timeZone: TimeZone): Int =
+    isoDay(start?.takeIf { it.onlyWhile == null }?.at ?: nowMillis, timeZone)
 
 internal fun isoDay(nowMillis: Long, timeZone: TimeZone): Int = localDate(nowMillis, timeZone).dayOfWeek.isoDayNumber
 

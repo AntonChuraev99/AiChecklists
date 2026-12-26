@@ -596,7 +596,9 @@ sealed interface ChecklistDetailIntent : Intent {
         val reminderAt: Long?,
         val repeatRule: ReminderRepeatRule?,
         val repeatTimeOfDayMinutes: Int?,
-        val fullScreen: Boolean
+        val fullScreen: Boolean,
+        /** `PendingRepeatConfig.startAt` of the repeat being saved. */
+        val repeatStartAt: Long? = null,
     ) : ChecklistDetailIntent
     data class OnRemoveItemReminder(val itemId: String) : ChecklistDetailIntent
     data object OnDismissItemReminderSheet : ChecklistDetailIntent

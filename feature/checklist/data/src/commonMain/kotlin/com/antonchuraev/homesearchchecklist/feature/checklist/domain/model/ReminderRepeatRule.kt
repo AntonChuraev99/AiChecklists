@@ -130,6 +130,8 @@ fun ReminderRepeatRule.computeNextOccurrence(
  * @param fromMs range start (inclusive)
  * @param toMs range end (inclusive)
  * @param maxOccurrences hard cap to defend against runaway iteration (default 200)
+ * @param nowMillis nothing is listed between it and [startTriggerMillis]: a repeat that starts on the 1st of
+ *   January does not ring in December. Null = the caller has no clock, the walk back is not cut.
  */
 fun ReminderRepeatRule.expandInRange(
     startTriggerMillis: Long,
@@ -137,6 +139,7 @@ fun ReminderRepeatRule.expandInRange(
     fromMs: Long,
     toMs: Long,
     maxOccurrences: Int = 200,
+    nowMillis: Long? = null,
 ): List<Long> {
     if (toMs < fromMs) return emptyList()
     val result = mutableListOf<Long>()
@@ -147,7 +150,7 @@ fun ReminderRepeatRule.expandInRange(
     var prev: Long? = previousOccurrence(startTriggerMillis)
     var backIterations = 0
     while (prev != null && prev >= fromMs && backIterations < maxOccurrences) {
-        pastOccurrences += prev
+        if (nowMillis == null || prev <= nowMillis) pastOccurrences += prev
         val nextPrev = previousOccurrence(prev)
         if (nextPrev == null || nextPrev >= prev) break // safety
         prev = nextPrev

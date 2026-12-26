@@ -165,7 +165,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.Home
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -705,44 +704,25 @@ fun InboxScreen(
  * the two surfaces cannot drift). This adapter only adds what is Inbox-specific: the "Move to project"
  * and "Open project" rows and the move picker, and it keeps the screen's [InboxIntent] vocabulary.
  *
- * The row is searched across ALL pages, not just the selected one: a sync can shift the pager under an
- * open sheet, and looking the row up by index would render a different task's data into it.
+ * The page is searched across ALL pages, not just the selected one: a sync can shift the pager under an
+ * open sheet, and looking it up by index would name a different project.
  */
 @Composable
 private fun InboxItemSheetHost(
     content: InboxScreenState.Content,
     onIntent: (InboxIntent) -> Unit,
 ) {
-    val task = content.sheetForTaskId?.let { id ->
-        content.pages.firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == id } }
-    }
-    val page = content.sheetForTaskId?.let { id ->
-        content.pages.firstOrNull { p -> p.tasks.any { it.fillItemId == id } }
-    }
-    val ui = ItemSheetUi(
-        item = task?.item,
-        textEditing = content.sheetTextEditing,
-        textDraft = content.sheetTextDraft,
-        noteDraft = content.noteDraft,
-        reminder = content.reminderSheet,
-        customPicker = content.customPicker,
-        notificationPermissionOpen = content.notificationPermissionOpen,
-        attachmentViewerFor = content.attachmentViewerFor,
-        triggerImagePicker = content.triggerImagePicker,
-        triggerFilePicker = content.triggerFilePicker,
-        pendingAttachmentTaskId = content.pendingAttachmentTaskId,
-        movePickerOpen = content.movePickerOpen,
-        canAddAttachment = task == null || content.canAddAttachment(task.item.attachments.size),
-    )
+    val task = content.itemSheet.item
+    val page = task?.let { content.pages.pageOf(it.id) }
 
     ItemSheetHost(
-        ui = ui,
+        ui = content.itemSheet,
         onAction = { action -> onIntent(action.toInboxIntent()) },
         telegramSurface = AnalyticsEvents.Telegram.SURFACE_INBOX_TASK,
         onCheckedChange = task?.let {
             { checked ->
                 onIntent(InboxIntent.OnTaskSheetDismiss)
-                onIntent(InboxIntent.OnTaskCheckedChanged(it.fillItemId, checked))
+                onIntent(InboxIntent.OnTaskCheckedChanged(it.id, checked))
             }
         },
         onAlarmChange = { onIntent(InboxIntent.OnTaskAlarmChanged(it)) },
