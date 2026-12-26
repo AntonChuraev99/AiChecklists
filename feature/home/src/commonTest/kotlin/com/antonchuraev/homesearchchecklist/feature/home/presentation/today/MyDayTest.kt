@@ -21,8 +21,8 @@ class MyDayTest {
     private val zone = TimeZone.of("Europe/Moscow")
     private val now = at(16, 20)
 
-    private fun at(hour: Int, minute: Int = 0): Long =
-        LocalDateTime(2026, 12, 23, hour, minute).toInstant(zone).toEpochMilliseconds()
+    private fun at(hour: Int, minute: Int = 0, day: Int = 23): Long =
+        LocalDateTime(2026, 12, day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
     private fun task(id: String, dueAt: Long, itemId: String? = id, priority: Int = 0) = MyDayTask(
         id = id,
@@ -50,6 +50,28 @@ class MyDayTest {
         assertEquals("next", plan.next?.id)
         assertEquals(listOf("old"), plan.pastDue.map { it.id })
         assertEquals(listOf("late"), plan.later.map { it.id })
+    }
+
+    @Test
+    fun earlierDays_areAGroupOfTheirOwn_andWhatWasMissedTodayStaysWithToday() {
+        val tasks = listOf(
+            task("yesterday", at(23, 59, day = 22)),
+            task("monday", at(9, day = 21)),
+            task("this morning", at(0, 0)),
+            task("next", at(17)),
+            task("evening", at(21)),
+        )
+        val plan = planMyDay(tasks, now, zone)
+        assertEquals(listOf("monday", "yesterday"), plan.earlierDays.map { it.id })
+        assertEquals(listOf("this morning"), plan.pastDue.map { it.id })
+        assertEquals(listOf("evening"), plan.later.map { it.id })
+    }
+
+    @Test
+    fun onlyEarlierDays_leaveTodayWithoutRowsAndWithoutACard() {
+        // Yesterday 23:50 is within the card's grace hour, but it is not today's task.
+        val plan = planMyDay(listOf(task("yesterday", at(23, 50, day = 22))), at(0, 10), zone)
+        assertEquals(MyDayPlan(next = null, earlierDays = listOf(task("yesterday", at(23, 50, day = 22))), pastDue = emptyList(), later = emptyList()), plan)
     }
 
     @Test

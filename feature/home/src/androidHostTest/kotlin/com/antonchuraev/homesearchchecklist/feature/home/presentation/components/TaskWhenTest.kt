@@ -41,30 +41,33 @@ class TaskWhenTest {
         val compact: Boolean = false,
     )
 
+    /** @property clock the hour of another day, under the day. */
+    private data class Words(val time: String, val note: String?, val clock: String? = null)
+
     @Test
     fun theEndOfTheRow_isTheHourTodayAndTheDayOtherwise() {
         val daily = ReminderRepeatRule(RepeatType.DAILY)
         val sundays = ReminderRepeatRule(RepeatType.WEEKLY, weekDays = setOf(7))
         val expected = linkedMapOf(
-            Case(local(5, 18, 0)) to ("18:00" to null),
-            Case(local(6, 9, 0)) to ("Tomorrow" to "09:00"),
-            Case(local(8, 9, 0)) to ("Fri" to "09:00"),
-            Case(local(20, 9, 0)) to ("May 20" to "09:00"),
+            Case(local(5, 18, 0)) to Words("18:00", null),
+            Case(local(6, 9, 0)) to Words("Tomorrow", null, clock = "09:00"),
+            Case(local(8, 9, 0)) to Words("Fri", null, clock = "09:00"),
+            Case(local(20, 9, 0)) to Words("May 20", null, clock = "09:00"),
             // Late: today keeps the hour, an earlier day its date.
-            Case(local(5, 9, 0)) to ("09:00" to "Overdue"),
-            Case(local(4, 9, 0)) to ("May 4" to "Overdue"),
-            Case(local(4, 9, 0), lateWord = false) to ("May 4" to null),
-            // Repeats: the next day at the end, the rule and the hour below.
-            Case(local(5, 18, 0), daily) to ("18:00" to "Daily"),
-            Case(local(6, 9, 0), daily) to ("Tomorrow" to "Daily \u00B7 09:00"),
-            Case(local(10, 9, 0), sundays) to ("Sun" to "Weekly Sun \u00B7 09:00"),
-            Case(local(4, 9, 0), daily) to ("May 4" to "Overdue \u00B7 Daily \u00B7 09:00"),
+            Case(local(5, 9, 0)) to Words("09:00", "Overdue"),
+            Case(local(4, 9, 0)) to Words("May 4", "Overdue"),
+            Case(local(4, 9, 0), lateWord = false) to Words("May 4", null),
+            // Repeats: the next day and its hour at the end, only the rule below the title.
+            Case(local(5, 18, 0), daily) to Words("18:00", "Daily"),
+            Case(local(6, 9, 0), daily) to Words("Tomorrow", "Daily", clock = "09:00"),
+            Case(local(10, 9, 0), sundays) to Words("Sun", "Weekly Sun", clock = "09:00"),
+            Case(local(4, 9, 0), daily) to Words("May 4", "Overdue \u00B7 Daily", clock = "09:00"),
             // The next task may be tonight's or tomorrow's.
-            Case(local(5, 12, 40), nearest = true) to ("12:40" to "In 40 minutes"),
+            Case(local(5, 12, 40), nearest = true) to Words("12:40", "In 40 minutes"),
             // A compact row has one line, so the hour stays beside the day.
-            Case(local(6, 9, 0), compact = true) to ("Tomorrow 09:00" to null),
+            Case(local(6, 9, 0), compact = true) to Words("Tomorrow 09:00", null),
         )
-        val actual = mutableMapOf<Case, Pair<String, String?>?>()
+        val actual = mutableMapOf<Case, Words?>()
         composeTestRule.setContent {
             expected.keys.forEach { case ->
                 actual[case] = taskWhen(
@@ -76,7 +79,7 @@ class TaskWhenTest {
                     nearest = case.nearest,
                     lateWord = case.lateWord,
                     compact = case.compact,
-                )?.let { it.time to it.note }
+                )?.let { Words(it.time, it.note, it.clock) }
             }
         }
         composeTestRule.waitForIdle()

@@ -191,6 +191,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
             containerColor = GistiColors.projectSolid(0L),
             onClick = {},
             onDone = {},
+            laterTime = "18:00",
             onLater = {},
         )
         NextTaskCardFull(
@@ -199,6 +200,7 @@ class DesignRefreshComponentsScreenshotTest(private val frame: Frame) {
             containerColor = GistiColors.projectSolid(3L),
             onClick = {},
             onDone = {},
+            laterTime = "18:00",
             onLater = {},
         )
     }

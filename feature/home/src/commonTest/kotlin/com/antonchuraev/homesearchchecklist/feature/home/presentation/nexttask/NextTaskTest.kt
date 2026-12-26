@@ -90,6 +90,17 @@ class NextTaskTest {
     }
 
     @Test
+    fun theButtonOfTheCard_namesTheTimeTheTaskMovesTo() {
+        // In the device's zone: the label is for the person, not for a test zone.
+        fun local(hour: Int, minute: Int) = LocalDateTime(2026, 12, 23, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val now = local(8, 0)
+        assertEquals("09:40", nextTaskLaterTime(local(8, 40), now))
+        // Late: an hour from now, not from its own time.
+        assertEquals("09:00", nextTaskLaterTime(local(7, 20), now))
+        assertEquals("00:30", nextTaskLaterTime(local(23, 30), now))
+    }
+
+    @Test
     fun oneHourLater_crossesMidnight_andTheTaskIsNoLongerTodays() {
         val moved = oneHourLater(at(23, 30), at(23, 10))
         assertEquals(at(0, 30, day = 24), moved)
