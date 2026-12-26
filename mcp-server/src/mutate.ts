@@ -229,7 +229,7 @@ export function applyFilledItems(
       }
     }
     if (idx === -1) continue;
-    if (items[idx]!.checked !== f.checked) setChecked(items[idx]!, f.checked, now);
+    tick(items[idx]!, f.checked, now);
     items[idx]!.note = f.note ?? null;
     used.add(idx);
   }
@@ -264,6 +264,14 @@ function setChecked(item: ChecklistFillItem, checked: boolean, at: number): void
   else delete item.extra;
 }
 
+/**
+ * Sets `checked` when it is news. A repeating task ticked on an earlier day is open again on the phone, which does
+ * not sync that: here it still reads as checked, and a new tick is for today.
+ */
+function tick(item: ChecklistFillItem, checked: boolean, now: number): void {
+  if (item.checked !== checked || (checked && item.repeatRule)) setChecked(item, checked, now);
+}
+
 /** Toggle a checklist item's checked state (on the default fill). Null if the item is absent. */
 export function toggleItem(
   c: ChecklistSyncData,
@@ -278,10 +286,7 @@ export function toggleItem(
   const items = parseFillItems(fill.itemsJson);
   const idx = findFillIndex(items, itemId);
   if (idx === -1) return null;
-  const item = items[idx]!;
-  // A repeating task ticked on an earlier day is open again on the phone, which does not sync that:
-  // here it still reads as checked, and a new tick is for today.
-  if (item.checked !== checked || (checked && item.repeatRule)) setChecked(item, checked, now);
+  tick(items[idx]!, checked, now);
   fill.itemsJson = encodeFillItems(items);
   touchFill(fill, now);
   touchChecklist(next, now);

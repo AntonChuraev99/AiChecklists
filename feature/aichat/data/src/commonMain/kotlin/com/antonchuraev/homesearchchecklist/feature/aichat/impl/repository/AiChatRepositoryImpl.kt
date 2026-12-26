@@ -75,7 +75,12 @@ class AiChatRepositoryImpl(
         private const val CLASSIFIER_MAX_INPUT_LEN = 500
     }
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         // Deep Thinking bypass — user opted into "always full chat" mode, so go straight to
         // Layer 3 without paying Layer 2's credit on the way (open question = 3 credits, not 4).
         //
@@ -96,7 +101,7 @@ class AiChatRepositoryImpl(
             )
         }
 
-        return classifyViaLayer2(input, locale)
+        return classifyViaLayer2(input, locale, listNames)
     }
 
     /**
@@ -112,7 +117,11 @@ class AiChatRepositoryImpl(
      * Layer 3, where the failure surfaces as a visible `chat_completion_error` reply rather than
      * a misleading "I didn't catch that".
      */
-    private suspend fun classifyViaLayer2(input: String, locale: ChatLocale): IntentClassification {
+    private suspend fun classifyViaLayer2(
+        input: String,
+        locale: ChatLocale,
+        listNames: List<String>?,
+    ): IntentClassification {
         val userId = userDataRepository.getUserData().userId
         if (userId.isBlank()) {
             logger.warning(TAG, "Layer2 skipped: userId blank — escalating to Layer3 (FreeForm)")
@@ -139,7 +148,7 @@ class AiChatRepositoryImpl(
             )
         }
 
-        return when (val remote = classifierApi.classify(userId, input, locale)) {
+        return when (val remote = classifierApi.classify(userId, input, locale, listNames)) {
             is RemoteClassificationResult.Success -> {
                 logger.info(TAG, "Layer2 success: ${remote.intent::class.simpleName} conf=${remote.confidence} credits_remaining=${remote.creditsRemaining}")
                 val isVague = remote.intent is ChatIntent.FreeForm || remote.intent is ChatIntent.Unknown

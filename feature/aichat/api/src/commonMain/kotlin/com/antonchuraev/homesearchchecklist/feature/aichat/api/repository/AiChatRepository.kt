@@ -48,8 +48,14 @@ interface AiChatRepository {
      *   - `true` → the Deep Thinking toggle is ignored and the request always starts at Layer 2.
      *     Used by the "I meant something else" reject flow: rejecting a preview is an explicit
      *     request to re-interpret a concrete command, not an opt-in to free-form chat.
+     * @param listNames The lists a command can name, see [ChatClassifierApiService.classify].
      */
-    suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean = false): IntentClassification
+    suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean = false,
+        listNames: List<String>? = null,
+    ): IntentClassification
 
     /**
      * Layer 3: calls the cloud `chat_completion` function with full message history.

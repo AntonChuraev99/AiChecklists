@@ -37,28 +37,33 @@ import kotlin.time.Duration.Companion.hours
  */
 internal class ChatClassifierApiServiceImpl(
     private val logger: AppLogger,
+    private val httpClient: HttpClient = defaultHttpClient(),
 ) : ChatClassifierApiService {
 
     companion object {
         private const val TAG = "ChatClassifierApi"
         private const val CLASSIFY_URL =
             "https://us-central1-aichecklists-40230.cloudfunctions.net/classify_chat_intent"
-    }
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        encodeDefaults = true
-    }
+        /** The server's caps (chat_intent_logic.py). A list beyond them reads there as unknown, which costs no credit here. */
+        internal const val MAX_LIST_NAMES = 200
+        internal const val MAX_LIST_NAME_LEN = 200
 
-    private val httpClient = HttpClient {
-        install(ContentNegotiation) {
-            json(json)
+        private val sharedJson = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+            encodeDefaults = true
         }
-        install(HttpTimeout) {
-            requestTimeoutMillis = 30_000  // 30s — Gemini flash-lite is fast
-            connectTimeoutMillis = 15_000
-            socketTimeoutMillis = 30_000
+
+        fun defaultHttpClient(): HttpClient = HttpClient {
+            install(ContentNegotiation) {
+                json(sharedJson)
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 30_000  // 30s — Gemini flash-lite is fast
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 30_000
+            }
         }
     }
 
@@ -66,6 +71,7 @@ internal class ChatClassifierApiServiceImpl(
         userId: String,
         text: String,
         locale: ChatLocale,
+        listNames: List<String>?,
     ): RemoteClassificationResult = runCatching {
         logger.debug(TAG, "classify: userId=${userId.take(8)}... text='${text.take(40)}' locale=$locale")
 
@@ -77,6 +83,7 @@ internal class ChatClassifierApiServiceImpl(
                     text = text,
                     locale = locale.toApiString(),
                     timezoneOffsetMinutes = currentTimezoneOffsetMinutes(),
+                    checklistNames = listNames?.take(MAX_LIST_NAMES)?.map { it.take(MAX_LIST_NAME_LEN) },
                 )
             )
         }
@@ -147,6 +154,7 @@ internal class ChatClassifierApiServiceImpl(
         // Phase C.4.a — server uses this to resolve relative dates ("tomorrow",
         // "в пятницу в 18") into ISO timestamps with the user's local offset.
         @SerialName("timezone_offset_minutes") val timezoneOffsetMinutes: Int,
+        @SerialName("checklist_names") val checklistNames: List<String>?,
     )
 
     @Serializable

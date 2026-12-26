@@ -11,10 +11,16 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.parser.ChatLocale
  * [AiChatRepository.classify] produces confidence < [LAYER_1_CONFIDENCE_THRESHOLD].
  */
 interface ChatClassifierApiService {
+    /**
+     * [listNames] are the lists a command can name. For a command that names none of them the server answers
+     * [ChatIntent.FreeForm] and takes no credit, so the assistant's own price is all the reply costs. Null when
+     * they could not be read: the server then judges without them.
+     */
     suspend fun classify(
         userId: String,
         text: String,
         locale: ChatLocale,
+        listNames: List<String>? = null,
     ): RemoteClassificationResult
 }
 

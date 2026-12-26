@@ -25,6 +25,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Choi
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceOption
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.IntentClassification
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RowKind
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RoutingLayer
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ToolCall
@@ -893,7 +894,7 @@ class ChatSessionController(
         scope.launch {
             runCatching {
                 val locale = localeProvider.current()
-                val classification = aiChatRepository.classify(text, locale)
+                val classification = aiChatRepository.classify(text, locale, listNames = nameableLists())
                 logger.debug(TAG, "Classified '${text.take(40)}' → ${classification.intent::class.simpleName} conf=${classification.confidence}")
 
                 // Update user message with routing metadata + cost, then persist it.
@@ -978,7 +979,7 @@ class ChatSessionController(
                             // Escalate to Layer 3 (full chat) which has conversation history and can
                             // understand what the user is referring to from previous messages.
                             logger.info(TAG, "ToolCall null for ${intent::class.simpleName} — escalating to Layer 3 (agent)")
-                            runAgentTurn(text, locale, turn)
+                            handToAgent(text, locale, turn, classification, ifPaid = DispatchOutcome.NotFound("chat_extract_fail", emptyList()))
                             return@runCatching
                         }
                         // P5: bias list-less commands to the currently-open checklist. Resolved to
@@ -986,7 +987,7 @@ class ChatSessionController(
                         // hint → name-match path. Explicit hints are preserved (user choice wins).
                         val toolCall = biasToolCallToContext(builtToolCall)
                         if (namesUnknownList(toolCall)) {
-                            runAgentTurn(text, locale, turn)
+                            handToAgent(text, locale, turn, classification, ifPaid = noSuchList(toolCall))
                             return@runCatching
                         }
                         // Generic-target "add to a checklist" with no resolvable list AND no open
@@ -1084,6 +1085,46 @@ class ChatSessionController(
         val unknown = toolCallDispatcher.namesUnknownList(toolCall)
         if (unknown) logger.info(TAG, "no list matches the named one — escalating to Layer 3 (agent)")
         return unknown
+    }
+
+    private fun noSuchList(toolCall: ToolCall) =
+        DispatchOutcome.NotFound("chat_dispatch_no_checklist_match", listOf(extractHint(toolCall).orEmpty()))
+
+    /**
+     * The lists a command can name on this screen, for the classifier: every one [namesUnknownList] knows, and the list
+     * the screen stands for (the Inbox, which no other name lookup finds). Null when they could not be read.
+     */
+    private suspend fun nameableLists(): List<String>? = runCatching {
+        val names = checklistRepository.projects.first().map { it.name }
+        (listOfNotNull(resolveContextChecklist()?.target?.name) + names).distinct()
+    }.getOrElse { e ->
+        logger.error(TAG, "nameableLists failed, the classifier judges without them — ${e.message}", e)
+        null
+    }
+
+    /**
+     * The assistant takes a command this app cannot carry out. It bills its own 3 credits, so it runs only if the
+     * classifier returned its one: together they would make the reply cost 4. The server returns it for every such command
+     * it can see. What is left (the list was deleted meanwhile, or the Inbox was named where this screen does not take
+     * the command for it) is answered with [ifPaid].
+     * A server that does not say what it took is older than this rule and never returns the credit.
+     */
+    private suspend fun handToAgent(
+        text: String,
+        locale: ChatLocale,
+        turn: Int,
+        classification: IntentClassification,
+        ifPaid: DispatchOutcome.NotFound,
+    ) {
+        if ((classification.creditsCharged ?: 0) == 0) {
+            runAgentTurn(text, locale, turn)
+            return
+        }
+        logger.warning(TAG, "the classifier kept its credit — answering without Layer 3")
+        if (isStopped(turn)) return
+        handleOutcomeInline(ifPaid, routedLayer = classification.layer)
+        trackResponseReceived(classification.layer, outcome = "answer")
+        _state.value = _state.value.copy(isProcessing = false)
     }
 
     // ─── Choice block — build (write-intent path) ─────────────────────────────
@@ -1980,6 +2021,7 @@ class ChatSessionController(
                             input = originalText,
                             locale = locale,
                             skipLayer1 = true,
+                            listNames = nameableLists(),
                         )
                         logger.debug(TAG, "Escalate re-classify → ${classification.intent::class.simpleName} layer=${classification.layer}")
                         if (isStopped(turn)) {
@@ -2020,7 +2062,7 @@ class ChatSessionController(
                                 }
                                 val toolCall = biasToolCallToContext(builtToolCall)
                                 if (namesUnknownList(toolCall)) {
-                                    runAgentTurn(originalText, locale, turn)
+                                    handToAgent(originalText, locale, turn, classification, ifPaid = noSuchList(toolCall))
                                     return@runCatching
                                 }
                                 if (isStopped(turn)) return@runCatching
@@ -3574,10 +3616,11 @@ class ChatSessionController(
     }
 
     /**
-     * Extracts the query term from a "find X" / "найди X" command.
+     * Extracts the query term from a "find X" / "найди X" command. Without the signs at the end: no task is called
+     * "milk?". The server serves the search on the same terms (`_FIND_END_SIGNS` in chat_intent_logic.py).
      */
     private fun extractQuery(text: String): String {
-        val lower = text.trim().lowercase()
+        val lower = text.trim().lowercase().trimEnd(' ', '?', '.', '!')
         val prefixesRu = listOf("найди ", "найти ", "поищи ")
         val prefixesEn = listOf("find ", "search for ", "look for ", "show me ")
         val prefixes = prefixesRu + prefixesEn
@@ -3586,7 +3629,7 @@ class ChatSessionController(
                 return lower.removePrefix(prefix).trim()
             }
         }
-        return text.trim()
+        return text.trim().trimEnd(' ', '?', '.', '!')
     }
 
     // ─── State helpers ────────────────────────────────────────────────────────
