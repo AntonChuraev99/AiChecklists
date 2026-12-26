@@ -1312,7 +1312,6 @@
     <!-- D2 memory of choice — opt-in, never pre-checked; disclosed after the tap. -->
     <string name="chat_choice_remember">Remember my choice</string>
     <string name="chat_result_remembered_list">From now on I'll add to %1$s. You can change this in chat settings.</string>
-    <string name="chat_settings_default_list_title">Default list for chat</string>
     <string name="chat_settings_default_list_subtitle">New items from chat go to %1$s.</string>
     <string name="chat_settings_default_list_reset">Ask me every time</string>
     <!-- AI choice response (Claude-style prompt + choice chips) -->
@@ -1329,6 +1328,7 @@
     <string name="chat_choice_move_reminders">Move all reminders?</string>
     <string name="chat_choice_create_from_file">Create a checklist from this file?</string>
     <string name="chat_choice_which_list">Which list?</string>
+    <string name="chat_choice_which_list_for">Which list for “%1$s”?</string>
     <!-- Move picker when the chip cap hides destinations: %1$s shown of %2$s total. Premium has
          unlimited lists, so a silently truncated picker reads as "my list is gone". -->
     <string name="chat_choice_which_list_truncated">Which list? Showing %1$s of %2$s.</string>
@@ -1341,6 +1341,29 @@
     <string name="chat_choice_action_move">Move</string>
     <string name="chat_choice_action_attach">Attach</string>
     <string name="chat_choice_execute_all">Do it all</string>
+    <string name="chat_choice_execute_one">Do it</string>
+    <!-- The assistant's plan: every line starts with the verb. %1$s / %2$s arrive already in quotes
+         (chat_plan_quoted); the date of a reminder goes on a line of its own. -->
+    <string name="chat_plan_title">Here's what I'll do</string>
+    <string name="chat_plan_quoted">“%1$s”</string>
+    <string name="chat_plan_add">Add %1$s</string>
+    <string name="chat_plan_add_to">Add %1$s to %2$s</string>
+    <string name="chat_plan_delete">Delete %1$s</string>
+    <string name="chat_plan_delete_from">Delete %1$s from %2$s</string>
+    <string name="chat_plan_complete">Mark %1$s done</string>
+    <string name="chat_plan_complete_in">Mark %1$s done in %2$s</string>
+    <string name="chat_plan_create">Create the list %1$s</string>
+    <string name="chat_plan_create_with">Create the list %1$s: %2$s</string>
+    <string name="chat_plan_create_from_file">Create a list from %1$s</string>
+    <string name="chat_plan_remind">Remind you about %1$s</string>
+    <string name="chat_plan_remind_in">Remind you about %1$s from %2$s</string>
+    <string name="chat_plan_move_reminders">Move all reminders from %1$s to %2$s</string>
+    <string name="chat_plan_move">Move %1$s to %2$s</string>
+    <string name="chat_plan_rename">Rename %1$s to %2$s</string>
+    <string name="chat_plan_clear">Clear completed items</string>
+    <string name="chat_plan_clear_in">Clear completed items in %1$s</string>
+    <string name="chat_plan_attach">Attach %1$s to %2$s</string>
+    <string name="chat_plan_attach_in">Attach %1$s to %2$s in %3$s</string>
     <string name="chat_choice_edit">Edit</string>
     <string name="chat_choice_save">Save</string>
     <string name="chat_choice_other">Something else</string>
@@ -1416,11 +1439,16 @@
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">How chat uses credits</string>
+    <string name="chat_pricing_quick">Quick requests</string>
+    <string name="chat_pricing_questions">Questions and plans</string>
+    <!-- A price, and the balance in the chat's header. -->
+    <plurals name="chat_pricing_cost">
+        <item quantity="one">%1$d credit</item>
+        <item quantity="other">%1$d credits</item>
+    </plurals>
     <string name="chat_pricing_layer1_title">Each answer costs 0 to 3 credits</string>
     <string name="chat_pricing_layer1_detail">AI reads every message in the cloud. The cost depends on what you ask:</string>
-    <string name="chat_pricing_layer2_title">Quick requests: 1 credit</string>
     <string name="chat_pricing_layer2_detail">Add, find, delete, mark done, remind, change several at once.</string>
-    <string name="chat_pricing_layer3_title">Questions and plans: 3 credits</string>
     <string name="chat_pricing_layer3_detail">“What should I do this week?”, plans, summaries.</string>
     <string name="chat_pricing_apply_note">Gisti asks before it changes anything. Credits are used when it reads your message, even if you then cancel.</string>
     <string name="chat_pricing_got_it">Got it</string>
@@ -1428,7 +1456,12 @@
     <!-- AI Chat Settings sheet -->
     <string name="chat_settings_open">Chat settings</string>
     <string name="chat_settings_title">Chat settings</string>
-    <string name="chat_settings_balance_label">Credit balance</string>
+    <plurals name="chat_settings_balance">
+        <item quantity="one">%1$d credit left</item>
+        <item quantity="other">%1$d credits left</item>
+    </plurals>
+    <!-- The chat's header button while the balance is not known yet. -->
+    <string name="chat_header_credits">Credits</string>
     <string name="chat_settings_get_more">Get more</string>
     <string name="chat_settings_deep_thinking_title">Deep thinking</string>
     <string name="chat_settings_deep_thinking_subtitle">Smarter answers. Each reply costs 3 credits. To answer questions about your lists, it also sends your checklist names and the text of a few recently added items.</string>
@@ -1572,6 +1605,8 @@
     <string name="chat_empty_subtitle">Ask in your own words, or start with an example.</string>
     <string name="chat_assistant_label">AI Assistant</string>
     <string name="chat_message_copy">Copy message</string>
+    <string name="chat_message_copied">Copied</string>
+    <string name="chat_message_show_price">Show the price</string>
     <string name="chat_message_refresh">Regenerate response</string>
     <string name="chat_message_thumb_up">Good response</string>
     <string name="chat_message_thumb_down">Bad response</string>
@@ -2644,7 +2679,7 @@
     <string name="desk_snack_changed_generic">Widget changed</string>
 
     <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
-    <string name="nav_ask_pill_cloud_description">Open the chat with Gisti</string>
+    <string name="nav_ask_pill_cloud_description">Chat with Gisti</string>
     <string name="nav_ask_pill_add_to">Add to %1$s</string>
     <string name="my_day_tab">My day</string>
     <!-- My day: the rest of today under the next task. -->
@@ -2677,13 +2712,8 @@
     <string name="chat_start_clear">Nothing due today. What's on your mind?</string>
     <string name="chat_start_plan">Fit everything into today</string>
     <string name="chat_start_wait">Find what can wait</string>
-    <plurals name="chat_start_wait_reason">
-        <item quantity="one">%1$d task has no date</item>
-        <item quantity="other">%1$d tasks have no date</item>
-    </plurals>
     <string name="chat_start_list">Write a list for me</string>
-    <string name="chat_start_list_reason">A trip, a dinner, a move</string>
-    <string name="chat_composer_hint">Ask or add a task</string>
+    <string name="chat_start_remind">Remind me about something</string>
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
     <!-- design refresh: home -->
@@ -2869,7 +2899,6 @@
         <item quantity="other">%1$d done today.</item>
     </plurals>
     <!-- refresh2: chat -->
-    <string name="chat_start_next">Next: %1$s, %2$s</string>
     <string name="chat_plus_description">Add a photo, file or link</string>
     <string name="chat_plus_title">Add to the message</string>
     <string name="chat_plus_link">Paste a link</string>
@@ -2938,6 +2967,8 @@
     </plurals>
     <string name="task_reminder_off">Reminder is off</string>
     <string name="plate_add_short">Add</string>
+    <!-- The word at the cloud of the bottom plate. -->
+    <string name="plate_chat">Chat</string>
     <!-- lighter screens: the strip above the list, the empty page, done tasks -->
     <plurals name="carry_over_strip">
         <item quantity="one">%1$d from yesterday</item>

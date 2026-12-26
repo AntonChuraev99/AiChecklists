@@ -1283,7 +1283,6 @@
     <!-- D2 memory of choice — opt-in, never pre-checked; disclosed after the tap. -->
     <string name="chat_choice_remember">मेरी पसंद याद रखें</string>
     <string name="chat_result_remembered_list">अब से मैं %1$s में जोड़ूँगा। इसे चैट सेटिंग्स में बदल सकते हैं।</string>
-    <string name="chat_settings_default_list_title">चैट के लिए डिफ़ॉल्ट सूची</string>
     <string name="chat_settings_default_list_subtitle">चैट से नए आइटम %1$s में जाते हैं।</string>
     <string name="chat_settings_default_list_reset">हर बार मुझसे पूछें</string>
     <!-- AI choice response (Claude-style prompt + choice chips) -->
@@ -1300,6 +1299,7 @@
     <string name="chat_choice_move_reminders">सभी रिमाइंडर ले जाएं?</string>
     <string name="chat_choice_create_from_file">इस फ़ाइल से चेकलिस्ट बनाएं?</string>
     <string name="chat_choice_which_list">कौन सी सूची?</string>
+    <string name="chat_choice_which_list_for">“%1$s” किस सूची में?</string>
     <!-- Move picker when the chip cap hides destinations: %1$s shown of %2$s total. Premium has
          unlimited lists, so a silently truncated picker reads as "my list is gone". -->
     <string name="chat_choice_which_list_truncated">कौन सी सूची? %2$s में से %1$s दिखा रहे हैं।</string>
@@ -1312,6 +1312,29 @@
     <string name="chat_choice_action_move">ले जाएं</string>
     <string name="chat_choice_action_attach">अटैच करें</string>
     <string name="chat_choice_execute_all">सब करें</string>
+    <string name="chat_choice_execute_one">करें</string>
+    <!-- The assistant's plan: every line starts with the verb. %1$s / %2$s arrive already in quotes
+         (chat_plan_quoted); the date of a reminder goes on a line of its own. -->
+    <string name="chat_plan_title">मैं ये काम करूँगा</string>
+    <string name="chat_plan_quoted">“%1$s”</string>
+    <string name="chat_plan_add">%1$s जोड़ूँगा</string>
+    <string name="chat_plan_add_to">%1$s को %2$s में जोड़ूँगा</string>
+    <string name="chat_plan_delete">%1$s हटाऊँगा</string>
+    <string name="chat_plan_delete_from">%2$s से %1$s हटाऊँगा</string>
+    <string name="chat_plan_complete">%1$s को पूरा मार्क करूँगा</string>
+    <string name="chat_plan_complete_in">%2$s में %1$s को पूरा मार्क करूँगा</string>
+    <string name="chat_plan_create">सूची %1$s बनाऊँगा</string>
+    <string name="chat_plan_create_with">सूची %1$s बनाऊँगा: %2$s</string>
+    <string name="chat_plan_create_from_file">%1$s से सूची बनाऊँगा</string>
+    <string name="chat_plan_remind">%1$s याद दिलाऊँगा</string>
+    <string name="chat_plan_remind_in">%2$s से %1$s याद दिलाऊँगा</string>
+    <string name="chat_plan_move_reminders">सभी रिमाइंडर %1$s से %2$s पर ले जाऊँगा</string>
+    <string name="chat_plan_move">%1$s को %2$s में ले जाऊँगा</string>
+    <string name="chat_plan_rename">%1$s का नाम बदलकर %2$s करूँगा</string>
+    <string name="chat_plan_clear">पूरे हो चुके आइटम हटाऊँगा</string>
+    <string name="chat_plan_clear_in">%1$s से पूरे हो चुके आइटम हटाऊँगा</string>
+    <string name="chat_plan_attach">%1$s को %2$s से अटैच करूँगा</string>
+    <string name="chat_plan_attach_in">%3$s में %1$s को %2$s से अटैच करूँगा</string>
     <string name="chat_choice_edit">संपादित करें</string>
     <string name="chat_choice_save">सहेजें</string>
     <string name="chat_choice_other">कुछ और</string>
@@ -1381,11 +1404,16 @@
 
     <!-- AI Chat Pricing Help Sheet -->
     <string name="chat_pricing_sheet_title">चैट में क्रेडिट कैसे कटते हैं</string>
+    <string name="chat_pricing_quick">छोटे काम</string>
+    <string name="chat_pricing_questions">सवाल और प्लान</string>
+    <!-- A price, and the balance in the chat's header. -->
+    <plurals name="chat_pricing_cost">
+        <item quantity="one">%1$d क्रेडिट</item>
+        <item quantity="other">%1$d क्रेडिट</item>
+    </plurals>
     <string name="chat_pricing_layer1_title">हर जवाब के 0–3 क्रेडिट</string>
     <string name="chat_pricing_layer1_detail">हर मैसेज AI क्लाउड में पढ़ता है। कीमत इस पर है कि आप क्या पूछते हैं:</string>
-    <string name="chat_pricing_layer2_title">छोटे काम: 1 क्रेडिट</string>
     <string name="chat_pricing_layer2_detail">जोड़ें, खोजें, हटाएं, पूरा करें, याद दिलाएं, एक साथ कई बदलें।</string>
-    <string name="chat_pricing_layer3_title">सवाल और प्लान: 3 क्रेडिट</string>
     <string name="chat_pricing_layer3_detail">“इस हफ़्ते मुझे क्या करना चाहिए?”, प्लान, सारांश।</string>
     <string name="chat_pricing_apply_note">Gisti कुछ भी बदलने से पहले पूछता है। क्रेडिट तब कटते हैं जब वह आपका मैसेज पढ़ता है, चाहे आप बाद में रद्द कर दें।</string>
     <string name="chat_pricing_got_it">समझ गया</string>
@@ -1393,7 +1421,12 @@
     <!-- AI Chat Settings sheet -->
     <string name="chat_settings_open">चैट सेटिंग्स</string>
     <string name="chat_settings_title">चैट सेटिंग्स</string>
-    <string name="chat_settings_balance_label">क्रेडिट बैलेंस</string>
+    <plurals name="chat_settings_balance">
+        <item quantity="one">%1$d क्रेडिट बचा है</item>
+        <item quantity="other">%1$d क्रेडिट बचे हैं</item>
+    </plurals>
+    <!-- The chat's header button while the balance is not known yet. -->
+    <string name="chat_header_credits">क्रेडिट</string>
     <string name="chat_settings_get_more">और पाएं</string>
     <string name="chat_settings_deep_thinking_title">डीप थिंकिंग</string>
     <string name="chat_settings_deep_thinking_subtitle">ज़्यादा समझदार जवाब। हर जवाब के 3 क्रेडिट। आपकी सूचियों के बारे में सवालों के जवाब देने के लिए, यह आपकी चेकलिस्ट के नाम और हाल ही में जोड़े गए कुछ आइटम का टेक्स्ट भी भेजता है।</string>
@@ -1535,6 +1568,8 @@
     <string name="chat_empty_subtitle">अपने शब्दों में पूछें, या किसी उदाहरण से शुरू करें।</string>
     <string name="chat_assistant_label">AI असिस्टेंट</string>
     <string name="chat_message_copy">मैसेज कॉपी करें</string>
+    <string name="chat_message_copied">कॉपी हो गया</string>
+    <string name="chat_message_show_price">कीमत दिखाएं</string>
     <string name="chat_message_refresh">जवाब फिर से बनाएं</string>
     <string name="chat_message_thumb_up">अच्छा जवाब</string>
     <string name="chat_message_thumb_down">खराब जवाब</string>
@@ -2481,7 +2516,7 @@
     <string name="desk_snack_changed_generic">विजेट बदला गया</string>
 
     <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
-    <string name="nav_ask_pill_cloud_description">Gisti के साथ चैट खोलें</string>
+    <string name="nav_ask_pill_cloud_description">Gisti के साथ चैट</string>
     <string name="nav_ask_pill_add_to">%1$s में जोड़ें</string>
     <string name="my_day_tab">मेरा दिन</string>
     <!-- My day: the rest of today under the next task. -->
@@ -2514,13 +2549,8 @@
     <string name="chat_start_clear">आज के लिए कुछ बाकी नहीं। क्या सोच रहे हैं?</string>
     <string name="chat_start_plan">सब कुछ आज में फ़िट करें</string>
     <string name="chat_start_wait">देखें क्या रुक सकता है</string>
-    <plurals name="chat_start_wait_reason">
-        <item quantity="one">%1$d टास्क की तारीख नहीं है</item>
-        <item quantity="other">%1$d टास्क की तारीख नहीं है</item>
-    </plurals>
     <string name="chat_start_list">मेरे लिए सूची लिखें</string>
-    <string name="chat_start_list_reason">यात्रा, डिनर, घर बदलना</string>
-    <string name="chat_composer_hint">पूछें या टास्क जोड़ें</string>
+    <string name="chat_start_remind">कुछ याद दिलाएं</string>
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
     <!-- design refresh: home -->
@@ -2706,7 +2736,6 @@
         <item quantity="other">आज %1$d टास्क पूरे.</item>
     </plurals>
     <!-- refresh2: chat -->
-    <string name="chat_start_next">अगला: %1$s, %2$s</string>
     <string name="chat_plus_description">फ़ोटो, फ़ाइल या लिंक जोड़ें</string>
     <string name="chat_plus_title">मैसेज में जोड़ें</string>
     <string name="chat_plus_link">लिंक पेस्ट करें</string>
@@ -2775,6 +2804,8 @@
     </plurals>
     <string name="task_reminder_off">रिमाइंडर बंद है</string>
     <string name="plate_add_short">जोड़ें</string>
+    <!-- The word at the cloud of the bottom plate. -->
+    <string name="plate_chat">चैट</string>
     <!-- lighter screens: the strip above the list, the empty page, done tasks -->
     <plurals name="carry_over_strip">
         <item quantity="one">कल का %1$d टास्क</item>

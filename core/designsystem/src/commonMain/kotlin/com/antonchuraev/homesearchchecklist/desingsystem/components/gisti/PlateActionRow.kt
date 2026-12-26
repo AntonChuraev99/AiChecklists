@@ -4,11 +4,13 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
 import aichecklists.core.designsystem.generated.resources.plate_add_short
+import aichecklists.core.designsystem.generated.resources.plate_chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +57,8 @@ import org.jetbrains.compose.resources.stringResource
  *
  * @param onAdd null draws no add button (a host that cannot add); the pill stays at the end.
  * @param onChat null draws no cloud.
- * @param chatDescription what the cloud opens; it has no visible label.
+ * @param chatDescription what the cloud opens, in full; under the cloud stands the one word "Chat", which
+ *   steps aside at large fonts.
  * @param onChatLongClick a long press on the cloud: the chat, already listening. Named by [chatLongClickLabel].
  * @param onCall null draws no call button.
  */
@@ -103,7 +106,7 @@ fun PlateActionRow(
                             longClickLabel = chatLongClickLabel,
                             modifier = Modifier.testTag("ask_pill_cloud"),
                         ) {
-                            GistiCloud(width = PlateRowDefaults.CloudWidth)
+                            CloudOverWord(stringResource(Res.string.plate_chat))
                         }
                     }
                     if (onCall != null) {
@@ -181,7 +184,26 @@ private fun AddTaskButton(onClick: () -> Unit, shortByRule: Boolean, labelWidth:
     }
 }
 
-/** A 48dp round target of the pill, announced as its own button. */
+/** The cloud and what it opens in one target. The word goes when it no longer fits: never cut or shrunk. */
+@Composable
+private fun CloudOverWord(word: String) {
+    val style = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val fits = with(LocalDensity.current) {
+        val size = measurer.measure(word, style, softWrap = false, maxLines = 1).size
+        size.width.toDp() <= AskPillDefaults.TouchTarget - WordSideRoom * 2 && size.height.toDp() <= PlateRowDefaults.Height - CloudOverWordRoom
+    }
+    if (!fits) {
+        GistiCloud(width = PlateRowDefaults.CloudWidth)
+        return
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        GistiCloud(width = CloudOverWordWidth)
+        Text(text = word, style = style, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+    }
+}
+
+/** A target of the pill, 48dp wide and as tall as the row, announced as its own button. */
 @Composable
 private fun PillAction(
     onClick: () -> Unit,
@@ -194,7 +216,7 @@ private fun PillAction(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(AskPillDefaults.TouchTarget)
+            .size(AskPillDefaults.TouchTarget, PlateRowDefaults.Height)
             .clip(CircleShape)
             .combinedClickable(
                 role = Role.Button,
@@ -232,6 +254,13 @@ object PlateRowDefaults {
     val ShortLabelRowWidth: Dp = 320.dp - PaddingHorizontal * 2
 }
 
+private val CloudOverWordWidth: Dp = 30.dp
+
+/** The cloud with its tick, which rises above the cloud's own box, and as much air below the word. */
+private val CloudOverWordRoom: Dp = 30.dp
+
+/** The target is round: a word at its bottom has less room than its width. */
+private val WordSideRoom: Dp = 6.dp
 private val PillInset: Dp = 4.dp
 private val AddPaddingStart: Dp = 8.dp
 private val AddPaddingEnd: Dp = 14.dp

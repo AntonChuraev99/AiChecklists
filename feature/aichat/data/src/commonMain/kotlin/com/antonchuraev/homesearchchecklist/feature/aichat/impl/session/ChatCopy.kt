@@ -37,6 +37,9 @@ enum class ChatCopyKey(val resName: String) {
     MoveReminders("chat_choice_move_reminders"),
     CreateFromFile("chat_choice_create_from_file"),
     ApplyActions("chat_choice_apply_actions"),
+
+    /** The assistant's plan of several changes. */
+    PlanTitle("chat_plan_title"),
     WhichList("chat_choice_which_list"),
 
     /** Args: shown count, total count. */
@@ -74,6 +77,9 @@ enum class ChatCopyKey(val resName: String) {
     /** The post-action chip label AND the MoveItem question ("Move to another list?"). */
     MoveToList("chat_choice_move_to_list"),
     ExecuteAll("chat_choice_execute_all"),
+
+    /** The same button when the plan has one change. */
+    ExecuteOne("chat_choice_execute_one"),
 
     // ── Object rows (value + a11y) ──
     /** Args: the files count. */

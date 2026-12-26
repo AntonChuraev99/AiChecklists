@@ -4,14 +4,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,17 +16,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -44,49 +38,29 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.analyze_source_link_short
-import aichecklists.core.designsystem.generated.resources.analyze_source_photo
-import aichecklists.core.designsystem.generated.resources.analyze_source_text_file_short
-import aichecklists.core.designsystem.generated.resources.analyze_source_voice
 import aichecklists.core.designsystem.generated.resources.chat_empty_title
 import aichecklists.core.designsystem.generated.resources.chat_prompt_triage_inbox
 import aichecklists.core.designsystem.generated.resources.chat_start_clear
 import aichecklists.core.designsystem.generated.resources.chat_start_left
 import aichecklists.core.designsystem.generated.resources.chat_start_list
-import aichecklists.core.designsystem.generated.resources.chat_start_list_reason
-import aichecklists.core.designsystem.generated.resources.chat_start_next
 import aichecklists.core.designsystem.generated.resources.chat_start_plan
+import aichecklists.core.designsystem.generated.resources.chat_start_remind
 import aichecklists.core.designsystem.generated.resources.chat_start_wait
-import aichecklists.core.designsystem.generated.resources.chat_start_wait_reason
-import aichecklists.core.designsystem.generated.resources.empty_have_title
 import aichecklists.core.designsystem.generated.resources.main_create_with_ai_prefill
-import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
 import aichecklists.core.designsystem.generated.resources.main_prompt_new_list
-import aichecklists.core.designsystem.generated.resources.main_prompt_remind
 import aichecklists.core.designsystem.generated.resources.main_prompt_remind_prefill
-import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.SourceTile
-import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components.SourceTileRow
-import kotlin.time.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The things the start offers to ask. One of them is the blue card, the rest are chips. */
+/** The things the start offers to ask. One of them is the blue card, the rest are plain rows. */
 internal enum class ChatStartAsk { Plan, Triage, Wait, List, Remind }
 
 /**
@@ -101,11 +75,12 @@ internal fun chatStartMainAsk(summary: ChatStartSummary?, canTriage: Boolean): C
 }
 
 /**
- * Start of the full-height chat (WAVE2-NEW §3): one line about the user's real day, one blue card with
- * the best next step, the other steps as chips, and at the bottom the places content may come from.
+ * Start of the full-height chat (lighter screens, 2026-12-25): one line about the user's real day, one
+ * blue card with the best next step and the other steps as plain rows. A photo, a file or a link is
+ * added with the composer's plus, a dictation with its microphone.
  *
- * The card and the chips prefill the composer and never send; triage is the host's one-tap turn.
- * On a short page (keyboard up) the mascot and the sources step aside; the mascot also does at large fonts.
+ * The card and the rows prefill the composer and never send; triage is the host's one-tap turn.
+ * The mascot steps aside on a short page (keyboard up) and at large fonts.
  *
  * @param summary Null → the neutral line, no count is ever made up.
  * @param onPrefill Text for the composer and whether, sent as is, it must go to the agent.
@@ -123,9 +98,8 @@ internal fun ChatStart(
     val reducedMotion = LocalReducedMotion.current
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         val showMascot = !largeFont && maxHeight >= MascotMinHeight
-        val showSources = canAskAi && maxHeight >= SourcesMinHeight
         Column(
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center,
             modifier = Modifier
                 .adaptiveContentWidth()
                 .fillMaxWidth()
@@ -140,7 +114,6 @@ internal fun ChatStart(
             ) { neutral ->
                 StartTop(summary.takeIf { !neutral }, onPrefill, actions, canAskAi, showMascot)
             }
-            if (showSources) Sources(onPrefill, actions)
         }
     }
 }
@@ -153,7 +126,7 @@ private fun StartTop(
     canAskAi: Boolean,
     showMascot: Boolean,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingSm)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = AppDimens.SpacingLg)) {
         Box(
             contentAlignment = Alignment.BottomStart,
             // Above the card: the mascot sits on its edge.
@@ -177,12 +150,10 @@ private fun StartTop(
         }
         if (!canAskAi) {
             actions.onNewList?.let { onNewList ->
-                StartActionRow(
-                    icon = Icons.Outlined.Add,
-                    text = stringResource(Res.string.main_prompt_new_list),
+                MainCard(
+                    title = stringResource(Res.string.main_prompt_new_list),
                     onClick = onNewList,
-                    position = groupPositionOf(0, 1),
-                    modifier = Modifier.padding(horizontal = AppDimens.SpacingLg).testTag("chat_start_new_list"),
+                    modifier = Modifier.testTag("chat_start_new_list"),
                 )
             }
             return@Column
@@ -191,11 +162,14 @@ private fun StartTop(
         val asks = askActions(onPrefill, actions)
         MainCard(
             title = asks.getValue(main).label,
-            reason = mainReason(main, summary),
             onClick = asks.getValue(main).onClick,
             modifier = Modifier.testTag(main.testTag),
         )
-        AskChips(asks - main)
+        Column(modifier = Modifier.padding(top = AppDimens.SpacingSm)) {
+            (asks - main).forEach { (ask, action) ->
+                AskRow(action.label, action.onClick, Modifier.testTag(ask.testTag))
+            }
+        }
     }
 }
 
@@ -216,7 +190,7 @@ private class AskAction(val label: String, val onClick: () -> Unit)
 
 private val ChatStartAsk.testTag: String get() = "chat_start_${name.lowercase()}"
 
-/** Every action the start can offer here, in the order of the chips. */
+/** Every action the start can offer here, in the order of the rows. */
 @Composable
 private fun askActions(
     onPrefill: (text: String, forceAgent: Boolean) -> Unit,
@@ -227,7 +201,7 @@ private fun askActions(
     val triage = stringResource(Res.string.chat_prompt_triage_inbox)
     val list = stringResource(Res.string.chat_start_list)
     val listPrefill = stringResource(Res.string.main_create_with_ai_prefill)
-    val remind = stringResource(Res.string.main_prompt_remind)
+    val remind = stringResource(Res.string.chat_start_remind)
     val remindPrefill = stringResource(Res.string.main_prompt_remind_prefill)
     return buildMap {
         put(ChatStartAsk.Plan, AskAction(plan) { onPrefill(plan, true) })
@@ -239,22 +213,7 @@ private fun askActions(
 }
 
 @Composable
-private fun mainReason(main: ChatStartAsk, summary: ChatStartSummary?): String? = when (main) {
-    ChatStartAsk.Plan -> summary?.next?.let { stringResource(Res.string.chat_start_next, it.text, timeText(it.atMillis)) }
-    ChatStartAsk.Triage, ChatStartAsk.Wait -> summary?.undated?.let {
-        pluralStringResource(Res.plurals.chat_start_wait_reason, it, it)
-    }
-    else -> stringResource(Res.string.chat_start_list_reason)
-}
-
-/** "17:00", the same 24-hour form as every due label in the app. */
-private fun timeText(atMillis: Long): String {
-    val time = Instant.fromEpochMilliseconds(atMillis).toLocalDateTime(TimeZone.currentSystemDefault()).time
-    return "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
-}
-
-@Composable
-private fun MainCard(title: String, reason: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MainCard(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
@@ -268,96 +227,51 @@ private fun MainCard(title: String, reason: String?, onClick: () -> Unit, modifi
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-            modifier = Modifier.heightIn(min = 104.dp).padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 20.dp),
+            modifier = Modifier.heightIn(min = 88.dp).padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (reason != null) {
-                    Text(
-                        text = reason,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp).background(GistiColors.onSolid, CircleShape),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = GistiColors.inboxSolid,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A plain line on the page; its words stand under the card's words. */
 @Composable
-private fun AskChips(asks: Map<ChatStartAsk, AskAction>) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
-        // 48dp targets around 44dp chips: 4dp between them is the visible 8dp.
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
-        modifier = Modifier.fillMaxWidth().padding(start = AppDimens.SpacingLg, end = AppDimens.SpacingLg, top = 10.dp),
+private fun AskRow(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppDimens.SpacingLg)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 20.dp, vertical = AppDimens.SpacingSm),
     ) {
-        asks.forEach { (ask, action) ->
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .testTag(ask.testTag)
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(AppSurface.recessed())
-                    .clickable(role = Role.Button, onClick = action.onClick)
-                    .heightIn(min = 44.dp)
-                    .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingSm),
-            ) {
-                Text(
-                    text = action.label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
-/** Where the content may already be. A source the host cannot open has no tile. */
-@Composable
-private fun Sources(onPrefill: (text: String, forceAgent: Boolean) -> Unit, actions: ChatStartActions) {
-    val linkPrefill = stringResource(Res.string.main_prompt_link_prefill)
-    val photo = stringResource(Res.string.analyze_source_photo)
-    val file = stringResource(Res.string.analyze_source_text_file_short)
-    val voice = stringResource(Res.string.analyze_source_voice)
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = AppDimens.SpacingMd)) {
         Text(
-            text = stringResource(Res.string.empty_have_title),
-            style = AppTextStyles.sectionHeader,
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = AppDimens.SpacingSm).semantics { heading() },
+            modifier = Modifier.weight(1f),
         )
-        SourceTileRow(
-            tiles = listOfNotNull(
-                actions.onPhoto?.let { SourceTile(GistiIcons.Photo, photo, "chat_start_photo", it) },
-                actions.onFile?.let { SourceTile(GistiIcons.File, file, "chat_start_file", it) },
-                SourceTile(
-                    icon = GistiIcons.Link,
-                    label = stringResource(Res.string.analyze_source_link_short),
-                    testTag = "chat_start_link",
-                    onClick = actions.onLink ?: { onPrefill(linkPrefill, false) },
-                ),
-                actions.onVoice?.let { SourceTile(GistiIcons.Audio, voice, "chat_start_voice", it) },
-            ),
-            modifier = Modifier.padding(horizontal = AppDimens.SpacingLg),
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
 
 private val MascotMinHeight = 440.dp
-private val SourcesMinHeight = 340.dp
 private const val MASCOT_HIDE_FONT_SCALE = 1.3f

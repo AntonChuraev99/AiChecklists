@@ -621,6 +621,7 @@ private fun mergeState(ui: ChatScreenState, session: ChatSessionState): ChatScre
     messages = session.messages,
     pendingChoice = session.pendingChoice,
     creditBalance = session.creditBalance,
+    isBalanceKnown = session.isBalanceKnown,
     isPremium = session.isPremium,
     deepThinkingEnabled = session.deepThinkingEnabled,
     isProcessing = session.isProcessing,

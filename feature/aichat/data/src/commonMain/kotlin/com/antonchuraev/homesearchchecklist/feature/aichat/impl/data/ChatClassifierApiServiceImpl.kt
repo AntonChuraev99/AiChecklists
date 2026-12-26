@@ -104,6 +104,7 @@ internal class ChatClassifierApiServiceImpl(
                     toolCall = toolCall,
                     confidence = dto.confidence,
                     creditsRemaining = dto.creditsRemaining,
+                    creditsCharged = dto.creditsCharged,
                 )
             }
             400 -> {
@@ -149,17 +150,19 @@ internal class ChatClassifierApiServiceImpl(
     )
 
     @Serializable
-    private data class ClassifyResponseDto(
+    internal data class ClassifyResponseDto(
         val success: Boolean = false,
         val intent: String? = null,
         val entities: EntitiesDto? = null,
         val confidence: Float = 0f,
         @SerialName("credits_remaining") val creditsRemaining: Int = 0,
+        /** What this call cost: 0 when the phrase goes on to the assistant. Null = a server that predates the field. */
+        @SerialName("credits_charged") val creditsCharged: Int? = null,
         val error: String? = null,
     )
 
     @Serializable
-    private data class EntitiesDto(
+    internal data class EntitiesDto(
         @SerialName("itemText") val itemText: String? = null,
         @SerialName("checklistHint") val checklistHint: String? = null,
         @SerialName("checklistName") val checklistName: String? = null,

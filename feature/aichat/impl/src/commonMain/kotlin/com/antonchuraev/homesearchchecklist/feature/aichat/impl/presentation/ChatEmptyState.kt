@@ -27,7 +27,6 @@ import aichecklists.core.designsystem.generated.resources.chat_panel_greeting
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
-import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.AttachmentSource
 import org.jetbrains.compose.resources.stringResource
 
 // ---------------------------------------------------------------------------
@@ -45,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
  * for its own empty/answer switch. A prefilled composer does NOT count as content, so tapping a
  * suggestion keeps the empty state visible (no flicker) until an actual message is sent.
  *
- * @param startActions What the start rows of the second group do; null → the chat's own defaults.
+ * @param startActions What the start rows do; null → the chat's own defaults.
  */
 @Composable
 fun ChatBody(
@@ -68,9 +67,7 @@ fun ChatBody(
             ChatStart(
                 summary = state.start,
                 onPrefill = { text, forceAgent -> onIntent(ChatScreenIntent.OnPrefillInput(text, forceAgent)) },
-                actions = startActions ?: ChatStartActions(
-                    onPhoto = { onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image)) },
-                ),
+                actions = startActions ?: ChatStartActions(),
                 canAskAi = state.outOfCredits == null,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -89,21 +86,16 @@ fun ChatBody(
 
 /**
  * What the host does for the start rows that need it. A null action has no row, never a dead one;
- * a null [onLink] / [onRemind] prefills the composer instead.
+ * a null [onRemind] prefills the composer instead.
  *
  * @property onNewList opens the manual "new list" screen — the one row that costs no credits.
  * @property onTriageInbox set only while the chat stands over the Inbox.
- * @property onVoice starts dictation, as the composer's mic does.
  */
 @Immutable
 data class ChatStartActions(
-    val onPhoto: (() -> Unit)? = null,
-    val onLink: (() -> Unit)? = null,
     val onRemind: (() -> Unit)? = null,
     val onNewList: (() -> Unit)? = null,
     val onTriageInbox: (() -> Unit)? = null,
-    val onFile: (() -> Unit)? = null,
-    val onVoice: (() -> Unit)? = null,
 )
 
 /**

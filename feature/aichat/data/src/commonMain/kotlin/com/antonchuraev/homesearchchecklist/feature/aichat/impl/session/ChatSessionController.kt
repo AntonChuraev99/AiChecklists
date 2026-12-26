@@ -260,6 +260,8 @@ class ChatSessionController(
                 bannerUser = userData
                 _state.value = _state.value.copy(
                     creditBalance = userData.aiCredits,
+                    // The same "registered" the out-of-credits rule stands on.
+                    isBalanceKnown = userData.userId.isNotBlank(),
                     isPremium = userData.isPremium,
                 )
                 recomputeOutOfCredits(BANNER_REASON_BALANCE)
@@ -902,7 +904,9 @@ class ChatSessionController(
                     // alone (until 2026-07-16) this row claimed 1 credit and made the chat's own
                     // history disagree with the wallet. Must stay ahead of the Classifier branch.
                     classification.intent is ChatIntent.InsufficientCredits -> 0
-                    // Layer 2: a successful classify_chat_intent is billed.
+                    // The server says what it took: 0 when the phrase went on to the assistant.
+                    classification.creditsCharged != null -> classification.creditsCharged ?: 0
+                    // A server without the field: a successful classify_chat_intent is billed.
                     classification.layer == RoutingLayer.Classifier -> ChatCreditCost.CLASSIFY
                     // Layer 1 (local, parked) is free; unknown → 0.
                     else -> 0
@@ -1190,6 +1194,7 @@ class ChatSessionController(
         val candidates = rankCandidates(names)
         val shown = candidates.take(MAX_CHOICE_OPTIONS)
         val metas = buildCandidateMetas(shown)
+        val details = sameNameDetails(shown.map { it.name to it.updatedAt })
         val options = shown.mapIndexedNotNull { index, candidate ->
             val tc = sourceToolCall.withTarget(candidate.id, candidate.name)
                 ?: return@mapIndexedNotNull null
@@ -1204,6 +1209,8 @@ class ChatSessionController(
                 seedId = candidate.id,
                 colorIndex = candidate.colorIndex,
                 emoji = candidate.emoji,
+                itemCount = candidate.itemCount.takeIf { candidate.id != null },
+                detail = details[index],
             )
         }
         val escape = ChoiceOption(
@@ -1405,6 +1412,14 @@ class ChatSessionController(
         }
     }
 
+    /** Per list (name to last change), index-aligned: the day, only where another one has the same name. */
+    private suspend fun sameNameDetails(lists: List<Pair<String, Long>>): List<String?> {
+        val repeated = lists.groupingBy { it.first }.eachCount().filterValues { it > 1 }.keys
+        return lists.map { (name, updatedAt) ->
+            if (name in repeated && updatedAt > 0L) dateFormatter.formatDay(updatedAt) else null
+        }
+    }
+
     // ─── Reversible path — apply now, offer Undo after (D1 "C-branch") ────────
 
     /**
@@ -1537,6 +1552,7 @@ class ChatSessionController(
                 // count out loud instead of silently dropping them — an invisible 7th list reads as
                 // "the app lost my list", and the user has no way to know the picker is partial.
                 val names = candidates.take(MAX_CHOICE_OPTIONS)
+                val details = sameNameDetails(names.map { it.name to it.updatedAt })
                 val options = names.mapIndexed { index, list ->
                     ChoiceOption(
                         id = "$CHOICE_MOVE_PREFIX$index",
@@ -1546,6 +1562,8 @@ class ChatSessionController(
                         seedId = list.id,
                         colorIndex = list.colorIndex,
                         emoji = list.emoji,
+                        itemCount = list.items.count { it.type == ChecklistNodeType.ITEM },
+                        detail = details[index],
                     )
                 }
                 val prompt = if (candidates.size > names.size) {
@@ -2451,11 +2469,11 @@ class ChatSessionController(
                         _pendingAgentDecision = decision
                         // Agent batch choice: one Primary "Do it all" (ExecuteAll) + Dismiss escape.
                         val batchChoice = ChatChoice(
-                            prompt = copy.text(ChatCopyKey.ApplyActions),
+                            prompt = copy.text(ChatCopyKey.PlanTitle),
                             options = listOf(
                                 ChoiceOption(
                                     id = CHOICE_EXECUTE_ALL,
-                                    label = copy.text(ChatCopyKey.ExecuteAll),
+                                    label = copy.text(if (planItems.size == 1) ChatCopyKey.ExecuteOne else ChatCopyKey.ExecuteAll),
                                     role = ChoiceRole.Primary,
                                     action = ChoiceAction.ExecuteAll,
                                 ),

@@ -1,11 +1,26 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.preview
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.chat_preview_attach_to
-import aichecklists.core.designsystem.generated.resources.chat_preview_clear_completed
-import aichecklists.core.designsystem.generated.resources.chat_preview_create_from_file
+import aichecklists.core.designsystem.generated.resources.chat_plan_add
+import aichecklists.core.designsystem.generated.resources.chat_plan_add_to
+import aichecklists.core.designsystem.generated.resources.chat_plan_attach
+import aichecklists.core.designsystem.generated.resources.chat_plan_attach_in
+import aichecklists.core.designsystem.generated.resources.chat_plan_clear
+import aichecklists.core.designsystem.generated.resources.chat_plan_clear_in
+import aichecklists.core.designsystem.generated.resources.chat_plan_complete
+import aichecklists.core.designsystem.generated.resources.chat_plan_complete_in
+import aichecklists.core.designsystem.generated.resources.chat_plan_create
+import aichecklists.core.designsystem.generated.resources.chat_plan_create_from_file
+import aichecklists.core.designsystem.generated.resources.chat_plan_create_with
+import aichecklists.core.designsystem.generated.resources.chat_plan_delete
+import aichecklists.core.designsystem.generated.resources.chat_plan_delete_from
+import aichecklists.core.designsystem.generated.resources.chat_plan_move
+import aichecklists.core.designsystem.generated.resources.chat_plan_move_reminders
+import aichecklists.core.designsystem.generated.resources.chat_plan_quoted
+import aichecklists.core.designsystem.generated.resources.chat_plan_remind
+import aichecklists.core.designsystem.generated.resources.chat_plan_remind_in
+import aichecklists.core.designsystem.generated.resources.chat_plan_rename
 import aichecklists.core.designsystem.generated.resources.chat_preview_files_count
-import aichecklists.core.designsystem.generated.resources.chat_preview_in_list
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ToolCall
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.format.ChatDateFormatter
 import org.jetbrains.compose.resources.StringResource
@@ -13,83 +28,85 @@ import org.jetbrains.compose.resources.getString
 
 /**
  * The Android (Compose Resources) implementation of the [ToolCallPreviewRenderer] port declared in
- * `:feature:aichat:data`: renders the agent-batch object line. Every string here is user-facing
- * and MUST come from Compose Resources — only the bullet and arrow stay literal (punctuation, not
- * language).
+ * `:feature:aichat:data`: one line of the assistant's plan, a sentence that starts with its verb
+ * ("Add “Milk” to “Groceries”"). Everything here is user-facing and comes from Compose Resources.
  */
 internal class ToolCallPreviewRendererImpl(
     private val dateFormatter: ChatDateFormatter,
 ) : ToolCallPreviewRenderer {
 
     override suspend fun render(toolCall: ToolCall): String = when (toolCall) {
-        is ToolCall.AddItem -> buildString {
-            append(bullet(toolCall.itemText))
-            toolCall.checklistHint?.let { append(" $ARROW $it") }
-        }
+        is ToolCall.AddItem -> line(Res.string.chat_plan_add, Res.string.chat_plan_add_to, quoted(toolCall.itemText), toolCall.checklistHint)
 
-        is ToolCall.DeleteItem -> bullet(toolCall.itemText) + inListSuffix(toolCall.checklistHint)
+        is ToolCall.AddItems ->
+            line(Res.string.chat_plan_add, Res.string.chat_plan_add_to, quoted(toolCall.itemTexts), toolCall.checklistHint)
 
-        is ToolCall.CompleteItem -> bullet(toolCall.itemText) + inListSuffix(toolCall.checklistHint)
+        is ToolCall.DeleteItem ->
+            line(Res.string.chat_plan_delete, Res.string.chat_plan_delete_from, quoted(toolCall.itemText), toolCall.checklistHint)
 
-        is ToolCall.CreateChecklist -> buildString {
-            append(toolCall.name)
-            if (toolCall.initialItems.isNotEmpty()) {
-                append("\n")
-                append(toolCall.initialItems.joinToString("\n") { bullet(it) })
+        is ToolCall.CompleteItem ->
+            line(Res.string.chat_plan_complete, Res.string.chat_plan_complete_in, quoted(toolCall.itemText), toolCall.checklistHint)
+
+        is ToolCall.CreateChecklist ->
+            if (toolCall.initialItems.isEmpty()) {
+                previewString(Res.string.chat_plan_create, quoted(toolCall.name))
+            } else {
+                previewString(Res.string.chat_plan_create_with, quoted(toolCall.name), toolCall.initialItems.joinToString(", "))
             }
-        }
 
-        is ToolCall.SetItemReminder -> buildString {
-            append(bullet(toolCall.itemText))
-            append(inListSuffix(toolCall.checklistHint))
-            append(" $ARROW ${dateFormatter.formatDateTime(toolCall.at)}")
-        }
+        // The date starts a line of its own: it is a phrase by itself ("Monday, July 20 at 09:00").
+        is ToolCall.SetItemReminder ->
+            line(Res.string.chat_plan_remind, Res.string.chat_plan_remind_in, quoted(toolCall.itemText), toolCall.checklistHint) +
+                "\n" + dateFormatter.formatDateTime(toolCall.at)
 
-        is ToolCall.MoveAllReminders ->
-            "${dateFormatter.formatDay(toolCall.fromDayStartMs)} $ARROW " +
-                dateFormatter.formatDay(toolCall.toDayStartMs)
+        is ToolCall.MoveAllReminders -> previewString(
+            Res.string.chat_plan_move_reminders,
+            dateFormatter.formatDay(toolCall.fromDayStartMs),
+            dateFormatter.formatDay(toolCall.toDayStartMs),
+        )
 
         // FindItemsQuery renders inline (no preview card), this is a safety fallback
         is ToolCall.FindItemsQuery -> ""
 
-        is ToolCall.CreateChecklistFromAttachment ->
-            previewString(
-                Res.string.chat_preview_create_from_file,
-                fileLabel(toolCall.attachments.size, toolCall.attachments.firstOrNull()?.fileName),
-            )
+        is ToolCall.CreateChecklistFromAttachment -> previewString(
+            Res.string.chat_plan_create_from_file,
+            fileLabel(toolCall.attachments.size, toolCall.attachments.firstOrNull()?.fileName),
+        )
 
-        is ToolCall.AttachToItem ->
-            previewString(
-                Res.string.chat_preview_attach_to,
-                fileLabel(toolCall.attachments.size, toolCall.attachments.firstOrNull()?.fileName),
-                toolCall.itemText,
-            ) + inListSuffix(toolCall.checklistHint)
-
-        is ToolCall.AddItems -> buildString {
-            append(toolCall.itemTexts.joinToString("\n") { bullet(it) })
-            toolCall.checklistHint?.let { append("\n$ARROW $it") }
+        is ToolCall.AttachToItem -> {
+            val file = fileLabel(toolCall.attachments.size, toolCall.attachments.firstOrNull()?.fileName)
+            val item = quoted(toolCall.itemText)
+            val hint = toolCall.checklistHint
+            if (hint == null) {
+                previewString(Res.string.chat_plan_attach, file, item)
+            } else {
+                previewString(Res.string.chat_plan_attach_in, file, item, quoted(hint))
+            }
         }
 
         // ReadChecklist is agent-only read operation — never shown as a preview card
         is ToolCall.ReadChecklist -> ""
 
-        is ToolCall.RenameChecklist -> "${toolCall.checklistHint} $ARROW ${toolCall.newName}"
+        is ToolCall.RenameChecklist ->
+            previewString(Res.string.chat_plan_rename, quoted(toolCall.checklistHint), quoted(toolCall.newName))
 
-        // Agent batch plan line: "• Call the bank – Errands". The DESTINATION is what the user is
-        // approving, so it is what the arrow points at; the source is the screen they are on.
+        // The DESTINATION is what the user is approving; the source is the screen they are on.
         is ToolCall.MoveItem ->
-            bullet(toolCall.itemText) + " $ARROW ${toolCall.toChecklistHint}"
+            previewString(Res.string.chat_plan_move, quoted(toolCall.itemText), quoted(toolCall.toChecklistHint))
 
-        // Agent batch plan line: "Clear completed items (in Shopping)".
-        is ToolCall.ClearCompleted ->
-            previewString(Res.string.chat_preview_clear_completed) + inListSuffix(toolCall.checklistHint)
+        is ToolCall.ClearCompleted -> {
+            val hint = toolCall.checklistHint
+            if (hint == null) previewString(Res.string.chat_plan_clear) else previewString(Res.string.chat_plan_clear_in, quoted(hint))
+        }
     }
 
-    private fun bullet(text: String): String = "$BULLET $text"
+    /** [plain] without a list, [inList] when the call names one. */
+    private suspend fun line(plain: StringResource, inList: StringResource, what: String, hint: String?): String =
+        if (hint == null) previewString(plain, what) else previewString(inList, what, quoted(hint))
 
-    /** " (in Shopping)" / " (в Покупки)" — empty when the command names no list. */
-    private suspend fun inListSuffix(hint: String?): String =
-        if (hint == null) "" else " " + previewString(Res.string.chat_preview_in_list, hint)
+    private suspend fun quoted(text: String): String = previewString(Res.string.chat_plan_quoted, text)
+
+    private suspend fun quoted(texts: List<String>): String = texts.map { quoted(it) }.joinToString(", ")
 
     /** One file → its name; several → a localized "N files". */
     private suspend fun fileLabel(count: Int, firstFileName: String?): String =
@@ -115,18 +132,4 @@ internal class ToolCallPreviewRendererImpl(
      */
     private suspend fun previewString(res: StringResource, vararg args: String): String =
         runCatching { getString(res, *args) }.getOrElse { args.joinToString(" ") }
-
-    private companion object {
-        const val BULLET = "•"
-
-        /**
-         * En dash, NOT "→" (U+2192): Skiko (former wasm web app) had no CSS-style font fallback, and the arrow
-         * is covered by neither the emoji font nor any web system font — it renders as tofu (an
-         * empty square) while Android's Roboto fallback hides the problem. Verified on :9090
-         * 2026-07-15: the reminder preview showed "• купить масло ⯀ Пятница, 17 июля в 09:00".
-         * U+2013 is covered (the chat header's "≈ 0–3 кредита" renders fine on the same canvas).
-         * Project precedent: review-rules wasm-bugs/premium-price-arrow-tofu-2026-05-22.
-         */
-        const val ARROW = "–"
-    }
 }

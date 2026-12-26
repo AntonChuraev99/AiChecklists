@@ -31,6 +31,8 @@ sealed interface RemoteClassificationResult {
         val toolCall: ToolCall?,
         val confidence: Float,
         val creditsRemaining: Int,
+        /** Credits the server took for this call; null when the server does not say. */
+        val creditsCharged: Int? = null,
     ) : RemoteClassificationResult
 
     /** Server returned 402 — user has no AI credits left. */

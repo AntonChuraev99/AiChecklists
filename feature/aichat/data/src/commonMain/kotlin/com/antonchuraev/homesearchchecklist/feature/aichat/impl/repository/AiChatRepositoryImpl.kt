@@ -151,6 +151,7 @@ class AiChatRepositoryImpl(
                         confidence = 1.0f,
                         layer = RoutingLayer.FullChat,
                         preBuiltToolCall = null,
+                        creditsCharged = remote.creditsCharged,
                     )
                 } else {
                     IntentClassification(
@@ -158,6 +159,7 @@ class AiChatRepositoryImpl(
                         confidence = remote.confidence,
                         layer = RoutingLayer.Classifier,
                         preBuiltToolCall = remote.toolCall,
+                        creditsCharged = remote.creditsCharged,
                     )
                 }
             }

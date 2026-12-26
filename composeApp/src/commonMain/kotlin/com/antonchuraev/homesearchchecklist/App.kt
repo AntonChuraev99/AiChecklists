@@ -2238,8 +2238,6 @@ fun App() {
             // renders — fed by the singleton ChatViewModel and the dock's recorder and pickers. The
             // half-height dock below (chatDockContent / chatFullContent) stays for the control arm.
             val v2ChatStartActions = ChatStartActions(
-                onPhoto = { onQuickAction(GistiQuickAction.PHOTO) },
-                onLink = { onQuickAction(GistiQuickAction.LINK) },
                 onRemind = { onQuickAction(GistiQuickAction.REMIND) },
                 onNewList = { navigator.navigateToCreateChecklistScreen() },
                 // The one row that follows the SCREEN: the Inbox is what it sorts.
@@ -2260,8 +2258,7 @@ fun App() {
                     ChatHeader(
                         navigation = ChatHeaderNavigation.Collapse,
                         onNavigationClick = onClose,
-                        creditBalance = chatUiState.creditBalance,
-                        onCreditsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnHelpClick) },
+                        creditBalance = chatUiState.knownCredits,
                         onSettingsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnSettingsClick) },
                         modifier = headerDrag,
                     )
@@ -2273,9 +2270,6 @@ fun App() {
                         isDragCancel = chatSheetDragCancel,
                         onDragCancelChanged = { chatSheetDragCancel = it },
                         onAttachmentSourceSheet = { chatSheetAttachmentSheet = true },
-                        onPhotoClick = {
-                            chatViewModel.sendIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image))
-                        },
                         // ChatContent sends OnVoiceRecordingStarted itself, so this is
                         // startSheetVoicePress without its first line.
                         onVoiceRecordingStarted = {

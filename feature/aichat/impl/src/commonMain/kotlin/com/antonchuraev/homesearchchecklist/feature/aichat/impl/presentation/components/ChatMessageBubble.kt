@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.co
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ThumbDown
@@ -32,18 +33,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_ask_ai_fallback
+import aichecklists.core.designsystem.generated.resources.chat_message_copied
 import aichecklists.core.designsystem.generated.resources.chat_message_copy
 import aichecklists.core.designsystem.generated.resources.chat_message_show_actions
+import aichecklists.core.designsystem.generated.resources.chat_message_show_price
 import aichecklists.core.designsystem.generated.resources.chat_message_thumb_down
 import aichecklists.core.designsystem.generated.resources.chat_message_thumb_up
 import aichecklists.core.designsystem.generated.resources.chat_open_checklist
@@ -57,6 +70,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatMessage
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceRole
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -157,7 +171,7 @@ fun ChatMessageBubble(
     onPage: Boolean = false,
 ) {
     if (message.role == ChatRole.User) {
-        UserBubble(message = message, modifier = modifier, shape = if (onPage) RoundedCornerShape(24.dp) else UserBubbleShape)
+        UserBubble(message = message, modifier = modifier, shape = if (onPage) RoundedCornerShape(24.dp) else UserBubbleShape, costOnTap = onPage)
     } else if (onPage) {
         AssistantPageMessage(
             message = message,
@@ -190,7 +204,10 @@ fun ChatMessageBubble(
 }
 
 @Composable
-private fun UserBubble(message: ChatMessage, modifier: Modifier, shape: Shape) {
+private fun UserBubble(message: ChatMessage, modifier: Modifier, shape: Shape, costOnTap: Boolean) {
+    // The page keeps the price out of the talk; a tap on the message shows it.
+    var costShown by rememberSaveable(message.id) { mutableStateOf(!costOnTap) }
+    val showCostLabel = stringResource(Res.string.chat_message_show_price)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
@@ -206,7 +223,16 @@ private fun UserBubble(message: ChatMessage, modifier: Modifier, shape: Shape) {
             Surface(
                 shape = shape,
                 color = AppChatColors.userBubble(),
-                modifier = Modifier.widthIn(max = 320.dp),
+                modifier = Modifier
+                    .widthIn(max = 320.dp)
+                    .clip(shape)
+                    .then(
+                        if (costOnTap && message.costCredits > 0) {
+                            Modifier.clickable(onClickLabel = showCostLabel) { costShown = !costShown }
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 // Attachments above text (M3 chat media-inset pattern).
                 Column(modifier = Modifier.padding(vertical = 10.dp)) {
@@ -234,7 +260,7 @@ private fun UserBubble(message: ChatMessage, modifier: Modifier, shape: Shape) {
             }
 
             // Cost badge: shown only for user messages where credits were actually deducted (> 0).
-            if (message.costCredits > 0) {
+            if (costShown && message.costCredits > 0) {
                 InlineCostBadge(cost = message.costCredits)
             }
         }
@@ -342,7 +368,7 @@ private fun AssistantBubble(
 
 /**
  * An assistant reply on the full-height page: the text itself, its chips under it, then Copy and the
- * thumbs. Same content, callbacks and reveal-on-tap rule as [AssistantBubble].
+ * thumbs. An older reply shows them after a tap or a long press.
  */
 @Composable
 private fun AssistantPageMessage(
@@ -360,6 +386,13 @@ private fun AssistantPageMessage(
 ) {
     val retry = onRetry.takeIf { message.retryText != null }
     val showActionsLabel = stringResource(Res.string.chat_message_show_actions)
+    val text: @Composable () -> Unit = {
+        ChatMarkdownText(
+            markdown = message.content,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -367,20 +400,20 @@ private fun AssistantPageMessage(
                 .clip(RoundedCornerShape(12.dp))
                 .then(
                     if (onToggleActions != null) {
-                        Modifier.clickable(onClickLabel = showActionsLabel, onClick = onToggleActions)
+                        Modifier.combinedClickable(
+                            onClickLabel = showActionsLabel,
+                            onLongClickLabel = showActionsLabel,
+                            onLongClick = onToggleActions,
+                            onClick = onToggleActions,
+                        )
                     } else {
                         Modifier
                     },
                 )
                 .padding(AppDimens.SpacingSm),
         ) {
-            SelectionContainer {
-                ChatMarkdownText(
-                    markdown = message.content,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            // On an older reply the long press shows its actions first; then it selects text again.
+            if (showActions) SelectionContainer { text() } else text()
         }
         if (onOpenChecklist != null || onAskAiFallback != null || retry != null) {
             ReplyChips(
@@ -443,7 +476,6 @@ private fun ReplyChips(
                 label = stringResource(Res.string.chat_ask_ai_fallback),
                 role = ChoiceRole.Default,
                 onClick = onAskAiFallback,
-                leadingIcon = Icons.Outlined.AutoAwesome,
                 maxLines = 1,
                 onPlane = onPlane,
             )
@@ -480,12 +512,23 @@ private fun FeedbackRow(
     modifier: Modifier = Modifier,
 ) {
     val clipboardManager = LocalClipboardManager.current
+    var copied by remember(message.id) { mutableStateOf(false) }
+    if (copied) {
+        LaunchedEffect(message.id) {
+            delay(COPIED_SHOWN_MS)
+            copied = false
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         MessageActionButton(
-            icon = Icons.Outlined.ContentCopy,
-            contentDescription = stringResource(Res.string.chat_message_copy),
-            onClick = { clipboardManager.setText(AnnotatedString(message.content)) },
+            icon = if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+            contentDescription = stringResource(if (copied) Res.string.chat_message_copied else Res.string.chat_message_copy),
+            onClick = {
+                clipboardManager.setText(AnnotatedString(message.content))
+                copied = true
+            },
             size = buttonSize,
+            modifier = Modifier.testTag("chat_message_copy").semantics { if (copied) liveRegion = LiveRegionMode.Polite },
         )
         if (onThumbUpClick != null) {
             MessageActionButton(
@@ -516,10 +559,11 @@ private fun MessageActionButton(
     contentDescription: String,
     onClick: () -> Unit,
     size: Dp,
+    modifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(size),
+        modifier = modifier.size(size),
     ) {
         Icon(
             imageVector = icon,
@@ -529,3 +573,6 @@ private fun MessageActionButton(
         )
     }
 }
+
+/** How long the copy button says "Copied". */
+private const val COPIED_SHOWN_MS = 2_000L

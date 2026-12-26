@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_about_list
-import aichecklists.core.designsystem.generated.resources.chat_composer_hint
+import aichecklists.core.designsystem.generated.resources.chat_input_placeholder
 import aichecklists.core.designsystem.generated.resources.chat_tasks_always_free
 import aichecklists.core.designsystem.generated.resources.main_prompt_link_prefill
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatComposerCard
@@ -150,8 +150,7 @@ fun ChatScreen(
                         onIntent(ChatScreenIntent.OnBackClick)
                     }
                 },
-                creditBalance = state.creditBalance,
-                onCreditsClick = { onIntent(ChatScreenIntent.OnHelpClick) },
+                creditBalance = state.knownCredits,
                 onSettingsClick = { onIntent(ChatScreenIntent.OnSettingsClick) },
             )
         },
@@ -164,10 +163,6 @@ fun ChatScreen(
             isDragCancel = isDragCancel,
             onDragCancelChanged = { isDragCancel = it },
             onAttachmentSourceSheet = { showAttachmentSourceSheet = true },
-            onPhotoClick = {
-                onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image))
-                onAttachmentSourcePicked?.invoke(AttachmentSource.Image)
-            },
             onVoiceRecordingStarted = onVoiceRecordingStarted,
             onVoiceRecordingStopped = onVoiceRecordingStopped,
             onVoiceRecordingCancelled = onVoiceRecordingCancelled,
@@ -215,8 +210,8 @@ fun ChatScreen(
 }
 
 /**
- * The sheets behind the chat's header: pricing (credits), settings, features help and the reply
- * language. Hosted by [ChatScreen] and by the app-level chat page, so both offer the same settings.
+ * The sheets behind the chat's header: settings, and over them pricing (credits), features help and the
+ * reply language. Hosted by [ChatScreen] and by the app-level chat page, so both offer the same settings.
  */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -225,32 +220,10 @@ fun ChatInfoSheets(
     onIntent: (ChatScreenIntent) -> Unit,
     onNavigateToPaywall: (() -> Unit)?,
 ) {
-    // Pricing sheet overlay — conditionally shown above the scaffold
-    if (state.showPricingSheet) {
-        AiChatPricingHelpSheet(
-            onDismiss = { onIntent(ChatScreenIntent.OnHelpDismiss) },
-            // The old header credits chip's paywall route, now one hop further (chip → sheet → Get
-            // more). Same host callback ⇒ same paywall source tag, the funnel series continues.
-            onGetMoreClick = onNavigateToPaywall?.let { navigate ->
-                {
-                    onIntent(ChatScreenIntent.OnHelpDismiss)
-                    navigate()
-                }
-            },
-        )
-    }
-
-    // Features sheet overlay — opens from the Settings sheet's "How to use AI Chat" row
-    if (state.showFeaturesSheet) {
-        AiChatFeaturesHelpSheet(
-            onDismiss = { onIntent(ChatScreenIntent.OnFeaturesHelpDismiss) },
-        )
-    }
-
-    // Settings sheet overlay — opens from the gear icon in the top bar
+    // Settings sheet overlay — opens from the balance in the header
     if (state.showSettingsSheet) {
         ChatSettingsSheet(
-            creditBalance = state.creditBalance,
+            creditBalance = state.knownCredits,
             isPremium = state.isPremium,
             deepThinkingEnabled = state.deepThinkingEnabled,
             onDeepThinkingToggle = { onIntent(ChatScreenIntent.OnDeepThinkingToggle(it)) },
@@ -264,10 +237,34 @@ fun ChatInfoSheets(
             onResponseLanguageClick = { onIntent(ChatScreenIntent.OnResponseLanguageClick) },
             defaultChecklistName = state.defaultChecklistName,
             onResetDefaultChecklist = { onIntent(ChatScreenIntent.OnResetDefaultChecklist) },
-            onFeaturesHelpClick = {
-                onIntent(ChatScreenIntent.OnSettingsDismiss)
-                onIntent(ChatScreenIntent.OnFeaturesHelpClick)
+            // Over the settings, like the language list: closing either one comes back here.
+            onFeaturesHelpClick = { onIntent(ChatScreenIntent.OnFeaturesHelpClick) },
+            onPricingHelpClick = { onIntent(ChatScreenIntent.OnHelpClick) },
+        )
+    }
+
+    // Pricing sheet overlay — over the settings, from their balance row
+    if (state.showPricingSheet) {
+        AiChatPricingHelpSheet(
+            onDismiss = { onIntent(ChatScreenIntent.OnHelpDismiss) },
+            creditBalance = state.knownCredits,
+            // The old header credits chip's paywall route, now one hop further (chip → sheet → Get
+            // more). Same host callback ⇒ same paywall source tag, the funnel series continues.
+            // Premium has nothing more to buy: only "Got it".
+            onGetMoreClick = onNavigateToPaywall?.takeIf { !state.isPremium }?.let { navigate ->
+                {
+                    onIntent(ChatScreenIntent.OnHelpDismiss)
+                    onIntent(ChatScreenIntent.OnSettingsDismiss)
+                    navigate()
+                }
             },
+        )
+    }
+
+    // Features sheet overlay — opens from the Settings sheet's "What Gisti can do" row, over them
+    if (state.showFeaturesSheet) {
+        AiChatFeaturesHelpSheet(
+            onDismiss = { onIntent(ChatScreenIntent.OnFeaturesHelpDismiss) },
         )
     }
 
@@ -319,7 +316,6 @@ private fun rememberShowTodayDivider(messages: List<ChatMessage>): Boolean = rem
  *
  * @param startActions What the start rows do; null → the chat's own defaults (see [ChatStartActions]).
  * @param onAttachmentSourceSheet Opens the attachment source sheet the host draws.
- * @param onPhotoClick Opens the image picker directly.
  * @param voiceLevel Loudness of the recording, 0..1; null → the composer shows only the time.
  * @param aboutListName Name of the list this chat is bound to; null → no line (nothing in particular).
  */
@@ -332,7 +328,6 @@ fun ChatContent(
     isDragCancel: Boolean,
     onDragCancelChanged: (Boolean) -> Unit,
     onAttachmentSourceSheet: () -> Unit,
-    onPhotoClick: () -> Unit,
     onVoiceRecordingStarted: (() -> Unit)?,
     onVoiceRecordingStopped: (() -> Unit)?,
     onVoiceRecordingCancelled: (() -> Unit)?,
@@ -349,7 +344,6 @@ fun ChatContent(
         onVoiceRecordingStarted?.invoke()
         Unit
     }
-    val start = startActions ?: ChatStartActions(onPhoto = onPhotoClick)
     // Message + choice + typing count — the list's scroll-anchor key.
     val totalItemCount = state.messages.size +
         (if (state.pendingChoice != null) 1 else 0) +
@@ -362,11 +356,7 @@ fun ChatContent(
                 listState = listState,
                 showTodayDivider = rememberShowTodayDivider(state.messages),
                 totalItemCount = totalItemCount,
-                startActions = start.copy(
-                    onFile = start.onFile ?: { onIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Pdf)) },
-                    // A second start would drop the recording in progress; the composer shows it already.
-                    onVoice = start.onVoice ?: { if (!state.isRecording && !state.isTranscribing) startVoice() },
-                ),
+                startActions = startActions,
                 // The conversation keeps the composer's column on a wide window.
                 modifier = Modifier.weight(1f).align(Alignment.CenterHorizontally).adaptiveContentWidth(),
             )
@@ -481,7 +471,7 @@ private fun ChatComposerArea(
             text = state.inputText,
             onTextChange = { onIntent(ChatScreenIntent.OnInputChange(it)) },
             onSend = { onIntent(ChatScreenIntent.OnSendClick) },
-            placeholder = stringResource(Res.string.chat_composer_hint),
+            placeholder = stringResource(Res.string.chat_input_placeholder),
             onPlusClick = onAttachmentSourceSheet,
             onVoiceRecordingStarted = onVoiceRecordingStarted,
             onVoiceRecordingStopped = { onVoiceRecordingStopped?.invoke() },

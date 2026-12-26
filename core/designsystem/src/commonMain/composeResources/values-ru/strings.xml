@@ -1292,7 +1292,6 @@
     <!-- D2 память выбора — только по опту, никогда не предотмечено; раскрывается после тапа. -->
     <string name="chat_choice_remember">Запомнить выбор</string>
     <string name="chat_result_remembered_list">Теперь добавляю в «%1$s». Изменить можно в настройках чата.</string>
-    <string name="chat_settings_default_list_title">Список по умолчанию</string>
     <string name="chat_settings_default_list_subtitle">Новые пункты из чата попадают в «%1$s».</string>
     <string name="chat_settings_default_list_reset">Спрашивать каждый раз</string>
     <!-- AI choice response (Claude-style prompt + choice chips) -->
@@ -1307,6 +1306,7 @@
     <string name="chat_choice_move_reminders">Перенести все напоминания?</string>
     <string name="chat_choice_create_from_file">Создать список из этого файла?</string>
     <string name="chat_choice_which_list">В какой список?</string>
+    <string name="chat_choice_which_list_for">В какой список «%1$s»?</string>
     <!-- Пикер переноса, когда лимит чипов прячет списки: показано %1$s из %2$s. У премиума списков
          неограниченно, поэтому молча урезанный пикер читается как «список пропал». -->
     <string name="chat_choice_which_list_truncated">В какой список? Показаны %1$s из %2$s.</string>
@@ -1319,6 +1319,29 @@
     <string name="chat_choice_action_move">Перенести</string>
     <string name="chat_choice_action_attach">Прикрепить</string>
     <string name="chat_choice_execute_all">Выполнить всё</string>
+    <string name="chat_choice_execute_one">Выполнить</string>
+    <!-- The assistant's plan: every line starts with the verb. %1$s / %2$s arrive already in quotes
+         (chat_plan_quoted); the date of a reminder goes on a line of its own. -->
+    <string name="chat_plan_title">Вот что сделаю</string>
+    <string name="chat_plan_quoted">«%1$s»</string>
+    <string name="chat_plan_add">Добавлю %1$s</string>
+    <string name="chat_plan_add_to">Добавлю %1$s в %2$s</string>
+    <string name="chat_plan_delete">Удалю %1$s</string>
+    <string name="chat_plan_delete_from">Удалю %1$s из списка %2$s</string>
+    <string name="chat_plan_complete">Отмечу %1$s</string>
+    <string name="chat_plan_complete_in">Отмечу %1$s в списке %2$s</string>
+    <string name="chat_plan_create">Создам список %1$s</string>
+    <string name="chat_plan_create_with">Создам список %1$s: %2$s</string>
+    <string name="chat_plan_create_from_file">Создам список из файла %1$s</string>
+    <string name="chat_plan_remind">Напомню про %1$s</string>
+    <string name="chat_plan_remind_in">Напомню про %1$s из списка %2$s</string>
+    <string name="chat_plan_move_reminders">Перенесу все напоминания: %1$s – %2$s</string>
+    <string name="chat_plan_move">Перенесу %1$s в %2$s</string>
+    <string name="chat_plan_rename">Переименую %1$s в %2$s</string>
+    <string name="chat_plan_clear">Уберу выполненные пункты</string>
+    <string name="chat_plan_clear_in">Уберу выполненные пункты в списке %1$s</string>
+    <string name="chat_plan_attach">Прикреплю %1$s к пункту %2$s</string>
+    <string name="chat_plan_attach_in">Прикреплю %1$s к пункту %2$s в списке %3$s</string>
     <string name="chat_choice_edit">Изменить</string>
     <string name="chat_choice_save">Сохранить</string>
     <string name="chat_choice_other">Другое</string>
@@ -1392,11 +1415,18 @@
 
     <!-- AI-чат: pricing bottom sheet -->
     <string name="chat_pricing_sheet_title">Как чат тратит кредиты</string>
+    <string name="chat_pricing_quick">Простые просьбы</string>
+    <string name="chat_pricing_questions">Вопросы и планы</string>
+    <!-- A price, and the balance in the chat's header. -->
+    <plurals name="chat_pricing_cost">
+        <item quantity="one">%1$d кредит</item>
+        <item quantity="few">%1$d кредита</item>
+        <item quantity="many">%1$d кредитов</item>
+        <item quantity="other">%1$d кредита</item>
+    </plurals>
     <string name="chat_pricing_layer1_title">Каждый ответ стоит 0–3 кредита</string>
     <string name="chat_pricing_layer1_detail">Каждое сообщение читает ИИ в облаке. Цена зависит от просьбы:</string>
-    <string name="chat_pricing_layer2_title">Простые просьбы: 1 кредит</string>
     <string name="chat_pricing_layer2_detail">Добавить, найти, удалить, отметить, напомнить, изменить сразу несколько.</string>
-    <string name="chat_pricing_layer3_title">Вопросы и планы: 3 кредита</string>
     <string name="chat_pricing_layer3_detail">«Что мне сделать на неделе?», планы, итоги.</string>
     <string name="chat_pricing_apply_note">Gisti спросит, прежде чем что-то менять. Кредиты списываются, когда он прочитал сообщение, даже если вы потом отмените.</string>
     <string name="chat_pricing_got_it">Понятно</string>
@@ -1404,7 +1434,14 @@
     <!-- Настройки AI-чата -->
     <string name="chat_settings_open">Настройки чата</string>
     <string name="chat_settings_title">Настройки чата</string>
-    <string name="chat_settings_balance_label">Баланс кредитов</string>
+    <plurals name="chat_settings_balance">
+        <item quantity="one">Остался %1$d кредит</item>
+        <item quantity="few">Осталось %1$d кредита</item>
+        <item quantity="many">Осталось %1$d кредитов</item>
+        <item quantity="other">Осталось %1$d кредита</item>
+    </plurals>
+    <!-- The chat's header button while the balance is not known yet. -->
+    <string name="chat_header_credits">Кредиты</string>
     <string name="chat_settings_get_more">Получить больше</string>
     <string name="chat_settings_deep_thinking_title">Глубокое мышление</string>
     <string name="chat_settings_deep_thinking_subtitle">Ответы умнее, каждый стоит 3 кредита. Чтобы отвечать на вопросы о ваших списках, отправляются и названия чек-листов, и текст нескольких недавно добавленных пунктов.</string>
@@ -1541,6 +1578,8 @@
     <string name="chat_features_got_it">Понятно</string>
     <string name="chat_assistant_label">AI-ассистент</string>
     <string name="chat_message_copy">Скопировать сообщение</string>
+    <string name="chat_message_copied">Скопировано</string>
+    <string name="chat_message_show_price">Показать цену</string>
     <string name="chat_message_refresh">Сгенерировать заново</string>
     <string name="chat_message_thumb_up">Хороший ответ</string>
     <string name="chat_message_thumb_down">Плохой ответ</string>
@@ -2561,7 +2600,7 @@
     <string name="desk_snack_changed_generic">Виджет изменён</string>
 
     <!-- Design refresh (2026-12-24), docs/designs/design-refresh-2026-12-24/SPEC.md -->
-    <string name="nav_ask_pill_cloud_description">Открыть чат с Gisti</string>
+    <string name="nav_ask_pill_cloud_description">Чат с Gisti</string>
     <string name="nav_ask_pill_add_to">Добавить в «%1$s»</string>
     <string name="my_day_tab">Мой день</string>
     <!-- My day: the rest of today under the next task. -->
@@ -2598,15 +2637,8 @@
     <string name="chat_start_clear">На сегодня ничего нет. О чём думаете?</string>
     <string name="chat_start_plan">Уместить всё в сегодня</string>
     <string name="chat_start_wait">Найти, что может подождать</string>
-    <plurals name="chat_start_wait_reason">
-        <item quantity="one">%1$d задача без даты</item>
-        <item quantity="few">%1$d задачи без даты</item>
-        <item quantity="many">%1$d задач без даты</item>
-        <item quantity="other">%1$d задачи без даты</item>
-    </plurals>
     <string name="chat_start_list">Составить список за меня</string>
-    <string name="chat_start_list_reason">Поездка, ужин, переезд</string>
-    <string name="chat_composer_hint">Вопрос или задача</string>
+    <string name="chat_start_remind">Напомнить о чём-то</string>
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">Про &#171;%1$s&#187;</string>
     <!-- design refresh: home -->
@@ -2814,7 +2846,6 @@
         <item quantity="other">Сегодня сделано %1$d задачи.</item>
     </plurals>
     <!-- refresh2: chat -->
-    <string name="chat_start_next">Дальше: %1$s, %2$s</string>
     <string name="chat_plus_description">Добавить фото, файл или ссылку</string>
     <string name="chat_plus_title">Добавить к сообщению</string>
     <string name="chat_plus_link">Вставить ссылку</string>
@@ -2891,6 +2922,8 @@
     </plurals>
     <string name="task_reminder_off">Напоминание выключено</string>
     <string name="plate_add_short">Добавить</string>
+    <!-- The word at the cloud of the bottom plate. -->
+    <string name="plate_chat">Чат</string>
     <!-- lighter screens: the strip above the list, the empty page, done tasks -->
     <plurals name="carry_over_strip">
         <item quantity="one">%1$d задача со вчера</item>

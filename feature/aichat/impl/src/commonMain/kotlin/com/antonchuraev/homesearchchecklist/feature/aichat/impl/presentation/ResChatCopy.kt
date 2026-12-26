@@ -14,6 +14,7 @@ import aichecklists.core.designsystem.generated.resources.chat_choice_cancel
 import aichecklists.core.designsystem.generated.resources.chat_choice_create_from_file
 import aichecklists.core.designsystem.generated.resources.chat_choice_edit
 import aichecklists.core.designsystem.generated.resources.chat_choice_execute_all
+import aichecklists.core.designsystem.generated.resources.chat_choice_execute_one
 import aichecklists.core.designsystem.generated.resources.chat_choice_executing_add
 import aichecklists.core.designsystem.generated.resources.chat_choice_executing_attach
 import aichecklists.core.designsystem.generated.resources.chat_choice_executing_complete
@@ -33,6 +34,7 @@ import aichecklists.core.designsystem.generated.resources.chat_object_file_a11y
 import aichecklists.core.designsystem.generated.resources.chat_object_item_a11y
 import aichecklists.core.designsystem.generated.resources.chat_object_name_a11y
 import aichecklists.core.designsystem.generated.resources.chat_object_time_a11y
+import aichecklists.core.designsystem.generated.resources.chat_plan_title
 import aichecklists.core.designsystem.generated.resources.chat_preview_checklist_label
 import aichecklists.core.designsystem.generated.resources.chat_preview_files_count
 import aichecklists.core.designsystem.generated.resources.chat_question_add
@@ -89,6 +91,7 @@ internal class ResChatCopy(private val logger: AppLogger) : ChatCopy {
                 ChatCopyKey.MoveReminders -> Res.string.chat_choice_move_reminders
                 ChatCopyKey.CreateFromFile -> Res.string.chat_choice_create_from_file
                 ChatCopyKey.ApplyActions -> Res.string.chat_choice_apply_actions
+                ChatCopyKey.PlanTitle -> Res.string.chat_plan_title
                 ChatCopyKey.WhichList -> Res.string.chat_choice_which_list
                 ChatCopyKey.WhichListTruncated -> Res.string.chat_choice_which_list_truncated
                 ChatCopyKey.ActionAdd -> Res.string.chat_choice_action_add
@@ -114,6 +117,7 @@ internal class ResChatCopy(private val logger: AppLogger) : ChatCopy {
                 ChatCopyKey.Undo -> Res.string.chat_choice_undo
                 ChatCopyKey.MoveToList -> Res.string.chat_choice_move_to_list
                 ChatCopyKey.ExecuteAll -> Res.string.chat_choice_execute_all
+                ChatCopyKey.ExecuteOne -> Res.string.chat_choice_execute_one
                 ChatCopyKey.PreviewFilesCount -> Res.string.chat_preview_files_count
                 ChatCopyKey.PreviewChecklistLabel -> Res.string.chat_preview_checklist_label
                 ChatCopyKey.ObjectItemA11y -> Res.string.chat_object_item_a11y
