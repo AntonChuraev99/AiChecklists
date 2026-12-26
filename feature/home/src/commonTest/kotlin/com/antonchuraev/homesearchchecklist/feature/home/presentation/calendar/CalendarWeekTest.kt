@@ -162,8 +162,8 @@ class CalendarWeekTest {
     fun agendaSection_isTheRunOfRowsUnderOneHeader() {
         fun row(id: String) = AgendaItem.ReminderRow(task(id, at("2026-12-24T10:00")))
         val agenda = listOf(
-            AgendaItem.DateHeader(epochDay = Long.MIN_VALUE, label = ""), row("a"),
-            AgendaItem.DateHeader(epochDay = 5, label = ""), row("b"), row("c"), row("d"),
+            AgendaItem.DateHeader(epochDay = Long.MIN_VALUE), row("a"),
+            AgendaItem.DateHeader(epochDay = 5), row("b"), row("c"), row("d"),
         )
         assertEquals(AgendaSection(day = Long.MIN_VALUE, firstIndex = 1, size = 1), agendaSection(agenda, 1))
         val second = AgendaSection(day = 5, firstIndex = 3, size = 3)

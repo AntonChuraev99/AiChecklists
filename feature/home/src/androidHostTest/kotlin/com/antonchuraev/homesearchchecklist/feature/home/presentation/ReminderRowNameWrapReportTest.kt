@@ -134,7 +134,7 @@ class ReminderRowNameWrapReportTest {
                 ) {
                     TodayBody(
                         state = TodayScreenState.Success(
-                            dateLabel = "Tuesday, May 6",
+                            epochDay = kotlinx.datetime.LocalDate(2025, 5, 6).toEpochDays(),
                             pastDue = emptyList(),
                             today = listOf(
                                 todayItem(id = "short", text = SHORT_NAME),
@@ -170,7 +170,7 @@ class ReminderRowNameWrapReportTest {
                     todayState = TodayScreenState.Loading,
                     calendarState = CalendarState.Content(
                         agenda = listOf(
-                            AgendaItem.DateHeader(epochDay = 0L, label = "Today"),
+                            AgendaItem.DateHeader(epochDay = 0L),
                             agendaRow(id = "short", text = SHORT_NAME),
                             agendaRow(id = "long", text = LONG_NAME),
                         ),

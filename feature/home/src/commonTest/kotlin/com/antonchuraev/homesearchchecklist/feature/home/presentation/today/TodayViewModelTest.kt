@@ -52,10 +52,15 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -373,6 +378,83 @@ class TodayViewModelTest {
         // Both reminders present (one in each bucket or both in one depending on system clock)
         val totalItems = state.pastDue.size + state.today.size
         assertEquals(2, totalItems, "Both reminders should appear in state")
+    }
+
+    // ── 2b. The screen follows the clock while the ViewModel lives ───────────
+
+    private fun at(day: Int, hour: Int, minute: Int = 0, second: Int = 0): Long =
+        LocalDateTime(2026, 12, day, hour, minute, second).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+    private fun dayOf(day: Int): Long = LocalDate(2026, 12, day).toEpochDays()
+
+    /** Answers for the asked window only, as the database does. */
+    private class DatedRepository(private val all: List<TodayReminderInfo>) : FakeRepository() {
+        override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
+            flowOf(all.filter { it.reminderAt in fromMs..toMs })
+    }
+
+    private fun clockVm(now: () -> Long, vararg reminders: TodayReminderInfo): TodayViewModel {
+        val repo = DatedRepository(reminders.toList())
+        return TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser, clock = now,
+        )
+    }
+
+    private fun TodayViewModel.shown() = assertIs<TodayScreenState.Success>(screenState.value)
+
+    @Test
+    fun midnightPassesOnScreen_theNewDayIsShown() = runTest {
+        var now = at(29, 23, 59, 30)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 19)), checklistLevelReminder(2L, reminderAt = at(30, 19)))
+        val screen = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(dayOf(29), vm.shown().epochDay)
+        assertEquals(listOf(1L), vm.shown().pastDue.map { it.checklistId })
+
+        now = at(30, 0)
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertEquals(dayOf(30), vm.shown().epochDay)
+        assertEquals(listOf(2L), vm.shown().today.map { it.checklistId })
+        assertTrue(vm.shown().pastDue.isEmpty())
+        screen.cancel()
+    }
+
+    /** The night the app spent in the background: the ViewModel is the same, the day is not. */
+    @Test
+    fun returnToTheScreenNextMorning_showsTheNewDay() = runTest {
+        var now = at(29, 21)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 22)), checklistLevelReminder(2L, reminderAt = at(30, 19)))
+        val evening = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(listOf(1L), vm.shown().today.map { it.checklistId })
+        evening.cancel()
+        advanceTimeBy(6_000)
+
+        now = at(30, 9, 1)
+        val morning = launch { vm.screenState.collect {} }
+        runCurrent()
+
+        assertEquals(dayOf(30), vm.shown().epochDay)
+        assertEquals(listOf(2L), vm.shown().today.map { it.checklistId })
+        morning.cancel()
+    }
+
+    @Test
+    fun aReminderWhoseTimeComes_movesToOverdue() = runTest {
+        var now = at(29, 18, 59, 30)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 19)))
+        val screen = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(listOf(1L), vm.shown().today.map { it.checklistId })
+
+        now = at(29, 19, 0, 30)
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertEquals(listOf(1L), vm.shown().pastDue.map { it.checklistId })
+        screen.cancel()
     }
 
     // ── 3. Sort: past-due ascending, future-today ascending ─────────────────

@@ -466,7 +466,7 @@ class StoreListingFramesScreenshotTest {
             content = {
                 CalendarScreen(
                     todayState = TodayScreenState.Success(
-                        dateLabel = "Friday, September 18",
+                        epochDay = kotlinx.datetime.LocalDate(2026, 9, 18).toEpochDays(),
                         pastDue = emptyList(),
                         today = listOf(
                             row("r1", "Gym", "7:30 AM", recurring = true),

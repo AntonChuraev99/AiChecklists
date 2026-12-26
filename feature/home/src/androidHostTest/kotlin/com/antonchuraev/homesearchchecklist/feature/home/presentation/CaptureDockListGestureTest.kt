@@ -337,7 +337,7 @@ class CaptureDockListGestureTest {
             AppTheme {
                 CalendarScreen(
                     todayState = TodayScreenState.Success(
-                        dateLabel = "Thursday, Dec 10",
+                        epochDay = kotlinx.datetime.LocalDate(2026, 12, 10).toEpochDays(),
                         pastDue = emptyList(),
                         today = (1..TaskCount).map { n ->
                             val name = "Reminder ${n.toString().padStart(2, '0')}"

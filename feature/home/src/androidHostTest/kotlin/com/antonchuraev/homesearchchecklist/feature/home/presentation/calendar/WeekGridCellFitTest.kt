@@ -213,7 +213,7 @@ class WeekGridCellFitTest {
         val todayEpochDay = Instant.fromEpochMilliseconds(now)
             .toLocalDateTime(TimeZone.currentSystemDefault()).date.toEpochDays().toLong()
         return listOf(
-            AgendaItem.DateHeader(epochDay = todayEpochDay, label = "Today"),
+            AgendaItem.DateHeader(epochDay = todayEpochDay),
             AgendaItem.ReminderRow(
                 TodayReminderInfo.ItemLevel(
                     checklistId = 1L,
@@ -225,7 +225,7 @@ class WeekGridCellFitTest {
                     isRecurring = false,
                 ),
             ),
-            AgendaItem.DateHeader(epochDay = todayEpochDay + 1, label = "Tomorrow"),
+            AgendaItem.DateHeader(epochDay = todayEpochDay + 1),
             AgendaItem.ReminderRow(
                 TodayReminderInfo.ChecklistLevel(
                     checklistId = 2L,

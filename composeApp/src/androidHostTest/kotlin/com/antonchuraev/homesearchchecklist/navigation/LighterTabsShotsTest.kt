@@ -268,7 +268,7 @@ class LighterTabsShotsTest(private val frame: LighterScreensShotsTest.Frame) {
                 open.isEmpty() -> CalendarState.Empty
                 else -> CalendarState.Content(
                     open.groupBy { dateOf(it.reminderAt).takeIf { day -> day >= today } }.flatMap { (day, rows) ->
-                        listOf(AgendaItem.DateHeader(epochDay = day?.toEpochDays() ?: Long.MIN_VALUE, label = "")) +
+                        listOf(AgendaItem.DateHeader(epochDay = day?.toEpochDays() ?: Long.MIN_VALUE)) +
                             rows.map { AgendaItem.ReminderRow(it) }
                     },
                 )

@@ -207,7 +207,7 @@ class CalendarDesignShotsTest(private val frame: Frame) {
         todayState = TodayScreenState.Loading,
         calendarState = CalendarState.Content(
             infos.filter { !it.isDone }.groupBy { dayOf(it) }.toSortedMap().flatMap { (day, rows) ->
-                listOf(AgendaItem.DateHeader(epochDay = LocalDate(2026, 12, day).toEpochDays(), label = "")) +
+                listOf(AgendaItem.DateHeader(epochDay = LocalDate(2026, 12, day).toEpochDays())) +
                     rows.sortedBy { it.reminderAt }.map { AgendaItem.ReminderRow(it) }
             },
         ),

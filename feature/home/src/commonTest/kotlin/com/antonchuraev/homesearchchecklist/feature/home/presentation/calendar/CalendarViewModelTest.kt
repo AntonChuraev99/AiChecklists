@@ -26,8 +26,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -284,7 +287,7 @@ class CalendarViewModelTest {
         assertEquals(5, rows.size, "Expected 5 ReminderRows")
         // Today header always present
         val todayHeader = headers.first { !it.isPastDue }
-        assertTrue(todayHeader.label.isNotBlank())
+        assertEquals(vm.epochDayFor(TEST_NOW_MS, kotlinx.datetime.TimeZone.currentSystemDefault()), todayHeader.epochDay)
     }
 
     // ── 2. Mixed checklist-level + item-level reminders ──────────────────────
@@ -335,7 +338,7 @@ class CalendarViewModelTest {
         val firstItem = items.first()
         assertIs<AgendaItem.DateHeader>(firstItem)
         assertTrue(firstItem.isPastDue, "First header must be the Past due header")
-        assertEquals(CalendarViewModel.PAST_DUE_LABEL, firstItem.label)
+        assertEquals(Long.MIN_VALUE, firstItem.epochDay)
         // Both past-due reminders follow immediately
         val pastDueRows = items.drop(1).takeWhile { it is AgendaItem.ReminderRow }
         assertEquals(2, pastDueRows.size, "Both past-due reminders should be under the Past due header")
@@ -395,6 +398,26 @@ class CalendarViewModelTest {
         }
         assertIs<CalendarState.Content>(updatedState)
         assertEquals(2, updatedState.agenda.filterIsInstance<AgendaItem.ReminderRow>().size)
+    }
+
+    // ── 7b. The day changes while the ViewModel lives ───────────────────────
+
+    @Test
+    fun midnightPassesOnScreen_theAgendaMovesToTheNewDay() = runTest {
+        val tz = kotlinx.datetime.TimeZone.currentSystemDefault()
+        var now = TEST_NOW_MS
+        repo.emitReminders(listOf(checklistReminder(checklistId = 1L, reminderAt = TOMORROW_9AM_MS)))
+        val vm = CalendarViewModel(repo, navigator, logger, clock = { now })
+        val screen = launch { vm.screenState.collect {} }
+        runCurrent()
+
+        now += 86_400_000L
+        advanceTimeBy(60_001)
+        runCurrent()
+
+        val days = assertIs<CalendarState.Content>(vm.screenState.value).agenda.filterIsInstance<AgendaItem.DateHeader>().map { it.epochDay }
+        assertEquals(vm.epochDayFor(now, tz), days.min(), "yesterday is no longer \"today\"")
+        screen.cancel()
     }
 
     // ── 8a. Intent: OnReminderClick checklist-level → navigateToChecklistDetail (legacy name kept)
