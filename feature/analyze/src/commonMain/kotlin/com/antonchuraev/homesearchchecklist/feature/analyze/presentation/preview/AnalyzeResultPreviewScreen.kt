@@ -556,7 +556,8 @@ private fun ChecklistItemCard(
 internal fun StructuredItemCard(
     item: ChecklistItem,
     depth: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    supporting: @Composable () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(12.dp)
     val isFolder = item.type == ChecklistNodeType.FOLDER
@@ -585,13 +586,15 @@ internal fun StructuredItemCard(
 
             Spacer(modifier = Modifier.width(AppDimens.SpacingMd))
 
-            Text(
-                text = item.text,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isFolder) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isFolder) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                supporting()
+            }
         }
     }
 

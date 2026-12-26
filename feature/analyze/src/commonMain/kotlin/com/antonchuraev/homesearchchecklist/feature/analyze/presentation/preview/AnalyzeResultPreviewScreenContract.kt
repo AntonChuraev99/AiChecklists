@@ -3,6 +3,9 @@ package com.antonchuraev.homesearchchecklist.feature.analyze.presentation.previe
 import androidx.compose.ui.graphics.ImageBitmap
 import com.antonchuraev.homesearchchecklist.core.common.api.Intent
 import com.antonchuraev.homesearchchecklist.core.common.api.State
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.DatesLeftInText
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.FoundItemDate
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ReminderRoom
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
@@ -79,6 +82,12 @@ data class AnalyzeResultPreviewScreenState(
     val maxItems: Int = Int.MAX_VALUE,
     /** The user's taps, aligned with [editableItems]; null = not touched. */
     val choices: List<Boolean?> = emptyList(),
+    /** Dates found in the item texts, by text. */
+    val foundDates: Map<String, FoundItemDate> = emptyMap(),
+    /** Texts whose date the person took off: they are saved as they are. */
+    val datesTakenOff: Set<String> = emptySet(),
+    /** How many reminders the free plan still has room for; null = no limit. */
+    val reminderRoom: ReminderRoom? = null,
     val isProjectPickerOpen: Boolean = false,
     /** "Save this list first?" on the way out of a review. */
     val isLeaveDialogOpen: Boolean = false,
@@ -86,7 +95,29 @@ data class AnalyzeResultPreviewScreenState(
     val isReview: Boolean get() = reviewSource != null
 
     /** [editableItems] as the review shows them. */
-    val rows: List<ReviewRow> = reviewRows(editableItems, choices, targetOpenKeys)
+    val rows: List<ReviewRow> = rowsWithDates(
+        rows = reviewRows(editableItems, choices, targetOpenKeys),
+        dates = foundDates - datesTakenOff,
+        left = reminderRoom?.left,
+    )
+
+    /** [structuredItems] with their dates, by item id: what the folder view shows. */
+    val folderDates: Map<String, FoundItemDate>
+        get() = structuredItems.filterNot { it.isFolder }.let { items ->
+            val rows = items.map { ReviewRow(it.text, included = true, alreadyThere = false) }
+            rowsWithDates(rows, foundDates - datesTakenOff, reminderRoom?.left)
+                .mapIndexedNotNull { index, row -> row.date?.let { items[index].id to it } }
+                .toMap()
+        }
+
+    /** The dates that stay in the text because the free plan has no room for them; null = all are set. */
+    val datesLeftInText: DatesLeftInText?
+        get() {
+            val room = reminderRoom ?: return null
+            val saved = if (showsFolders) structuredItems.map { it.text } else rows.filter { it.included }.map { it.text }
+            val over = saved.count { it in foundDates && it !in datesTakenOff } - room.left
+            return if (over > 0) DatesLeftInText(over, room.limit) else null
+        }
 
     /** Folders are kept only by a new list; a project gets the plain items. */
     val showsFolders: Boolean get() = useFolders && targetProject == null
@@ -128,6 +159,9 @@ sealed interface AnalyzeResultPreviewScreenIntent : Intent {
 
     /** Leave a reviewed row out, or take it back. */
     data class OnToggleItem(val index: Int) : AnalyzeResultPreviewScreenIntent
+
+    /** Take the date off the item with [text]; the words stay in it. */
+    data class OnTakeDateOff(val text: String) : AnalyzeResultPreviewScreenIntent
 
     data object OnOpenProjectPicker : AnalyzeResultPreviewScreenIntent
     data object OnDismissProjectPicker : AnalyzeResultPreviewScreenIntent

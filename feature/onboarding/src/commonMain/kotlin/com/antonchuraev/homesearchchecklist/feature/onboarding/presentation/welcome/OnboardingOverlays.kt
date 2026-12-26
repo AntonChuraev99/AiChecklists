@@ -7,11 +7,6 @@ import aichecklists.core.designsystem.generated.resources.onboarding_ai_step_ide
 import aichecklists.core.designsystem.generated.resources.onboarding_ai_step_magic
 import aichecklists.core.designsystem.generated.resources.onboarding_ai_step_order
 import aichecklists.core.designsystem.generated.resources.onboarding_ai_step_read
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_checklist_name
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_found
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_list_meta
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_ready
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_reading
 import aichecklists.core.designsystem.generated.resources.onboarding_try_generating_prompt
 import aichecklists.core.designsystem.generated.resources.onboarding_try_generating_slow
 import aichecklists.core.designsystem.generated.resources.onboarding_welcome_generating
@@ -22,7 +17,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +26,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,43 +44,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
@@ -95,317 +76,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalIsDarkTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.SampleBadge
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.SampleCrop
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.SamplePhoto
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.TEXT_BLOCK_BOTTOM
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.TEXT_BLOCK_TOP
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.awaitFrameMillis
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.sampleNoteDescription
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.scanBand
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.ceil
-
-/**
- * The sample overlay (DESIGN_SPEC 2026-11-17 §2.4, §3.3, §6): the real photo of the note is "read"
- * — four corner brackets snap around it, a band sweeps the text block and a counter ticks "Found N of
- * 6" — then the result card rises. Replaces the whole onboarding chrome.
- *
- * No per-line geometry: line positions differ between the EN / RU / HI photos, the text BLOCK does not.
- *
- * The overlay keeps its own clock: it shows "ready" only once BOTH the ViewModel says [stage] is
- * [SampleStage.Ready] (the write is done) AND the reading animation has played, then reports
- * [onFinished] when its ready animation ends. Reduced motion: photo 300ms static → 120ms crossfade →
- * list 600ms → finished.
- */
-@Composable
-internal fun SampleAnalyzingOverlay(
-    stage: SampleStage,
-    onFinished: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val reduced = LocalReducedMotion.current
-    val finished by rememberUpdatedState(onFinished)
-    val haptic = LocalHapticFeedback.current
-    val photoIn = remember { Animatable(if (reduced) 1f else 0f) }
-    val brackets = remember { Animatable(if (reduced) 1f else 0f) }
-    // 0..1 across the text block; reduced motion starts (and stays) at the end: every task "found".
-    val scan = remember { Animatable(if (reduced) 1f else 0f) }
-    val listIn = remember { Animatable(if (reduced) 1f else 0f) }
-    var readingDone by remember { mutableStateOf(false) }
-    var showReady by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (reduced) {
-            awaitFrameMillis(REDUCED_NOTE_MS)
-        } else {
-            photoIn.animateTo(1f, AppMotion.spatialDefault)
-            brackets.animateTo(1f, AppMotion.spatialFast)
-            scan.animateTo(1f, tween(SCAN_MS, easing = LinearEasing))
-        }
-        readingDone = true
-    }
-    val ready = stage == SampleStage.Ready && readingDone
-    LaunchedEffect(ready) {
-        if (!ready) return@LaunchedEffect
-        showReady = true
-        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        if (reduced) {
-            awaitFrameMillis((AppMotion.ReducedMotionMillis + REDUCED_LIST_MS).toLong())
-        } else {
-            awaitFrameMillis(AppMotion.EffectsDefaultMillis.toLong())
-            listIn.animateTo(1f, tween(LIST_IN_MS, easing = AppMotion.SpatialEasing))
-            awaitFrameMillis(HOLD_MS)
-        }
-        finished()
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        val viewport = maxHeight
-        // §2.4: min(280dp, window − 64dp, (window height − 168dp) × 2/3) — the photo AND its status fit.
-        val photoWidth = minOf(PhotoMaxWidth, maxWidth - PhotoSideRoom, (maxHeight - PhotoVerticalRoom) * 2f / 3f)
-            .coerceAtLeast(PhotoMinWidth)
-        AnimatedContent(
-            targetState = showReady,
-            transitionSpec = {
-                if (reduced) {
-                    fadeIn(tween(AppMotion.ReducedMotionMillis)) togetherWith fadeOut(tween(AppMotion.ReducedMotionMillis))
-                } else {
-                    fadeIn(AppMotion.effectsDefaultTween()) togetherWith
-                        (fadeOut(AppMotion.effectsDefaultTween()) + slideOutVertically(AppMotion.spatialDefaultTween()) { -it / 8 })
-                }
-            },
-            label = "sampleOverlay",
-        ) { isReady ->
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(min = viewport)
-                        .widthIn(max = OverlayMaxWidth)
-                        .fillMaxWidth()
-                        .padding(AppDimens.SpacingLg),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (!isReady) {
-                        ReadingPhoto(
-                            width = photoWidth,
-                            photoIn = { photoIn.value },
-                            brackets = { brackets.value },
-                            scan = { scan.value },
-                        )
-                        Spacer(Modifier.height(AppDimens.SpacingLg))
-                        StatusText(stringResource(Res.string.onboarding_sample_reading))
-                        FoundCounter(scan = { scan.value })
-                    } else {
-                        StatusText(stringResource(Res.string.onboarding_sample_ready))
-                        Spacer(Modifier.height(AppDimens.SpacingLg))
-                        ResultCard(progress = { listIn.value })
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * The full print with its corner brackets 8dp OUTSIDE it, the "Sample" badge and the scan band over
- * the text block. Light: one soft shadow (a physical print). Dark: a 1dp outlineVariant ring instead.
- */
-@Composable
-private fun ReadingPhoto(width: Dp, photoIn: () -> Float, brackets: () -> Float, scan: () -> Float) {
-    val dark = LocalIsDarkTheme.current
-    val primary = MaterialTheme.colorScheme.primary
-    val ring = MaterialTheme.colorScheme.outlineVariant
-    val description = sampleNoteDescription()
-    Box(
-        modifier = Modifier
-            .width(width + BracketOutset * 2)
-            .drawWithContent {
-                drawContent()
-                val a = brackets()
-                if (a <= 0f) return@drawWithContent
-                val s = BRACKET_START_SCALE + (1f - BRACKET_START_SCALE) * a
-                val stroke = BracketStroke.toPx()
-                val arm = BracketArm.toPx()
-                val r = BracketRadius.toPx()
-                val inset = stroke / 2
-                val cx = size.width / 2
-                val cy = size.height / 2
-                // One corner path (top-start), mirrored into the other three.
-                listOf(1f to 1f, -1f to 1f, 1f to -1f, -1f to -1f).forEach { (sx, sy) ->
-                    val ox = cx - sx * (cx - inset) * s
-                    val oy = cy - sy * (cy - inset) * s
-                    val path = Path().apply {
-                        moveTo(ox, oy + sy * arm)
-                        lineTo(ox, oy + sy * r)
-                        quadraticTo(ox, oy, ox + sx * r, oy)
-                        lineTo(ox + sx * arm, oy)
-                    }
-                    drawPath(path, primary, alpha = a, style = Stroke(width = stroke, cap = StrokeCap.Round))
-                }
-            }
-            .padding(BracketOutset)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Image
-            },
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(SampleCrop.Full.aspect)
-                .graphicsLayer {
-                    val p = photoIn()
-                    alpha = p
-                    val sc = PHOTO_START_SCALE + (1f - PHOTO_START_SCALE) * p
-                    scaleX = sc
-                    scaleY = sc
-                }
-                .then(
-                    if (dark) {
-                        Modifier.border(1.dp, ring, AppShapes.medium)
-                    } else {
-                        Modifier.shadow(PhotoShadow, AppShapes.medium, clip = false)
-                    },
-                )
-                .clip(AppShapes.medium),
-        ) {
-            SamplePhoto(
-                crop = SampleCrop.Full,
-                modifier = Modifier.fillMaxSize().scanBand(primary) {
-                    val v = scan()
-                    if (v <= 0f || v >= 1f) -1f else TEXT_BLOCK_TOP + (TEXT_BLOCK_BOTTOM - TEXT_BLOCK_TOP) * v
-                },
-            )
-            SampleBadge(Modifier.align(Alignment.TopStart).padding(AppDimens.SpacingMd))
-        }
-    }
-}
-
-/**
- * "Found N of 6 tasks", N ticking as the band passes each sixth of the text block. Only the final
- * value is a polite live region, so TalkBack announces once, not six times.
- */
-@Composable
-private fun FoundCounter(scan: () -> Float) {
-    val total = SAMPLE_ITEMS.size
-    val found by remember { derivedStateOf { ceil(scan() * total).toInt().coerceIn(1, total) } }
-    Text(
-        text = stringResource(Res.string.onboarding_sample_found, found, total),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = if (found == total) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
-    )
-}
-
-@Composable
-private fun StatusText(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
-}
-
-/**
- * A picture of the list being saved, not a live list: navigation lands on the real checklist detail
- * right after. Rises 24dp + fades in, rows staggered ([progress] `0..1`, draw phase only). The header
- * thumbnail is the photo's handwriting crop — a cover crop of the full frame showed the desk.
- */
-@Composable
-private fun ResultCard(progress: () -> Float) {
-    val items = SAMPLE_ITEMS
-    val divider = MaterialTheme.colorScheme.outlineVariant
-    val description = sampleNoteDescription()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val p = progress()
-                alpha = (p / CARD_FADE_SHARE).coerceIn(0f, 1f)
-                translationY = (1f - p) * CardRise.toPx()
-            }
-            .groupSegment(GroupPosition.Single),
-    ) {
-        Row(
-            modifier = Modifier.padding(AppDimens.SpacingLg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-        ) {
-            SamplePhoto(
-                crop = SampleCrop.Text,
-                modifier = Modifier
-                    .size(ThumbWidth, ThumbHeight)
-                    .clip(AppShapes.small)
-                    .clearAndSetSemantics {
-                        contentDescription = description
-                        role = Role.Image
-                    },
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.onboarding_sample_checklist_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(Res.string.onboarding_sample_list_meta),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        items.forEachIndexed { i, item ->
-            if (i > 0) {
-                Box(
-                    Modifier
-                        .padding(start = RowDividerInset)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(divider),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val start = CARD_FADE_SHARE + i * ROW_STAGGER_SHARE
-                        alpha = ((progress() - start) / ROW_FADE_SHARE).coerceIn(0f, 1f)
-                    }
-                    .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Not interactive: the glyph has no semantics; the row reads as plain text.
-                AppRoundCheckbox(checked = false)
-                Spacer(Modifier.width(AppDimens.SpacingMd))
-                Text(
-                    text = stringResource(item),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-        Spacer(Modifier.height(AppDimens.SpacingXs))
-    }
-}
 
 /**
  * The typed-text AI loader (DESIGN_SPEC 2026-11-17 §L2): the headline, the user's own words in
@@ -730,22 +403,7 @@ internal object AiLoaderTimeline {
 }
 
 // Fixed sizes without a token (DESIGN_SPEC §2.4 / §3.3).
-private val PhotoMaxWidth = 280.dp
-private val PhotoMinWidth = 120.dp
-private val PhotoSideRoom = 64.dp
-private val PhotoVerticalRoom = 168.dp
-private val PhotoShadow = 6.dp
-private val BracketOutset = 8.dp
-private val BracketStroke = 3.dp
-private val BracketArm = 28.dp
-private val BracketRadius = 12.dp
-private const val BRACKET_START_SCALE = 1.08f
-private const val PHOTO_START_SCALE = 0.94f
 private val OverlayMaxWidth = 560.dp
-private val CardRise = 24.dp
-private val RowDividerInset = 52.dp
-private val ThumbWidth = 44.dp
-private val ThumbHeight = 52.dp
 private const val PROMPT_MAX_LINES = 3
 private const val PROMPT_TWO_LINE_FONT_SCALE = 1.5f
 
@@ -755,13 +413,3 @@ private val LoaderRingStroke = 2.dp
 private const val ENTRY_FADE_MS = 220f
 private const val ENTRY_STAGGER_MS = 40f
 private const val ENTRY_TOTAL_MS = 340
-
-private const val SCAN_MS = 1000
-private const val LIST_IN_MS = 400
-private const val HOLD_MS = 300L
-private const val REDUCED_NOTE_MS = 300L
-private const val REDUCED_LIST_MS = 600
-private const val CARD_FADE_SHARE = 0.4f
-private const val ROW_STAGGER_SHARE = 0.1f
-private const val ROW_FADE_SHARE = 0.1f
-

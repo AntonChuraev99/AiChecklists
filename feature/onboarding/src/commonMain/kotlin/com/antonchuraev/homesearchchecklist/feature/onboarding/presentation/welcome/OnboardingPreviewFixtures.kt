@@ -22,7 +22,7 @@ internal object OnboardingPreviewFixtures {
     val now = LocalDateTime(2026, 12, 25, 14, 20).toInstant(TimeZone.currentSystemDefault())
 
     // ── First task ──
-    val firstTaskEmpty = OnboardingUiState(isCallAvailable = true)
+    val firstTaskEmpty = OnboardingUiState(isCallAvailable = true, aiBreakdowns = AiBreakdowns.Left(5))
     val firstTaskTyped = firstTask("Book a dentist appointment")
     val firstTaskExample = firstTaskExample("Call Mom")
     val firstTaskSheet = firstTaskEmpty.copy(isStartSheetOpen = true)
@@ -67,11 +67,11 @@ internal object OnboardingPreviewFixtures {
     val talkTranscribing = talkDefault.copy(phase = OnboardingPhase.Transcribing(OnboardingStep.Talk))
     val talkLeaving = talkTyped.copy(phase = OnboardingPhase.Leaving(OnboardingSeed.Chat))
 
-    // ── Overlays ──
-    val sampleReading = attachDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
-    val sampleReady = attachDefault.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Ready))
-    val sampleFromStartSheet = firstTaskEmpty.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Reading))
+    // ── Example ──
+    val exampleReading = OnboardingUiState(step = OnboardingStep.Example, isCallAvailable = true)
+    val exampleRead = exampleReading.copy(isExampleRead = true)
 
+    // ── Overlays ──
     val aiGenerating = writeTyped.copy(phase = OnboardingPhase.AiGenerating(prompt = TYPED))
     val aiGeneratingSlowLongPrompt =
         writeTypedLong.copy(phase = OnboardingPhase.AiGenerating(prompt = TYPED_LONG, isSlow = true))
@@ -103,9 +103,8 @@ internal object OnboardingPreviewFixtures {
         "talkRecording" to talkRecording,
         "talkTranscribing" to talkTranscribing,
         "talkLeaving" to talkLeaving,
-        "sampleReading" to sampleReading,
-        "sampleReady" to sampleReady,
-        "sampleFromStartSheet" to sampleFromStartSheet,
+        "exampleReading" to exampleReading,
+        "exampleRead" to exampleRead,
         "aiGenerating" to aiGenerating,
         "aiGeneratingSlowLongPrompt" to aiGeneratingSlowLongPrompt,
     )

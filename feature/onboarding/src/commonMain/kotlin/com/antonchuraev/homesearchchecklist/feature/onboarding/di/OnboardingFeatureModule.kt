@@ -1,11 +1,32 @@
 package com.antonchuraev.homesearchchecklist.feature.onboarding.di
 
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AiActionCostProvider
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.AiBreakdowns
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.OnboardingAccount
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.SessionOnboardingAccount
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.WelcomeOnboardingViewModel
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.aiBreakdownsOf
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+
+/** The wallet of the credits badge at the server's price, which is asked for once there is a wallet to divide. */
+private fun aiBreakdowns(badges: CreditsBadgeProvider, costs: AiActionCostProvider): Flow<AiBreakdowns> = channelFlow {
+    val badge = badges.badge()
+    launch {
+        badge.first { it.isBalanceKnown }
+        // Logs its own failure; the band then names no number.
+        costs.refresh()
+    }
+    combine(badge, costs.actionCost, ::aiBreakdownsOf).distinctUntilChanged().collect(::send)
+}
 
 val onboardingFeatureModule = module {
     factory<OnboardingAccount> {
@@ -33,6 +54,8 @@ val onboardingFeatureModule = module {
             dateParser = get(),
             account = get(),
             reminderQuestion = getOrNull(),
+            itemDates = get(),
+            aiBreakdowns = aiBreakdowns(badges = get(), costs = get()),
             isCallAvailable = params.getOrNull<Boolean>() ?: false,
             isDebugBuild = get(named("isDebugBuild")),
         )

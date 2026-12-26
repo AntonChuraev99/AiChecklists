@@ -21,6 +21,7 @@ import aichecklists.core.designsystem.generated.resources.onboarding_welcome_cre
 import aichecklists.core.designsystem.generated.resources.onboarding_write_ideas_title
 import aichecklists.core.designsystem.generated.resources.onboarding_write_subtitle
 import aichecklists.core.designsystem.generated.resources.onboarding_write_title
+import aichecklists.core.designsystem.generated.resources.open_link_failed
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
@@ -68,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -76,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -111,6 +114,7 @@ import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welc
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.TalkComposerPlate
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.awaitFrameMillis
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -138,6 +142,8 @@ fun WelcomeOnboardingScreen(
 
     val state by viewModel.screenState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
 
     // Snackbar keys are resolved here: the ViewModel never touches Compose Resources for UI text.
     // rememberUpdatedState: resources resolve asynchronously, and the collector below is launched
@@ -213,6 +219,14 @@ fun WelcomeOnboardingScreen(
             }
         },
         voiceLevel = recorder.level,
+        onOpenLink = { url ->
+            try {
+                uriHandler.openUri(url)
+            } catch (e: Exception) {
+                logger.error(TAG, "$url was not opened: ${e.message}", e)
+                scope.launch { snackbarHostState.showSnackbar(getString(Res.string.open_link_failed)) }
+            }
+        },
     )
 }
 
@@ -224,15 +238,16 @@ fun WelcomeOnboardingScreen(
 
 /**
  * The whole onboarding surface, stateless. Picks the surface from [OnboardingUiState.phase]:
- * sample overlay, AI loader, or the step. Owns back handling: ← / system back on a branch screen goes
+ * AI loader or the step. Owns back handling: ← / system back on a branch screen goes
  * to the first one; while busy back is swallowed; on the first screen the OS owns back.
  *
- * `Leaving(Sample)` / `Leaving(Typed)` keep their overlay on screen (same call site, so the overlay's
+ * `Leaving(Typed)` keeps its overlay on screen (same call site, so the overlay's
  * animation state survives) — the chrome must not flash back for the frame before navigation.
  *
  * @param onVoicePressStart finger down on a composer mic (the Route starts the recorder).
  * @param onVoicePressEnd finger up; `true` = cancelled (dragged off), `false` = stop and transcribe.
  * @param voiceLevel loudness 0..1 of the running recording, for the first screen's field.
+ * @param onOpenLink a link of the terms line.
  * @param nowMillis fixed by the screenshot tests; null = the clock.
  */
 @Composable
@@ -244,6 +259,7 @@ fun OnboardingContent(
     onVoicePressStart: () -> Unit = {},
     onVoicePressEnd: (cancel: Boolean) -> Unit = {},
     voiceLevel: (() -> Float)? = null,
+    onOpenLink: (url: String) -> Unit = {},
     nowMillis: Long? = null,
 ) {
     PlatformBackHandler(enabled = state.step != OnboardingStep.FirstTask || state.isBusy) {
@@ -255,14 +271,8 @@ fun OnboardingContent(
         // height check — which AppWindowSizeClass does not model — is local.
         val window = OnboardingWindow.of(rememberAppWindowSizeClass(), maxHeight)
         val phase = state.phase
-        val showsSample = phase is OnboardingPhase.SampleRunning || phase == OnboardingPhase.Leaving(OnboardingSeed.Sample)
         val showsAi = phase is OnboardingPhase.AiGenerating || phase == OnboardingPhase.Leaving(OnboardingSeed.Typed)
         when {
-            showsSample ->
-                SampleAnalyzingOverlay(
-                    stage = (phase as? OnboardingPhase.SampleRunning)?.stage ?: SampleStage.Ready,
-                    onFinished = { onIntent(OnboardingIntent.OnSampleAnimationFinished) },
-                )
             showsAi ->
                 AiGeneratingLoader(
                     prompt = (phase as? OnboardingPhase.AiGenerating)?.prompt ?: state.inputText,
@@ -283,15 +293,16 @@ fun OnboardingContent(
                             onCancel = { onVoicePressEnd(true) },
                             level = voiceLevel,
                         ),
+                        onOpenLink = onOpenLink,
                         nowMillis = nowMillis,
                     )
                 } else {
-                    BranchChrome(state, step, settled, onIntent, window, onVoicePressStart, onVoicePressEnd)
+                    BranchChrome(state, step, settled, onIntent, window, onVoicePressStart, onVoicePressEnd, nowMillis)
                 }
             }
         }
         // The first screen shows its messages above its own dock.
-        if (state.step != OnboardingStep.FirstTask || showsSample || showsAi) {
+        if (state.step != OnboardingStep.FirstTask || showsAi) {
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
@@ -343,8 +354,7 @@ private fun OnboardingSteps(
             if (reduced) {
                 fadeIn(tween(AppMotion.ReducedMotionMillis)) togetherWith fadeOut(tween(AppMotion.ReducedMotionMillis))
             } else {
-                // First screen → branch is forward; branch → first screen is back (branches never swap).
-                val forward = targetState.index > initialState.index
+                val forward = targetState != OnboardingStep.FirstTask
                 val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
                 (slideInHorizontally(AppMotion.spatialDefaultTween()) { sign * it / 4 } + fadeIn(AppMotion.effectsDefaultTween())) togetherWith
                     (slideOutHorizontally(AppMotion.spatialDefaultTween()) { -sign * it / 4 } + fadeOut(AppMotion.effectsDefaultTween()))
@@ -363,6 +373,7 @@ private fun BranchChrome(
     window: OnboardingWindow,
     onVoicePressStart: () -> Unit,
     onVoicePressEnd: (cancel: Boolean) -> Unit,
+    nowMillis: Long?,
 ) {
     // The BOTTOM nav-bar inset is left to each step (below): Talk's composer plate paints its
     // bottom-chrome band under the nav bar and pads itself inside it — the system-nav zone reads as
@@ -378,7 +389,7 @@ private fun BranchChrome(
     ) {
         OnboardingTopBar(
             stepIndex = step.index,
-            stepCount = OnboardingStep.count,
+            stepCount = if (step == OnboardingStep.Example) 0 else OnboardingStep.count,
             enabled = !state.isBusy,
             onBack = { onIntent(OnboardingIntent.OnBack) },
             onSkip = { onIntent(OnboardingIntent.OnSkip) },
@@ -391,6 +402,7 @@ private fun BranchChrome(
         ) {
             when (step) {
                 OnboardingStep.FirstTask -> Unit // Not a branch: it has a frame of its own.
+                OnboardingStep.Example -> ExampleStep(state, onIntent, window, nowMillis)
                 OnboardingStep.Write -> WriteStep(
                     state, onIntent, window,
                     settled = settled,
@@ -752,7 +764,7 @@ private fun rememberVoiceRefocus(phase: OnboardingPhase, focusRequester: FocusRe
                 if (holder.refocus && allowed) focusRequester.requestFocus()
                 holder.refocus = false
             }
-            // Any other phase (leaving, AI, sample) ends the dictation without a way back to typing.
+            // Any other phase (leaving, AI) ends the dictation without a way back to typing.
             phase != OnboardingPhase.Idle -> {
                 holder.sawVoicePhase = false
                 holder.refocus = false

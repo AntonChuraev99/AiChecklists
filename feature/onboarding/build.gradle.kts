@@ -33,6 +33,8 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.androidx.navigation.compose)
+            // ItemDates over the real reminder limit.
+            implementation(projects.core.remoteconfig.api)
         }
         commonMain.dependencies {
             implementation(projects.core.navigation.api)

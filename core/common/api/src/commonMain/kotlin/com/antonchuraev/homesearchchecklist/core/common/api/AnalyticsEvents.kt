@@ -37,24 +37,31 @@ object AnalyticsEvents {
         // Since 2026-11-17 step 2 is one screen per choice (Write / Attach / Talk); spec:
         // docs/designs/onboarding-steps-2026-11-17/FEATURE_SPEC.md §7.
 
-        // Since 2026-12-26 step 1 is the person's own first task, and every event carries FLOW_VERSION = 2.
-        // Spec: docs/designs/first-minutes-2026-12-25/SPEC.md §16.
+        // Since 2026-12-26 step 1 is the person's own first task, and every event carries FLOW_VERSION: 2, then 3
+        // with the tiles. Specs: docs/designs/first-minutes-2026-12-25/SPEC.md §16 and
+        // docs/designs/onboarding-best-2026-12-26/SPEC.md §3.
 
         /**
-         * A step became visible. Params: STEP (first_task/write/attach/talk; `showcase` before 2026-12-26,
+         * A step became visible. Params: STEP (first_task/example/write/attach/talk; `showcase` before 2026-12-26,
          * `try_it` before 2026-11-17),
-         * STEP_INDEX (1/2/2/2), STEP_COUNT (2).
+         * STEP_INDEX (1/1/2/2/2), STEP_COUNT (2).
          */
         const val STEP_VIEWED = "onboarding_step_viewed"
 
         /**
-         * A row of the start sheet, a Showcase tile before 2026-12-26. Params: MODE (write/attach/talk;
-         * `default` = the removed CTA, before 2026-11-17).
+         * Another way to start. Params: MODE (write/attach/talk; `default` = the removed CTA, before
+         * 2026-11-17), SOURCE (tile/sheet/band/example, since flow 3).
          */
         const val MODE_SELECTED = "onboarding_mode_selected"
 
-        /** The bundled sample was started. Params: ORIGIN (card/ai_error/start_sheet, once showcase). No AI, no credits. */
+        /**
+         * The example was opened. Params: ORIGIN (first_screen/card/ai_error/start_sheet, once showcase). No AI,
+         * no credits; since flow 3 no list either.
+         */
         const val SAMPLE_USED = "onboarding_sample_used"
+
+        /** A way on from the example. Params: CHOICE (own_photo/write). */
+        const val SAMPLE_NEXT = "onboarding_sample_next"
 
         /**
          * A starter chip created its preset list (KEY = WelcomeStarterTemplate.key), or an example of the
@@ -89,7 +96,7 @@ object AnalyticsEvents {
         /** An action of the AI-failure box. Params: ACTION (sample/plain_list). */
         const val FALLBACK_ACTION = "onboarding_fallback_action"
 
-        /** "Start with a photo, file or chat" on the first screen opened its sheet. */
+        /** "How do you want to start?" opened: where the first screen has no room for its tiles. */
         const val START_SHEET_OPENED = "onboarding_start_sheet_opened"
 
         /** "I have an account" ended. Params: RESULT (lists / no_lists / cancelled / offline / failed). */
@@ -1427,8 +1434,11 @@ object AnalyticsParams {
     /** How Try it was entered: default | write | attach | talk. */
     const val MODE = "mode"
 
-    /** Where the sample was started from: card | ai_error. */
+    /** Where the example was opened from: first_screen | card | ai_error | start_sheet. */
     const val ORIGIN = "origin"
+
+    /** What was chosen under the example: own_photo | write. */
+    const val CHOICE = "choice"
 
     /** Whether the chat opened with the typed text in its composer ("true"/"false"). */
     const val PREFILLED = "prefilled"
@@ -1442,7 +1452,7 @@ object AnalyticsParams {
     /** How onboarding was finished (OnboardingSeed.wire) on onboarding_completed. */
     const val SEED = "seed"
 
-    /** Which layout of the first run sent an `onboarding_*` event: 2 = the first screen takes a task; absent = the showcase. */
+    /** Which layout of the first run sent an `onboarding_*` event: 3 = with the tiles, 2 = the first screen takes a task; absent = the showcase. */
     const val FLOW_VERSION = "flow_version"
 
     /** Something was typed on the screen that was left. The text itself is never sent. */
@@ -1872,7 +1882,7 @@ enum class ChecklistSource(val wire: String) {
     /** Recurring weekly checklist spawned from its parent — a Premium feature. */
     WEEKLY("weekly"),
 
-    /** Onboarding "Try with this note": the bundled sample saved as a real list, no AI. */
+    /** Not sent since flow 3: the example saves nothing. Until then, the bundled sample saved as a real list. */
     ONBOARDING_SAMPLE("onboarding_sample"),
 
     /** Onboarding starter chip: a preset list, no AI. */

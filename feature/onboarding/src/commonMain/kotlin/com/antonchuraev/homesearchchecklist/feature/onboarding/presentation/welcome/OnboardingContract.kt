@@ -4,12 +4,6 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.onboarding_example_bill
 import aichecklists.core.designsystem.generated.resources.onboarding_example_call
 import aichecklists.core.designsystem.generated.resources.onboarding_example_plants
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_1
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_2
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_3
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_4
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_5
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_item_6
 import aichecklists.core.designsystem.generated.resources.onboarding_talk_starter_1
 import aichecklists.core.designsystem.generated.resources.onboarding_talk_starter_2
 import aichecklists.core.designsystem.generated.resources.onboarding_talk_starter_3
@@ -24,9 +18,10 @@ import org.jetbrains.compose.resources.StringResource
 
 /*
  * Contract of the `ai_welcome` onboarding: the first task -> optionally one screen per other start
- * (Write / Attach / Talk), opened from the "How do you want to start?" sheet.
+ * (Write / Attach / Talk), opened by the tiles of the first screen or its "How do you want to start?" sheet,
+ * or the example: a picture of a note being taken apart, which saves nothing.
  *
- * The first screen is specified in docs/designs/first-minutes-2026-12-25/SPEC.md §3; the three branches
+ * The first screen and the example are specified in docs/designs/onboarding-best-2026-12-26/SPEC.md §3; the three branches
  * (finishes, voice, analytics) in docs/designs/onboarding-steps-2026-11-17/FEATURE_SPEC.md.
  *
  * Rendered by the stateless UI; driven by WelcomeOnboardingViewModel. WelcomeStarterTemplate and
@@ -51,6 +46,10 @@ data class OnboardingUiState(
     val due: DraftDueUiState = DraftDueUiState(),
     /** The example standing in the field as it was tapped; null once the person changed anything. */
     val example: OnboardingExample? = null,
+    /** The note of the example has been read: its tasks and the two ways on are shown. */
+    val isExampleRead: Boolean = false,
+    /** What the band over a long text says about its price. */
+    val aiBreakdowns: AiBreakdowns = AiBreakdowns.Unknown,
     /** "How do you want to start?" is open. */
     val isStartSheetOpen: Boolean = false,
     /** "I have an account" is running. Not a [phase]: the field stays usable meanwhile. */
@@ -86,33 +85,65 @@ data class OnboardingUiState(
 
     /** An example never replaces the person's own words. */
     val canTakeExample: Boolean get() = inputText.isBlank() || example != null
+
+    /** The text is more than one task: the first screen offers to split it. */
+    val offersSplit: Boolean get() = looksLikeSeveralTasks(inputText)
+}
+
+/** How many times the AI can still take a text apart, as the wallet stands. */
+sealed interface AiBreakdowns {
+    /** The balance or the price is not loaded: nothing is promised. */
+    data object Unknown : AiBreakdowns
+
+    data object Premium : AiBreakdowns
+
+    data class Left(val count: Int) : AiBreakdowns
 }
 
 /**
- * The screens. Write / Attach / Talk are three branches of the SAME step 2: [index] is the 1-based
- * `step_index` analytics value (1/2/2/2), [count] stays 2, [wire] is the `step` param.
+ * The screens. The example belongs to the first step, Write / Attach / Talk are three branches of the SAME
+ * step 2: [index] is the 1-based `step_index` analytics value, [count] stays 2, [wire] is the `step` param.
  */
 enum class OnboardingStep(val index: Int, val wire: String) {
     FirstTask(index = 1, wire = "first_task"),
+    Example(index = 1, wire = "example"),
     Write(index = 2, wire = "write"),
     Attach(index = 2, wire = "attach"),
     Talk(index = 2, wire = "talk"),
     ;
 
     /** A screen with the composer (and therefore the mic). */
-    val hasComposer: Boolean get() = this != Attach
+    val hasComposer: Boolean get() = this != Attach && this != Example
 
     companion object {
-        /** Steps in the progress bar — NOT [entries].size: the three branches are one step. */
+        /** Steps in the progress bar — NOT [entries].size: several screens are one step. */
         const val count: Int = 2
     }
 }
 
-/** A row of the start sheet. [wire] is the `mode` param of `onboarding_mode_selected`; [step] is where it leads. */
+/** Another way to start. [wire] is the `mode` param of `onboarding_mode_selected`; [step] is where it leads. */
 enum class OnboardingMode(val wire: String, val step: OnboardingStep) {
     Write("write", OnboardingStep.Write),
     Attach("attach", OnboardingStep.Attach),
     Talk("talk", OnboardingStep.Talk),
+}
+
+/** Where a way to start was chosen: the `source` param of `onboarding_mode_selected`. */
+enum class OnboardingModeSource(val wire: String) {
+    Tile("tile"),
+    Sheet("sheet"),
+
+    /** "Split into tasks" over a long text. */
+    Band("band"),
+
+    /** "Try with my own photo" under the example. */
+    Example("example"),
+}
+
+/** The two ways on under the example: the `choice` param of `onboarding_sample_next`. */
+enum class OnboardingExampleNext(val wire: String) {
+    OwnPhoto("own_photo"),
+    Write("write"),
 }
 
 /** The three examples of the first screen. [key] is the `key` param of `onboarding_chip_tapped`. */
@@ -160,9 +191,6 @@ sealed interface OnboardingPhase {
      */
     data class Creating(val seed: OnboardingSeed) : OnboardingPhase
 
-    /** The sample overlay is up. [stage] drives "Reading the note…" -> "Your list is ready". */
-    data class SampleRunning(val stage: SampleStage) : OnboardingPhase
-
     /**
      * Typed text is being turned into a checklist by AI. Full-screen loader with the quoted [prompt];
      * [isSlow] flips to true after 8 s ("Still working on it…").
@@ -189,15 +217,6 @@ sealed interface OnboardingPhase {
     data class Leaving(val seed: OnboardingSeed) : OnboardingPhase
 }
 
-/** Stages of the sample overlay (DESIGN_SPEC §1.5 / §7). */
-enum class SampleStage {
-    /** The note is being "read"; the checklist write may still be running. */
-    Reading,
-
-    /** The checklist is saved; the ResultCard is shown. The UI reports the end of its animation. */
-    Ready,
-}
-
 /** Which AI-failure box is shown under the field. Both offer the same two AI-free actions. */
 enum class OnboardingAiError(val wire: String) {
     /** Server / network / timeout / unknown — "Gisti can't reach the AI right now". */
@@ -210,7 +229,7 @@ enum class OnboardingAiError(val wire: String) {
     NothingFound("nothing_found"),
 }
 
-/** Where a "Try the sample" tap came from (analytics `origin` on `onboarding_sample_used`). */
+/** Where the example was opened from (analytics `origin` on `onboarding_sample_used`). */
 enum class SampleOrigin(val wire: String) {
     /** The photo card's CTA on Attach. */
     Card("card"),
@@ -218,7 +237,10 @@ enum class SampleOrigin(val wire: String) {
     /** "Try the sample" in the AI-error box on Write. */
     AiError("ai_error"),
 
-    /** "Show an example" in the start sheet: the zero-decision path, straight from step 1. */
+    /** "Example" over the tiles of the first screen. */
+    FirstScreen("first_screen"),
+
+    /** "Show an example" in the start sheet. */
     StartSheet("start_sheet"),
 }
 
@@ -229,8 +251,6 @@ enum class SampleOrigin(val wire: String) {
  */
 sealed interface OnboardingSeed {
     val wire: String
-
-    data object Sample : OnboardingSeed { override val wire = "sample" }
 
     data class OwnFile(val kind: AnalyzeInputKind) : OnboardingSeed {
         override val wire: String get() = "own_file_${kind.wire}"
@@ -273,13 +293,23 @@ sealed interface OnboardingIntent : Intent {
     data object OnStartSheetOpen : OnboardingIntent
     data object OnStartSheetDismiss : OnboardingIntent
 
-    /** A row of the start sheet: go to [mode]'s own screen (Write / Attach / Talk). */
-    data class OnModeClick(val mode: OnboardingMode) : OnboardingIntent
+    /** Go to [mode]'s own screen (Write / Attach / Talk). */
+    data class OnModeClick(val mode: OnboardingMode, val source: OnboardingModeSource) : OnboardingIntent
 
-    // "Show an example" in the sheet = OnSampleClick(SampleOrigin.StartSheet).
+    /** The band over a long text: the AI takes it apart, as Send on Write does. */
+    data object OnSplitClick : OnboardingIntent
+
+    // ── Example ──────────────────────────────────────────────────────────────
+    /** Opens the example. */
+    data class OnSampleClick(val origin: SampleOrigin) : OnboardingIntent
+
+    /** The note is read to the end, or a tap asked for the result at once. */
+    data object OnExampleRead : OnboardingIntent
+
+    data class OnExampleNext(val next: OnboardingExampleNext) : OnboardingIntent
 
     // ── Shared chrome ────────────────────────────────────────────────────────
-    /** Top-bar ← or system back. Write / Attach / Talk -> the first screen; ignored there and while busy. */
+    /** Top-bar ← or system back. Any other screen -> the first one; ignored there and while busy. */
     data object OnBack : OnboardingIntent
 
     data object OnSkip : OnboardingIntent
@@ -326,13 +356,7 @@ sealed interface OnboardingIntent : Intent {
         val stop: OnboardingVoiceStop? = null,
     ) : OnboardingIntent
 
-    // ── Write / Attach / start sheet finishes ────────────────────────────────
-    /** "Try with this note" (Attach card), "Try the sample" (AI-error box) or "Show an example" (start sheet). */
-    data class OnSampleClick(val origin: SampleOrigin) : OnboardingIntent
-
-    /** The overlay finished its "ready" animation; navigation may happen once the write is done too. */
-    data object OnSampleAnimationFinished : OnboardingIntent
-
+    // ── Write / Attach finishes ──────────────────────────────────────────────
     /** Attach: a source card (Photo / PDF / Link / Voice) -> the Analyze screen with that input. */
     data class OnOwnSourceClick(val kind: AnalyzeInputKind) : OnboardingIntent
 
@@ -342,20 +366,6 @@ sealed interface OnboardingIntent : Intent {
     /** AI-error box "Save as a plain list". */
     data object OnSavePlainListClick : OnboardingIntent
 }
-
-/**
- * The sample note's six items — ONE list for both the checklist the sample run writes
- * (WelcomeOnboardingViewModel) and the ResultCard picture of it (OnboardingOverlays), so the card
- * can never show a list that differs from the one the user lands on.
- */
-internal val SAMPLE_ITEMS: List<StringResource> = listOf(
-    Res.string.onboarding_sample_item_1,
-    Res.string.onboarding_sample_item_2,
-    Res.string.onboarding_sample_item_3,
-    Res.string.onboarding_sample_item_4,
-    Res.string.onboarding_sample_item_5,
-    Res.string.onboarding_sample_item_6,
-)
 
 sealed interface OnboardingSideEffect : SideEffect {
     /**

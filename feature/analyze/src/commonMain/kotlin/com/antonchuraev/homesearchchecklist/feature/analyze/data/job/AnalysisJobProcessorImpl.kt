@@ -57,6 +57,8 @@ class AnalysisJobProcessorImpl(
     /** Localized fallback name for a checklist the server did not name (Compose Resources stay out of here). */
     private val defaultChecklistName: suspend () -> String,
     private val aiModelExperimentTracker: AiModelExperimentTracker? = null,
+    /** Dates named by the items of a list that opens without a review: the list itself shows them. */
+    private val setItemDates: suspend (checklistId: Long) -> Unit = {},
 ) : AnalysisJobProcessor {
 
     override suspend fun process(jobId: String, isLastAttempt: Boolean): ProcessResult {
@@ -187,6 +189,7 @@ class AnalysisJobProcessorImpl(
                         "has_folders" to result.hasFolders,
                     ),
                 )
+                setItemDates(created.id)
                 AnalysisJobOutcome.CreatedChecklist(
                     checklistId = created.id,
                     checklistName = created.name,

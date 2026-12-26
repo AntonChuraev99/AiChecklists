@@ -61,7 +61,7 @@ internal fun FirstTaskTopBar(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = AppDimens.MinTouchTarget)
-            .padding(horizontal = AppDimens.SpacingSm),
+            .padding(horizontal = AppDimens.SpacingXs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -134,7 +134,8 @@ private fun CornerSpinner(color: Color) = CircularProgressIndicator(
 )
 
 /**
- * The bar of Write / Attach / Talk (DESIGN_SPEC §1.1): ← · 2-segment progress · Skip. The progress sits
+ * The bar of every screen but the first (DESIGN_SPEC §1.1): ← · 2-segment progress · Skip, the example without
+ * the progress ([stepCount] 0). The progress sits
  * in a WEIGHTED centre slot, not absolutely centred: at RU × fontScale 2.0 "Пропустить" is wide enough
  * that an absolutely centred bar would touch it.
  */
@@ -164,7 +165,7 @@ internal fun OnboardingTopBar(
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            StepProgress(current = stepIndex, count = stepCount)
+            if (stepCount > 0) StepProgress(current = stepIndex, count = stepCount)
         }
         SkipButton(enabled = enabled, onClick = onSkip)
     }

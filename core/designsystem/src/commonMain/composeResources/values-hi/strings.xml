@@ -113,15 +113,6 @@
     <string name="onboarding_sample_note_struck">जिम</string>
     <string name="onboarding_sample_note_6">योगा गुरु</string>
     <string name="onboarding_sample_reading">नोट पढ़ रहा हूँ…</string>
-    <string name="onboarding_sample_ready">आपकी सूची तैयार है</string>
-    <string name="onboarding_sample_list_meta">नमूना नोट से</string>
-    <string name="onboarding_sample_checklist_name">इस हफ़्ते</string>
-    <string name="onboarding_sample_item_1">रविवार के बारे में माँ को फ़ोन करें</string>
-    <string name="onboarding_sample_item_2">दूध, दही और ब्रेड ख़रीदें</string>
-    <string name="onboarding_sample_item_3">मंगलवार दोपहर 3 बजे डेंटिस्ट</string>
-    <string name="onboarding_sample_item_4">15 तारीख़ से पहले बिजली का बिल भरें</string>
-    <string name="onboarding_sample_item_5">लाइब्रेरी की किताबें लौटाएँ</string>
-    <string name="onboarding_sample_item_6">गुरुवार को योगा क्लास</string>
     <string name="onboarding_try_type_placeholder">जैसे: छुट्टियों की पैकिंग</string>
     <string name="onboarding_try_type_empty_hint">पहले लक्ष्य लिखें, या नीचे कोई आइडिया चुनें</string>
     <string name="onboarding_try_talk_title">Gisti से बात करें</string>
@@ -154,7 +145,6 @@
     <string name="onboarding_talk_starter_1">मेरा हफ़्ता प्लान करो</string>
     <string name="onboarding_talk_starter_2">यात्रा की पैकिंग में मदद करो</string>
     <string name="onboarding_talk_starter_3">तुम क्या कर सकते हो?</string>
-    <string name="onboarding_sample_found">%2$d में से %1$d टास्क मिले</string>
 
     <!-- Navigation Drawer -->
     <string name="drawer_section_navigate">नेविगेट करें</string>
@@ -615,6 +605,7 @@
     <string name="cancel_reason_thanks">धन्यवाद — इससे मदद मिलती है।</string>
 
     <!-- Splash Screen -->
+    <string name="splash_title">Gisti</string>
     <string name="splash_loading">तैयारी हो रही है...</string>
 
     <!-- Errors (used in ViewModels via getString) -->
@@ -2285,40 +2276,6 @@
     <string name="home_hint_phone">ऐप खोले बिना "आज" देखें</string>
     <string name="home_hint_phone_action">होम स्क्रीन पर जोड़ें</string>
     <string name="home_hint_dismiss_a11y">यह सुझाव छिपाएं</string>
-    <string name="onb_q1_title">आप किन चीज़ों पर नज़र रखना चाहते हैं?</string>
-    <string name="onb_q1_body">तीन तक चुनें, या छोड़ दें।</string>
-    <string name="onb_q1_preview">आपके होम पर शुरुआत में</string>
-    <string name="onb_q1_limit">तीन तक। दूसरा चुनने के लिए कोई एक हटाएँ।</string>
-    <string name="onb_q1_continue">आगे बढ़ें</string>
-    <string name="onb_cat_study">पढ़ाई और परीक्षा</string>
-    <string name="onb_cat_work">काम और प्रोजेक्ट</string>
-    <string name="onb_cat_home">घर और राशन</string>
-    <string name="onb_cat_fitness">फ़िटनेस</string>
-    <string name="onb_cat_travel">यात्रा और पैकिंग</string>
-    <string name="onb_cat_routines">रोज़ की दिनचर्या</string>
-    <string name="onb_starter_study">परीक्षा की तैयारी</string>
-    <string name="onb_starter_work">प्रोजेक्ट की शुरुआत</string>
-    <string name="onb_starter_home">राशन</string>
-    <string name="onb_starter_fitness">घर पर वर्कआउट</string>
-    <string name="onb_starter_travel">वीकेंड ट्रिप</string>
-    <string name="onb_starter_routines">सुबह की दिनचर्या</string>
-    <string name="onb_q2_title">एक टास्क</string>
-    <string name="onb_q2_body">यह होम पर दिखेगा। रिमाइंडर आपकी मर्ज़ी।</string>
-    <string name="onb_q2_field">टास्क</string>
-    <string name="onb_q2_verb_call">कॉल करें…</string>
-    <string name="onb_q2_verb_buy">खरीदें…</string>
-    <string name="onb_q2_verb_pay">भुगतान करें…</string>
-    <string name="onb_q2_verb_book">बुक करें…</string>
-    <string name="onb_q2_remind">याद दिलाएँ</string>
-    <string name="onb_q2_today">आज</string>
-    <string name="onb_q2_tomorrow">कल</string>
-    <string name="onb_q2_none">रिमाइंडर नहीं</string>
-    <string name="onb_q2_time_a11y">रिमाइंडर का समय, %1$s</string>
-    <string name="onb_q2_notify_explainer">रिमाइंडर आप तक पहुँचे, इसके लिए सूचनाओं की अनुमति माँगी जाएगी।</string>
-    <string name="onb_q2_preview">होम पर</string>
-    <string name="onb_q2_cta">जोड़ें और याद दिलाएँ</string>
-    <string name="onb_q2_cta_no_reminder">जोड़ें</string>
-    <string name="onb_q2_empty_error">एक टास्क लिखें, या "छोड़ें" पर टैप करें।</string>
     <string name="desk_tag_new">नया</string>
     <string name="desk_tag_smaller">छोटा</string>
     <string name="desk_tag_bigger">बड़ा</string>
@@ -2851,7 +2808,6 @@
     <string name="onboarding_example_plants">पौधों को पानी देना</string>
     <string name="onboarding_example_plants_time">हर शनिवार</string>
     <string name="onboarding_example_a11y">%1$s, %2$s. इसे फ़ील्ड में डालता है</string>
-    <string name="onboarding_start_link">फ़ोटो, फ़ाइल या बातचीत से शुरू करें</string>
     <string name="onboarding_start_title">कैसे शुरू करें?</string>
     <string name="onboarding_start_source">फ़ोटो, फ़ाइल या लिंक</string>
     <string name="onboarding_start_source_caption">सूची बन जाएगी</string>
@@ -2909,4 +2865,33 @@
     <string name="plan_question_line">सुबह एक सूचना। टास्क न हों तो कुछ नहीं आएगा।</string>
     <string name="plan_question_yes">हाँ, %1$s बजे</string>
     <string name="plan_question_on">%1$s बजे दिन का प्लान भेजूँगा</string>
+
+    <!-- Onboarding, slice 1 (first screen, example, splash) and the dates of AI lists -->
+    <string name="onboarding_ways_label">या मुझे दे दीजिए, मैं सँभाल लूँगा</string>
+    <string name="onboarding_example_link">उदाहरण</string>
+    <string name="onboarding_way_photo_caption">नोट, रसीद, स्क्रीनशॉट</string>
+    <string name="onboarding_way_voice">बोलकर</string>
+    <string name="onboarding_way_voice_caption">आप बताइए, मैं लिख लूँगा</string>
+    <string name="onboarding_terms">आगे बढ़कर आप %1$s और %2$s स्वीकार करते हैं।</string>
+    <string name="onboarding_terms_terms">शर्तें</string>
+    <string name="onboarding_terms_privacy">निजता नीति</string>
+    <string name="onboarding_split_title">टास्क में बाँटें</string>
+    <string name="onboarding_split_ai">AI से</string>
+    <string name="onboarding_split_left">AI से। मुफ़्त बचे: %1$d</string>
+    <string name="onboarding_split_none">मुफ़्त AI बँटवारा नहीं बचा</string>
+    <string name="onboarding_note_result">नोट से 8 टास्क बने, तीन में तारीख है</string>
+    <string name="onboarding_note_own">अपनी फ़ोटो से करें</string>
+    <string name="onboarding_note_write">टास्क लिखें</string>
+    <string name="onboarding_note_call">रविवार के बारे में माँ को फ़ोन</string>
+    <string name="onboarding_note_milk">दूध</string>
+    <string name="onboarding_note_eggs">दही</string>
+    <string name="onboarding_note_bread">ब्रेड</string>
+    <string name="onboarding_note_dentist">दाँतों के डॉक्टर</string>
+    <string name="onboarding_note_electricity">बिजली का बिल भरना</string>
+    <string name="onboarding_note_library">लाइब्रेरी की किताबें लौटाना</string>
+    <string name="onboarding_note_yoga">योग</string>
+    <plurals name="analyze_dates_left_in_text">
+        <item quantity="one">%1$d तारीख टेक्स्ट में ही रहेगी। फ्री प्लान में एक्टिव रिमाइंडर: %2$d।</item>
+        <item quantity="other">%1$d तारीखें टेक्स्ट में ही रहेंगी। फ्री प्लान में एक्टिव रिमाइंडर: %2$d।</item>
+    </plurals>
 </resources>

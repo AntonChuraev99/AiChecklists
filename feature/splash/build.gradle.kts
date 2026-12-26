@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -13,8 +14,11 @@ kotlin {
         namespace = "com.antonchuraev.homesearchchecklist.feature.splash"
         compileSdk { version = release(libs.versions.android.compileSdk.get().toInt()) { minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt() } }
         minSdk = libs.versions.android.minSdk.get().toInt()
-        withHostTest {}
-}
+        // The screenshot test reads the Compose Resources strings and the cloud.
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
+    }
 
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
@@ -58,5 +62,19 @@ kotlin {
             implementation(projects.shared)
             implementation(projects.feature.create.data)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.roborazzi)
+            implementation(libs.roborazzi.compose)
+            implementation(libs.roborazzi.junit.rule)
+            implementation(libs.androidx.compose.ui.tooling)
+            implementation(libs.androidx.compose.ui.test.junit4)
+            implementation(libs.androidx.compose.ui.test.manifest)
+        }
     }
+}
+
+roborazzi {
+    outputDir.set(file("src/androidHostTest/roborazzi"))
 }

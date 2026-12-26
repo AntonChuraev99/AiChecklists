@@ -69,6 +69,7 @@ fun CaptureChipStrip(
  *
  * @param label null = the glyph alone; [description] then names it.
  * @param active the chip holds a value of the task, not an offer.
+ * @param note goes after [label], quieter: a time.
  * @param onClear a second target at the end, with [clearLabel], that takes the value back.
  * @param toggled non-null makes it an on / off control.
  * @param state what a screen reader says after the name ("Expanded").
@@ -93,6 +94,7 @@ fun CaptureChip(
     clearLabel: String = "",
     look: CaptureChipLook = CaptureChipLook.Dock,
     clickLabel: String? = null,
+    note: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val onSheet = look == CaptureChipLook.Sheet
@@ -145,6 +147,14 @@ fun CaptureChip(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = LabelMaxWidth),
+                )
+            }
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
         }

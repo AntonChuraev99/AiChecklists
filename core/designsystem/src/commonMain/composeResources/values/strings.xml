@@ -113,15 +113,6 @@
     <string name="onboarding_sample_note_struck">gym</string>
     <string name="onboarding_sample_note_6">yoga Thu</string>
     <string name="onboarding_sample_reading">Reading the note…</string>
-    <string name="onboarding_sample_ready">Your list is ready</string>
-    <string name="onboarding_sample_list_meta">From the sample note</string>
-    <string name="onboarding_sample_checklist_name">This week</string>
-    <string name="onboarding_sample_item_1">Call Mom about Sunday</string>
-    <string name="onboarding_sample_item_2">Buy milk, eggs and bread</string>
-    <string name="onboarding_sample_item_3">Dentist on Tuesday at 3 PM</string>
-    <string name="onboarding_sample_item_4">Pay the electricity bill by the 15th</string>
-    <string name="onboarding_sample_item_5">Return the library books</string>
-    <string name="onboarding_sample_item_6">Yoga class on Thursday</string>
     <string name="onboarding_try_type_placeholder">e.g. Pack for a beach trip</string>
     <string name="onboarding_try_type_empty_hint">Type a goal first, or pick an idea below</string>
     <string name="onboarding_try_talk_title">Talk it through with Gisti</string>
@@ -154,7 +145,6 @@
     <string name="onboarding_talk_starter_1">Plan my week</string>
     <string name="onboarding_talk_starter_2">Help me pack for a trip</string>
     <string name="onboarding_talk_starter_3">What can you do?</string>
-    <string name="onboarding_sample_found">Found %1$d of %2$d tasks</string>
 
     <!-- Navigation Drawer -->
     <string name="drawer_section_navigate">Navigate</string>
@@ -631,6 +621,7 @@
     <string name="cancel_reason_thanks">Thanks — this helps.</string>
 
     <!-- Splash Screen -->
+    <string name="splash_title">Gisti</string>
     <string name="splash_loading">Getting ready...</string>
 
     <!-- Errors (used in ViewModels via getString) -->
@@ -2448,40 +2439,6 @@
     <string name="home_hint_phone">See Today without opening the app</string>
     <string name="home_hint_phone_action">Add to home screen</string>
     <string name="home_hint_dismiss_a11y">Hide this hint</string>
-    <string name="onb_q1_title">What do you want to keep on top of?</string>
-    <string name="onb_q1_body">Pick up to three, or skip.</string>
-    <string name="onb_q1_preview">Your Home will start with</string>
-    <string name="onb_q1_limit">Up to three. Unpick one to choose another.</string>
-    <string name="onb_q1_continue">Continue</string>
-    <string name="onb_cat_study">Study &amp; exams</string>
-    <string name="onb_cat_work">Work &amp; projects</string>
-    <string name="onb_cat_home">Home &amp; groceries</string>
-    <string name="onb_cat_fitness">Fitness</string>
-    <string name="onb_cat_travel">Travel &amp; packing</string>
-    <string name="onb_cat_routines">Daily routines</string>
-    <string name="onb_starter_study">Exam prep</string>
-    <string name="onb_starter_work">Project kickoff</string>
-    <string name="onb_starter_home">Groceries</string>
-    <string name="onb_starter_fitness">Home workout</string>
-    <string name="onb_starter_travel">Weekend trip</string>
-    <string name="onb_starter_routines">Morning routine</string>
-    <string name="onb_q2_title">One task to start</string>
-    <string name="onb_q2_body">It goes on Home. A reminder is optional.</string>
-    <string name="onb_q2_field">Task</string>
-    <string name="onb_q2_verb_call">Call…</string>
-    <string name="onb_q2_verb_buy">Buy…</string>
-    <string name="onb_q2_verb_pay">Pay…</string>
-    <string name="onb_q2_verb_book">Book…</string>
-    <string name="onb_q2_remind">Remind me</string>
-    <string name="onb_q2_today">Today</string>
-    <string name="onb_q2_tomorrow">Tomorrow</string>
-    <string name="onb_q2_none">No reminder</string>
-    <string name="onb_q2_time_a11y">Reminder time, %1$s</string>
-    <string name="onb_q2_notify_explainer">You'll be asked to allow notifications so the reminder can reach you.</string>
-    <string name="onb_q2_preview">On Home</string>
-    <string name="onb_q2_cta">Add and remind me</string>
-    <string name="onb_q2_cta_no_reminder">Add</string>
-    <string name="onb_q2_empty_error">Type one task, or tap Skip.</string>
     <string name="desk_tag_new">New</string>
     <string name="desk_tag_smaller">Smaller</string>
     <string name="desk_tag_bigger">Bigger</string>
@@ -3005,7 +2962,6 @@
     <string name="onboarding_example_plants">Water the plants</string>
     <string name="onboarding_example_plants_time">Saturdays</string>
     <string name="onboarding_example_a11y">%1$s, %2$s. Puts it into the field</string>
-    <string name="onboarding_start_link">Start with a photo, file or chat</string>
     <string name="onboarding_start_title">How do you want to start?</string>
     <string name="onboarding_start_source">Photo, file or link</string>
     <string name="onboarding_start_source_caption">I'll turn it into a list</string>
@@ -3063,4 +3019,33 @@
     <string name="plan_question_line">One notification in the morning. No tasks, no message.</string>
     <string name="plan_question_yes">Yes, at %1$s</string>
     <string name="plan_question_on">I'll send your plan at %1$s</string>
+
+    <!-- Onboarding, slice 1 (first screen, example, splash) and the dates of AI lists -->
+    <string name="onboarding_ways_label">Or hand it to me, I'll sort it out</string>
+    <string name="onboarding_example_link">Example</string>
+    <string name="onboarding_way_photo_caption">A note, a receipt, a screenshot</string>
+    <string name="onboarding_way_voice">By voice</string>
+    <string name="onboarding_way_voice_caption">Tell me, I'll write it down</string>
+    <string name="onboarding_terms">By continuing, you agree to the %1$s and %2$s.</string>
+    <string name="onboarding_terms_terms">Terms</string>
+    <string name="onboarding_terms_privacy">Privacy Policy</string>
+    <string name="onboarding_split_title">Split into tasks</string>
+    <string name="onboarding_split_ai">AI breakdown</string>
+    <string name="onboarding_split_left">AI breakdown. Free ones left: %1$d</string>
+    <string name="onboarding_split_none">No free AI breakdowns left</string>
+    <string name="onboarding_note_result">The note became 8 tasks, three with a date</string>
+    <string name="onboarding_note_own">Try with my own photo</string>
+    <string name="onboarding_note_write">Write a task</string>
+    <string name="onboarding_note_call">Call Mum about Sunday</string>
+    <string name="onboarding_note_milk">Milk</string>
+    <string name="onboarding_note_eggs">Eggs</string>
+    <string name="onboarding_note_bread">Bread</string>
+    <string name="onboarding_note_dentist">Dentist</string>
+    <string name="onboarding_note_electricity">Pay the electricity</string>
+    <string name="onboarding_note_library">Return the library books</string>
+    <string name="onboarding_note_yoga">Yoga</string>
+    <plurals name="analyze_dates_left_in_text">
+        <item quantity="one">%1$d date stays in the text. Active reminders on the free plan: %2$d.</item>
+        <item quantity="other">%1$d dates stay in the text. Active reminders on the free plan: %2$d.</item>
+    </plurals>
 </resources>

@@ -86,7 +86,7 @@
 
     <!-- Onboarding refresh (Showcase -> Try it), DESIGN_SPEC docs/designs/onboarding-refresh-2026-11-04 -->
     <string name="onboarding_progress_a11y">Шаг %1$d из %2$d</string>
-    <string name="onboarding_showcase_attach_title">Фото или файл</string>
+    <string name="onboarding_showcase_attach_title">Фото или файл</string>
     <string name="onboarding_sample_title">Нет файла под рукой?</string>
     <string name="onboarding_sample_body">Посмотрите, как Gisti превратит эту записку в список.</string>
     <string name="onboarding_sample_cta">Попробовать на записке</string>
@@ -101,15 +101,6 @@
     <string name="onboarding_sample_note_struck">зал</string>
     <string name="onboarding_sample_note_6">йога чт</string>
     <string name="onboarding_sample_reading">Читаю записку…</string>
-    <string name="onboarding_sample_ready">Список готов</string>
-    <string name="onboarding_sample_list_meta">Из записки-примера</string>
-    <string name="onboarding_sample_checklist_name">На этой неделе</string>
-    <string name="onboarding_sample_item_1">Позвонить маме насчёт воскресенья</string>
-    <string name="onboarding_sample_item_2">Купить молоко, яйца и хлеб</string>
-    <string name="onboarding_sample_item_3">Стоматолог во вторник в 15:00</string>
-    <string name="onboarding_sample_item_4">Оплатить электричество до 15-го</string>
-    <string name="onboarding_sample_item_5">Вернуть книги в библиотеку</string>
-    <string name="onboarding_sample_item_6">Йога в четверг</string>
     <string name="onboarding_try_type_placeholder">Например: собраться на море</string>
     <string name="onboarding_try_type_empty_hint">Сначала напишите цель или выберите идею ниже</string>
     <string name="onboarding_try_talk_title">Обсудите с Gisti</string>
@@ -142,7 +133,6 @@
     <string name="onboarding_talk_starter_1">Спланируй мою неделю</string>
     <string name="onboarding_talk_starter_2">Помоги собраться в поездку</string>
     <string name="onboarding_talk_starter_3">Что ты умеешь?</string>
-    <string name="onboarding_sample_found">Нашёл %1$d из %2$d задач</string>
 
 
     <!-- Боковое меню -->
@@ -612,6 +602,7 @@
     <string name="cancel_reason_thanks">Спасибо — это помогает.</string>
 
     <!-- Экран загрузки -->
+    <string name="splash_title">Gisti</string>
     <string name="splash_loading">Подготовка...</string>
 
     <!-- Ошибки (используются во ViewModel) -->
@@ -2343,40 +2334,6 @@
     <string name="home_hint_phone">«Сегодня» видно и без приложения</string>
     <string name="home_hint_phone_action">Вынести на экран</string>
     <string name="home_hint_dismiss_a11y">Скрыть подсказку</string>
-    <string name="onb_q1_title">За чем хотите следить?</string>
-    <string name="onb_q1_body">Выберите до трёх или пропустите.</string>
-    <string name="onb_q1_preview">На главной будет</string>
-    <string name="onb_q1_limit">Не больше трёх. Снимите один выбор, чтобы взять другой.</string>
-    <string name="onb_q1_continue">Продолжить</string>
-    <string name="onb_cat_study">Учёба и экзамены</string>
-    <string name="onb_cat_work">Работа и проекты</string>
-    <string name="onb_cat_home">Дом и покупки</string>
-    <string name="onb_cat_fitness">Спорт</string>
-    <string name="onb_cat_travel">Поездки и сборы</string>
-    <string name="onb_cat_routines">Распорядок дня</string>
-    <string name="onb_starter_study">Подготовка к экзамену</string>
-    <string name="onb_starter_work">Старт проекта</string>
-    <string name="onb_starter_home">Покупки</string>
-    <string name="onb_starter_fitness">Тренировка дома</string>
-    <string name="onb_starter_travel">Поездка на выходные</string>
-    <string name="onb_starter_routines">Утро</string>
-    <string name="onb_q2_title">Одна задача</string>
-    <string name="onb_q2_body">Она появится на главной. Напоминание по желанию.</string>
-    <string name="onb_q2_field">Задача</string>
-    <string name="onb_q2_verb_call">Позвонить…</string>
-    <string name="onb_q2_verb_buy">Купить…</string>
-    <string name="onb_q2_verb_pay">Оплатить…</string>
-    <string name="onb_q2_verb_book">Записаться…</string>
-    <string name="onb_q2_remind">Напомнить</string>
-    <string name="onb_q2_today">Сегодня</string>
-    <string name="onb_q2_tomorrow">Завтра</string>
-    <string name="onb_q2_none">Без напоминания</string>
-    <string name="onb_q2_time_a11y">Время напоминания: %1$s</string>
-    <string name="onb_q2_notify_explainer">Мы попросим разрешить уведомления, чтобы напоминание дошло.</string>
-    <string name="onb_q2_preview">На главной</string>
-    <string name="onb_q2_cta">Добавить и напомнить</string>
-    <string name="onb_q2_cta_no_reminder">Добавить</string>
-    <string name="onb_q2_empty_error">Напишите одну задачу или нажмите «Пропустить».</string>
     <string name="desk_tag_new">Новый</string>
     <string name="desk_tag_smaller">Меньше</string>
     <string name="desk_tag_bigger">Больше</string>
@@ -2963,7 +2920,6 @@
     <string name="onboarding_example_plants">Полить цветы</string>
     <string name="onboarding_example_plants_time">По субботам</string>
     <string name="onboarding_example_a11y">%1$s, %2$s. Подставит в поле</string>
-    <string name="onboarding_start_link">Начать с фото, файла или разговора</string>
     <string name="onboarding_start_title">С чего начать?</string>
     <string name="onboarding_start_source">Фото, файл или ссылка</string>
     <string name="onboarding_start_source_caption">Превращу в список</string>
@@ -3027,4 +2983,35 @@
     <string name="plan_question_line">Одно уведомление утром. Задач нет, не пишу.</string>
     <string name="plan_question_yes">Да, в %1$s</string>
     <string name="plan_question_on">Пришлю план в %1$s</string>
+
+    <!-- Onboarding, slice 1 (first screen, example, splash) and the dates of AI lists -->
+    <string name="onboarding_ways_label">Или отдайте мне, разберу сам</string>
+    <string name="onboarding_example_link">Пример</string>
+    <string name="onboarding_way_photo_caption">Записка, чек, скриншот</string>
+    <string name="onboarding_way_voice">Голосом</string>
+    <string name="onboarding_way_voice_caption">Расскажите, я запишу</string>
+    <string name="onboarding_terms">Продолжая, вы принимаете %1$s и %2$s.</string>
+    <string name="onboarding_terms_terms">Условия</string>
+    <string name="onboarding_terms_privacy">Политику конфиденциальности</string>
+    <string name="onboarding_split_title">Разобрать на задачи</string>
+    <string name="onboarding_split_ai">Разбор с ИИ</string>
+    <string name="onboarding_split_left">Разбор с ИИ. Бесплатных осталось: %1$d</string>
+    <string name="onboarding_split_none">Бесплатных разборов не осталось</string>
+    <string name="onboarding_note_result">Из записки вышло 8 задач, три со сроком</string>
+    <string name="onboarding_note_own">Сфотографировать свою</string>
+    <string name="onboarding_note_write">Записать задачу</string>
+    <string name="onboarding_note_call">Позвонить маме про воскресенье</string>
+    <string name="onboarding_note_milk">Молоко</string>
+    <string name="onboarding_note_eggs">Яйца</string>
+    <string name="onboarding_note_bread">Хлеб</string>
+    <string name="onboarding_note_dentist">Стоматолог</string>
+    <string name="onboarding_note_electricity">Оплатить электричество</string>
+    <string name="onboarding_note_library">Вернуть книги в библиотеку</string>
+    <string name="onboarding_note_yoga">Йога</string>
+    <plurals name="analyze_dates_left_in_text">
+        <item quantity="one">%1$d срок остаётся в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
+        <item quantity="few">%1$d срока остаются в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
+        <item quantity="many">%1$d сроков остаются в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
+        <item quantity="other">%1$d срока остаются в тексте. Активных напоминаний на бесплатном плане: %2$d.</item>
+    </plurals>
 </resources>

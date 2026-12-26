@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.analyze_dates_left_in_text
 import aichecklists.core.designsystem.generated.resources.analyze_details
 import aichecklists.core.designsystem.generated.resources.analyze_error_fill_failed
 import aichecklists.core.designsystem.generated.resources.analyze_failed_snackbar
@@ -24,10 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobScheduler
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.DeliveryClaimant
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.ReadyAnalysis
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -42,6 +45,8 @@ import org.koin.compose.koinInject
  *
  * One snackbar at a time from [AnalysisReadySignal.pending] (derived state — a signal missed while
  * nothing collected it is still there); two or more new checklists fold into one summary.
+ *
+ * Also says which dates of a list just made did not fit under the free limit ([ItemDates.leftInText]).
  */
 @Composable
 fun AnalysisReadySnackbarEffect(snackbarHostState: SnackbarHostState, navigator: AppNavigator) {
@@ -50,6 +55,17 @@ fun AnalysisReadySnackbarEffect(snackbarHostState: SnackbarHostState, navigator:
     val fontScale by rememberUpdatedState(LocalDensity.current.fontScale)
 
     LaunchedEffect(scheduler) { scheduler.resumePending() }
+
+    val itemDates: ItemDates = koinInject()
+    LaunchedEffect(itemDates) {
+        itemDates.leftInText.filterNotNull().collect { left ->
+            snackbarHostState.showSnackbar(
+                message = getPluralString(Res.plurals.analyze_dates_left_in_text, left.count, left.count, left.limit),
+                duration = SnackbarDuration.Long,
+            )
+            itemDates.onLeftInTextShown(left)
+        }
+    }
 
     LaunchedEffect(signal) {
         while (true) {

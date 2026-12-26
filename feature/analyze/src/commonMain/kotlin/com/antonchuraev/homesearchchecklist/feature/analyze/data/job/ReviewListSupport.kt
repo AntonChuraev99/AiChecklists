@@ -25,7 +25,7 @@ private const val REVIEW_PHOTO_LONG_SIDE_PX = 1280
 
 /**
  * Saves a list whose review the user waved away, whole and with its folders, the way a job without a
- * review writes it. Returns false when it could not be written.
+ * review writes it. Dates stay in the texts: nobody has seen this list. Returns false when it could not be written.
  */
 internal suspend fun saveListAsIs(
     list: AnalysisJobOutcome.ListReady,

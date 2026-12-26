@@ -5,7 +5,6 @@ import aichecklists.core.designsystem.generated.resources.chat_voice_too_short
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import aichecklists.core.designsystem.generated.resources.onboarding_first_task_save_error
-import aichecklists.core.designsystem.generated.resources.onboarding_sample_checklist_name
 import aichecklists.core.designsystem.generated.resources.onboarding_sign_in_offline
 import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_lists_coming
 import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_no_lists
@@ -39,6 +38,7 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
 import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchRequests
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.TranscriptionOutcome
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AiFailureReason
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeInputData
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.repository.AnalyzeRepository
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeEventParams
@@ -66,10 +66,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withImportantToggled
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -78,9 +75,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -92,7 +89,7 @@ import kotlin.time.Instant
 /**
  * The `ai_welcome` onboarding: the person's first task, or one screen per other start (Write / Attach / Talk).
  *
- * The first screen: docs/designs/first-minutes-2026-12-25/SPEC.md §3. The branches:
+ * The first screen and the example: docs/designs/onboarding-best-2026-12-26/SPEC.md §3. The branches:
  * docs/designs/onboarding-steps-2026-11-17/FEATURE_SPEC.md (matrix §2–3,
  * voice §4, hand-offs §5, latches §6, analytics §7), which keeps the finish branches and invariants
  * (I1–I8) of docs/designs/onboarding-refresh-2026-11-04/FEATURE_SPEC.md §4; they are referenced below.
@@ -124,13 +121,15 @@ class WelcomeOnboardingViewModel(
     private val account: OnboardingAccount,
     // "When should I remind you?" about the first task; the Inbox shows it. Null = nobody asks.
     private val reminderQuestion: TaskReminderQuestion? = null,
+    // Dates named by the items of a list the AI makes here. Null = they stay in the text.
+    private val itemDates: ItemDates? = null,
+    aiBreakdowns: Flow<AiBreakdowns> = flowOf(AiBreakdowns.Unknown),
     // Same expression as the Ask-pill call button, computed in App.kt (§5.4).
     isCallAvailable: Boolean = false,
     private val isDebugBuild: Boolean = false,
     // Defaults to the production Compose Resources `getString`; overridden in tests where that
     // path is not resolvable on the JVM host (see [WelcomeStringResolver]).
     private val stringResolver: WelcomeStringResolver = WelcomeStringResolver { getString(it) },
-    private val sampleWriteTimeout: Duration = SAMPLE_WRITE_TIMEOUT,
     private val slowGenerationAfter: Duration = SLOW_GENERATION_AFTER,
     private val now: () -> Instant = { Clock.System.now() },
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
@@ -148,6 +147,7 @@ class WelcomeOnboardingViewModel(
             draft = _draft.value,
             example = savedStateHandle.get<String>(KEY_EXAMPLE)
                 ?.let { saved -> OnboardingExample.entries.firstOrNull { it.key == saved } },
+            isExampleRead = savedStateHandle.get<Boolean>(KEY_EXAMPLE_READ) == true,
             isCallAvailable = isCallAvailable,
         ),
     )
@@ -172,13 +172,6 @@ class WelcomeOnboardingViewModel(
     private val _sideEffect = MutableSharedFlow<OnboardingSideEffect>(extraBufferCapacity = 16)
     val sideEffect: Flow<OnboardingSideEffect> = _sideEffect.asSharedFlow()
 
-    // ── Sample run (§4.1): navigate once BOTH the write and the overlay animation are done. ──
-    private var sampleChecklistId: Long? = null
-    private var sampleAnimationFinished = false
-    // A sample write still running after the 5 s timeout keeps going (its id lands in the I6 latch);
-    // a second tap re-joins it instead of inserting again.
-    private var sampleWrite: Deferred<Long>? = null
-
     private var slowGenerationJob: Job? = null
 
     /** The app was opened by a link meanwhile: the list on screen is that one, and it has ended onboarding. */
@@ -188,6 +181,7 @@ class WelcomeOnboardingViewModel(
     init {
         viewModelScope.launch { _draft.collect(::publishDraft) }
         viewModelScope.launch { dueController.state.collect { due -> _screenState.update { it.copy(due = due) } } }
+        viewModelScope.launch { aiBreakdowns.collect { left -> _screenState.update { it.copy(aiBreakdowns = left) } } }
         viewModelScope.observeDraftTextForSmartAdd(
             draft = _draft,
             parser = dateParser,
@@ -207,11 +201,10 @@ class WelcomeOnboardingViewModel(
 
     override fun onIntent(intent: OnboardingIntent) {
         when (intent) {
-            // Always allowed, even while busy (I1): typing, the overlay's own callback, and the end
+            // Always allowed, even while busy (I1): typing and the end
             // of a mic press (it arrives while phase == Recording, by construction). The first screen's
             // Skip answers while words are being recognised.
             is OnboardingIntent.OnInputChanged -> handleInputChanged(intent.text)
-            OnboardingIntent.OnSampleAnimationFinished -> handleSampleAnimationFinished()
             OnboardingIntent.OnVoicePressReleasedBeforeStart -> handlePressReleasedBeforeStart()
             is OnboardingIntent.OnVoiceRecordingStopped ->
                 handleVoiceStopped(intent.recordingPath, intent.mimeType, intent.stop)
@@ -235,11 +228,14 @@ class WelcomeOnboardingViewModel(
             OnboardingIntent.OnSignInClick -> handleSignIn()
             OnboardingIntent.OnStartSheetOpen -> openStartSheet()
             OnboardingIntent.OnStartSheetDismiss -> _screenState.update { it.copy(isStartSheetOpen = false) }
-            is OnboardingIntent.OnModeClick -> goToBranch(intent.mode)
+            is OnboardingIntent.OnModeClick -> goToBranch(intent.mode, intent.source)
+            OnboardingIntent.OnSplitClick -> handleSplit()
+            is OnboardingIntent.OnSampleClick -> openExample(intent.origin)
+            OnboardingIntent.OnExampleRead -> setExampleRead(true)
+            is OnboardingIntent.OnExampleNext -> leaveExample(intent.next)
             OnboardingIntent.OnBack -> handleBack()
             OnboardingIntent.OnSkip -> handleSkip()
             OnboardingIntent.OnSendClick -> handleSend()
-            is OnboardingIntent.OnSampleClick -> handleSample(intent.origin)
             is OnboardingIntent.OnOwnSourceClick -> handleOwnSource(intent.kind)
             is OnboardingIntent.OnStarterChipClick -> handleChip(intent.template)
             OnboardingIntent.OnSavePlainListClick -> handleSavePlainList()
@@ -248,7 +244,6 @@ class WelcomeOnboardingViewModel(
             is OnboardingIntent.OnTalkStarterClick -> handleTalkStarter(intent.starter)
             OnboardingIntent.OnVoiceRecordingStarted -> handleVoiceStarted()
             is OnboardingIntent.OnInputChanged,
-            OnboardingIntent.OnSampleAnimationFinished,
             OnboardingIntent.OnVoicePressReleasedBeforeStart,
             is OnboardingIntent.OnVoiceRecordingStopped,
             -> Unit // routed in onIntent
@@ -263,16 +258,69 @@ class WelcomeOnboardingViewModel(
         _screenState.update { it.copy(isStartSheetOpen = true) }
     }
 
-    private fun goToBranch(mode: OnboardingMode) {
-        if (_screenState.value.step != OnboardingStep.FirstTask) {
-            // Not a UX path: the sheet belongs to the first screen, and the step changes synchronously.
-            logger.info(TAG, "start sheet row $mode ignored: already on ${_screenState.value.step}")
+    private fun goToBranch(mode: OnboardingMode, source: OnboardingModeSource) {
+        val from = _screenState.value.step
+        if (from.index != OnboardingStep.FirstTask.index) {
+            // Not a UX path: the ways to start belong to the first step, and the step changes synchronously.
+            logger.info(TAG, "way to start $mode ignored: already on $from")
             return
         }
-        trackStepCompleted(OnboardingStep.FirstTask)
-        track(AnalyticsEvents.Onboarding.MODE_SELECTED, mapOf(AnalyticsParams.MODE to mode.wire))
+        trackStepCompleted(from)
+        track(
+            AnalyticsEvents.Onboarding.MODE_SELECTED,
+            mapOf(AnalyticsParams.MODE to mode.wire, AnalyticsParams.SOURCE to source.wire),
+        )
         _screenState.update { it.copy(isStartSheetOpen = false) }
         setStep(mode.step)
+    }
+
+    /** The text goes to Write, where a failure of the AI has its two ways on, and is sent from there. */
+    private fun handleSplit() {
+        val state = _screenState.value
+        if (state.step != OnboardingStep.FirstTask || state.inputText.isBlank()) {
+            // Not a UX path: the band stands over the first screen's text only.
+            logger.info(TAG, "split ignored on ${state.step}")
+            return
+        }
+        if (state.aiBreakdowns == AiBreakdowns.Left(0)) {
+            viewModelScope.launch { _sideEffect.emit(OnboardingSideEffect.ShowSnackbar(OnboardingSnackbar.NO_CREDITS)) }
+            return
+        }
+        goToBranch(OnboardingMode.Write, OnboardingModeSource.Band)
+        handleSend()
+    }
+
+    // ── Example: shown, never saved ──────────────────────────────────────────
+
+    private fun openExample(origin: SampleOrigin) {
+        track(AnalyticsEvents.Onboarding.SAMPLE_USED, mapOf(AnalyticsParams.ORIGIN to origin.wire))
+        if (origin == SampleOrigin.AiError) trackFallback(FALLBACK_SAMPLE)
+        setExampleRead(false)
+        _screenState.update {
+            it.copy(aiError = null, showEmptyInputHint = false, showVoiceTooShortHint = false, isStartSheetOpen = false)
+        }
+        setStep(OnboardingStep.Example)
+    }
+
+    private fun setExampleRead(read: Boolean) {
+        _screenState.update { it.copy(isExampleRead = read) }
+        savedStateHandle[KEY_EXAMPLE_READ] = read
+    }
+
+    private fun leaveExample(next: OnboardingExampleNext) {
+        if (_screenState.value.step != OnboardingStep.Example) {
+            // Not a UX path: a second tap while the example slides away.
+            logger.info(TAG, "example choice $next ignored on ${_screenState.value.step}")
+            return
+        }
+        track(AnalyticsEvents.Onboarding.SAMPLE_NEXT, mapOf(AnalyticsParams.CHOICE to next.wire))
+        when (next) {
+            OnboardingExampleNext.OwnPhoto -> goToBranch(OnboardingMode.Attach, OnboardingModeSource.Example)
+            OnboardingExampleNext.Write -> {
+                trackStepCompleted(OnboardingStep.Example)
+                setStep(OnboardingStep.FirstTask)
+            }
+        }
     }
 
     private fun handleBack() {
@@ -394,9 +442,12 @@ class WelcomeOnboardingViewModel(
             val showsInbox = navExperimentResolver.ensureResolved() == NavVariant.V2
             val createdKey = "$CREATED_KEY_FIRST_TASK_PREFIX${draft.text}"
             val listId = try {
-                createdIdFor(createdKey) ?: insertFirstTask(draft, due, showsInbox).also { id ->
-                    rememberCreated(createdKey, id)
+                createdIdFor(createdKey) ?: insertFirstTask(draft, due, showsInbox).let { saved ->
+                    rememberCreated(createdKey, saved.listId)
                     trackTaskCreated(draft, due, at)
+                    // The Inbox this leads to shows the question. The classic shell has no place for it.
+                    if (showsInbox) askWhenToRemind(saved)
+                    saved.listId
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -420,10 +471,8 @@ class WelcomeOnboardingViewModel(
     /**
      * Template item and fill item in ONE write (rule `checklist-domain`), then the alarm. The Inbox of the
      * v2 shell; the classic one never shows it, so there the task opens a list of its own.
-     *
-     * "When should I remind you?" is raised here and shown by the Inbox this leads to. The classic shell has no place for it.
      */
-    private suspend fun insertFirstTask(draft: TaskDraft, due: DraftDueOutcome, showsInbox: Boolean): Long {
+    private suspend fun insertFirstTask(draft: TaskDraft, due: DraftDueOutcome, showsInbox: Boolean): SavedFirstTask {
         val listId = if (showsInbox) {
             // EnsureInboxUseCase logs its own failure; null = no Inbox to write into.
             ensureInbox(stringResolver.resolve(Res.string.inbox_checklist_name)) ?: error("Inbox could not be ensured")
@@ -465,14 +514,22 @@ class WelcomeOnboardingViewModel(
             checklist = list.copy(items = list.items + templateItem),
         )
         reminderCoordinator.armItem(listId, fill.id, fillItem.id, reminderAt = reminderAt, repeatAt = firstAt)
-        if (showsInbox) {
-            reminderQuestion?.onTaskSaved(
-                ReminderTarget.Item(listId, fill.id, fillItem.id, draft.text),
-                dueAt = due.dueAtMillis,
-                repeats = firstAt != null,
-            )
-        }
-        return listId
+        return SavedFirstTask(
+            listId = listId,
+            target = ReminderTarget.Item(listId, fill.id, fillItem.id, draft.text),
+            dueAt = due.dueAtMillis,
+            repeats = firstAt != null,
+        )
+    }
+
+    private class SavedFirstTask(val listId: Long, val target: ReminderTarget.Item, val dueAt: Long?, val repeats: Boolean)
+
+    /**
+     * "When should I remind you?", and for a task with a time the system's notification dialog. Apart from the
+     * save, so that a step between the two can ask later.
+     */
+    private suspend fun askWhenToRemind(saved: SavedFirstTask) {
+        reminderQuestion?.onTaskSaved(saved.target, dueAt = saved.dueAt, repeats = saved.repeats)
     }
 
     // ── "I have an account" ──────────────────────────────────────────────────
@@ -608,83 +665,6 @@ class WelcomeOnboardingViewModel(
         }
     }
 
-    // ── §4.1 Sample ──────────────────────────────────────────────────────────
-
-    private fun handleSample(origin: SampleOrigin) {
-        track(AnalyticsEvents.Onboarding.SAMPLE_USED, mapOf(AnalyticsParams.ORIGIN to origin.wire))
-        if (origin == SampleOrigin.AiError) trackFallback(FALLBACK_SAMPLE)
-        // A failed sample run puts the AI-error box back (if it was up), like a failed plain list:
-        // the box is still the way on, and the snackbar alone would leave Try it without it.
-        val errorBefore = _screenState.value.aiError
-        sampleChecklistId = null
-        sampleAnimationFinished = false
-        _screenState.update {
-            it.copy(
-                phase = OnboardingPhase.SampleRunning(SampleStage.Reading),
-                aiError = null,
-                showEmptyInputHint = false,
-                isStartSheetOpen = false,
-            )
-        }
-        viewModelScope.launch {
-            val write = sampleWrite?.takeIf { it.isActive }
-                ?: viewModelScope.async {
-                    createOnce(CREATED_KEY_SAMPLE, ChecklistSource.ONBOARDING_SAMPLE) { insertSample() }
-                }.also { sampleWrite = it }
-            val id = try {
-                withTimeout(sampleWriteTimeout) { write.await() }
-            } catch (e: TimeoutCancellationException) {
-                failToIdle("sample write timed out after $sampleWriteTimeout", e, restoreAiError = errorBefore)
-                return@launch
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failToIdle("sample write failed: ${e.message}", e, restoreAiError = errorBefore)
-                return@launch
-            }
-            sampleChecklistId = id
-            _screenState.update { it.copy(phase = OnboardingPhase.SampleRunning(SampleStage.Ready)) }
-            maybeFinishSample()
-        }
-    }
-
-    private fun handleSampleAnimationFinished() {
-        if (_screenState.value.phase !is OnboardingPhase.SampleRunning) {
-            logger.info(TAG, "sample animation finished outside a sample run: ${_screenState.value.phase}")
-            return
-        }
-        sampleAnimationFinished = true
-        maybeFinishSample()
-    }
-
-    /** Order-independent: whichever of "write done" and "animation done" comes second navigates. */
-    private fun maybeFinishSample() {
-        val phase = _screenState.value.phase
-        val id = sampleChecklistId
-        if (phase != OnboardingPhase.SampleRunning(SampleStage.Ready) || !sampleAnimationFinished || id == null) return
-        _screenState.update { it.copy(phase = OnboardingPhase.Leaving(OnboardingSeed.Sample)) }
-        viewModelScope.launch {
-            // What was typed is not part of the example: it waits for the task field of the Inbox.
-            val kept = keepText()
-            finish(OnboardingSeed.Sample, checklistCreated = true, kept = kept) {
-                navigator.navigateToChecklistDetail(id, clearBackStack = true)
-            }
-        }
-    }
-
-    private suspend fun insertSample(): Pair<Long, Int> {
-        val items = SAMPLE_ITEMS.map { ChecklistItem(text = stringResolver.resolve(it)) }
-        // No due dates, no reminders (owner decision): no permission prompt, no reminder allowance.
-        val id = checklistRepository.addChecklist(
-            Checklist(
-                name = stringResolver.resolve(Res.string.onboarding_sample_checklist_name),
-                items = items,
-                separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED,
-            ),
-        )
-        return id to items.size
-    }
-
     // ── §4.2 Own file ────────────────────────────────────────────────────────
 
     private fun handleOwnSource(kind: AnalyzeInputKind) {
@@ -775,6 +755,8 @@ class WelcomeOnboardingViewModel(
             }
             rememberCreated(createdKey, checklist.id)
             trackChecklistCreated(ChecklistSource.ONBOARDING_AI, checklist.items.size)
+            // Before the list opens: the dates are there to be seen, and taken off, on its first frame.
+            itemDates?.apply(checklist.id)
             // We skip the Analyze preview, so reproduce its activation side effect (FIRST_AI_CHECKLIST_CREATED
             // + reminder opt-in soft-ask). The coordinator owns its own gating.
             activationCoordinator.onAiChecklistCreated(checklist.id)
@@ -941,7 +923,7 @@ class WelcomeOnboardingViewModel(
         leaveToMain(OnboardingSeed.Skip) { kept ->
             when {
                 kept != null -> ShellLaunch.OpenCapture(kept.text, kept.due)
-                step == OnboardingStep.FirstTask -> {
+                step.index == OnboardingStep.FirstTask.index -> {
                     setInputPrompt(FirstInputPrompt.Armed)
                     ShellLaunch.OpenInbox()
                 }
@@ -1061,7 +1043,7 @@ class WelcomeOnboardingViewModel(
         val exitStep = _screenState.value.step
         if (savedStateHandle.get<Boolean>(KEY_COMPLETED_TRACKED) != true) {
             savedStateHandle[KEY_COMPLETED_TRACKED] = true
-            if (seed != OnboardingSeed.Skip) trackStepCompleted(exitStep)
+            if (seed != OnboardingSeed.Skip) trackStepCompleted(exitStep, hasTime)
             track(
                 AnalyticsEvents.Onboarding.COMPLETED,
                 buildMap {
@@ -1162,7 +1144,10 @@ class WelcomeOnboardingViewModel(
 
     private fun trackStepViewed(step: OnboardingStep) = track(AnalyticsEvents.Onboarding.STEP_VIEWED, stepParams(step))
 
-    private fun trackStepCompleted(step: OnboardingStep) = track(AnalyticsEvents.Onboarding.STEP_COMPLETED, stepParams(step))
+    private fun trackStepCompleted(step: OnboardingStep, hasTime: Boolean? = null) = track(
+        AnalyticsEvents.Onboarding.STEP_COMPLETED,
+        stepParams(step) + if (hasTime == null) emptyMap() else mapOf(AnalyticsParams.HAS_TIME to hasTime.toString()),
+    )
 
     private fun trackVoice(screen: OnboardingStep, outcome: String) = track(
         AnalyticsEvents.Onboarding.VOICE_RECORDED,
@@ -1181,7 +1166,6 @@ class WelcomeOnboardingViewModel(
         private const val TAG = "WelcomeOnboarding"
         private const val VARIANT = "ai_welcome"
 
-        private val SAMPLE_WRITE_TIMEOUT = 5.seconds
         private val SLOW_GENERATION_AFTER = 8.seconds
 
         private val SEEDS_THAT_SETTLE_THE_INPUT =
@@ -1196,6 +1180,7 @@ class WelcomeOnboardingViewModel(
         private const val KEY_INPUT = "onboarding_input"
         private const val KEY_CHIPS = "onboarding_chips"
         private const val KEY_EXAMPLE = "onboarding_example"
+        private const val KEY_EXAMPLE_READ = "onboarding_example_read"
         private const val KEY_CREATED_CHECKLIST_ID = "onboarding_created_checklist_id"
         private const val KEY_CREATED_SEED = "onboarding_created_seed"
         private const val KEY_COMPLETED_TRACKED = "onboarding_completed_tracked"
@@ -1204,7 +1189,6 @@ class WelcomeOnboardingViewModel(
         // retry with a DIFFERENT chip creates that chip's list instead of reopening the first one; a
         // typed text carries itself for the same reason).
         private const val CREATED_KEY_FIRST_TASK_PREFIX = "first_task:"
-        private const val CREATED_KEY_SAMPLE = "sample"
         private const val CREATED_KEY_TYPED_PREFIX = "typed:"
         private const val CREATED_KEY_PLAIN_LIST_PREFIX = "plain_list:"
         private const val CREATED_KEY_CHIP_PREFIX = "chip:"
