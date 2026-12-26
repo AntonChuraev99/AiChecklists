@@ -99,17 +99,33 @@ class OverviewScreenshotTest {
     @Test fun free_320_ru13() = overview("free_320_ru13", Phone320, Free, fontScale = 1.3f, locale = RU)
     @Test fun free_412_hi() = overview("free_412_hi", Phone412, Free, locale = HI)
     @Test fun free_360_ru() = overview("free_360_ru", Phone360, Free, locale = RU)
-    @Test fun free_360_end() = overview("free_360_end", Phone360, Free, scrollTo = "Version 1.28.0")
-    @Test fun free_360_middle() = overview("free_360_middle", Phone360, Free, scrollTo = "Terms of Use")
-    @Test fun free_320_ru13_end() = overview("free_320_ru13_end", Phone320, Free, fontScale = 1.3f, locale = RU, scrollTo = "Версия 1.28.0")
+    @Test fun free_320_ru13_end() = overview("free_320_ru13_end", Phone320, Free, fontScale = 1.3f, locale = RU, scrollTo = "Помощь и отзывы")
+    @Test fun free_320_20() = overview("free_320_20", Phone320, Free, fontScale = 2f)
+    @Test fun free_320_20_end() = overview("free_320_20_end", Phone320, Free, fontScale = 2f, scrollTo = "Help and feedback")
+    @Test fun failed_360_ru() = overview("failed_360_ru", Phone360, Free.copy(sync = OverviewSync.Failed), locale = RU)
+    @Test fun failed_320_20() = overview("failed_320_20", Phone320, Free.copy(sync = OverviewSync.Failed), fontScale = 2f)
+    @Test fun retrying_360_light() = overview("retrying_360_light", Phone360, Free.copy(sync = OverviewSync.Syncing), retrying = true)
     @Test fun guest_360_light() = overview("guest_360_light", Phone360, Guest)
     @Test fun guest_360_dark() = overview("guest_360_dark", Phone360, Guest, dark = true)
     @Test fun guest_320_ru13() = overview("guest_320_ru13", Phone320, Guest, fontScale = 1.3f, locale = RU)
     @Test fun guest_412_hi() = overview("guest_412_hi", Phone412, Guest, locale = HI)
     @Test fun premium_360_light() {
         credits = CreditsBadge(credits = 300, isPremium = true)
-        overview("premium_360_light", Phone360, Free.copy(plan = OverviewPlan.Premium, dynamicColor = true))
+        overview("premium_360_light", Phone360, Free.copy(plan = OverviewPlan.Premium))
     }
+    @Test fun guest_320_20() = overview("guest_320_20", Phone320, Guest, fontScale = 2f)
+    @Test fun wide_720_light() = overview("wide_720_light", "w720dp-h1000dp-xhdpi", Free)
+
+    @Test fun account_360_light() = sheet("account_360_light", Phone360) { AccountSheetContent(Free.account!!, OverviewSync.Synced) {} }
+    @Test fun account_360_dark() = sheet("account_360_dark", Phone360, dark = true) { AccountSheetContent(Free.account!!, OverviewSync.Failed) {} }
+    @Test fun account_320_ru20() = sheet("account_320_ru20", Phone320, fontScale = 2f, locale = RU) { AccountSheetContent(Free.account!!, OverviewSync.Synced) {} }
+    @Test fun apps_360_light() = sheet("apps_360_light", Phone360) { AppsSheetContent {} }
+    @Test fun apps_320_ru13() = sheet("apps_320_ru13", Phone320, fontScale = 1.3f, locale = RU) { AppsSheetContent {} }
+    @Test fun help_360_light() = sheet("help_360_light", Phone360) { HelpSheetContent("1.28.0") {} }
+    @Test fun help_360_dark() = sheet("help_360_dark", Phone360, dark = true) { HelpSheetContent("1.28.0") {} }
+    @Test fun help_320_ru13() = sheet("help_320_ru13", Phone320, fontScale = 1.3f, locale = RU) { HelpSheetContent("1.28.0") {} }
+    @Test fun help_412_hi() = sheet("help_412_hi", Phone412, locale = HI) { HelpSheetContent("1.28.0") {} }
+
     @Test fun wide_1280_light() = overview("wide_1280_light", "w1280dp-h900dp-mdpi", Free)
 
     @Test fun morning_360_light() = morning("morning_360_light", Phone360, on = 480)
@@ -129,11 +145,14 @@ class OverviewScreenshotTest {
     @Test fun settings_360_light() = settings("settings_360_light", Phone360)
     @Test fun settings_360_dark() = settings("settings_360_dark", Phone360, dark = true)
     @Test fun settings_320_ru13() = settings("settings_320_ru13", Phone320, fontScale = 1.3f, locale = RU)
+    @Test fun settings_360_ru_end() = settings("settings_360_ru_end", Phone360, locale = RU, scrollTo = "Голос Gisti")
+    @Test fun settings_320_20() = settings("settings_320_20", Phone320, fontScale = 2f)
+    @Test fun settings_720_light() = settings("settings_720_light", "w720dp-h1000dp-xhdpi")
     @Test fun settings_412_hi() = settings("settings_412_hi", Phone412, locale = HI)
 
     // ── Harness ──────────────────────────────────────────────────────────────
 
-    private fun overview(name: String, qualifiers: String, state: OverviewState, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, scrollTo: String? = null) =
+    private fun overview(name: String, qualifiers: String, state: OverviewState, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, scrollTo: String? = null, retrying: Boolean = false) =
         shoot(name, qualifiers, dark, fontScale, locale, scrollTo) {
             V2NavigationShell(
                 selectedTab = V2Destination.Overview,
@@ -149,11 +168,15 @@ class OverviewScreenshotTest {
                         state = state,
                         bottomPadding = if ("w1280" in qualifiers) 0.dp else V2ShellMetrics.FabBandPadding,
                         onAction = {},
+                        retryingSync = retrying,
                         headerActions = { CreditsToolbarAction(source = CreditsChipSource.V2_OVERVIEW) },
                     )
                 }
             }
         }
+
+    private fun sheet(name: String, qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, content: @Composable () -> Unit) =
+        shoot(name, qualifiers, dark, fontScale, locale) { AsSheet(content) }
 
     private fun morning(name: String, qualifiers: String, on: Int?, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, problem: MorningProblem? = null) =
         shoot(name, qualifiers, dark, fontScale, locale) {
@@ -173,8 +196,8 @@ class OverviewScreenshotTest {
             }
         }
 
-    private fun settings(name: String, qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH) =
-        shoot(name, qualifiers, dark, fontScale, locale) {
+    private fun settings(name: String, qualifiers: String, dark: Boolean = false, fontScale: Float = 1f, locale: Locale = Locale.ENGLISH, scrollTo: String? = null) =
+        shoot(name, qualifiers, dark, fontScale, locale, scrollTo) {
             SettingsScreenContent(
                 selectedTheme = AppThemeMode.Light,
                 onThemeChange = {},
@@ -184,6 +207,7 @@ class OverviewScreenshotTest {
                 selectedLanguage = AppLanguage.System,
                 onLanguageChange = {},
                 onBackClick = {},
+                voiceSlower = false,
             )
         }
 
@@ -250,10 +274,6 @@ class OverviewScreenshotTest {
             plan = OverviewPlan.Free(PlanUsage(5, 5), PlanUsage(1, 5), credits = 80),
             morning = OverviewMorning(480, 480),
             widgets = true,
-            voiceSlower = false,
-            language = AppLanguage.System,
-            theme = AppThemeMode.Light,
-            dynamicColor = false,
             telegramConnected = true,
             versionName = "1.28.0",
         )
