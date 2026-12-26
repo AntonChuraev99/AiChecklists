@@ -74,7 +74,7 @@ class TemplateFlowTest : BaseUiTest() {
 
         // Then: Should navigate to Analyze screen, on its source picker
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
     }
 

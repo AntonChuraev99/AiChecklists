@@ -309,7 +309,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // Credits = 10 after seed-with-data, so input fields ARE shown (not the no-credits state).
         captureFromCatalog(
             tagName = "catalog_analyze_empty",
-            anchor = ANALYZE_SOURCE_HEADING,
+            anchor = ANALYZE_SOURCE_LIST_ANCHOR,
             screenshotName = "analyze_empty"
         )
 

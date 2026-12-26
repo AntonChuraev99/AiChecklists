@@ -128,7 +128,7 @@ class AnalyzeJobStatesScreenshotTest {
             FailedCta.Dismiss,
         )
     }
-    // Free user refused for credits (402): "Get Pro" primary + "OK" under it.
+    // Free user refused for credits (402): "Get more credits" primary + "OK" under it.
     @Test fun d_failed_upgrade_360() = shoot(PHONE) { Failed(SERVER_CREDITS_TEXT, FailedCta.Upgrade) }
     @Test fun d_failed_upgrade_320_fs15_ru() = shoot(SMALL, fontScale = 1.5f, locale = ru) {
         Failed(SERVER_CREDITS_TEXT, FailedCta.Upgrade)

@@ -2,10 +2,12 @@ package com.antonchuraev.aichecklists
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -253,51 +255,24 @@ abstract class BaseUiTest {
         composeTestRule.onNodeWithText("Create checklist").assertIsDisplayed()
     }
 
-    /**
-     * Re-open the Analyze screen's source picker after a material has already been chosen.
-     *
-     * Choosing a material COLLAPSES the six-pill grid to a single "current material" pill, so a test
-     * that switches material twice cannot simply tap the second pill — it is not on screen. The
-     * collapsed pill is addressed by its accessible name rather than by its visible word, because that
-     * word's semantics node is deliberately cleared (the override already announces the material, and
-     * two nodes would make a screen reader say it twice).
-     *
-     * @param currentMaterial the label the picker is collapsed ON, e.g. [ANALYZE_SOURCE_PHOTO].
-     */
-    protected fun reopenAnalyzeSourcePicker(currentMaterial: String) {
-        composeTestRule
-            .onNodeWithContentDescription("Change source: $currentMaterial")
-            .performClick()
+    /** "Choose something else" on a given input: back to the list of sources. */
+    protected fun reopenAnalyzeSourceList() {
+        composeTestRule.onNodeWithTag("analyze_choose_other").performClick()
         waitForIdle()
     }
 
-    companion object {
-        /**
-         * The Analyze screen's source heading — `analyze_select_source_short` in
-         * `core/designsystem/.../strings.xml`.
-         *
-         * Named here rather than spelled out at each of the six call sites, because it is the anchor
-         * for "we have arrived on Analyze with nothing chosen yet" and it moved once already: it used
-         * to be `analyze_select_source` ("What would you like to analyze?"), which the compact-picker
-         * redesign deleted. Six literals went stale in one edit and nothing caught it — these tests
-         * run only under `connectedAndroidTest`, so the whole host suite stayed green. One constant
-         * makes the next copy change a one-line fix instead of a six-file search.
-         *
-         * ⚠️ The heading is rendered ONLY while `selectedInputType == null`. Every use of it must be a
-         * screen entered with no material preselected (Templates → "Create with AI", "Fill via AI",
-         * the debug catalog's `catalog_analyze_empty`) — never a door from the v2 capture dock, which
-         * opens ON a material and shows the collapsed pill instead.
-         */
-        const val ANALYZE_SOURCE_HEADING = "Choose a source"
+    /** The form's one main button: "Make a list", or the way to more credits when the wallet is short. */
+    protected fun assertAnalyzeMainButtonShown() {
+        val button = hasTestTag("analyze_analyze_button") or hasTestTag("analyze_get_credits")
+        composeTestRule.onNode(button).assertIsDisplayed()
+    }
 
-        // ── The six material labels the Analyze picker offers ────────────────────────────────────
-        // SHORT forms, and that is load-bearing rather than a copy preference: the pills are
-        // equal-width, so the widest label alone decides how many fit abreast, and the long forms
-        // ("Text File", "Web Link", "Paste Text") measured the compact grid down to one column. Those
-        // three long strings are what these tests used to tap, which is why they are named here — one
-        // place to change when the copy moves, instead of eight literals across two files.
+    companion object {
+        /** The list of sources has no heading; the hint of its "File" row stands only there. */
+        const val ANALYZE_SOURCE_LIST_ANCHOR = "PDF or text"
+
+        // The titles of the five source rows.
         const val ANALYZE_SOURCE_PHOTO = "Photo"
-        const val ANALYZE_SOURCE_PDF = "PDF"
 
         /** `analyze_source_text_file_short` — was "Text File". */
         const val ANALYZE_SOURCE_FILE = "File"

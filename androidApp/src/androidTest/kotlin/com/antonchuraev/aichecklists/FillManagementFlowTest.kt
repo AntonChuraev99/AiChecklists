@@ -172,7 +172,7 @@ class FillManagementFlowTest : BaseUiTest() {
         // heading rather than on the "Fill via AI" title: that string is also the button just
         // tapped, so it cannot tell "the screen opened" from "the button is still there".
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
     }
 }

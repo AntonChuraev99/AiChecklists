@@ -54,7 +54,7 @@ class MainScreenFlowTest : BaseUiTest() {
 
         // Then: Analyze screen is displayed, on its source picker with nothing chosen
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
     }
 

@@ -9,14 +9,12 @@ import org.junit.Test
 /**
  * UI tests for the AI Analysis flow.
  *
- * Note: Test Orchestrator clears app data, so credits = 0.
- * With 0 credits, input fields (text area, URL field) do NOT appear.
- * Instead, "Not enough credits" message and disabled Analyze button show.
+ * Note: Test Orchestrator clears app data; the wallet is whatever registration gave this install.
  *
  * Tests cover:
  * 1. Navigate to analyze screen and verify input types
  * 2. Select input types and verify cost info
- * 3. Verify credits warning with 0 credits
+ * 3. The main button works for any wallet
  * 4. Back navigation
  * 5. Input type selection changes
  */
@@ -32,13 +30,9 @@ class AnalyzeFlowTest : BaseUiTest() {
     fun analyzeScreen_displaysInputTypeOptions() {
         goToAnalyze()
 
-        // All SIX materials are offered, each by its own visible label. The labels are the
-        // affordance — a generic "Analyze" door recorded zero photo/pdf/voice analyses in 30 days —
-        // so the whole set is asserted, not a sample of it. Voice was missing here before and the
-        // other three were the LONG forms the compact picker replaced.
+        // All five sources are offered, each by its own visible label ("File" takes PDF and text).
         listOf(
             ANALYZE_SOURCE_PHOTO,
-            ANALYZE_SOURCE_PDF,
             ANALYZE_SOURCE_FILE,
             ANALYZE_SOURCE_LINK,
             ANALYZE_SOURCE_TEXT,
@@ -62,13 +56,10 @@ class AnalyzeFlowTest : BaseUiTest() {
 
         // Cost info should appear
         composeTestRule
-            .onNodeWithText("This action costs", substring = true)
+            .onNodeWithText("You have", substring = true)
             .assertIsDisplayed()
 
-        // Analyze button should appear (disabled with 0 credits)
-        composeTestRule
-            .onNodeWithText("Make a list")
-            .assertIsDisplayed()
+        assertAnalyzeMainButtonShown()
     }
 
     @Test
@@ -83,17 +74,14 @@ class AnalyzeFlowTest : BaseUiTest() {
 
         // Cost info should appear
         composeTestRule
-            .onNodeWithText("This action costs", substring = true)
+            .onNodeWithText("You have", substring = true)
             .assertIsDisplayed()
 
-        // Analyze button should appear
-        composeTestRule
-            .onNodeWithText("Make a list")
-            .assertIsDisplayed()
+        assertAnalyzeMainButtonShown()
     }
 
     @Test
-    fun analyzeScreen_showsNotEnoughCreditsWarning() {
+    fun analyzeScreen_hasOneWorkingMainButton_forAnyWallet() {
         goToAnalyze()
 
         // Select an input type to show the bottom bar
@@ -102,10 +90,8 @@ class AnalyzeFlowTest : BaseUiTest() {
             .performClick()
         waitForIdle()
 
-        // With 0 credits, "Not enough credits" warning should appear
-        composeTestRule
-            .onNodeWithText("Not enough credits", substring = true)
-            .assertIsDisplayed()
+        // A short wallet used to disable the button; now it leads to more credits.
+        assertAnalyzeMainButtonShown()
     }
 
     @Test
@@ -118,9 +104,9 @@ class AnalyzeFlowTest : BaseUiTest() {
             .performClick()
         waitForIdle()
 
-        // Cost info should be displayed (e.g., "This action costs 30 credits")
+        // Cost info should be displayed (e.g., "Costs 20 credits. You have 100.")
         composeTestRule
-            .onNodeWithText("This action costs", substring = true)
+            .onNodeWithText("You have", substring = true)
             .assertIsDisplayed()
     }
 
@@ -128,9 +114,9 @@ class AnalyzeFlowTest : BaseUiTest() {
     fun analyzeScreen_backNavigatesToTemplates() {
         goToAnalyze()
 
-        // Verify we're on analyze screen — its source heading, shown while nothing is chosen.
+        // Verify we're on analyze screen — its list of sources.
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
 
         // Press back - goes from Analyze to Templates
@@ -148,30 +134,18 @@ class AnalyzeFlowTest : BaseUiTest() {
     fun analyzeScreen_inputTypeSelectionChanges() {
         goToAnalyze()
 
-        // Choosing a material COLLAPSES the grid to a single current-material pill, so each further
-        // switch costs a tap on that pill first. That is the price the owner accepted for landing a
-        // door straight on its editor; the test walks the real path rather than assuming the grid
-        // stays open.
+        // A photo or a file would open the system picker, so the round goes over the other sources.
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_PHOTO)
+            .onNodeWithText(ANALYZE_SOURCE_LINK)
             .performClick()
         waitForIdle()
 
-        reopenAnalyzeSourcePicker(ANALYZE_SOURCE_PHOTO)
-        composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_PDF)
-            .performClick()
-        waitForIdle()
-
-        reopenAnalyzeSourcePicker(ANALYZE_SOURCE_PDF)
+        reopenAnalyzeSourceList()
         composeTestRule
             .onNodeWithText(ANALYZE_SOURCE_TEXT)
             .performClick()
         waitForIdle()
 
-        // Analyze button should be visible after selection
-        composeTestRule
-            .onNodeWithText("Make a list")
-            .assertIsDisplayed()
+        assertAnalyzeMainButtonShown()
     }
 }

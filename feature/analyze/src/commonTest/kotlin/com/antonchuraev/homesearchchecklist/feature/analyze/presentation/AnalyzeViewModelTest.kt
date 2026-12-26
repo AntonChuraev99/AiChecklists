@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
@@ -143,6 +144,8 @@ class AnalyzeViewModelTest {
         jobScheduler: AnalysisJobScheduler? = null,
         jobHandoff: AnalysisJobHandoff = AnalysisJobHandoff(),
         notificationAskLatch: AnalysisNotificationAskLatch = InMemoryAnalysisNotificationAskLatch(),
+        platformName: String = "android",
+        loadPhoto: suspend (String) -> ImageBitmap? = { null },
     ): AnalyzeViewModel = AnalyzeViewModel(
         checklistId = checklistId,
         fillDefault = fillDefault,
@@ -164,6 +167,8 @@ class AnalyzeViewModelTest {
         // swaps in the same graph with a launcher that never runs: the job stays Queued (offline).
         jobHandoff = jobHandoff,
         notificationAskLatch = notificationAskLatch,
+        platformName = platformName,
+        loadPhoto = loadPhoto,
         jobScheduler = jobScheduler ?: if (launchJobs) null else inProcessAnalysisJobScheduler(
             scope = CoroutineScope(testDispatcher),
             analyzeRepository = fakeAnalyzeRepository,
@@ -727,6 +732,259 @@ class AnalyzeViewModelTest {
         assertNull(vm.screenState.value.analyzeResult)
     }
 
+    // ── One page per step: the list of sources, the given input, the way back between them ──────
+
+    @Test
+    fun aPickedPhoto_isTheGivenInput_andBackReturnsToTheListFirst() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput, "the screen opens on the list of sources")
+
+        vm.sendIntent(AnalyzeScreenIntent.OnPhotoPicked("/tmp/note.jpg", "note.jpg"))
+        advanceUntilIdle()
+        assertEquals(InputDataType.PHOTO, vm.screenState.value.shownInput)
+        assertTrue(vm.screenState.value.photoPreviewFailed, "a photo that cannot be drawn is named instead")
+
+        vm.sendIntent(AnalyzeScreenIntent.OnBackClick)
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput)
+        assertEquals("/tmp/note.jpg", vm.screenState.value.selectedFilePath, "kept until something new is chosen")
+        assertEquals(0, fakeNavigator.backCount)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnBackClick)
+        advanceUntilIdle()
+        assertEquals(1, fakeNavigator.backCount, "back from the list leaves the screen")
+    }
+
+    @Test
+    fun aDoorWhosePickerWasClosed_showsTheList_andACancelledPickerChangesNothing() = runTest {
+        val vm = createViewModel(initialInputKind = AnalyzeInputKind.PHOTO)
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput, "a photo without a file is not an input")
+
+        vm.sendIntent(AnalyzeScreenIntent.OnPickerCancelled(setOf(InputDataType.PHOTO)))
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput)
+    }
+
+    @Test
+    fun cancellingThePickerOfTheKeptFile_showsThatFileAgain_anotherPickerDoesNot() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnPhotoPicked("/tmp/note.jpg", "note.jpg"))
+        vm.sendIntent(AnalyzeScreenIntent.OnChooseOtherClick)
+        advanceUntilIdle()
+
+        vm.sendIntent(AnalyzeScreenIntent.OnPickerCancelled(setOf(InputDataType.PDF, InputDataType.TEXT_FILE)))
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput, "closing the file picker does not choose the photo")
+
+        vm.sendIntent(AnalyzeScreenIntent.OnPickerCancelled(setOf(InputDataType.PHOTO)))
+        advanceUntilIdle()
+        assertEquals(InputDataType.PHOTO, vm.screenState.value.shownInput)
+    }
+
+    @Test
+    fun chooseSomethingElse_keepsTheTypedText_untilItIsOpenedAgain() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.RAW_TEXT))
+        vm.sendIntent(AnalyzeScreenIntent.OnTextInputChanged("buy milk"))
+        vm.sendIntent(AnalyzeScreenIntent.OnChooseOtherClick)
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.shownInput)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.RAW_TEXT))
+        advanceUntilIdle()
+        assertEquals(InputDataType.RAW_TEXT, vm.screenState.value.shownInput)
+        assertEquals("buy milk", vm.screenState.value.inputText)
+    }
+
+    @Test
+    fun theFileRow_tellsAPdfFromAText_andRefusesTheRest() = runTest {
+        assertEquals(InputDataType.PDF, documentTypeOf("application/pdf", "lease"))
+        assertEquals(InputDataType.TEXT_FILE, documentTypeOf("text/markdown", "notes.md"))
+        assertEquals(InputDataType.PDF, documentTypeOf(null, "Lease.PDF"), "iOS reports no type")
+        assertEquals(InputDataType.PDF, documentTypeOf("application/octet-stream", "lease.pdf"))
+        assertEquals(InputDataType.TEXT_FILE, documentTypeOf(null, "notes"))
+        assertNull(documentTypeOf("image/png", "scan.png"))
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnDocumentPicked("/tmp/scan.png", "scan.png", "image/png"))
+        advanceUntilIdle()
+        assertEquals("analyze_error_invalid_input", vm.screenState.value.error, "the tap must not look ignored")
+        assertTrue(vm.screenState.value.errorIsHint)
+        assertNull(vm.screenState.value.shownInput)
+        vm.sendIntent(AnalyzeScreenIntent.OnDismissError)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnDocumentPicked("/tmp/lease.pdf", "lease.pdf", "application/pdf"))
+        advanceUntilIdle()
+        assertEquals(InputDataType.PDF, vm.screenState.value.shownInput)
+    }
+
+    @Test
+    fun aSlowPreview_neverLandsOnTheNextPhoto() = runTest {
+        val first = CompletableDeferred<ImageBitmap?>()
+        val vm = createViewModel(loadPhoto = { path -> if (path == "/tmp/1.jpg") first.await() else null })
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnPhotoPicked("/tmp/1.jpg", "1.jpg"))
+        advanceUntilIdle()
+        assertFalse(vm.screenState.value.photoPreviewFailed, "still loading is not a failure")
+
+        vm.sendIntent(AnalyzeScreenIntent.OnPhotoPicked("/tmp/2.jpg", "2.jpg"))
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.RAW_TEXT))
+        first.complete(null)
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.photoPreview)
+        assertFalse(vm.screenState.value.photoPreviewFailed)
+    }
+
+    @Test
+    fun makeAList_withNothingGiven_saysSoInPlace_andSendsNothing() = runTest {
+        val vm = createViewModel(initialInputKind = AnalyzeInputKind.WEB_LINK)
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeScreenIntent.OnAnalyzeClick)
+        advanceUntilIdle()
+        assertEquals("analyze_error_empty_url", vm.screenState.value.inputError)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.RAW_TEXT))
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.inputError, "the link's error does not follow to the text")
+        vm.sendIntent(AnalyzeScreenIntent.OnAnalyzeClick)
+        advanceUntilIdle()
+        assertEquals("analyze_error_empty_text", vm.screenState.value.inputError)
+        vm.sendIntent(AnalyzeScreenIntent.OnTextInputChanged("m"))
+        advanceUntilIdle()
+        assertNull(vm.screenState.value.inputError)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.VOICE))
+        vm.sendIntent(AnalyzeScreenIntent.OnAnalyzeClick)
+        advanceUntilIdle()
+        assertEquals("analyze_error_no_recording", vm.screenState.value.error)
+        assertTrue(vm.screenState.value.errorIsHint)
+        assertEquals(0, fakeAnalyzeRepository.analyzeCallCount)
+    }
+
+    // ── Credits: a shortage always has a way out ────────────────────────────────────────────────
+
+    @Test
+    fun shortOfCredits_free_opensOnePaywall_perVisit_andKeepsTheInput() = runTest {
+        fakeUserDataRepository.update(UserData(userId = "u", aiCredits = 8))
+        val vm = createViewModel(actionCostProvider = FakeActionCostProvider(20))
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeJobIntent.OnScreenEntered("t1"))
+        vm.sendIntent(AnalyzeScreenIntent.OnInputTypeSelected(InputDataType.RAW_TEXT))
+        vm.sendIntent(AnalyzeScreenIntent.OnTextInputChanged("buy milk"))
+        advanceUntilIdle()
+        assertEquals(CreditsWayOut.GetMore, vm.screenState.value.creditsWayOut)
+
+        vm.sendIntent(AnalyzeJobIntent.OnUpgradeClick)
+        vm.sendIntent(AnalyzeJobIntent.OnUpgradeClick)
+        advanceUntilIdle()
+        assertEquals(listOf("analyze_insufficient_credits"), fakeNavigator.paywallSources)
+
+        vm.sendIntent(AnalyzeJobIntent.OnScreenLeft)
+        vm.sendIntent(AnalyzeJobIntent.OnScreenEntered("t1"))
+        advanceUntilIdle()
+        assertEquals("buy milk", vm.screenState.value.inputText)
+        vm.sendIntent(AnalyzeJobIntent.OnUpgradeClick)
+        advanceUntilIdle()
+        assertEquals(2, fakeNavigator.paywallSources.size, "after a closed paywall the button works again")
+    }
+
+    @Test
+    fun wayOut_dependsOnWhoIsShort_andNobodyIsShortBeforeTheWalletIsRead() = runTest {
+        val cost = FakeActionCostProvider(20)
+        val unread = createViewModel(actionCostProvider = cost)
+        advanceUntilIdle()
+        assertFalse(unread.screenState.value.isBalanceKnown)
+        assertNull(unread.screenState.value.creditsWayOut, "a default 0 is not a balance")
+
+        fakeUserDataRepository.update(UserData(userId = "u", aiCredits = 0, isPremium = true))
+        val premium = createViewModel(actionCostProvider = cost)
+        advanceUntilIdle()
+        assertEquals(CreditsWayOut.DailyRefill, premium.screenState.value.creditsWayOut)
+        premium.sendIntent(AnalyzeJobIntent.OnUpgradeClick)
+        advanceUntilIdle()
+        assertEquals(emptyList(), fakeNavigator.paywallSources, "Premium has nothing to buy")
+
+        fakeUserDataRepository.update(UserData(userId = "u", aiCredits = 0))
+        val guest = createViewModel(actionCostProvider = cost, platformName = "web")
+        advanceUntilIdle()
+        assertEquals(CreditsWayOut.SignIn, guest.screenState.value.creditsWayOut)
+
+        fakeUserDataRepository.update(UserData(userId = "u", aiCredits = 20))
+        advanceUntilIdle()
+        assertNull(guest.screenState.value.creditsWayOut, "refilled while the form was open")
+    }
+
+    @Test
+    fun spendableCredits_areWhatRunningJobsLeave() {
+        val state = AnalyzeScreenState(aiCredits = 30, aiActionCost = 20, creditsReservedByRunningJobs = 20)
+        assertEquals(10, state.spendableCredits)
+        assertEquals(CreditsWayOut.GetMore, state.creditsWayOut)
+        assertEquals(0, state.copy(aiCredits = 5).spendableCredits)
+    }
+
+    // ── Failure and running jobs ────────────────────────────────────────────────────────────────
+
+    @Test
+    fun afterAFailure_backShowsTheInput_chooseOtherShowsTheList_bothKeepIt() = runTest {
+        fakeAnalyzeRepository.analyzeShouldFail = true
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeJobIntent.OnScreenEntered("t1"))
+        vm.startManualRawTextAnalysis("weekly groceries")
+        advanceUntilIdle()
+        assertTrue(vm.screenState.value.jobPhase is AnalyzeJobPhase.Failed)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnBackClick)
+        advanceUntilIdle()
+        assertEquals(InputDataType.RAW_TEXT, vm.screenState.value.shownInput)
+        assertEquals("weekly groceries", vm.screenState.value.inputText)
+        assertEquals(0, fakeNavigator.backCount)
+
+        vm.sendIntent(AnalyzeScreenIntent.OnAnalyzeClick)
+        advanceUntilIdle()
+        assertTrue(vm.screenState.value.jobPhase is AnalyzeJobPhase.Failed)
+        vm.sendIntent(AnalyzeScreenIntent.OnChooseOtherClick)
+        advanceUntilIdle()
+        assertEquals(AnalyzeJobPhase.Editing, vm.screenState.value.jobPhase)
+        assertNull(vm.screenState.value.shownInput)
+        assertEquals("weekly groceries", vm.screenState.value.inputText)
+    }
+
+    @Test
+    fun theRunningJobRow_opensThatJob_withItsOwnSource() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeAnalyzeRepository.gate = gate
+        fakeAnalyzeRepository.resultName = "Groceries"
+        val vm = createViewModel()
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeJobIntent.OnRunningJobClick)
+        advanceUntilIdle()
+        assertEquals(AnalyzeJobPhase.Editing, vm.screenState.value.jobPhase, "nothing runs, nothing opens")
+
+        vm.sendIntent(AnalyzeJobIntent.OnScreenEntered("t1"))
+        vm.startManualRawTextAnalysis("weekly groceries")
+        advanceUntilIdle()
+        vm.sendIntent(AnalyzeJobIntent.OnScreenLeft)
+        vm.sendIntent(AnalyzeJobIntent.OnScreenEntered("t2"))
+        advanceUntilIdle()
+        assertEquals(1, vm.screenState.value.otherJobsInProgress, "precondition: the row is on the page")
+
+        vm.sendIntent(AnalyzeJobIntent.OnRunningJobClick)
+        advanceUntilIdle()
+        assertTrue(vm.screenState.value.jobPhase is AnalyzeJobPhase.Waiting)
+        assertEquals(InputDataType.RAW_TEXT, vm.screenState.value.jobInputType)
+        assertEquals(1, fakeAnalyzeRepository.analyzeCallCount, "watching starts nothing new")
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(fakeNavigator.navigatedToChecklistDetail, "whoever watches the job gets its list")
+    }
+
     // ── Test doubles ────────────────────────────────────────────────────────────
 
     /**
@@ -802,7 +1060,11 @@ class AnalyzeViewModelTest {
         override val backStack: NavBackStack<NavKey> = NavBackStack()
         override fun showWidgetInstruction() {}
         override fun requestCreateWeeklyChecklist() {}
-        override fun onBack() {}
+        var backCount = 0
+        val paywallSources = mutableListOf<String>()
+        override fun onBack() {
+            backCount++
+        }
         override fun navigateToWelcomeOnboarding() {}
         override fun navigateToMainScreen(clearBackStack: Boolean) {
             navigatedToMainScreen = true
@@ -831,7 +1093,9 @@ class AnalyzeViewModelTest {
         }
         override fun navigateToFillDetail(fillId: Long, clearBackStack: Boolean) {}
         override fun navigateToFillsList(checklistId: Long) {}
-        override fun navigateToPaywall(source: String) {}
+        override fun navigateToPaywall(source: String) {
+            paywallSources += source
+        }
         override fun navigateToPaywallVariant(source: String, forceVariant: String) {}
         override fun navigateToSubscriptionStatus(showSuccessMessage: Boolean) {}
         override fun navigateToShareChecklist(checklistId: Long) {}
