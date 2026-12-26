@@ -859,7 +859,7 @@
     <string name="repeat_day_fri">Fri</string>
     <string name="repeat_day_sat">Sat</string>
     <string name="repeat_day_sun">Sun</string>
-    <string name="repeat_on_day">%1$ss %3$s</string>
+    <string name="repeat_on_day">%1$ss %2$s</string>
     <string name="repeat_on_days">Every %1$s %2$s</string>
     <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
     <string name="repeat_at_time">%1$s %2$s</string>

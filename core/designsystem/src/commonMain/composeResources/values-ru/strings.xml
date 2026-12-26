@@ -857,7 +857,7 @@
     <string name="repeat_day_fri">пт</string>
     <string name="repeat_day_sat">сб</string>
     <string name="repeat_day_sun">вс</string>
-    <string name="repeat_on_day">По %2$s, %3$s</string>
+    <string name="repeat_on_day">По %3$s, %2$s</string>
     <string name="repeat_on_days">По %1$s, %2$s</string>
     <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
     <string name="repeat_at_time">%1$s, %2$s</string>

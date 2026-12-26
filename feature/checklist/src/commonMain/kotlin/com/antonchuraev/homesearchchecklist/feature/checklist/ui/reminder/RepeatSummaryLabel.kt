@@ -110,7 +110,7 @@ fun resolveRepeatWithTimeLabel(config: PendingRepeatConfig): String {
     val days = RepeatDays.map { stringResource(it) }
     val single = summary.isoDays.singleOrNull()
         ?: return stringResource(Res.string.repeat_on_days, summary.isoDays.joinToString(WeekDaySeparator) { days[it - 1] }, time)
-    return stringResource(Res.string.repeat_on_day, stringResource(WeekDayNames[single - 1]), days[single - 1], time)
+    return stringResource(Res.string.repeat_on_day, stringResource(WeekDayNames[single - 1]), time, days[single - 1])
 }
 
 /** Convenience overload for a persisted rule (checklist-level or per-item). */

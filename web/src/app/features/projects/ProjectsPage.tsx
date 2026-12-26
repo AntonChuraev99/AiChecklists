@@ -44,7 +44,7 @@ export function ProjectsPage() {
           <h1 className="text-headline-large text-on-surface">{t.projects_title()}</h1>
           {lists.status === 'ready' && (
             <p className="mt-1 text-body-medium text-on-surface-variant">
-              {t.projects_count(projects.length)}
+              {t.desk_projects_count(projects.length)}
               {freeLine && ` · ${freeLine}`}
             </p>
           )}

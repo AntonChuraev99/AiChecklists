@@ -841,7 +841,7 @@
     <string name="repeat_day_fri">शुक्र</string>
     <string name="repeat_day_sat">शनि</string>
     <string name="repeat_day_sun">रवि</string>
-    <string name="repeat_on_day">हर %2$s %3$s</string>
+    <string name="repeat_on_day">हर %3$s %2$s</string>
     <string name="repeat_on_days">हर %1$s %2$s</string>
     <!-- %1$s = a rule ("Every day", "Weekdays"), %2$s = time. -->
     <string name="repeat_at_time">%1$s %2$s</string>
