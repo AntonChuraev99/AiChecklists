@@ -279,6 +279,9 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **"What about tomorrow?"** on the card of a finished day, once a day. **"Send your plan at 08:00?"** as a card on Home, once per install, when tomorrow has two tasks.
 - After an AI list without a single date the onboarding asks neither about the plan nor for a deal: the plan would have nothing to say about that list.
 - The grouped run of `feature/home` tests had missed 38 test files; the groups now cover them.
+- **First screen merged** (`5d388251`, `26794e8e`): three tiles beside the task field, the example reads a note into eight tasks and saves nothing, dates named inside an AI list become reminders within the free limit. The old checks of the sample list went away with the list itself. `flow_version` is 3.
+- **Checked on the merged branch:** onboarding, analyze, splash, the desk, `composeApp`, `:shared` for the web, the web app, functions (live ones skipped), bot and MCP, all green. Being checked on the emulator now. The three questions, the agreement and the widget are in work.
+- **Found while reading the example:** it promises three dates in every language, but the real reading knew neither "January 15" nor any Hindi. Goes into the next part: either the reading learns them or the example stops promising.
 
 ## Machine
 
