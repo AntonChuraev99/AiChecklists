@@ -17,6 +17,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.MorningPlanOffer
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,6 +26,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -290,6 +292,26 @@ class EveningControllerTest {
 
         controller.onIntent(EveningIntent.SetSummary(false))
         assertNull(summaryTime.value)
+    }
+
+    @Test
+    fun `the night asks nothing on a day that was asked about tomorrow, nor after a refusal`() = test {
+        val store = AppDatastore(preferences, UnconfinedTestDispatcher(testScheduler))
+        val today = epochDayAt(clock.value, zone)
+        val controller = controller()
+        controller.finishWith()
+        assertEquals(true, controller.state.value.night?.asksSummary)
+
+        TomorrowQuestion(backgroundScope, store, Analytics, Logger) { zone }.onShown(clock.value)
+        assertEquals(today, TomorrowQuestion.askedDay(store).first())
+        assertEquals(false, controller.state.value.night?.asksSummary)
+
+        store.saveLong("tomorrow_question_day", today - 1)
+        assertEquals(true, controller.state.value.night?.asksSummary)
+        store.saveInt(MorningPlanOffer.PREF_PLAN_QUESTION, 1)
+        assertEquals(true, controller.state.value.night?.asksSummary, "asked without an answer")
+        store.saveInt(MorningPlanOffer.PREF_PLAN_QUESTION, 2)
+        assertEquals(false, controller.state.value.night?.asksSummary)
     }
 
     private fun EveningController.finishWith(vararg choices: Pair<String, EveningChoice>) {

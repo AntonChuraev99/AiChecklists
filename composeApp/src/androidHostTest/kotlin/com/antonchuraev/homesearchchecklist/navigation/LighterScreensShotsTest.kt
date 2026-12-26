@@ -40,6 +40,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withCustomReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
@@ -57,11 +59,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.MorningQuestionUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoice
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.ReminderChoiceDay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TomorrowRow
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -104,6 +108,11 @@ class LighterScreensShotsTest(private val frame: Frame) {
         W412_HI("w412dp-h892dp-port-xhdpi", "hi"),
         W320_RU_20("w320dp-h568dp-port-xhdpi", "ru", fontScale = 2f),
         W700_RAIL("w700dp-h900dp-port-xhdpi"),
+        W360_RU_15("w360dp-h800dp-port-xhdpi", "ru", fontScale = 1.5f),
+        W320("w320dp-h640dp-port-xhdpi"),
+
+        /** What a keyboard leaves of 360 x 640. */
+        W360_KEYBOARD("w360dp-h390dp-port-xhdpi", "ru"),
     }
 
     @get:Rule
@@ -330,6 +339,31 @@ class LighterScreensShotsTest(private val frame: Frame) {
         )
     }
 
+    // "Send your plan at 8:00?" on the list, and "What about tomorrow?" on the finished day.
+
+    private val plan get() = question().copy(question = null, morning = MorningQuestionUi(minutes = 480))
+
+    @Test
+    fun planQuestion() = shell("plan_question", V2Destination.Inbox) { Inbox(inbox(dated), question = plan) }
+
+    @Test
+    fun planQuestionSaving() = shell("plan_question_saving", V2Destination.Inbox) {
+        Inbox(inbox(dated), question = plan.copy(morning = MorningQuestionUi(minutes = 480, saving = true)))
+    }
+
+    @Test
+    fun tomorrowAsk() = shell("tomorrow_ask", V2Destination.Calendar) { MyDay(emptyList(), done = 3, tomorrow = TomorrowRow.Ask) }
+
+    @Test
+    fun tomorrowAdded() = shell("tomorrow_added", V2Destination.Calendar) {
+        MyDay(emptyList(), done = 3, tomorrow = TomorrowRow.Added(2), next = listOf(due("a", passport, NOW + DAY), due("b", dentist, NOW + DAY + HOUR)))
+    }
+
+    @Test
+    fun tomorrowDock() = shell("tomorrow_dock", V2Destination.Calendar, dock = true) {
+        MyDay(emptyList(), done = 3, tomorrow = TomorrowRow.Ask, dock = true, draft = TaskDraft().withCustomReminder(System.currentTimeMillis().let { it - it % DAY } + DAY + 9 * HOUR))
+    }
+
     @Test
     fun oneSources() {
         shell("inbox_one_before", V2Destination.Inbox) { Inbox(inbox(listOf(task(idea)))) }
@@ -461,7 +495,7 @@ class LighterScreensShotsTest(private val frame: Frame) {
     }
 
     @Composable
-    private fun MyDay(today: List<MyDayTask>, done: Int = 0, question: CaptureQuestionSlot? = null, dock: Boolean = false) = CalendarScreen(
+    private fun MyDay(today: List<MyDayTask>, done: Int = 0, question: CaptureQuestionSlot? = null, dock: Boolean = false, tomorrow: TomorrowRow? = null, next: List<MyDayTask> = emptyList(), draft: TaskDraft = TaskDraft()) = CalendarScreen(
         todayState = TodayScreenState.Loading,
         calendarState = CalendarState.Empty,
         drawerState = null,
@@ -471,7 +505,9 @@ class LighterScreensShotsTest(private val frame: Frame) {
         contentBottomPadding = V2ShellMetrics.FabBandPadding,
         captureEnabled = true,
         onPinnedAddClick = {},
-        myDay = MyDayState.Content(nowMillis = NOW, today = today, doneToday = done),
+        myDay = MyDayState.Content(nowMillis = NOW, today = today, doneToday = done, tomorrow = next),
+        tomorrow = tomorrow,
+        draft = draft,
         captureDockOpen = dock,
         question = question,
     )
