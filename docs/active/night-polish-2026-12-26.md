@@ -236,6 +236,11 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
   5. A template link respects the Free list limit through `ChecklistLimitGate`; a list already made from that link still opens.
   6. The credits counter returns to the Inbox header in a compact form: without it the tab has no way to the subscription screen.
   Deploys, push and merge still wait for the owner's word.
+- 2026-12-26, compose-expert, Overview, Telegram, Claude, evening -> merged (`3def138b`, `31ab15ba`). Overview fits one phone screen, a
+  failed sync offers to try again, the evening screen has one value per task. Morning was left as it is. Not seen on a device. Left: on a
+  wide window the titles of Telegram and Claude stand left of their content (`AppScaffold`), `AppLargeHeader` is used by tests only.
+- 2026-12-26, build trap: `--max-workers=2` compiled `feature:home` and `composeApp` in one Kotlin daemon and it ran out of heap ("GC
+  overhead limit"). One heavy module per call, and read the log for BUILD FAILED: a command that ends with `tail` exits with 0.
 
 ## Machine
 
