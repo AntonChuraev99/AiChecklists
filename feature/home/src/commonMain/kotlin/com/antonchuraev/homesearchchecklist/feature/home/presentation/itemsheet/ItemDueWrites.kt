@@ -40,21 +40,3 @@ internal suspend fun ItemReminderWriter.switchAlarm(
     )
     return true
 }
-
-/** A repeat taken off by the switch, saved again as it was; the count of its occurrences starts over. */
-internal suspend fun ItemReminderWriter.putSeriesBack(
-    checklistId: Long,
-    fill: ChecklistFill,
-    item: ChecklistFillItem,
-    series: ChecklistFillItem,
-    source: String,
-) = write(
-    checklistId = checklistId,
-    fill = fill,
-    target = item.withAlarmEnabled(true),
-    reminderAt = null,
-    source = source,
-    repeatRule = series.repeatRule,
-    repeatTimeOfDayMinutes = series.repeatTimeOfDayMinutes,
-    fullScreen = series.reminderFullScreen,
-)

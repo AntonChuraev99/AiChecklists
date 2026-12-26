@@ -58,6 +58,9 @@ sealed interface CaptureQuestionMessage {
 
     data object Failed : CaptureQuestionMessage
 
+    /** The task called [text] was ticked meanwhile: there is nothing to remind of. */
+    data class AlreadyDone(val text: String) : CaptureQuestionMessage
+
     /** Takes the last message off the screen: a new question is not to be read next to it. */
     data object Clear : CaptureQuestionMessage
 }

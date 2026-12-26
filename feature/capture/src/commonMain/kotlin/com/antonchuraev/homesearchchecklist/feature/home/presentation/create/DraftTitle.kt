@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.create
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -18,10 +19,22 @@ fun TaskDraft.titleWithoutDate(
     now: Instant = Clock.System.now(),
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): String {
-    val whole = text.trim()
-    val staged = parsedToken ?: return whole
-    if (reminderPreset != null || repeat != null || dueDismissed) return whole
+    val staged = parsedToken?.takeIf { reminderPreset == null && repeat == null && !dueDismissed } ?: return text.trim()
+    return titleWithoutDate(text, staged, parser, now, timeZone)
+}
 
+/**
+ * The same for any field with a recognised date: [text] without the words of [staged], or whole. A date followed by
+ * a word stays: in "Prepare Friday meeting" it is the meeting that is on Friday.
+ */
+fun titleWithoutDate(
+    text: String,
+    staged: ParsedDateToken,
+    parser: SmartDateParser,
+    now: Instant = Clock.System.now(),
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    val whole = text.trim()
     // The parser counts places in the text with single spaces.
     val line = whole.replace(Spaces, " ")
     fun parse(phrase: String) = parser.parse(phrase, now.toEpochMilliseconds(), timeZone)
@@ -32,7 +45,10 @@ fun TaskDraft.titleWithoutDate(
 
     if (token.display is ChipDisplay.AbsoluteTime) {
         val phrase = clockTimes(line).firstOrNull { token.startIndex in it && parse(line.substring(it))?.timeOfDayMinutes == time }
-        return phrase?.let { line.without(listOf(it)) } ?: whole
+            // "At 5 pm call Mum", but not "9:30 train to Rome".
+            ?.takeIf { line.closesAt(it.last) || line.goesOnAfter(it.last) || (it.first == 0 && line.first().isLetter()) }
+            ?: return whole
+        return line.without(listOf(phrase))?.takeIf { clockTimes(it).isEmpty() } ?: whole
     }
 
     val day = line.dayPhrase(token.startIndex, token.endIndex) ?: return whole
@@ -43,19 +59,49 @@ fun TaskDraft.titleWithoutDate(
             parse("$dayWord ${line.substring(range)}")?.timeOfDayMinutes == time && line.isTimeAt(range, day)
         } ?: line.partOfDayAfter(day)?.takeIf { parse("$dayWord ${line.substring(it)}")?.timeOfDayMinutes == time }
     }
-    return line.without(listOfNotNull(day, timePhrase)) ?: whole
+    // "tomorrow at 9" is one phrase, in either order: what counts is the word after all of it.
+    val start = timePhrase?.takeIf { it.last == day.first - 2 }?.first ?: day.first
+    val end = timePhrase?.takeIf { it.first == day.last + 2 }?.last ?: day.last
+    if (!line.closesAt(end) && !(start == 0 && line.opensWith(day, token.display))) return whole
+
+    val rest = line.without(listOfNotNull(day, timePhrase)) ?: return whole
+    // "On Friday and Saturday": the row gets one of the two, the other must not be left alone.
+    val secondDay = parse(rest)?.takeIf { it.display !is ChipDisplay.AbsoluteTime && it.originalSubstring in rest }
+    val secondTime = timePhrase != null && clockTimes(rest).isNotEmpty()
+    return if (secondDay != null || secondTime) whole else rest
 }
+
+/** Nothing hangs on the words up to [last]: the text ends there or a punctuation mark follows. */
+private fun String.closesAt(last: Int): Boolean {
+    val next = substring(last + 1).trimStart().firstOrNull() ?: return true
+    return !next.isLetterOrDigit() && next !in OpensMore
+}
+
+/** "...at 9:30 and buy a cake": another part of the task, not what the time belongs to. */
+private fun String.goesOnAfter(last: Int): Boolean = GoesOn.containsMatchIn(substring(last + 1))
+
+/**
+ * A date the task opens with can be followed by the task itself: "Tomorrow call Mum", "В пятницу сдать отчёт".
+ * A bare day of the week or a repeat can not: "Friday concert", "Weekly report".
+ */
+private fun String.opensWith(day: IntRange, display: ChipDisplay): Boolean =
+    display is ChipDisplay.RelativeDay || display is ChipDisplay.RelativeOffset ||
+        substring(day).substringBefore(' ').lowercase() in OpeningPrepositions
 
 /** The day word with the preposition before it; null when the words around it change what it means. */
 private fun String.dayPhrase(start: Int, end: Int): IntRange? {
     if (end < length && this[end] !in WordEnds) return null
     if (substring(start, end).lowercase() in PlainWords) return null
-    val before = Regex("(\\S+) $").find(substring(0, start)) ?: return start until end
-    return when (before.groupValues[1].lowercase()) {
-        in KeepsDate -> null
-        in DayPrepositions -> before.range.first until end
-        else -> start until end
+    // More than one word can lead to the day: "by this Friday".
+    var from = start
+    while (true) {
+        val before = Regex("(\\S+) $").find(substring(0, from)) ?: break
+        val word = before.groupValues[1].lowercase()
+        if (word in KeepsDate) return null
+        if (word !in DayPrepositions) break
+        from = before.range.first
     }
+    return from until end
 }
 
 private fun clockTimes(line: String): List<IntRange> = ClockTime.findAll(line)
@@ -63,12 +109,12 @@ private fun clockTimes(line: String): List<IntRange> = ClockTime.findAll(line)
     .map { it.range }
     .toList()
 
-/** "at 9" before another word can be "at 9 shops": it is the time only next to the day. */
+/** Before another word "at 9" can be "at 9 shops" and "9:30" the name of a train: it is the time only next to the day. */
 private fun String.isTimeAt(range: IntRange, day: IntRange): Boolean {
     val said = substring(range)
     val certain = ':' in said || Certain.containsMatchIn(said)
-    val closes = substring(range.last + 1).trimStart().firstOrNull()?.isLetterOrDigit() != true
-    return certain || closes || range.first == day.last + 2 || day.first == range.last + 2
+    val nextToDay = range.first == day.last + 2 || day.first == range.last + 2
+    return nextToDay || closesAt(range.last) || (certain && goesOnAfter(range.last))
 }
 
 /** "tomorrow morning", "завтра в обед". "Завтра обед с Ирой" is about the lunch. */
@@ -105,9 +151,20 @@ private val PartOfDay = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val DayPrepositions = setOf("в", "во", "на", "к", "ко", "on", "for", "by", "this")
+private val OpeningPrepositions = setOf("в", "во", "on")
 
-/** After these the date belongs to the task itself: "Report before Friday". */
-private val KeepsDate = setOf("до", "с", "со", "от", "после", "кроме", "until", "till", "before", "after", "from", "since", "next", "last")
+/** After these the date belongs to the task itself: "Report before Friday", "Отчёт за пятницу", "Black Friday". */
+private val KeepsDate = setOf(
+    "до", "с", "со", "от", "после", "кроме", "за", "о", "об", "про", "по", "между",
+    "следующий", "следующую", "следующее", "следующая", "прошлый", "прошлую", "прошлое", "прошлая", "этот", "эту", "это", "эта",
+    "чёрная", "чёрную", "черная", "черную",
+    "until", "till", "before", "after", "from", "since", "next", "last", "to", "of", "about", "during", "between", "the", "other",
+    "black", "good",
+)
 
-/** Short names of days that are words too: "Buy sun cream". */
-private val PlainWords = setOf("sun", "sat", "wed")
+/** Names of days that are words too: "Buy sun cream", "Окружающая среда". */
+private val PlainWords = setOf("sun", "sat", "wed", "среда")
+
+/** After a date these add to it or open a name: "Friday & Saturday", "Friday «Jazz» tickets". */
+private const val OpensMore = "&+/\"'«“‘()#@"
+private val GoesOn = Regex("^ (?:и|and) ", RegexOption.IGNORE_CASE)

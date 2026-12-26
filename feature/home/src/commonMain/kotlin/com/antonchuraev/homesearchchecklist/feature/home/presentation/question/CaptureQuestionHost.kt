@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.question
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.activation_sheet_reminder_failed
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_already_done
 import aichecklists.core.designsystem.generated.resources.due_date
 import aichecklists.core.designsystem.generated.resources.question_confirmed
 import aichecklists.core.designsystem.generated.resources.question_saved_silent
@@ -74,6 +75,8 @@ internal fun CaptureQuestionHost(holder: CaptureQuestionHolder, surface: Capture
             when (message) {
                 CaptureQuestionMessage.Clear -> Unit // collectLatest has just taken the last one down
                 CaptureQuestionMessage.Failed -> snackbars.showSnackbar(getString(Res.string.activation_sheet_reminder_failed))
+                is CaptureQuestionMessage.AlreadyDone ->
+                    snackbars.showSnackbar(getString(Res.string.chat_dispatch_already_done, message.text))
                 is CaptureQuestionMessage.WithoutNotification ->
                     snackbars.showSnackbar(getString(Res.string.question_saved_silent, shortWhen(message.at)))
                 is CaptureQuestionMessage.Reminding -> {

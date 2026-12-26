@@ -302,6 +302,8 @@ sealed interface InboxScreenState : State {
         /** Project picked in the open capture dock; null = the page on screen. */
         val captureTargetId: Long? = null,
         val capturePickerOpen: Boolean = false,
+        /** The hand-over [draft] has taken in, until the route says the dock has shown it. */
+        val handedOver: InboxIntent.OnDraftHandedOver? = null,
         /** Non-null while the "Colour and emoji" sheet is up. */
         val projectLook: ProjectLookUi? = null,
         /** The "stayed from yesterday" card of the Inbox page; null = not shown. */
@@ -358,6 +360,9 @@ sealed interface InboxIntent : Intent {
 
     /** Text left on another screen for this dock, with its chips ([chips] = `TaskDraft.chipsToWire`). */
     data class OnDraftHandedOver(val text: String, val chips: String?) : InboxIntent
+
+    /** The dock has shown the handed over text; the same text can be handed over anew. */
+    data object OnHandedDraftShown : InboxIntent
 
     // ─── Project colour and emoji ─────────────────────────────────────────────
     /** @param checklistId null = the page on screen (the menu row); the tab's long press names its own. */

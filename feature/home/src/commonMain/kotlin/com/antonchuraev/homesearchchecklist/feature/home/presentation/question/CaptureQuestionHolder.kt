@@ -10,6 +10,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.countRemindersUnderFreeLimit
@@ -140,9 +141,19 @@ class CaptureQuestionHolder(
         }
     }
 
-    /** "Change" in the confirmation. */
+    /** "Change" in the confirmation. A task ticked while it was up gets an answer instead of the picker. */
     fun change(task: ReminderTarget.Item) {
-        _state.update { it.copy(picker = ReminderPicker(task, fromQuestion = false)) }
+        scope.launch {
+            try {
+                val item = storedItem(task)
+                if (canRemind(item)) _state.update { it.copy(picker = ReminderPicker(task, fromQuestion = false)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "the task to change was not read: ${e.message}", e)
+                _messages.trySend(CaptureQuestionMessage.Failed)
+            }
+        }
     }
 
     fun onPickerClosed(surface: CaptureQuestionSurface) {
@@ -278,29 +289,51 @@ class CaptureQuestionHolder(
         }
     }
 
-    private suspend fun write(task: ReminderTarget.Item, at: Long): Boolean = try {
-        val fill = repository.getFillById(task.fillId)
-        val written = fill?.let { writer.moveDate(task.checklistId, it, task.itemId, at, SOURCE) }
-        if (written == null) logger.warning(TAG, "no reminder: the task is gone")
-        if (written == null) _messages.trySend(CaptureQuestionMessage.Failed)
-        written != null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logger.error(TAG, "reminder was not set: ${e.message}", e)
-        takeOff(task)
-        _messages.trySend(CaptureQuestionMessage.Failed)
-        false
-    }
-
-    /** The row must not show a time that no alarm stands behind. */
-    private suspend fun takeOff(task: ReminderTarget.Item) {
-        try {
-            repository.getFillById(task.fillId)?.let { coordinator.moveItemDate(task.checklistId, it, task.itemId, reminderAt = null) }
+    private suspend fun write(task: ReminderTarget.Item, at: Long): Boolean {
+        var before: ChecklistFillItem? = null
+        return try {
+            val fill = repository.getFillById(task.fillId)
+            before = fill?.items?.firstOrNull { it.id == task.itemId }
+            canRemind(before) && fill?.let { writer.moveDate(task.checklistId, it, task.itemId, at, SOURCE) } != null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.error(TAG, "the failed reminder was not taken off: ${e.message}", e)
+            logger.error(TAG, "reminder was not set: ${e.message}", e)
+            before?.let { putBack(task, it) }
+            _messages.trySend(CaptureQuestionMessage.Failed)
+            false
+        }
+    }
+
+    private suspend fun storedItem(task: ReminderTarget.Item): ChecklistFillItem? =
+        repository.getFillById(task.fillId)?.items?.firstOrNull { it.id == task.itemId }
+
+    /** False when nothing would ring for [item], the task being gone or done: the person is told which. */
+    private fun canRemind(item: ChecklistFillItem?): Boolean {
+        if (item != null && !item.checked) return true
+        logger.info(TAG, "no reminder: the task is ${if (item == null) "gone" else "done"}")
+        _messages.trySend(item?.let { CaptureQuestionMessage.AlreadyDone(it.text) } ?: CaptureQuestionMessage.Failed)
+        return false
+    }
+
+    /**
+     * A failed write leaves the time the task had [before], with its alarm: that one was cancelled before the write.
+     * Without one the row must not show a time that no alarm stands behind.
+     */
+    private suspend fun putBack(task: ReminderTarget.Item, before: ChecklistFillItem) {
+        try {
+            val fill = repository.getFillById(task.fillId) ?: return
+            val stored = fill.items.firstOrNull { it.id == task.itemId } ?: return
+            if (stored.reminderAt != before.reminderAt) {
+                coordinator.moveItemDate(task.checklistId, fill, task.itemId, before.reminderAt)
+            } else {
+                val ahead = before.reminderAt?.takeIf { before.alarmEnabled && it > now().toEpochMilliseconds() }
+                coordinator.armItem(task.checklistId, task.fillId, task.itemId, reminderAt = ahead, repeatAt = null)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "the time before the failed one was not put back: ${e.message}", e)
         }
     }
 

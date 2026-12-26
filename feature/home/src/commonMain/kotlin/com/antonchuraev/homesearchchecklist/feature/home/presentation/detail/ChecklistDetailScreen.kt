@@ -2558,7 +2558,7 @@ private fun ChecklistDetailContent(
             ),
             separateCompleted = state.separateCompleted,
             autoDeleteCompleted = state.autoDeleteCompleted,
-            completedCount = state.defaultFill?.items.orEmpty().count { it.checked },
+            completedCount = state.deletableCount,
             foldersEnabled = state.foldersEnabled,
             insideFolder = state.currentFolderId != null,
             isWeeklyMode = state.checklist.viewMode == ChecklistViewMode.Weekly,

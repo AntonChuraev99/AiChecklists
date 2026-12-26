@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRepeatPassed
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -166,6 +167,30 @@ class ReminderCoordinator(
         changes.forEach { change ->
             if (change.ring) armItem(checklistId, fill.id, change.target.id, change.reminderAt, repeatAt = null)
         }
+        return updated
+    }
+
+    /**
+     * Gives [item] back the reminder it had as [series], before it was taken off: the rule, its next occurrence, the
+     * count, the one-time date and full screen. [setItemReminder] would start the rule anew from today and move
+     * "every month on the 1st" to today's number. An occurrence that passed meanwhile gives way to the rule's next one.
+     *
+     * @return the task as written.
+     */
+    suspend fun putItemSeriesBack(
+        checklistId: Long,
+        fill: ChecklistFill,
+        item: ChecklistFillItem,
+        series: ChecklistFillItem,
+    ): ChecklistFillItem {
+        val nowMillis = now().toEpochMilliseconds()
+        val asItWas = item.withReminderFrom(series).withAlarmEnabled(true).withChecked(false, atMillis = null)
+        val passed = asItWas.repeatNextAt?.let { it <= nowMillis } == true
+        val updated = if (passed) asItWas.afterRepeatPassed(nowMillis, isFolder = false) else asItWas
+
+        disarmItemIfActive(checklistId, fill.id, item)
+        repository.updateFill(fill.copy(items = fill.items.map { if (it.id == item.id) updated else it }))
+        scheduler.armItemAlarms(checklistId, fill.id, updated, nowMillis)
         return updated
     }
 

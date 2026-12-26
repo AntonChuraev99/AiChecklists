@@ -47,6 +47,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
@@ -300,7 +301,12 @@ class InboxViewModel(
     )
 
     /** Where the open capture dock puts the task. */
-    private data class CaptureState(val targetId: Long? = null, val pickerOpen: Boolean = false)
+    private data class CaptureState(
+        val targetId: Long? = null,
+        val pickerOpen: Boolean = false,
+        /** See [InboxScreenState.Content.handedOver]; not the user's choice, so it outlives the closed dock. */
+        val handedOver: InboxIntent.OnDraftHandedOver? = null,
+    )
 
     private val _capture = MutableStateFlow(CaptureState())
     private val lookWrites = Mutex()
@@ -708,6 +714,7 @@ class InboxViewModel(
                     telegramPromoDecision == TelegramPromoDecision.AutoRest,
                 captureTargetId = capture.targetId,
                 capturePickerOpen = capture.pickerOpen,
+                handedOver = capture.handedOver,
                 projectLook = listMenu.look,
                 carryOver = carried,
                 planNudgeDismissed = display.planNudgeDismissedAt > 0L &&
@@ -899,11 +906,12 @@ class InboxViewModel(
             )
             InboxIntent.OnCapturePickerOpen -> _capture.update { it.copy(pickerOpen = true) }
             InboxIntent.OnCapturePickerDismiss -> _capture.update { it.copy(pickerOpen = false) }
-            is InboxIntent.OnCaptureTargetSelected -> _capture.value = CaptureState(targetId = intent.checklistId)
-            InboxIntent.OnCaptureDockClosed -> _capture.value = CaptureState()
+            is InboxIntent.OnCaptureTargetSelected -> _capture.update { CaptureState(targetId = intent.checklistId, handedOver = it.handedOver) }
+            InboxIntent.OnCaptureDockClosed -> _capture.update { CaptureState(handedOver = it.handedOver) }
             InboxIntent.OnAskGistiClick -> Unit // the route's: the chat belongs to the host
             is InboxIntent.OnDraftHandedToChat -> onDraftHandedToChat(intent.text)
-            is InboxIntent.OnDraftHandedOver -> onDraftHandedOver(intent.text, intent.chips)
+            is InboxIntent.OnDraftHandedOver -> onDraftHandedOver(intent)
+            InboxIntent.OnHandedDraftShown -> _capture.update { it.copy(handedOver = null) }
 
             is InboxIntent.OnProjectLookClick -> openProjectLook(intent.checklistId)
             is InboxIntent.OnProjectColorSelected -> changeProjectLook { it.copy(colorIndex = intent.colorIndex) }
@@ -1430,7 +1438,7 @@ class InboxViewModel(
         creatingProject = viewModelScope.launch {
             try {
                 if (!getUserLimitsUseCase().first().canCreateChecklist) {
-                    sheet.setNewProjectName(null)
+                    // The name stays in its dialog: after the purchase, or a "no", it is one tap from here.
                     navigator.navigateToPaywall(source = PAYWALL_SOURCE_MOVE_NEW_PROJECT)
                     return@launch
                 }
@@ -1649,18 +1657,47 @@ class InboxViewModel(
         sheet.close()
     }
 
-    /** Goes after what the dock already holds. The same text again (the host asks until it is shown) is a no-op. */
-    private fun onDraftHandedOver(text: String, chips: String?) {
+    /**
+     * Goes after what the dock already holds, and brings its star and its date; a date the dock has already wins. The
+     * host asks until the dock shows the text, so the same request again is a no-op: told by the request itself, for
+     * "Buy milk" is inside "Buy milk and bread" too.
+     */
+    private fun onDraftHandedOver(request: InboxIntent.OnDraftHandedOver) {
+        if (_capture.value.handedOver == request) return
+        val now = Clock.System.now()
+        val timeZone = TimeZone.currentSystemDefault()
+        val plain = TaskDraft(text = request.text)
+        val withChips = request.chips?.let { plain.withChipsFromWire(it, now, timeZone) }
+        if (request.chips != null && withChips == null) logger.warning(TAG, "chips of the handed over task are unreadable, only its text is used")
+        val handed = withChips ?: plain
         val current = _draft.value
-        if (text in current.text) return
-        if (current.text.isNotBlank()) {
-            _draft.value = current.copy(text = joinDictation(current.text, text))
-            return
-        }
-        val draft = TaskDraft(text = text)
-        val withChips = chips?.let { draft.withChipsFromWire(it, Clock.System.now(), TimeZone.currentSystemDefault()) }
-        if (chips != null && withChips == null) logger.warning(TAG, "chips of the handed over task are unreadable, only its text is used")
-        _draft.value = withChips ?: draft
+        _draft.value = if (current.text.isBlank()) handed else current.joinedWith(handed, hasOwnDate = current.hasDate(now, timeZone))
+        // After the draft: whoever sees the mark finds the text in the draft.
+        _capture.update { it.copy(handedOver = request) }
+    }
+
+    /** Read from the text here and now: the staged date is a moment behind the typing. */
+    private fun TaskDraft.hasDate(now: Instant, timeZone: TimeZone): Boolean {
+        if (reminderPreset != null || repeat != null) return true
+        if (dueDismissed) return false
+        // A repeat in the words is not taken by the dock, so it is no date of its own.
+        return smartDateParser.parse(text, now.toEpochMilliseconds(), timeZone)?.let { it.repeatRule == null } == true
+    }
+
+    private fun TaskDraft.joinedWith(handed: TaskDraft, hasOwnDate: Boolean): TaskDraft {
+        val joined = copy(
+            // A copy left on disk comes back once more: the very same task is not written twice.
+            text = if (text.trim() == handed.text.trim()) text else joinDictation(text, handed.text),
+            important = important || handed.important,
+        )
+        val bringsDate = handed.reminderPreset != null || handed.repeat != null || handed.dueDismissed
+        if (hasOwnDate || !bringsDate) return joined
+        return joined.copy(
+            reminderPreset = handed.reminderPreset,
+            reminderAt = handed.reminderAt,
+            repeat = handed.repeat,
+            dueDismissed = handed.dueDismissed,
+        )
     }
 
     /** The chat took the draft. Text typed since then is the user's next thought and stays. */
@@ -1762,7 +1799,7 @@ class InboxViewModel(
                 autoDeleteCompleted = autoDeleteCompleted,
                 foldersEnabled = foldersEnabled,
                 weekly = viewMode == ChecklistViewMode.Weekly,
-                completedCount = fill?.items.orEmpty().count { it.checked },
+                completedCount = fill?.items.orEmpty().count { it.isDoneForGood() },
             ),
         )
     }

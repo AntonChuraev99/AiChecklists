@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -268,6 +269,9 @@ sealed interface ChecklistDetailState : State {
         // The open "Colour and emoji" sheet; null = closed. While open, the header shows its choice.
         val projectLook: ProjectLookUi? = null,
     ) : ChecklistDetailState {
+        /** The number at "Delete completed": only what it would remove. */
+        val deletableCount: Int get() = defaultFill?.items.orEmpty().count { it.isDoneForGood() }
+
         /** The limit the locked reminder banners name; null while limits are loading and for premium. */
         val freeReminderLimit: Int? get() = userLimits?.takeUnless { it.isPremium }?.maxRecurringReminders
     }

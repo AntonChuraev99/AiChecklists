@@ -38,13 +38,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.computePresetReminderAt
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.putSeriesBack
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.switchAlarm
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.FoldersTap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuWriter
@@ -1409,7 +1409,7 @@ class ChecklistDetailViewModel(
      * Submits the current [ChecklistDetailState.Content.pendingItemInput].
      *
      * If [ChecklistDetailState.Content.parsedToken] is non-null:
-     *   - Strips [ParsedDateToken.originalSubstring] from the input text
+     *   - Takes the words of the date out of the text, by the capture dock's rule ([titleWithoutDate])
      *   - Creates a new [ChecklistFillItem] with the reminder fields from the token
      *   - If stripping leaves a blank text, the add is skipped (no empty items with reminders)
      *
@@ -1435,8 +1435,9 @@ class ChecklistDetailViewModel(
         val repeatTimeOfDayMinutes: Int?
 
         if (token != null) {
-            // Strip the matched date/time substring and trim surrounding whitespace
-            val stripped = (rawText.removeRange(token.startIndex, token.endIndex)).trim()
+            // What is left without the date phrase, only to tell an unfinished task from a whole one. The parser
+            // counts places in the text with single spaces.
+            val stripped = rawText.trim().replace(Regex("\\s+"), " ").removeRange(token.startIndex, token.endIndex).trim()
             val isStrandedPrep = stripped.lowercase() in STRANDED_TIME_PREPOSITIONS
             when {
                 stripped.isBlank() -> {
@@ -1453,7 +1454,12 @@ class ChecklistDetailViewModel(
                     return
                 }
             }
-            itemText = stripped
+            // A repeat without a time is not set below, so its words are all that is left of it.
+            itemText = if (token.repeatRule != null && token.timeOfDayMinutes == null) {
+                rawText.trim()
+            } else {
+                titleWithoutDate(rawText, token, smartDateParser)
+            }
             reminderAt = token.reminderAt
             repeatRule = token.repeatRule
             repeatTimeOfDayMinutes = token.timeOfDayMinutes

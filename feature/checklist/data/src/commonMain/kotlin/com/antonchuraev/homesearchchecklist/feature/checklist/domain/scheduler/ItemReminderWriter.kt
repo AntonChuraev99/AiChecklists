@@ -65,6 +65,15 @@ class ItemReminderWriter(
         coordinator.setItemReminders(checklistId, fill, changes).forEach { report(checklistId, it, source) }
     }
 
+    /** The "Remind me" switch of a series, on again. See [ReminderCoordinator.putItemSeriesBack]. */
+    suspend fun putSeriesBack(
+        checklistId: Long,
+        fill: ChecklistFill,
+        item: ChecklistFillItem,
+        series: ChecklistFillItem,
+        source: String,
+    ) = report(checklistId, coordinator.putItemSeriesBack(checklistId, fill, item, series), source)
+
     /**
      * Moves only the one-time date of a task to [reminderAt]; its repeat stays.
      * See [ReminderCoordinator.moveItemDate].

@@ -141,8 +141,9 @@ fun InboxRoute(
     LaunchedEffect(viewModel, captureRequest) {
         viewModel.sendIntent(InboxIntent.OnCaptureRequestChanged(captureRequest))
     }
-    LaunchedEffect(viewModel, handedDraft) {
-        if (handedDraft != null) viewModel.sendIntent(InboxIntent.OnDraftHandedOver(handedDraft.text, handedDraft.due))
+    val handOver = handedDraft?.let { InboxIntent.OnDraftHandedOver(it.text, it.due) }
+    LaunchedEffect(viewModel, handOver) {
+        if (handOver != null) viewModel.sendIntent(handOver)
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -225,9 +226,12 @@ fun InboxRoute(
     //  today the affordance is simply absent instead of being a button that swallows its own tap.
     val dockOpen = createDockOpen && LocalHomePageShown.current
     val content = state as? InboxScreenState.Content
-    val handedDraftShown = handedDraft != null && dockOpen && content != null && handedDraft.text in content.draft.text
+    val handedDraftShown = handOver != null && dockOpen && content?.handedOver == handOver
     LaunchedEffect(handedDraftShown) {
-        if (handedDraftShown && handedDraft != null) onHandedDraftShown(handedDraft)
+        if (handedDraftShown && handedDraft != null) {
+            onHandedDraftShown(handedDraft)
+            viewModel.sendIntent(InboxIntent.OnHandedDraftShown)
+        }
     }
     val capturePage = content?.capturePage
     val voice = rememberCaptureDictation(
