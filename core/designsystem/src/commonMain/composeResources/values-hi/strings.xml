@@ -2516,7 +2516,8 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">&#8220;%1$s&#8221; के बारे में</string>
     <!-- design refresh: home -->
-    <string name="empty_or_pick_undated">या बिना तारीख वाला टास्क चुनें</string>
+    <string name="empty_or_pick_undated">या आज के लिए कोई टास्क चुनें</string>
+    <string name="undated_add_today">आज के लिए रखें: %1$s</string>
     <string name="next_task_now">अभी</string>
     <string name="my_day_finished">आपने सब पूरा कर लिया</string>
     <!-- Under the line above in a finished project: how many tasks were done. -->
@@ -2788,8 +2789,6 @@
     <string name="source_a11y_webhook">दूसरे ऐप से</string>
     <string name="source_a11y_messenger">मैसेंजर से</string>
     <string name="task_sheet_other_date">दूसरी तारीख</string>
-    <string name="project_sheet_look_hint">नाम, रंग, इमोजी</string>
-    <string name="project_sheet_name_hint">नाम और टास्क</string>
     <string name="project_sheet_view">सूची का रूप</string>
     <string name="project_sheet_fill">फ़िल करें</string>
     <string name="project_sheet_section_project">सिर्फ़ यह प्रोजेक्ट</string>

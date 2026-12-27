@@ -2679,7 +2679,8 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">About &#8220;%1$s&#8221;</string>
     <!-- design refresh: home -->
-    <string name="empty_or_pick_undated">Or pick one without a date</string>
+    <string name="empty_or_pick_undated">Or pick one for today</string>
+    <string name="undated_add_today">Add to today: %1$s</string>
     <string name="next_task_now">Now</string>
     <string name="my_day_finished">You finished everything</string>
     <!-- Under the line above in a finished project: how many tasks were done. -->
@@ -2942,8 +2943,6 @@
     <string name="home_hint_cloud">The cloud below opens the chat. Hold it to speak.</string>
     <string name="home_hint_cloud_action">Open chat</string>
     <string name="task_sheet_other_date">Other date</string>
-    <string name="project_sheet_look_hint">Name, colour, emoji</string>
-    <string name="project_sheet_name_hint">Name and tasks</string>
     <string name="project_sheet_view">List view</string>
     <string name="project_sheet_fill">Fill</string>
     <string name="project_sheet_section_project">This project only</string>

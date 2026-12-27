@@ -2606,7 +2606,8 @@
     <!-- Quiet line above the composer: the list this chat is about. -->
     <string name="chat_about_list">Про &#171;%1$s&#187;</string>
     <!-- design refresh: home -->
-    <string name="empty_or_pick_undated">Или возьмите задачу без даты</string>
+    <string name="empty_or_pick_undated">Или возьмите на сегодня</string>
+    <string name="undated_add_today">Поставить на сегодня: %1$s</string>
     <string name="next_task_now">Сейчас</string>
     <string name="my_day_finished">Вы всё сделали</string>
     <!-- Under the line above in a finished project: how many tasks were done. -->
@@ -2900,8 +2901,6 @@
     <string name="home_hint_cloud">Облако внизу открывает чат. Удерживайте его, чтобы говорить.</string>
     <string name="home_hint_cloud_action">Открыть чат</string>
     <string name="task_sheet_other_date">Другая дата</string>
-    <string name="project_sheet_look_hint">Название, цвет, смайлик</string>
-    <string name="project_sheet_name_hint">Название и задачи</string>
     <string name="project_sheet_view">Вид списка</string>
     <string name="project_sheet_fill">Заполнить</string>
     <string name="project_sheet_section_project">Только этот проект</string>

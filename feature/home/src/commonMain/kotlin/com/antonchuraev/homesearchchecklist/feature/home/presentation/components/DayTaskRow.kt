@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,19 +44,18 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * One reminder of a day, for My day and the Calendar: the check, the task, the time at the end, like a row
- * of the Inbox. A list's own reminder and a folder cannot be done, so they show what they are instead.
+ * of the Inbox. It is a segment of its group's card. A list's own reminder and a folder cannot be done, so
+ * they show what they are instead.
  *
  * @param due null for a done row: it is no longer due.
  * @param onToggle null where the check has nothing to change.
  * @param showProject the project's mark and name in the second line; the Inbox is not named.
- * @param onCard a segment of the light card, or straight on the page.
  */
 @Composable
 internal fun DayTaskRow(
     task: MyDayTask,
     due: TaskWhen?,
     position: GroupPosition,
-    onCard: Boolean,
     onToggle: ((Boolean) -> Unit)?,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,13 +69,8 @@ internal fun DayTaskRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onCard) {
-                    Modifier.groupSegment(position).groupEdgePadding(position)
-                } else {
-                    Modifier.groupSegment(position, color = Color.Transparent)
-                },
-            )
+            .groupSegment(position)
+            .groupEdgePadding(position)
             .height(IntrinsicSize.Min)
             .heightIn(min = AppDensity.GroupRowMinHeight),
     ) {

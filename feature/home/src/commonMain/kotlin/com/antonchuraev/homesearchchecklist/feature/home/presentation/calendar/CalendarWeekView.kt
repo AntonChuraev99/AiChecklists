@@ -429,7 +429,7 @@ private fun DayList(
                     modifier = EntryInset,
                 )
             }
-            entryRows(plan.overdue, nowMillis, entryActions, onCard = false, lateWord = false, dayInHeading = false)
+            entryRows(plan.overdue, nowMillis, entryActions, lateWord = false, dayInHeading = false)
         }
         item(key = "day") {
             AppSectionHeader(
@@ -455,16 +455,17 @@ private fun DayList(
                     count = plan.done.size,
                     expanded = doneExpanded,
                     onToggle = { doneExpanded = !doneExpanded },
-                    modifier = EntryInset.animateItem().testTag("calendar_done_fold"),
+                    // Clear of the card above it.
+                    modifier = EntryInset.padding(top = AppDimens.SpacingSm).animateItem().testTag("calendar_done_fold"),
                 )
             }
-            if (doneExpanded) entryRows(plan.done, nowMillis, entryActions, onCard = false)
+            if (doneExpanded) entryRows(plan.done, nowMillis, entryActions)
         }
         if (plan.tomorrow.isNotEmpty()) {
             item(key = "tomorrow") {
                 AppSectionHeader(label = stringResource(Res.string.due_preset_tomorrow), modifier = EntryInset.animateItem())
             }
-            entryRows(plan.tomorrow, nowMillis, entryActions, onCard = false)
+            entryRows(plan.tomorrow, nowMillis, entryActions)
         }
     }
 }
@@ -503,7 +504,6 @@ private fun LazyListScope.entryRows(
     nowMillis: Long,
     actions: CalendarEntryActions,
     nearest: TodayReminderInfo? = null,
-    onCard: Boolean = true,
     lateWord: Boolean = true,
     dayInHeading: Boolean = true,
 ) {
@@ -514,7 +514,6 @@ private fun LazyListScope.entryRows(
             position = groupPositionOf(index, entries.size),
             actions = actions,
             nearest = entry == nearest,
-            onCard = onCard,
             lateWord = lateWord,
             dayInHeading = dayInHeading,
             modifier = Modifier.animateItem(),
@@ -535,7 +534,6 @@ private fun CalendarEntryRow(
     actions: CalendarEntryActions,
     modifier: Modifier = Modifier,
     nearest: Boolean = false,
-    onCard: Boolean = true,
     lateWord: Boolean = true,
     dayInHeading: Boolean = true,
 ) {
@@ -549,7 +547,6 @@ private fun CalendarEntryRow(
             task.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, dayInHeading = dayInHeading)
         },
         position = position,
-        onCard = onCard,
         onToggle = item?.let { { _ -> actions.onTick(it) } },
         onOpen = { actions.onOpen(entry) },
         modifier = modifier.then(EntryInset),

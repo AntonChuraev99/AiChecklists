@@ -10,6 +10,7 @@ import aichecklists.core.designsystem.generated.resources.my_day_more
 import aichecklists.core.designsystem.generated.resources.next_task_mark_done
 import aichecklists.core.designsystem.generated.resources.today_empty_state_title
 import aichecklists.core.designsystem.generated.resources.today_section_today
+import aichecklists.core.designsystem.generated.resources.undated_add_today
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +26,10 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +54,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.NextTaskCardFull
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkCaption
 import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
@@ -57,7 +62,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContent
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
@@ -126,8 +130,8 @@ internal fun MyDayBody(
                         NextCard(next, now, headingFollows = content.today.size > 1, onIntent = onIntent)
                     }
                 }
-                // Earlier days lie on the page, as in the Calendar: each row says its own day.
-                dayGroup("earlier", plan.earlierDays, now, onIntent, isToday = false, dayInHeading = false, lateWord = false) {
+                // Earlier days have a card of their own, as in the Calendar: each row says its own day.
+                dayGroup("earlier", plan.earlierDays, now, onIntent, lateWord = false) {
                     MyDayHeading(
                         text = stringResource(Res.string.calendar_section_past_due),
                         opensPage = plan.next == null && evening.leftCount == 0,
@@ -155,7 +159,7 @@ internal fun MyDayBody(
                         footer = { TomorrowRowPlace(tomorrow, onShown = { onIntent(TodayIntent.OnTomorrowShown) }, onAdd = onAddTomorrow) },
                     )
                 }
-                dayGroup("tomorrow", content.tomorrow, now, onIntent, isToday = false) {
+                dayGroup("tomorrow", content.tomorrow, now, onIntent, dayInHeading = true) {
                     MyDayHeading(stringResource(Res.string.due_preset_tomorrow))
                 }
             }
@@ -249,8 +253,7 @@ private fun LazyListScope.dayGroup(
     tasks: List<MyDayTask>,
     now: Long,
     onIntent: (TodayIntent) -> Unit,
-    isToday: Boolean = true,
-    dayInHeading: Boolean = !isToday,
+    dayInHeading: Boolean = false,
     lateWord: Boolean = true,
     header: @Composable () -> Unit,
 ) {
@@ -261,8 +264,6 @@ private fun LazyListScope.dayGroup(
             task = task,
             due = task.taskWhen(now, lateWord = lateWord, dayInHeading = dayInHeading),
             position = groupPositionOf(index, tasks.size),
-            // The light card is for today.
-            onCard = isToday,
             onToggle = { onIntent(TodayIntent.OnTaskDone(task)) },
             onOpen = { onIntent(TodayIntent.OnReminderClick(task.checklistId, task.itemId)) },
             modifier = Modifier.animateItem(placementSpec = AppMotion.spatialDefaultAs()).then(RowInset),
@@ -276,66 +277,72 @@ private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (Toda
         MyDayHeading(stringResource(Res.string.empty_or_pick_undated))
     }
     itemsIndexed(tasks, key = { _, task -> "undated_${task.checklistId}_${task.itemId}" }) { index, task ->
+        val position = groupPositionOf(index, tasks.size)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
             modifier = RowInset
                 .fillMaxWidth()
-                .groupSegment(groupPositionOf(index, tasks.size), color = Color.Transparent)
+                .groupSegment(position)
+                .groupEdgePadding(position)
                 .clickable(role = Role.Button) {
                     onIntent(TodayIntent.OnReminderClick(task.checklistId, task.itemId))
                 }
                 .heightIn(min = UndatedRowMinHeight)
-                .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingXs),
+                // The end is shorter: the button's target reaches past its drawn circle.
+                .padding(
+                    start = AppDensity.GroupRowPaddingHorizontal,
+                    end = AppDimens.SpacingMd,
+                    top = AppDimens.SpacingSm,
+                    bottom = AppDimens.SpacingSm,
+                ),
         ) {
-            TwoLines(
-                title = task.title,
-                supporting = checklistDisplayName(task.checklistName, task.isInbox),
-                colorIndex = task.colorIndex,
-                emoji = task.emoji,
-                modifier = Modifier.weight(1f),
-            )
+            UndatedName(task, modifier = Modifier.weight(1f))
+            val add = stringResource(Res.string.undated_add_today, task.title)
             Surface(
                 onClick = { onIntent(TodayIntent.OnUndatedToday(task)) },
-                shape = AppShapeTokens.Pill,
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.semantics { role = Role.Button }.testTag("undated_today_$index"),
+                modifier = Modifier
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = add
+                    }
+                    .testTag("undated_today_$index"),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = AppDimens.SpacingLg),
-                ) {
-                    Text(stringResource(Res.string.today_section_today), style = MaterialTheme.typography.labelLarge)
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(UndatedAddCircle)) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
                 }
             }
         }
     }
 }
 
+/** The task, and under it its project; the Inbox is not named, as in a day's rows. */
 @Composable
-private fun TwoLines(title: String, supporting: String, colorIndex: Int?, emoji: String?, modifier: Modifier = Modifier) {
+private fun UndatedName(task: UndatedTask, modifier: Modifier = Modifier) {
     Column(modifier) {
-        TaskName(title)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ProjectMarkCaption(colorIndex, emoji)
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        WordCutText(
+            text = task.title,
+            style = AppTextStyles.taskTitle,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = GroupedTaskTitleMaxLines,
+        )
+        if (!task.isInbox) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ProjectMarkCaption(task.colorIndex, task.emoji)
+                Text(
+                    text = checklistDisplayName(task.checklistName, isInbox = false),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
-@Composable
-private fun TaskName(title: String) = WordCutText(
-    text = title,
-    style = AppTextStyles.taskTitle,
-    color = MaterialTheme.colorScheme.onSurface,
-    maxLines = GroupedTaskTitleMaxLines,
-)
-
 private val UndatedRowMinHeight = 60.dp
+private val UndatedAddCircle = 40.dp

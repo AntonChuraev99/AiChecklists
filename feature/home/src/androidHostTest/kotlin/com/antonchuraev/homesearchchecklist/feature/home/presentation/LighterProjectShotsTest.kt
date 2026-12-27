@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * The lighter project screen: open rows on one card, done ones on the page, the plate without tabs.
+ * The lighter project screen: open rows on one card, done ones on their own, the plate without tabs.
  *
  *   ./gradlew :feature:home:testAndroidHostTest --tests "*LighterProjectShotsTest*"
  */

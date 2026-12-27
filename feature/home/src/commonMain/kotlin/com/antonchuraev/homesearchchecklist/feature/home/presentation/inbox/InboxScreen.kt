@@ -1314,9 +1314,6 @@ private fun InboxPageList(
             // rather than as one flat `itemsIndexed`. With grouping off there is exactly one
             // unheaded section and this loop degenerates to what it replaced.
             sections.forEachIndexed { sectionIndex, section ->
-                // One light card per page, under what matters now: today's tasks, or the whole list when
-                // it has no sections. The rest lies on the page.
-                val onCard = section.header == null || section.header == InboxSectionKind.TODAY
                 // ⛔ Never at the top. At the head of the list this copy reads as a heading, and a
                 // heading phrased as an invitation to catch up reads as an accusation. At the tail
                 // of the undated run it is what it is: an offer, sitting next to the things it
@@ -1356,7 +1353,7 @@ private fun InboxPageList(
                         // removing a task looks exactly as it did.
                         modifier = rowInset
                             .animateItem(placementSpec = AppMotion.spatialDefaultAs())
-                            .inboxSegment(position, onCard),
+                            .inboxSegment(position),
                     ) {
                         SectionArrivalHighlight(
                             active = task.fillItemId in arrivals,
@@ -1391,10 +1388,7 @@ private fun InboxPageList(
                         PlanNudgeRow(
                             onClick = onPlanDayClick,
                             onDismiss = { onIntent(InboxIntent.OnPlanNudgeDismissed) },
-                            modifier = rowInset.inboxSegment(
-                                groupPositionOf(section.tasks.size, groupSize),
-                                onCard,
-                            ),
+                            modifier = rowInset.inboxSegment(groupPositionOf(section.tasks.size, groupSize)),
                         )
                     }
                 }
@@ -1411,7 +1405,7 @@ private fun InboxPageList(
                 }
                 if (doneShown) {
                     itemsIndexed(done, key = { _, task -> task.fillItemId }, contentType = { _, _ -> "task_row" }) { index, task ->
-                        Box(rowInset.animateItem().inboxSegment(groupPositionOf(index, done.size), onCard = false)) {
+                        Box(rowInset.animateItem().inboxSegment(groupPositionOf(index, done.size))) {
                             TaskRow(
                                 item = task.item,
                                 compact = compact,
@@ -1577,14 +1571,10 @@ private fun SectionArrivalHighlight(
     }
 }
 
-/** A row's place in its section: a segment of the light card, or straight on the page. */
+/** A row's place in its section: a segment of the section's card. */
 @Composable
-private fun Modifier.inboxSegment(position: GroupPosition, onCard: Boolean): Modifier =
-    if (onCard) {
-        groupSegment(position).groupEdgePadding(position)
-    } else {
-        groupSegment(position, color = Color.Transparent)
-    }
+private fun Modifier.inboxSegment(position: GroupPosition): Modifier =
+    groupSegment(position).groupEdgePadding(position)
 
 /**
  * A section heading: "Overdue", "Today". One quiet word, without an icon or a count; only "Overdue" has a

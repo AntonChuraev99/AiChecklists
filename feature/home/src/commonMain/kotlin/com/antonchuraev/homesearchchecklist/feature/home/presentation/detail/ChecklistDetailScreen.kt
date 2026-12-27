@@ -1915,8 +1915,8 @@ private fun ChecklistDetailContent(
                 if (state.separateCompleted && completedItems.isNotEmpty()) {
                     item(key = "completed_header", contentType = "completed_header") {
                         CompletedSectionHeader(
-                            // Moves with the rows around it.
-                            modifier = if (v2Standard) Modifier.animateItem() else Modifier,
+                            // Moves with the rows around it, clear of the card above.
+                            modifier = if (v2Standard) Modifier.animateItem().padding(top = AppDimens.SpacingSm) else Modifier,
                             completedCount = completedItems.size,
                             expanded = completedExpanded,
                             quiet = v2Standard,
@@ -1946,12 +1946,14 @@ private fun ChecklistDetailContent(
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onIntent(ChecklistDetailIntent.OnSwipeDeleteItem(item.id))
                                 },
-                                // v2 Standard: done rows lie on the page, under the card of what is
+                                // v2 Standard: done rows have their own card, under the card of what is
                                 // left; fade + place on expand / collapse / check.
                                 modifier = if (v2Standard) {
+                                    val position = groupPositionOf(index, completedItems.size)
                                     Modifier
                                         .animateItem()
-                                        .groupSegment(groupPositionOf(index, completedItems.size), color = Color.Transparent)
+                                        .groupSegment(position)
+                                        .groupEdgePadding(position)
                                 } else {
                                     Modifier
                                 },

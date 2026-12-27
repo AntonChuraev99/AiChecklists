@@ -63,7 +63,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.LargeFontScale
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.SheetChevron
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetRow
@@ -260,12 +259,6 @@ private fun Header(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
-            )
-            // In large letters it takes the room of a row, and the pencil says the same.
-            if (LocalDensity.current.fontScale < LargeFontScale) Text(
-                text = stringResource(if (project.mark) Res.string.project_sheet_look_hint else Res.string.project_sheet_name_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         // The glyph stands on the sheet's edge, its target reaches past it.

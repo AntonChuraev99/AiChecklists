@@ -291,6 +291,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **Checked live again on Android 16:** all of these hold, no crash. Three more found and fixed after that pass: "My day" was empty while the notification spoke of tasks left from yesterday; a daily task showed as overdue before its first day; "January 1 at 10:00" was set for today.
 - **Left as it is:** BACK on the Inbox does nothing (a decision of the summer, the owner is asked); a task on the Today widget opens its list; a light splash when only the app's theme is dark.
 - **Closed on December 27** (`d55b5318`): the last three defects are fixed and seen live, on the debug and on the minified build, Android 16, no crash and no ANR. Every module's tests are green on the final code, the web's too. Nothing is pushed, merged or deployed: the owner decides.
+- **Owner's comments on the live screens** (December 27, nine of them; the rule behind them: remove what is not needed first, then set apart what stays). Done: every group of tasks lies on its own white card, done ones too; tasks without a date in "My day" lost the "Inbox" caption and got a round plus instead of a worded button; the project menu lost its hint line. Seen on snapshots at 360 dp, font scale 1.0 and 1.3; not on a device. The full `feature:home` test run needs a 4 GB test heap, with the default one it ends in `OutOfMemoryError`.
 
 ## Machine
 
