@@ -106,6 +106,17 @@ internal fun planMyDay(
     return MyDayPlan(next, earlierDays, pastDue, later)
 }
 
+/**
+ * How many of [count] tasks of earlier days the page shows. The line that opens the rest is as tall as a
+ * task, so it never stands for a single one.
+ */
+internal fun overdueRowsShown(count: Int, expanded: Boolean): Int =
+    if (expanded || !overdueFolds(count)) count else OVERDUE_SHOWN
+
+internal fun overdueFolds(count: Int): Boolean = count > OVERDUE_SHOWN + 1
+
+private const val OVERDUE_SHOWN = 3
+
 internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
     is TodayReminderInfo.ChecklistLevel -> MyDayTask(
         id = "cl_${checklistId}_$reminderAt",

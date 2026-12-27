@@ -85,6 +85,13 @@ class MyDayTest {
     }
 
     @Test
+    fun overdue_showsThree_andNeverHidesASingleOne() {
+        assertEquals(listOf(0, 1, 2, 3, 4, 3, 3), listOf(0, 1, 2, 3, 4, 5, 30).map { overdueRowsShown(it, expanded = false) })
+        assertEquals(listOf(4, 5, 30), listOf(4, 5, 30).map { overdueRowsShown(it, expanded = true) })
+        assertEquals(listOf(false, false, true, true), listOf(3, 4, 5, 30).map { overdueFolds(it) })
+    }
+
+    @Test
     fun allDone_needsAnEmptyDay_andAtLeastOneTaskDone() {
         assertTrue(MyDayState.Content(now, emptyList(), doneToday = 1).allDone)
         assertFalse(MyDayState.Content(now, emptyList(), doneToday = 0).allDone)

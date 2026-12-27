@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -33,7 +34,28 @@ import org.jetbrains.compose.resources.stringResource
 
 /** "Completed · 2": one quiet line on the page that folds a project's done tasks. */
 @Composable
-internal fun CompletedFold(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CompletedFold(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) = FoldLine(
+    text = stringResource(Res.string.detail_completed_count, count),
+    expanded = expanded,
+    onToggle = onToggle,
+    modifier = modifier.clip(AppShapeTokens.Group),
+    chevronDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
+)
+
+/**
+ * A quiet line with a chevron that folds a part of a list.
+ *
+ * @param chevronDescription null where [text] itself says what the tap does.
+ */
+@Composable
+internal fun FoldLine(
+    text: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    startPadding: Dp = AppDensity.GroupRowPaddingHorizontal,
+    chevronDescription: String? = null,
+) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 0f else 180f,
         animationSpec = AppMotion.spatialDefault,
@@ -41,22 +63,21 @@ internal fun CompletedFold(count: Int, expanded: Boolean, onToggle: () -> Unit, 
     )
     Row(
         modifier = modifier
-            .clip(AppShapeTokens.Group)
             .toggleable(value = expanded, role = Role.Button, onValueChange = { onToggle() })
             .heightIn(min = AppDimens.MinTouchTarget)
-            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal),
+            .padding(start = startPadding, end = AppDensity.GroupRowPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
     ) {
         Text(
-            text = stringResource(Res.string.detail_completed_count, count),
+            text = text,
             style = AppTextStyles.sectionHeader,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f, fill = false),
         )
         Icon(
             imageVector = Icons.Filled.ExpandLess,
-            contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
+            contentDescription = chevronDescription,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
         )

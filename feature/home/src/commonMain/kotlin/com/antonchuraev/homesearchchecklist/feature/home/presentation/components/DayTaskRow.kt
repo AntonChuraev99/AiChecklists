@@ -79,7 +79,7 @@ internal fun DayTaskRow(
             Box(
                 contentAlignment = Alignment.CenterStart,
                 modifier = Modifier
-                    .width(LeadingSlot)
+                    .width(DayTaskTextStart)
                     .fillMaxHeight()
                     .toggleable(value = done, role = Role.Checkbox, onValueChange = onToggle)
                     .semantics { contentDescription = markDone }
@@ -88,7 +88,7 @@ internal fun DayTaskRow(
         } else {
             Box(
                 contentAlignment = Alignment.CenterStart,
-                modifier = Modifier.width(LeadingSlot).padding(start = AppDensity.GroupRowPaddingHorizontal),
+                modifier = Modifier.width(DayTaskTextStart).padding(start = AppDensity.GroupRowPaddingHorizontal),
             ) {
                 Icon(
                     imageVector = if (folder) Icons.Outlined.FolderOpen else Icons.Outlined.FormatListBulleted,
@@ -164,5 +164,5 @@ internal fun MyDayTask.taskWhen(
 )
 
 /** Row inset, check and gap: the text starts where it starts in the Inbox. */
-private val LeadingSlot = AppDensity.GroupRowPaddingHorizontal + AppDensity.RoundCheckboxBox + AppDensity.GroupRowGap
+internal val DayTaskTextStart = AppDensity.GroupRowPaddingHorizontal + AppDensity.RoundCheckboxBox + AppDensity.GroupRowGap
 private val CaptionGap = 6.dp

@@ -1,6 +1,8 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.analyze_preview_show_less
+import aichecklists.core.designsystem.generated.resources.analyze_preview_show_more
 import aichecklists.core.designsystem.generated.resources.calendar_section_past_due
 import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.empty_first_today
@@ -35,7 +37,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,6 +73,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiSchedule
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AllDoneCard
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskTextStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.FoldLine
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedTaskTitleMaxLines
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
@@ -101,6 +108,7 @@ internal fun MyDayBody(
     // The same clock rule as the Inbox: the card never swaps under a finger that is scrolling.
     val now = rememberSettledNow(content.nowMillis) { listState.isScrollInProgress }
     val plan = remember(content.today, now) { planMyDay(content.today, now) }
+    var allOverdue by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         state = listState,
@@ -131,7 +139,9 @@ internal fun MyDayBody(
                     }
                 }
                 // Earlier days have a card of their own, as in the Calendar: each row says its own day.
-                dayGroup("earlier", plan.earlierDays, now, onIntent, lateWord = false) {
+                // Old debts are folded, or they push today's tasks off the screen.
+                val fold = OverdueFold(allOverdue, onToggle = { allOverdue = !allOverdue })
+                dayGroup("earlier", plan.earlierDays, now, onIntent, lateWord = false, fold = fold) {
                     MyDayHeading(
                         text = stringResource(Res.string.calendar_section_past_due),
                         opensPage = plan.next == null && evening.leftCount == 0,
@@ -247,6 +257,7 @@ private fun LazyItemScope.NextCard(
 /**
  * @param dayInHeading false where the heading gathers several days: the row says its own.
  * @param lateWord false when the heading already says "Overdue".
+ * @param fold a long group shows its first rows and a last line that opens the rest; null = always whole.
  */
 private fun LazyListScope.dayGroup(
     key: String,
@@ -255,21 +266,48 @@ private fun LazyListScope.dayGroup(
     onIntent: (TodayIntent) -> Unit,
     dayInHeading: Boolean = false,
     lateWord: Boolean = true,
+    fold: OverdueFold? = null,
     header: @Composable () -> Unit,
 ) {
     if (tasks.isEmpty()) return
     item(key = "header_$key", contentType = "header") { header() }
-    itemsIndexed(tasks, key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
+    val shown = if (fold == null) tasks.size else overdueRowsShown(tasks.size, fold.expanded)
+    val folds = fold != null && overdueFolds(tasks.size)
+    val segments = if (folds) shown + 1 else shown
+    itemsIndexed(tasks.take(shown), key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
         DayTaskRow(
             task = task,
             due = task.taskWhen(now, lateWord = lateWord, dayInHeading = dayInHeading),
-            position = groupPositionOf(index, tasks.size),
+            position = groupPositionOf(index, segments),
             onToggle = { onIntent(TodayIntent.OnTaskDone(task)) },
             onOpen = { onIntent(TodayIntent.OnReminderClick(task.checklistId, task.itemId)) },
             modifier = Modifier.animateItem(placementSpec = AppMotion.spatialDefaultAs()).then(RowInset),
         )
     }
+    if (fold != null && folds) {
+        item(key = "fold_$key", contentType = "fold") {
+            FoldLine(
+                text = if (fold.expanded) {
+                    stringResource(Res.string.analyze_preview_show_less)
+                } else {
+                    stringResource(Res.string.analyze_preview_show_more, tasks.size - shown)
+                },
+                expanded = fold.expanded,
+                onToggle = fold.onToggle,
+                startPadding = DayTaskTextStart,
+                modifier = Modifier
+                    .animateItem(placementSpec = AppMotion.spatialDefaultAs())
+                    .then(RowInset)
+                    .fillMaxWidth()
+                    .groupSegment(GroupPosition.Last)
+                    .groupEdgePadding(GroupPosition.Last)
+                    .testTag("my_day_overdue_fold"),
+            )
+        }
+    }
 }
+
+private class OverdueFold(val expanded: Boolean, val onToggle: () -> Unit)
 
 private fun LazyListScope.undatedGroup(tasks: List<UndatedTask>, onIntent: (TodayIntent) -> Unit) {
     if (tasks.isEmpty()) return
