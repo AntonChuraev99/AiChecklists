@@ -156,11 +156,12 @@ class HomeHeaderTest {
     // ── Roles ─────────────────────────────────────────────────────────────────
 
     @Test
-    fun oneSwitch_oneMenu_oneCreditsChip_onBothViews() {
+    fun oneSwitch_oneMenu_onBothViews_creditsChipOnTheDeskOnly() {
         show()
         rule.onNodeWithTag("desk_view_toggle_list").assertIsSelected()
         rule.onAllNodesWithTag("desk_more_options").assertCountEquals(0) // the list's ⋮ must not carry it
-        rule.onAllNodesWithContentDescription("Кредитов: 80").assertCountEquals(1)
+        // The list gives the chip's room to the project tabs (owner, 2026-12-27).
+        rule.onAllNodesWithContentDescription("Кредитов: 80").assertCountEquals(0)
 
         rule.onNodeWithTag("desk_view_toggle_home").performClick()
         rule.waitForIdle()
