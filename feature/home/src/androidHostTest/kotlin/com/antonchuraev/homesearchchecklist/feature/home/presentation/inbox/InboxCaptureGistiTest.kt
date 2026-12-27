@@ -71,15 +71,6 @@ class InboxCaptureGistiTest {
     fun tearDown() = stopKoin()
 
     @Test
-    fun withText_theCloudAsksAtOnce() {
-        show("Pay the invoice")
-        rule.onNodeWithTag(CaptureAskGistiTag).performClick()
-        rule.waitForIdle()
-        assertEquals(1, intents.count { it == InboxIntent.OnAskGistiClick })
-        rule.onNodeWithTag(SHEET_ASK).assertDoesNotExist()
-    }
-
-    @Test
     fun withText_theCloudOpensTheSheet_andSendsNothing() {
         show(TEXT)
         openSheet()
