@@ -310,6 +310,22 @@ class ChatSessionControllerTest {
         assertFalse(rig.state.isProcessing)
     }
 
+    /** The round is billed before the answer to the plan: the stored wallet, which every other screen reads, must know. */
+    @Test
+    fun agentPlan_theBilledBalanceIsStoredWithThePlan_andOutlivesTheDecline() = runTest {
+        val userRepo = HarnessUserDataRepository("u1")
+        val rig = sessionRig(planThenAnswer(createChecklistCall()), userRepo = userRepo)
+
+        rig.controller.send("plan my trip", forceAgent = true)
+        testScheduler.runCurrent()
+        assertNotNull(rig.state.pendingChoice)
+        rig.controller.dismissChoice()
+        testScheduler.runCurrent()
+
+        assertEquals(97, userRepo.getUserData().aiCredits)
+        assertEquals(97, rig.state.creditBalance)
+    }
+
     /** The next message goes out with the refusal in its history: every call has its result right after it. */
     @Test
     fun agentPlan_decline_theNextMessageCarriesTheAnsweredCall() = runTest {

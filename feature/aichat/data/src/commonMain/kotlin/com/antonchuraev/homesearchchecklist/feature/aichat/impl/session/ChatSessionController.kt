@@ -65,6 +65,7 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.CreditsConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -2428,6 +2429,7 @@ class ChatSessionController(
                 stepResult.creditsRemainingOrNull()?.let { balance ->
                     _state.value = _state.value.copy(creditBalance = balance)
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                    persistCreditBalance(balance)
                 }
                 if (stepResult == AgentStepResult.InsufficientCredits) latchRefusal()
                 return
@@ -2450,6 +2452,9 @@ class ChatSessionController(
                         creditBalance = stepResult.creditsRemaining,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                    // Billed already, and this may be the turn's last round (decline, stop, abandon,
+                    // which-list picker): stored now, not at the exits.
+                    persistCreditBalance(stepResult.creditsRemaining)
 
                     // Partition into read-only (no confirmation needed) and mutating (plan-card).
                     val readOnlyNames = setOf("find_items", "read_checklist")
@@ -2655,12 +2660,7 @@ class ChatSessionController(
                         isProcessing = false,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
-                    runCatching {
-                        val currentUserData = userDataRepository.getUserData()
-                        userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
-                    }.onFailure { e ->
-                        logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
-                    }
+                    persistCreditBalance(stepResult.creditsRemaining)
                     trackResponseReceived(
                         RoutingLayer.FullChat,
                         outcome = "answer",
@@ -2684,12 +2684,7 @@ class ChatSessionController(
                         isProcessing = false,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
-                    runCatching {
-                        val currentUserData = userDataRepository.getUserData()
-                        userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
-                    }.onFailure { e ->
-                        logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
-                    }
+                    persistCreditBalance(stepResult.creditsRemaining)
                     trackResponseReceived(
                         RoutingLayer.FullChat,
                         outcome = "options",
@@ -3753,6 +3748,17 @@ class ChatSessionController(
         activeTurn++
         trackResponseReceived(routedLayer = null, outcome = OUTCOME_STOPPED)
         _state.value = _state.value.copy(isProcessing = false)
+    }
+
+    /** The balance the server reported, into the stored wallet every other screen reads. A failed write does not end the turn. */
+    private suspend fun persistCreditBalance(balance: Int) {
+        try {
+            userDataRepository.update(userDataRepository.getUserData().copy(aiCredits = balance))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
+        }
     }
 
     /**
