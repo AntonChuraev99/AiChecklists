@@ -801,15 +801,16 @@ class TodayViewModel(
     }
 
     /**
-     * One local day, with what stayed from the days before it: the same tasks the morning notification counts
-     * ([CarryOverUseCase]). Tomorrow and the undated tasks are read only once nothing of it all is left.
+     * One local day, with every task still open from the days before it ([CarryOverUseCase.observeOverdue]).
+     * The morning notification counts only the last few of those days, so its number can be smaller than
+     * what stands here. Tomorrow and the undated tasks are read only once nothing of it all is left.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> =
         combine(
-            carryOver?.observeStayedFromYesterday(Instant.fromEpochMilliseconds(range.first)) ?: flowOf(emptyList()),
+            carryOver?.observeOverdue(Instant.fromEpochMilliseconds(range.first)) ?: flowOf(emptyList()),
             repository.observeRemindersInRange(range.first, range.second),
-        ) { stayed, ofToday -> (stayed + ofToday).map { it.toMyDayTask() } }.flatMapLatest { today ->
+        ) { overdue, ofToday -> (overdue + ofToday).map { it.toMyDayTask() } }.flatMapLatest { today ->
             if (today.isNotEmpty()) {
                 flowOf(MyDayState.Content(nowMillis = range.first, today = today))
             } else {

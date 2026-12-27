@@ -23,6 +23,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -495,6 +498,36 @@ class TodayViewModelTest {
         assertEquals(listOf<String?>("yesterday"), vm.myDayRows())
         screen.cancel()
         classic.cancel()
+    }
+
+    /** A debt older than the morning notification's three days still belongs to "My day". */
+    @Test
+    fun myDay_showsEveryOverdueTask_andNeverSaysAllDoneOverOne() = runTest {
+        val now = at(29, 9)
+        val repo = DatedRepository(
+            listOf(
+                itemLevelReminder(itemId = "month old", reminderAt = at(1, 12) - 30 * 86_400_000L),
+                itemLevelReminder(itemId = "a week old", reminderAt = at(22, 12)),
+            ),
+        )
+        val doneOne = object : CompletedItemsRepository {
+            override fun observeItemsCompletedSince(sinceMillis: Long) = flowOf(
+                listOf(CompletedFillItem(1L, 10L, true, ChecklistFillItem(text = "done", checked = true), now)),
+            )
+        }
+        val vm = TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser,
+            carryOver = CarryOverUseCase(repo, ItemReminderWriter(repo, NoOpScheduler(), NoOpAnalytics()), logger),
+            completedItems = doneOne,
+            clock = { now },
+        )
+        val screen = launch { vm.myDay.collect {} }
+        runCurrent()
+
+        val content = assertIs<MyDayState.Content>(vm.myDay.value)
+        assertFalse(content.allDone, "\"You did it all\" over an old debt")
+        assertEquals(listOf<String?>("month old", "a week old"), vm.myDayRows())
+        screen.cancel()
     }
 
     // ── 3. Sort: past-due ascending, future-today ascending ─────────────────

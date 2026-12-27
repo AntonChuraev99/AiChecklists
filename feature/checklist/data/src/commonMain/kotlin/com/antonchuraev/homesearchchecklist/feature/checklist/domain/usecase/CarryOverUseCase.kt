@@ -66,7 +66,7 @@ data class CarryOverResult(
  * The rest of a day: what stayed from yesterday (the morning card) and what is left today (the evening
  * wrap-up), and the moves of one task or many. All dates are written by [ItemReminderWriter].
  *
- * Which tasks take part, in both lists:
+ * Which tasks take part, in every list here:
  * - only OPEN ones: a done task keeps its date but has nothing to carry over; deleted tasks and tasks of
  *   a deleted list are gone;
  * - only ONE-SHOT dates. A repeating task comes back by its rule, and moving one occurrence would move
@@ -91,6 +91,17 @@ class CarryOverUseCase(
         return observeMovable(today.minus(STAYED_WINDOW_DAYS, DateTimeUnit.DAY), today, zone)
     }
 
+    /**
+     * Every task due before today's local day, however old, earliest first. Same note about [now].
+     * Wider than [observeStayedFromYesterday]: that one is what the morning offers to move, this one
+     * is what is still owed.
+     */
+    fun observeOverdue(
+        now: Instant,
+        zone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Flow<List<TodayReminderInfo.ItemLevel>> =
+        observeMovable(from = null, until = now.toLocalDateTime(zone).date, zone = zone)
+
     /** Tasks with a time today, passed or still ahead, earliest first. Same note about [now]. */
     fun observeLeftToday(
         now: Instant,
@@ -100,9 +111,10 @@ class CarryOverUseCase(
         return observeMovable(today, today.plus(1, DateTimeUnit.DAY), zone)
     }
 
-    private fun observeMovable(from: LocalDate, until: LocalDate, zone: TimeZone): Flow<List<TodayReminderInfo.ItemLevel>> =
+    /** @param from the first day taken; null = no lower bound. */
+    private fun observeMovable(from: LocalDate?, until: LocalDate, zone: TimeZone): Flow<List<TodayReminderInfo.ItemLevel>> =
         repository.observeRemindersInRange(
-            fromMs = from.atStartOfDayIn(zone).toEpochMilliseconds(),
+            fromMs = from?.atStartOfDayIn(zone)?.toEpochMilliseconds() ?: 0L,
             toMs = until.atStartOfDayIn(zone).toEpochMilliseconds() - 1,
         ).map { infos ->
             infos.filterIsInstance<TodayReminderInfo.ItemLevel>()

@@ -109,6 +109,24 @@ class CarryOverUseCaseTest {
     }
 
     @Test
+    fun overdue_takesOpenOneShotTasks_ofAnyAgeBeforeToday_earliestFirst() = runTest {
+        val daily = ReminderRepeatRule(type = RepeatType.DAILY)
+        repository.reminders = listOf(
+            info("yesterday", "2026-12-20T23:59"),
+            info("last year", "2025-03-01T09:00"),
+            info("last week", "2026-12-14T09:00"),
+            info("today", "2026-12-21T00:00"),
+            info("recurring", "2026-12-01T09:00", recurring = true, rule = daily),
+            info("one-shot of a repeating task", "2026-12-01T09:00", rule = daily),
+            info("done", "2026-12-01T09:00", done = true),
+            info("folder", "2026-12-01T09:00", folder = true),
+            TodayReminderInfo.ChecklistLevel(checklistId = 1L, checklistName = "Home", reminderAt = ms("2026-12-01T09:00"), isRecurring = false),
+        )
+
+        assertEquals(listOf("last year", "last week", "yesterday"), useCase.observeOverdue(now, zone).first().map { it.itemId })
+    }
+
+    @Test
     fun leftToday_takesTheWholeLocalDay() = runTest {
         repository.reminders = listOf(
             info("evening", "2026-12-21T23:59"),
