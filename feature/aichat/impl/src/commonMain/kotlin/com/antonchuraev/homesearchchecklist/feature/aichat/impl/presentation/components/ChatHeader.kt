@@ -1,7 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -57,7 +57,7 @@ enum class ChatHeaderNavigation {
  * Top row of the full-height AI chat (lighter screens, 2026-12-25): the way out and one quiet button.
  *
  * ```
- * (v)                       80 credits v
+ * (v)                         80 credits
  * ```
  *
  * The balance opens the chat's settings ([onSettingsClick]); what a message costs is one row further.
@@ -105,9 +105,8 @@ private fun HeaderButton(icon: ImageVector, label: String, tag: String, onClick:
 @Composable
 private fun CreditsButton(balance: Int?, onClick: () -> Unit) {
     val clickLabel = stringResource(Res.string.chat_settings_open)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clip(CircleShape)
@@ -121,15 +120,9 @@ private fun CreditsButton(balance: Int?, onClick: () -> Unit) {
             } else {
                 pluralStringResource(Res.plurals.chat_pricing_cost, balance, balance)
             },
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-        )
-        Icon(
-            imageVector = Icons.Outlined.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
         )
     }
 }

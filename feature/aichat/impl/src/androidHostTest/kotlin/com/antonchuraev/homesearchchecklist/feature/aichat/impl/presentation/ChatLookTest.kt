@@ -1,6 +1,11 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -202,6 +207,71 @@ class ChatLookTest {
         busy.copy(creditBalance = 0, isBalanceKnown = true, outOfCredits = OutOfCreditsBannerState.Free(premiumDailyCredits = 300)),
         locale = ru,
     )
+
+    // ── Frames: start card matrix, 360x808 ru ───────────────────────────────
+
+    private val tall = "ru-rRU-w360dp-h808dp"
+    private val wallet = busy.copy(creditBalance = 0, isBalanceKnown = true, outOfCredits = OutOfCreditsBannerState.Free(premiumDailyCredits = 300))
+
+    private fun startCard(state: ChatScreenState, fontScale: Float, qualifiers: String = tall) =
+        shoot(qualifiers, state, locale = ru, fontScale = fontScale)
+
+    @Test fun startCard_unknown_font10() = startCard(ChatScreenState(creditBalance = 100), 1f)
+    @Test fun startCard_unknown_font13() = startCard(ChatScreenState(creditBalance = 100), 1.3f)
+    @Test fun startCard_unknown_font15() = startCard(ChatScreenState(creditBalance = 100), 1.5f)
+    @Test fun startCard_unknown_font20() = startCard(ChatScreenState(creditBalance = 100), 2f)
+    @Test fun startCard_tasks_font10() = startCard(busy, 1f)
+    @Test fun startCard_tasks_font13() = startCard(busy, 1.3f)
+    @Test fun startCard_tasks_font15() = startCard(busy, 1.5f)
+    @Test fun startCard_tasks_font20() = startCard(busy, 2f)
+    @Test fun startCard_clear_font10() = startCard(busy.copy(start = ChatStartSummary(0, 0)), 1f)
+    @Test fun startCard_clear_font13() = startCard(busy.copy(start = ChatStartSummary(0, 0)), 1.3f)
+    @Test fun startCard_clear_font15() = startCard(busy.copy(start = ChatStartSummary(0, 0)), 1.5f)
+    @Test fun startCard_clear_font20() = startCard(busy.copy(start = ChatStartSummary(0, 0)), 2f)
+    @Test fun startCard_out_font10() = startCard(wallet, 1f)
+    @Test fun startCard_out_font13() = startCard(wallet, 1.3f)
+    @Test fun startCard_out_font15() = startCard(wallet, 1.5f)
+    @Test fun startCard_out_font20() = startCard(wallet, 2f)
+    /** The page left above a raised keyboard: no mascot, the rows scroll. */
+    @Test fun startCard_keyboard_font10() = startCard(busy, 1f, "ru-rRU-w360dp-h500dp")
+    @Test fun startCard_keyboard_font13() = startCard(busy, 1.3f, "ru-rRU-w360dp-h500dp")
+    @Test fun startCard_keyboard_font15() = startCard(busy, 1.5f, "ru-rRU-w360dp-h500dp")
+    @Test fun startCard_keyboard_font20() = startCard(busy, 2f, "ru-rRU-w360dp-h500dp")
+
+    /** The page over the Inbox: all five asks, and "New list" alone with an empty wallet. */
+    @Test fun startHost_allAsks_font13() = shootHost(fontScale = 1.3f, canAskAi = true)
+    @Test fun startHost_emptyWallet_font13() = shootHost(fontScale = 1.3f, canAskAi = false)
+
+    /** At the largest font the card runs past the fold: its last row is one scroll away. */
+    @Test
+    fun startHost_lastRowIsReachable_font20() {
+        setUp(tall, ru, 2f)
+        rule.setContent { AppTheme(darkTheme = false) { ChatScreen(state = busy, onIntent = {}, onNavigateToPaywall = {}) } }
+        rule.onNodeWithTag("chat_start_remind").performScrollTo().assertIsDisplayed()
+        rule.onRoot().captureRoboImage()
+    }
+
+    private fun shootHost(fontScale: Float, canAskAi: Boolean) {
+        setUp(tall, ru, fontScale)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { HostStart(canAskAi) }
+        rule.mainClock.advanceTimeBy(700L)
+        rule.onRoot().captureRoboImage()
+    }
+
+    @Composable
+    private fun HostStart(canAskAi: Boolean) {
+        AppTheme(darkTheme = false) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                ChatStart(
+                    summary = busy.start,
+                    onPrefill = { _, _ -> },
+                    actions = ChatStartActions(onNewList = {}, onTriageInbox = {}),
+                    canAskAi = canAskAi,
+                )
+            }
+        }
+    }
 
     // ── Frames: answer and plan ──────────────────────────────────────────────
 
