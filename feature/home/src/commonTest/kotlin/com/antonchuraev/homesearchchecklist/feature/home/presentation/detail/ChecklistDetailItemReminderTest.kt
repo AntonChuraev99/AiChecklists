@@ -414,6 +414,33 @@ class ChecklistDetailItemReminderTest {
         }
     }
 
+    /** The calendar of the new task: a one-off date asks no limit, as its chips never did. Only Repeat does. */
+    @Test
+    fun onItemCreateReminderSheet_atTheLimit_locksTheRepeatTabOnly() = runTest {
+        for (limit in listOf(5, 7)) {
+            val vm = createViewModel(maxRemindersFree = limit.toLong())
+            for (active in listOf(limit - 1, limit)) {
+                repository.activeRemindersCount = active
+                vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+                assertTrue(contentState(vm).itemCreateRepeatSheetOpen)
+                assertEquals(ReminderTab.ONCE, contentState(vm).activeReminderTab)
+                assertEquals(false, contentState(vm).itemCreateRepeatSheetLocked, "Once, limit $limit, active $active")
+
+                vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(ReminderTab.REPEAT))
+                assertEquals(ReminderTab.REPEAT, contentState(vm).activeReminderTab)
+                assertEquals(active == limit, contentState(vm).itemCreateRepeatSheetLocked, "Repeat, limit $limit, active $active")
+                assertEquals(active == limit, contentState(vm).pendingRepeatConfig == null)
+            }
+            // The date of the new task is still free to set at the limit.
+            val at = System.currentTimeMillis() + 3_600_000L
+            vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+            vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(at))
+            assertEquals(at, contentState(vm).itemCreateReminderAt)
+            assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+        }
+        assertNull(navigator.lastPaywallSource)
+    }
+
     // ── OnSaveItemReminder (one-shot) ──────────────────────────────────────
 
     @Test

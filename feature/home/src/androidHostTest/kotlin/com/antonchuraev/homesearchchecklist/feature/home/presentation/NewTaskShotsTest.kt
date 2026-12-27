@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
@@ -23,6 +24,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskRow
@@ -31,6 +33,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Cap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailContent
@@ -200,15 +203,40 @@ class NewTaskShotsTest(private val frame: Frame) {
         )
     }
 
-    /** Its own set of chips, the same as before. */
+    /** The same line on the project's own screen, with the paperclip where the tabs show the project. */
     @Test
-    fun projectScreen() = shoot("own_screen") {
+    fun projectScreen() = shoot("own_screen") { Project() }
+
+    @Test
+    fun projectScreenTyped() = shoot("own_screen_typed") {
+        val words = text("Buy tile adhesive tomorrow at 10:00", "Купить плиточный клей завтра в 10:00", "कल 10:00 बजे टाइल का गोंद खरीदना")
+        val token = SmartDateParserImpl(NoOpAppLogger).parse(words, currentTimeMillis(), TimeZone.currentSystemDefault())
+        Project { copy(pendingItemInput = words, parsedToken = token) }
+    }
+
+    @Test
+    fun projectScreenRepeat() = shoot("own_screen_repeat") {
+        Project { copy(pendingItemInput = draft().text, itemCreateRepeat = PendingRepeatConfig(), itemCreateImportant = true) }
+    }
+
+    @Test
+    fun projectScreenFile() = shoot("own_screen_file") {
+        Project { copy(pendingItemInput = draft().text, itemCreatePendingAttachments = listOf(PendingItemAttachment("/tmp/receipt.pdf", "receipt.pdf", "application/pdf"))) }
+    }
+
+    @Test
+    fun projectScreenGisti() = shoot("own_screen_gisti", act = { rule.onNodeWithTag(CaptureAskGistiTag).performClick() }) {
+        Project { copy(pendingItemInput = draft().text) }
+    }
+
+    @Composable
+    private fun Project(change: ChecklistDetailState.Content.() -> ChecklistDetailState.Content = { this }) {
         val name = text("Groceries", "Продукты", "किराना")
         ChecklistDetailContent(
             state = ChecklistDetailState.Content(
                 checklist = Checklist(id = 2L, name = name, items = emptyList()),
                 defaultFill = ChecklistFill(id = 1L, checklistId = 2L, name = name, items = emptyList()),
-            ).copy(itemCreateMode = true),
+            ).copy(itemCreateMode = true).change(),
             onIntent = {},
             useInlineAddRow = true,
             onAskGisti = {},

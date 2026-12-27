@@ -4,7 +4,6 @@ import aichecklists.core.designsystem.generated.resources.*
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_no_completed_items
-import aichecklists.core.designsystem.generated.resources.due_rail_clear_repeat_a11y
 import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
 import aichecklists.core.designsystem.generated.resources.project_done_count
 import androidx.compose.animation.AnimatedVisibility
@@ -112,6 +111,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -182,7 +182,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.components.AppItemMetaC
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChipStrip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
@@ -238,7 +237,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.Remind
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.formatReminderDateTime
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolveRepeatWithTimeLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
@@ -257,8 +255,9 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rowSpeech
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskChip
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureCloud
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureStar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureWhenChips
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
@@ -1207,6 +1206,16 @@ private fun ChecklistDetailContent(
 
     val voice = captureVoice?.invoke(snackbarHostState, plateOpen)
 
+    val askGisti: (() -> Unit)? = onAskGisti?.let { ask ->
+        {
+            dismissPlate()
+            ask(state.pendingItemInput.trim())
+        }
+    }
+    // The cloud's sheet; it belongs to the open plate and closes with it.
+    var gistiSheetOpen by rememberSaveable { mutableStateOf(false) }
+    if (!plateOpen && gistiSheetOpen) SideEffect { gistiSheetOpen = false }
+
     // Root Box wraps the AppScaffold so the top-bar scrim can be a sibling ABOVE the scaffold chrome.
     // Bottom sheets / dialogs stay OUTSIDE this Box (below) so they are never dimmed and float on top.
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1222,12 +1231,11 @@ private fun ChecklistDetailContent(
                     state = state,
                     title = checklistTitle,
                     onIntent = onIntent,
-                    onAskGisti = onAskGisti?.let { ask ->
-                        {
-                            dismissPlate()
-                            ask(state.pendingItemInput.trim())
-                        }
-                    },
+                    // An empty field: the chat opens at once, nothing is sent. With a text a circle without
+                    // words must not send a paid request, so the sheet names it first.
+                    onCloud = askGisti?.let { ask -> { if (state.pendingItemInput.isBlank()) ask() else gistiSheetOpen = true } },
+                    sheetOpen = gistiSheetOpen || state.itemCreateRepeatSheetOpen ||
+                        (state.showCustomPicker && state.customPickerForItemCreate),
                     voice = voice,
                 )
             }
@@ -2490,7 +2498,17 @@ private fun ChecklistDetailContent(
         )
     }
 
-    // Item-create repeat / reminder sheet (opened by the "🔁 Repeat" chip in item-create mode).
+    if (gistiSheetOpen && plateOpen && askGisti != null) {
+        CaptureGistiSheet(aboutText = true, onAskGisti = askGisti, onSource = null, onDismiss = { gistiSheetOpen = false })
+    }
+
+    // The plate says "when" in one pill, as the Inbox does: a date takes the place of a repeat and the other
+    // way round, or the one out of sight would still ring. The classic chips show both and keep both.
+    val replaceItemCreateRepeat = {
+        if (plateOpen && state.itemCreateRepeat != null) onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved)
+    }
+
+    // Item-create repeat / reminder sheet (opened by the calendar of the v2 dock and by the classic "🔁 Repeat" chip).
     // Reuses the shared ReminderSheet; Save stages the repeat onto the item-create chip state instead
     // of persisting to an existing item. The ONCE tab stays functional (one-shot reminder for the new
     // item) so neither tab is dead.
@@ -2507,7 +2525,10 @@ private fun ChecklistDetailContent(
             ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(it)) },
-                onPresetSelected = { triggerAt -> onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(triggerAt)) },
+                onPresetSelected = { triggerAt ->
+                    replaceItemCreateRepeat()
+                    onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(triggerAt))
+                },
                 onCustomDateRequested = { onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested) },
                 onRemoveReminder = { onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
@@ -2518,7 +2539,12 @@ private fun ChecklistDetailContent(
                 onEndConditionClick = { onIntent(ChecklistDetailIntent.OnEndConditionClick) },
                 onEndConditionSelected = { onIntent(ChecklistDetailIntent.OnEndConditionSelected(it)) },
                 onDismissEndCondition = { onIntent(ChecklistDetailIntent.OnDismissEndConditionPicker) },
-                onSaveRepeat = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved) },
+                onSaveRepeat = {
+                    onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+                    if (plateOpen && state.itemCreateReminderAt != null) {
+                        onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null))
+                    }
+                },
                 onRemoveRepeat = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) },
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissItemCreateRepeatSheet) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnReminderUpgradeClick) },
@@ -2535,7 +2561,10 @@ private fun ChecklistDetailContent(
             isTimeInPast = state.isCustomTimeInPast,
             onDateSelected = { onIntent(ChecklistDetailIntent.OnDateSelected(it)) },
             onTimeChanged = { hour, minute -> onIntent(ChecklistDetailIntent.OnCustomTimeChanged(hour, minute)) },
-            onTimeSelected = { hour, minute -> onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute)) },
+            onTimeSelected = { hour, minute ->
+                if (state.customPickerForItemCreate) replaceItemCreateRepeat()
+                onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute))
+            },
             onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) }
         )
     }
@@ -4151,7 +4180,9 @@ private fun DetailCaptureDock(
     state: ChecklistDetailState.Content,
     title: String,
     onIntent: (ChecklistDetailIntent) -> Unit,
-    onAskGisti: (() -> Unit)?,
+    onCloud: (() -> Unit)?,
+    /** A sheet or a picker of the new task is up: the keyboard goes and comes back with the field. */
+    sheetOpen: Boolean,
     voice: CaptureVoice?,
 ) {
     val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemWithParse) }
@@ -4184,17 +4215,26 @@ private fun DetailCaptureDock(
             parsedToken = state.parsedToken,
         ).smartAddHighlightRange(),
         attachments = attachmentsSlot,
+        inputSuspended = sheetOpen,
+        fieldLeading = { CaptureAttachLead { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) } },
         voice = voice,
-        chips = { DetailCaptureChips(state, onIntent, onAskGisti) },
+        chips = { DetailCaptureChips(state, onIntent, onCloud) },
     )
 }
 
+/** The Inbox's line under the field, see `CaptureChips`: "when" as one pill, the star and Gisti as circles. */
 @Composable
 private fun DetailCaptureChips(
     state: ChecklistDetailState.Content,
     onIntent: (ChecklistDetailIntent) -> Unit,
-    onAskGisti: (() -> Unit)?,
-) = CaptureChipStrip {
+    onCloud: (() -> Unit)?,
+) = CaptureChipStrip(
+    end = {
+        CaptureStar(state.itemCreateImportant) { onIntent(ChecklistDetailIntent.OnItemCreateImportantToggled) }
+        // Staged files belong to a task: the chat message could not carry them.
+        if (onCloud != null && state.itemCreatePendingAttachments.isEmpty()) CaptureCloud(onCloud)
+    },
+) {
     val repeat = state.itemCreateRepeat
     CaptureWhenChips(
         draft = TaskDraft(
@@ -4202,44 +4242,47 @@ private fun DetailCaptureChips(
             parsedToken = state.parsedToken.takeIf { repeat == null },
             reminderPreset = state.itemCreateReminderPreset,
             reminderAt = state.itemCreateReminderAt,
+            repeat = repeat,
         ),
         onPreset = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(it)) },
-        onOpen = { onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested) },
-        // A date read from the words goes away with the words.
-        onClear = if (state.itemCreateReminderAt == null) null else {
-            { onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) }
+        onOpen = {
+            onIntent(
+                if (repeat != null) {
+                    ChecklistDetailIntent.OnItemCreateRepeatRequested
+                } else {
+                    ChecklistDetailIntent.OnItemCreateReminderSheetRequested
+                },
+            )
+        },
+        onClear = when {
+            repeat != null -> ({ onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) })
+            state.itemCreateReminderAt != null -> ({ onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) })
+            // A date read from the words goes away with the words.
+            else -> null
         },
         nowMillis = currentTimeMillis(),
     )
-    CaptureStar(state.itemCreateImportant) { onIntent(ChecklistDetailIntent.OnItemCreateImportantToggled) }
-    CaptureChip(
-        label = repeat?.let { resolveRepeatWithTimeLabel(it) } ?: stringResource(Res.string.item_create_chip_repeat),
-        icon = Icons.Outlined.Repeat,
-        active = repeat != null,
-        onClick = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested) },
-        onClear = if (repeat == null) null else {
-            { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) }
-        },
-        clearLabel = stringResource(Res.string.due_rail_clear_repeat_a11y),
-        tag = "capture_repeat",
-    )
-    if (state.itemCreateReminderPreset != ItemCreateReminderPreset.ONE_HOUR) {
-        CaptureChip(
-            label = stringResource(Res.string.item_create_chip_in_1_hour),
-            onClick = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(ItemCreateReminderPreset.ONE_HOUR)) },
-            tag = "capture_one_hour",
+}
+
+/** The paperclip at the start of the field: files for the task being written. */
+@Composable
+private fun CaptureAttachLead(onClick: () -> Unit) {
+    val name = stringResource(Res.string.attachment_add_file_button)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .testTag("capture_attach")
+            .size(AppDimens.MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+    ) {
+        Icon(
+            imageVector = TaskSheetIcons.Clip,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
         )
-    }
-    CaptureChip(
-        label = null,
-        description = stringResource(Res.string.attachment_add_file_button),
-        icon = TaskSheetIcons.Clip,
-        onClick = { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) },
-        tag = "capture_attach",
-    )
-    // Staged files belong to a task: the chat message could not carry them.
-    if (onAskGisti != null && state.itemCreatePendingAttachments.isEmpty()) {
-        CaptureAskChip(aboutText = state.pendingItemInput.isNotBlank(), onClick = onAskGisti)
     }
 }
 

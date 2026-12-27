@@ -5,7 +5,6 @@ import aichecklists.core.designsystem.generated.resources.analyze_source_link_sh
 import aichecklists.core.designsystem.generated.resources.analyze_source_photo
 import aichecklists.core.designsystem.generated.resources.analyze_source_text_file_short
 import aichecklists.core.designsystem.generated.resources.analyze_source_voice
-import aichecklists.core.designsystem.generated.resources.capture_ask_gisti
 import aichecklists.core.designsystem.generated.resources.capture_ask_gisti_a11y
 import aichecklists.core.designsystem.generated.resources.capture_picker_title
 import aichecklists.core.designsystem.generated.resources.capture_project_a11y
@@ -90,12 +89,11 @@ data class CaptureTarget(
 )
 
 /**
- * The "when" chips of the light dock: Today (this evening, after noon), Tomorrow and the calendar. A chosen
+ * The "when" pill of the light dock: Today (this evening, after noon), Tomorrow and the calendar. A chosen
  * date takes the place of both days, with its time and a cross; the calendar always stays, for any other one.
  *
  * @param expanded the planner is open under the strip, and the calendar closes it; null = the date opens elsewhere.
  * @param onClear null = the date comes from the typed words, the cross could not take it back.
- * @param grouped the chips are the segments of one pill, "when" at a glance; false = chips among other chips.
  */
 @Composable
 fun CaptureWhenChips(
@@ -106,26 +104,7 @@ fun CaptureWhenChips(
     nowMillis: Long,
     expanded: Boolean? = null,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
-    grouped: Boolean = false,
-) {
-    if (grouped) {
-        CaptureChipGroup { WhenChips(draft, onPreset, onOpen, onClear, nowMillis, expanded, timeZone, grouped = true) }
-    } else {
-        WhenChips(draft, onPreset, onOpen, onClear, nowMillis, expanded, timeZone, grouped = false)
-    }
-}
-
-@Composable
-private fun WhenChips(
-    draft: TaskDraft,
-    onPreset: (ItemCreateReminderPreset) -> Unit,
-    onOpen: () -> Unit,
-    onClear: (() -> Unit)?,
-    nowMillis: Long,
-    expanded: Boolean?,
-    timeZone: TimeZone,
-    grouped: Boolean,
-) {
+) = CaptureChipGroup {
     val now = Instant.fromEpochMilliseconds(nowMillis)
     val dueAt = draft.resolveReminderAtNow(now, timeZone)
     val answer = dueLeadLabel(draft, dueAt, nowMillis, timeZone)
@@ -137,12 +116,13 @@ private fun WhenChips(
     val hasToday = place == CaptureAnswerPlace.Today || (answer == null && today != null)
     val hasTomorrow = place == CaptureAnswerPlace.Tomorrow || answer == null
     fun shape(first: Boolean, last: Boolean) = when {
-        !grouped || (first && last) -> CaptureChipShape.Pill
+        first && last -> CaptureChipShape.Pill
         first -> CaptureChipShape.Start
         last -> CaptureChipShape.End
         else -> CaptureChipShape.Middle
     }
 
+    // Words alone, wherever the answer stands: with a glyph "Every day, 09:00" pushed the cloud off a 360dp line at 1.3.
     @Composable
     fun Answer(tag: String, shape: CaptureChipShape) = CaptureChip(
         label = answer,
@@ -150,7 +130,6 @@ private fun WhenChips(
         tag = tag,
         active = true,
         state = state,
-        icon = Icons.Outlined.CalendarMonth.takeIf { place == CaptureAnswerPlace.Calendar },
         onClear = onClear,
         clearLabel = clearLabel,
         shape = shape,
@@ -165,7 +144,7 @@ private fun WhenChips(
             shape = shape(first = true, last = false),
         )
     }
-    if (grouped && hasToday && hasTomorrow) CaptureChipDivider()
+    if (hasToday && hasTomorrow) CaptureChipDivider()
     when {
         place == CaptureAnswerPlace.Tomorrow -> Answer("capture_tomorrow", shape(first = true, last = false))
         answer == null -> CaptureChip(
@@ -176,7 +155,7 @@ private fun WhenChips(
         )
     }
     // Two segments of one fill need a line; a chosen date beside the calendar, or an open planner, does not.
-    if (grouped && (hasToday || hasTomorrow) && (answer != null) == (expanded == true)) CaptureChipDivider(active = answer != null)
+    if ((hasToday || hasTomorrow) && (answer != null) == (expanded == true)) CaptureChipDivider(active = answer != null)
     when {
         place == CaptureAnswerPlace.Calendar -> Answer("capture_calendar", shape(first = true, last = true))
         else -> CaptureChip(
@@ -228,7 +207,7 @@ private const val NOON = 12
 
 /**
  * The line under the field for the tabs (Inbox, My day, Calendar) and onboarding, and the planner it opens.
- * The project screen has its own set of chips, see `DetailCaptureDock`.
+ * The project screen draws the same line over its own state, see `DetailCaptureDock`.
  *
  * Only three things stand here, each with its own look, and all of them in sight without scrolling: "when" is
  * one pill, "important" and Gisti are two circles at the far end. Eleven equal white chips in a scroll
@@ -249,7 +228,7 @@ fun CaptureChips(
 ) {
     CaptureChipStrip(
         end = {
-            CaptureStar(draft.important, CaptureChipShape.Circle, onImportant)
+            CaptureStar(draft.important, onImportant)
             if (onGistiSheet != null) CaptureCloud(onGistiSheet)
         },
     ) {
@@ -260,7 +239,6 @@ fun CaptureChips(
             onClear = { onDue(DraftDueIntent.OnClearDate) },
             nowMillis = nowMillis,
             expanded = due.plannerExpanded,
-            grouped = true,
         )
     }
     DraftDuePlanner(
@@ -273,18 +251,18 @@ fun CaptureChips(
 }
 
 @Composable
-fun CaptureStar(selected: Boolean, shape: CaptureChipShape = CaptureChipShape.Pill, onClick: () -> Unit) = CaptureImportantChip(
+fun CaptureStar(selected: Boolean, onClick: () -> Unit) = CaptureImportantChip(
     selected = selected,
     label = stringResource(Res.string.item_create_chip_important),
     onClick = onClick,
     icon = TaskSheetIcons.Star,
     iconOn = TaskSheetIcons.StarFilled,
-    shape = shape,
+    shape = CaptureChipShape.Circle,
 )
 
-/** Gisti as a circle: opens [CaptureGistiSheet], and says the same to a screen reader whatever the field holds. */
+/** Gisti as a circle: says the same to a screen reader whatever the field holds, and never sends the text itself. */
 @Composable
-private fun CaptureCloud(onClick: () -> Unit) = CaptureChip(
+fun CaptureCloud(onClick: () -> Unit) = CaptureChip(
     label = null,
     description = stringResource(Res.string.detail_open_chat_action),
     mark = { GistiCloud(width = 24.dp) },
@@ -292,19 +270,6 @@ private fun CaptureCloud(onClick: () -> Unit) = CaptureChip(
     tag = CaptureAskGistiTag,
     shape = CaptureChipShape.Circle,
 )
-
-/** "Ask" as a chip with its word, for the project screen's strip. */
-@Composable
-fun CaptureAskChip(aboutText: Boolean, onClick: () -> Unit) {
-    val label = stringResource(Res.string.capture_ask_gisti)
-    CaptureChip(
-        label = label,
-        description = if (aboutText) stringResource(Res.string.capture_ask_gisti_a11y) else label,
-        mark = { GistiCloud(width = 24.dp) },
-        onClick = onClick,
-        tag = CaptureAskGistiTag,
-    )
-}
 
 /** The project the next task goes to, at the start of the dock's field; a tap opens [CaptureProjectPicker]. */
 @Composable
@@ -339,12 +304,13 @@ fun CaptureProjectLead(target: CaptureTarget, onClick: () -> Unit) {
  *
  * @param aboutText the field holds a text: the first row says that it is what goes to the chat.
  * @param onAskGisti sends the text, or opens the chat when there is none; null = no chat here, the sources alone.
+ * @param onSource null = the chat alone (the project screen has no sources).
  */
 @Composable
 fun CaptureGistiSheet(
     aboutText: Boolean,
     onAskGisti: (() -> Unit)?,
-    onSource: (AnalyzeInputKind) -> Unit,
+    onSource: ((AnalyzeInputKind) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     AdaptiveSheetOrDialog(onDismiss = onDismiss) {
@@ -362,6 +328,7 @@ fun CaptureGistiSheet(
                     modifier = Modifier.testTag("capture_gisti_ask"),
                 )
             }
+            if (onSource == null) return@Column
             AppSectionHeader(label = stringResource(Res.string.capture_sources_inline), topPadding = AppDimens.SpacingSm)
             CaptureSources.forEach { (kind, icon, label) ->
                 StartActionRow(

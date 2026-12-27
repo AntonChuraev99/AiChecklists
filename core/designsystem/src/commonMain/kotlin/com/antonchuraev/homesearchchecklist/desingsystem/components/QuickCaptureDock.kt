@@ -390,7 +390,7 @@ fun Modifier.aboveCaptureDock(reservePx: () -> Int): Modifier {
  * - Compose it only while it is open. The keyboard is raised via a `LaunchedEffect(Unit)`, which is
  *   correct exactly once per appearance; keeping it mounted-but-hidden fires it at the wrong time.
  *
- * Two rows: the field, with where the task goes at its start ([fieldLeading]), then one [CaptureChipStrip]
+ * Two rows: the field, with one control at its start ([fieldLeading]), then one [CaptureChipStrip]
  * of chips. The round
  * button at the field's end is a microphone while the field is empty and [voice] is given, Send otherwise;
  * dictation lands in the field to be checked, it never adds a task by itself.
@@ -487,8 +487,8 @@ fun QuickCaptureDock(
      * planner (`DraftDueUiState.plannerExpanded`). Owner decision O3 (redesign B pass 2): the planner
      * plus a ~260dp keyboard overflow a 360×800 window, so while this is true the field gives up
      * focus and the keyboard goes down; when it turns false again the field takes focus back and the
-     * keyboard returns. Purely UI-local: the draft text is hoisted, so nothing is lost. A host with
-     * no planner (the detail screen) leaves it false and nothing changes there.
+     * keyboard returns. Purely UI-local: the draft text is hoisted, so nothing is lost. A sheet the
+     * host opens from the dock suspends the field the same way.
      */
     inputSuspended: Boolean = false,
     /**
@@ -498,7 +498,8 @@ fun QuickCaptureDock(
      */
     chips: (@Composable () -> Unit)? = null,
     /**
-     * Light dock only: a 48dp control at the start of the field, where the task goes. Steps aside for the
+     * Light dock only: a 48dp control at the start of the field: where the task goes, or the paperclip of
+     * the project screen. Steps aside for the
      * cross while a recording runs; null = the text starts the field.
      */
     fieldLeading: (@Composable () -> Unit)? = null,

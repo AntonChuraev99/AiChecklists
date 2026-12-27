@@ -30,6 +30,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallOffering
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PurchaseResult
@@ -517,6 +518,41 @@ class ChecklistDetailSmartAddTest {
     }
 
     // ── Item-create dock mode: chip overrides on the create path ──────────────
+
+    /** The calendar opens the sheet on Once, whatever tab it was left on; the repeat of the draft is not touched. */
+    @Test
+    fun itemCreate_calendarOpensTheSheetOnOnce() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        assertEquals(ReminderTab.REPEAT, contentState(vm).activeReminderTab)
+        vm.onIntent(ChecklistDetailIntent.OnDismissItemCreateRepeatSheet)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+
+        assertTrue(contentState(vm).itemCreateRepeatSheetOpen)
+        assertEquals(ReminderTab.ONCE, contentState(vm).activeReminderTab)
+        assertEquals(false, contentState(vm).showCustomPicker, "the bare picker is a step further")
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested)
+        assertTrue(contentState(vm).showCustomPicker)
+        assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+    }
+
+    /** Once → Repeat → Save sets the rule; the cross takes it back. */
+    @Test
+    fun itemCreate_repeatFromTheSheetsOtherTab_isSetAndRemoved() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(ReminderTab.REPEAT))
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        assertNotNull(contentState(vm).itemCreateRepeat)
+        assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved)
+        assertNull(contentState(vm).itemCreateRepeat)
+    }
 
     // (a) A reminder PRESET chip applies its reminder to the new fill item + schedules it.
     @Test

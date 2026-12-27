@@ -232,7 +232,8 @@ sealed interface ChecklistDetailState : State {
         // Independent property toggles for the new item.
         val itemCreateImportant: Boolean = false,
         val itemCreateRepeat: PendingRepeatConfig? = null,
-        // Repeat-config sheet (reuses ReminderSheet on the REPEAT tab) for the item-create Repeat chip.
+        // The reminder sheet of the new item (reuses ReminderSheet, both tabs). Locked = the Repeat tab at
+        // the free limit; a one-off date is never locked here.
         val itemCreateRepeatSheetOpen: Boolean = false,
         val itemCreateRepeatSheetLocked: Boolean = false,
         // True while the shared custom date/time picker is scoped to the item-create reminder
@@ -486,6 +487,8 @@ sealed interface ChecklistDetailIntent : Intent {
     data class OnItemCreatePresetSelected(val preset: ItemCreateReminderPreset) : ChecklistDetailIntent
     /** "Pick time…" chip: open the shared date/time picker scoped to the item-create reminder. */
     data object OnItemCreateReminderPickRequested : ChecklistDetailIntent
+    /** The calendar of the "when" pill: open the reminder sheet of the new item on Once. Asks no limit. */
+    data object OnItemCreateReminderSheetRequested : ChecklistDetailIntent
     /** Toggle the "⭐ Important" chip (priority = 1 on the new item). */
     data object OnItemCreateImportantToggled : ChecklistDetailIntent
     /** "🔁 Repeat" chip: open the repeat-config sheet (free-user limit gated). */

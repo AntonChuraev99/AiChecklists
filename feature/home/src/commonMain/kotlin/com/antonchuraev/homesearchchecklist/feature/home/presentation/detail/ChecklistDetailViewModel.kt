@@ -775,14 +775,23 @@ class ChecklistDetailViewModel(
                     )
                 }
             }
-            is ChecklistDetailIntent.OnItemCreateRepeatTabSelected -> updateContentState {
-                if (intent.tab == ReminderTab.REPEAT && it.pendingRepeatConfig == null) {
-                    it.copy(
-                        activeReminderTab = intent.tab,
-                        pendingRepeatConfig = it.itemCreateRepeat ?: PendingRepeatConfig(),
-                    )
+            ChecklistDetailIntent.OnItemCreateReminderSheetRequested -> updateContentState {
+                it.copy(
+                    itemCreateRepeatSheetOpen = true,
+                    itemCreateRepeatSheetLocked = false,
+                    activeReminderTab = ReminderTab.ONCE,
+                    pendingRepeatConfig = null,
+                    repeatRuleSummary = null,
+                    showEndConditionPicker = false,
+                )
+            }
+            is ChecklistDetailIntent.OnItemCreateRepeatTabSelected -> {
+                val config = (_screenState.value as? ChecklistDetailState.Content)?.pendingRepeatConfig
+                // No config yet: the sheet was opened on Once, where the limit is not asked. Repeat asks it.
+                if (intent.tab == ReminderTab.REPEAT && config == null) {
+                    openItemCreateRepeatSheet(fromOnce = true)
                 } else {
-                    it.copy(activeReminderTab = intent.tab)
+                    updateContentState { it.copy(activeReminderTab = intent.tab) }
                 }
             }
             is ChecklistDetailIntent.OnItemCreateReminderSet -> updateContentState {
@@ -1379,8 +1388,10 @@ class ChecklistDetailViewModel(
      * Open the repeat-config sheet for the item-create Repeat chip. Reuses the existing repeat
      * machinery (REPEAT tab + the `pendingRepeatConfig` intents). A free user at the
      * reminder limit (with no repeat staged yet) gets the locked-paywall banner instead of the config.
+     *
+     * @param fromOnce the sheet is already up and only changes its tab; closed meanwhile, it stays closed.
      */
-    private fun openItemCreateRepeatSheet() {
+    private fun openItemCreateRepeatSheet(fromOnce: Boolean = false) {
         viewModelScope.launch {
             val limits = awaitUserLimits()
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
@@ -1388,6 +1399,7 @@ class ChecklistDetailViewModel(
                 !canAddReminder(limits)
             val seed = state.itemCreateRepeat ?: PendingRepeatConfig()
             updateContentState {
+                if (fromOnce && !it.itemCreateRepeatSheetOpen) return@updateContentState it
                 it.copy(
                     itemCreateRepeatSheetOpen = true,
                     itemCreateRepeatSheetLocked = atLimit,
