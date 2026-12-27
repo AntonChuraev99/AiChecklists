@@ -65,6 +65,7 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
         val imeDp: Int = 0,
         val message: StringResource? = null,
         val suffix: String = "",
+        val statusDp: Int = 24,
     ) {
         val fileName: String
             get() = "first_task_${state}${suffix}_${w}x${h}_${if (dark) "dark" else "light"}_${lang}_fs${(fontScale * 10).toInt()}" +
@@ -112,7 +113,7 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
                     val density = activity.resources.displayMetrics.density
                     fun px(dp: Int) = (dp * density).toInt()
                     val insets = WindowInsetsCompat.Builder()
-                        .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, px(24), 0, 0))
+                        .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, px(frame.statusDp), 0, 0))
                         .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, px(24)))
                         .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
                         .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, px(frame.imeDp)))
@@ -202,7 +203,9 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
                 add(Frame("sheet", 360, 800, lang = lang))
                 // The tightest corner of each language.
                 add(Frame("empty", 320, 640, lang = lang, imeDp = IME_SMALL))
-                // The owner's phone: the label over the tiles takes two lines there.
+                // The owner's phone: its window, bars, keyboard and font step. The label over the tiles takes one
+                // line there, and the promise stays under the question.
+                add(Frame("empty", 360, 808, lang = lang, fontScale = 1.2f, imeDp = 291, statusDp = 49))
                 add(Frame("empty", 360, 800, lang = lang, fontScale = 1.3f, imeDp = IME))
                 add(Frame("empty", 360, 800, lang = lang, fontScale = 1.3f))
                 add(Frame("empty", 360, 800, lang = lang, fontScale = 2f, imeDp = IME))

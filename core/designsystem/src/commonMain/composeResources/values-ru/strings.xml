@@ -2718,7 +2718,6 @@
     <string name="analyze_voice_done">Готово</string>
 
     <!-- refresh2: capture -->
-    <string name="capture_ask_gisti">Спросить</string>
     <string name="capture_ask_gisti_a11y">Спросить Gisti об этом</string>
     <string name="capture_project_a11y">Проект: %1$s. Изменить</string>
     <string name="capture_picker_title">Добавить в проект</string>
@@ -2983,7 +2982,7 @@
     <string name="plan_question_on">Пришлю план в %1$s</string>
 
     <!-- Onboarding, slice 1 (first screen, example, splash) and the dates of AI lists -->
-    <string name="onboarding_ways_label">Или отдайте мне, разберу сам</string>
+    <string name="onboarding_ways_label">Или отдайте мне</string>
     <string name="onboarding_example_link">Пример</string>
     <string name="onboarding_way_photo_caption">Записка, чек, скриншот</string>
     <string name="onboarding_way_voice">Голосом</string>

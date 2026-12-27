@@ -2612,7 +2612,6 @@
     <string name="analyze_voice_done">हो गया</string>
 
     <!-- refresh2: capture -->
-    <string name="capture_ask_gisti">Gisti से पूछें</string>
     <string name="capture_ask_gisti_a11y">इसके बारे में Gisti से पूछें</string>
     <string name="capture_project_a11y">प्रोजेक्ट: %1$s. बदलें</string>
     <string name="capture_picker_title">प्रोजेक्ट में जोड़ें</string>
@@ -2865,7 +2864,7 @@
     <string name="plan_question_on">%1$s बजे दिन का प्लान भेजूँगा</string>
 
     <!-- Onboarding, slice 1 (first screen, example, splash) and the dates of AI lists -->
-    <string name="onboarding_ways_label">या मुझे दे दीजिए, मैं सँभाल लूँगा</string>
+    <string name="onboarding_ways_label">या मुझे दे दीजिए</string>
     <string name="onboarding_example_link">उदाहरण</string>
     <string name="onboarding_way_photo_caption">नोट, रसीद, स्क्रीनशॉट</string>
     <string name="onboarding_way_voice">बोलकर</string>

@@ -217,7 +217,7 @@ EN, RU and HI go to `core/designsystem` strings with literal apostrophes. Reuse 
 | 1 promise | Write it down and I'll remind you. | Запишите, а я напомню. | लिख दीजिए, Gisti याद दिलाएगा। |
 | 1 field | New task | Новая задача | नया टास्क |
 | 1 rail | For example | Например | जैसे |
-| 1 AI label | Or hand it to me, I'll sort it out | Или отдайте мне, разберу сам | या मुझे दे दीजिए, मैं सँभाल लूँगा |
+| 1 AI label | Or hand it to me | Или отдайте мне | या मुझे दे दीजिए |
 | 1 link, short | Example | Пример | उदाहरण |
 | 1 link, spoken | Show an example | Показать на примере | उदाहरण देखें |
 | Tile 1 / caption | Photo or file / A note, a receipt, a screenshot | Фото или файл / Записка, чек, скриншот | फ़ोटो या फ़ाइल / नोट, रसीद, स्क्रीनशॉट |
@@ -298,7 +298,7 @@ Use the real tab name for "Overview" in every language. The number words in "8 t
 | Window | Change |
 |---|---|
 | Font 1.3 and more, or under 700 dp high with the keyboard | No cloud on screen 1; tiles without captions |
-| Font 1.5 | Screen 1 [15]: no promise line, the three tiles become one row with three small icons, "Or hand it to me, I'll sort it out" and a chevron; it opens the existing sheet with all four ways, the example included. Screens 2–4 [16, 17]: no cloud, left-aligned title, no sky on screen 3, all answers stacked, the text scrolls under pinned buttons |
+| Font 1.5 | Screen 1 [15]: no promise line, the three tiles become one row with three small icons, "Or hand it to me" and a chevron; it opens the existing sheet with all four ways, the example included. Screens 2–4 [16, 17]: no cloud, left-aligned title, no sky on screen 3, all answers stacked, the text scrolls under pinned buttons |
 | Font 2.0 | As 1.5; "Next, Android will ask…" moves into the scrolling text |
 | 320 dp | Tiles keep three in a row, the label may take two lines; time tiles stay in a pair |
 | Landscape phone | Screen 1 in two columns as today. Screens 2–5: cloud and object left, title and answers right |

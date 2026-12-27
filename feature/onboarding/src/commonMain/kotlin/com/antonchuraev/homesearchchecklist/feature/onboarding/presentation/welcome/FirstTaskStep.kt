@@ -307,7 +307,8 @@ private fun FirstTaskContent(
                     .widthIn(max = ContentWidth)
                     .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
             ) { look ->
-                Column(Modifier.padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingSm)) {
+                // Over the keyboard every dp counts: with 8dp here the promise was a hair too tall for a 360x808 phone.
+                Column(Modifier.padding(vertical = if (withKeyboard) AppDimens.SpacingXs else AppDimens.SpacingSm)) {
                     head(look)
                     AnimatedVisibility(
                         visible = !state.offersSplit,

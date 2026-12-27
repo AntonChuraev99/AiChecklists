@@ -126,7 +126,7 @@ internal fun WayTiles(captions: Boolean, enabled: Boolean, onWay: (OnboardingMod
                 text = stringResource(Res.string.onboarding_ways_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).padding(vertical = AppDimens.SpacingXs),
+                modifier = Modifier.weight(1f),
             )
             // The link's target is taller than the row and must not stretch it; a second line of the label does.
             Box(Modifier.height(LabelRow), contentAlignment = Alignment.Center) { ExampleLink(enabled, onExample) }
