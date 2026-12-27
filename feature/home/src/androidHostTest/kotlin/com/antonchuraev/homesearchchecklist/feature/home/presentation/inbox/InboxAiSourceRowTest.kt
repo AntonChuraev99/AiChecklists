@@ -21,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskGistiTag
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.jetbrains.compose.resources.stringResource
 import org.junit.After
@@ -272,16 +273,16 @@ class InboxAiSourceRowTest {
     }
 
     /**
-     * With the capture dock up, this block stands down — the dock hosts the SAME four pills.
+     * With the capture dock up, this block stands down: the dock's cloud opens the SAME four sources.
      *
      * Both at once put EIGHT identical pills on one screen under two different phrasings of one
      * promise, and it happened in the state that IS a new user: an almost-empty Inbox (UI audit,
      * 2026-08-19). The list's copy is the one that yields — under the dismiss overlay it is a
-     * control that cannot be tapped, while the dock's is the tab's only live route into Analyze
+     * control that cannot be tapped, while the cloud is the tab's only live route into Analyze
      * during a capture.
      *
-     * COUNTED, not `assertDoesNotExist`: the pills still exist, once, in the dock. An existence
-     * assertion would pass on a screen showing neither and fail on the correct one.
+     * The dock itself draws no source since 2026-12-27 (the owner found its strip a jumble), so the sheet is
+     * opened and COUNTED: a check that the list has none would pass with the sources lost altogether.
      */
     @Test
     fun dockOpen_leavesExactlyOneCopyOfTheSources() {
@@ -295,12 +296,13 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
-        assertEquals(
-            1,
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().size,
-            "the dock and the list must not both offer the sources",
-        )
+        fun copies() = composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().size
+        assertEquals(0, copies(), "with the dock up the sources stand neither in the list nor in the dock")
         composeTestRule.onNodeWithTag("inbox_sparse_sources").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag(CaptureAskGistiTag).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, copies(), "the cloud's sheet offers the sources, and only it")
     }
 
     @Composable
