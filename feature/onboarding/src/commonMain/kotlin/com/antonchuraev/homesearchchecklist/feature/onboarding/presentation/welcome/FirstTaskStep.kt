@@ -170,11 +170,10 @@ internal fun FirstTaskStep(
                             due = state.due,
                             onDue = { onIntent(OnboardingIntent.OnDue(it)) },
                             onImportant = { onIntent(OnboardingIntent.OnImportantToggle) },
-                            // There is one list so far, and the chat is a tile above.
-                            target = null,
-                            onTarget = {},
+                            // The chat and the sources are tiles above; there is one list so far, so the
+                            // field does not say where the task goes either.
                             onAskGisti = null,
-                            onSource = {},
+                            onGistiSheet = null,
                             nowMillis = now,
                         )
                     }

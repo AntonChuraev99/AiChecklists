@@ -390,7 +390,8 @@ fun Modifier.aboveCaptureDock(reservePx: () -> Int): Modifier {
  * - Compose it only while it is open. The keyboard is raised via a `LaunchedEffect(Unit)`, which is
  *   correct exactly once per appearance; keeping it mounted-but-hidden fires it at the wrong time.
  *
- * Two rows: the field, then a scrolling strip of [CaptureChips] (day, star, project, sources). The round
+ * Two rows: the field, with where the task goes at its start ([fieldLeading]), then one [CaptureChipStrip]
+ * of chips. The round
  * button at the field's end is a microphone while the field is empty and [voice] is given, Send otherwise;
  * dictation lands in the field to be checked, it never adds a task by itself.
  *
@@ -496,6 +497,11 @@ fun QuickCaptureDock(
      * classic layout's and are not drawn then, [attachments] excepted. A chip brings its own edge inset.
      */
     chips: (@Composable () -> Unit)? = null,
+    /**
+     * Light dock only: a 48dp control at the start of the field, where the task goes. Steps aside for the
+     * cross while a recording runs; null = the text starts the field.
+     */
+    fieldLeading: (@Composable () -> Unit)? = null,
     /** Dictation into the empty field of the light dock; null = no microphone. */
     voice: CaptureVoice? = null,
     /**
@@ -609,6 +615,7 @@ fun QuickCaptureDock(
                         focusRequester = focusRequester,
                         voice = voice,
                         attachments = attachments,
+                        leading = fieldLeading,
                         modifier = Modifier
                             .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
                             .padding(start = AppDimens.SpacingMd, end = AppDimens.SpacingMd, top = AppDimens.SpacingMd),
@@ -778,6 +785,7 @@ private fun CaptureField(
     focusRequester: FocusRequester,
     voice: CaptureVoice?,
     attachments: (@Composable () -> Unit)?,
+    leading: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val recording = voice?.isRecording == true
@@ -800,6 +808,15 @@ private fun CaptureField(
                             onClick = { voice?.onCancel?.invoke() },
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = inset).testTag("capture_voice_cancel"),
                         )
+                    } else if (leading != null) {
+                        // Above the field, whose own start padding lies under the end of this target: the
+                        // text then follows the glyph closely and the target stays whole.
+                        Box(
+                            Modifier
+                                .zIndex(1f)
+                                .padding(start = 4.dp, top = inset, bottom = inset)
+                                .overlapNext(LeadingOverlap),
+                        ) { leading() }
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         AppTextField(
@@ -818,7 +835,7 @@ private fun CaptureField(
                             keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onAdd() }),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = if (recording) 0.dp else AppDimens.SpacingXs)
+                                .padding(start = if (recording || leading != null) 0.dp else AppDimens.SpacingXs)
                                 // The meter takes its place; the field stays focused, so the keyboard does not leave.
                                 .alpha(if (recording && text.isBlank()) 0f else 1f)
                                 .testTag("capture_field")
@@ -832,6 +849,14 @@ private fun CaptureField(
         }
     }
 }
+
+/** Takes [overlap] less of the row than it draws, so the next element starts under its end. */
+private fun Modifier.overlapNext(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width - overlap.roundToPx(), placeable.height) { placeable.placeRelative(0, 0) }
+}
+
+private val LeadingOverlap = 14.dp
 
 @Composable
 private fun CaptureRecording(level: (() -> Float)?) {

@@ -124,6 +124,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.STACK_FONT_SCALE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectLead
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
@@ -315,6 +317,9 @@ fun CalendarScreen(
     var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var datePickerOpen by rememberSaveable { mutableStateOf(false) }
     var projectPickerOpen by rememberSaveable { mutableStateOf(false) }
+    // What the dock's cloud opens over an empty field.
+    var gistiSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val captureTarget = captureTargets.firstOrNull { it.checklistId == captureTargetId } ?: captureTargets.firstOrNull { it.isInbox }
     // The dock was opened from "What about tomorrow?": until it closes My day captures for tomorrow.
     var forTomorrow by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -327,6 +332,7 @@ fun CalendarScreen(
             pickedEpochDay = null
             datePickerOpen = false
             projectPickerOpen = false
+            gistiSheetOpen = false
             pagerState.scrollToPage(0)
             currentOnMyDayOpened()
         }
@@ -430,6 +436,7 @@ fun CalendarScreen(
         } else if (dockWasOpen) {
             dockWasOpen = false
             projectPickerOpen = false
+            gistiSheetOpen = false
             forTomorrow = false
             if (v2) onMyDayIntent(TodayIntent.OnCaptureDockClosed)
             onDueIntent(DraftDueIntent.OnPlannerCollapse)
@@ -477,7 +484,8 @@ fun CalendarScreen(
                     highlightRange = draft.smartAddHighlightRange(),
                     // Same as the Inbox tab (owner decision O3): keyboard down while the planner
                     // is open, back on Done.
-                    inputSuspended = due.plannerExpanded || projectPickerOpen || question?.pickerOpen == true,
+                    inputSuspended = due.plannerExpanded || projectPickerOpen || gistiSheetOpen || question?.pickerOpen == true,
+                    fieldLeading = captureTarget?.let { target -> { CaptureProjectLead(target) { projectPickerOpen = true } } },
                     voice = captureVoice,
                     aboveInput = question?.let { slot ->
                         {
@@ -499,11 +507,8 @@ fun CalendarScreen(
                                     due = due,
                                     onDue = onDueIntent,
                                     onImportant = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
-                                    target = captureTargets.firstOrNull { it.checklistId == captureTargetId }
-                                        ?: captureTargets.firstOrNull { it.isInbox },
-                                    onTarget = { projectPickerOpen = true },
                                     onAskGisti = onAskGisti,
-                                    onSource = onAiSourceTapped,
+                                    onGistiSheet = { gistiSheetOpen = true },
                                 )
                             }
                         }
@@ -799,6 +804,9 @@ fun CalendarScreen(
             onDismiss = { projectPickerOpen = false },
             selectedId = captureTargetId ?: captureTargets.firstOrNull { it.isInbox }?.checklistId,
         )
+    }
+    if (gistiSheetOpen && captureVisible) {
+        CaptureGistiSheet(onAskGisti = onAskGisti, onSource = onAiSourceTapped, onDismiss = { gistiSheetOpen = false })
     }
 }
 

@@ -146,6 +146,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectLead
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectPicker
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueSheetHost
@@ -291,6 +293,9 @@ fun InboxScreen(
     // the dock also needs a page to capture INTO — see the [CaptureDockOverlay] mount below, which is the one place
     // that used to ask this.
     val captureDockRenders = createDockOpen && !content?.pages.isNullOrEmpty()
+    // The cloud's sheet; it belongs to the open dock and closes with it.
+    var gistiSheetOpen by rememberSaveable { mutableStateOf(false) }
+    if (!captureDockRenders && gistiSheetOpen) SideEffect { gistiSheetOpen = false }
     val settledQuestion = rememberSettledQuestion(question?.question)
     // With large text the dock, the keyboard and the question do not fit together: it waits until the dock closes.
     val dockQuestion = settledQuestion?.takeIf { captureDockRenders && LocalDensity.current.fontScale < STACK_FONT_SCALE }
@@ -433,7 +438,10 @@ fun InboxScreen(
                     // Owner decision O3: the keyboard goes down while the planner is open (it
                     // and the planner do not fit a 360×800 window together) and comes back on
                     // Done. UI-local — the dock owns focus, the draft is untouched.
-                    inputSuspended = content.due.plannerExpanded || content.capturePickerOpen || question?.pickerOpen == true,
+                    inputSuspended = content.due.plannerExpanded || content.capturePickerOpen || gistiSheetOpen || question?.pickerOpen == true,
+                    fieldLeading = content.capturePage?.let { page ->
+                        { CaptureProjectLead(page.toCaptureTarget()) { onIntent(InboxIntent.OnCapturePickerOpen) } }
+                    },
                     voice = captureVoice,
                     aboveInput = question?.let { slot ->
                         {
@@ -455,10 +463,8 @@ fun InboxScreen(
                                     due = content.due,
                                     onDue = { onIntent(InboxIntent.OnDue(it)) },
                                     onImportant = { onIntent(InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)) },
-                                    target = content.capturePage?.toCaptureTarget(),
-                                    onTarget = { onIntent(InboxIntent.OnCapturePickerOpen) },
                                     onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
-                                    onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
+                                    onGistiSheet = { gistiSheetOpen = true },
                                     // The tab's own clock, so the chips cannot disagree with the list behind them.
                                     nowMillis = content.nowMillis,
                                 )
@@ -641,6 +647,14 @@ fun InboxScreen(
                 selectedId = content.capturePage?.checklistId,
                 onSelect = { onIntent(InboxIntent.OnCaptureTargetSelected(it)) },
                 onDismiss = { onIntent(InboxIntent.OnCapturePickerDismiss) },
+            )
+        }
+
+        if (gistiSheetOpen && captureDockRenders) {
+            CaptureGistiSheet(
+                onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
+                onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
+                onDismiss = { gistiSheetOpen = false },
             )
         }
 
