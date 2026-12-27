@@ -2987,7 +2987,7 @@
     <string name="onboarding_example_link">Пример</string>
     <string name="onboarding_way_photo_caption">Записка, чек, скриншот</string>
     <string name="onboarding_way_voice">Голосом</string>
-    <string name="onboarding_way_voice_caption">Расскажите, я запишу</string>
+    <string name="onboarding_way_voice_caption">Скажите, я запишу</string>
     <string name="onboarding_terms">Продолжая, вы принимаете %1$s и %2$s.</string>
     <string name="onboarding_terms_terms">Условия</string>
     <string name="onboarding_terms_privacy">Политику конфиденциальности</string>

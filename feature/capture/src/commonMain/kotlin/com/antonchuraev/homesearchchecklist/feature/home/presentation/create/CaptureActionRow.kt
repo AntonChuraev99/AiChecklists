@@ -235,9 +235,8 @@ private const val NOON = 12
  * (project, "Ask", "Or a list from" and four sources among them) read as a jumble (owner, 2026-12-27): where
  * the task goes is now [CaptureProjectLead] in the field, the sources are in [CaptureGistiSheet].
  *
- * @param onAskGisti closes the dock and hands the text to the chat; null = the cloud leaves once there is text.
- * @param onGistiSheet opens [CaptureGistiSheet]: with nothing typed the cloud offers the ways to fill the
- *   field; null = no cloud over an empty field.
+ * @param onGistiSheet opens [CaptureGistiSheet], with a text in the field and without one: a circle with no words
+ *   must not send a paid request by itself. Null = no cloud (onboarding).
  */
 @Composable
 fun CaptureChips(
@@ -245,16 +244,13 @@ fun CaptureChips(
     due: DraftDueUiState,
     onDue: (DraftDueIntent) -> Unit,
     onImportant: () -> Unit,
-    onAskGisti: (() -> Unit)?,
     onGistiSheet: (() -> Unit)?,
     nowMillis: Long = currentTimeMillis(),
 ) {
-    val hasText = draft.text.isNotBlank()
-    val onCloud = if (hasText) onAskGisti else onGistiSheet
     CaptureChipStrip(
         end = {
             CaptureStar(draft.important, CaptureChipShape.Circle, onImportant)
-            if (onCloud != null) CaptureCloud(aboutText = hasText, onClick = onCloud)
+            if (onGistiSheet != null) CaptureCloud(onGistiSheet)
         },
     ) {
         CaptureWhenChips(
@@ -286,11 +282,11 @@ fun CaptureStar(selected: Boolean, shape: CaptureChipShape = CaptureChipShape.Pi
     shape = shape,
 )
 
-/** Gisti as a circle: asks about the typed text, or opens [CaptureGistiSheet] over an empty field. */
+/** Gisti as a circle: opens [CaptureGistiSheet], and says the same to a screen reader whatever the field holds. */
 @Composable
-private fun CaptureCloud(aboutText: Boolean, onClick: () -> Unit) = CaptureChip(
+private fun CaptureCloud(onClick: () -> Unit) = CaptureChip(
     label = null,
-    description = stringResource(if (aboutText) Res.string.capture_ask_gisti_a11y else Res.string.detail_open_chat_action),
+    description = stringResource(Res.string.detail_open_chat_action),
     mark = { GistiCloud(width = 24.dp) },
     onClick = onClick,
     tag = CaptureAskGistiTag,
@@ -335,20 +331,28 @@ fun CaptureProjectLead(target: CaptureTarget, onClick: () -> Unit) {
 }
 
 /**
- * What the cloud offers while the field is empty: the chat, or a list made from a photo, a file, a link or a
- * voice note. Each row closes the sheet first. The host mounts it beside [CaptureProjectPicker] and keeps the
- * dock's `inputSuspended` on while it is open, so the keyboard comes back with the field.
+ * What the cloud offers: the chat, or a list made from a photo, a file, a link or a voice note. Each row closes
+ * the sheet first. The host mounts it beside [CaptureProjectPicker] and keeps the dock's `inputSuspended` on
+ * while it is open, so the keyboard comes back with the field.
  *
- * @param onAskGisti null = no chat here, the sources alone.
+ * A source leaves the typed text alone: the draft lives in the host's ViewModel and is back with the next dock.
+ *
+ * @param aboutText the field holds a text: the first row says that it is what goes to the chat.
+ * @param onAskGisti sends the text, or opens the chat when there is none; null = no chat here, the sources alone.
  */
 @Composable
-fun CaptureGistiSheet(onAskGisti: (() -> Unit)?, onSource: (AnalyzeInputKind) -> Unit, onDismiss: () -> Unit) {
+fun CaptureGistiSheet(
+    aboutText: Boolean,
+    onAskGisti: (() -> Unit)?,
+    onSource: (AnalyzeInputKind) -> Unit,
+    onDismiss: () -> Unit,
+) {
     AdaptiveSheetOrDialog(onDismiss = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             if (onAskGisti != null) {
                 StartActionRow(
                     leading = { GistiCloud(width = 28.dp) },
-                    text = stringResource(Res.string.detail_open_chat_action),
+                    text = stringResource(if (aboutText) Res.string.capture_ask_gisti_a11y else Res.string.detail_open_chat_action),
                     onClick = {
                         onDismiss()
                         onAskGisti()

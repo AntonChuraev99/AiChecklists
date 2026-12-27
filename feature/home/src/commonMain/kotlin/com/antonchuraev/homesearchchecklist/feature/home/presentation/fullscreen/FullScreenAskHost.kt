@@ -12,9 +12,7 @@ import aichecklists.core.designsystem.generated.resources.reminder_fsi_title
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
@@ -24,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
@@ -49,17 +49,14 @@ fun FullScreenAskHost(ask: FullScreenAsk) {
 }
 
 @Composable
-private fun FullScreenIntentInstructionSheet(
+internal fun FullScreenIntentInstructionSheet(
     dontShowAgain: Boolean,
     onDontShowAgainChanged: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onSkip: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_fsi_title)) },
-    ) {
+    AdaptiveSheetOrDialog(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -68,8 +65,13 @@ private fun FullScreenIntentInstructionSheet(
                 .padding(bottom = AppDimens.SpacingXxl),
             verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
         ) {
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
+            // In the content, not in `title`: that one is drawn in the dialog only, see ExactAlarmSteps.
+            Text(
+                text = stringResource(Res.string.reminder_fsi_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = AppDimens.SpacingSm).semantics { heading() },
+            )
 
             // Steps
             InstructionStep(number = 1, text = stringResource(Res.string.reminder_fsi_step1))

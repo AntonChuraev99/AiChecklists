@@ -7,9 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,37 @@ class InboxCaptureGistiTest {
         rule.waitForIdle()
         assertEquals(1, intents.count { it == InboxIntent.OnAskGistiClick })
         rule.onNodeWithTag(SHEET_ASK).assertDoesNotExist()
+    }
+
+    @Test
+    fun withText_theCloudOpensTheSheet_andSendsNothing() {
+        show(TEXT)
+        openSheet()
+        assertEquals(0, intents.count { it == InboxIntent.OnAskGistiClick })
+        rule.onNodeWithText(ASK_ABOUT_TEXT).assertExists()
+    }
+
+    @Test
+    fun withText_theRowOfTheSheetSendsOnce() {
+        show(TEXT)
+        openSheet()
+        rule.onNodeWithTag(SHEET_ASK).performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, intents.count { it == InboxIntent.OnAskGistiClick })
+        rule.onNodeWithTag(SHEET_ASK).assertDoesNotExist()
+    }
+
+    @Test
+    fun withText_closingTheSheetReturnsTheFieldAndItsText() {
+        show(TEXT)
+        openSheet()
+        rule.runOnUiThread { @Suppress("DEPRECATION") ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SHEET_ASK).assertDoesNotExist()
+        assertEquals(0, intents.count { it == InboxIntent.OnAskGistiClick })
+        assertEquals(0, intents.count { it is InboxIntent.OnQuickAddTextChanged })
+        assertEquals("the dock stays", false, dockClosed)
+        field().assertIsFocused().assertTextEquals(TEXT)
     }
 
     @Test
@@ -164,5 +197,7 @@ class InboxCaptureGistiTest {
 
     private companion object {
         const val SHEET_ASK = "capture_gisti_ask"
+        const val TEXT = "Pay the invoice"
+        const val ASK_ABOUT_TEXT = "Ask Gisti about this text"
     }
 }

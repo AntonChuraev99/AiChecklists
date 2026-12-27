@@ -202,6 +202,9 @@ class FirstTaskScreenshotTest(private val frame: Frame) {
                 add(Frame("sheet", 360, 800, lang = lang))
                 // The tightest corner of each language.
                 add(Frame("empty", 320, 640, lang = lang, imeDp = IME_SMALL))
+                // The owner's phone: the label over the tiles takes two lines there.
+                add(Frame("empty", 360, 800, lang = lang, fontScale = 1.3f, imeDp = IME))
+                add(Frame("empty", 360, 800, lang = lang, fontScale = 1.3f))
                 add(Frame("empty", 360, 800, lang = lang, fontScale = 2f, imeDp = IME))
                 add(Frame("exampleCall", 320, 640, lang = lang, fontScale = 2f, imeDp = IME_SMALL))
                 add(Frame("sheet", 320, 640, lang = lang, fontScale = 2f))

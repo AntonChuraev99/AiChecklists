@@ -222,7 +222,7 @@ EN, RU and HI go to `core/designsystem` strings with literal apostrophes. Reuse 
 | 1 link, spoken | Show an example | Показать на примере | उदाहरण देखें |
 | Tile 1 / caption | Photo or file / A note, a receipt, a screenshot | Фото или файл / Записка, чек, скриншот | फ़ोटो या फ़ाइल / नोट, रसीद, स्क्रीनशॉट |
 | Tile 2 / caption | A big goal / I'll break it into steps | Большая цель / Разобью на шаги | बड़ा लक्ष्य / छोटे कदमों में बँटेगा |
-| Tile 3 / caption | By voice / Tell me, I'll write it down | Голосом / Расскажите, я запишу | बोलकर / आप बताइए, मैं लिख लूँगा |
+| Tile 3 / caption | By voice / Tell me, I'll write it down | Голосом / Скажите, я запишу | बोलकर / आप बताइए, मैं लिख लूँगा |
 | 1 terms | By continuing, you agree to the Terms and Privacy Policy. | Продолжая, вы принимаете Условия и Политику конфиденциальности. | आगे बढ़कर आप शर्तें और निजता नीति स्वीकार करते हैं। |
 | Band | Split into tasks | Разобрать на задачи | टास्क में बाँटें |
 | Band line | AI breakdown. Free ones left: %d | Разбор с ИИ. Бесплатных осталось: %d | AI से। मुफ़्त बचे: %d |

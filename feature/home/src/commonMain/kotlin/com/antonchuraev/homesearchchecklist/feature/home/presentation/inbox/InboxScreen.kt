@@ -463,7 +463,6 @@ fun InboxScreen(
                                     due = content.due,
                                     onDue = { onIntent(InboxIntent.OnDue(it)) },
                                     onImportant = { onIntent(InboxIntent.OnCreateChipAction(GistiItemCreateAction.IMPORTANT)) },
-                                    onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
                                     onGistiSheet = { gistiSheetOpen = true },
                                     // The tab's own clock, so the chips cannot disagree with the list behind them.
                                     nowMillis = content.nowMillis,
@@ -652,6 +651,7 @@ fun InboxScreen(
 
         if (gistiSheetOpen && captureDockRenders) {
             CaptureGistiSheet(
+                aboutText = content.draft.text.isNotBlank(),
                 onAskGisti = { onIntent(InboxIntent.OnAskGistiClick) },
                 onSource = { onIntent(InboxIntent.OnAiSourceTapped(it, AiEntrySource.CAPTURE_DOCK_INBOX)) },
                 onDismiss = { gistiSheetOpen = false },

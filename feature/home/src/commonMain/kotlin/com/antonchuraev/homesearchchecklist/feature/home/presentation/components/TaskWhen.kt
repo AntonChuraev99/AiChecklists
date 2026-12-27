@@ -42,6 +42,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -239,6 +240,7 @@ internal fun relativeDueLongText(dueAt: Long, nowMillis: Long): String = when (v
  * instead of taking a third of the title's width.
  *
  * @param anchor shared with the row's checkbox; the title reports its layout to it.
+ * @param place where the task lives, in words, after the date and the note of the second line.
  * @param extras read-only marks after the second line's text (attachments, source).
  */
 @Composable
@@ -246,6 +248,7 @@ internal fun RowScope.GroupedRowText(
     due: TaskWhen?,
     anchor: RowTextAnchor,
     modifier: Modifier = Modifier,
+    place: String? = null,
     extras: (@Composable RowScope.() -> Unit)? = null,
     title: @Composable () -> Unit,
 ) {
@@ -255,7 +258,7 @@ internal fun RowScope.GroupedRowText(
     val policy = remember(anchor, titleLine, twoLineDate) { RowTextPolicy(anchor, { titleLine.toPx() / 2f }, twoLineDate) }
     Layout(
         content = {
-            RowWords(due, stacked, extras, title)
+            RowWords(due, stacked, place, extras, title)
             if (due != null && !stacked && (due.time.isNotEmpty() || due.alarmOff)) RowDate(due)
         },
         measurePolicy = policy,
@@ -264,30 +267,50 @@ internal fun RowScope.GroupedRowText(
 }
 
 @Composable
-private fun RowWords(due: TaskWhen?, stacked: Boolean, extras: (@Composable RowScope.() -> Unit)?, title: @Composable () -> Unit) {
+private fun RowWords(
+    due: TaskWhen?,
+    stacked: Boolean,
+    place: String?,
+    extras: (@Composable RowScope.() -> Unit)?,
+    title: @Composable () -> Unit,
+) {
     Column {
         title()
         // An empty time is a row that only has a second line to say (a task without a date in its list).
         val timeBelow = due != null && stacked && due.time.isNotEmpty()
-        if (due?.note != null || timeBelow || extras != null) {
+        val words = due?.note != null || timeBelow || place != null
+        if (words || extras != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
                 modifier = Modifier.padding(top = NoteTopGap),
             ) {
-                if (due != null && timeBelow && due.alarmOff) AlarmOffIcon()
-                if (due?.note != null || timeBelow) {
-                    val timeColor = due.tone.timeColor()
+                if (timeBelow && due.alarmOff) AlarmOffIcon()
+                if (words) {
+                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                    val timeColor = due?.tone?.timeColor() ?: quiet
                     Text(
                         text = buildAnnotatedString {
                             if (timeBelow) {
                                 withStyle(SpanStyle(color = timeColor, fontWeight = due.tone.timeWeight())) { append(due.dateInLine()) }
                                 if (due.note != null) append(NoteSeparator)
                             }
-                            due.note?.let(::append)
+                            due?.note?.let(::append)
+                            if (place != null) {
+                                withStyle(SpanStyle(color = quiet)) {
+                                    if (length > 0) append(NoteSeparator)
+                                    append(place)
+                                }
+                            }
                         },
                         style = AppTextStyles.rowTime,
-                        color = if (due.tone == DueTone.Late) timeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (due?.tone == DueTone.Late) timeColor else quiet,
+                        maxLines = when {
+                            place == null -> Int.MAX_VALUE
+                            due?.note == null && !timeBelow -> 1
+                            else -> PlaceMaxLines
+                        },
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
@@ -427,6 +450,9 @@ private fun DueTone.timeColor(): Color = when (this) {
 private fun DueTone.timeWeight(): FontWeight? = if (this == DueTone.Next) FontWeight.Bold else null
 
 private const val NoteSeparator = " · "
+
+/** With a date or a note before it. A name alone keeps to one line, a line without a name is never cut. */
+private const val PlaceMaxLines = 2
 private const val StackedFontScale = 1.3f
 private val NoteTopGap = 1.dp
 private val MarkSize = 16.dp

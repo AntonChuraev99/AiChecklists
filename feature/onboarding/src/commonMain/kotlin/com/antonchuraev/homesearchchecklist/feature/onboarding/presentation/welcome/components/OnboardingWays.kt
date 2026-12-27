@@ -119,16 +119,17 @@ private enum class Way(
 internal fun WayTiles(captions: Boolean, enabled: Boolean, onWay: (OnboardingMode) -> Unit, onExample: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(LabelRow).padding(start = AppDimens.SpacingXs),
+            modifier = Modifier.fillMaxWidth().heightIn(min = LabelRow).padding(start = AppDimens.SpacingXs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(Res.string.onboarding_ways_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(vertical = AppDimens.SpacingXs),
             )
-            ExampleLink(enabled, onExample)
+            // The link's target is taller than the row and must not stretch it; a second line of the label does.
+            Box(Modifier.height(LabelRow), contentAlignment = Alignment.Center) { ExampleLink(enabled, onExample) }
         }
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),

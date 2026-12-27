@@ -172,7 +172,6 @@ internal fun FirstTaskStep(
                             onImportant = { onIntent(OnboardingIntent.OnImportantToggle) },
                             // The chat and the sources are tiles above; there is one list so far, so the
                             // field does not say where the task goes either.
-                            onAskGisti = null,
                             onGistiSheet = null,
                             nowMillis = now,
                         )

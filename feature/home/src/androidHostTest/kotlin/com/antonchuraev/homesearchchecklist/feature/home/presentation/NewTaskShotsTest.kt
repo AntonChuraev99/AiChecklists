@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
@@ -14,13 +15,18 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.DayTaskRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskGistiTag
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
@@ -30,12 +36,14 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailContent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenIntentInstructionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxPage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxScreenState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayTask
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -144,6 +152,36 @@ class NewTaskShotsTest(private val frame: Frame) {
     fun gisti() = shoot("gisti", act = { rule.onNodeWithTag(CaptureAskGistiTag).performClick() }) { Inbox(TaskDraft()) }
 
     @Test
+    fun gistiTyped() = shoot("gisti_typed", act = { rule.onNodeWithTag(CaptureAskGistiTag).performClick() }) { Inbox(draft()) }
+
+    @Test
+    fun fullScreenAsk() = shoot("full_screen_ask") { FullScreenSteps() }
+
+    /** The dialog of a wide window: one heading there too. */
+    @Test
+    fun fullScreenAskWide() {
+        if (frame != Frame.RU_360_13) return
+        RuntimeEnvironment.setQualifiers("ru-w900dp-h1000dp-notnight-xhdpi")
+        shoot("full_screen_ask_wide") { FullScreenSteps() }
+    }
+
+    @Test
+    fun dayRows() = shoot("day_rows") {
+        val name = text("Groceries", "Продукты", "किराना")
+        Column {
+            listOf(
+                dayTask("Rye bread", "Хлеб ржаной", list = name),
+                dayTask("Rye bread", "Хлеб ржаной", list = name).copy(colorIndex = 2),
+                dayTask("Water the plants", "Полить цветы", list = name).copy(isRecurring = true, repeatRule = DAILY),
+                dayTask("Vitamins", "Выпить витамины", list = null).copy(isRecurring = true, repeatRule = DAILY),
+                dayTask("Tile adhesive", "Плиточный клей", list = text("Apartment renovation and moving to the new one", "Ремонт квартиры и переезд на новую квартиру", "नए घर की मरम्मत")),
+                dayTask("Late", "Просрочено", list = name).copy(dueAt = NOW - 3_600_000L),
+            ).forEach { DayTaskRow(it, it.taskWhen(NOW), GroupPosition.Middle, onToggle = {}, onOpen = {}, showProject = true) }
+            DayTaskRow(dayTask("Done", "Готово", list = name), due = null, GroupPosition.Middle, onToggle = {}, onOpen = {}, done = true, showProject = true)
+        }
+    }
+
+    @Test
     fun calendar() = shoot("calendar") {
         CalendarScreen(
             todayState = TodayScreenState.Loading,
@@ -209,6 +247,28 @@ class NewTaskShotsTest(private val frame: Frame) {
         captureVoice = voice,
     )
 
+    @Composable
+    private fun FullScreenSteps() = FullScreenIntentInstructionSheet(
+        dontShowAgain = false,
+        onDontShowAgainChanged = {},
+        onOpenSettings = {},
+        onSkip = {},
+        onDismiss = {},
+    )
+
+    /** @param list the project's name, not styled; null = the Inbox. */
+    private fun dayTask(en: String, ru: String, list: String?) = MyDayTask(
+        id = en,
+        checklistId = 2L,
+        fillId = 1L,
+        itemId = en,
+        title = text(en, ru, en),
+        checklistName = list ?: "Inbox",
+        isInbox = list == null,
+        dueAt = NOW + 3 * 3_600_000L,
+        isRecurring = false,
+    )
+
     private fun draft() = TaskDraft(text = text("Buy tile adhesive", "Купить плиточный клей", "टाइल का गोंद खरीदना"))
 
     private fun voice(recording: Boolean = false) =
@@ -239,6 +299,8 @@ class NewTaskShotsTest(private val frame: Frame) {
     }
 
     companion object {
+        private val DAILY = ReminderRepeatRule(type = RepeatType.DAILY, interval = 1)
+
         /** Sunday, 27 December 2026, 13:18: the afternoon, so "Today" says "Tonight". */
         private val NOW = LocalDateTime(2026, 12, 27, 13, 18).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 

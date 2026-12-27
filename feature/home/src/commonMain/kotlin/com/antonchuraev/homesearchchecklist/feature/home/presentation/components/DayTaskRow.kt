@@ -108,12 +108,19 @@ internal fun DayTaskRow(
                 .padding(end = AppDensity.GroupRowPaddingHorizontal),
         ) {
             // A list's own row is already titled with the list.
-            val caption: (@Composable RowScope.() -> Unit)? = if (showProject && !task.isInbox && task.title != null) {
-                { ProjectCaption(task) }
-            } else {
-                null
-            }
-            GroupedRowText(due = due, anchor = anchor, extras = caption) {
+            val named = showProject && !task.isInbox && task.title != null
+            // The project's mark sets its name off from the time; a project without one gets the line's own dot.
+            val marked = task.colorIndex != null || !task.emoji.isNullOrBlank()
+            GroupedRowText(
+                due = due,
+                anchor = anchor,
+                place = if (named && !marked) checklistDisplayName(task.checklistName, isInbox = false) else null,
+                extras = if (named && marked) {
+                    { ProjectCaption(task) }
+                } else {
+                    null
+                },
+            ) {
                 WordCutText(
                     text = title,
                     style = AppTextStyles.taskTitle.let {

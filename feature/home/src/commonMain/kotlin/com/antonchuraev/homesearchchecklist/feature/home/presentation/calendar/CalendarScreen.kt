@@ -299,7 +299,7 @@ fun CalendarScreen(
     /** Where a capture can go and the list picked for it (null = the Inbox); v2 only. */
     captureTargets: List<CaptureTarget> = emptyList(),
     captureTargetId: Long? = null,
-    /** Hands the dock's text to the chat; null hides "Ask Gisti". */
+    /** Hands the dock's text to the chat; null hides that row of the cloud's sheet. */
     onAskGisti: (() -> Unit)? = null,
     evening: EveningState = EveningState(),
     /** The row on the card of a finished day; null = none. */
@@ -317,7 +317,7 @@ fun CalendarScreen(
     var pickedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var datePickerOpen by rememberSaveable { mutableStateOf(false) }
     var projectPickerOpen by rememberSaveable { mutableStateOf(false) }
-    // What the dock's cloud opens over an empty field.
+    // What the dock's cloud opens.
     var gistiSheetOpen by rememberSaveable { mutableStateOf(false) }
     val captureTarget = captureTargets.firstOrNull { it.checklistId == captureTargetId } ?: captureTargets.firstOrNull { it.isInbox }
     // The dock was opened from "What about tomorrow?": until it closes My day captures for tomorrow.
@@ -507,7 +507,6 @@ fun CalendarScreen(
                                     due = due,
                                     onDue = onDueIntent,
                                     onImportant = { onCreateChipAction(GistiItemCreateAction.IMPORTANT) },
-                                    onAskGisti = onAskGisti,
                                     onGistiSheet = { gistiSheetOpen = true },
                                 )
                             }
@@ -806,7 +805,12 @@ fun CalendarScreen(
         )
     }
     if (gistiSheetOpen && captureVisible) {
-        CaptureGistiSheet(onAskGisti = onAskGisti, onSource = onAiSourceTapped, onDismiss = { gistiSheetOpen = false })
+        CaptureGistiSheet(
+            aboutText = draft.text.isNotBlank(),
+            onAskGisti = onAskGisti,
+            onSource = onAiSourceTapped,
+            onDismiss = { gistiSheetOpen = false },
+        )
     }
 }
 
