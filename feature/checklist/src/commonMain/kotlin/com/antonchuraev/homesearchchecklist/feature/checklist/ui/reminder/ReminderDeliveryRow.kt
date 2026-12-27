@@ -7,7 +7,6 @@ import aichecklists.core.designsystem.generated.resources.reminder_arrives_teleg
 import aichecklists.core.designsystem.generated.resources.reminder_change
 import aichecklists.core.designsystem.generated.resources.reminder_channel_caption
 import aichecklists.core.designsystem.generated.resources.reminder_channel_collapsed_sd
-import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_body
 import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_title
 import aichecklists.core.designsystem.generated.resources.reminder_channel_expanded_sd
 import aichecklists.core.designsystem.generated.resources.reminder_channel_hide_options
@@ -59,13 +58,10 @@ private val ChannelOptions = listOf(ReminderChannel.Push, ReminderChannel.Telegr
 /**
  * Where reminders arrive. Without Telegram it is the offer to connect it; with it, "Arrives on this
  * phone" + "Change", which opens the three channels in place. [expanded] is the sheet's UI-local state.
- *
- * @param glyphs false on the "More" page, where no row has a glyph.
  */
 @Composable
 internal fun ReminderDeliveryRow(
     row: ReminderDeliveryRowUi,
-    glyphs: Boolean,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     callbacks: ReminderDeliveryCallbacks,
@@ -73,15 +69,14 @@ internal fun ReminderDeliveryRow(
     when (row) {
         is ReminderDeliveryRowUi.Connect -> ReminderRow(
             title = stringResource(Res.string.reminder_channel_connect_title),
-            supporting = stringResource(Res.string.reminder_channel_connect_body),
-            leading = if (glyphs) ({ TelegramLogo(size = 24.dp) }) else null,
+            leading = { TelegramLogo(size = 24.dp) },
             modifier = Modifier
                 .testTag("reminder_sheet_delivery_connect")
                 .clickable(role = Role.Button, onClick = callbacks.onConnectClick),
             trailing = { FirstLine { RowChevron() } },
         )
         is ReminderDeliveryRowUi.Choice -> Column(modifier = Modifier.fillMaxWidth().testTag("reminder_sheet_delivery_card")) {
-            ArrivesRow(row, glyphs, expanded, onToggle = { onExpandedChange(!expanded) })
+            ArrivesRow(row, expanded, onToggle = { onExpandedChange(!expanded) })
             val still = LocalReducedMotion.current
             AnimatedVisibility(
                 visible = expanded,
@@ -104,7 +99,7 @@ internal fun ReminderDeliveryRow(
 
 /** While a save runs a small progress stands in the place of "Change"; a failed one is a red line under it. */
 @Composable
-private fun ArrivesRow(row: ReminderDeliveryRowUi.Choice, glyphs: Boolean, expanded: Boolean, onToggle: () -> Unit) {
+private fun ArrivesRow(row: ReminderDeliveryRowUi.Choice, expanded: Boolean, onToggle: () -> Unit) {
     val clickLabel = stringResource(
         if (expanded) Res.string.reminder_channel_hide_options else Res.string.reminder_channel_show_options,
     )
@@ -118,7 +113,7 @@ private fun ArrivesRow(row: ReminderDeliveryRowUi.Choice, glyphs: Boolean, expan
     val stacked = isLargeFont()
     ReminderRow(
         title = stringResource(row.confirmed.arrivesRes()),
-        icon = Icons.Outlined.NotificationsNone.takeIf { glyphs },
+        icon = Icons.Outlined.NotificationsNone,
         supporting = if (row.failed) stringResource(Res.string.reminder_channel_save_failed_short) else null,
         supportingColor = MaterialTheme.colorScheme.error,
         supportingIsLive = true,

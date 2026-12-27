@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -499,12 +500,12 @@ internal fun RepeatMorePage(
         PlainRows {
             SwitchRow(
                 title = stringResource(Res.string.reminder_reset_checks),
-                supporting = stringResource(Res.string.reminder_reset_checks_desc),
                 checked = config.resetChecks,
                 onToggle = callbacks.onResetChecksToggled,
                 tag = "reminder_sheet_reset",
+                glyph = Icons.Outlined.RestartAlt,
             )
-            ExtraRows(extras, glyphs = false)
+            ExtraRows(extras)
         }
     }
     if (pickingDate) {

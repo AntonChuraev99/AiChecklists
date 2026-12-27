@@ -212,6 +212,21 @@ class TaskSheetTickTest {
     }
 
     @Test
+    fun calendar_aTickAfterSavingANewNameKeepsBoth() {
+        val vm = data.today()
+        collector.launch { vm.itemSheet.collect {} }
+        vm.sendIntent(TodayIntent.OnOpenTask(checklistId = 2L, fillId = 20L, itemId = data.plumber.id))
+        vm.sendIntent(TodayIntent.OnItemSheet(ItemSheetAction.TextEditStart))
+        vm.sendIntent(TodayIntent.OnItemSheet(ItemSheetAction.TextDraftChanged("Call the electrician")))
+        vm.sendIntent(TodayIntent.OnItemSheet(ItemSheetAction.TextEditConfirm))
+
+        vm.sendIntent(TodayIntent.OnItemSheetTick(true))
+
+        assertEquals("Call the electrician", data.stored(data.plumber.id).text)
+        assertEquals(true, data.stored(data.plumber.id).checked)
+    }
+
+    @Test
     fun calendar_theSheetTicksItsTaskAndCloses_andUnticksItAgain() {
         val vm = data.today()
         collector.launch { vm.itemSheet.collect {} }

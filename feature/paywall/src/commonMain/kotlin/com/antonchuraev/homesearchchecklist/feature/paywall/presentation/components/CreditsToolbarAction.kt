@@ -25,9 +25,13 @@ import org.koin.compose.koinInject
  * ⚠️ Wire values. Renaming one silently breaks the dashboards built on it; add, never rename.
  */
 object CreditsChipSource {
+    /**
+     * The Inbox list. The app passes it nowhere since 2026-12-27: the owner took the chip off that screen to
+     * give the project tabs its room. Kept because dashboards read the value for earlier versions.
+     */
     const val V2_INBOX = "v2_inbox_credits_chip"
 
-    /** The Home tab's widgets view; its list view keeps [V2_INBOX]. */
+    /** The Home tab's widgets view; its list view has no chip. */
     const val V2_DESK = "v2_desk_credits_chip"
     const val V2_CALENDAR = "v2_calendar_credits_chip"
     const val V2_PROJECTS = "v2_projects_credits_chip"

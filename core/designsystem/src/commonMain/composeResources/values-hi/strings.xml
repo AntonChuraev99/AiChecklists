@@ -715,8 +715,8 @@
     <string name="reminder_may_be_late">थोड़ी देर से आ सकता है</string>
 
     <!-- Full-screen (alarm-style) reminder -->
-    <string name="reminder_fullscreen_toggle">फ़ुल-स्क्रीन रिमाइंडर</string>
-    <string name="reminder_fullscreen_toggle_desc">अलार्म की तरह लॉक स्क्रीन पर दिखता है</string>
+    <string name="reminder_fullscreen_toggle">फ़ुल स्क्रीन</string>
+    <string name="reminder_fullscreen_toggle_desc">अलार्म की तरह</string>
     <string name="reminder_fsi_title">रिमाइंडर फ़ुल-स्क्रीन दिखाएं</string>
     <string name="reminder_fsi_step1">नीचे "सेटिंग्स खोलें" पर टैप करें</string>
     <string name="reminder_fsi_step2">"फ़ुल-स्क्रीन सूचनाएं" ढूंढें (या ऐप सूची में Gisti)</string>
@@ -789,7 +789,6 @@
 
     <!-- Reset checks -->
     <string name="reminder_reset_checks">हर बार चेकबॉक्स रीसेट करें</string>
-    <string name="reminder_reset_checks_desc">रिमाइंडर दोहराए जाने पर सभी आइटम अनचेक करें</string>
 
     <!-- Summary labels -->
     <string name="reminder_repeat_label">दोहराएं</string>
@@ -2036,7 +2035,6 @@
     <string name="reminder_channel_caption">हर रिमाइंडर के लिए, सिर्फ़ इसके लिए नहीं।</string>
     <string name="reminder_channel_save_failed_short">सेव नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="reminder_channel_connect_title">रिमाइंडर Telegram में पाएं</string>
-    <string name="reminder_channel_connect_body">सभी रिमाइंडर के लिए Gisti बॉट जोड़ें</string>
     <string name="reminder_channel_show_options">विकल्प दिखाएं</string>
     <string name="reminder_channel_hide_options">विकल्प छिपाएं</string>
     <string name="reminder_channel_expanded_sd">खुला है</string>

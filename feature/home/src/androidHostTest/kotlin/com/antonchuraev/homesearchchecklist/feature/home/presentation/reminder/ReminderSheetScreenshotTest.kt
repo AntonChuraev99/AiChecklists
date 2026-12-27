@@ -64,6 +64,9 @@ class ReminderSheetScreenshotTest(private val window: Window, private val fixtur
     enum class Window(val qualifiers: String, val lang: String, val fontScale: Float = 1f, val dark: Boolean = false) {
         En360("w360dp-h780dp-xhdpi", "en"),
         Ru360("w360dp-h780dp-xhdpi", "ru"),
+
+        /** The owner's phone. */
+        Ru360Font13("w360dp-h780dp-xhdpi", "ru", fontScale = 1.3f),
         Dark360("w360dp-h780dp-xhdpi", "ru", dark = true),
         Ru320Font13("w320dp-h640dp-xhdpi", "ru", fontScale = 1.3f),
         Ru320Font20("w320dp-h640dp-xhdpi", "ru", fontScale = 2f),
@@ -174,6 +177,8 @@ class ReminderSheetScreenshotTest(private val window: Window, private val fixtur
             Fixture.entries.forEach { add(arrayOf(Window.En360, it)) }
             listOf(Fixture.OnceSet, Fixture.RepeatDaily, Fixture.RepeatOther, Fixture.More, Fixture.Limit)
                 .forEach { add(arrayOf(Window.Ru360, it)) }
+            listOf(Fixture.OnceSet, Fixture.OnceOwnDate, Fixture.RepeatDaily, Fixture.More)
+                .forEach { add(arrayOf(Window.Ru360Font13, it)) }
             listOf(Fixture.OnceSet, Fixture.RepeatOther).forEach { add(arrayOf(Window.Dark360, it)) }
             listOf(Fixture.OnceSet, Fixture.RepeatOther).forEach { add(arrayOf(Window.Ru320Font13, it)) }
             listOf(Fixture.RepeatDaily, Fixture.Limit).forEach { add(arrayOf(Window.Ru320Font20, it)) }

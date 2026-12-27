@@ -715,8 +715,8 @@
     <string name="reminder_may_be_late">Может прийти позже</string>
 
     <!-- Full-screen (alarm-style) reminder -->
-    <string name="reminder_fullscreen_toggle">Напоминание на весь экран</string>
-    <string name="reminder_fullscreen_toggle_desc">Показывается поверх экрана блокировки, как будильник</string>
+    <string name="reminder_fullscreen_toggle">На весь экран</string>
+    <string name="reminder_fullscreen_toggle_desc">Как будильник</string>
     <string name="reminder_fsi_title">Показывать напоминания на весь экран</string>
     <string name="reminder_fsi_step1">Нажмите «Открыть настройки» ниже</string>
     <string name="reminder_fsi_step2">Найдите «Уведомления на весь экран» (или Gisti в списке приложений)</string>
@@ -798,7 +798,6 @@
 
     <!-- Сброс отметок -->
     <string name="reminder_reset_checks">Сбрасывать отметки каждый раз</string>
-    <string name="reminder_reset_checks_desc">Снимать все отметки при повторе напоминания</string>
 
     <!-- Сводные метки -->
     <string name="reminder_repeat_label">Повтор</string>
@@ -2076,7 +2075,6 @@
     <string name="reminder_channel_caption">Для всех напоминаний, не только для этого.</string>
     <string name="reminder_channel_save_failed_short">Не сохранилось. Попробуйте ещё раз.</string>
     <string name="reminder_channel_connect_title">Напоминания в Telegram</string>
-    <string name="reminder_channel_connect_body">Подключите бота Gisti для всех напоминаний</string>
     <string name="reminder_channel_show_options">Показать варианты</string>
     <string name="reminder_channel_hide_options">Скрыть варианты</string>
     <string name="reminder_channel_expanded_sd">Развёрнуто</string>

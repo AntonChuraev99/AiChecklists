@@ -2880,8 +2880,8 @@ fun App() {
                         val shellLaunches: ShellLaunchRequests = koinInject()
                         val shellLaunch by shellLaunches.pending.collectAsState()
                         val captureHandoff: CaptureHandoffRepository = koinInject()
+                        // No credits chip on the list: its room belongs to the project tabs (owner, 2026-12-27).
                         InboxRoute(
-                            creditsSource = CreditsChipSource.V2_INBOX,
                             handedDraft = (shellLaunch as? ShellLaunch.OpenCapture)?.takeIf { it.text.isNotEmpty() },
                             // The dock shows the text: only now may the kept copy go.
                             onHandedDraftShown = { launch ->

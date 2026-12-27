@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
@@ -97,7 +99,7 @@ fun AppLargeHeader(
 
 /**
  * The header of a tab in one line: the [title], then its [actions] at the end. Where the two do not fit
- * (a narrow window, large letters) the actions take a line of their own.
+ * (a narrow window, large letters) the actions take a line of their own, at its end as well.
  *
  * @param navigationIcon the way back of a page that is not a tab, before the title.
  */
@@ -111,7 +113,6 @@ fun AppTitleHeader(
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth().padding(top = AppDimens.SpacingSm, end = AppDimens.SpacingXs),
-        horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -121,7 +122,14 @@ fun AppTitleHeader(
             navigationIcon?.invoke()
             LargeTitle(title, Modifier)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        // The rest of the line, whichever line it is. The max intrinsic width makes FlowRow move the actions
+        // down whole: by default it would keep them beside the title and break a button's label into words.
+        Row(
+            modifier = Modifier.weight(1f).width(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     }
 }
 

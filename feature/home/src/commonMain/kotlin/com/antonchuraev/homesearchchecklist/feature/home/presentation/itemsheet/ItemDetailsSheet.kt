@@ -34,9 +34,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -64,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -72,6 +73,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -81,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -153,7 +156,7 @@ internal class ItemSheetDueActions(
 )
 
 /**
- * The task sheet: name edited in place with the round check beside it, note, photos, the due tiles, the
+ * The task sheet: the round check, the name (edited in place) with the note under it, photos, the due tiles, the
  * reminder row, then a chip per property (project, repeat, importance, files, links) and Delete. A filled
  * chip shows its value, an outlined one is an offer.
  *
@@ -307,25 +310,29 @@ internal fun ItemDetailsSheetContent(
     val links = remember(item.text, item.note) { (extractUrls(item.text) + extractUrls(item.note)).distinct() }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        // The task's row from the lists, only larger: the check, then the name with the note under it.
         Row(verticalAlignment = Alignment.Top) {
-            if (isEditingText) {
-                TitleEditor(item.text, editingTextDraft, onTextDraftChange, onConfirmTextEdit)
-            } else {
-                Text(
-                    text = item.text,
-                    style = titleStyle(),
-                    color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = AppDimens.MinTouchTarget)
-                        .clickable(onClick = onStartTextEdit)
-                        .padding(vertical = 9.dp),
-                )
-                if (onCheckedChange != null) DoneCheck(item, onCheckedChange)
+            // Not tickable while the name is edited: the tick closes the card and would drop what was typed.
+            if (onCheckedChange != null) DoneCheck(item, enabled = !isEditingText, onCheckedChange)
+            Column(modifier = Modifier.weight(1f)) {
+                if (isEditingText) {
+                    TitleEditor(item.text, editingTextDraft, onTextDraftChange, onConfirmTextEdit)
+                } else {
+                    Text(
+                        text = item.text,
+                        style = titleStyle(),
+                        color = if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = AppDimens.MinTouchTarget)
+                            .clickable(onClick = onStartTextEdit)
+                            .padding(vertical = 9.dp)
+                            .testTag("task_sheet_title"),
+                    )
+                }
+                NoteText(item.note, onNoteClick)
             }
         }
-
-        NoteText(item.note, onNoteClick)
 
         if (PlatformCapabilities.attachmentsSupported && item.attachments.isNotEmpty()) {
             val onlyPhoto = item.attachments.singleOrNull()?.takeIf { it.isImage }
@@ -430,9 +437,9 @@ internal fun ItemDetailsSheetContent(
 private fun titleStyle(): TextStyle =
     MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
 
-/** The name as a field, with Save where the check was: ticking a half-typed name is not offered. */
+/** The name as a field with Save under it: beside it, Save leaves too little room for a long word. */
 @Composable
-private fun RowScope.TitleEditor(
+private fun ColumnScope.TitleEditor(
     stored: String,
     draft: String,
     onDraftChange: (String) -> Unit,
@@ -454,7 +461,7 @@ private fun RowScope.TitleEditor(
         textStyle = titleStyle().copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = Modifier
-            .weight(1f)
+            .fillMaxWidth()
             .padding(vertical = 9.dp)
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
@@ -465,43 +472,66 @@ private fun RowScope.TitleEditor(
                 }
             },
     )
-    AppButtonText(text = stringResource(Res.string.save), onClick = onConfirm, enabled = canSave)
+    AppButtonText(
+        text = stringResource(Res.string.save),
+        onClick = onConfirm,
+        enabled = canSave,
+        modifier = Modifier.align(Alignment.End),
+    )
 }
 
 @Composable
-private fun DoneCheck(item: ChecklistFillItem, onCheckedChange: (Boolean) -> Unit) {
+private fun DoneCheck(item: ChecklistFillItem, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val label = stringResource(
         if (item.checked) Res.string.task_sheet_mark_not_done else Res.string.next_task_mark_done,
         item.text,
     )
     Box(
         modifier = Modifier
-            .padding(start = AppDimens.SpacingSm)
+            .hang(start = DoneCheckHang)
+            .padding(end = AppDimens.SpacingXs)
             .size(AppDimens.MinTouchTarget)
             .clip(CircleShape)
-            .toggleable(value = item.checked, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .semantics { contentDescription = label },
+            .toggleable(value = item.checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .semantics { contentDescription = label }
+            .testTag("task_sheet_done"),
         contentAlignment = Alignment.Center,
     ) {
-        AppRoundCheckbox(checked = item.checked, modifier = Modifier.scale(DoneCheckScale))
+        AppRoundCheckbox(
+            checked = item.checked,
+            modifier = Modifier.scale(DoneCheckScale).alpha(if (enabled) 1f else DisabledAlpha),
+        )
     }
 }
 
-/** The note reads as text under the name; a note that is only a link shows its site. */
+/**
+ * Lets a touch target reach into the empty space before it ([start]) or under it ([bottom]): it keeps its
+ * size and takes that much less room.
+ */
+private fun Modifier.hang(start: Dp = 0.dp, bottom: Dp = 0.dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = start.roundToPx()
+    layout(placeable.width - shift, placeable.height - bottom.roundToPx()) { placeable.placeRelative(-shift, 0) }
+}
+
+/** The note is the second line of the task, under the name; a note that is only a link shows its site. */
 @Composable
 private fun NoteText(note: String?, onClick: () -> Unit) {
     val text = note?.takeIf { it.isNotBlank() }?.let { it.asWholeUrl()?.let(::displayDomain) ?: it }
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            // Without it a note of one line leaves half of its 48 dp target as a hole above the date tiles.
+            .hang(bottom = AppDimens.SpacingSm)
             .heightIn(min = AppDimens.MinTouchTarget)
             .clickable(
                 onClickLabel = text?.let { stringResource(Res.string.detail_item_sheet_action_edit_note) },
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(vertical = AppDimens.SpacingXs),
-        contentAlignment = Alignment.CenterStart,
+            .padding(bottom = NoteBottomPadding)
+            .testTag("task_sheet_note"),
+        contentAlignment = Alignment.TopStart,
     ) {
         Text(
             text = text ?: stringResource(Res.string.task_sheet_add_note),
@@ -763,6 +793,11 @@ private const val NoteMaxLines = 5
 
 /** The shared round check is 24dp; the sheet's is 32dp. */
 private const val DoneCheckScale = 32f / 24f
+/** The empty ring of the target around the drawn 32 dp circle. */
+private val DoneCheckHang = 8.dp
+private const val DisabledAlpha = 0.38f
+/** 12 dp seen under the text, plus the 8 dp the target hangs below. */
+private val NoteBottomPadding = 20.dp
 
 /**
  * One action row of [ItemDetailsSheet]. `internal` so a host filling the `hostActions` slot renders

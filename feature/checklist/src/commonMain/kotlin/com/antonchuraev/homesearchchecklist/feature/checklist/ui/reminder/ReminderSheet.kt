@@ -132,11 +132,10 @@ fun ReminderSheetContent(
         fullScreen = state.fullScreenEnabled.takeIf { state.showFullScreenOption },
         onFullScreenToggled = callbacks.onFullScreenToggled,
         onAddToCalendar = callbacks.onAddToCalendar,
-        delivery = { glyphs ->
+        delivery = {
             state.delivery?.let { row ->
                 ReminderDeliveryRow(
                     row = row,
-                    glyphs = glyphs,
                     expanded = deliveryExpanded,
                     onExpandedChange = { expanded ->
                         deliveryExpanded = expanded
@@ -194,7 +193,7 @@ internal class ReminderExtras(
     val fullScreen: Boolean?,
     val onFullScreenToggled: (Boolean) -> Unit,
     val onAddToCalendar: (() -> Unit)?,
-    val delivery: @Composable (glyphs: Boolean) -> Unit,
+    val delivery: @Composable () -> Unit,
 )
 
 /**
@@ -374,7 +373,7 @@ private fun OncePage(
         )
     }
     PlainRows {
-        ExtraRows(extras, glyphs = true)
+        ExtraRows(extras)
         if (state.currentReminder != null) {
             RemoveRow(stringResource(Res.string.reminder_remove), callbacks.onRemoveReminder)
         }
@@ -423,7 +422,7 @@ val LocalLateReminderSettings = compositionLocalOf<(() -> Unit)?> { null }
 
 /** Full screen, Google Calendar, where it arrives, "may be late". */
 @Composable
-internal fun ExtraRows(extras: ReminderExtras, glyphs: Boolean) {
+internal fun ExtraRows(extras: ReminderExtras) {
     if (extras.fullScreen != null) {
         SwitchRow(
             title = stringResource(Res.string.reminder_fullscreen_toggle),
@@ -431,24 +430,24 @@ internal fun ExtraRows(extras: ReminderExtras, glyphs: Boolean) {
             checked = extras.fullScreen,
             onToggle = extras.onFullScreenToggled,
             tag = "reminder_sheet_full_screen",
-            glyph = Icons.Outlined.Fullscreen.takeIf { glyphs },
+            glyph = Icons.Outlined.Fullscreen,
         )
     }
     if (extras.onAddToCalendar != null) {
         ReminderRow(
             title = stringResource(Res.string.add_to_google_calendar),
-            icon = Icons.Outlined.CalendarMonth.takeIf { glyphs },
+            icon = Icons.Outlined.CalendarMonth,
             modifier = Modifier
                 .testTag("reminder_sheet_calendar")
                 .clickable(role = Role.Button, onClick = extras.onAddToCalendar),
         )
     }
-    extras.delivery(glyphs)
+    extras.delivery()
     LocalLateReminderSettings.current?.let { openSettings ->
         ReminderRow(
             title = stringResource(Res.string.reminder_may_be_late),
             titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            icon = Icons.Outlined.Schedule.takeIf { glyphs },
+            icon = Icons.Outlined.Schedule,
             modifier = Modifier.testTag("reminder_sheet_may_be_late").clickable(role = Role.Button, onClick = openSettings),
             trailing = { FirstLine { RowChevron() } },
         )
@@ -459,10 +458,10 @@ internal fun ExtraRows(extras: ReminderExtras, glyphs: Boolean) {
 @Composable
 internal fun SwitchRow(
     title: String,
-    supporting: String,
     checked: Boolean,
     onToggle: (Boolean) -> Unit,
     tag: String,
+    supporting: String? = null,
     glyph: ImageVector? = null,
 ) = ReminderRow(
     title = title,

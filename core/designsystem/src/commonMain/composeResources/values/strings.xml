@@ -731,8 +731,8 @@
     <string name="reminder_may_be_late">May arrive later</string>
 
     <!-- Full-screen (alarm-style) reminder -->
-    <string name="reminder_fullscreen_toggle">Full-screen reminder</string>
-    <string name="reminder_fullscreen_toggle_desc">Shows over the lock screen like an alarm</string>
+    <string name="reminder_fullscreen_toggle">Full screen</string>
+    <string name="reminder_fullscreen_toggle_desc">Like an alarm</string>
     <string name="reminder_fsi_title">Show reminders full-screen</string>
     <string name="reminder_fsi_step1">Tap "Open settings" below</string>
     <string name="reminder_fsi_step2">Find "Full-screen notifications" (or Gisti in the app list)</string>
@@ -805,7 +805,6 @@
 
     <!-- Reset checks -->
     <string name="reminder_reset_checks">Reset checkboxes each time</string>
-    <string name="reminder_reset_checks_desc">Uncheck all items when reminder repeats</string>
 
     <!-- Summary labels -->
     <string name="reminder_repeat_label">Repeat</string>
@@ -2197,7 +2196,6 @@
     <string name="reminder_channel_caption">For every reminder, not just this one.</string>
     <string name="reminder_channel_save_failed_short">Couldn't save. Try again.</string>
     <string name="reminder_channel_connect_title">Get reminders in Telegram</string>
-    <string name="reminder_channel_connect_body">Connect the Gisti bot for all your reminders</string>
     <string name="reminder_channel_show_options">Show options</string>
     <string name="reminder_channel_hide_options">Hide options</string>
     <string name="reminder_channel_expanded_sd">Expanded</string>

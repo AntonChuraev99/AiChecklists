@@ -175,7 +175,6 @@ class HomeHeaderScene {
         createDockOpen = dockOpen,
         onCreateDockDismiss = { dockOpen = false },
         sharedHeader = shared,
-        creditsSource = CreditsChipSource.V2_INBOX,
     )
 
     private object NoLogger : AppLogger {

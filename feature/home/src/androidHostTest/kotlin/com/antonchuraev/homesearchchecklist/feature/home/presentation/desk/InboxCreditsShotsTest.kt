@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * The credits chip on the Home tab, both views, over widths, font scales, languages and balances.
+ * The Home tab, both views (the credits chip is on the desk only), over widths, font scales, languages and balances.
  * Not goldens: forced Record into `build/ux-report/`.
  *   ./gradlew :feature:home:testAndroidHostTest --tests "*InboxCreditsShotsTest*"
  */
@@ -49,6 +49,8 @@ class InboxCreditsShotsTest {
     @Test fun ru320fs13() = shoot("ru320_13", "ru", 320, 1.3f)
 
     @Test fun ru320fs20() = shoot("ru320_20", "ru", 320, 2.0f)
+
+    @Test fun ru360fs13() = shoot("ru360_13", "ru", 360, 1.3f)
 
     @Test fun ru360() = shoot("ru360", "ru", 360, 1f)
 

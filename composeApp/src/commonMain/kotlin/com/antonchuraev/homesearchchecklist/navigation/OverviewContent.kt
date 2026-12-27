@@ -95,7 +95,7 @@ internal fun OverviewContent(
 ) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         AppTitleHeader(stringResource(Res.string.overview_title), Modifier.plateContentWidth()) {
-            // On a line of their own (large letters) the actions keep the page inset.
+            // The least room between the title and the actions.
             Spacer(Modifier.width(AppDimens.SpacingMd))
             headerActions()
             if (state.account == null) {
