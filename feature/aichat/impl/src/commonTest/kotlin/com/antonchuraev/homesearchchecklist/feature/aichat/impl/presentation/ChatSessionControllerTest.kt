@@ -281,6 +281,67 @@ class ChatSessionControllerTest {
         assertFalse(rig.state.isProcessing)
     }
 
+    /** The user said no: there is nothing to ask the server about, so its failure cannot reach the chat. */
+    @Test
+    fun agentPlan_decline_endsTheTurnHere_withoutARequestOrAnError() = runTest {
+        val repo = ScriptedSessionRepository(
+            agentSteps = listOf(
+                AgentStepResult.ToolCalls(calls = listOf(createChecklistCall()), creditsRemaining = 97),
+                AgentStepResult.ServiceError,
+            ),
+        )
+        val rig = sessionRig(repo)
+
+        rig.controller.send("plan my trip", forceAgent = true)
+        testScheduler.runCurrent()
+        rig.controller.dismissChoice()
+        testScheduler.runCurrent()
+
+        assertEquals(
+            listOf<ChatSessionEvent>(
+                ChatSessionEvent.ShowAssistantMessage("chat_choice_dismissed_message", routedLayer = RoutingLayer.FullChat),
+            ),
+            rig.events,
+            "the cancel is confirmed, and nothing else is said",
+        )
+        assertEquals(1, repo.agentStepCount, "no request after the cancel")
+        assertTrue(rig.dispatcher.dispatched.isEmpty())
+        assertNull(rig.state.pendingChoice)
+        assertFalse(rig.state.isProcessing)
+    }
+
+    /** The next message goes out with the refusal in its history: every call has its result right after it. */
+    @Test
+    fun agentPlan_decline_theNextMessageCarriesTheAnsweredCall() = runTest {
+        val repo = ScriptedSessionRepository(
+            agentSteps = listOf(
+                AgentStepResult.ToolCalls(
+                    calls = listOf(createChecklistCall("c1", "Trip"), createChecklistCall("c2", "Hike")),
+                    creditsRemaining = 97,
+                ),
+                AgentStepResult.Final(content = FINAL_ANSWER, creditsRemaining = 94),
+            ),
+        )
+        val rig = sessionRig(repo)
+        rig.controller.send("plan my trip", forceAgent = true)
+        testScheduler.runCurrent()
+        rig.controller.dismissChoice()
+        testScheduler.runCurrent()
+
+        rig.controller.send("what should I pack", forceAgent = true)
+        testScheduler.runCurrent()
+
+        assertEquals(2, repo.agentStepCount, "one request per message")
+        assertEquals(listOf(FINAL_ANSWER), rig.assistantReplies)
+        val sent = repo.transcripts.last()
+        val call = sent.indexOfFirst { it is AgentTranscriptEntry.ModelToolCalls }
+        assertEquals(listOf("c1", "c2"), assertIs<AgentTranscriptEntry.ModelToolCalls>(sent[call]).calls.map { it.id })
+        val results = assertIs<AgentTranscriptEntry.ToolResults>(sent[call + 1]).results
+        assertEquals(listOf("c1", "c2"), results.map { it.id })
+        assertTrue(results.all { "declined" in it.result.toString() }, "$results")
+        assertEquals(AgentTranscriptEntry.UserText("what should I pack"), sent.last())
+    }
+
     @Test
     fun agentPlan_severalCalls_isABatchWhoseItemsCarryTheTypedPreview() = runTest {
         val repo = planThenAnswer(

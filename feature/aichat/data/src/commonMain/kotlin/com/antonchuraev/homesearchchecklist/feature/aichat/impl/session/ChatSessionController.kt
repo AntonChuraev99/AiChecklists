@@ -1946,8 +1946,8 @@ class ChatSessionController(
         )
 
         if (isAgentBatch) {
-            // The agent loop owns clearing pendingChoice after the deferred resolves (it sends
-            // declined results then continues). Just resolve the decision with "declined".
+            // The agent loop owns clearing pendingChoice after the deferred resolves (it keeps the
+            // declined results, replies and ends the turn). Just resolve the decision.
             _pendingAgentDecision?.complete(AgentPlanDecision.Declined)
             return
         }
@@ -2314,7 +2314,8 @@ class ChatSessionController(
      *    b. On [AgentStepResult.ToolCalls]: split into readOnly / mutating.
      *       - Read-only (find_items, read_checklist) are dispatched immediately without a plan-card.
      *       - Mutating calls → build a batch [PendingChoice], show the choice block, suspend until
-     *         user decides (ExecuteAll chip → dispatch; escape/Dismiss chip → declined results).
+     *         user decides (ExecuteAll chip → dispatch; escape/Dismiss chip → declined results
+     *         are persisted for later turns and the turn ends, with no further request).
      *       - COUNT INVARIANT: allResults.size == calls.size (one result per call, in order).
      *    c. Append [ModelToolCalls] + [ToolResults] to transcript, increment round, continue.
      *    d. On [AgentStepResult.Final]: persist assistant message, return.
@@ -2475,6 +2476,7 @@ class ChatSessionController(
 
                     // Dispatch mutating calls — show choice block if any.
                     val mutatingResults = mutableListOf<AgentToolResult>()
+                    var declined = false
                     if (mutatingCalls.isNotEmpty()) {
                         // Build numbered batch items for the prompt bubble.
                         val planItems = mutatingCalls.map { call ->
@@ -2551,7 +2553,7 @@ class ChatSessionController(
                             // turn's state on a dispatcher that runs the new turn first.
                             return
                         }
-                        val approved = outcome == AgentPlanDecision.Approved
+                        declined = outcome == AgentPlanDecision.Declined
 
                         // Clear choice block and resume processing.
                         _state.value = _state.value.copy(
@@ -2563,7 +2565,7 @@ class ChatSessionController(
                         for (call in mutatingCalls) {
                             // Stopped halfway: what is done stays done, the rest does not run.
                             if (isStopped(turn)) break
-                            val resultJson = if (!approved) {
+                            val resultJson = if (declined) {
                                 AgentToolResultSerializer.declinedResult()
                             } else {
                                 // Same id-bias as the plan card above — the two must agree.
@@ -2630,6 +2632,19 @@ class ChatSessionController(
                         )
                     }
                     if (isStopped(turn)) return
+                    if (declined) {
+                        // The user's "no" ends the turn on the client: a round only to report it could
+                        // fail, and then a cancel answered with an error. The declined pair is kept
+                        // above, so the next message still tells the model what was refused.
+                        _state.value = _state.value.copy(isProcessing = false)
+                        _events.emit(
+                            ChatSessionEvent.ShowAssistantMessage(
+                                "chat_choice_dismissed_message",
+                                routedLayer = RoutingLayer.FullChat,
+                            ),
+                        )
+                        return
+                    }
                     round++
                 }
 
