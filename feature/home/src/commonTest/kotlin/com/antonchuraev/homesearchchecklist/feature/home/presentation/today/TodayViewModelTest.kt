@@ -468,7 +468,7 @@ class TodayViewModelTest {
 
     /** The morning notification said "3 tasks left from yesterday" and opened an empty page. */
     @Test
-    fun myDay_showsTheVeryTasksTheMorningNotificationCounts_andTheClassicTodayDoesNot() = runTest {
+    fun myDay_showsEveryOverdueTask_whileTheMorningNotificationCountsThreeDays() = runTest {
         var now = at(29, 9)
         val all = listOf(
             itemLevelReminder(itemId = "old", reminderAt = at(25, 12)),
@@ -486,16 +486,18 @@ class TodayViewModelTest {
         val classic = launch { vm.screenState.collect {} }
         runCurrent()
 
-        val counted = carryOver.observeStayedFromYesterday(kotlin.time.Instant.fromEpochMilliseconds(now)).first().map { it.itemId }
-        assertEquals(listOf("three days", "yesterday"), counted)
-        assertEquals(counted, vm.myDayRows())
+        suspend fun counted() =
+            carryOver.observeStayedFromYesterday(kotlin.time.Instant.fromEpochMilliseconds(now)).first().map { it.itemId }
+        assertEquals(listOf("three days", "yesterday"), counted())
+        assertEquals(listOf<String?>("old", "three days", "yesterday"), vm.myDayRows())
         assertIs<TodayScreenState.Empty>(vm.screenState.value)
 
-        // Midnight with the page open: what was left on the 26th is out of the window now.
+        // Midnight with the page open: the morning count drops the 26th, the page keeps what is owed.
         now = at(30, 0)
         advanceTimeBy(16 * 3_600_000L)
         runCurrent()
-        assertEquals(listOf<String?>("yesterday"), vm.myDayRows())
+        assertEquals(listOf("yesterday"), counted())
+        assertEquals(listOf<String?>("old", "three days", "yesterday"), vm.myDayRows())
         screen.cancel()
         classic.cancel()
     }
