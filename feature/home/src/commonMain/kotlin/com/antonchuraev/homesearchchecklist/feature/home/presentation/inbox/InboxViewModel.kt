@@ -76,6 +76,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.wit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
@@ -212,6 +213,7 @@ class InboxViewModel(
     /** "When should I remind you?" about the last task. Null (tests) = the activation sheet and the strip ask, as before. */
     val captureQuestion: CaptureQuestionHolder? = null,
     private val exactAlarmAsk: ExactAlarmAsk? = null,
+    private val fullScreenAsk: FullScreenAsk? = null,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
@@ -265,6 +267,7 @@ class InboxViewModel(
         onUpgradeClick = { navigator.navigateToPaywall(source = PAYWALL_SOURCE_ITEM_REMINDER) },
         onPermissionGranted = { notificationsBanner?.onGrantedElsewhere() },
         exactAlarm = { exactAlarmAsk?.afterReminderSaved() },
+        fullScreenAsk = fullScreenAsk,
     )
 
     /**

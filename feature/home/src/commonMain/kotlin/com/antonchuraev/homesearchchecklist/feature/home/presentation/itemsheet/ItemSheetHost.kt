@@ -20,7 +20,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Not
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalExactAlarmAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemSheetSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.surface
 import org.koin.compose.koinInject
@@ -102,7 +102,7 @@ internal fun ItemSheetHost(
     val item = ui.item ?: return
     val surface = ui.surface()
 
-    if (surface == InboxItemSheetSurface.ITEM_SHEET && !LocalExactAlarmAskShown.current) {
+    if (surface == InboxItemSheetSurface.ITEM_SHEET && !LocalReminderAskShown.current) {
         ItemDetailsSheet(
             item = item,
             isEditingText = ui.textEditing,

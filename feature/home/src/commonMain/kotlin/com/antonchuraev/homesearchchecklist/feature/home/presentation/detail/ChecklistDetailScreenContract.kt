@@ -172,10 +172,6 @@ sealed interface ChecklistDetailState : State {
         // Which item the shared custom date/time picker is scoped to.
         // null = checklist-level picker; non-null = per-item picker for that itemId.
         val customPickerItemId: String? = null,
-        // Full-screen-intent (alarm-style) permission instruction sheet, shown when the user enables the per-item full-screen toggle but the OS FSI permission
-        // is not granted (API 34+).
-        val showFullScreenIntentSheet: Boolean = false,
-        val fsiDontShowAgain: Boolean = false,
         val showNotificationPermissionSheet: Boolean = false,
         val snackbarMessage: String? = null,
         val showOverflowSheet: Boolean = false,
@@ -526,7 +522,6 @@ sealed interface ChecklistDetailIntent : Intent {
     data class OnEndConditionSelected(val condition: RepeatEndCondition) : ChecklistDetailIntent
     data object OnDismissEndConditionPicker : ChecklistDetailIntent
 
-    data object OnReturnedFromSettings : ChecklistDetailIntent
     data object OnSnackbarDismissed : ChecklistDetailIntent
 
     // Weekly mode intents
@@ -620,14 +615,6 @@ sealed interface ChecklistDetailIntent : Intent {
     /** Toggle the "full-screen reminder" switch inside the per-item reminder sheet. */
     data class OnItemReminderFullScreenToggled(val enabled: Boolean) : ChecklistDetailIntent
     data class OnChecklistReminderFullScreenToggled(val enabled: Boolean) : ChecklistDetailIntent
-    /** FSI-instruction sheet: open the system full-screen-intent permission settings. */
-    data object OnFsiOpenSettings : ChecklistDetailIntent
-    /** FSI-instruction sheet: dismiss without opening settings ("Skip"). */
-    data object OnFsiSkip : ChecklistDetailIntent
-    /** FSI-instruction sheet: toggle the "don't show again" checkbox. */
-    data class OnFsiDontShowChanged(val checked: Boolean) : ChecklistDetailIntent
-    /** FSI-instruction sheet: dismissed via scrim/back (same effect as Skip). */
-    data object OnDismissFsiSheet : ChecklistDetailIntent
 
     // Calendar export (one-way) — fired from the "Add to Google Calendar" row in the reminder sheet.
     // Synchronous handler (Web popup-safety): the calendar launch must happen inside the click

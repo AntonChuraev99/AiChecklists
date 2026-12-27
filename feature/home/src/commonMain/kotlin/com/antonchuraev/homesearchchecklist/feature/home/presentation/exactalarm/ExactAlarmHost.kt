@@ -44,8 +44,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** The ask is up: a task sheet gives way to it, so two sheets never stack. */
-val LocalExactAlarmAskShown = compositionLocalOf { false }
+/** This ask or the one about full screen is up: a task sheet gives way to it, so two sheets never stack. */
+val LocalReminderAskShown = compositionLocalOf { false }
 
 /** The one window of [ExactAlarmAsk]. Mounted once, at the app root, over whatever screen the time was set on. */
 @Composable

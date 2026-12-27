@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.Ca
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.desk.StarterChecklistCreator
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiDeps
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +64,7 @@ class DeskItemSheetDeps(
     val calendarEventLauncher: CalendarEventLauncher? = null,
     val userLimits: Flow<UserLimits>? = null,
     val exactAlarm: suspend () -> Unit = {},
+    val fullScreenAsk: FullScreenAsk? = null,
 )
 
 /** No storage wired: every store "fails", which the sheet reports as `attachment_load_error`. */

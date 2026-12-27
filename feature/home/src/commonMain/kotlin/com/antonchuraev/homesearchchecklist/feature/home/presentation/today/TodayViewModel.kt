@@ -34,6 +34,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.Ens
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
@@ -234,6 +235,7 @@ class TodayViewModel(
     private val exactAlarmAsk: ExactAlarmAsk? = null,
     /** "When should I remind you?" about the task just captured: the question the Inbox and the desk show too. */
     val captureQuestion: CaptureQuestionHolder? = null,
+    private val fullScreenAsk: FullScreenAsk? = null,
     /** "Now"; tests move it. */
     private val clock: () -> Long = { currentTimeMillis() },
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
@@ -410,6 +412,7 @@ class TodayViewModel(
         onOpenAttachment = { path, mimeType -> emitSideEffect(TodaySideEffect.OpenAttachment(path, mimeType)) },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_SHEET) },
         exactAlarm = { exactAlarmAsk?.afterReminderSaved() },
+        fullScreenAsk = fullScreenAsk,
     )
 
     /** The task of the Calendar page the shared sheet is open over; null = shut, or the row is not read yet. */
@@ -969,6 +972,7 @@ class TodayViewModel(
         val movedTo = oneHourLater(task.dueAt, now)
         reminderWriter.write(task.checklistId, fill, item, movedTo, source = SOURCE_MY_DAY_LATER)
         exactAlarmAsk?.afterReminderSaved()
+        fullScreenAsk?.afterReminderSaved(item.reminderFullScreen)
         showMovedTo(movedTo)
     }
 
@@ -983,6 +987,7 @@ class TodayViewModel(
         val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), clock())
         reminderWriter.write(task.checklistId, fill, item, at, source = SOURCE_MY_DAY_UNDATED)
         exactAlarmAsk?.afterReminderSaved()
+        fullScreenAsk?.afterReminderSaved(item.reminderFullScreen)
         showMovedTo(at)
     }
 

@@ -44,6 +44,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildR
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.combinePickerResults
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.resolvePresetName
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.moveDate
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.switchAlarm
@@ -116,6 +117,8 @@ class ChecklistDetailViewModel(
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
     // "Turn on precise reminders", one for the whole app. Null (tests) = never asked.
     private val exactAlarmAsk: ExactAlarmAsk? = null,
+    // The permission behind the full-screen switch, one for the whole app. Null (tests) = never asked.
+    private val fullScreenAsk: FullScreenAsk? = null,
 ) : AppViewModel<ChecklistDetailState, ChecklistDetailIntent, Nothing>() {
 
     /** First content emission evaluates the banner once; later emissions only re-check the nudge. */
@@ -165,9 +168,6 @@ class ChecklistDetailViewModel(
     private var isAddingItem = false
 
     private var loadDataJob: Job? = null
-
-    /** True when user navigated to full-screen-intent settings; used to detect return. */
-    private var wentToFsiSettings = false
 
     private var pendingUndoJob: Job? = null
 
@@ -731,12 +731,6 @@ class ChecklistDetailViewModel(
                 handleItemReminderFullScreenToggled(intent.enabled)
             is ChecklistDetailIntent.OnChecklistReminderFullScreenToggled ->
                 handleChecklistReminderFullScreenToggled(intent.enabled)
-            ChecklistDetailIntent.OnFsiOpenSettings -> handleFsiOpenSettings()
-            ChecklistDetailIntent.OnFsiSkip -> handleFsiSkip()
-            is ChecklistDetailIntent.OnFsiDontShowChanged -> {
-                updateContentState { it.copy(fsiDontShowAgain = intent.checked) }
-            }
-            ChecklistDetailIntent.OnDismissFsiSheet -> handleFsiSkip()
 
             // Analytics-only intents
             is ChecklistDetailIntent.OnCompletedSectionToggle -> {
@@ -836,7 +830,6 @@ class ChecklistDetailViewModel(
                 )
             }
 
-            ChecklistDetailIntent.OnReturnedFromSettings -> handleReturnedFromSettings()
             ChecklistDetailIntent.OnSnackbarDismissed -> {
                 updateContentState { it.copy(snackbarMessage = null) }
             }
@@ -2426,7 +2419,10 @@ class ChecklistDetailViewModel(
         if (content.itemDetailsSheetFor == null) return
         if (granted) {
             // From the reminder sheet nothing is saved yet: that save asks.
-            if (content.itemReminderSheetFor == null) reminderSaved()
+            if (content.itemReminderSheetFor == null) {
+                val item = content.defaultFill?.items?.firstOrNull { it.id == content.itemDetailsSheetFor }
+                reminderSaved(item?.reminderFullScreen == true)
+            }
         } else {
             logger.warning(TAG_REMINDER, "notification permission denied: the task's reminder will not be shown")
             updateContentState { it.copy(snackbarMessage = SNACKBAR_REMINDER_PERMISSION_DENIED) }
@@ -2476,7 +2472,7 @@ class ChecklistDetailViewModel(
                 AnalyticsParams.CHECKLIST_ID to state.checklist.id.toString()
             ))
 
-            reminderSaved()
+            reminderSaved(state.checklist.reminderFullScreen)
         }
     }
 
@@ -2538,7 +2534,7 @@ class ChecklistDetailViewModel(
                     put("week_days", days.sorted().joinToString(","))
                 }
             })
-            reminderSaved()
+            reminderSaved(state.checklist.reminderFullScreen)
         }
     }
 
@@ -2644,75 +2640,47 @@ class ChecklistDetailViewModel(
     }
 
     /** Not awaited: the write that calls it must not wait for an answer. */
-    private fun reminderSaved() {
-        viewModelScope.launch { exactAlarmAsk?.afterReminderSaved() }
+    private fun reminderSaved(fullScreen: Boolean) {
+        viewModelScope.launch {
+            exactAlarmAsk?.afterReminderSaved()
+            fullScreenAsk?.afterReminderSaved(fullScreen)
+        }
     }
 
     // ─── Full-screen-intent (alarm-style) permission ───
 
     /**
-     * Called when the user toggles the per-item "full-screen reminder" switch. Records the choice on
-     * the sheet state (applied to the item on save). When turning it ON without the OS FSI permission
-     * (API 34+), surfaces the instruction sheet.
+     * The per-item "full-screen reminder" switch, the same as [ItemSheetController]'s: stored at once on a
+     * reminder that is already set, a draft of the open sheet until the save when there is no date yet.
      */
     private fun handleItemReminderFullScreenToggled(enabled: Boolean) {
-        viewModelScope.launch {
-            updateContentState { it.copy(itemReminderFullScreen = enabled) }
-            if (enabled) maybeShowFullScreenIntentInstruction()
+        val itemId = (_screenState.value as? ChecklistDetailState.Content)?.itemReminderSheetFor.orEmpty()
+        updateContentState { it.copy(itemReminderFullScreen = enabled) }
+        withItem("full screen switch", itemId) { fill, item ->
+            if (item.reminderAt != null || item.repeatRule != null) {
+                try {
+                    repository.updateFill(
+                        fill.copy(items = fill.items.map { if (it.id == itemId) it.withReminderFullScreen(enabled) else it }),
+                    )
+                } catch (e: Exception) {
+                    updateContentState { it.copy(itemReminderFullScreen = !enabled) }
+                    throw e
+                }
+            }
+            if (enabled) fullScreenAsk?.afterSwitchedOn()
         }
     }
 
     /**
-     * Checklist-level FSI toggle. Unlike the per-item flag (applied to the item on save), the
-     * checklist reminder has no separate "save" step for this flag, so it is persisted immediately
-     * onto the checklist row (and reflected in state so the sheet's [state.checklist.reminderFullScreen]
-     * binding updates). Surfaces the instruction sheet when turning ON without OS FSI permission.
+     * Checklist-level FSI toggle: persisted immediately onto the checklist row (and reflected in state so
+     * the sheet's [state.checklist.reminderFullScreen] binding updates).
      */
     private fun handleChecklistReminderFullScreenToggled(enabled: Boolean) {
         viewModelScope.launch {
             val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
             repository.setReminderFullScreen(state.checklist.id, enabled)
             updateContentState { it.copy(checklist = it.checklist.copy(reminderFullScreen = enabled)) }
-            if (enabled) maybeShowFullScreenIntentInstruction()
-        }
-    }
-
-    private suspend fun maybeShowFullScreenIntentInstruction() {
-        if (reminderScheduler.canUseFullScreenIntent()) return
-
-        val suppressed = datastore.observeBoolean(PREF_FSI_DONT_SHOW, false).first()
-        if (suppressed) return
-
-        updateContentState { it.copy(showFullScreenIntentSheet = true, fsiDontShowAgain = false) }
-    }
-
-    private fun handleFsiOpenSettings() {
-        viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            if (state.fsiDontShowAgain) {
-                datastore.saveBoolean(PREF_FSI_DONT_SHOW, true)
-            }
-            wentToFsiSettings = true
-            updateContentState { it.copy(showFullScreenIntentSheet = false) }
-            reminderScheduler.openFullScreenIntentSettings()
-        }
-    }
-
-    private fun handleFsiSkip() {
-        viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            if (state.fsiDontShowAgain) {
-                datastore.saveBoolean(PREF_FSI_DONT_SHOW, true)
-            }
-            updateContentState { it.copy(showFullScreenIntentSheet = false) }
-        }
-    }
-
-    fun handleReturnedFromSettings() {
-        // FSI settings return: no alarm reschedule needed (FSI is a notification-posting flag, not an
-        // alarm schedule) — just clear the navigation flag so it doesn't linger.
-        if (wentToFsiSettings) {
-            wentToFsiSettings = false
+            if (enabled) fullScreenAsk?.afterSwitchedOn()
         }
     }
 
@@ -3099,7 +3067,7 @@ class ChecklistDetailViewModel(
         }
         if (lockedAtItemReminderLimit(item)) return@withItem
         reminderWriter.moveDate(checklistId, fill, item, at, AnalyticsScreens.CHECKLIST_DETAIL)
-        if (item.alarmEnabled) askToRing()
+        if (item.alarmEnabled) askToRing(item)
     }
 
     /** The same switch as [ItemSheetController.setAlarmEnabled]: a series is taken off and put back whole. */
@@ -3115,19 +3083,19 @@ class ChecklistDetailViewModel(
             if (lockedAtItemReminderLimit(item)) return@withItem
             reminderWriter.putSeriesBack(checklistId, fill, item, paused, AnalyticsScreens.CHECKLIST_DETAIL)
             updateContentState { it.copy(pausedSeries = null) }
-            askToRing()
+            askToRing(paused)
             return@withItem
         }
         val written = reminderWriter.switchAlarm(
             checklistId, fill, item, enabled, currentTimeMillis(), AnalyticsScreens.CHECKLIST_DETAIL,
         )
         check(written) { "task $itemId has no one-shot date" }
-        if (enabled) askToRing()
+        if (enabled) askToRing(item)
     }
 
-    private suspend fun askToRing() {
+    private suspend fun askToRing(item: ChecklistFillItem) {
         if (reminderScheduler.hasNotificationPermission()) {
-            reminderSaved()
+            reminderSaved(item.reminderFullScreen)
         } else {
             updateContentState { it.copy(showNotificationPermissionSheet = true) }
         }
@@ -3199,7 +3167,7 @@ class ChecklistDetailViewModel(
                     repeatRuleSummary = null
                 )
             }
-            reminderSaved()
+            reminderSaved(fullScreen)
         }
     }
 
@@ -3616,8 +3584,6 @@ class ChecklistDetailViewModel(
         /** The chosen colour or emoji was not written; the header is back to the previous one. */
         const val SNACKBAR_PROJECT_LOOK_FAILED = "project_look_failed"
         const val SNACKBAR_NOTIFICATIONS_ON = "notifications_on"
-        /** Device-global suppress flag for the full-screen-intent instruction sheet ("don't show again"). */
-        const val PREF_FSI_DONT_SHOW = "fsi_dont_show"
         /**
          * Smart Add hint: user typed only the trigger phrase (no item text), or all non-trigger
          * text was stripped to blank. Tell them to add actual task text.

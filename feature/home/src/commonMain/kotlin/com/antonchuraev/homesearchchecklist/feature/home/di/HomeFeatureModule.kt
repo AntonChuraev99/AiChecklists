@@ -19,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.deskAiLanguage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -76,6 +77,7 @@ val homeFeatureModule = module {
         TodayViewModel(
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             get(), get(), get(), get(), get(), get(),
+            fullScreenAsk = get(),
         )
     }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every
@@ -100,6 +102,7 @@ val homeFeatureModule = module {
             carryOver = get<CarryOverUseCase>().asSource(),
             captureQuestion = get(),
             exactAlarmAsk = get(),
+            fullScreenAsk = get(),
         )
     }
     // One per process: onboarding raises the question before Home exists, and the list, the desk and the capture dock
@@ -147,6 +150,15 @@ val homeFeatureModule = module {
             firstLaunch = { !users.getUserData().isOnboardingPassed },
         )
     }
+    // One per process: the full-screen switch is on the list, the Inbox, the Calendar and the desk. App.kt draws its sheet.
+    single {
+        FullScreenAsk(
+            scheduler = get(),
+            datastore = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        )
+    }
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
     // is always present in App.kt's entryProvider, and it simply never resolves on the classic layout.
     viewModelOf(::ProjectsViewModel)
@@ -191,6 +203,7 @@ val homeFeatureModule = module {
                     calendarEventLauncher = get(),
                     userLimits = get<GetUserLimitsUseCase>().invoke(),
                     exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
+                    fullScreenAsk = get(),
                 ),
                 waitsForVisit = true,
                 ai = get<LanguageRepository>().let { languages ->
@@ -231,6 +244,7 @@ val homeFeatureModule = module {
             activationCoordinator = get(),
             reminderCoordinator = get(),
             exactAlarmAsk = get(),
+            fullScreenAsk = get(),
         )
     }
     // One per process: session flags of the notifications-off banner. App.kt drives its

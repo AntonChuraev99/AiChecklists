@@ -268,8 +268,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rem
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.InstructionStep
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalExactAlarmAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
@@ -385,7 +384,6 @@ fun ChecklistDetailScreen(
     // system dialog just closed) — never cached. This controller only answers nextAction().
     val statusPermission = rememberNotificationPermissionController { }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.handleReturnedFromSettings()
         viewModel.sendIntent(
             ChecklistDetailIntent.OnNotificationsStatusCheck(
                 settingsRequired = statusPermission.nextAction() == NotificationPermissionAction.Settings,
@@ -2193,7 +2191,7 @@ private fun ChecklistDetailContent(
         state.defaultFill?.items?.firstOrNull { it.id == id }
     }
     // A surface raised from the task sheet replaces it, so two sheets never stack; closing it returns here.
-    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || LocalExactAlarmAskShown.current
+    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || LocalReminderAskShown.current
     if (detailsItem != null && !coveredByOwnSurface) {
         val isEditingThisItem = state.editingItemTextFor == detailsItem.id
         ItemDetailsSheet(
@@ -2537,17 +2535,6 @@ private fun ChecklistDetailContent(
             onTimeChanged = { hour, minute -> onIntent(ChecklistDetailIntent.OnCustomTimeChanged(hour, minute)) },
             onTimeSelected = { hour, minute -> onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute)) },
             onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) }
-        )
-    }
-
-    // Full-screen-intent (alarm-style) permission instruction sheet
-    if (state.showFullScreenIntentSheet) {
-        FullScreenIntentInstructionSheet(
-            dontShowAgain = state.fsiDontShowAgain,
-            onDontShowAgainChanged = { onIntent(ChecklistDetailIntent.OnFsiDontShowChanged(it)) },
-            onOpenSettings = { onIntent(ChecklistDetailIntent.OnFsiOpenSettings) },
-            onSkip = { onIntent(ChecklistDetailIntent.OnFsiSkip) },
-            onDismiss = { onIntent(ChecklistDetailIntent.OnDismissFsiSheet) }
         )
     }
 
@@ -3892,73 +3879,6 @@ private fun NotificationFeatureRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-@Composable
-private fun FullScreenIntentInstructionSheet(
-    dontShowAgain: Boolean,
-    onDontShowAgainChanged: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSkip: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_fsi_title)) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                .padding(bottom = AppDimens.SpacingXxl),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-        ) {
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-
-            // Steps
-            InstructionStep(number = 1, text = stringResource(Res.string.reminder_fsi_step1))
-            InstructionStep(number = 2, text = stringResource(Res.string.reminder_fsi_step2))
-            InstructionStep(number = 3, text = stringResource(Res.string.reminder_fsi_step3))
-
-            // Description
-            Text(
-                text = stringResource(Res.string.reminder_fsi_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AppDimens.SpacingXs)
-            )
-
-            // Don't show again checkbox
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = dontShowAgain,
-                    onCheckedChange = onDontShowAgainChanged
-                )
-                Text(
-                    text = stringResource(Res.string.reminder_fsi_dont_show),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // Buttons
-            AppButton(
-                text = stringResource(Res.string.reminder_fsi_open_settings),
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButtonText(
-                text = stringResource(Res.string.reminder_fsi_skip),
-                onClick = onSkip,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
     }
 }
 

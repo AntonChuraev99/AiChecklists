@@ -37,6 +37,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.repeat
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.resolveAttachmentLocalPath
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemReminderUi
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
@@ -161,6 +162,8 @@ internal class ItemSheetController(
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
     /** After a time that will ring is stored: [ExactAlarmAsk.afterReminderSaved]. */
     private val exactAlarm: suspend () -> Unit = {},
+    /** The permission behind the full-screen switch. Null (tests) = never asked. */
+    private val fullScreenAsk: FullScreenAsk? = null,
 ) {
     private val tag get() = config.tag
 
@@ -222,9 +225,7 @@ internal class ItemSheetController(
             }
             ItemSheetAction.ReminderRemove, ItemSheetAction.RepeatRemove -> removeItemReminder()
             ItemSheetAction.ReminderSheetDismiss -> _state.update { it.copy(reminder = null) }
-            is ItemSheetAction.ReminderFullScreenToggled -> _state.update {
-                it.copy(reminder = it.reminder?.copy(fullScreen = action.enabled))
-            }
+            is ItemSheetAction.ReminderFullScreenToggled -> setFullScreen(action.enabled)
             ItemSheetAction.ReminderAddToCalendar -> addToCalendar()
             ItemSheetAction.ReminderUpgradeClick -> {
                 close()
@@ -275,7 +276,7 @@ internal class ItemSheetController(
                 if (action.granted) onPermissionGranted()
                 _state.update { it.copy(notificationPermissionOpen = false) }
                 // Over an open reminder sheet nothing is stored yet: its Save asks.
-                if (action.granted && _state.value.reminder == null) scope.launch { exactAlarm() }
+                if (action.granted && _state.value.reminder == null) reminderSaved(openRow()?.item?.reminderFullScreen == true)
                 if (!action.granted) {
                     // Without the permission every alarm is posted and dropped: say the bell will not ring.
                     logger.warning(tag, "notification permission denied — item reminders will not be shown")
@@ -636,7 +637,7 @@ internal class ItemSheetController(
         withOpenItem("set date") { target ->
             if (lockedAtReminderLimit(target.item)) return@withOpenItem
             reminderWriter.moveDate(target.checklistId, target.fill, target.item, at, config.analyticsSource)
-            if (target.item.alarmEnabled) askWhatIsMissing()
+            if (target.item.alarmEnabled) askWhatIsMissing(target.item)
         }
     }
 
@@ -657,7 +658,7 @@ internal class ItemSheetController(
                 if (lockedAtReminderLimit(target.item)) return@withOpenItem
                 reminderWriter.putSeriesBack(target.checklistId, target.fill, target.item, paused, config.analyticsSource)
                 _state.update { it.copy(pausedSeries = null) }
-                askWhatIsMissing()
+                askWhatIsMissing(paused)
                 return@withOpenItem
             }
             val written = reminderWriter.switchAlarm(
@@ -673,16 +674,48 @@ internal class ItemSheetController(
                 onMessage(Res.string.inbox_task_update_failed)
                 return@withOpenItem
             }
-            if (enabled) askWhatIsMissing()
+            if (enabled) askWhatIsMissing(target.item)
         }
     }
 
     /** After the write. Notifications first: without them there is nothing to be late. */
-    private fun askWhatIsMissing() {
+    private fun askWhatIsMissing(item: ChecklistFillItem) {
         if (!reminderScheduler.hasNotificationPermission()) {
             _state.update { it.copy(notificationPermissionOpen = true) }
         } else {
-            scope.launch { exactAlarm() }
+            reminderSaved(item.reminderFullScreen)
+        }
+    }
+
+    /** One after the other: [exactAlarm] returns when its sheet is gone. */
+    private fun reminderSaved(fullScreen: Boolean) {
+        scope.launch {
+            exactAlarm()
+            fullScreenAsk?.afterReminderSaved(fullScreen)
+        }
+    }
+
+    /**
+     * The "Full screen" switch. A reminder that is already set has no Save after it, so the choice is stored at once;
+     * without a date there is nothing to store it on yet, and [saveItemReminder] takes it from the open sheet.
+     */
+    private fun setFullScreen(enabled: Boolean) {
+        fun show(on: Boolean) = _state.update { it.copy(reminder = it.reminder?.copy(fullScreen = on)) }
+        show(enabled)
+        withOpenItem("full screen switch") { target ->
+            if (target.item.reminderAt != null || target.item.repeatRule != null) {
+                try {
+                    repository.updateFill(
+                        target.fill.copy(
+                            items = target.fill.items.map { if (it.id == target.item.id) it.withReminderFullScreen(enabled) else it },
+                        ),
+                    )
+                } catch (e: Exception) {
+                    show(!enabled)
+                    throw e
+                }
+            }
+            if (enabled) fullScreenAsk?.afterSwitchedOn()
         }
     }
 
@@ -708,7 +741,7 @@ internal class ItemSheetController(
                 repeatStartAt = repeatStartAt,
             )
             _state.update { it.copy(reminder = null, customPicker = null) }
-            scope.launch { exactAlarm() }
+            reminderSaved(fullScreen)
         }
     }
 

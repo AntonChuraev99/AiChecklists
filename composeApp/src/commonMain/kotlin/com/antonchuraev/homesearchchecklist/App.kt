@@ -25,7 +25,9 @@ import com.antonchuraev.homesearchchecklist.deeplink.openPaywallsFromGalleryLink
 import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmHost
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalExactAlarmAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAskHost
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
 import com.antonchuraev.homesearchchecklist.csat.CsatIntent
@@ -545,6 +547,7 @@ fun App() {
             val snackbarHostState = remember { SnackbarHostState() }
             // Created here, before onboarding can end: that is how it knows the first launch.
             val exactAlarmAsk: ExactAlarmAsk = koinInject()
+            val fullScreenAsk: FullScreenAsk = koinInject()
             val feedbackThanksMessage = stringResource(Res.string.feedback_thanks_message)
             LaunchedEffect(csatState.showFeedbackThanks) {
                 if (csatState.showFeedbackThanks) {
@@ -2439,11 +2442,12 @@ fun App() {
             // Movable (see [rememberShellHostedNav]): every shell branch below renders the SAME NavDisplay,
             // so a size-class change or a rotation keeps the saved state of all screens.
             val exactAlarmPhase by exactAlarmAsk.phase.collectAsStateWithLifecycle()
+            val fullScreenAskShown by fullScreenAsk.shown.collectAsStateWithLifecycle()
             val remindersMayBeLate by exactAlarmAsk.mayBeLate.collectAsStateWithLifecycle()
             val renderNav = rememberShellHostedNav { drawerState ->
             CompositionLocalProvider(
                 LocalReminderDeliveryHost provides reminderDeliveryHost,
-                LocalExactAlarmAskShown provides (exactAlarmPhase == ExactAlarmAsk.Phase.Shown),
+                LocalReminderAskShown provides (exactAlarmPhase == ExactAlarmAsk.Phase.Shown || fullScreenAskShown),
                 LocalLateReminderSettings provides (exactAlarmAsk::openSettings).takeIf { remindersMayBeLate },
             ) {
             NavDisplay(
@@ -3431,6 +3435,7 @@ fun App() {
             }
             ReminderPermissionHost()
             ExactAlarmHost(exactAlarmAsk, snackbarHostState)
+            FullScreenAskHost(fullScreenAsk)
             // Selection, permission ask, scheduling, snackbar and the outcome report live in the host.
             ActivationReminderHost(
                 target = activationReminderTarget,

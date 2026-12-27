@@ -28,6 +28,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.Entitlements
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallOffering
@@ -156,6 +157,7 @@ class ChecklistDetailItemReminderTest {
         paywallRepository: FakePaywallRepository = FakePaywallRepository(),
         maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
         exactAlarmAsk: ExactAlarmAsk? = null,
+        fullScreenAsk: FullScreenAsk? = null,
     ): ChecklistDetailViewModel {
         val datastore = store()
         return ChecklistDetailViewModel(
@@ -177,6 +179,7 @@ class ChecklistDetailItemReminderTest {
             logger = NoOpAppLogger,
             appScope = appScopeDouble(testDispatcher),
             exactAlarmAsk = exactAlarmAsk,
+            fullScreenAsk = fullScreenAsk,
         )
     }
 
@@ -202,6 +205,63 @@ class ChecklistDetailItemReminderTest {
         assertEquals(at, repository.lastUpdatedFill?.items?.first { it.id == itemNoReminder.id }?.reminderAt)
         // The preferences file is read on its own thread.
         withContext(Dispatchers.Default) { withTimeout(5_000) { ask.phase.first { it == ExactAlarmAsk.Phase.Shown } } }
+    }
+
+    // ── Full screen ────────────────────────────────────────────────────────
+
+    @Test
+    fun theFullScreenSwitchOfAStoredReminderOutlivesBack() = runTest {
+        val vm = createViewModel()
+        for (item in listOf(itemWithOneShotReminder, itemWithRepeatReminder)) {
+            vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(item.id))
+            vm.onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+            vm.onIntent(ChecklistDetailIntent.OnDismissItemReminderSheet)
+            assertEquals(item.withReminderFullScreen(true), repository.lastUpdatedFill?.items?.first { it.id == item.id })
+        }
+    }
+
+    @Test
+    fun withNoDateTheFullScreenSwitchIsADraft() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+        assertTrue(contentState(vm).itemReminderFullScreen)
+        assertNull(repository.lastUpdatedFill)
+    }
+
+    private val notAllowed = object : ChecklistReminderScheduler by FakeReminderScheduler() {
+        override fun canUseFullScreenIntent() = false
+        override fun areNotificationsEnabled() = true
+    }
+
+    private fun TestScope.fullScreenAsk() = FullScreenAsk(notAllowed, store(), NoOpAppLogger, appScopeDouble(testDispatcher))
+
+    private suspend fun assertAsks(ask: FullScreenAsk) {
+        // The preferences file is read on its own thread.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { ask.shown.first { it } } }
+    }
+
+    @Test
+    fun turningFullScreenOnAsksForThePermission() = runTest {
+        val ofTask = fullScreenAsk()
+        createViewModel(fullScreenAsk = ofTask).run {
+            onIntent(ChecklistDetailIntent.OnItemReminderClick(itemWithOneShotReminder.id))
+            onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+        }
+        assertAsks(ofTask)
+
+        val ofList = fullScreenAsk()
+        createViewModel(fullScreenAsk = ofList).onIntent(ChecklistDetailIntent.OnChecklistReminderFullScreenToggled(true))
+        assertAsks(ofList)
+    }
+
+    @Test
+    fun aDateSavedWithFullScreenAlreadyOnAsksForThePermission() = runTest {
+        val ask = fullScreenAsk()
+        val on = itemWithOneShotReminder.withReminderFullScreen(true)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(on))
+        createViewModel(fullScreenAsk = ask).onIntent(ChecklistDetailIntent.OnItemDateSet(on.id, System.currentTimeMillis() + 7_200_000L))
+        assertAsks(ask)
     }
 
     // ── OnItemReminderClick ────────────────────────────────────────────────
