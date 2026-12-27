@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -122,6 +123,8 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import kotlin.time.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -153,6 +156,7 @@ private const val DisclosureDurationMs = 300
  * size / `WindowInsets` lookup: hoisting an inset read into the screen body invalidates the whole
  * screen on every keyboard frame in BOTH arms, which this project has already been bitten by.
  */
+@OptIn(ExperimentalUuidApi::class)
 @Composable
 fun CreateChecklistScreen(
     editChecklistId: Long? = null,
@@ -163,8 +167,11 @@ fun CreateChecklistScreen(
     // every test passes the flag explicitly and therefore verifies the reader, never the writer.
     // Requiring it makes the compiler the check.
     useProjectForm: Boolean,
+    // The navigation host has no per-entry ViewModel store, so without a key of its own the next visit
+    // would open the last one's form with everything typed there. The key survives rotation.
+    visitKey: String = rememberSaveable { Uuid.random().toString() },
     viewModel: CreateChecklistViewModel = koinViewModel(
-        key = "create_checklist_${editChecklistId}_${initialText?.hashCode()}"
+        key = "create_checklist_$visitKey"
     ) { parametersOf(editChecklistId, initialText, useProjectForm) }
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
