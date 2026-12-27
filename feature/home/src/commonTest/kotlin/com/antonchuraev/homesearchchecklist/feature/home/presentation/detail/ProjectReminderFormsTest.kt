@@ -22,8 +22,8 @@ class ProjectReminderFormsTest {
         assertEquals<List<DueLabelForm>>(listOf(DueLabelForm.Tomorrow("09:00")), project(reminderAt = NOW + 25 * HOUR).forms())
 
     @Test
-    fun aFarDate_keepsItsHour() =
-        assertEquals<List<DueLabelForm>>(listOf(DueLabelForm.DateTime(1, 24, "08:00")), project(reminderAt = NOW + 30 * 24 * HOUR).forms())
+    fun aFarDate_keepsItsHour_andOfAnotherYearSaysIt() =
+        assertEquals<List<DueLabelForm>>(listOf(DueLabelForm.DateTime(1, 24, "08:00", year = 2026)),project(reminderAt = NOW + 30 * 24 * HOUR).forms())
 
     @Test
     fun aRepeat_saysItsRule_afterTheDate() = assertEquals(

@@ -264,7 +264,7 @@ class ChatSessionControllerTest {
     }
 
     @Test
-    fun agentPlan_decline_runsNothingAndTellsTheModel() = runTest {
+    fun agentPlan_decline_runsNothingAndEndsTheTurn() = runTest {
         val repo = planThenAnswer(createChecklistCall())
         val rig = sessionRig(repo)
 
@@ -276,7 +276,7 @@ class ChatSessionControllerTest {
         testScheduler.runCurrent()
 
         assertTrue(rig.dispatcher.dispatched.isEmpty(), "a declined plan must not run")
-        assertEquals(2, repo.agentStepCount, "the decline is reported to the model as a declined round")
+        assertEquals(1, repo.agentStepCount, "a decline ends the turn on the client")
         assertNull(rig.state.pendingChoice)
         assertFalse(rig.state.isProcessing)
     }

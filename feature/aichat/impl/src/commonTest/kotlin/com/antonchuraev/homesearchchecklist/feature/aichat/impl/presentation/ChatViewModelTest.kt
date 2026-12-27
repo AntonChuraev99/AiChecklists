@@ -1972,7 +1972,7 @@ class ChatViewModelTest {
         )
     }
 
-    // ── 38. OnAgentPlanCancel → declined results sent, loop continues gracefully ──
+    // ── 38. OnAgentPlanCancel → the turn ends, declined results go out with the next message ──
 
     @Test
     fun agentLoop_mutatingToolCall_planCardCancelled_declinedResult() = runTest {
@@ -2017,6 +2017,11 @@ class ChatViewModelTest {
         // Dispatcher must NOT have been called (declined path)
         assertEquals(0, fakeDispatcher.dispatchCount,
             "Dispatcher must NOT be called when user cancels")
+        assertEquals(1, repo.agentStepTranscripts.size, "the cancel itself sends nothing")
+
+        vm.sendIntent(ChatScreenIntent.OnInputChange("thanks"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
 
         // COUNT INVARIANT: ToolResults in second agentStep transcript has size == 1
         val secondCallTranscript = repo.agentStepTranscripts[1]
@@ -2030,10 +2035,11 @@ class ChatViewModelTest {
         assertEquals("declined", resultJson["status"]?.toString()?.trim('"'),
             "Declined result must have status=declined")
 
-        // Final message received after cancelled batch
+        // The answer to the next message; the reply to the cancel is a key the host turns into a bubble
         assertNull(vm.screenState.value.pendingChoice)
         val assistantMsgs = vm.screenState.value.messages.filter { it.role == ChatRole.Assistant }
         assertEquals(1, assistantMsgs.size)
+        assertEquals("Okay, I won't delete it.", assistantMsgs.last().content)
     }
 
     // ── 38b. Double send while a turn is in flight (prod 2026-11-22, user I) ─────
