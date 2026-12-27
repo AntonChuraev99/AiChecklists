@@ -1837,6 +1837,7 @@
     <string name="due_weekday">%1$s %2$s</string>
     <!-- %1$s = месяц, %2$s = число; в русском они идут в обратном порядке. -->
     <string name="due_date">%2$s %1$s</string>
+    <string name="due_date_year">%1$s %2$s</string>
     <string name="due_overdue_day">Просрочено %1$s</string>
     <string name="due_someday">Без даты</string>
     <string name="due_repeat_daily">Ежедневно %1$s</string>

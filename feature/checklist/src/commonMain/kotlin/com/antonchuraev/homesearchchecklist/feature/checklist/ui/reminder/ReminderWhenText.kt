@@ -8,16 +8,12 @@ import aichecklists.core.designsystem.generated.resources.reminder_when_tomorrow
 import androidx.compose.runtime.Composable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelForm
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dateForm
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dayPart
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.absoluteValue
-
-/** A date this far away is said with its year. */
-private const val YEAR_NEEDED_DAYS = 180
 
 /** "today at 18:00", "tomorrow at 09:00", "Mon, Dec 29 at 09:00", for the middle of a sentence. */
 @Composable
@@ -36,15 +32,10 @@ internal fun reminderWhenText(atMillis: Long, nowMillis: Long, timeZone: TimeZon
     }
 }
 
-/** "Dec 29"; a far one is "Dec 29 2027". */
+/** "Dec 29"; one of another year is "Dec 29, 2027". */
 @Composable
-internal fun reminderDateText(atMillis: Long, nowMillis: Long, timeZone: TimeZone): String {
-    val date = localDate(atMillis, timeZone)
-    val today = localDate(nowMillis, timeZone)
-    val text = DueLabelForm.Date(date.month.number, date.day).label()
-    val far = (date.toEpochDays() - today.toEpochDays()).toInt().absoluteValue > YEAR_NEEDED_DAYS
-    return if (far && date.year != today.year) "$text ${date.year}" else text
-}
+internal fun reminderDateText(atMillis: Long, nowMillis: Long, timeZone: TimeZone): String =
+    dateForm(localDate(atMillis, timeZone), today = localDate(nowMillis, timeZone)).label()
 
 /** Like [resolveRepeatSummaryLabel], but "every 2 weeks" is not lost when week days are chosen too. */
 @Composable

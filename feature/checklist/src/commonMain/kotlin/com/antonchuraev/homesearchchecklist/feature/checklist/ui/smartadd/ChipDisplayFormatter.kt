@@ -86,7 +86,7 @@ fun resolveChipLabel(display: ChipDisplay): String = when (display) {
     }
 
     is ChipDisplay.DayAndMonth -> {
-        val dayLabel = DueLabelForm.Date(display.month, display.day).label()
+        val dayLabel = DueLabelForm.Date(display.month, display.day, display.year).label()
         display.timeMinutes?.let { "$dayLabel ${stringResource(Res.string.smart_add_chip_at_time, formatTime(it))}" } ?: dayLabel
     }
 

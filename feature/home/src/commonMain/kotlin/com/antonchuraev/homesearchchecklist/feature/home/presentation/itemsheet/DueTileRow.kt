@@ -30,13 +30,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelForm
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dateForm
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -92,6 +92,9 @@ private fun Tile(tile: DueTile, onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
+private fun localDate(atMillis: Long) =
+    Instant.fromEpochMilliseconds(atMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+
 @Composable
 private fun DueTile.texts(): Pair<String, String?> {
     val time = atMillis?.let(TodayViewModel::formatTime).orEmpty()
@@ -101,8 +104,7 @@ private fun DueTile.texts(): Pair<String, String?> {
         DueTileId.PICK -> if (atMillis == null) {
             stringResource(Res.string.task_sheet_other_date) to null
         } else {
-            val date = Instant.fromEpochMilliseconds(atMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
-            DueLabelForm.Date(date.month.number, date.day).label() to time
+            dateForm(localDate(atMillis), today = localDate(currentTimeMillis())).label() to time
         }
     }
 }

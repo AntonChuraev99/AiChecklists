@@ -1808,6 +1808,7 @@
     <string name="due_weekday">%1$s %2$s</string>
     <!-- %1$s = month, %2$s = day number — reversed for Hindi. -->
     <string name="due_date">%2$s %1$s</string>
+    <string name="due_date_year">%1$s %2$s</string>
     <string name="due_overdue_day">समय बीता %1$s</string>
     <string name="due_someday">बिना तारीख</string>
     <string name="due_repeat_daily">रोज़ %1$s</string>

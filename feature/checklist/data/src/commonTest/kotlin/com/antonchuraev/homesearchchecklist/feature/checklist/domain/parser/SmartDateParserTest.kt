@@ -684,6 +684,42 @@ class SmartDateParserTest {
         val stripped = input.removeRange(result.startIndex, result.endIndex).trim()
         assertEquals("в", stripped)  // caller (ViewModel) handles this as stranded-prep
     }
+
+    // ─── "Today" with no hour stays today ─────────────────────────────────────
+
+    private fun dueAt(input: String, hour: Int, minute: Int): Long? =
+        parser.parse(input, localMillis(2026, 5, 13, hour, minute), timeZone)?.reminderAt
+
+    @Test
+    fun todayWithoutAnHour_isThisEvening() {
+        listOf("сегодня", "купить хлеб сегодня", "today", "buy bread today").forEach { words ->
+            assertEquals(localMillis(2026, 5, 13, 19), dueAt(words, 13, 34), words)
+        }
+        assertEquals(localMillis(2026, 5, 13, 19), dueAt("сегодня", 8, 0), "in the morning too, as the button does")
+    }
+
+    @Test
+    fun todayWithoutAnHour_onceTheEveningHasBegun_staysToday() {
+        listOf("сегодня", "today").forEach { words ->
+            assertEquals(localMillis(2026, 5, 13, 20), dueAt(words, 19, 0), "$words, an hour from now")
+            assertEquals(localMillis(2026, 5, 13, 22, 40), dueAt(words, 21, 40), "$words, an hour from now")
+            assertEquals(localMillis(2026, 5, 13, 23, 59), dueAt(words, 23, 30), "$words, the last minute of the day")
+        }
+    }
+
+    /** The very last minute has no whole minute ahead: still ahead of now, still today. */
+    @Test
+    fun todayWithoutAnHour_inTheLastMinute_isAheadAndToday() {
+        val now = localMillis(2026, 5, 13, 23, 59) + 20_000
+        val due = assertNotNull(parser.parse("сегодня", now, timeZone)?.reminderAt)
+        assertTrue(due > now && due < localMillis(2026, 5, 14, 0), "due=$due now=$now")
+    }
+
+    @Test
+    fun todayWithAnHourThatHasPassed_isTomorrowAsBefore() {
+        assertEquals(localMillis(2026, 5, 14, 9), dueAt("сегодня в 9:00", 13, 34))
+        assertEquals(localMillis(2026, 5, 14, 9), dueAt("today at 9:00", 13, 34))
+    }
 }
 
 // ─── Test doubles ─────────────────────────────────────────────────────────────

@@ -12,11 +12,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.RepeatKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.WeekdayKey
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -42,7 +44,7 @@ import kotlin.time.Instant
  * - Word-boundary matching — "завтрак" does NOT match "завтра"
  * - Double-space tolerance
  * - AM/PM heuristic from time-of-day words
- * - Past-time-today → schedule tomorrow; a day with its month that has passed → next year
+ * - An hour that has passed today → schedule tomorrow; "today" with no hour stays today; a day with its month that has passed → next year
  */
 class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
 
@@ -53,6 +55,10 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         const val DEFAULT_TIME_MINUTES = 9 * 60
 
         const val NOON_MINUTES = 12 * 60
+
+        const val LAST_MINUTE_OF_DAY = 24 * 60 - 1
+
+        const val HOUR_MILLIS = 3_600_000L
 
         /** Regex for a clock time: 9:00, 09:30, 9, 15 — captured in named groups. */
         val CLOCK_REGEX = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?!\d)""")
@@ -182,7 +188,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
                 // "Friday, January 1" is one day said twice, and the date says which Friday.
                 ?.takeIf { date == null || it.startIndex !in date.range }
             ?: tryParseTonight(text, lowerEn, nowLocal, timeZone)
-            ?: tryParseRelativeDay(text, lowerRu, lowerEn, nowLocal, timeZone)
+            ?: tryParseRelativeDay(text, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)
             ?: date?.let { parseMonthDate(text, it, nowLocal, timeZone) }
     }
 
@@ -413,6 +419,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         lowerEn: String,
         nowLocal: LocalDateTime,
         timeZone: TimeZone,
+        nowInstant: Instant,
     ): ParsedDateToken? {
         // dayAfterTomorrow first (longer, avoids "завтра" shadow)
         data class RelativeEntry(val key: DayKey, val phrases: Set<String>, val isRu: Boolean)
@@ -431,14 +438,15 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             for (phrase in entry.phrases.sortedByDescending { it.length }) {
                 val range = findPhraseRange(lower, phrase) ?: continue
                 val timeMinutes = extractTimeMinutes(original, lower, entry.isRu)
-                val effectiveTime = timeMinutes ?: DEFAULT_TIME_MINUTES
                 val baseDateOffset = entry.key.daysOffset()
-                val reminderMillis = if (baseDateOffset == 0) {
-                    // TODAY: respect past-time → tomorrow rule
-                    resolveTimeToday(nowLocal, timeZone, effectiveTime)
-                } else {
-                    val targetDate = nowLocal.date.plus(baseDateOffset, DateTimeUnit.DAY)
-                    dateTimeToMillis(targetDate, effectiveTime, timeZone)
+                val reminderMillis = when {
+                    baseDateOffset != 0 -> {
+                        val targetDate = nowLocal.date.plus(baseDateOffset, DateTimeUnit.DAY)
+                        dateTimeToMillis(targetDate, timeMinutes ?: DEFAULT_TIME_MINUTES, timeZone)
+                    }
+                    // The hour is said: respect past-time → tomorrow rule
+                    timeMinutes != null -> resolveTimeToday(nowLocal, timeZone, timeMinutes)
+                    else -> laterToday(nowInstant, timeZone)
                 }
                 return ParsedDateToken(
                     originalSubstring = original.substring(range),
@@ -504,7 +512,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             originalSubstring = text.substring(date.range),
             startIndex = date.range.first,
             endIndex = date.range.last + 1,
-            display = ChipDisplay.DayAndMonth(date.day, date.month, timeMinutes),
+            display = ChipDisplay.DayAndMonth(date.day, date.month, timeMinutes, day.year.takeIf { it != nowLocal.year }),
             reminderAt = dateTimeToMillis(day, minutes, timeZone),
             repeatRule = null,
             timeOfDayMinutes = timeMinutes,
@@ -814,6 +822,22 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         val date = if (timeMinutes > nowMinutes) nowLocal.date
         else nowLocal.date.plus(1, DateTimeUnit.DAY)
         return dateTimeToMillis(date, timeMinutes, timeZone)
+    }
+
+    /**
+     * "Today" with no hour, always today and always ahead: this evening, an hour from now once the evening has
+     * begun, the last minute near midnight. The first two are what the "Today" chip of a new task sets
+     * (`todayPreset`), so the word and the chip say one time.
+     */
+    private fun laterToday(now: Instant, timeZone: TimeZone): Long {
+        val today = now.toLocalDateTime(timeZone).date
+        val nowMillis = now.toEpochMilliseconds()
+        val midnight = today.plus(1, DateTimeUnit.DAY).atStartOfDayIn(timeZone).toEpochMilliseconds()
+        return listOf(
+            dateTimeToMillis(today, EVENING_HOUR * 60, timeZone),
+            nowMillis + HOUR_MILLIS,
+            dateTimeToMillis(today, LAST_MINUTE_OF_DAY, timeZone),
+        ).firstOrNull { it > nowMillis && it < midnight } ?: (midnight - 1)
     }
 
     private fun dateTimeToMillis(date: LocalDate, totalMinutes: Int, timeZone: TimeZone): Long {
