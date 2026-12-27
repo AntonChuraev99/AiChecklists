@@ -203,6 +203,7 @@ internal fun ItemSheetHost(
                 onDismiss = { onAction(ItemSheetAction.ReminderSheetDismiss) },
                 onUpgradeClick = { onAction(ItemSheetAction.ReminderUpgradeClick) },
             ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 

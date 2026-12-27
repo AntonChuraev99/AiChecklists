@@ -3,15 +3,25 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentCloudStoragePort
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
@@ -21,12 +31,17 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ChecklistDetailState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NoOpAppLogger
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeDisplayPrefs
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxAiEntryAnalyticsTest.FakeNavigator
@@ -113,7 +128,7 @@ private class TaskSheetLists {
         FakeRemoteConfigProvider(), repository, FakePaywallRepository(), FakeUserDataRepository(),
     )
 
-    fun inbox() = InboxViewModel(
+    fun inbox(fullScreenAsk: FullScreenAsk? = null) = InboxViewModel(
         repository = repository,
         ensureInbox = EnsureInboxUseCase(repository, NoOpAnalytics, NoOpAppLogger),
         reminderScheduler = NoOpScheduler(),
@@ -125,6 +140,7 @@ private class TaskSheetLists {
         calendarEventLauncher = NoOpCalendarEventLauncher(),
         smartDateParser = NoOpSmartDateParser,
         logger = NoOpAppLogger,
+        fullScreenAsk = fullScreenAsk,
     )
 
     fun today() = TodayViewModel(
@@ -244,6 +260,172 @@ class TaskSheetTickTest {
         vm.sendIntent(TodayIntent.OnItemSheetTick(false))
         assertEquals(false, data.stored(data.plumber.id).checked)
         assertNull(vm.itemSheet.value)
+    }
+}
+
+/** The "Full screen" switch stands on the reminder sheet: the ask it raises replaces that sheet, and Back returns to it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-port-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ReminderSheetUnderTheAskTest {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val data = TaskSheetLists()
+
+    @Before
+    fun setUp() {
+        stopKoin()
+        startKoin {
+            modules(
+                module {
+                    single<AnalyticsTracker> { NoOpAnalytics }
+                    single<AppLogger> { NoOpAppLogger }
+                    single<AttachmentStoragePort> { NoOpAttachmentStorage() }
+                    single<AttachmentCloudStoragePort> {
+                        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AttachmentCloudStoragePort::class.java)) { _, _, _ -> null }
+                            as AttachmentCloudStoragePort
+                    }
+                    single { AttachmentOpener() }
+                },
+            )
+        }
+        rule.mainClock.autoAdvance = false
+    }
+
+    @After
+    fun tearDown() = stopKoin()
+
+    @Test
+    fun inbox_theAskReplacesTheReminderSheet_andTheDraftComesBack() {
+        val ask = ask()
+        val vm = data.inbox(ask)
+        fun draft() = assertNotNull((vm.screenState.value as InboxScreenState.Content).itemSheet.reminder)
+        show(ask) {
+            val state by vm.screenState.collectAsStateWithLifecycle()
+            InboxScreen(
+                state = state,
+                contentBottomPadding = 0.dp,
+                onIntent = vm::sendIntent,
+                snackbarHostState = SnackbarHostState(),
+                swallowRootBack = false,
+                createDockOpen = false,
+                onCreateDockDismiss = {},
+            )
+        }
+        // The task has no date, so everything on the sheet is a draft.
+        vm.sendIntent(InboxIntent.OnTaskDetailsClick(data.milk.id))
+        vm.sendIntent(InboxIntent.OnReminderTabSelected(ReminderTab.REPEAT))
+        settle()
+        vm.sendIntent(InboxIntent.OnSmartPresetSelected(draft().pendingRepeatConfig!!.copy(type = RepeatType.MONTHLY)))
+        settle()
+        click("reminder_sheet_more")
+        val before = draft()
+        click("reminder_sheet_full_screen")
+
+        assertEquals(true, ask.shown.value)
+        assertNoReminderSheet()
+
+        rule.runOnIdle { ask.skip() }
+        settle()
+        assertEquals(before.copy(fullScreen = true), draft())
+        // The same page of it, too.
+        rule.onNodeWithTag("reminder_sheet_full_screen").assertIsOn()
+        assertEquals(data.milk, data.stored(data.milk.id))
+    }
+
+    @Test
+    fun detail_theAskReplacesTheReminderSheetOfATask() = detailSheet(
+        ChecklistDetailState.Content(
+            checklist = data.lists[1],
+            defaultFill = data.fills.value[1],
+            itemReminderSheetFor = data.plumber.id,
+            activeItemReminderTab = ReminderTab.REPEAT,
+            pendingRepeatConfig = PendingRepeatConfig(type = RepeatType.MONTHLY),
+            itemReminderFullScreen = true,
+        ),
+    )
+
+    @Test
+    fun detail_theAskReplacesTheReminderSheetOfTheList() = detailSheet(
+        ChecklistDetailState.Content(
+            checklist = data.lists[1].copy(reminderFullScreen = true),
+            defaultFill = data.fills.value[1],
+            showReminderSheet = true,
+            activeReminderTab = ReminderTab.REPEAT,
+            pendingRepeatConfig = PendingRepeatConfig(type = RepeatType.MONTHLY),
+        ),
+    )
+
+    private fun detailSheet(state: ChecklistDetailState.Content) {
+        val ask = ask()
+        val intents = mutableListOf<ChecklistDetailIntent>()
+        show(ask) {
+            ChecklistDetailContent(
+                state = state,
+                onIntent = { intents += it },
+                useInlineAddRow = true,
+                onOpenChat = {},
+                onMicClick = {},
+                onCallClick = {},
+            )
+        }
+        settle()
+        rule.onNodeWithTag("reminder_sheet_repeat_monthly").assertIsSelected()
+        click("reminder_sheet_more")
+        intents.clear()
+
+        CoroutineScope(Dispatchers.Unconfined).launch { ask.afterSwitchedOn() }
+        settle()
+        assertNoReminderSheet()
+
+        rule.runOnIdle { ask.skip() }
+        settle()
+        rule.onNodeWithTag("reminder_sheet_full_screen").assertIsOn()
+        assertEquals(emptyList(), intents, "a covered sheet is not a dismissed one")
+    }
+
+    private fun assertNoReminderSheet() {
+        for (tag in listOf("reminder_sheet_full_screen", "reminder_sheet_tabs")) rule.onNodeWithTag(tag).assertDoesNotExist()
+    }
+
+    private fun ask() = FullScreenAsk(
+        scheduler = object : ChecklistReminderScheduler by NoOpScheduler() {
+            override fun canUseFullScreenIntent() = false
+        },
+        datastore = AppDatastore(MemoryStore(), Dispatchers.Unconfined),
+        logger = NoOpAppLogger,
+        scope = CoroutineScope(Dispatchers.Unconfined),
+    )
+
+    /** The flag is wired as in App.kt. */
+    private fun show(ask: FullScreenAsk, screen: @Composable () -> Unit) {
+        rule.setContent {
+            val shown by ask.shown.collectAsStateWithLifecycle()
+            AppTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalReminderAskShown provides shown, content = screen)
+            }
+        }
+        settle()
+    }
+
+    private fun click(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+
+    /** By hand: the minute clock of the sheet never lets the test go idle by itself. */
+    private fun settle() = repeat(10) {
+        rule.mainClock.advanceTimeBy(200)
+        rule.waitForIdle()
+    }
+
+    private class MemoryStore : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            transform(state.value).also { state.value = it }
     }
 }
 

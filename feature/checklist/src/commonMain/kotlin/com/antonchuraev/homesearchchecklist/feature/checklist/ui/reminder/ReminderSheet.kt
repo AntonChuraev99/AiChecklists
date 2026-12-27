@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,15 +92,23 @@ private const val MINUTE_MILLIS = 60_000L
  *
  * Remove rows show only when there is something to remove. Permission handling is NOT included — each
  * caller resolves permission before opening.
+ *
+ * @param covered another sheet raised from this one is up: the window goes and comes back on the same page.
+ *   Leaving the call out instead would start it over.
  */
 @Composable
 fun ReminderSheet(
     state: ReminderSheetState,
     callbacks: ReminderSheetCallbacks,
+    covered: Boolean = false,
 ) {
+    val pages = rememberSaveableStateHolder()
+    if (covered) return
     // Save stays in sight; what is above it scrolls.
     AdaptiveSheetOrDialog(onDismiss = callbacks.onDismiss, scrollable = false) {
-        ReminderSheetContent(state = state, callbacks = callbacks)
+        pages.SaveableStateProvider("reminder") {
+            ReminderSheetContent(state = state, callbacks = callbacks)
+        }
     }
 }
 

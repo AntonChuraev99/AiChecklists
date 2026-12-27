@@ -2414,7 +2414,8 @@ private fun ChecklistDetailContent(
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnReminderUpgradeClick) },
                 onFullScreenToggled = { onIntent(ChecklistDetailIntent.OnChecklistReminderFullScreenToggled(it)) },
-            ).withDelivery(delivery)
+            ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 
@@ -2484,7 +2485,8 @@ private fun ChecklistDetailContent(
                 onFullScreenToggled = { onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(it)) },
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissItemReminderSheet) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnItemReminderUpgradeClick) },
-            ).withDelivery(delivery)
+            ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 
